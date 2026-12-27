@@ -4,6 +4,7 @@
    Comparado (BU): Shef (la cocina publica su menú de la semana con fecha y tope) y Square (los planes con su estado de cobro y quién está en pausa). */
 import { fotoFondo, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { CLASE_IMPUESTO_NOMBRE } from "@/lib/clases-impuesto";
+import type { PeticionLeida } from "@/lib/alergia-comun";
 import { NOMBRES, NUEVE, type Clave } from "@/lib/dieta";
 import { cajaDinero, leerDinero, textoDeCentavos, usd } from "@/lib/dinero-comun";
 import { horaPared } from "@/lib/encargos-comun";
@@ -11,7 +12,8 @@ import type { GentePanel, PlatoIn, PlatoPanel, SemanaFila, SemanaPanel, UnaSeman
 import { TAMANOS } from "@/lib/semana-comun";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { notaCobros, tieneCobros } from "./cobros-permiso";
-import { semanaCopiar, semanaDejar, semanaGuardarPlan, semanaMenu, semanaNoCocina, semanaPublicar } from "./acciones-semana";
+import { alergiaSemana } from "./AlergiaPanel";
+import { semanaAlergia, semanaCopiar, semanaDejar, semanaGuardarPlan, semanaMenu, semanaNoCocina, semanaPublicar } from "./acciones-semana";
 import { diaChip, dos, grupo, mayus, type Lista } from "./Fogon";
 import type { Ctx, Sec } from "./Panel";
 
@@ -42,6 +44,11 @@ export function filaSemana(c: Ctx, donde: "hoy" | "vendes"): Bloque | null {
     s: p.plan ? `${E2(`${p.apuntados} ${p.apuntados === 1 ? "apuntado" : "apuntados"}`, `${p.apuntados} signed up`)}${prox ? E2(` · se cobra ${cuando(c, prox.corte)}`, ` · charged ${cuando(c, prox.corte)}`) : ""}` : E2("Se apuntan por semana y pagan antes de que cocines.", "Customers sign up by the week and pay before you cook."),
     tag: sinMenu ? E2("SIN MENÚ", "NO MENU") : null, tone: "pro", chev: true, onClick: () => c.nav(ruta(c, puede(c, "ord") && (p.plan || !puede(c, "cat")) ? "" : "/ajustes")) }] };
 }
+/* Hoy · las alergias de quien está apuntado que esperan respuesta. null: ninguna. */
+export function filaSemanaHoy(c: Ctx): Bloque | null {
+  const { E2 } = c, n = c.sem?.panel.alergias.length ?? 0;
+  return n ? { type: "rows", k: E2("COMIDA POR SEMANA", "WEEKLY MEALS"), items: [{ icon: "calendar", t: E2("Alergias por contestar", "Allergies to answer"), s: E2(`${n} ${n === 1 ? "espera" : "esperan"} tu respuesta`, `${n} waiting for your reply`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(ruta(c)) }] } : null;
+}
 const avisoDe = (c: Ctx, P: SemanaPanel): Bloque | null => {
   const { E2 } = c, t = P.pausado ? E2(`To’Latino lo pausó en tu negocio. Motivo: ${P.pausado}`, `To’Latino paused this for your business. Reason: ${P.pausado}`) : !P.ciudad ? E2("No está disponible en tu ciudad ahora.", "It is not available in your city right now.") : null;
   return t ? { type: "note", tone: "warn", icon: "warning", t } : null;
@@ -59,11 +66,12 @@ function filaDe(c: Ctx, s: SemanaFila): Fila {
   return { key: s.id, t: E2(`Semana del ${fecha(c, s.dia)}`, `Week of ${fecha(c, s.dia)}`), s: sub, tag, tone, chev: true, onClick: () => c.nav(ruta(c, `/${s.id}`)) };
 }
 function filaGente(c: Ctx, g: GentePanel, prox: SemanaFila | undefined): Fila {
-  const { E2 } = c, falta = g.falta != null;
-  const sub = falta ? (g.falta === "alergia" ? E2("Falta que escoja: el menú choca con su alergia", "Still to choose: the menu clashes with an allergy") : E2("Falta que escoja sus platos", "Still to choose their meals"))
+  const { E2 } = c, espera = g.peticion === "pendiente", falta = g.falta != null && !espera && g.peticion !== "rechazada";
+  const sub = espera ? E2("Su alergia espera tu respuesta", "Their allergy needs your answer") : g.peticion === "rechazada" ? E2("No puedes con su alergia: no se le cobra", "You can’t make it with their allergy: no charge")
+    : falta ? (g.falta === "alergia" ? E2("Falta que escoja: el menú choca con su alergia", "Still to choose: the menu clashes with an allergy") : E2("Falta que escoja sus platos", "Still to choose their meals"))
     : g.estado === "detenido" ? E2("En pausa por la tarjeta", "On hold because of the card") : g.estado === "pausa" ? (g.pausa ? E2(`En pausa hasta el ${fecha(c, g.pausa)}`, `On pause until ${fecha(c, g.pausa)}`) : E2("En pausa", "On pause"))
     : g.caja === "saltada" && prox ? E2(`Saltó la semana del ${fecha(c, prox.dia)}`, `Skipped the week of ${fecha(c, prox.dia)}`) : E2("Activo", "Active");
-  return { key: g.id, t: `${g.quien} · ${g.dias}`, s: sub, tag: falta ? E2("SIN PLATOS", "NO MEALS") : null, tone: "pro", compact: true, chev: false };
+  return { key: g.id, t: `${g.quien} · ${g.dias}`, s: sub, tag: espera ? E2("POR RESPONDER", "TO ANSWER") : falta ? E2("SIN PLATOS", "NO MEALS") : null, tone: espera ? "action" : "pro", compact: true, chev: false };
 }
 function lista(c: Ctx, P: SemanaPanel): Bloque[] {
   const { E2 } = c;
@@ -82,6 +90,10 @@ function lista(c: Ctx, P: SemanaPanel): Bloque[] {
       { k: E2("SIN ESCOGER", "NOT CHOSEN"), v: String(faltan), s: !faltan ? E2("nadie", "no one") : soloAlergia ? E2("por su alergia", "due to an allergy") : E2("les falta escoger", "still to choose") }, { k: E2("RECIBES", "YOU GET"), v: usd(prox.recibe), s: E2(`después del ${pctT} %`, `after ${pctT}%`) }] },
     { type: "acts", items: [{ l: E2("Ver el menú", "View the menu"), v: "primary", onClick: () => c.nav(ruta(c, `/${prox.id}`)) }, ...(c.d.soloVer ? [] : [{ l: E2("Saltar esta semana", "Skip this week"), v: "secondary" as const, onClick: () => c.nav(ruta(c, `/${prox.id}/no`)) }])] },
     ...siguen] : siguen;
+  // Lo que espera respuesta va primero, de ancho completo: sin ella, a esa persona no se le cobra.
+  if (P.alergias.length) arriba.push(grupo(E2(`ALERGIAS POR CONTESTAR · ${P.alergias.length}`, `ALLERGIES TO ANSWER · ${P.alergias.length}`)), ...P.alergias.flatMap((a) => alergiaSemana(c, { quien: a.quien, platos: E2(`${a.dias} platos`, `${a.dias} meals`), alergenos: a.alergenos as PeticionLeida["alergenos"], nota: a.nota },
+    c.d.soloVer ? null : (si) => void c.run(() => semanaAlergia(c.d.id, a.id, a.v, si), si ? E2(`Listo: ${a.quien} ya lo sabe.`, `Done: ${a.quien} knows.`) : E2(`Listo: a ${a.quien} no se le cobra.`, `Done: ${a.quien} won’t be charged.`)))),
+    { type: "note", tone: "info", icon: "clock", t: E2("Di que sí solo si tu cocina puede prepararlo sin eso. Vale mientras la persona no la cambie. Sin tu respuesta antes del corte, esa semana no se le cobra.", "Say yes only if your kitchen can make it without that. It stands until the person changes it. Without your answer before the cutoff, they aren’t charged that week.") });
   return dos(c, arriba, izq, [
     { type: "group", k: E2(`QUIÉN ESTÁ APUNTADO · ${P.apuntados}`, `SIGNED UP · ${P.apuntados}`), first: true, ...(P.gente.length > 3 ? { link: todos ? E2("Ver menos", "See less") : E2("Ver todos", "See all"), onLink: () => c.setUi({ smTodos: !todos }) } : {}) },
     { type: "rows", items: gente.map((g) => filaGente(c, g, prox)) }]);

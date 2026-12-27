@@ -2746,3 +2746,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, Fogón, 27 dic) En inglés, el pedido a domicilio de un Fogón dice «Made to order».
 - [ ] **→ 9b** · (menor, Fogón, 27 dic) Super Admin: la fila del pedido no dice que es de un Fogón y junta «no vuelve nada» con «Devuelto en parte».
 - [ ] **→ 9b** · (menor, Fogón, 27 dic) El mapa del pedido pide `/api/ruta/vivo` y recibe un 404 antes de que haya viaje.
+- [ ] **→ 9b** · (menor, 27 dic) En un pedido ya cancelado, a «voy a llegar tarde a recoger» El Compa contesta que se está tardando y cómo cancelarlo (visto con el modelo simulado). Falta mirarlo con el modelo real y darle el estado del pedido antes de responder.

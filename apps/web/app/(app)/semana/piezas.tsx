@@ -88,6 +88,7 @@ export function CajaAlergias({ es, negocio, atiende, al, onCambio }: { es: boole
         {otra ? null : <Chip variant="filter" onClick={() => setOtra(true)}>{E2("Otra", "Other")}</Chip>}</div>
       {otra ? <textarea rows={2} value={al.nota} autoComplete="off" onChange={(e) => onCambio({ ...al, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} placeholder={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} aria-label={E2("Nota de alergia para la cocina", "Allergy note for the kitchen")}
         className={`mt-2.5 block w-full resize-none rounded-[14px] border bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.45] text-ink outline-none focus:border-action ${av.ok ? "border-ink/[.12]" : "border-danger/40"}`} /> : null}
+      {al.alergenos.length || al.nota.trim() ? <p className="m-0 mt-2.5 text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`${negocio} te dice si puede prepararlo así. Si no contesta o no puede, no se cobra.`, `${negocio} tells you if it can make it that way. If it doesn’t reply or can’t, you aren’t charged.`)}</p> : null}
       {otra && !av.ok ? <div role="alert" className="mt-2 text-[12.5px] font-semibold leading-[1.45] text-danger">{tx(av.msg, es)}</div> : null}
     </div>);
 }

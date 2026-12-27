@@ -2,7 +2,7 @@
 /* C-10 · Las acciones de «Comida por semana» en el panel del negocio. Ver y «esta semana no cocino» piden «Hoy y pedidos» (ord); la oferta y el menú, «Lo que vendes» (cat). El motor repite lo que importa. */
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
-import { dejarDeOfrecer, guardarMenu, guardarPlan, noCocina, publicarMenu, unaSemana, type PlanIn, type PlatoIn } from "@/lib/semana-panel";
+import { contestarAlergia, dejarDeOfrecer, guardarMenu, guardarPlan, noCocina, publicarMenu, unaSemana, type PlanIn, type PlatoIn } from "@/lib/semana-panel";
 import type { Res } from "./acciones";
 
 const SIN_ACCESO: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
@@ -43,4 +43,9 @@ export async function semanaNoCocina(negocio: string, semana: string, mensaje: s
   // Pasado el corte devuelve dinero ya cobrado: pide además «Cobros», como todo lo que cancela con dinero.
   const r = await noCocina(a.negocio.id, a.yo.id, String(semana ?? ""), String(mensaje ?? ""), !!(await accesoPanel(a.negocio.id, "pay")));
   return r.ok ? { ok: true, cobrada: r.cobrada } : { ok: false, mensaje: r.msg };
+}
+/* La alergia de quien está apuntado: contesta quien atiende pedidos (el motor y la base lo comprueban otra vez). */
+export async function semanaAlergia(negocio: string, id: string, v: number, si: boolean): Promise<Res> {
+  const a = await entrar(negocio, "ord");
+  return a ? res(await contestarAlergia(a.negocio.id, a.yo.id, { id: String(id ?? ""), v, si })) : SIN_ACCESO;
 }

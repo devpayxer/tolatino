@@ -451,9 +451,10 @@ export async function fechasOtroDia(negocio: string, lineas: { item: string; q: 
 const SIN_PUNTO: Bi = { es: "Este negocio todavía no puede entregar a domicilio.", en: "This business can't deliver yet." };
 /* P-2b · Por qué este negocio no entrega encargos (null = sí): solo con su propio equipo, cobrando con tarjeta y con al menos un repartidor activo. Con una app
    externa o con «DoorDash siempre» no hay quién lo lleve ese día. */
-export async function sinEntregaEncargo(c: Q, b: Base, que: "encargo" | "otroDia" = "encargo"): Promise<Bi | null> {
-  const NO: Bi = que === "otroDia" ? { es: `${b.name} no entrega pedidos para otro día. Elige recoger en el negocio.`, en: `${b.name} does not deliver orders for another day. Choose pickup at the business.` } : { es: `${b.name} no entrega encargos a domicilio. Elige recoger en el negocio.`, en: `${b.name} does not deliver special orders. Choose pickup at the business.` };
-  if (b.sin_punto) return SIN_PUNTO;
+export async function sinEntregaEncargo(c: Q, b: Base, que: "encargo" | "otroDia" | "dueno" = "encargo"): Promise<Bi | null> {
+  // «dueno»: lo lee el negocio en su panel, así que dice qué le falta.
+  const NO: Bi = que === "dueno" ? { es: "Para llevarlo a domicilio necesitas tu propio equipo de reparto, con alguien activo, y cobrar con tarjeta en la app. Mientras tanto, lo pasan a recoger.", en: "To deliver it you need your own delivery team, with someone active, and card payments in the app. Meanwhile, customers pick it up." } : que === "otroDia" ? { es: `${b.name} no entrega pedidos para otro día. Elige recoger en el negocio.`, en: `${b.name} does not deliver orders for another day. Choose pickup at the business.` } : { es: `${b.name} no entrega encargos a domicilio. Elige recoger en el negocio.`, en: `${b.name} does not deliver special orders. Choose pickup at the business.` };
+  if (b.sin_punto) return que === "dueno" ? { es: "Para llevarlo a domicilio falta ubicar tu negocio en el mapa: revisa tu dirección.", en: "To deliver it, your business needs to be on the map: check your address." } : SIN_PUNTO;
   if (!b.delivery || !!b.off.delivery || b.who !== "team" || !b.pay_card) return NO;
   return (await c.query<{ ok: boolean }>(
     `select coalesce((drive_regla_negocio($1)).drive_mode, 'off') <> 'always' and exists (select 1 from delivery_drivers d
@@ -914,7 +915,7 @@ export type PedidoVista = {
   // sinCobro: la tarjeta no se dejó cobrar y no quedó en pie; personal: lo que pidió (texto y foto). null = un pedido de siempre.
   // entrega (P-2b): lo llevan a su dirección entre `franja` («10:00 AM–11:00 AM»); noSalio: esa franja ya pasó y no ha salido (puede pedir ayuda «No llegó»).
   // clase (F-1): 'apertura' = un pedido para otro día; nunca se le llama encargo. largo: «sábado 2 de enero, 12:30 PM».
-  encargo: { clase: ClaseEncargo; largo: string; entrega: boolean; franja: string | null; noSalio: boolean; fecha: string; para: string; responde: string | null; futuro: boolean; cancela: { puede: boolean; hasta: string }; sinCobro: boolean; personal: Personalizado[] } | null;
+  encargo: { clase: ClaseEncargo; largo: string; entrega: boolean; franja: string | null; noSalio: boolean; fecha: string; para: string; responde: string | null; futuro: boolean; cancela: { puede: boolean; hasta: string; limite: string | null /* la misma hora, para la pantalla que sigue abierta cuando pasa */ }; sinCobro: boolean; personal: Personalizado[] } | null;
   noEntregado: NoEntrega | null; // P-2b · un encargo que salió y no se entregó (cxNeg trae el motivo escrito)
   masMin: number; // C-4a · los minutos que el negocio pidió de más (0 = ninguno); las horas de arriba ya los llevan
   cxNeg: string | null; // BX · el negocio lo rechazó o lo canceló ya aceptado: el motivo, en el idioma de la persona
@@ -981,9 +982,10 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
        from operations o left join delivery_codes dc on dc.operation_id = o.id where o.id = $1::bigint`, [o.id])).rows[0] : null;
   const msgs = o.mode === "delivery" ? await (await import("./repartidor-ofertas")).mensajesDelPedido(o.id, { usuario: userId }) : [];
   const cuandoT = (x: string) => momentoTexto(x)[es ? "es" : "en"];
+  const can = o.enc ? await puedeCancelar(db(), o.id, userId) : null;
   return {
     encargo: o.enc ? { clase: o.enc.k, largo: `${diaLargo(o.enc.p.slice(0, 10))[es ? "es" : "en"]}, ${o.enc.e ? franjaTexto(o.enc.p.slice(11)) : horaPared(o.enc.p.slice(11))}`, entrega: o.enc.e, franja: o.enc.e ? franjaTexto(o.enc.p.slice(11)) : null, noSalio: o.enc.t, fecha: o.enc.f, para: o.enc.e ? `${diaTexto(o.enc.p.slice(0, 10))[es ? "es" : "en"]}, ${franjaTexto(o.enc.p.slice(11))}` : cuandoT(o.enc.p), responde: o.status === "pending" && o.enc.r ? cuandoT(o.enc.r) : null, futuro: o.status === "confirmed" && o.stage === "accepted",
-      cancela: { puede: (await puedeCancelar(db(), o.id, userId))?.puede ?? false, hasta: cuandoT(o.enc.c) }, sinCobro: o.status === "cancelled" && o.cxr === "tarjeta",
+      cancela: { puede: can?.puede ?? false, hasta: cuandoT(o.enc.c), limite: can?.hasta ?? null }, sinCobro: o.status === "cancelled" && o.cxr === "tarjeta",
       personal: await (await import("./encargos")).leerPersonalizado(o.id, { usuario: userId }) } : null,
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at, de: m.de })) } : null,

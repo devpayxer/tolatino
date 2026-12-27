@@ -17,7 +17,8 @@ Una cocina te prepara 3, 5 o 7 platos cada semana y los recoges el mismo día. S
 | Caso | Qué pasa |
 |---|---|
 | No escoges tus platos | Te va el menú de la cocina. Si choca con tu alergia, tienes que escoger tú; si no, esa semana no se cobra. |
-| Cambia tu alergia | Cámbiala desde tu plan, en **Cambiar mis platos**, hasta el corte. Si el negocio no atiende alergias por la app, llámale antes. |
+| Marcas una alergia | La cocina te dice si puede prepararlo así. Sin su sí antes del corte, esa semana no se cobra. Si dice que no puede, tampoco. Te avisamos en los dos casos. |
+| Cambia tu alergia | Cámbiala desde tu plan, en **Cambiar mis platos**, hasta el corte. La cocina tiene que contestarte otra vez. Si el negocio no atiende alergias por la app, llámale antes. |
 | Se cobró y el pedido no se pudo crear | Ese cobro vuelve entero a tu tarjeta, sin que pidas nada. Si todavía hay tiempo, se cobra otra vez, una sola vez. |
 | Saltas una semana | Antes del corte, gratis. Después del corte la cocina ya compró: no se puede saltar ni se devuelve. |
 | Pausas | De 1 a 8 semanas. Al terminar la pausa te preguntamos: no vuelve a cobrar si no dices que sí. |
@@ -48,5 +49,6 @@ A kitchen makes you 3, 5 or 7 meals each week and you pick them up on the same d
 - **Price goes up:** at least 14 days' notice, and you never pay it unless you accept. **Price goes down:** you pay less, nothing to do. **Tax or fees go up:** you're asked to accept the new amount; if not, that week is skipped.
 - **The kitchen can't cook:** before the cutoff nobody pays; after it, you get everything back. **Full:** tap **Notify me**.
 - **Pickup only** for now. **Changing size:** end your plan and join again. **Deleting your account** ends the plan.
-- **If your allergy changes:** update it from your plan until the cutoff. **Charged but the order could not be created:** that charge is refunded in full on its own.
+- **You mark an allergy:** the kitchen says if it can make it that way. Without its yes before the cutoff, or if it says no, that week isn't charged, and we let you know.
+- **If your allergy changes:** update it from your plan until the cutoff; the kitchen has to answer again. **Charged but the order could not be created:** that charge is refunded in full on its own.
 - **Allergies:** To'Latino never promises a meal is free of something. Ask the kitchen.

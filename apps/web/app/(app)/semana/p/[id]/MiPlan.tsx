@@ -112,8 +112,13 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
   const saltar = puede ? boton(E2("Saltar esta semana", "Skip this week"), () => void hacer(() => conRed(() => saltarSemana(sem.caja!), { repetible: true })), "secondary") : null;
   const cambiar = puede && sem.menu ? boton(falta ? E2("Escoger mis platos", "Choose my meals") : E2("Cambiar mis platos", "Change my meals"), mi, pronto && !falta ? "secondary" : "action") : null;
   const dos = puede ? <div className={`mt-4 grid gap-2 ${cambiar ? "grid-cols-2" : ""}`}>{saltar}{cambiar}</div> : null;
+  // Su alergia: la cocina dice si puede. Mientras no diga que sí, no se cobra.
+  const rec = p.peticion === "rechazada", esp = p.peticion === "pendiente";
+  const siContesta = esp ? E2(" Solo si la cocina dice antes que puede prepararlo con tu alergia.", " Only if the kitchen first says it can make it with your allergy.") : "";
   let cab: ReactNode;
   if (!sem) cab = <Encabezado k={E2("TU PLAN", "YOUR PLAN")} t={E2("No hay una semana por cobrar", "No week is coming up to be charged")} s={E2("Cuando la cocina abra la próxima, la ves aquí.", "When the kitchen opens the next one, you’ll see it here.")} />;
+  else if (rec && (puede || rechazada)) cab = (
+    <Encabezado k={E2("NO SE COBRA", "NO CHARGE")} t={E2("La cocina no puede con tu alergia", "The kitchen can’t work with your allergy")} s={E2(`${n} dijo que no puede preparar tu comida con la alergia que anotaste. No pagas nada. Si no vas a seguir, termina tu plan.`, `${n} said it can’t make your meals with the allergy you noted. You pay nothing. If you won’t continue, end your plan.`)} />);
   else if (rechazada) cab = (
     <Encabezado k={E2("NO SE PUDO COBRAR", "PAYMENT DIDN’T GO THROUGH")} t={E2("Tu tarjeta no pasó", "Your card was declined")} s={E2(`Probamos otra vez el ${momento(sem.otra!, true)}. Si no pasa, la semana del ${fecha(sem.dia, true)} se salta sola y no pagas nada.`, `We’ll try again ${momento(sem.otra!, false)}. If it doesn’t go through, the week of ${fecha(sem.dia, false)} is skipped and you pay nothing.`)}>
       <div className="mt-4 grid gap-2">{boton(E2(`Pagar ${usd(total)}`, `Pay ${usd(total)}`), () => void hacer(() => conRed(() => pagarSemana(sem.caja!), { repetible: true })))}<Suelto off={ocupado} on={() => void hacer(() => conRed(() => saltarSemana(sem.caja!), { repetible: true }))}>{E2("Saltar esta semana", "Skip this week")}</Suelto></div></Encabezado>);
@@ -127,10 +132,10 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
         : E2("La cocina no dejó platos puestos para tu plan. Si no escoges, esta semana se salta y no pagas nada.", "The kitchen didn’t set meals for your plan. If you don’t choose, this week is skipped and you pay nothing.")}>{dos}</Encabezado>);
   else if (pronto) cab = (
     <Encabezado k={sem.corte.slice(0, 10) === hoy ? E2("HOY SE COBRA", "CHARGED TODAY") : E2("MAÑANA SE COBRA", "CHARGED TOMORROW")} t={E2(`${usd(total)}, el ${momento(sem.corte, true)}`, `${usd(total)}, ${momento(sem.corte, false)}`)}
-      s={E2(`Es tu comida del ${fecha(sem.dia, true)}. Si no la quieres, sáltala antes de esa hora y no pagas nada.`, `It’s your meals for ${fecha(sem.dia, false)}. If you don’t want them, skip before then and you pay nothing.`)}>{dos}</Encabezado>);
+      s={E2(`Es tu comida del ${fecha(sem.dia, true)}. Si no la quieres, sáltala antes de esa hora y no pagas nada.`, `It’s your meals for ${fecha(sem.dia, false)}. If you don’t want them, skip before then and you pay nothing.`) + siContesta}>{dos}</Encabezado>);
   else cab = (
     <Encabezado k={E2("ESTA SEMANA", "THIS WEEK")} t={E2(`Tu comida es para el ${fecha(sem.dia, true)}`, `Your meals are set for ${fecha(sem.dia, false)}`)}
-      s={E2(`Se cobran ${usd(total)} el ${momento(sem.corte, true)}. Hasta ahí cambias o saltas gratis.`, `${usd(total)} is charged ${momento(sem.corte, false)}. Until then, change or skip for free.`)}>{dos}</Encabezado>);
+      s={E2(`Se cobran ${usd(total)} el ${momento(sem.corte, true)}. Hasta ahí cambias o saltas gratis.`, `${usd(total)} is charged ${momento(sem.corte, false)}. Until then, change or skip for free.`) + siContesta}>{dos}</Encabezado>);
 
   // Las demás semanas, una fila cada una con lo único que se puede hacer.
   const resto = p.semanas.filter((s) => s.dia >= hoy && s.semana !== sem?.semana);
@@ -145,6 +150,7 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
       : s.estado === "por_cobrar" ? { t: E2("Se está cobrando", "Being charged"), s: usd(s.total) }
       : s.cerrada ? { t: E2("Ya cerró", "Closed"), s: nada }
       : !s.menu ? { t: E2("El menú todavía no sale", "The menu isn’t out yet"), s: hasta, ...(s.caja ? { der: [E2("Saltar", "Skip"), () => void hacer(() => conRed(() => saltarSemana(s.caja!), { repetible: true }))] } : {}) }
+      : rec ? { t: E2("La cocina no puede con tu alergia", "The kitchen can’t work with your allergy"), s: nada }
       : { t: s.falta ? E2("Faltan tus platos", "Your meals are missing") : s.escogio ? E2("Tus platos", "Your meals") : E2("Menú de la cocina", "Kitchen’s menu"), s: hasta, ...(s.caja ? { der: [s.escogio ? E2("Cambiar", "Change") : E2("Escoger", "Choose"), () => menuDe(s)] } : {}) };
     return x;
   };
@@ -165,7 +171,7 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
       {desk ? lleva : null}
       <div className={caja}><div className={K}>{E2("TU PLAN", "YOUR PLAN")}</div><div className="mt-2.5 flex items-baseline justify-between gap-3"><span className="text-[14px] font-bold">{platosSemana(p.dias, es)}</span><span className="text-[14px] font-bold">{usd(p.cents)}</span></div>
         <div className="mt-1 text-[12px] font-medium text-ink/60">{E2(`Con impuesto y cargos: ${usd(total)}`, `With tax and fees: ${usd(total)}`)}{sem && sem.estado === "abierta" ? E2(` · cierra a las ${horaPared(sem.corte.slice(11))}`, ` · closes at ${horaPared(sem.corte.slice(11))}`) : ""}</div>
-        {p.alergenos.length || p.nota ? <div className="mt-1 break-words text-[12px] font-medium text-ink/60">{E2("Con tu alergia anotada", "Your allergy is noted")}</div> : null}
+        {p.alergenos.length || p.nota ? <div className="mt-1 break-words text-[12px] font-medium text-ink/60">{rec ? E2("La cocina no puede con tu alergia", "The kitchen can’t work with your allergy") : esp ? E2("Tu alergia espera la respuesta de la cocina", "Your allergy is waiting for the kitchen’s answer") : E2("La cocina puede prepararlo con tu alergia", "The kitchen can make it with your allergy")}</div> : null}
         {filaTarjeta ? <div className="mt-3">{filaTarjeta}</div> : null}</div>
       {escribir}
       {confirmar ?? <div className="grid grid-cols-2 gap-2"><Suelto on={() => { setAviso(null); setPausando(true); }}>{E2("Pausar", "Pause")}</Suelto><Suelto rojo on={() => setSeguro(true)}>{E2("Terminar", "End plan")}</Suelto></div>}

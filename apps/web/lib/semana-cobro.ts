@@ -12,7 +12,7 @@ import { ENTORNO } from "./entorno";
 import { reglaCargos } from "./margenes";
 import { cargosDe, type Cargos } from "./margenes-calculo";
 import { parteFuera, puedeCobrarNuevo } from "./partes-vivas";
-import { PORQUE, type MotivoCaja } from "./semana-comun";
+import { PORQUE, type MotivoCaja, type PeticionSemana } from "./semana-comun";
 
 /* C-10 (LM; plan docs/diseno/plan/comida-parte-2.md, W1 a W15; base 1432) · Comida por semana: el cobro del corte y lo que lo rodea. Comparado con CookUnity (saltar o cambiar hasta el corte) y HelloFresh
    (un corte fijo por semana). Las reglas:
@@ -41,9 +41,9 @@ export async function cuentaSemana(c: Q, plan: string, ciudad: string, cents: nu
 const VIVA = (biz: string, ciudad: string) => `(flag_en_ciudad('comida.semana', ${ciudad}) and exists (select 1 from businesses viva where viva.id = ${biz} and viva.modules_off->'semana' is null and viva.modules_off->'pedidos' is null and negocio_recibe(viva.id) and not (viva.works_from_home and viva.id = any (cocinas_de_casa()) and not permiso_vigente(viva.id, 'licencia_alimentos_casa'))))`;
 
 /* ── Los datos de una caja para avisar ── */
-type Dato = { id: string; cliente: string; plan: string; uid: string; nombre: string | null; biz: string; negocio: string; ciudad: string; tz: string; dia: string; corte: string; cents: number; tope: number; dias: number; estado: string; motivo: MotivoCaja | null; semana: string; falta: string | null; otra: string | null; viva: boolean };
+type Dato = { id: string; cliente: string; plan: string; uid: string; nombre: string | null; biz: string; negocio: string; ciudad: string; tz: string; dia: string; corte: string; cents: number; tope: number; dias: number; estado: string; motivo: MotivoCaja | null; semana: string; falta: string | null; peticion: PeticionSemana; otra: string | null; viva: boolean };
 const DATO = `select x.id::text, k.id::text as cliente, k.plan_id::text as plan, k.user_id::text as uid, nullif(u.first_name, '') as nombre, k.business_id as biz, b.name as negocio, k.city_id as ciudad, c.timezone as tz, s.recoge_on::text as dia, s.id::text as semana,
-    to_char(s.corte at time zone c.timezone, ${PARED}) as corte, x.cents, coalesce(a.total_cents, 0) as tope, x.dias, x.estado, x.motivo, case when x.estado = 'abierta' and s.estado = 'publicada' then semana_falta(x.id) end as falta, to_char(x.proximo_at at time zone c.timezone, ${PARED}) as otra, ${VIVA("k.business_id", "k.city_id")} as viva
+    to_char(s.corte at time zone c.timezone, ${PARED}) as corte, x.cents, coalesce(a.total_cents, 0) as tope, x.dias, x.estado, x.motivo, case when x.estado = 'abierta' and s.estado = 'publicada' then semana_falta(x.id) end as falta, semana_peticion(k.id) as peticion, to_char(x.proximo_at at time zone c.timezone, ${PARED}) as otra, ${VIVA("k.business_id", "k.city_id")} as viva
   from semana_cajas x join semanas s on s.id = x.semana_id join semana_clientes k on k.id = x.cliente_id join users u on u.id = k.user_id join businesses b on b.id = k.business_id join cities c on c.id = k.city_id left join lateral semana_acepto(k.id, s.recoge_on) a on true`;
 const datoDe = async (caja: string): Promise<Dato | null> => (await qAcceso<Dato>(SIS, `${DATO} where x.id = $1::bigint`, [caja])).rows[0] ?? null;
 export async function decir(uid: string, cliente: string, tpl: string, v: Record<string, string | Bi>, unaVez: string): Promise<boolean> {
@@ -60,11 +60,13 @@ export async function avisarCorte(caja: string): Promise<boolean> {
   const d = await datoDe(caja);
   if (!d || d.estado !== "abierta" || !d.viva) return false;
   const que = { negocio: d.negocio, dia: diaTexto(d.dia), corte: momentoTexto(d.corte) };
+  if (d.peticion === "rechazada") return false; // ya se le dijo: no se le cobra
   if (d.falta) { await decir(d.uid, d.cliente, "sem_escoge", que, `sem_escoge24:${caja}`); return false; }
   const K = await cuentaSemana(db(), d.plan, d.ciudad, d.cents);
   if (!K) return false;
+  // Con su alergia sin contestar, el monto y la hora van igual, con la condición: así el «sí» de la cocina no acorta el aviso.
   // Si el total subió, el aviso lo dice y pide aceptarlo; con el monto de hoy en la llave: si vuelve a cambiar antes del corte, se dice otra vez.
-  if (!(await decir(d.uid, d.cliente, K.total > d.tope ? "sem_monto" : "sem_aviso", { ...que, monto: usd(K.total) }, `sem_aviso:${caja}:${K.total}`))) return false;
+  if (!(await decir(d.uid, d.cliente, K.total > d.tope ? "sem_monto" : d.peticion === "pendiente" ? "sem_aviso_peticion" : "sem_aviso", { ...que, monto: usd(K.total) }, `sem_aviso:${caja}:${K.total}`))) return false;
   return (await qAcceso<{ si: boolean }>(SIS, `select semana_avisada($1::bigint) as si`, [caja])).rows[0]?.si === true;
 }
 
@@ -95,7 +97,24 @@ async function aplicarFallo(caja: string): Promise<boolean> {
 }
 async function decirSaltada(d: Dato): Promise<void> {
   if (!d.motivo) return;
-  if (await decir(d.uid, d.cliente, "sem_saltada", { negocio: d.negocio, dia: diaTexto(d.dia), porque: PORQUE[d.motivo] }, `sem_saltada:${d.id}`)) await una(`sem_dicha:${d.id}`);
+  const a = await decir(d.uid, d.cliente, "sem_saltada", { negocio: d.negocio, dia: diaTexto(d.dia), porque: PORQUE[d.motivo] }, `sem_saltada:${d.id}`);
+  const b = d.motivo !== "peticion_sin" || (await decirCocina(d.biz, "biz_sem_peticion_sin", { cliente: d.nombre ?? ALGUIEN, dia: diaTexto(d.dia) }, `biz_sem_peticion_sin:${d.id}`));
+  if (a && b) await una(`sem_dicha:${d.id}`);
+}
+/* La alergia de quien está apuntado: a la cocina, que tiene una por contestar (sin decir cuál), en cuanto se escribe y otra vez el día del corte; a la persona, lo que contestó. Una vez por versión: si la cambia, empieza de nuevo. */
+type Pet = { v: number; r: PeticionSemana; uid: string; nombre: string | null; biz: string; negocio: string; limite: string | null; otra: string | null };
+const petDe = async (cliente: string): Promise<Pet | null> => (await qAcceso<Pet>(SIS, `select d.alergia_v as v, semana_peticion(k.id) as r, k.user_id::text as uid, nullif(u.first_name, '') as nombre, k.business_id as biz, b.name as negocio, to_char(s.corte at time zone c.timezone, ${PARED}) as limite, case when s.corte <= now() + interval '24 hours' then s.id::text end as otra
+   from semana_datos d join semana_clientes k on k.id = d.cliente_id join users u on u.id = k.user_id join businesses b on b.id = k.business_id join cities c on c.id = k.city_id
+   left join lateral (select s.id, s.corte from semana_cajas x join semanas s on s.id = x.semana_id where x.cliente_id = k.id and x.estado = 'abierta' and s.corte > now() order by s.corte limit 1) s on true where k.id = $1::bigint and k.estado <> 'terminado'`, [cliente])).rows[0] ?? null;
+export async function pedirRespuesta(cliente: string, otra = false): Promise<void> {
+  const p = await petDe(cliente);
+  if (p?.r !== "pendiente" || !p.limite || (otra && !p.otra)) return;
+  const k = otra ? `sem_peticion_otra:${cliente}:${p.v}:${p.otra}` : `sem_peticion_dicha:${cliente}:${p.v}`;
+  if (await decirCocina(p.biz, "biz_sem_peticion", { cliente: p.nombre ?? ALGUIEN, limite: momentoTexto(p.limite) }, `biz_${k}`)) await una(k);
+}
+export async function decirRespuesta(cliente: string): Promise<void> {
+  const p = await petDe(cliente);
+  if (p && (p.r === "aceptada" || p.r === "rechazada") && (await decir(p.uid, cliente, p.r === "aceptada" ? "sem_peticion_si" : "sem_peticion_no", { negocio: p.negocio }, `sem_peticion_r:${cliente}:${p.v}`))) await una(`sem_peticion_r_dicha:${cliente}:${p.v}`);
 }
 async function decirDetenido(cliente: string): Promise<void> {
   const k = (await qAcceso<{ uid: string; biz: string; negocio: string; nombre: string | null; vez: string }>(SIS, `select k.user_id::text as uid, k.business_id as biz, b.name as negocio, nullif(u.first_name, '') as nombre, extract(epoch from k.updated_at)::bigint::text as vez from semana_clientes k join businesses b on b.id = k.business_id join users u on u.id = k.user_id where k.id = $1::bigint and k.estado = 'detenido'`, [cliente])).rows[0];
@@ -104,7 +123,7 @@ async function decirDetenido(cliente: string): Promise<void> {
   if (a && b) await una(`sem_detenido_dicho:${cliente}:${k.vez}`);
 }
 
-type Empieza = { a: Intencion } | { no: MotivoCaja } | null;
+type Empieza = { a: Intencion } | { no: MotivoCaja } | { espera: true } | null;
 /* Paso 1: con la semana y la caja tomadas se decide y se anota el cobro en la misma transacción. quien: el corte (y su segunda vez), o la persona que paga lo que no pasó con otra tarjeta. */
 async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empieza> {
   const CF = await import("./cobro-fuera");
@@ -114,7 +133,7 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
   if (!n) return null;
   const T = await tarjetaDe(n.biz);
   return txAcceso(SIS, async (c): Promise<Empieza> => {
-    const t = (await c.query<{ clave: string; cents: number; tope: number; falta: "tarde" | "sin_aviso" | "precio" | "escoger" | "pausa" | "fin" | null }>(`select clave::text, cents, tope, falta from semana_tomar($1::bigint)`, [caja])).rows[0];
+    const t = (await c.query<{ clave: string; cents: number; tope: number; falta: "tarde" | "sin_aviso" | "precio" | "escoger" | "pausa" | "fin" | "peticion_no" | "peticion_sin" | null }>(`select clave::text, cents, tope, falta from semana_tomar($1::bigint)`, [caja])).rows[0];
     if (!t) return null;
     const k = (await c.query<{ uid: string; biz: string; ciudad: string; plan: string; pm: string; toca: boolean; on: boolean; devueltas: number }>(
       `select k.user_id::text as uid, k.business_id as biz, k.city_id as ciudad, k.plan_id::text as plan, k.pm, coalesce(x.proximo_at <= clock_timestamp(), true) as toca, ${VIVA("k.business_id", "k.city_id")} as on,
@@ -124,6 +143,8 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
     if ((await c.query(`select 1 from offsession_charges where kind = 'semana' and ref_id = $1 and status = 'pending'`, [caja])).rowCount) return null;
     if (quien === "corte" && !k.toca && t.falta !== "tarde") return null;
     const cerrar = async (m: MotivoCaja): Promise<Empieza> => ((await c.query<{ si: boolean }>(`select semana_cerrar($1::bigint, $2) as si`, [caja, m])).rows[0]?.si ? { no: m } : null);
+    // Paga ella misma y la cocina todavía no contesta su alergia: ni se cobra ni se pierde la semana. La cierra su segunda vez.
+    if (t.falta === "peticion_sin" && quien === "persona") return { espera: true };
     if (t.falta) return cerrar(t.falta);
     // Dos veces cobrada sin poder crear el pedido (y devuelta): no se prueba una tercera.
     if (k.devueltas >= 2) return cerrar("apagada");
@@ -140,7 +161,7 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
 type Detalle = { quien: string; clave: string; sub: number; tax: number; tasa: number; servicio: number; pequeno: number; regla: string | null };
 class YaCerrada extends Error {}
 /* Lo que dice la base cuando la regla de cargos de ese cobro ya no es la que rige (operations_cargos_antes). */
-const SIN_REGLA = ["cargo_servicio_regla", "cargo_servicio"];
+const SIN_REGLA = ["cargo_servicio_regla", "cargo_servicio", "semana_peticion"];
 /* Paso 3, con el banco cobrado: el pedido, su cobro y la caja cerrada, en la transacción que marca hecho el cobro. */
 async function guardarPedido(c: PoolClient, a: Intencion, h: { pi: string; marca: string | null; l4: string | null }): Promise<void> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, SIS);
@@ -202,6 +223,7 @@ export async function cobrarCaja(caja: string, quien: "corte" | "persona" = "cor
   if (quien === "corte") await aplicarFallo(caja);
   const e = await empezar(caja, quien);
   if (!e) return { ok: false, msg: { es: "Esa semana ya no está por cobrar. Actualiza la pantalla.", en: "That week is no longer waiting for payment. Refresh the screen." } };
+  if ("espera" in e) return { ok: false, msg: { es: "La cocina todavía no contesta tu alergia. En cuanto diga que puede prepararlo, pagas.", en: "The kitchen hasn’t answered your allergy yet. As soon as it says it can make it, you can pay." } };
   if ("no" in e) { const d = await datoDe(caja); if (d) await decirSaltada(d); return { ok: false, msg: PORQUE[e.no] }; }
   return terminar(e.a);
 }
@@ -246,6 +268,8 @@ export async function devolverPedido(biz: string, numero: string, actor: string,
 type Fila = { id: string };
 type Pide = (vistos: string[]) => Promise<{ rows: Fila[] }>;
 const NUEVA = (a: string) => `not (${a}.id = any($1::bigint[]))`;
+/* Espera respuesta de la cocina, con una semana por delante y la comida por semana en marcha. */
+const ESPERA = `k.estado = 'activo' and semana_peticion(k.id) = 'pendiente' and ${VIVA("k.business_id", "k.city_id")} and exists (select 1 from semana_cajas x join semanas s on s.id = x.semana_id where x.cliente_id = k.id and x.estado = 'abierta' and s.corte > now())`;
 const VIENE = "s.estado in ('borrador', 'publicada') and s.corte > now()";
 const PASOS = {
   /* Las 4 semanas que vienen y la caja de cada quien. */
@@ -256,12 +280,18 @@ const PASOS = {
   faltaMenu: (v) => qAcceso<Fila>(SIS, `select s.id::text from semanas s join semana_planes p on p.id = s.plan_id where s.estado = 'borrador' and p.retirado_at is null and s.corte > now() + interval '24 hours' and s.corte <= now() + interval '72 hours' and ${VIVA("s.business_id", "s.city_id")} and ${NUEVA("s")} and not exists (select 1 from notif_once n where n.key = 'sem_falta_dicha:' || s.id) order by s.corte, s.id limit 50`, [v]),
   menu: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'abierta' and s.estado = 'publicada' and s.corte > now() + interval '24 hours' and ${VIVA("s.business_id", "s.city_id")} and ${NUEVA("x")} and not exists (select 1 from notif_once n where n.key = 'sem_menu_dicho:' || x.id) order by s.corte, x.id limit 50`, [v]),
   /* W13 · Si el barrido estuvo parado y quedan menos de 12 horas, ya no es un aviso a tiempo: no se manda, y esa semana no se cobra (sin_aviso). A quien se apuntó, volvió o escogió tarde se le dice en ese momento (semana › siFaltaPoco). */
-  avisar: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'abierta' and x.aviso_at is null and s.estado = 'publicada' and s.corte <= now() + interval '24 hours' and (s.corte > now() + interval '12 hours' or s.corte > now() and x.created_at > s.corte - interval '24 hours') and ${VIVA("s.business_id", "s.city_id")} and ${NUEVA("x")} order by s.corte, x.id limit 50`, [v]),
+  avisar: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'abierta' and x.aviso_at is null and semana_peticion(x.cliente_id) is distinct from 'rechazada' and s.estado = 'publicada' and s.corte <= now() + interval '24 hours' and (s.corte > now() + interval '12 hours' or s.corte > now() and x.created_at > s.corte - interval '24 hours') and ${VIVA("s.business_id", "s.city_id")} and ${NUEVA("x")} order by s.corte, x.id limit 50`, [v]),
   cortar: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'abierta' and s.estado = 'publicada' and s.corte <= now() and ${NUEVA("x")} order by s.corte, x.id limit 50`, [v]),
   repetir: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'por_cobrar' and s.estado = 'publicada' and x.proximo_at <= now() and x.updated_at < now() - interval '1 minute' and ${NUEVA("x")} order by x.proximo_at, x.id limit 50`, [v]),
   devolver: (v) => qAcceso<Fila>(SIS, `select s.id::text from semanas s where s.estado = 'cancelada' and s.corte > now() - interval '30 days' and ${NUEVA("s")} and exists (select 1 from semana_cajas x left join operations o on o.id = x.operation_id where x.semana_id = s.id and (x.estado = 'por_cobrar' or x.estado = 'cobrada' and o.status = 'confirmed')) order by s.id limit 50`, [v]),
-  decir: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x where x.estado in ('saltada', 'no_paso') and x.motivo in ('cocina', 'sin_menu', 'escoger', 'monto', 'apagada', 'sin_aviso', 'tarde', 'equipo', 'tarjeta') and x.updated_at > now() - interval '3 days' and ${NUEVA("x")} and not exists (select 1 from notif_once n where n.key = 'sem_dicha:' || x.id)
+  decir: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x where x.estado in ('saltada', 'no_paso') and x.motivo in ('cocina', 'sin_menu', 'escoger', 'monto', 'apagada', 'sin_aviso', 'tarde', 'equipo', 'tarjeta', 'peticion_no', 'peticion_sin') and x.updated_at > now() - interval '3 days' and ${NUEVA("x")} and not exists (select 1 from notif_once n where n.key = 'sem_dicha:' || x.id)
       and not exists (select 1 from semana_clientes k where k.id = x.cliente_id and k.estado = 'detenido') order by x.updated_at, x.id limit 50`, [v]),
+  /* Una alergia por contestar: al escribirla (si el aviso no salió entonces) y otra vez en las 24 horas antes del corte, si ya pasaron 3 horas del primero. */
+  peticion: (v) => qAcceso<Fila>(SIS, `select k.id::text from semana_datos d join semana_clientes k on k.id = d.cliente_id where ${ESPERA} and ${NUEVA("k")} and not exists (select 1 from notif_once n where n.key = 'sem_peticion_dicha:' || k.id || ':' || d.alergia_v) order by k.id limit 50`, [v]),
+  peticionOtra: (v) => qAcceso<Fila>(SIS, `select k.id::text from semana_datos d join semana_clientes k on k.id = d.cliente_id join notif_once y on y.key = 'sem_peticion_dicha:' || k.id || ':' || d.alergia_v and y.at < now() - interval '3 hours'
+      join lateral (select s.id from semana_cajas x join semanas s on s.id = x.semana_id where x.cliente_id = k.id and x.estado = 'abierta' and s.corte > now() and s.corte <= now() + interval '24 hours' order by s.corte limit 1) s on true
+      where ${ESPERA} and ${NUEVA("k")} and not exists (select 1 from notif_once n where n.key = 'sem_peticion_otra:' || k.id || ':' || d.alergia_v || ':' || s.id) order by k.id limit 50`, [v]),
+  respuesta: (v) => qAcceso<Fila>(SIS, `select k.id::text from semana_datos d join semana_clientes k on k.id = d.cliente_id where k.estado <> 'terminado' and d.contesto_at > now() - interval '3 days' and semana_peticion(k.id) in ('aceptada', 'rechazada') and ${NUEVA("k")} and not exists (select 1 from notif_once n where n.key = 'sem_peticion_r_dicha:' || k.id || ':' || d.alergia_v) order by k.id limit 50`, [v]),
   detenidos: (v) => qAcceso<Fila>(SIS, `select k.id::text from semana_clientes k where k.estado = 'detenido' and k.updated_at > now() - interval '3 days' and ${NUEVA("k")} and not exists (select 1 from notif_once n where n.key = 'sem_detenido_dicho:' || k.id || ':' || extract(epoch from k.updated_at)::bigint) order by k.id limit 50`, [v]),
   resumir: (v) => qAcceso<Fila>(SIS, `select s.id::text from semanas s where s.estado = 'publicada' and s.resumen_at is null and s.corte <= now() and s.corte > now() - interval '10 days' and ${NUEVA("s")} and not exists (select 1 from semana_cajas x where x.semana_id = s.id and x.estado in ('abierta', 'por_cobrar')) order by s.corte, s.id limit 50`, [v]),
   /* W15 · La pausa terminó: se pregunta tres días antes del corte de su primera semana. No se cobra sola. */
@@ -287,6 +317,7 @@ const HACE: Record<keyof typeof PASOS, (id: string) => Promise<unknown>> = {
   menu: async (id) => { const d = await datoDe(id); if (d && (await decir(d.uid, d.cliente, d.falta ? "sem_escoge" : "sem_menu", { negocio: d.negocio, dia: diaTexto(d.dia), corte: momentoTexto(d.corte) }, `sem_menu:${id}`))) await una(`sem_menu_dicho:${id}`); },
   avisar: avisarCorte, cortar: (id) => cobrarCaja(id), repetir: (id) => cobrarCaja(id), devolver: devolverSemana,
   decir: async (id) => { const d = await datoDe(id); if (d) await decirSaltada(d); },
+  peticion: (id) => pedirRespuesta(id), peticionOtra: (id) => pedirRespuesta(id, true), respuesta: decirRespuesta,
   detenidos: decirDetenido,
   resumir: async (id) => {
     const s = (await qAcceso<{ biz: string; dia: string; n: number; platos: number }>(SIS, `select s.business_id as biz, s.recoge_on::text as dia, count(x.id) filter (where x.estado = 'cobrada')::int as n, coalesce(sum(x.dias) filter (where x.estado = 'cobrada'), 0)::int as platos from semanas s left join semana_cajas x on x.semana_id = s.id where s.id = $1::bigint group by s.id`, [id])).rows[0]!;
@@ -327,7 +358,7 @@ async function avisarEspera(): Promise<number> {
 export async function barrerSemanas(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("semanas");
   let n = 0;
-  for (const k of ["sinParte", "noAcepto", "sinMenu", "abrir", "avisar", "cortar", "repetir", "devolver", "decir", "detenidos", "resumir", "faltaMenu", "menu", "preguntar", "precio", "fin", "vaciar"] as const)
+  for (const k of ["sinParte", "noAcepto", "sinMenu", "abrir", "peticion", "peticionOtra", "respuesta", "avisar", "cortar", "repetir", "devolver", "decir", "detenidos", "resumir", "faltaMenu", "menu", "preguntar", "precio", "fin", "vaciar"] as const)
     await B.uno(k, () => U.porTandas(B, 50, async (vistos) => (await PASOS[k](vistos)).rows, (x) => `${k} ${x.id}`, async (x) => { await HACE[k](x.id); n++; }, { clave: (x) => x.id }));
   await B.uno("espera", avisarEspera);
   B.fin();

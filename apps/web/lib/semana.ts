@@ -7,8 +7,8 @@ import { usd } from "./dinero-comun";
 import { diaTexto, momentoTexto } from "./encargos-comun";
 import { puedeVender } from "./fogon";
 import type { Cargos } from "./margenes-calculo";
-import { ALGUIEN, avisarCorte, cobrarCaja, cuentaSemana, decir, decirCocina, soltarRechazadas } from "./semana-cobro";
-import { PAUSA_MAX, TAMANOS, textoAcepto, type EstadoCaja, type MotivoCaja } from "./semana-comun";
+import { ALGUIEN, avisarCorte, cobrarCaja, cuentaSemana, decir, decirCocina, pedirRespuesta, soltarRechazadas } from "./semana-cobro";
+import { PAUSA_MAX, TAMANOS, textoAcepto, type EstadoCaja, type MotivoCaja, type PeticionSemana } from "./semana-comun";
 import { fijarTarjeta, TARJETA_QUITADA } from "./tarjeta-viva";
 import { topePersona } from "./tope-persona";
 
@@ -103,6 +103,8 @@ const siFaltaPoco = async (cliente: string) => {
   for (const x of (await qAcceso<{ id: string }>({ sistema: "semana" }, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.cliente_id = $1::bigint and x.estado = 'abierta' and x.aviso_at is null and s.estado = 'publicada' and s.corte > now() and s.corte <= now() + interval '24 hours'`, [cliente])).rows)
     await avisarCorte(x.id).catch((e) => console.error(`[semana] aviso ${x.id}: queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 };
+/* La cocina se entera en el momento de que tiene una alergia por contestar; si algo falla, lo repite el barrido. */
+const pedir = (cliente: string) => pedirRespuesta(cliente).catch((e) => console.error(`[semana] plan ${cliente}: el aviso queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 const abrirSemanas = (plan: string) => qAcceso({ sistema: "semana" }, `select semana_abrir($1::bigint)`, [plan]).then(() => undefined, (e) => console.error(`[semana] abrir ${plan}: queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 
 /* ── Apuntarse ── Hoy no se cobra nada. total: el que la persona vio y aceptó; si no es el de ahora, se le enseña el nuevo y no se apunta. */
@@ -141,6 +143,7 @@ export async function apuntarse(uid: string, i: ApuntarIn): Promise<{ ok: true; 
   const corte = momentoTexto(d.corte);
   await decir(uid, r.id, "sem_apuntado", { negocio: d.negocio, platos: String(i.dias), monto: usd(i.total), corte }, `sem_apuntado:${r.id}`);
   await decirCocina(d.biz, "biz_sem_nuevo", { cliente: d.nombre ?? ALGUIEN, platos: String(i.dias), dia: diaTexto(d.dia) }, `biz_sem_nuevo:${r.id}`);
+  if (i.alergia) await pedir(r.id);
   await siFaltaPoco(r.id);
   return { ok: true, id: r.id };
 }
@@ -150,12 +153,12 @@ const aceptar = (c: Q, cliente: string, ciudad: string, cents: number, total: nu
 
 /* ── Mi plan ── */
 export type SemanaMia = { caja: string | null; semana: string; dia: string; corte: string; cerrada: boolean; menu: boolean; estado: EstadoCaja | "cocina"; motivo: MotivoCaja | null; falta: "alergia" | "menu" | null; escogio: boolean; platos: { nombre: Bi; foto: string | null; n: number }[]; total: number; numero: string | null; otra: string | null; devuelta: boolean; porCocina: boolean /* la cocina canceló esa semana (no el equipo) */ };
-export type MiPlan = { id: string; tz: string; negocio: { id: string; nombre: string; zona: string }; dias: number; cents: number; tope: number; estado: "activo" | "pausa" | "detenido" | "terminado"; por: string | null; pausa: string | null; pregunta: boolean; pm: string; tarjeta: { marca: string; l4: string } | null; alergenos: string[]; nota: string | null; alergias: boolean;
+export type MiPlan = { id: string; tz: string; negocio: { id: string; nombre: string; zona: string }; dias: number; cents: number; tope: number; estado: "activo" | "pausa" | "detenido" | "terminado"; por: string | null; pausa: string | null; pregunta: boolean; pm: string; tarjeta: { marca: string; l4: string } | null; alergenos: string[]; nota: string | null; peticion: PeticionSemana; alergias: boolean;
   semanas: SemanaMia[]; precio: { antes: number; ahora: number; dia: string; termina: boolean; total: number } | null; sube: { total: number; tope: number } | null; sigue: { dia: string; corte: string } | null; ofrece: boolean };
 export async function miPlan(uid: string, id: string): Promise<MiPlan | null> {
   if (!ID.test(id)) return null;
   const k = (await qAcceso<Omit<MiPlan, "semanas" | "precio" | "sube" | "sigue" | "negocio" | "tarjeta"> & { biz: string; nombre: string; zona: string; ciudad: string; plan: string; nuevo: number | null; pdesde: string | null; acepto_ultimo: number; no_acepta: string; marca: string | null; l4: string | null }>({ usuario: uid },
-    `select k.id::text, c.timezone as tz, k.business_id as biz, b.name as nombre, c.name as zona, k.city_id as ciudad, k.plan_id::text as plan, k.dias, k.estado, k.terminado_por as por, k.pausa_hasta::text as pausa, k.preguntado_at is not null as pregunta, k.pm, coalesce(d.alergenos, '{}'::text[]) as alergenos, d.alergia_nota as nota,
+    `select k.id::text, c.timezone as tz, k.business_id as biz, b.name as nombre, c.name as zona, k.city_id as ciudad, k.plan_id::text as plan, k.dias, k.estado, k.terminado_por as por, k.pausa_hasta::text as pausa, k.preguntado_at is not null as pregunta, k.pm, coalesce(d.alergenos, '{}'::text[]) as alergenos, d.alergia_nota as nota, semana_peticion(k.id) as peticion,
             a.cents, a.total_cents as tope, u.cents as acepto_ultimo, semana_precio_de(p, k.dias) as nuevo, case when p.precio_desde > (now() at time zone c.timezone)::date then p.precio_desde::text end as pdesde, p.no_acepta, p.retirado_at is null and p.activo as ofrece, t.marca, t.l4,
             coalesce((select m.alergias from menu_settings m where m.business_id = k.business_id), true) as alergias
        from semana_clientes k join semana_planes p on p.id = k.plan_id join businesses b on b.id = k.business_id join cities c on c.id = k.city_id left join semana_datos d on d.cliente_id = k.id left join lateral tarjeta_resumen(k.pm) t on true
@@ -173,7 +176,7 @@ export async function miPlan(uid: string, id: string): Promise<MiPlan | null> {
   const N = k.nuevo != null && k.pdesde && k.nuevo > k.acepto_ultimo ? await cuentaSemana(db(), k.plan, k.ciudad, k.nuevo) : null;
   const sigue = k.estado === "pausa" || k.estado === "detenido" ? (await db().query<{ dia: string; corte: string }>(`select s.recoge_on::text as dia, to_char(s.corte at time zone c.timezone, ${PARED}) as corte from semanas s join cities c on c.id = s.city_id where s.plan_id = $1::bigint and s.estado in ('borrador', 'publicada') and s.corte > now() and ($2::date is null or s.recoge_on >= $2::date) order by s.recoge_on limit 1`, [k.plan, k.pregunta ? k.pausa : null])).rows[0] ?? null : null;
   const { biz, nombre, zona, marca, l4 } = k;
-  return { id: k.id, tz: k.tz, negocio: { id: biz, nombre, zona }, dias: k.dias, cents: k.cents, tope: k.tope, estado: k.estado, por: k.por, pausa: k.pausa, pregunta: k.pregunta, pm: k.pm, tarjeta: marca && l4 ? { marca, l4 } : null, alergenos: k.alergenos, nota: k.nota, alergias: k.alergias, ofrece: k.ofrece,
+  return { id: k.id, tz: k.tz, negocio: { id: biz, nombre, zona }, dias: k.dias, cents: k.cents, tope: k.tope, estado: k.estado, por: k.por, pausa: k.pausa, pregunta: k.pregunta, pm: k.pm, tarjeta: marca && l4 ? { marca, l4 } : null, alergenos: k.alergenos, nota: k.nota, peticion: k.peticion, alergias: k.alergias, ofrece: k.ofrece,
     semanas: S.map(({ cents: _c, ...x }) => ({ ...x, total: x.total || K?.total || 0 })), sube, sigue, precio: N && k.pdesde ? { antes: k.cents, ahora: k.nuevo!, dia: k.pdesde, termina: k.no_acepta === "termina", total: N.total } : null };
 }
 /* Lo que se puede escoger de una semana suya, con lo que ya escogió. */
@@ -208,6 +211,7 @@ export async function escoger(uid: string, caja: string, platos: Cuantos | null,
     if (m) throw new Corta(m);
     return { ok: true };
   }).catch((e: unknown) => { if (e instanceof Corta) return e.no; throw e; });
+  if (r.ok && alergia !== undefined) await pedir(cliente);
   if (r.ok) await siFaltaPoco(cliente);
   return r;
 }

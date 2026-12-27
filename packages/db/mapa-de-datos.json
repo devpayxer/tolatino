@@ -251,7 +251,7 @@
     "fogon_apartados": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "medidas": { "equipo": ["cerrada_por"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "precios_de_pasteles_que_pediste", "fusion": "mover" } ] },
     "semana_clientes": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "comida_por_semana", "fusion": "mover" } ] },
-    "semana_datos": { "reglas": [ { "col": "cliente_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "semana_clientes", "id": "id", "persona": "user_id" } ], "set": { "alergenos": "null", "alergia_nota": "null", "vaciado_at": "coalesce(vaciado_at, now())" } } ] },
+    "semana_datos": { "equipo": ["contesto_por"], "reglas": [ { "col": "cliente_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "semana_clientes", "id": "id", "persona": "user_id" } ], "set": { "alergenos": "null", "alergia_nota": "null", "vaciado_at": "coalesce(vaciado_at, now())" } } ] },
     "semana_espera": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "comida_por_semana_avisame", "fusion": "mover" } ] },
     "camion_paradas": { "equipo": ["creada_por"] },
     "semanas": { "equipo": ["publicada_por"] },

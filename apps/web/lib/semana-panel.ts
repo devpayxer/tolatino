@@ -6,10 +6,12 @@ import { comision } from "./cobros";
 import { db } from "./db";
 import { NUEVE } from "./dieta";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
+import { uuidONulo } from "./llave-sql";
 import { notaLinea } from "./nota-linea";
 import type { NoSemana } from "./semana";
-import { devolverSemana } from "./semana-cobro";
-import type { EstadoCaja, MotivoCaja } from "./semana-comun";
+import { decirRespuesta, devolverSemana } from "./semana-cobro";
+import type { EstadoCaja, MotivoCaja, PeticionSemana } from "./semana-comun";
+import { soloLectura } from "./vista-equipo";
 
 /* C-10 (LM; base 1432) · Comida por semana, del lado de la cocina: su oferta, el menú de cada semana, quién está apuntado y qué cocinar. Comparado con Shef (la cocina publica su menú con fecha y tope) y
    Square (los planes con su estado de cobro). Lo personal de cada quien (su alergia) lo lee solo ese negocio, con su acceso; el equipo mirando el panel no lo recibe. */
@@ -33,11 +35,13 @@ function errorPanel(e: unknown): NoSemana | null {
   if (h === "semana_plato_escogido") return no("Ese plato ya cuenta para alguien: no cambia de nombre ni de alergias, ni se quita.", "Someone is already counting on that meal: its name and allergies can’t change, and it can’t be removed.");
   if (h === "semana_publicada") return no("El menú ya está publicado: puedes agregar un plato, pero no cambiar lo que va a quien no escoge.", "The menu is already published: you can add a meal, but not change what goes to anyone who doesn’t choose.");
   if (h === "semana_tarde") return no("Ya pasó la hora de corte de esa semana.", "That week’s cutoff has passed.");
+  if (h === "semana_peticion_ya") return no("Esa alergia cambió o ya se contestó. Actualiza la pantalla.", "That allergy changed or was already answered. Refresh the screen.");
+  if (h === "semana_peticion_permiso") return no("La contesta quien atiende pedidos en este negocio.", "Someone who handles orders for this business has to answer it.");
   return h === "semana_paso" || h === "semana_plan" ? VIEJA : null;
 }
 const hacer = async <X extends { ok: true }>(negocio: string, f: (c: PoolClient) => Promise<X | NoSemana>): Promise<X | NoSemana> => { try { return await txAcceso({ negocio }, f); } catch (e) { if (e instanceof Corta) return e.no; const x = errorPanel(e); if (x) return x; throw e; } };
 class Corta extends Error { constructor(readonly no: NoSemana) { super(no.msg.es); } }
-const rastro = (c: Pick<PoolClient, "query">, por: string, accion: string, tipo: "semana_plan" | "semana", id: string, city: string, antes: unknown, despues: unknown) => c.query(
+const rastro = (c: Pick<PoolClient, "query">, por: string, accion: string, tipo: "semana_plan" | "semana" | "semana_cliente", id: string, city: string, antes: unknown, despues: unknown) => c.query(
   `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`, [por, accion, tipo, id, city, JSON.stringify(antes), JSON.stringify(despues)]);
 
 /* Cuánto se queda To’Latino de una venta, para enseñar lo que recibe (la que se cobra sale de la regla de ese día: semana-cobro). */
@@ -46,8 +50,10 @@ const tasaDe = async () => { const x = await comision(db(), "ped", 10000); retur
 /* ── Lo que ve ── */
 export type PlanPanel = { id: string; clase: string; dias3: number | null; dias5: number | null; dias7: number | null; dow: number; desde: number; hasta: number; corte: number; antes: number; cupo: number; noAcepta: "sigue" | "termina"; precioDesde: string | null; activo: boolean };
 export type SemanaFila = { id: string; dia: string; corte: string; cerrada: boolean; estado: "borrador" | "publicada" | "saltada" | "cancelada"; porque: "cocina" | "sin_menu" | "equipo" | null; publica: string; van: number; platos: number; cobradas: number; porCobrar: number; escogieron: number; faltan: number; venta: number; recibe: number };
-export type GentePanel = { id: string; quien: string; dias: number; estado: "activo" | "pausa" | "detenido"; pausa: string | null; caja: EstadoCaja | null; motivo: MotivoCaja | null; falta: "alergia" | "menu" | null };
-export type SemanaPanel = { ciudad: boolean; pausado: string | null; plan: PlanPanel | null; semanas: SemanaFila[]; gente: GentePanel[]; apuntados: number; tasa: number /* por cada $100.00 */ };
+export type GentePanel = { id: string; quien: string; dias: number; estado: "activo" | "pausa" | "detenido"; pausa: string | null; caja: EstadoCaja | null; motivo: MotivoCaja | null; falta: "alergia" | "menu" | null; peticion: PeticionSemana };
+/* Una alergia que espera respuesta. v: la versión que se leyó; si la persona la cambia, esa respuesta ya no vale. */
+export type AlergiaSemana = { id: string; v: number; quien: string; dias: number; alergenos: string[]; nota: string | null };
+export type SemanaPanel = { ciudad: boolean; pausado: string | null; plan: PlanPanel | null; semanas: SemanaFila[]; gente: GentePanel[]; apuntados: number; alergias: AlergiaSemana[]; tasa: number /* por cada $100.00 */ };
 const PLAN = `p.id::text, p.tax_class as clase, p.dias3_cents as dias3, p.dias5_cents as dias5, p.dias7_cents as dias7, p.recoge_dow as dow, p.recoge_desde as desde, p.recoge_hasta as hasta, p.corte_min as corte, p.antes_dias as antes, p.cupo, p.no_acepta as "noAcepta",
   case when p.precio_desde > (now() at time zone zona_ciudad(p.city_id))::date then p.precio_desde::text end as "precioDesde", p.activo`;
 const QUIEN = `coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || nullif(left(coalesce(u.last_name, ''), 1), '') || '.', '')`;
@@ -55,20 +61,23 @@ const FILA = `select s.id::text, s.recoge_on::text as dia, to_char(s.corte at ti
     count(x.id) filter (where x.estado in ('abierta', 'por_cobrar', 'cobrada'))::int as van, coalesce(sum(x.dias) filter (where x.estado in ('abierta', 'por_cobrar', 'cobrada')), 0)::int as platos, count(x.id) filter (where x.estado = 'cobrada' and not exists (select 1 from operations o where o.id = x.operation_id and o.status = 'cancelled'))::int as cobradas, count(x.id) filter (where x.estado = 'por_cobrar')::int as "porCobrar",
     count(x.id) filter (where x.estado = 'abierta' and exists (select 1 from semana_caja_platos z where z.caja_id = x.id and z.cantidad > 0))::int as escogieron, count(x.id) filter (where x.estado = 'abierta' and s.estado = 'publicada' and semana_falta(x.id) is not null)::int as faltan,
     coalesce(sum(x.cents) filter (where x.estado in ('abierta', 'por_cobrar', 'cobrada')), 0)::int as venta
-  from semanas s join cities c on c.id = s.city_id left join semana_cajas x on x.semana_id = s.id`;
-export async function semanaPanel(negocio: string): Promise<SemanaPanel | null> {
+  from semanas s join cities c on c.id = s.city_id left join semana_cajas x on x.semana_id = s.id and not (x.estado = 'abierta' and semana_peticion(x.cliente_id) is not distinct from 'rechazada')`; // a quien la cocina le dijo que no, no se le cuenta
+/* persona: quien mira. Las alergias por contestar salen solo para quien atiende pedidos ahí, nunca para el equipo que mira el panel (la misma puerta que las de un pedido). */
+export async function semanaPanel(negocio: string, persona: string | null): Promise<SemanaPanel | null> {
   const n = (await db().query<{ ciudad: boolean; pausado: string | null }>(`select flag_en_ciudad('comida.semana', city_id) as ciudad, modules_off->'semana'->>'reason' as pausado from businesses where id = $1 and category_id = 'NEG-FOOD'`, [negocio])).rows[0];
   if (!n) return null;
   const com = await tasaDe();
   return txAcceso({ negocio }, async (c) => {
     const plan = (await c.query<PlanPanel>(`select ${PLAN} from semana_planes p where p.business_id = $1 and p.retirado_at is null`, [negocio])).rows[0] ?? null;
-    if (!plan) return { ...n, plan, semanas: [], gente: [], apuntados: 0, tasa: com(10000) };
+    if (!plan) return { ...n, plan, semanas: [], gente: [], apuntados: 0, alergias: [], tasa: com(10000) };
     const semanas = (await c.query<Omit<SemanaFila, "recibe">>(`${FILA} where s.plan_id = $1::bigint and s.recoge_a > now() - interval '15 days' group by s.id, c.timezone order by s.recoge_on limit 12`, [plan.id])).rows.map((s) => ({ ...s, recibe: s.venta - com(s.venta) }));
     // De la próxima que todavía no se cobra: cómo va cada quien.
     const prox = semanas.find((s) => !s.cerrada && s.estado !== "saltada")?.id ?? null;
-    const gente = (await c.query<GentePanel>(`select k.id::text, ${QUIEN} as quien, k.dias, k.estado, k.pausa_hasta::text as pausa, x.estado as caja, x.motivo, case when x.estado = 'abierta' and exists (select 1 from semanas s where s.id = x.semana_id and s.estado = 'publicada') then semana_falta(x.id) end as falta
+    const gente = (await c.query<GentePanel>(`select k.id::text, ${QUIEN} as quien, k.dias, k.estado, k.pausa_hasta::text as pausa, x.estado as caja, x.motivo, case when x.estado = 'abierta' and exists (select 1 from semanas s where s.id = x.semana_id and s.estado = 'publicada') then semana_falta(x.id) end as falta, semana_peticion(k.id) as peticion
         from semana_clientes k join users u on u.id = k.user_id left join semana_cajas x on x.cliente_id = k.id and x.semana_id = $2::bigint where k.plan_id = $1::bigint and k.estado <> 'terminado' order by (k.estado <> 'activo' or x.estado is distinct from 'abierta') desc, k.id limit 500`, [plan.id, prox])).rows;
-    return { ...n, plan, semanas, gente, apuntados: gente.length, tasa: com(10000) };
+    const alergias = soloLectura() || !uuidONulo(persona) ? [] : (await c.query<AlergiaSemana>(`select k.id::text, d.alergia_v as v, ${QUIEN} as quien, k.dias, coalesce(d.alergenos, '{}'::text[]) as alergenos, d.alergia_nota as nota
+        from semana_datos d join semana_clientes k on k.id = d.cliente_id join users u on u.id = k.user_id where k.plan_id = $1::bigint and k.business_id = $2 and k.estado <> 'terminado' and semana_peticion(k.id) = 'pendiente' and atiende_pedidos(k.business_id, $3::uuid) order by k.id limit 100`, [plan.id, negocio, persona])).rows;
+    return { ...n, plan, semanas, gente, alergias, apuntados: gente.length, tasa: com(10000) };
   });
 }
 export type PlatoPanel = { id: string; nombre: Bi; descr: Bi; foto: string | null; fotoId: string | null; alergenos: string[]; coc: number; van: number; fijo: boolean };
@@ -207,5 +216,19 @@ export async function noCocina(negocio: string, por: string, semana: string, men
     return { ok: true, cobrada: tarde };
   });
   if (r.ok && r.cobrada) await devolverSemana(semana).catch((e) => console.error(`[semana] devolver ${semana}: lo sigue el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return r;
+}
+
+/* «Puedo prepararlo así» o «No puedo», a lo que la persona tiene escrito ahora. Una vez; si lo cambia, se contesta otra vez. La auditoría dice que hubo respuesta, nunca la alergia ni cuál fue. */
+export async function contestarAlergia(negocio: string, persona: string, x: { id: string; v: number; si: boolean }): Promise<R> {
+  if (!x || !ID.test(String(x.id)) || !ent(x.v, 1, 1e9) || typeof x.si !== "boolean") return VIEJA;
+  const r = await hacer(negocio, async (c): Promise<R> => {
+    const k = (await c.query<{ city: string }>(`select city_id as city from semana_clientes where id = $1::bigint and business_id = $2`, [x.id, negocio])).rows[0];
+    if (!k) return VIEJA;
+    await c.query(`select semana_contesta($1::bigint, $2::int, $3::uuid, $4::boolean)`, [x.id, x.v, persona, x.si]);
+    await rastro(c, persona, "semana.alergia_contestada", "semana_cliente", x.id, k.city, null, { version: x.v });
+    return { ok: true };
+  });
+  if (r.ok) await decirRespuesta(x.id).catch((e) => console.error(`[semana] plan ${x.id}: la respuesta queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   return r;
 }

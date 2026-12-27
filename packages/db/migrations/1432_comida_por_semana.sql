@@ -106,8 +106,16 @@ create table if not exists semana_datos (
   city_id      text not null references cities(id),
   alergenos    text[] constraint semana_datos_alergenos check (alergenos_ok(alergenos)),
   alergia_nota text check (char_length(alergia_nota) between 1 and 200),
-  vaciado_at   timestamptz
+  vaciado_at   timestamptz,
+  -- La respuesta de la cocina a esa alergia, tal como está escrita: si la persona cambia algo, sube la versión y vuelve a «pendiente». Sin un «aceptada» no se cobra.
+  alergia_v    integer not null default 1,
+  respuesta    text not null default 'pendiente' check (respuesta in ('pendiente', 'aceptada', 'rechazada')),
+  contesto_por uuid references users(id),
+  contesto_at  timestamptz,
+  constraint semana_datos_contestada check ((respuesta = 'pendiente') = (contesto_at is null) and (contesto_at is null) = (contesto_por is null))
 );
+create index if not exists semana_datos_contesto_idx on semana_datos (contesto_por) where contesto_por is not null;
+create index if not exists semana_datos_espera_idx on semana_datos (cliente_id) where respuesta = 'pendiente' and (alergenos is not null or alergia_nota is not null);
 create index if not exists semana_datos_ciudad_idx on semana_datos (city_id);
 
 create table if not exists semana_aceptos (
@@ -134,7 +142,7 @@ create table if not exists semana_cajas (
   total_cents  integer check (total_cents >= cents), -- lo que se mandó a cobrar
   clave        uuid not null unique default gen_random_uuid(), -- la del cobro: dos barridos, o uno que murió a la mitad, van siempre con esta
   estado       text not null default 'abierta' check (estado in ('abierta', 'saltada', 'por_cobrar', 'cobrada', 'no_paso')),
-  motivo       text check (motivo in ('persona', 'pausa', 'fin', 'cocina', 'sin_menu', 'escoger', 'monto', 'precio', 'tarjeta', 'apagada', 'sin_aviso', 'tarde', 'equipo', 'detenido')),
+  motivo       text check (motivo in ('persona', 'pausa', 'fin', 'cocina', 'sin_menu', 'escoger', 'monto', 'precio', 'tarjeta', 'apagada', 'sin_aviso', 'tarde', 'equipo', 'detenido', 'peticion_no', 'peticion_sin')), -- peticion_*: la cocina no puede con lo que la persona anotó, o no contestó
   operation_id bigint unique references operations(id),
   aviso_at     timestamptz, -- W13 · se le dijo el monto y la hora antes del corte; sin esto no se cobra
   tomada_at    timestamptz,
@@ -201,6 +209,8 @@ create or replace function semana_falta(p_caja bigint) returns text language sql
       when d.alergia_nota is not null or exists (select 1 from semana_pone(c.id) y where y.alergenos && d.alergenos) then 'alergia'
       when c.dias > coalesce((select sum(z.cantidad) from semana_caja_platos z where z.caja_id = c.id), 0) + coalesce((select sum(y.cantidad) from semana_pone(c.id) y), 0) then 'menu' end
     from semana_cajas c left join semana_datos d on d.cliente_id = c.cliente_id where c.id = p_caja $$;
+-- Lo que contestó la cocina a la alergia que esa persona tiene escrita hoy. null: no tiene ninguna.
+create or replace function semana_peticion(p_cliente bigint) returns text language sql stable as $$ select d.respuesta from semana_datos d where d.cliente_id = p_cliente and num_nonnulls(d.alergenos, d.alergia_nota) > 0 $$;
 
 -- ── Los pasos ──
 create or replace function semana_planes_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
@@ -482,9 +492,11 @@ end $$;
 -- Aparta la caja para cobrarla: su corte pasó, la semana sigue en pie, se le avisó y sus platos están completos (los suyos, o los de la cocina si no chocan). Pedirla otra vez da la MISMA clave.
 -- falta: por qué no se cobra (quien llama la cierra con semana_cerrar). Sin fila: no hay nada que cobrar.
 create or replace function semana_tomar(p_caja bigint) returns table (clave uuid, cents integer, tope integer, dias smallint, falta text) language plpgsql security definer set search_path = public, pg_temp as $$
-declare x semana_cajas; s semanas; a record; p semana_planes; f text; k semana_clientes;
+declare x semana_cajas; s semanas; a record; p semana_planes; f text; k semana_clientes; pet text;
 begin
   perform acceso_exigir_sistema('semana_tomar');
+  -- La alergia de esa persona no cambia mientras se decide si se cobra (semana_datos_antes toma el mismo candado).
+  perform pg_advisory_xact_lock_shared(hashtextextended('semana_alergia:' || (select c.cliente_id from semana_cajas c where c.id = p_caja), 0));
   -- Primero la semana y después la caja, como quien salta o cancela la semana.
   select q.* into s from semanas q join semana_cajas c on c.semana_id = q.id where c.id = p_caja for share of q;
   select * into x from semana_cajas c where c.id = p_caja for update;
@@ -493,9 +505,13 @@ begin
   select * into k from semana_clientes q where q.id = x.cliente_id;
   select * into p from semana_planes q where q.id = s.plan_id;
   select * into a from semana_acepto(x.cliente_id, s.recoge_on);
+  pet := semana_peticion(x.cliente_id);
   if s.recoge_de <= clock_timestamp() then f := 'tarde';
   -- La tarjeta no pasó y después la persona pausó o terminó: la segunda vez ya no se prueba.
   elsif x.estado = 'por_cobrar' and x.fallo_de is not null and k.estado <> 'activo' then f := case k.estado when 'pausa' then 'pausa' else 'fin' end;
+  -- Con una alergia, solo con el «sí» de la cocina a lo que la persona tiene escrito hoy. También la segunda vez.
+  elsif pet = 'rechazada' then f := 'peticion_no';
+  elsif pet = 'pendiente' then f := 'peticion_sin';
   elsif x.estado = 'abierta' and x.aviso_at is null then f := 'sin_aviso';
   elsif x.estado = 'abierta' and p.no_acepta = 'termina' and s.recoge_on >= p.precio_desde and x.cents <> semana_precio_de(p, k.dias) then f := 'precio';
   elsif x.estado = 'abierta' and semana_falta(x.id) is not null then f := 'escoger';
@@ -533,10 +549,11 @@ begin
       and e.clase = 'semana' and e.fecha = s.recoge_on) then raise exception 'semana: ese pedido no es el de esta caja' using hint = 'semana_pedido'; end if;
   perform set_config('tl.semana_caja', x.id::text, true);
   update semana_cajas c set estado = 'cobrada', operation_id = p_op, proximo_at = null where c.id = x.id;
-  -- Sus alergias van con el pedido, contestadas por quien publicó el menú con lo que lleva cada plato.
+  -- Sus alergias van con el pedido, con quién las contestó y cuándo. Sin esa respuesta no hay pedido.
   select * into d from semana_datos q where q.cliente_id = k.id;
-  if num_nonnulls(d.alergenos, d.alergia_nota) > 0 and s.publicada_por is not null then
-    insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, x.city_id, k.user_id, d.alergenos, d.alergia_nota, 'aceptada', s.publicada_por, now());
+  if num_nonnulls(d.alergenos, d.alergia_nota) > 0 then
+    if d.respuesta <> 'aceptada' then raise exception 'semana: la cocina no ha aceptado la alergia de esa persona' using hint = 'semana_peticion'; end if;
+    insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, x.city_id, k.user_id, d.alergenos, d.alergia_nota, d.respuesta, d.contesto_por, d.contesto_at);
   end if;
   perform set_config('tl.semana_caja', '', true);
   update semana_clientes q set fallos = 0 where q.id = k.id and q.fallos <> 0 and q.estado <> 'terminado';
@@ -576,7 +593,10 @@ begin
   return true;
 end $$;
 -- El pedido de una caja que se está cerrando ahora mismo (para su petición de alergia).
-create or replace function semana_cerrando(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select exists (select 1 from semana_cajas x where x.operation_id = p_op and x.id = entero_o_nulo(current_setting('tl.semana_caja', true))) $$;
+-- Solo con la respuesta de verdad: lo que la persona tiene escrito, quién lo contestó y a qué hora.
+create or replace function semana_cerrando(p operation_allergies) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from semana_cajas x join semana_datos d on d.cliente_id = x.cliente_id where x.operation_id = p.operation_id and x.id = entero_o_nulo(current_setting('tl.semana_caja', true))
+    and d.respuesta = 'aceptada' and (d.contesto_por, d.contesto_at) = (p.answered_by, p.answered_at) and d.alergenos is not distinct from p.alergenos and d.alergia_nota is not distinct from p.nota) $$;
 
 -- ── Con lo que ya había ──
 -- Un cobro más con la tarjeta guardada (como la 1281).
@@ -613,9 +633,9 @@ $v$ || viejo);
   viejo := $v$    -- La escribe quien pide, con el pedido todavía sin aceptar$v$;
   if position('semana_cerrando' in f) = 0 then
     if position(viejo in f) = 0 then raise exception '1432: operation_allergies_antes cambió; revisar'; end if;
-    execute replace(f, viejo, $v$    if new.respuesta = 'aceptada' and new.answered_by is not null and semana_cerrando(new.operation_id) then -- 1432 · comida por semana: la copia su cierre, de lo que la persona escribió
+    execute replace(f, viejo, $v$    if new.respuesta = 'aceptada' and new.answered_by is not null and semana_cerrando(new) then -- 1432 · comida por semana: la copia su cierre, con quién la contestó y cuándo
       if o.kind is distinct from 'order' or o.user_id is distinct from new.user_id or not alergenos_ok(new.alergenos) or num_nonnulls(new.alergenos, new.nota) = 0 then raise exception 'alergia: la petición no tiene su forma' using hint = 'alergia_forma'; end if;
-      new.city_id := o.city_id; new.created_at := now(); new.ajuste := null; new.answered_at := now(); new.purged_at := null;
+      new.city_id := o.city_id; new.created_at := now(); new.ajuste := null; new.purged_at := null;
       return new;
     end if;
 $v$ || viejo);
@@ -640,6 +660,9 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
     ('sem_menu', 'enc_cx', '{"es":"Ya salió el menú de la semana","en":"This week’s menu is out"}', '{"es":"{negocio}, para el {dia}. Escoge o salta antes del {corte}.","en":"{negocio}, for {dia}. Choose or skip before {corte}."}'),
     ('sem_escoge', 'enc_cx', '{"es":"Te toca escoger tus platos","en":"You need to choose your meals"}', '{"es":"El menú de {negocio} para el {dia} no lo ponemos por ti. Si no escoges antes del {corte}, esa semana se salta y no pagas nada.","en":"We won’t choose {negocio}’s menu for {dia} for you. If you don’t choose before {corte}, that week is skipped and you pay nothing."}'),
     ('sem_aviso', 'enc_cx', '{"es":"Mañana se cobra tu comida: {monto}","en":"Your meals are charged tomorrow: {monto}"}', '{"es":"{negocio}, para el {dia}. Se cobra el {corte}. Hasta esa hora la puedes saltar y no pagas nada.","en":"{negocio}, for {dia}. Charged on {corte}. Until then you can skip it and pay nothing."}'),
+    ('sem_aviso_peticion', 'enc_cx', '{"es":"Falta que la cocina te conteste","en":"The kitchen still has to reply"}', '{"es":"{negocio} no ha dicho si puede preparar tu comida del {dia} con la alergia que anotaste. Si dice que sí, se cobran {monto} el {corte}. Si no contesta, no pagas nada.","en":"{negocio} hasn’t said if it can make your meals for {dia} with the allergy you noted. If it says yes, {monto} is charged on {corte}. If it doesn’t reply, you pay nothing."}'),
+    ('sem_peticion_si', 'enc_cx', '{"es":"La cocina dijo que sí","en":"The kitchen said yes"}', '{"es":"{negocio} puede preparar tu comida con la alergia que anotaste. Si la cambias, te contesta otra vez.","en":"{negocio} can make your meals with the allergy you noted. If you change it, they’ll reply again."}'),
+    ('sem_peticion_no', 'enc_cx', '{"es":"La cocina no puede prepararlo","en":"The kitchen can’t make it"}', '{"es":"{negocio} no puede preparar tu comida con la alergia que anotaste. No se te cobra nada. Puedes terminar tu plan cuando quieras.","en":"{negocio} can’t make your meals with the allergy you noted. You aren’t charged. You can end your plan anytime."}'),
     ('sem_monto', 'enc_cx', '{"es":"El total subió: falta que lo aceptes","en":"The total went up: we need your OK"}', '{"es":"Tu comida del {dia} en {negocio} ahora son {monto}, con el impuesto y los cargos de hoy. Si no lo aceptas antes del {corte}, esa semana no se cobra.","en":"Your meals for {dia} at {negocio} are now {monto}, with today’s tax and fees. If you don’t accept before {corte}, that week isn’t charged."}'),
     ('sem_cobrada', 'enc_cx', '{"es":"Tu semana está pagada","en":"Your week is paid"}', '{"es":"{negocio}: recoges el {dia} desde las {hora}. Pedido #{num}.{dinero}","en":"{negocio}: pick up on {dia} from {hora}. Order #{num}.{dinero}"}'),
     ('sem_tarjeta', 'enc_cx', '{"es":"Tu tarjeta no pasó","en":"Your card was declined"}', '{"es":"No se cobró tu comida del {dia} en {negocio}. Probamos otra vez el {otra}. También puedes pagar ahora con otra tarjeta.","en":"Your meals for {dia} at {negocio} weren’t charged. We’ll try again on {otra}. You can also pay now with another card."}'),
@@ -649,6 +672,8 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
     ('sem_precio', 'enc_cx', '{"es":"{negocio} cambia su precio","en":"{negocio} is changing its price"}', '{"es":"De {antes} a {ahora} desde el {dia}. Solo cambia si lo aceptas. {si_no}","en":"From {antes} to {ahora} starting {dia}. It only changes if you accept. {si_no}"}'),
     ('sem_fin', 'enc_cx', '{"es":"Tu plan terminó","en":"Your plan ended"}', '{"es":"{negocio}: {porque} Ya no se te cobra más.","en":"{negocio}: {porque} You won’t be charged again."}'),
     ('biz_sem_nuevo', 'biz_enc_cx', '{"es":"Alguien se apuntó a tu comida","en":"Someone signed up for your meals"}', '{"es":"{cliente}, {platos} platos a la semana. Empieza el {dia}.","en":"{cliente}, {platos} meals a week. Starting {dia}."}'),
+    ('biz_sem_peticion', 'biz_enc_cx', '{"es":"Tienes una alergia por contestar","en":"You have an allergy to answer"}', '{"es":"Es de {cliente}, en tu comida por semana. Di si puedes prepararlo antes del {limite}. Sin tu respuesta no se le cobra.","en":"It’s from {cliente}, in your weekly meals. Say if you can make it before {limite}. Without your answer they aren’t charged."}'),
+    ('biz_sem_peticion_sin', 'biz_enc_cx', '{"es":"No se le cobró a {cliente}","en":"{cliente} wasn’t charged"}', '{"es":"Faltó contestar su alergia antes del corte: no cocines para esa persona el {dia}.","en":"Their allergy wasn’t answered before the cutoff: don’t cook for them on {dia}."}'),
     ('biz_sem_menu', 'biz_enc_cx', '{"es":"Falta tu menú del {dia}","en":"Your menu for {dia} is missing"}', '{"es":"Publícalo antes del {limite}. Sin menú, esa semana se salta y no se le cobra a nadie.","en":"Publish it before {limite}. With no menu, that week is skipped and no one is charged."}'),
     ('biz_sem_lista', 'biz_enc_cx', '{"es":"Ya sabes qué cocinar","en":"You know what to cook"}', '{"es":"Para el {dia}: {platos} platos, de {personas} que ya pagaron.","en":"For {dia}: {platos} meals, from {personas} who already paid."}'),
     ('biz_sem_detenido', 'biz_enc_cx', '{"es":"Un plan quedó en pausa","en":"A plan is on hold"}', '{"es":"No cocines para {cliente} hasta que vuelva.{dinero} Ya se lo dijimos.","en":"Don’t cook for {cliente} until they’re back.{dinero} We’ve told them."}'),
@@ -689,12 +714,41 @@ begin
   execute format($p$create policy cambia on semana_datos for update to tolatino_app using ((select acceso_texto()) like 'sistema:%%' or %s) with check ((select acceso_texto()) like 'sistema:%%' or %s)$p$, mia, mia);
   execute 'create policy escribe on semana_espera to tolatino_app using ((select acceso_ve_todo()) or coalesce(user_id = (select acceso_usuario()), false)) with check ((select acceso_ve_todo()) or coalesce(user_id = (select acceso_usuario()), false))';
 end $$;
-create or replace function semana_datos_antes() returns trigger language plpgsql as $$ begin if tg_op = 'DELETE' then raise exception 'semana_datos: nada se borra (se vacía)'; end if; return new; end $$;
+-- La cocina contesta una vez a lo que la persona tiene escrito. Si la persona lo cambia, la respuesta anterior ya no vale y hay que contestar otra vez.
+create or replace function semana_datos_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'DELETE' then raise exception 'semana_datos: nada se borra (se vacía)'; end if;
+  if tg_op = 'UPDATE' and (new.cliente_id, new.city_id) is distinct from (old.cliente_id, old.city_id) then raise exception 'semana_datos: no cambia de plan'; end if;
+  if tg_op = 'INSERT' or (new.alergenos, new.alergia_nota) is distinct from (old.alergenos, old.alergia_nota) then
+    perform pg_advisory_xact_lock(hashtextextended('semana_alergia:' || new.cliente_id, 0));
+    -- Con un cobro en camino, el pedido nace con la alergia que la cocina aceptó: se cambia cuando el banco conteste.
+    if new.vaciado_at is null and exists (select 1 from semana_cajas x join offsession_charges i on i.kind = 'semana' and i.ref_id = x.id::text and i.status in ('pending', 'done') where x.cliente_id = new.cliente_id and x.estado = 'por_cobrar') then
+      raise exception 'semana: hay un cobro en camino' using hint = 'semana_en_camino';
+    end if;
+    new.alergia_v := case when tg_op = 'INSERT' then 1 else old.alergia_v + 1 end;
+    new.respuesta := 'pendiente'; new.contesto_por := null; new.contesto_at := null;
+    return new;
+  end if;
+  if (new.alergia_v, new.respuesta, new.contesto_por, new.contesto_at) is distinct from (old.alergia_v, old.respuesta, old.contesto_por, old.contesto_at) then
+    if old.respuesta <> 'pendiente' or new.respuesta not in ('aceptada', 'rechazada') or num_nonnulls(old.alergenos, old.alergia_nota) = 0 or new.alergia_v <> old.alergia_v then raise exception 'semana: esa alergia ya no espera respuesta' using hint = 'semana_peticion_ya'; end if;
+    if not exists (select 1 from semana_clientes k where k.id = new.cliente_id and k.estado <> 'terminado' and k.business_id = (select acceso_negocio()) and atiende_pedidos(k.business_id, new.contesto_por)) then raise exception 'semana: contesta quien atiende pedidos en ese negocio' using hint = 'semana_peticion_permiso'; end if;
+    new.contesto_at := clock_timestamp();
+  end if;
+  return new;
+end $$;
 drop trigger if exists semana_datos_antes on semana_datos;
-create trigger semana_datos_antes before delete on semana_datos for each row execute function semana_datos_antes();
+create trigger semana_datos_antes before insert or update or delete on semana_datos for each row execute function semana_datos_antes();
+-- «Puedo prepararlo así» o «No puedo», a la versión que se leyó. El negocio no escribe en semana_datos por otro lado.
+create or replace function semana_contesta(p_cliente bigint, p_v integer, p_persona uuid, p_si boolean) returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if p_si is null then raise exception 'semana: falta la respuesta' using hint = 'semana_peticion_ya'; end if;
+  update semana_datos d set respuesta = case when p_si then 'aceptada' else 'rechazada' end, contesto_por = p_persona, contesto_at = clock_timestamp()
+    where d.cliente_id = p_cliente and d.alergia_v = p_v and d.respuesta = 'pendiente' and exists (select 1 from semana_clientes k where k.id = d.cliente_id and k.business_id = (select acceso_negocio()));
+  if not found then raise exception 'semana: esa alergia ya no espera respuesta' using hint = 'semana_peticion_ya'; end if;
+end $$;
 
-revoke execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(bigint), semana_ocupadas(bigint), semana_de(bigint),
+revoke execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(operation_allergies), semana_contesta(bigint, integer, uuid, boolean), semana_ocupadas(bigint), semana_de(bigint),
   semana_planes_antes(), semana_planes_baja(), semana_planes_retira(), semanas_antes(), semana_platos_antes(), semana_clientes_antes(), semana_aceptos_antes(), semana_aceptos_cajas(), semana_cajas_siguen(), semana_cajas_antes(), semana_caja_platos_antes(), semana_datos_antes(), operations_fogon_recoge() from public;
-grant execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(bigint), semana_ocupadas(bigint), semana_de(bigint) to tolatino_app;
+grant execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(operation_allergies), semana_contesta(bigint, integer, uuid, boolean), semana_ocupadas(bigint), semana_de(bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

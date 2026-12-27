@@ -8,6 +8,7 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 - **Ajustes:** precios, el día y las horas de recoger, cuántos días antes y a qué hora se cobra, y cuánta gente aceptas.
 - **El menú de cada semana:** los platos, su foto, sus alérgenos y cuántos van a quien no escoge. **Copiar la semana pasada** te ahorra escribirlo.
 - **Qué cocinar:** después del corte ves cuántos de cada plato, quién recoge y, en rojo, las alergias.
+- **Alergias por contestar:** quien se apunta con una alergia espera tu respuesta: **Puedo prepararlo así** o **No puedo**. También sale en **Hoy**.
 - **Esta semana no cocino:** se salta o se cancela, con un mensaje tuyo.
 
 ## Cómo se usa
@@ -20,6 +21,8 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 | Caso | Qué pasa |
 |---|---|
 | No publicas el menú a tiempo | Te avisamos 3 días antes del corte. Si falta un día y no está, esa semana se salta y nadie paga. |
+| No contestas una alergia | Te lo recordamos el día antes del corte. Sin tu respuesta, a esa persona no se le cobra esa semana y no cocinas para ella. |
+| Dices que no puedes | No se le cobra y se lo decimos. Se contesta una vez; si la persona cambia su alergia, contestas otra vez. |
 | Cambias un plato ya publicado | Si alguien ya cuenta con él, no se puede. Puedes agregar otros. |
 | Cambias el día o las horas | Solo sin gente apuntada: es lo que aceptaron. Las semanas que vienen pasan al día nuevo. |
 | Subes el precio | Le avisamos a tu gente. Rige desde la primera semana con 14 días o más por delante. Tú decides si a quien no lo acepta le dejas el de antes o su plan termina. |
@@ -37,6 +40,7 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 Your people sign up for 3, 5 or 7 meals a week and are charged automatically before you shop.
 1. In **What you sell**, open **Weekly meals** and set prices, pickup day and cutoff. 2. Write the menu and publish it at least a day before the cutoff. 3. After the cutoff you get what to cook, already paid. 4. At pickup, ask for the **4-digit code**.
 - **Menu not published:** we warn you 3 days before the cutoff; with a day left and no menu, that week is skipped and nobody pays.
+- **Allergies to answer:** say **I can make it** or **I can't**, once per person; if they change it, you answer again. We remind you the day before the cutoff. Without your yes they aren't charged that week and you don't cook for them. It also shows in **Today**.
 - **Published dishes** someone is counting on can't change; you can add more. **Day and hours** only change with nobody signed up.
 - **Raising the price:** people are told, and it starts with the first week at least 14 days away. You choose whether those who don't accept keep the old price or their plan ends. **Lowering it** applies to everyone from next week.
 - **You can't cook:** before the cutoff nobody pays; after it, everyone gets a full refund (only the owner or someone with **Payouts** can do it). **Declined card:** tried again the next day; unpaid people aren't on your list.

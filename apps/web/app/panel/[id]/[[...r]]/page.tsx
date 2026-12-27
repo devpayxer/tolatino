@@ -257,7 +257,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       cancelar: vista === "cancelar" && !acc.soloVer ? await F.cancelarDatos(d.id, venta!) : undefined, avisar: vista === "avisar" && !acc.soloVer ? await (await import("@/lib/fogon-avisar")).avisarDatos(d.id, venta!) : undefined,
       cambiar: vista === "cambiar" && !acc.soloVer ? await F.cambiarDatos(d.id, venta!) : undefined, mano: vista === "mano" && !acc.soloVer ? await F.manoDatos(d.id, venta!) : undefined };
   })() : undefined;
-  const med = food && (ord || ruta.sec === "mod") && (ruta.sub === "pasteles" || (ruta.sec === "mod" && !ruta.sub)) ? await (async () => {
+  const med = food && (ord || ruta.sec === "mod") && (ruta.sub === "pasteles" || ((ruta.sec === "mod" || ruta.sec === "hoy") && !ruta.sub)) ? await (async () => {
     const M = await import("@/lib/medida-panel"), vista = ruta.sub !== "pasteles" ? "entrada" as const : r.length === 1 ? "lista" as const : r[1] === "ajustes" ? (r.length === 3 ? "pastel" as const : "ajustes" as const) : r.length === 3 ? "no" as const : "ver" as const;
     const panel = await M.medidasPanel(d.id, vista === "lista" ? "lista" : vista === "ajustes" || vista === "pastel" ? "ajustes" : ord ? "entrada" : "sin");
     return panel ? { vista, panel, id: vista === "pastel" ? r[2]! : vista === "ver" || vista === "no" ? r[1]! : null, m: vista === "ver" || vista === "no" ? await M.medidaPanel(d.id, r[1]!) : undefined } : undefined;
@@ -265,11 +265,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // C-10 · Comida por semana. Quién está apuntado es de «Hoy y pedidos»; la alergia que choca no la recibe el equipo que mira el panel.
   const sem = food && (ord || ruta.sec === "mod") && (ruta.sub === "semana" || (ruta.sec !== "cli" && !ruta.sub && (ruta.sec === "mod" || ruta.sec === "hoy"))) ? await (async () => {
     const S = await import("@/lib/semana-panel"), vista = ruta.sub !== "semana" ? "entrada" as const : r.length === 1 ? "lista" as const : r[1] === "ajustes" ? (r.length === 3 ? "semana" as const : "ajustes" as const) : r.length === 3 ? "no" as const : "semana" as const;
-    const panel = sinCob(await S.semanaPanel(d.id), SC.semanasSinCobros);
+    const panel = sinCob(await S.semanaPanel(d.id, ord && !acc.soloVer ? acc.yo.id : null), SC.semanasSinCobros);
     if (!panel) return undefined;
     // Quien lleva solo el menú abre el de cada semana por los ajustes: los platos, sin nadie, y solo antes del corte.
     const una = async () => { const s = sinCob(await S.unaSemana(d.id, r[1] === "ajustes" ? r[2]! : r[1]!, acc.soloVer ? null : acc.yo.id), SC.semanaSinCobros); return !s || ord ? s : s.cerrada ? null : { ...s, quien: [] }; };
-    const gente = !ord ? [] : acc.soloVer ? panel.gente.map((g) => ({ ...g, falta: null })) : panel.gente;
+    const gente = !ord ? [] : acc.soloVer ? panel.gente.map((g) => ({ ...g, falta: null, peticion: null })) : panel.gente;
     return { vista, panel: { ...panel, gente }, s: vista === "semana" || vista === "no" ? await una() : undefined };
   })() : undefined;
   // C-9 · Las paradas de un camión, y quién recoge en la que se mira. Todo es de «Hoy y pedidos».

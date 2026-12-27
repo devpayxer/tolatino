@@ -54,6 +54,10 @@ X.correr(async () => {
     const km = await apunta(m, 'm', 5, null, true), kd = await apunta(d, 'd', 7, 'Leche', false);
     ok((await q1(`select count(*)::int as n from operations where user_id = any($1::uuid[])`, [[m.uid, d.uid]])).n === 0, 'hoy no se cobra nada'); ok(await vis(m.getByText('ESTA SEMANA')), 'llega a su plan'); await foto(m, 'plan-m'); ok(await vis(d.getByText('FALTAN TUS PLATOS')), 'con una alergia que choca, le pide escoger'); await foto(d, 'choca-d');
     await clic(boton(d, 'Escoger mis platos')); await d.waitForURL(/\/menu\/\d+$/); await escoger(d, 7); await foto(d, 'platos-d'); await clic(boton(d, 'Guardar mis platos')); await d.waitForURL(/\/semana\/p\/\d+$/); ok(await vis(d.getByText('ESTA SEMANA')), 'los guarda y vuelve a su plan'); await foto(d, 'plan-d');
+    // La cocina contesta la alergia de Ramon: sale en Hoy, y en Comida por semana con sus dos botones.
+    ok(await vis(d.getByText('Tu alergia espera la respuesta de la cocina')), 'su plan dice que falta la respuesta de la cocina');
+    for (const [p, s] of [[du, 'd'], [dm, 'm']]) { await ir(p, `/panel/${N.id}/hoy`); const f = await vis(p.getByText('Alergias por contestar')); ok(f, `sale en Hoy (${s})`); await foto(p, `hoy-alergia-${s}`); await f.click(); await p.waitForURL(/\/semana$/); ok(await vis(p.getByText(/Alergia: Leche\./)) && await vis(boton(p, 'No puedo')), `la lee y puede contestar (${s})`); await foto(p, `alergia-panel-${s}`); }
+    await clic(boton(du, 'Puedo prepararlo así')); await du.getByText(/^ALERGIAS POR CONTESTAR/).waitFor({ state: 'hidden', timeout: 20000 }); ok((await S.miPlan(d.uid, kd)).peticion === 'aceptada', 'dice que puede y deja de esperar'); await ir(d, `/semana/p/${kd}`); ok(await vis(d.getByText('La cocina puede prepararlo con tu alergia')), 'y Ramon lo lee en su plan');
     await ir(m, '/cuenta/pedidos'); ok(await vis(m.getByText(/5 platos a la semana/)), 'su plan sale en Mis pedidos'); await foto(m, 'pedidos-m');
 
     console.log('3 · Saltar, pausar y el día antes');
