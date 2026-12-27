@@ -39,7 +39,7 @@ function errorPanel(e: unknown): NoSemana | null {
   if (h === "semana_peticion_permiso") return no("La contesta quien atiende pedidos en este negocio.", "Someone who handles orders for this business has to answer it.");
   return h === "semana_paso" || h === "semana_plan" ? VIEJA : null;
 }
-const hacer = async <X extends { ok: true }>(negocio: string, f: (c: PoolClient) => Promise<X | NoSemana>): Promise<X | NoSemana> => { try { return await txAcceso({ negocio }, f); } catch (e) { if (e instanceof Corta) return e.no; const x = errorPanel(e); if (x) return x; throw e; } };
+const hacer = async <X extends { ok: true }>(de: string | { usuario: string }, f: (c: PoolClient) => Promise<X | NoSemana>): Promise<X | NoSemana> => { try { return await txAcceso(typeof de === "string" ? { negocio: de } : de, f); } catch (e) { if (e instanceof Corta) return e.no; const x = errorPanel(e); if (x) return x; throw e; } };
 class Corta extends Error { constructor(readonly no: NoSemana) { super(no.msg.es); } }
 const rastro = (c: Pick<PoolClient, "query">, por: string, accion: string, tipo: "semana_plan" | "semana" | "semana_cliente", id: string, city: string, antes: unknown, despues: unknown) => c.query(
   `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`, [por, accion, tipo, id, city, JSON.stringify(antes), JSON.stringify(despues)]);
@@ -222,11 +222,10 @@ export async function noCocina(negocio: string, por: string, semana: string, men
 /* «Puedo prepararlo así» o «No puedo», a lo que la persona tiene escrito ahora. Una vez; si lo cambia, se contesta otra vez. La auditoría dice que hubo respuesta, nunca la alergia ni cuál fue. */
 export async function contestarAlergia(negocio: string, persona: string, x: { id: string; v: number; si: boolean }): Promise<R> {
   if (!x || !ID.test(String(x.id)) || !ent(x.v, 1, 1e9) || typeof x.si !== "boolean") return VIEJA;
-  const r = await hacer(negocio, async (c): Promise<R> => {
-    const k = (await c.query<{ city: string }>(`select city_id as city from semana_clientes where id = $1::bigint and business_id = $2`, [x.id, negocio])).rows[0];
-    if (!k) return VIEJA;
-    await c.query(`select semana_contesta($1::bigint, $2::int, $3::uuid, $4::boolean)`, [x.id, x.v, persona, x.si]);
-    await rastro(c, persona, "semana.alergia_contestada", "semana_cliente", x.id, k.city, null, { version: x.v });
+  // Con quien contesta declarado: la base mira que sea esa persona y que atienda pedidos en ese negocio.
+  const r = await hacer({ usuario: persona }, async (c): Promise<R> => {
+    const city = (await c.query<{ city: string }>(`select semana_contesta($1, $2::bigint, $3::int, $4::uuid, $5::boolean) as city`, [negocio, x.id, x.v, persona, x.si])).rows[0]!.city;
+    await rastro(c, persona, "semana.alergia_contestada", "semana_cliente", x.id, city, null, { version: x.v });
     return { ok: true };
   });
   if (r.ok) await decirRespuesta(x.id).catch((e) => console.error(`[semana] plan ${x.id}: la respuesta queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));

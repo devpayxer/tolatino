@@ -552,7 +552,7 @@ begin
   -- Sus alergias van con el pedido, con quién las contestó y cuándo. Sin esa respuesta no hay pedido.
   select * into d from semana_datos q where q.cliente_id = k.id;
   if num_nonnulls(d.alergenos, d.alergia_nota) > 0 then
-    if d.respuesta <> 'aceptada' then raise exception 'semana: la cocina no ha aceptado la alergia de esa persona' using hint = 'semana_peticion'; end if;
+    if d.respuesta <> 'aceptada' then raise exception 'semana: la cocina no ha aceptado la petición de esa persona' using hint = 'semana_peticion'; end if;
     insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, x.city_id, k.user_id, d.alergenos, d.alergia_nota, d.respuesta, d.contesto_por, d.contesto_at);
   end if;
   perform set_config('tl.semana_caja', '', true);
@@ -730,8 +730,8 @@ begin
     return new;
   end if;
   if (new.alergia_v, new.respuesta, new.contesto_por, new.contesto_at) is distinct from (old.alergia_v, old.respuesta, old.contesto_por, old.contesto_at) then
-    if old.respuesta <> 'pendiente' or new.respuesta not in ('aceptada', 'rechazada') or num_nonnulls(old.alergenos, old.alergia_nota) = 0 or new.alergia_v <> old.alergia_v then raise exception 'semana: esa alergia ya no espera respuesta' using hint = 'semana_peticion_ya'; end if;
-    if not exists (select 1 from semana_clientes k where k.id = new.cliente_id and k.estado <> 'terminado' and k.business_id = (select acceso_negocio()) and atiende_pedidos(k.business_id, new.contesto_por)) then raise exception 'semana: contesta quien atiende pedidos en ese negocio' using hint = 'semana_peticion_permiso'; end if;
+    if old.respuesta <> 'pendiente' or new.respuesta not in ('aceptada', 'rechazada') or num_nonnulls(old.alergenos, old.alergia_nota) = 0 or new.alergia_v <> old.alergia_v then raise exception 'semana: esa petición ya no espera respuesta' using hint = 'semana_peticion_ya'; end if;
+    if acceso_usuario() is distinct from new.contesto_por or not exists (select 1 from semana_clientes k where k.id = new.cliente_id and k.estado <> 'terminado' and atiende_pedidos(k.business_id, new.contesto_por)) then raise exception 'semana: contesta quien atiende pedidos en ese negocio' using hint = 'semana_peticion_permiso'; end if;
     new.contesto_at := clock_timestamp();
   end if;
   return new;
@@ -739,16 +739,19 @@ end $$;
 drop trigger if exists semana_datos_antes on semana_datos;
 create trigger semana_datos_antes before insert or update or delete on semana_datos for each row execute function semana_datos_antes();
 -- «Puedo prepararlo así» o «No puedo», a la versión que se leyó. El negocio no escribe en semana_datos por otro lado.
-create or replace function semana_contesta(p_cliente bigint, p_v integer, p_persona uuid, p_si boolean) returns void language plpgsql security definer set search_path = public, pg_temp as $$
+create or replace function semana_contesta(p_negocio text, p_cliente bigint, p_v integer, p_persona uuid, p_si boolean) returns text language plpgsql security definer set search_path = public, pg_temp as $$
+declare c text;
 begin
+  perform acceso_exigir_persona(p_persona, 'semana_contesta');
   if p_si is null then raise exception 'semana: falta la respuesta' using hint = 'semana_peticion_ya'; end if;
   update semana_datos d set respuesta = case when p_si then 'aceptada' else 'rechazada' end, contesto_por = p_persona, contesto_at = clock_timestamp()
-    where d.cliente_id = p_cliente and d.alergia_v = p_v and d.respuesta = 'pendiente' and exists (select 1 from semana_clientes k where k.id = d.cliente_id and k.business_id = (select acceso_negocio()));
-  if not found then raise exception 'semana: esa alergia ya no espera respuesta' using hint = 'semana_peticion_ya'; end if;
+    where d.cliente_id = p_cliente and d.alergia_v = p_v and d.respuesta = 'pendiente' and exists (select 1 from semana_clientes k where k.id = d.cliente_id and k.business_id = p_negocio) returning d.city_id into c;
+  if not found then raise exception 'semana: esa petición ya no espera respuesta' using hint = 'semana_peticion_ya'; end if;
+  return c;
 end $$;
 
-revoke execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(operation_allergies), semana_contesta(bigint, integer, uuid, boolean), semana_ocupadas(bigint), semana_de(bigint),
+revoke execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(operation_allergies), semana_contesta(text, bigint, integer, uuid, boolean), semana_ocupadas(bigint), semana_de(bigint),
   semana_planes_antes(), semana_planes_baja(), semana_planes_retira(), semanas_antes(), semana_platos_antes(), semana_clientes_antes(), semana_aceptos_antes(), semana_aceptos_cajas(), semana_cajas_siguen(), semana_cajas_antes(), semana_caja_platos_antes(), semana_datos_antes(), operations_fogon_recoge() from public;
-grant execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(operation_allergies), semana_contesta(bigint, integer, uuid, boolean), semana_ocupadas(bigint), semana_de(bigint) to tolatino_app;
+grant execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(operation_allergies), semana_contesta(text, bigint, integer, uuid, boolean), semana_ocupadas(bigint), semana_de(bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

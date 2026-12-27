@@ -20,7 +20,8 @@ Un camión dice dónde va a estar cada día. Pides antes, pagas con tarjeta y re
 | Nunca llega | Te devolvemos todo sin que pidas nada. |
 | Cambia de lugar | Te preguntamos si te sirve el lugar nuevo. Si dices que no, o no contestas a tiempo, te devolvemos todo. Mientras contestas, tu pedido sigue guardado. |
 | Cancela la parada | Te devolvemos todo y ves el motivo. |
-| No recoges | Se te guarda hasta la hora en que se va el camión. Si no lo recoges, no se devuelve: la comida ya se hizo. |
+| No recoges | Te espera al menos 30 minutos desde tu hora, y hasta que el camión se va. Si no lo recoges, no se devuelve: la comida ya se hizo. |
+| El camión se va antes | Si todavía no te tocaba, o llevabas menos de 30 minutos tarde, te devolvemos todo sin que hagas nada. |
 | La parada dejó de recibir pedidos | Se cierra 30 minutos antes de terminar. Escoge otra. |
 | Tu hora se llenó mientras pagabas | No se cobra. Escoge otra hora. |
 
@@ -32,6 +33,7 @@ Un camión dice dónde va a estar cada día. Pides antes, pagas con tarjeta y re
 ## English
 A truck says where it will be each day. Order ahead, pay by card and pick up at that stop at the time you chose.
 1. In **Food**, tap **Trucks today**. 2. On the truck's page, tap **Order** on the stop that suits you. 3. Add your food and pick a time at checkout; full times are crossed out. 4. We tell you when the truck arrives; show your **4-digit code**. 5. Tap **Follow** for at most one alert a day.
+- **The truck leaves early:** if your time hadn’t come, or you were less than 30 minutes late, you get a full refund automatically.
 - **Running late:** we tell you; wait or cancel for free. **Never arrives:** full refund, nothing to ask for.
 - **Changes places:** we ask if the new one works. If you say no, or don't answer in time, you get everything back. Your order stays saved while you decide.
 - **Cancels the stop:** full refund, with the reason. **You don't pick up:** it's kept until the truck leaves; after that there's no refund.

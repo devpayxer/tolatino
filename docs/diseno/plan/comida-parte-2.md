@@ -80,6 +80,8 @@ Se toma el calendario de semanas y el corte siempre a la vista. No se toma lo qu
 - W7: el negocio escoge, en sus ajustes, si quien no acepta el precio nuevo sigue con el de antes o termina.
 - W8: se prueba otra vez a las 8:00 AM del día siguiente; si no pasa, la semana se salta.
 - W15: al terminar cualquier pausa se pregunta si sigue; sin respuesta no se cobra.
+- W16: la cocina contesta la alergia de cada persona, una vez por lo que está escrito; si cambia, contesta otra vez. Publicar el menú no cuenta. Sin su sí antes del corte, o con un no, esa semana no se cobra, se avisa y no cuenta como fallo de W14. El pedido copia quién contestó y a qué hora.
+- W13 y W16 juntas: el aviso sale 24 horas antes. A quien le falta la respuesta se le dice el monto y que solo se cobra si la cocina puede; así un sí tardío no acorta las 24 horas.
 - La cocina pone cuántas personas toma por semana. Solo para recoger, un día a la semana.
 
 **La base, hecha (1432), apagada y sin pantallas.** Los planes, las semanas con su menú, quién se apuntó y la semana de cada persona, que es lo único que se cobra.
@@ -122,7 +124,7 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 **Propuestas nuevas de los dibujos.**
 - T8: a los 30 minutos se le pregunta al negocio; si en 10 más no responde, se avisa a quien pidió.
 - T3: el cliente contesta el cambio de lugar hasta la hora de la parada, y nunca con menos de 30 minutos. Mientras contesta, su pedido sigue guardado y no cuenta como no recogido. Si no responde, todo de vuelta.
-- T12: «Me voy» con pedidos sin recoger. Antes de cerrar enseña cuántos faltan y deja quedarse. Si se va antes de la hora publicada, se devuelve completo a quien todavía no le toca y a quien lleva menos de 30 minutos tarde (30 minutos de gracia desde la hora de cada quien); pasada la gracia vale la regla de «no lo recogió».
+- T12: «Me voy» con pedidos sin recoger. Antes de cerrar enseña cuántos faltan y deja quedarse. Si se va antes de la hora publicada, se devuelve completo a quien todavía no le toca y a quien lleva menos de 30 minutos tarde (30 minutos de gracia desde la hora de cada quien); pasada la gracia vale la regla de «no lo recogió». Con su propio interruptor (`comida.camion_irse`), apagado; pide «Cobros» y confirmar a cuántos se les devuelve.
 - «Voy tarde» avisa enseguida a quien pidió, que puede cancelar gratis.
 - La parada deja de recibir pedidos 30 minutos antes de terminar, y cada 15 minutos hay un tope de pedidos.
 - Una parada se puede repetir cada semana; se publica sola mientras el permiso esté al día.

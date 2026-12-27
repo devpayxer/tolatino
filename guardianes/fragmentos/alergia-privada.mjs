@@ -28,7 +28,7 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   const SEMANA = "1432_comida_por_semana.sql";
   if (existsSync(`${MD}/${SEMANA}`)) {
     const q = readFileSync(`${MD}/${SEMANA}`, "utf8").replace(/--.*$/gm, "");
-    if ((q.match(/operation_allergies\b(?!_antes)/g) ?? []).length !== 1 || !q.includes("insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, x.city_id, k.user_id, d.alergenos, d.alergia_nota, d.respuesta, d.contesto_por, d.contesto_at);") || !q.includes("if new.respuesta = 'aceptada' and new.answered_by is not null and semana_cerrando(new) then"))
+    if ((q.match(/(?<!semana_cerrando\((?:p )?)operation_allergies\b(?!_antes)/g) ?? []).length !== 1 || !q.includes("insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, x.city_id, k.user_id, d.alergenos, d.alergia_nota, d.respuesta, d.contesto_por, d.contesto_at);") || !q.includes("if new.respuesta = 'aceptada' and new.answered_by is not null and semana_cerrando(new) then"))
       no(`${MD}/${SEMANA}`, "la comida por semana solo copia la alergia de su plan con la respuesta de verdad: quién la contestó y cuándo");
   }
   // (a) y (b) · Dónde se nombra.
