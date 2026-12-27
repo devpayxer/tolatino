@@ -37,7 +37,7 @@ const NUEVAS = [];
     await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText(NOM, { exact: true })); ok(await tiene(), 'en el servicio'); ok(!/otra cosa/.test(await caja.first().innerText()), 'lo que no es de la lista no sale'); await foto(m, 'servicio-m');
     await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/consulta\?/);
     await clic(m.getByText('No tengo seguro', { exact: true })); await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByRole('button', { name: 'Continuar' }));
-    await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ })); await clic(m.getByRole('button', { name: 'Continuar' }));
+    await require('../lib/otro-dia.cjs').otroDiaYHora(m); await clic(m.getByRole('button', { name: 'Continuar' }));
     ok(await tiene(), 'antes de enviar'); await foto(m, 'enviar-m');
     await clic(m.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita)$/ })); await m.waitForURL(/\/cita\/C-\d+/); const N = m.url().match(/C-\d+/)[0]; NUEVAS.push(N);
     ok(await tiene(), 'dentro de la cita'); await foto(m, 'cita-m');
