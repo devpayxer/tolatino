@@ -35,6 +35,14 @@ Con la misma cuenta con la que publicó (teléfono y código). No hace falta nin
 Para **cambiar de negocio** o volver a usar To'Latino como vecino: toca el nombre del negocio arriba en el panel.
 Quien es del equipo entra igual, a las partes que el dueño le abrió; sin ninguna parte abierta, llega a Mi cuenta.
 
+## Ver tu página y volver a To'Latino
+Arriba de todo, en todas las secciones del panel, hay una barra negra:
+- **Ver mi página** (derecha): abre tu página como la ve un cliente, en la pestaña de lo que estabas cambiando (el menú, el horario, las reseñas…). Ahí la barra dice
+  **Volver al panel** y te regresa a la misma sección. Esa barra la ves solo tú y tu equipo; tus clientes no.
+- **To'Latino** (izquierda): te lleva a To'Latino, como vecino. En la app Negocios no sale: esa app es solo del panel.
+
+Al guardar un cambio, el aviso «Guardado · ya se ve en tu página» trae **Ver**. Si tienes algo sin guardar, te pide guardarlo o descartarlo antes de salir.
+
 ## La fuerza del perfil
 Empieza en 30 y sube hasta 100 con 11 cosas: 3 o más productos o servicios (+12), 5 fotos (+10), quiénes son (+8),
 logo (+4), sello Verificado (+6), correo verificado (+4), preguntas frecuentes (+4, solo Pro), responder reseñas
@@ -111,6 +119,14 @@ With the same account they published with (phone and code). No link needed:
 
 To **switch business** or go back to using To'Latino as a neighbor: tap the business name at the top of the dashboard.
 Someone on the team gets in the same way, to the parts the owner opened for them; with no parts open, they land on My account.
+
+### See your page and go back to To'Latino
+At the very top, in every section of the dashboard, there is a black bar:
+- **View my page** (right): opens your page as a customer sees it, on the tab of what you were changing (the menu, the hours, the reviews…). There the bar says
+  **Back to dashboard** and returns you to the same section. Only you and your team see that bar; your customers do not.
+- **To'Latino** (left): takes you to To'Latino, as a neighbor. It does not show in the Negocios app: that app is only the dashboard.
+
+When you save a change, the notice «Saved · it shows on your page now» comes with **View**. If something is not saved, it asks you to save or discard it before leaving.
 
 ### Profile strength
 It starts at 30 and goes up to 100 with 11 things: 3 or more products or services (+12), 5 photos (+10), who they are (+8), logo (+4), Verified badge (+6),
