@@ -45,20 +45,6 @@ X.correr(async () => {
     await ir(m, `${base}/vendes`); ok(await espera(m.getByText('Vende por adelantado y cocina solo')), '«Lo que vendes» trae la fila Fogón');
     await clic(m.getByRole('button', { name: /^Fogón/ })); ok(await espera(m.getByText('Sin Fogones todavía')), 'lista vacía con su pieza');
 
-    console.log('1b · Si no se puede prender, dice qué falta y dónde se arregla');
-    { const P = L('fogon-panel-lee'), va = async (ruta) => hasta(() => new URL(m.url()).pathname === base + ruta), pon = (s, v = []) => db.query(s, [N, ...v]);
-      await pon(`update delivery_settings set delivery = false, pay_cash_delivery = false, pay_cash_pickup = true, pay_card = false where business_id = $1`); await ir(m, `${base}/fogon`); await ir(d, `${base}/fogon`);
-      ok(await espera(m.getByText(/Enciende «Tarjeta en la app»/)) && !(await boton(m, 'Prender un Fogón').first().isEnabled()), 'sin tarjeta: lo dice y no deja empezar'); await foto('falta');
-      await clic(boton(m, 'Encenderla')); ok(await va('/vendes/pedidos') && await espera(m.getByRole('switch', { name: 'Tarjeta en la app' })), 'el enlace lleva al interruptor'); await pon(`update delivery_settings set pay_card = true where business_id = $1`);
-      const dice1 = async () => (await P.faltaFogon(N, { es: 'otro', en: 'other' }));
-      ok((await dice1()).falta.es === 'otro', 'con todo en regla, no inventa un motivo');
-      for (const [que, mal, bien, re, a] of [['cuenta de cobro', `update stripe_accounts set charges_enabled = false where business_id = $1`, `update stripe_accounts set charges_enabled = true where business_id = $1`, /cuenta de cobro no está lista/, '/cobros'],
-        ['menú apagado', `update businesses set modules_on = '{pedidos}' where id = $1`, `update businesses set modules_on = '{menu,pedidos}' where id = $1`, /menú está apagado/, '/vendes'],
-        ['pedidos apagados', `update businesses set modules_on = '{menu}' where id = $1`, `update businesses set modules_on = '{menu,pedidos}' where id = $1`, /pedidos en línea están apagados/, '/vendes'],
-        ['página sin publicar', `update businesses set status = 'suspended' where id = $1`, `update businesses set status = 'active' where id = $1`, /no está publicada/, '']]) {
-        await pon(mal); const r = await dice1(), sinPoder = await L('fogon').puedeVender(db, N).catch(() => null); await pon(bien); ok(re.test(r.falta.es) && r.falta.en && r.arreglar?.a === a && sinPoder?.ok !== true, `${que}: ${r.falta.es}`); }
-      await ir(m, `${base}/fogon`); }
-
     console.log('2 · Prender uno entero en el teléfono');
     const llena = async (p, titulo) => {
       await p.getByRole('textbox', { name: 'TÍTULO' }).fill(titulo);
@@ -126,17 +112,6 @@ X.correr(async () => {
     await fila(m, 'Docena').getByText('Docena', { exact: true }).click(); await m.getByRole('textbox', { name: /^HECHAS · DOCENA/ }).fill('5'); await clic(boton(m, 'Guardar')); ok(await hasta(async () => (await hechas()) >= 5), 'escribir la cantidad manda la diferencia');
     await ir(m, cocina); await ir(d, cocina); ok(await espera(m.getByText(/de 6/)), 'vuelve a leer'); await foto('cocinar');
     await clic(m.getByText('Ver por hora')); ok(await espera(m.getByText('3 Docena')), 'por hora');
-
-    console.log('5b · Hoy los enseña como del Fogón');
-    { const h = await L('pedidos').pedidosHoy(N, {}); ok(h.nFogFuturos === 3 && h.nEncFuturos === 0, `cuentan como del Fogón, no como encargos (${h.nFogFuturos}, ${h.nEncFuturos})`);
-      await ir(m, `${base}/hoy`); await ir(d, `${base}/hoy`); ok(await espera(m.getByText('Pedidos de tu Fogón')) && await espera(m.getByText('3 pagados para otros días')) && await espera(d.getByText('Pedidos de tu Fogón')), 'la fila en Hoy'); await foto('hoy-fila');
-      await clic(m.getByRole('button', { name: /^Pedidos de tu Fogón/ })); ok(await hasta(() => m.url().endsWith(`${base}/fogon`)) && await espera(m.getByText('PRENDIDO AHORA')), 'y abre su Fogón, no una lista vacía'); }
-
-    console.log('5c · La programada también se comparte');
-    { const Vp = await X.venta(N, { Pan: { hay: 5 } }, { abre: 2 * 86400, cierra: 4 * 86400 }); await db.query(`update fogones set titulo = '{"es":"Venta de mañana","en":"Next sale"}' where id = $1::bigint`, [Vp.v]);
-      await ir(m, `${base}/fogon`); ok(await espera(m.getByText('Venta de mañana')), 'sale en la lista'); const T2 = m.getByText('Venta de mañana').locator('xpath=following::*[(self::button or @role="button") and normalize-space()="Compartir"][1]');
-      await m.evaluate(() => { window.__comparte = null; navigator.share = async (x) => { window.__comparte = x; }; }); await clic(T2); const en = (await q1(`select enlace from fogones where id = $1::bigint`, [Vp.v])).enlace;
-      ok(await hasta(async () => (await m.evaluate(() => JSON.stringify(window.__comparte) || '')).includes(en)), 'comparte el enlace de ESA venta'); await foto('programada-compartir'); await L('fogon-panel').cancelarVenta(N, DUE.u, Vp.v, { motivo: 'cierre' }); }
 
     console.log('6 · Quién recoge');
     const cx = await db.connect(); await cx.query('begin'); await cx.query('set local session_replication_role = replica');

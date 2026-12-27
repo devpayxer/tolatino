@@ -1,7 +1,7 @@
 # Panel: Fogón · Dashboard: Fogón
 
 _Pantallas: `/panel/{negocio}/fogon`, `/fogon/nuevo`, `/fogon/{venta}/cocinar`, `/recoge`, `/mano`, `/avisar` y `/cancelar`. Teléfono y computadora.
-Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
+Comida y Bebidas. Versión: 26 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - Vendes una tanda con **día, cantidad y hora de cierre**. Se cobra al pedir, así que cocinas lo que ya está pagado.
@@ -14,8 +14,6 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 - **Cambiar la venta:** con pedidos dentro puedes subir o bajar cuánto hay (nunca por debajo de lo pedido o guardado en un carrito), marcar algo agotado y cerrar los pedidos antes de tiempo. Si cerraste antes, puedes volver a abrir hasta la fecha de cierre.
 - **Cancelar la venta:** antes ves cuántos pedidos hay y cuánto se devuelve. Eliges el motivo y, si quieres, escribes un mensaje.
 - **Hacer otro igual:** copia uno anterior; solo pones las fechas.
-- **Compartir:** el enlace de la venta, también antes de que abra: quien lo abre ve qué viene y pide que le avises.
-- **En Hoy**, «Pedidos de tu Fogón» dice cuántos hay ya pagados para otros días y te lleva a ellos.
 
 ## Quién puede
 Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide **Cobros**. Hace falta una cuenta de cobro lista y poder cobrar con tarjeta.
@@ -23,7 +21,6 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| No te deja prender | La pantalla dice qué falta y te lleva a arreglarlo: tu página sin publicar, el menú o los pedidos en línea apagados, la licencia de alimentos caseros, tu cuenta de cobro, «Tarjeta en la app» o el límite del plan gratis. |
 | Llega un pedido | Ya está cobrado y aceptado: no hay que contestar. Baja lo que queda. |
 | Alguien tiene algo en su carrito | Se le guarda unos minutos. Si no paga, vuelve a la venta. |
 | Se acaba | Sale **Agotado** y la gente puede anotarse. Si alguien cancela, se le ofrece al siguiente. |
@@ -62,8 +59,6 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 - **Edit the sale:** with orders already in, you can raise or lower how much there is (never below what is ordered or saved in a cart), mark something sold out and close orders early. If you closed early, you can open again until the closing date.
 - **Cancel the sale:** first you see how many orders are in and how much is refunded. You pick the reason and can add a message.
 - **Do another like this:** copies a past one; you only set the dates.
-- **Share:** the sale’s link, even before it opens: whoever opens it sees what is coming and can ask for a reminder.
-- **In Today**, “Your Fogón orders” says how many are already paid for later days and takes you to them.
 
 ### Who can
 Anyone with **Today and orders**. Cancelling a sale refunds money, so it also needs **Payments**. You need a payout account that is ready and card payments on.
@@ -71,7 +66,6 @@ Anyone with **Today and orders**. Cancelling a sale refunds money, so it also ne
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| It won't let you start | The screen says what is missing and takes you to fix it: your page is not live, your menu or online orders are off, the cottage food license, your payout account, “Card in the app” or the free plan limit. |
 | An order comes in | It is already charged and accepted: nothing to answer. What's left goes down. |
 | Someone has items in their cart | They are saved for a few minutes. If they don't pay, they go back to the sale. |
 | It runs out | It shows **Sold out** and people can join the list. If someone cancels, the next one gets the offer. |

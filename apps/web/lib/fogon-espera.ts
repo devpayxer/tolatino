@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { valores } from "./config";
 import { db, tx } from "./db";
-import { errorFogon, leerLineas, productosDe, puedeVender, vencerFogon, ventaDe, type LineaF, type LineaIn, type NoFogon } from "./fogon";
+import { errorFogon, leerLineas, productosDe, puedeVender, ventaDe, type LineaF, type LineaIn, type NoFogon } from "./fogon";
 
 /* F-2 · La lista de espera de una venta con fecha y el cambio de hora de un pedido (1403). Comparado con Hotplate (lista de espera por producto) y Eventbrite (oferta con reloj a la siguiente persona).
    - La fila es por producto y en orden. Se anota lo que se quiere entero (cantidad, opciones, sabores): cuando le toca, queda apartado a su nombre y solo falta escoger la hora y pagar.
@@ -20,7 +20,6 @@ export async function anotarseEnEspera(userId: string, x: { venta: string; enlac
   if (v.estado !== "abierta") return v.estado === "programada" ? no("Esta venta todavía no abre.", "This sale is not open yet.") : no("Esta venta ya cerró.", "This sale is closed.");
   const pv = await puedeVender(db(), v.biz);
   if (!pv.ok) return pv;
-  await vencerFogon({ venta: x.venta }); // un carrito que ya venció no cuenta: con piezas libres se pide, no se espera
   const P = await productosDe(db(), x.venta), l = leerLineas(P, [x.linea]);
   if (!l.ok) return l;
   const L = l.L[0]!, p = P.find((y) => y.id === L.p)!, modo = x.modo === "delivery" ? "delivery" : "pickup";

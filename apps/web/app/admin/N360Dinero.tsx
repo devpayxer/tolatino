@@ -43,7 +43,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
       { k: E2("COBRADO · 90 D", "CHARGED · 90 D"), v: money(k.cobrado), s: E2(`${k.n} ${k.n === 1 ? "cobro" : "cobros"} con tarjeta`, `${k.n} card ${k.n === 1 ? "charge" : "charges"}`) + (k.sillas ? E2(` · aparte, ${money(k.sillas)} de sillas rentadas`, ` · plus ${money(k.sillas)} from rented chairs`) : "") },
       { k: E2("RETENIDO AHORA", "HELD NOW"), v: money(k.retenido), s: E2("esperando que el negocio acepte", "waiting for the business to accept") },
       { k: E2("DEVUELTO", "REFUNDED"), v: money(k.devuelto), s: E2("90 días", "90 days") },
-      { k: E2("COMISIÓN TO’LATINO", "TO’LATINO FEE"), v: money(k.comision), s: k.servicio ? E2(`la que queda · aparte, ${money(k.servicio)} de cargos al cliente`, `what remains · plus ${money(k.servicio)} in customer charges`) : E2("la que queda tras lo devuelto", "what remains after refunds"), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
+      { k: E2("COMISIÓN TO’LATINO", "TO’LATINO FEE"), v: money(k.comision), s: E2("sobre lo cobrado", "on what was charged"), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
     ] },
     { type: "group", k: "STRIPE" },
     { type: "kv", cols: desk ? 3 : 1, items: [

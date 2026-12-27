@@ -63,7 +63,7 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     ok(f.length === 1 && f[0].fecha === '2027-01-09' && f[0].horas[0].h === '11:30' && f[0].horas.at(-1).h === '17:30', `el viernes ofrece solo el sábado, desde que da tiempo a contestar y preparar (${f[0]?.fecha} ${f[0]?.horas[0]?.h})`);
     await ajuste({ dias: 1, cierre: 1440 });
     ok((await F('2027-01-08 10:59:59-05'))[0].fecha === '2027-01-09' && (await F('2027-01-08 11:00:00-05'))[0].fecha === '2027-01-10', 'con cierre de un día: a las 10:59:59 el sábado; a las 11:00 ya es el domingo');
-    { const z = await F(VIE, { hoyPuede: true }); ok(z.ok === false && z.paraHoy === true && !(await F('2027-01-10 17:59:00-05')).paraHoy, '«próxima apertura» no se ofrece si hoy se puede pedir, y se dice que es por eso'); }
+    ok((await F(VIE, { hoyPuede: true })).ok === false, '«próxima apertura» no se ofrece si hoy se puede pedir');
     await ajuste({ dias: 7 });
     f = await F(VIE, { hoyPuede: true }); ok(f.map((d) => d.fecha).join() === '2027-01-09,2027-01-10', 'con 7 días se elige otro día también estando abierto');
     ok((await F(VIE, { lineas: ls([CENA]) })).map((d) => `${d.fecha} ${d.horas[0].h}`).join() === '2027-01-09 15:00', '19 · un plato con horario propio sale solo en sus horas de ese día');

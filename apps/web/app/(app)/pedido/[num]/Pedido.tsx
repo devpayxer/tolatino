@@ -270,7 +270,6 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   // Volver a pedir: las mismas líneas al carrito de ese negocio (las que ya no existen se caen al abrir el menú).
   const [sinCopiar, setSinCopiar] = useState<string | null>(null);
   const otraVez = async () => {
-    if (p.encargo?.clase === "fogon") return router.push(`/n/${p.negocio.id}?tab=menu`); // aquella venta ya pasó: su página, sin llenar el carrito con el menú de hoy
     const ls = await conRed(() => lineasDelPedido(p.numero));
     if (esFallo(ls)) { setSinCopiar(E2(ls.msg.es, ls.msg.en)); return; }
     setSinCopiar(null);
@@ -291,7 +290,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
       {/* Prototipo ord.lbl.review: al terminar, «Escribir una reseña» (sale verificada por este pedido). */}
       {p.status === "done" && <div className="flex"><Button variant="primary" icon="star" block onClick={() => router.push(`/n/${p.negocio.id}/resena?pedido=${encodeURIComponent(p.numero)}`)}>{E2("Escribir una reseña", "Write a review")}</Button></div>}
       {ayuda && <AyudaEstado numero={p.numero} negocio={p.negocio.nombre} a={ayuda.a} puede={ayuda.puede} es={es} />}
-      {luego && !fin && !cerrado && !ayuda?.puede && !ayuda?.a && <SiAlgoSaleMal es={es} entrega={p.delivery} />}
+      {luego && !fin && !ayuda?.puede && !ayuda?.a && <SiAlgoSaleMal es={es} entrega={p.delivery} />}
       {(fin || cerrado) && <div className="flex"><Button variant="secondary" icon="bag" block onClick={otraVez}>{E2("Volver a pedir", "Order again")}</Button></div>}
       {sinCopiar && <div role="alert" className="text-[13px] font-semibold leading-[1.45] text-danger">{sinCopiar}</div>}
       {puedeCancelar && (
