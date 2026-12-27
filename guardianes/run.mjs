@@ -23654,6 +23654,7 @@ const guardianes = {
       ["contratos", "run: bash scripts/contrato-wallet/correr.sh\n", 1],
       ["contratos", "run: node scripts/prueba-firma-ses/prueba.mjs\n", 1],
       ["imagenes", "run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .\n", 1],
+      ["imagenes", "          node scripts/ci/pico-memoria.mjs \"$RUNNER_TEMP/pico-memoria\"\n", 1],
       ["imagenes", "sudo apt-get install -y -q shellcheck pgbackrest postgresql-16 >/dev/null\n", 1],
       ["imagenes", "          bash scripts/ci/instalar-age.sh\n", 1],
       ["imagenes", 'sudo -E env "PATH=$PATH" CI=true bash pruebas/infra/correr.sh\n', 1],
