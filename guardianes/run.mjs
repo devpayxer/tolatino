@@ -30589,7 +30589,7 @@ const guardianes = {
     if (!/if \(cobrado == null \|\| cobrado === pedido\) return;/.test(aom) || !/alertar\("gateway_review", `capturado:\$\{tabla\}:\$\{id\}`/.test(aom)) falla(G, DA, 0, "alertarOtroMonto no alerta (gateway_review capturado:<tabla>:<id>) cuando Stripe capturó otro monto que el pedido");
     for (const f of archivos.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && x !== PA)) {
       const t = sinComent(f);
-      for (const m of t.matchAll(/const (\w+) = await pasarela\.(?:cobrar|capturarPlataforma)\(/g)) {
+      for (const m of t.matchAll(/const (\w+) = (?:[^;\n]*? )?await pasarela\.(?:cobrar|capturarPlataforma)\(/g)) { // 27 dic · también «const r = cond ? await … : await …» (cobrarOperacion con el Fogón dejó de verse)
         const ini = Math.max(t.lastIndexOf("\nasync function", m.index), t.lastIndexOf("\nexport async function", m.index)), fin = t.indexOf("\n}", m.index), cu = t.slice(ini, fin < 0 ? undefined : fin);
         if (new RegExp(`return ${m[1]}\\.cobrado \\?\\? `).test(cu)) continue; // patrocinio › capturarCobro: lo alerta quien la llama (abajo)
         if (!/alertarOtroMonto(?:Pago)?\(/.test(cu) && !new RegExp(`marcarCobrado\\([^)]*${m[1]}\\.cobrado, `).test(cu))
