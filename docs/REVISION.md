@@ -15,8 +15,8 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 27 dic · Paquete 13: el Fogón (apagado), los textos del Hogar y la barra del Super Admin (sin servir todavía)
-- **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos y **apagados en todas las ciudades**. Nada se ve hasta encender `comida.fogon`.
+## 27 dic · Paquete 13: el Fogón, los textos del Hogar y la barra del Super Admin (sin servir todavía)
+- **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos. En el sandbox están **encendidos en las cinco ciudades**, igual que «pedir para la próxima apertura»; en producción nacen apagados y se encienden por ciudad.
 - **Visitas de un plan del Hogar.** Cada final (no había nadie, no pudieron entrar, sin marcar) dice qué pasó con el dinero de ese mes. Al terminar, «La cubre tu plan. No le pagas nada al negocio», con su aviso.
 - **Cuando el cliente no paga nada** (plan, garantía o gratis), «Listo» ya no dice «antes de pagar» ni «$0».
 - **«En el taller» y «Pasa por él»** salen solo si el carro está en el local; a domicilio, «En curso» y «Terminado · revísalo».
