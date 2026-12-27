@@ -436,7 +436,7 @@ export async function sinEntregaEncargo(c: Q, b: Base, que: "encargo" | "otroDia
               where d.business_id = $1 and d.kind = 'fixed' and d.status = 'active' and d.user_id is not null and repartidor_sancionado(d.user_id) is null) as ok`, [b.id])).rows[0]?.ok ? null : NO;
 }
 /* Cómo entrega: el viaje y cuánto antes de cerrar sale el último delivery (o el último pedido). */
-const entregaPlan = (b: Base): EntregaPlan => ({ viaje: b.travel_min, margen: Math.max(b.last_min, b.last_delivery_min) });
+export const entregaPlan = (b: Base): EntregaPlan => ({ viaje: b.travel_min, margen: Math.max(b.last_min, b.last_delivery_min) });
 /* Por qué no se lleva a esa dirección (null = sí): la zona se dice al elegirla, no al pagar. */
 function direccionNo(dir: DirEntrega | null, nombre: string, zona: number): Bi | null {
   if (!dir) return { es: "Agrega la dirección a donde te lo llevan.", en: "Add the address to deliver to." };
