@@ -37,6 +37,7 @@ import { faltaCuenta, subCobros } from "./cobro-espera";
 import { especialidadDetalle, faltaEspecialidades } from "./Especialidad";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaOtroDia, ajusteOtroDia, notaHorarioOtroDia } from "./Apertura";
+import { filaFogon, fogonBloques, type FogData } from "./Fogon";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
@@ -179,10 +180,10 @@ export type Ctx = {
   ahora: number; // 9b-1 · el «ahora» de los tiempos relativos (lib/ahora.tsx)
   env?: EnvPanel | null; // 9w-con · Panel › Envíos (solo con reparto.envios encendido en la ciudad)
   alc?: AlcPanel | null; // 9al-7 · el alcohol del negocio (Entrega, artículo, pedido para recoger y Cobros)
-  notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; trasp?: TraspPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
+  notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; fog?: FogData /* F-3 · el Fogón */; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; trasp?: TraspPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
+function PanelBase({ trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, fog, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; fog?: FogData; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -269,7 +270,7 @@ function PanelBase({ trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc
   const tel = useEsteTelefono(es, toast);
   // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
   const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
-  const ctx: Ctx = { guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
+  const ctx: Ctx = { guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -561,6 +562,7 @@ function secciones(c: Ctx): Sec {
 function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sub === "puestos" && c.pst) return puestosBloques(c);
   if (c.ruta.sec === "hoy" && c.ruta.sub === "otrodia" && c.enc?.ape) return { blocks: agendaOtroDia(c), ed: null }; // F-1
+  if (c.ruta.sec === "hoy" && c.ruta.sub === "fogon" && c.fog) return fogonBloques(c); // F-3
   if (c.ruta.sec === "hoy") return c.ruta.sub === "encargos" && c.enc ? agendaBloques(c) : { blocks: hoy(c), ed: null };
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
   if (c.ruta.sec === "citas") return misCitasBloques(c); // E-6
@@ -600,7 +602,7 @@ function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sec === "mod" && c.ruta.sub === "productos" && c.menu?.mod === "shop") return menuBloques(c);
   if (c.ruta.sec === "mod" && (c.ruta.sub === "citas" || (c.ruta.sub === "sillas" && c.ofi))) return c.ofi ? citasOficioBloques(c) : citasBloques(c); // Hogar y Autos no tienen sillas: su dirección abre sus propias Citas
   if (c.ruta.sec === "mod" && c.ruta.sub === "sillas") return sillasBloques(c);
-  if (c.ruta.sec === "mod") return c.ruta.sub === "menu" && c.menu ? menuBloques(c) : c.ruta.sub === "pedidos" ? pedidosModBloques(c) : c.ruta.sub === "reservaciones" ? reservasModBloques(c) : c.ruta.sub === "jobs" ? jobsBloques(c) : { blocks: [...vendesBloques(c), filaEncargos(c, "vendes")], ed: null }; // P-2 · la entrada a Encargos (Comida)
+  if (c.ruta.sec === "mod") return c.ruta.sub === "menu" && c.menu ? menuBloques(c) : c.ruta.sub === "pedidos" ? pedidosModBloques(c) : c.ruta.sub === "reservaciones" ? reservasModBloques(c) : c.ruta.sub === "jobs" ? jobsBloques(c) : { blocks: [...vendesBloques(c), filaEncargos(c, "vendes"), filaFogon(c)], ed: null }; // P-2 · la entrada a Encargos (Comida)
   if (!c.ruta.sub) return { blocks: pagina(c), ed: null };
   const p = PARTS.find((x) => x.k === c.ruta.sub) ?? PARTS[0]!, E2 = c.E2;
   const head: Bloque[] = [
