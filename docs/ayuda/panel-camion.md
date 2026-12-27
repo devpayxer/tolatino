@@ -25,7 +25,8 @@ Camión de comida y vendedor ambulante. Versión: 27 dic 2026. Audiencia: negoci
 | Nunca tocas «Estoy aquí» | Al terminar la parada se devuelve todo. |
 | Alguien no recoge | La parada termina sola a su hora. Ese pedido no se devuelve. |
 | Quieres irte antes | Con todo entregado, toca **Me voy**. Si falta alguien por recoger, espera a la hora que publicaste. |
-| Se vence tu permiso | No se publica ninguna parada más, ni las que se repiten. |
+| Se vence tu permiso, o te lo retiran | No se publica ninguna parada más, ni las que se repiten, y las que ya publicaste dejan de recibir pedidos. Lo que ya te pidieron sigue. |
+| Pones tus pedidos en pausa | La parada de hoy deja de recibir pedidos hasta la hora que dijiste. Las de otros días siguen. |
 
 ## Preguntas frecuentes
 - **¿Quién puede tocar «Estoy aquí»?** El dueño y quien maneja pedidos en tu equipo.
@@ -38,6 +39,7 @@ Camión de comida y vendedor ambulante. Versión: 27 dic 2026. Audiencia: negoci
 Publish where and when you'll be. People order and pay ahead, so you arrive knowing how much to prepare.
 1. In **Today** or **What you sell**, open **Your stops** and tap **Add stop**. 2. Type the place the way people know it and move the map to where you park. 3. Set the day, hours and orders per 15 minutes; tick **Repeat every week** if it's regular. 4. When you arrive tap **I'm here**; at pickup ask for the **4-digit code**.
 - **Can't publish:** your mobile food or street vendor permit must be current and the place must be in your city.
+- **Your permit expires or is taken away:** no more stops are published and the ones already up stop taking orders; orders you have go on. **Orders paused:** today's stop takes none until the time you set; other days go on.
 - **30 minutes and not there:** we ask you; after 10 more with no answer, people are told and can cancel for free. **Running late** tells them right away.
 - **Changing places:** each person is asked; keep their food until they answer. Up to 3 times per stop, and not in its last 30 minutes.
 - **Not going:** cancel with a reason; everyone gets a full refund (with orders in, only the owner or someone with **Payouts** can do it). **Never tapped "I'm here":** everything is refunded when the stop ends.
