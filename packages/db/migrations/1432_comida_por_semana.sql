@@ -463,6 +463,7 @@ begin
   for s in select q.* from semanas q where q.plan_id = p.id and q.corte > clock_timestamp() and q.estado in ('borrador', 'publicada') and not exists (select 1 from semana_cajas c join semana_clientes k on k.id = c.cliente_id where c.semana_id = q.id and (c.estado in ('abierta', 'por_cobrar', 'cobrada') or k.estado <> 'terminado')) order by q.recoge_on desc for update of q loop
     d := s.recoge_on + ((p.recoge_dow - extract(dow from s.recoge_on)::int + 7) % 7);
     select * into h from semana_horas(p, d);
+    continue when (d, h.corte, h.recoge_de, h.recoge_a) is not distinct from (s.recoge_on, s.corte, s.recoge_de, s.recoge_a); -- guardar otra cosa (el cupo, un precio) no toca ninguna semana
     if h.corte > clock_timestamp() + interval '24 hours' and not exists (select 1 from semanas z where z.plan_id = p.id and z.recoge_on = d and z.id <> s.id) then update semanas set recoge_on = d, corte = h.corte, recoge_de = h.recoge_de, recoge_a = h.recoge_a where id = s.id;
     else update semanas set estado = 'saltada', porque = 'cocina' where id = s.id; end if;
   end loop;

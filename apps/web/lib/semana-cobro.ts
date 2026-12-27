@@ -193,7 +193,8 @@ async function terminar(a: Intencion): Promise<{ ok: true } | { ok: false; msg: 
 async function despuesDeCobrar(caja: string): Promise<void> {
   const o = (await qAcceso<{ op: string; semana: string; cancelada: boolean }>(SIS, `select x.operation_id::text as op, s.id::text as semana, s.estado = 'cancelada' as cancelada from semana_cajas x join semanas s on s.id = x.semana_id where x.id = $1::bigint and x.operation_id is not null`, [caja])).rows[0];
   if (!o) return;
-  if (o.cancelada) return devolverSemana(o.semana);
+  // El cobro ya entró: que algo no se pueda devolver en este momento no se le dice a la persona como error de su pago; lo sigue el barrido.
+  if (o.cancelada) return devolverSemana(o.semana).catch((e) => console.error(`[semana] devolver ${o.semana}: lo sigue el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   await (await import("./encargos-ciclo")).terminarAceptar(o.op).catch((e) => console.error(`[semana] pedido ${o.op}: el aviso queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }
 /* Una caja en su corte, en su segunda vez, o pagada por la persona. */

@@ -161,6 +161,12 @@ X.correr(async () => {
       await quieta(`update semana_aceptos set total_cents = total_cents - 50 where cliente_id = $1::bigint and cents = 6500`, [kY]); const sb = (await S.miPlan(Y, kY)).sube; ok(sb && sb.total > 6500 && (await S.aceptarMonto(Y, kY, 'total', sb.total)).ok && (await S.miPlan(Y, kY)).sube === null, `y lo acepta antes de que llegue (${J(sb)})`);
       ok((await S.miPlan(Y, kY)).cents === 6000, 'sin pagar más antes de ese día'); }
 
+    // Guardar otra cosa (el cupo) con el corte a menos de un día no toca la semana publicada, aunque todavía no tenga a nadie.
+    { const KC = await cocina('Cocina Cupo'); await publica(KC, KC.sem[0]);
+      const f = await q1(`select (l.d + n)::text as d, extract(dow from l.d + n)::int as dow from (select (now() at time zone 'America/New_York')::date as d, case when (now() at time zone 'America/New_York')::time < '20:00' then 1 else 2 end as n) l`);
+      await quieta(`update semana_planes set recoge_dow = $2, antes_dias = 1 where id = $1::bigint`, [KC.plan, f.dow]); await quieta(`update semanas s set recoge_on = $2::date, corte = h.corte, recoge_de = h.recoge_de, recoge_a = h.recoge_a from semana_planes p cross join lateral semana_horas(p, $2::date) h where s.id = $1::bigint and p.id = s.plan_id`, [KC.sem[0], f.d]);
+      const g = await P.guardarPlan(KC.id, KC.du, { ...PLAN, dow: f.dow, antes: 1, cupo: 30 }), w = await q1(`select recoge_on::text as d, estado, corte < now() + interval '24 hours' as pronto from semanas where id = $1::bigint`, [KC.sem[0]]);
+      ok(g.ok && w.pronto && w.d === f.d && w.estado === 'publicada', `cambiar el cupo no salta la semana ya publicada (${J(w)})`); }
     // Cambia el día cuando la única persona ya terminó: no quedan a la vez las semanas del día viejo.
     { const K9 = await cocina('Cocina Cambia'), Y = await X.persona('Yolanda'), Z9 = await X.persona('Zunilda'); await publica(K9, K9.sem[0]); const y = (await apunta(Y, K9, 3)).id; await S.terminarPlan(Y, y); const g = await P.guardarPlan(K9.id, K9.du, { ...PLAN, dow: 3 }); ok(g.ok, 'sin nadie vivo, cambia el día');
       const w = (await db.query(`select id::text, extract(dow from recoge_on)::int as dow, estado from semanas where plan_id = $1::bigint and estado in ('borrador', 'publicada') and corte > now() order by recoge_on`, [K9.plan])).rows; ok(w.length === 4 && w.every((x) => x.dow === 3), `todas son del día nuevo (${J(w.map((x) => x.dow))})`);

@@ -33,5 +33,5 @@ export async function semanaDevolverPersona(negocio: string, caja: string, motiv
   return hacer(negocio, (s) => devolverUna(s, { caja: String(caja), motivo }), { es: "Devuelto. Se avisó a los dos.", en: "Refunded. Both were told." });
 }
 export async function semanaDevolverTodo(negocio: string, semana: string, motivo: string): Promise<ResAdm> {
-  return hacer(negocio, (s) => devolverSemanaEquipo(s, { semana: String(semana), motivo }), { es: "Semana cancelada: lo cobrado vuelve solo a cada persona. Se avisa a todos.", en: "Week cancelled: what was charged goes back to each person. Everyone will be told." });
+  return hacer(negocio, (s) => devolverSemanaEquipo(s, { semana: String(semana), motivo }), { es: "Semana cancelada. Lo cobrado vuelve a cada persona; si algún pago está en disputa, lo decide el banco.", en: "Week cancelled. What was charged goes back to each person; if a payment is in dispute, the bank decides." });
 }
