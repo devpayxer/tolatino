@@ -7,6 +7,13 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
+- **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.
+- **El avatar:** quien tiene negocio ve un menú con sus negocios, Mi cuenta y Cerrar sesión. En computadora, además, la barra dice «Mi negocio» donde decía «Publicar mi negocio».
+- **Mi cuenta:** el negocio sale justo debajo de la tarjeta de vecino, en teléfono y computadora (antes, casi al final y solo en el teléfono).
+- **De vuelta:** en el panel, toca el nombre del negocio y «Usar To'Latino como vecino».
+- Comparado con (BU): Airbnb (la misma cuenta cambia de viajero a anfitrión) y Eventbrite (el lado del organizador en el menú de la cuenta).
+
 ## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
 - **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
 - **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
