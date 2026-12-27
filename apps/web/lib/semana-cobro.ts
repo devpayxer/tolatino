@@ -38,12 +38,14 @@ export async function cuentaSemana(c: Q, plan: string, ciudad: string, cents: nu
 }
 
 /* Encendida en su ciudad, sin pausar por el equipo, con la página a la vista y, si cocina en casa, con su permiso vigente (como fogon › puedeVender): si no, ni se cobra ni se le dice a nadie que se va a cobrar. */
+/* Con la cuenta suspendida no puede entrar a saltar ni a terminar: esa semana no se le cobra. */
+const ENTRA = (u: string) => `exists (select 1 from users entra where entra.id = ${u} and cuenta_estado(entra.status, entra.status_until) in ('active', 'muted'))`;
 const VIVA = (biz: string, ciudad: string) => `(flag_en_ciudad('comida.semana', ${ciudad}) and exists (select 1 from businesses viva where viva.id = ${biz} and viva.modules_off->'semana' is null and viva.modules_off->'pedidos' is null and negocio_recibe(viva.id) and not (viva.works_from_home and viva.id = any (cocinas_de_casa()) and not permiso_vigente(viva.id, 'licencia_alimentos_casa'))))`;
 
 /* ── Los datos de una caja para avisar ── */
 type Dato = { id: string; cliente: string; plan: string; uid: string; nombre: string | null; biz: string; negocio: string; ciudad: string; tz: string; dia: string; corte: string; cents: number; tope: number; dias: number; estado: string; motivo: MotivoCaja | null; semana: string; falta: string | null; peticion: PeticionSemana; otra: string | null; viva: boolean };
 const DATO = `select x.id::text, k.id::text as cliente, k.plan_id::text as plan, k.user_id::text as uid, nullif(u.first_name, '') as nombre, k.business_id as biz, b.name as negocio, k.city_id as ciudad, c.timezone as tz, s.recoge_on::text as dia, s.id::text as semana,
-    to_char(s.corte at time zone c.timezone, ${PARED}) as corte, x.cents, coalesce(a.total_cents, 0) as tope, x.dias, x.estado, x.motivo, case when x.estado = 'abierta' and s.estado = 'publicada' then semana_falta(x.id) end as falta, semana_peticion(k.id) as peticion, to_char(x.proximo_at at time zone c.timezone, ${PARED}) as otra, ${VIVA("k.business_id", "k.city_id")} as viva
+    to_char(s.corte at time zone c.timezone, ${PARED}) as corte, x.cents, coalesce(a.total_cents, 0) as tope, x.dias, x.estado, x.motivo, case when x.estado = 'abierta' and s.estado = 'publicada' then semana_falta(x.id) end as falta, semana_peticion(k.id) as peticion, to_char(x.proximo_at at time zone c.timezone, ${PARED}) as otra, ${VIVA("k.business_id", "k.city_id")} and ${ENTRA("k.user_id")} as viva
   from semana_cajas x join semanas s on s.id = x.semana_id join semana_clientes k on k.id = x.cliente_id join users u on u.id = k.user_id join businesses b on b.id = k.business_id join cities c on c.id = k.city_id left join lateral semana_acepto(k.id, s.recoge_on) a on true`;
 const datoDe = async (caja: string): Promise<Dato | null> => (await qAcceso<Dato>(SIS, `${DATO} where x.id = $1::bigint`, [caja])).rows[0] ?? null;
 export async function decir(uid: string, cliente: string, tpl: string, v: Record<string, string | Bi>, unaVez: string): Promise<boolean> {
@@ -136,7 +138,7 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
     const t = (await c.query<{ clave: string; cents: number; tope: number; falta: "tarde" | "sin_aviso" | "precio" | "escoger" | "pausa" | "fin" | "peticion_no" | "peticion_sin" | null }>(`select clave::text, cents, tope, falta from semana_tomar($1::bigint)`, [caja])).rows[0];
     if (!t) return null;
     const k = (await c.query<{ uid: string; biz: string; ciudad: string; plan: string; pm: string; toca: boolean; on: boolean; devueltas: number }>(
-      `select k.user_id::text as uid, k.business_id as biz, k.city_id as ciudad, k.plan_id::text as plan, k.pm, coalesce(x.proximo_at <= clock_timestamp(), true) as toca, ${VIVA("k.business_id", "k.city_id")} as on,
+      `select k.user_id::text as uid, k.business_id as biz, k.city_id as ciudad, k.plan_id::text as plan, k.pm, coalesce(x.proximo_at <= clock_timestamp(), true) as toca, ${VIVA("k.business_id", "k.city_id")} and ${ENTRA("k.user_id")} as on,
               (select count(*)::int from offsession_charges i where i.kind = 'semana' and i.ref_id = x.id::text and i.status = 'failed' and i.last_error = 'devuelto') as devueltas
          from semana_cajas x join semana_clientes k on k.id = x.cliente_id join businesses b on b.id = k.business_id where x.id = $1::bigint`, [caja])).rows[0]!;
     // Otra vuelta lo anotó mientras esta esperaba la fila: se termina ese, no otro.

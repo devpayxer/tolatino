@@ -269,7 +269,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (!panel) return undefined;
     // Quien lleva solo el menú abre el de cada semana por los ajustes: los platos, sin nadie, y solo antes del corte.
     const una = async () => { const s = sinCob(await S.unaSemana(d.id, r[1] === "ajustes" ? r[2]! : r[1]!, acc.soloVer ? null : acc.yo.id), SC.semanaSinCobros); return !s || ord ? s : s.cerrada ? null : { ...s, quien: [] }; };
-    const gente = !ord ? [] : acc.soloVer ? panel.gente.map((g) => ({ ...g, falta: null, peticion: null })) : panel.gente;
+    const gente = !ord ? [] : acc.soloVer ? panel.gente.map((g) => ({ ...g, falta: null, peticion: null, motivo: g.motivo?.startsWith("peticion") ? null : g.motivo })) : panel.gente;
     return { vista, panel: { ...panel, gente }, s: vista === "semana" || vista === "no" ? await una() : undefined };
   })() : undefined;
   // C-9 · Las paradas de un camión, y quién recoge en la que se mira. Todo es de «Hoy y pedidos».

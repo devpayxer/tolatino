@@ -512,6 +512,8 @@ begin
   -- Con una alergia, solo con el «sí» de la cocina a lo que la persona tiene escrito hoy. También la segunda vez.
   elsif pet = 'rechazada' then f := 'peticion_no';
   elsif pet = 'pendiente' then f := 'peticion_sin';
+  -- El «sí» que llega después del corte vale para las que siguen: de esta ya se le dijo que sin respuesta no pagaba.
+  elsif x.estado = 'abierta' and pet = 'aceptada' and exists (select 1 from semana_datos d where d.cliente_id = x.cliente_id and d.contesto_at > s.corte) then f := 'peticion_sin';
   elsif x.estado = 'abierta' and x.aviso_at is null then f := 'sin_aviso';
   elsif x.estado = 'abierta' and p.no_acepta = 'termina' and s.recoge_on >= p.precio_desde and x.cents <> semana_precio_de(p, k.dias) then f := 'precio';
   elsif x.estado = 'abierta' and semana_falta(x.id) is not null then f := 'escoger';
@@ -720,6 +722,8 @@ begin
   if tg_op = 'DELETE' then raise exception 'semana_datos: nada se borra (se vacía)'; end if;
   if tg_op = 'UPDATE' and (new.cliente_id, new.city_id) is distinct from (old.cliente_id, old.city_id) then raise exception 'semana_datos: no cambia de plan'; end if;
   if tg_op = 'INSERT' or (new.alergenos, new.alergia_nota) is distinct from (old.alergenos, old.alergia_nota) then
+    -- Guardar lo mismo otra vez no es un cambio (el «on conflict» de la app pasa primero por aquí).
+    if tg_op = 'INSERT' and exists (select 1 from semana_datos d where d.cliente_id = new.cliente_id and (d.alergenos, d.alergia_nota) is not distinct from (new.alergenos, new.alergia_nota)) then return new; end if;
     perform pg_advisory_xact_lock(hashtextextended('semana_alergia:' || new.cliente_id, 0));
     -- Con un cobro en camino, el pedido nace con la alergia que la cocina aceptó: se cambia cuando el banco conteste.
     if new.vaciado_at is null and exists (select 1 from semana_cajas x join offsession_charges i on i.kind = 'semana' and i.ref_id = x.id::text and i.status in ('pending', 'done') where x.cliente_id = new.cliente_id and x.estado = 'por_cobrar') then

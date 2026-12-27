@@ -48,6 +48,7 @@ const casos = [
   [L + 'garantia-plan.ts', 'if (tope) return { num: null, dia: null, nueva: false, motivo: tope };', 'void tope;', 'pregunta al tope con la solicitud tomada'],
   // C-10 · la comida por semana: el tope, al apuntarse
   [L + 'semana.ts', 'const t = await topePersona(c, uid, { id: v.b.id, name: v.b.name }, "order");', 'const t = null;', 'pregunta al tope antes de guardar el plan'],
+  [L + 'semana.ts', '/* ── La oferta ── */', 'export const dosPlanes = (c: PoolClient) => c.query(`insert into semana_clientes (plan_id) values (1)`);\n/* ── La oferta ── */', 'es el único lugar que lo guarda'],
   [L + 'semana-cobro.ts', '/* ── El barrido ── ', "export const otra = (c: PoolClient) => c.query(`insert into operations (number) values (1)`);\n/* ── El barrido ── ", 'guarda su pedido en un solo lugar'],
 ];
 let bien = 0;
