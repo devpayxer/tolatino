@@ -30,7 +30,7 @@ export function devolverDiceLoQueQueda({ existsSync, readFileSync, falla, sinCom
   // (2b) HGR-63 (27 dic)
   { const COM = '(p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - ', RES = 'p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))';
     if (!p.includes(`sum(coalesce(${COM}${RES.replace("p.service_cents", "coalesce(p.service_cents, 0)")}, 0)), 0)::int as comision`) || !c.includes(`${COM}${RES}::int as comision`) || !/import \{ DEV_NEGOCIO \} from "\.\/cobros";/.test(l)) falla(G, L, 0, "la comisión de la fila no baja con lo devuelto, o no es la misma cuenta que el panel del negocio");
-    const AD = `${W}/lib/admin-dinero.ts`; if (!existsSync(AD) || !sinComent(AD).includes(`coalesce(${COM.slice(0, -3)})::int, 0) as comision, p.refunded_cents as devuelto`)) falla(G, AD, 0, "la comisión de los últimos cobros del negocio no baja con lo devuelto"); }
+    const AD = `${W}/lib/admin-dinero.ts`; if (!existsSync(AD) || !sinComent(AD).includes(`coalesce(${COM}${RES.replace("p.service_cents", "coalesce(p.service_cents, 0)")}::int, 0) as comision, p.refunded_cents as devuelto`)) falla(G, AD, 0, "la comisión de los últimos cobros del negocio no baja con lo devuelto, o no es la misma cuenta que el panel del negocio"); }
   // (3)
   const b = ui.split("\n").find((x) => x.includes("DEVUELVE.has(x.k) &&")) ?? "";
   if (!/&& !!x\.dev && x\.dev\.queda > 0 && !x\.dev\.frena && !x\.dev\.camino \? \[/.test(b)) falla(G, UI, 0, "«Devolver» sale si queda algo por devolver, ninguna disputa lo frena y no hay otra en camino");

@@ -28,7 +28,7 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   const pag = async (tel, escritorio) => { const c = await b.newContext(escritorio ? { viewport: { width: 1360, height: 900 } } : { ...devices['iPhone 13'] }), p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrar(p, tel); return p; };
   const lang = (p, l) => p.context().addCookies([{ name: 'tl_lang', value: l, url: B }]);
   const m = await pag('5705550122'), md = await pag('5705550122', true), h = await pag('5705550233'), hd = await pag('5705550233', true);
-  const foto = async (p, n) => p.screenshot({ path: OUT + n + '.png', fullPage: true });
+  const foto = async (p, n) => p.screenshot({ path: OUT + n.replaceAll(':', '') + '.png', fullPage: true });
 
   console.log('1 · Antes de contratar');
   await m.goto(B + `/n/${D}?tab=svc`); await clic(m.getByText('Mantenimiento de la casa', { exact: true }));
@@ -130,6 +130,14 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
     quieto(`update operations set details = details || '{"ausencia":{"motivo":"llave","nota":"La llave no abre"}}' where number = '${V}'`); await mira('ausente: no pudieron entrar', { es: /No pudieron entrar.*no se pierde/, en: /They could not get in.*is not lost/ }, NADA); quieto(`update operations set details = details - 'ausencia' where number = '${V}'`);
     quieto(`update operations set status = 'expired', status_detail = 'sinmarcar' where number = '${V}'`); await mira('sinmarcar', { es: /Nadie dijo cómo terminó\. Lo que pagaste/, en: /Nobody said how it ended\. What you paid/ }, NADA);
     for (const [p, n] of [[m, 'm'], [md, 'd']]) { await lang(p, 'es'); await p.goto(B + '/cuenta/citas?f=past'); ok(!/No se cobró nada nuevo/.test(await espera(p, /Ábrela para ver qué pasa con lo de tu plan/)), `${n}: Citas y reservas tampoco dice que no se cobró`); await foto(p, `4a-lista-es-${n}`); }
+    // Meses fijos con toda la devolución en camino: el cobro sigue «cobrado» hasta que termina, y la visita no dice que está pagada.
+    const PAGO = F0[1], VM = sql(`select coalesce(visit_months::text, '') from plan_subscriptions where id = ${SUB}`), llave = `prueba-camino-${P}`;
+    quieto(`update plan_months set plan_id = -plan_id where plan_id = ${SUB}; update plan_subscriptions set visit_months = '{1,2,3,4,5,6,7,8,9,10,11,12}' where id = ${SUB}; insert into refunds (payment_id, amount_cents, initiated_by, status, idem_key, manual_at) select id, amount_cents, 'policy', 'pending', '${llave}', now() from payments where id = ${PAGO}`);
+    ok(sql(`select status || '|' || cobro_queda(id) from payments where id = ${PAGO}`) === 'captured|0', 'el cobro sigue «cobrado» y no queda nada por devolver');
+    const CAM = { es: /Va en camino a tu tarjeta \$149 van en camino a tu tarjeta\. \$149/, en: /On its way to your card \$149 is on its way to your card\. \$149/ }, PAGADA = { es: [NADA.es, /Lo pagaste con tu plan/, /Ya pagaste/, /ya la pagó/], en: [NADA.en, /Paid with your plan/, /already paid/] };
+    await mira('caminosinmarcar', { es: /Nadie dijo cómo terminó\. \$149 van en camino a tu tarjeta/, en: /Nobody said how it ended\. \$149 is on its way to your card/ }, PAGADA);
+    quieto(`update operations set status = 'done', status_detail = 'noshow', details = details || '{"cuenta":true}' where number = '${V}'`); await mira('caminocuenta: contaba como hecha', CAM, PAGADA); quieto(`update operations set details = details - 'cuenta' where number = '${V}'`);
+    quieto(`delete from refunds where idem_key = '${llave}'; update plan_subscriptions set visit_months = nullif('${VM}', '')::smallint[] where id = ${SUB}; update plan_months set plan_id = -plan_id where plan_id = -${SUB}`);
     quieto(`update operations set status = 'confirmed', status_detail = null, done_at = null where number = '${V}'`); ok(sql(`select md5(row(status, status_detail, done_at, details)::text) from operations where number = '${V}'`) === antes, 'la visita vuelve a como estaba'); for (const p of [m, md]) await lang(p, 'es'); }
 
   console.log('4b · KG · La visita ya pagada que se cancela a tiempo');

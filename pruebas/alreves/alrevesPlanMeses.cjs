@@ -162,6 +162,7 @@ const casos = [
   [B, 'if (ymd > A.hasta) return no(', 'if (false) return no(', 'más de 60 días'],
   [S5, "if not new.details ? 'dia0' then", 'if true then', 'más de 60 días'],
   [ES, 'const dev = devPlan ? devPlan : ', 'const dev = ', 'sin mirar'],
+  [ES, 'vp.estado === "refunded" || volvioFijo ? [', 'vp.estado === "refunded" || (volvioFijo && !vp.pagada) ? [', 'con su mes cobrado'],
   [ES, 'if (!plata.length && plataPlan) plata.push([...plataPlan, devPlan!]); else if (!plata.length)', 'if (!plata.length)', 'con su mes cobrado'],
   [ES, 'det = devPlan ? ` ${devPlan}` : ', 'det = ', 'con su mes cobrado'],
   [ES, ': devPlan ? det : E2(" No se cobró nada."', ': E2(" No se cobró nada."', 'con su mes cobrado'],
