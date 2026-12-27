@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'fogonSinSobreventa';
-const D = 'packages/db/migrations/', M = `${D}1400_fogon_venta_y_cantidad.sql`, ML = `${D}1402_fogon_liquidacion.sql`, F = 'apps/web/lib/fogon.ts', P = 'apps/web/lib/fogon-panel.ts', Q = 'apps/web/lib/fogon-liquidacion.ts', N = 'apps/web/lib/fogon-enlace.ts', B = 'apps/web/lib/barrido.ts';
+const D = 'packages/db/migrations/', M = `${D}1400_fogon_venta_y_cantidad.sql`, ML = `${D}1402_fogon_liquidacion.sql`, F = 'apps/web/lib/fogon.ts', V = 'apps/web/lib/fogon-avisar.ts', P = 'apps/web/lib/fogon-panel.ts', Q = 'apps/web/lib/fogon-liquidacion.ts', N = 'apps/web/lib/fogon-enlace.ts', B = 'apps/web/lib/barrido.ts';
 const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
 const casos = [
   [M, 'check (apartado + vendido <= hay)', 'check (apartado >= 0)'],
@@ -38,6 +38,21 @@ const casos = [
   [Q, 'export async function revertir(', 'export async function pagarAhora(n: number, d: string) { return pasarela.transferir({ centavos: n, destino: d } as never); }\nexport async function revertir('],
   [Q, 'export async function fogonCobros(', 'export async function quitar(tr: string, n: number) { return pasarela.revertirTransferencia(tr, n, `x-${Date.now()}`); }\nexport async function fogonCobros('],
   [P, 'export async function cerrarVenta(', 'export async function devolverUno(b: string, n: string, u: string) { return cancelarAceptadoNegocio({ negocio: b, numero: n, userId: u, motivo: "otro", texto: "x", puedeDrive: false }); }\nexport async function cerrarVenta('],
+  [P, 'export async function cerrarVenta(', 'export async function porElEquipo(u: string, n: string) { return cancelarDeVentaEquipo(u, n, { m: "otro", t: null }); }\nexport async function cerrarVenta('],
+  [V, 'if (!t.ok) return t;', ''],
+  [V, "and o.status = 'confirmed' join fogon_horas h on h.id = a.hora_id\n      where v.id", 'join fogon_horas h on h.id = a.hora_id\n      where v.id'],
+  [V, ', unaVez: `fog_aviso:${id}`', ''],
+  [U('fogon_avisos_antes'), "if not found or f.business_id <> new.business_id then", 'if not found then'],
+  [U('fogon_avisos_antes'), "if not new.al_cancelar and (select count(*) from fogon_avisos a where a.fogon_id = f.id and not a.al_cancelar) >= cfg_int('fogon_aviso_max') then", 'if false then'],
+  [P, 'if (msj && !msj.ok) return msj;', ''],
+  [P, 'const r = await txAcceso({ negocio }, async (c)', 'const r = await tx(async (c)'],
+  [P, '!notaLinea(t, 500).ok', 'false'],
+  ['apps/web/lib/consulta-pasarela.ts', '|| tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer)', '|| tabla === "fogon_reversas") ? await leer(db())'],
+  ['apps/web/lib/fogon-cliente.ts', "and n.created_at > now() - interval '24 hours'", ''],
+  ['apps/web/lib/fogon-cliente.ts', 'and negocio_recibe(b.id) as ciudad', 'as ciudad'],
+  ['pruebas/lib/fogon.cjs', "process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", 'DA.db()'],
+  ['apps/web/lib/pedido-tarde-comun.ts', ' and not ${RECOGE_FOGON})', ')'],
+  ['apps/web/lib/pedido-tarde-comun.ts', "or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", 'or'],
   [B, '["fogonLiquidar"', '["otraCosa"'],
 ];
 let bien = 0, total = 0;

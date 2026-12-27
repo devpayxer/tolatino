@@ -1,13 +1,14 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { qAcceso } from "./acceso-db";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
 import { Fallos } from "./barrido-uno";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender, ventaDe, type NoFogon, type OpcionF } from "./fogon";
+import { notaLinea } from "./nota-linea";
 import { sinEntregaEncargo } from "./pedir";
-import { cancelarAceptadoNegocio } from "./pedido-cancelar";
+import { cancelarAceptadoNegocio, cancelarDeVentaEquipo } from "./pedido-cancelar";
 import { leerMotivoCxNeg } from "./pedido-cancelar-comun";
 
 /* F-2 (plan docs/diseno/plan/fogon-f2.md) · El Fogón, del lado del negocio: armar la venta, publicarla, cambiarla con pedidos dentro, cerrarla y cancelarla. Quien llama ya exigió su parte del
@@ -51,6 +52,8 @@ const NO_ESTA = no("Esa venta no existe.", "That sale does not exist.");
 export async function guardarBorrador(negocio: string, por: string, id: string | null, x: VentaIn): Promise<{ ok: true; id: string } | NoFogon> {
   const titulo = bi(x?.titulo, 80), nota = bi(x?.nota, 500);
   if (titulo.es.length < 2) return no("Ponle un nombre a la venta.", "Give the sale a name.");
+  // El nombre viaja en los avisos: sin teléfonos, correos ni enlaces (tampoco en la nota).
+  if ([titulo.es, titulo.en, nota.es, nota.en].some((t) => t && !notaLinea(t, 500).ok)) return no("En el nombre y la nota no van teléfonos, correos ni enlaces.", "No phone numbers, emails or links in the name or the note.");
   for (const p of [x.abre, x.cierra]) if (!YMD.test(String(p?.d)) || !HM.test(String(p?.h))) return no("Di qué día y a qué hora abre y cierra.", "Say which day and time it opens and closes.");
   if (x.recoge === false && !x.lleva) return no("Elige cómo lo reciben: pasan por él o se lo llevas.", "Choose how they get it: pickup or delivery.");
   if (x.topePersona != null && !ent(x.topePersona, 1, 500)) return no("El tope por persona va de 1 a 500, o sin tope.", "The limit per person goes from 1 to 500, or no limit.");
@@ -124,6 +127,10 @@ const salir = (e: unknown): NoFogon => { if (e instanceof Deshacer) return e.r; 
 
 /* ── Publicar, cerrar y volver a abrir ── */
 export async function publicarVenta(negocio: string, por: string, id: string): Promise<{ ok: true; enlace: string } | NoFogon> {
+  if (!ID.test(id)) return NO_ESTA;
+  // Lo que van a leer los clientes pasa por la misma revisión de textos que los avisos.
+  const e = (await db().query<{ t: string; ciudad: string }>(`select concat_ws(' ', titulo->>'es', titulo->>'en', nota->>'es', nota->>'en') as t, city_id as ciudad from fogones where id = $1::bigint and business_id = $2 and estado = 'borrador'`, [id, negocio])).rows[0];
+  if (e) { const r = await (await import("./moderacion")).revisarTextoSuelto(db(), { texto: e.t, autor: por, ciudad: e.ciudad, donde: `Venta con fecha (${id})` }); if (!r.ok) return { ok: false, msg: r.msg }; }
   return tx(async (c): Promise<{ ok: true; enlace: string } | NoFogon> => {
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
@@ -188,32 +195,37 @@ export async function cambiarVenta(negocio: string, por: string, id: string, x: 
   return r;
 }
 /* ── Cancelar la venta ── Marca primero: desde ahí nadie aparta ni paga. Después suelta los carritos y cancela y devuelve pedido por pedido. Repetirla sigue donde iba. */
-export async function cancelarVenta(negocio: string, por: string, id: string, x: { motivo: unknown; texto?: unknown }): Promise<{ ok: true; pedidos: number; faltan: number } | NoFogon> {
+export async function cancelarVenta(negocio: string, por: string, id: string, x: { motivo: unknown; texto?: unknown; mensaje?: unknown /* aparte del motivo: les llega a quienes pidieron antes de la cancelación */ }): Promise<{ ok: true; pedidos: number; faltan: number } | NoFogon> {
   const m = leerMotivoCxNeg(x?.motivo, x?.texto);
   if (!m.ok) return m;
-  const r = await tx(async (c): Promise<{ ok: true } | NoFogon> => {
+  const A = await import("./fogon-avisar"), msj = m.m !== "otro" && String(x?.mensaje ?? "").trim() ? await A.leerAviso(negocio, por, id, x.mensaje) : null;
+  if (msj && !msj.ok) return msj;
+  let aviso: string | null = null;
+  const r = await txAcceso({ negocio }, async (c): Promise<{ ok: true } | NoFogon> => { // fogon_avisos pide saber de qué negocio es
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
     if (f.estado === "cancelada") return { ok: true };
     await c.query(`update fogones set estado = 'cancelada', cancelada_at = now(), cancelada_por = $2::uuid, motivo = $3 where id = $1::bigint`, [id, por, m.t ? `otro:${m.t}` : m.m]);
     await rastro(c, { por, accion: "fogon.cancelar", venta: id, ciudad: f.city, antes: f.estado, despues: { motivo: m.m } });
+    if (msj?.ok) aviso = (await c.query<{ id: string }>(`insert into fogon_avisos (fogon_id, business_id, city_id, al_cancelar, texto, created_by) values ($1::bigint, $2, $3, true, $4, $5::uuid) returning id::text`, [id, negocio, f.city, msj.texto, por])).rows[0]!.id;
     return { ok: true };
   });
   if (!r.ok) return r;
+  if (aviso) await A.enviarAviso(aviso).catch(() => 0); // antes de cancelar: después ya no están en pie. Si no sale, igual reciben la cancelación con su motivo
   const pedidos = await vivos(id), B = new Fallos("fogonCancelar");
   await cancelarPedidos(B, id);
   return { ok: true, pedidos, faltan: await vivos(id) };
 }
-const vivos = async (id: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "fogon" }, `select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id where a.fogon_id = $1::bigint and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready')`, [id])).rows[0]!.n;
-async function cancelarPedidos(B: Fallos, venta: string | null): Promise<void> {
+export const vivos = async (id: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "fogon" }, `select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id where a.fogon_id = $1::bigint and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready')`, [id])).rows[0]!.n;
+export async function cancelarPedidos(B: Fallos, venta: string | null): Promise<void> {
   const H = (await db().query<{ id: string }>(`select a.id::text from fogon_apartados a join fogones f on f.id = a.fogon_id where f.estado = 'cancelada' and a.status = 'held' and coalesce(a.pagando_hasta, '-infinity') < clock_timestamp() and ($1::bigint is null or f.id = $1::bigint) order by a.id limit 500`, [venta])).rows;
   await B.cada(H, (h) => `carrito ${h.id}`, (h) => tx((c) => c.query(`select fogon_soltar($1::uuid, 'released')`, [h.id])));
-  const L = (await qAcceso<{ num: string; biz: string; por: string; motivo: string }>({ sistema: "fogon" },
-    `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
+  const L = (await qAcceso<{ num: string; biz: string; por: string; motivo: string; equipo: boolean }>({ sistema: "fogon" },
+    `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo, f.cancelada_equipo as equipo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
       where f.estado = 'cancelada' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') and ($1::bigint is null or f.id = $1::bigint) order by o.id limit 200`, [venta])).rows;
   await B.cada(L, (o) => `pedido ${o.num}`, async (o) => {
     const [k, t] = o.motivo.startsWith("otro:") ? ["otro", o.motivo.slice(5)] : [o.motivo, null];
-    const q = await cancelarAceptadoNegocio({ negocio: o.biz, numero: o.num, userId: o.por, motivo: k, texto: t, puedeDrive: false });
+    const q = o.equipo ? await cancelarDeVentaEquipo(o.por, o.num, { m: k!, t: t ?? null }) : await cancelarAceptadoNegocio({ negocio: o.biz, numero: o.num, userId: o.por, motivo: k, texto: t, puedeDrive: false });
     if (!q.ok) throw new Error(`venta cancelada, pedido ${o.num} sigue vivo: ${q.msg.es}`);
   });
 }

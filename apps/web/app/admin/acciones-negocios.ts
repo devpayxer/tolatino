@@ -907,11 +907,11 @@ export async function tipoServicioRevisado(id: string, itemId: string, vistos: s
   }, E2("Revisado: desde ahora se le pide lo de su tipo de hoy.", "Reviewed: from now on it needs what its current type needs."));
 }
 
-export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "delivery" | "rsv" | "nov" | "jobs" | "svc" | "citas" | "eventos" | "cot" | "staff" | "otrodia", pausar: boolean, motivo: string, visto: number | null = null): Promise<ResAdm> {
+export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "delivery" | "rsv" | "nov" | "jobs" | "svc" | "citas" | "eventos" | "cot" | "staff" | "otrodia" | "fogon", pausar: boolean, motivo: string, visto: number | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (!["menu", "pedidos", "delivery", "rsv", "otrodia", "nov", "jobs", "svc", "citas", "eventos", "cot", "staff"].includes(modulo)) return no(E2("Ese módulo no existe.", "That module does not exist."));
+  if (!["menu", "pedidos", "delivery", "rsv", "otrodia", "fogon", "nov", "jobs", "svc", "citas", "eventos", "cot", "staff"].includes(modulo)) return no(E2("Ese módulo no existe.", "That module does not exist."));
   // 6b · Eventos: pausado, ninguno de sus eventos sale al público (la base vuelve a calcular `listable`); el panel dice el motivo.
-  const nombre = modulo === "otrodia" ? "Pedidos para otro día" : modulo === "cot" ? "Cotizaciones" : modulo === "staff" ? "Staff" : modulo === "eventos" ? "Eventos" : modulo === "svc" ? "Servicios" : modulo === "citas" ? "Citas" : modulo === "menu" ? "Menú" : modulo === "jobs" ? "Jobs" : modulo === "nov" ? "Novedades" : modulo === "rsv" ? "Reservaciones" : modulo === "delivery" ? "Delivery" : "Pedidos en línea";
+  const nombre = modulo === "fogon" ? "Fogón" : modulo === "otrodia" ? "Pedidos para otro día" : modulo === "cot" ? "Cotizaciones" : modulo === "staff" ? "Staff" : modulo === "eventos" ? "Eventos" : modulo === "svc" ? "Servicios" : modulo === "citas" ? "Citas" : modulo === "menu" ? "Menú" : modulo === "jobs" ? "Jobs" : modulo === "nov" ? "Novedades" : modulo === "rsv" ? "Reservaciones" : modulo === "delivery" ? "Delivery" : "Pedidos en línea";
   let nota = "";
   const V: Vivas = { visto, dentro: [], que: "pausar", cual: modulo };
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {

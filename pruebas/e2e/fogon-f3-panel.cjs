@@ -1,0 +1,174 @@
+// F-3 (plan docs/diseno/plan/fogon-f3.md) · El Fogón en el panel del negocio, en el navegador (teléfono 390 y escritorio): prender uno entero y que quede publicado con sus días, cantidades y topes; seguir un
+// Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
+// borrador; repetir uno; qué cocinar con dos personas marcando a la vez; quién recoge con código malo, código bueno e identificación; quien no lleva «Hoy y pedidos» no entra.
+// Los pedidos se hacen con el motor real (lib/fogon.cjs). Datos propios; al terminar suspende el negocio y deja el interruptor como estaba. Uso: node pruebas/e2e/fogon-f3-panel.cjs
+const X = require('../lib/fogon.cjs')();
+const { ok, db, q1, L } = X;
+const ENT = require('../lib/entorno.cjs'), NN = require('../lib/negocio-nuevo.cjs'), path = require('path');
+const { chromium } = require('playwright');
+const B = ENT.B, OUT = process.env.CAPTURAS || ENT.S + '/cap/', RUN = X.RUN;
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const dice = async (p) => (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
+const clic = async (l) => { for (let i = 0; i < 160; i++) { const x = await vis(l); if (x && await x.isEnabled()) return x.click(); await revive(l.page(), i); await pausa(250); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await dice(l.page())).slice(0, 900)); };
+// El servidor de desarrollo se reinicia solo cuando le falta memoria: una pantalla en blanco o caída se vuelve a pedir.
+const revive = async (p, i) => { if (i % 40 !== 39) return; const t = await dice(p); if (!t.trim() || /no cargó/.test(t)) await p.reload().catch(() => {}); };
+const espera = async (l) => { for (let i = 0; i < 360; i++) { if (await vis(l)) return true; await revive(l.page(), i); await pausa(250); } console.log('    la página dice: ' + (await dice(l.page())).slice(0, 900)); return false; };
+const hasta = async (f) => { for (let i = 0; i < 60; i++) { if (await f()) return true; await pausa(250); } return false; };
+const ir = async (p, u) => { for (let i = 0; i < 4; i++) { try { await p.goto(B + u); return; } catch (e) { if (i === 3) throw e; await pausa(5000); } } };
+const boton = (p, n) => p.getByRole('button', { name: n, exact: true });
+
+X.correr(async () => {
+  let br; const neg = await X.negocio({ nombre: `Cocina F3 ${RUN}` }), N = neg.id;
+  try {
+    const tel = async (id) => { const t = NN.telLibre(); await db.query(`update users set phone = $2, phone_verified_at = now(), is_test = true where id = $1::uuid`, [id, `+1${t}`]); return t; };
+    const persona = async (nombre, acceso) => { const u = await X.persona(nombre); if (acceso) await db.query(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2::uuid, 'staff', 'active', $3, $4)`, [N, u, nombre, acceso]); return { u, t: await tel(u) }; };
+    const DUE = { u: neg.du, t: await tel(neg.du) }, DOS = await persona('Segunda', '{ord}'), SIN = await persona('Sinhoy', '{cat}');
+    await db.query(`update businesses set geo = st_geogfromtext('POINT(-75.9746 40.9584)'), geo_publico = st_geogfromtext('POINT(-75.9746 40.9584)'), address = '1 Prueba St', phone = '+15705550999' where id = $1`, [N]);
+    for (let d = 0; d < 7; d++) await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["09:00","20:00"]]')`, [N, d]);
+    const sec = (await q1(`insert into item_sections (business_id, module, name) values ($1, 'menu', '{"es":"De la casa","en":"House"}') returning id::text`, [N])).id;
+    for (const [es, c] of [['Tamal de pollo', 2400], ['Tamal de rajas', 2000]]) await db.query(`insert into items (business_id, module, section_id, name, descr, price_cents, tax_pct, channels, stock_mode, status) values ($1, 'menu', $2::bigint, $3::jsonb, '{"es":"","en":""}', $4, 6, '{pick}', 'none', 'live')`, [N, sec, JSON.stringify({ es, en: es }), c]);
+
+    br = await chromium.launch(); const err = [];
+    const TEL = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, DESK = { viewport: { width: 1440, height: 900 } };
+    const mk = async (o, t, n) => { const c = await br.newContext(o), p = await c.newPage(); p.setDefaultNavigationTimeout(120000);
+      for (let i = 0; ; i++) { try { await NN.entrarComo(p, t); break; } catch (e) { if (i === 3) throw e; await pausa(5000); } }
+      p.on('pageerror', (e) => err.push(`${n}: ${e.message}`)); return p; };
+    const m = await mk(TEL, DUE.t, 'tel'), d = await mk(DESK, DUE.t, 'escritorio');
+    const foto = async (nombre) => { for (const [s, p] of [['m', m], ['d', d]]) { await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}${nombre}-${s}.png`, fullPage: true }); } };
+    const base = `/panel/${N}`, venta = async (e) => q1(`select id::text, estado, tope_persona as tope, recoge, lleva, titulo->>'es' as t, (select count(*)::int from fogon_dias d where d.fogon_id = f.id) as dias, (select jsonb_agg(cap_hora order by fecha) from fogon_dias d where d.fogon_id = f.id) as cap,
+      (select jsonb_agg(hay order by sort) from fogon_productos p where p.fogon_id = f.id) as hay, foto_media is not null as foto from fogones f where business_id = $1 and titulo->>'es' = $2 order by f.id desc limit 1`, [N, e]);
+
+    // SOLO=cocina salta lo de prender (para repetir solo una parte).
+    if (process.env.SOLO !== 'cocina') {
+    console.log('1 · La entrada y la lista vacía');
+    await ir(m, `${base}/vendes`); ok(await espera(m.getByText('Vende por adelantado y cocina solo')), '«Lo que vendes» trae la fila Fogón');
+    await clic(m.getByRole('button', { name: /^Fogón/ })); ok(await espera(m.getByText('Sin Fogones todavía')), 'lista vacía con su pieza');
+
+    console.log('2 · Prender uno entero en el teléfono');
+    const llena = async (p, titulo) => {
+      await p.getByRole('textbox', { name: 'TÍTULO' }).fill(titulo);
+      await clic(p.getByRole('button', { name: /^Cierran los pedidos/ }));
+      const cierra = (await q1(`select ((now() at time zone 'America/New_York')::date + 2)::text as d`)).d;
+      const { diaLargo } = L('encargos-comun'); if (cierra.slice(0, 7) !== (await q1(`select (now() at time zone 'America/New_York')::date::text as d`)).d.slice(0, 7)) await clic(boton(p, '›').or(p.getByRole('button', { name: /siguiente|next/i })));
+      await clic(boton(p, diaLargo(cierra).es)); await clic(p.getByRole('button', { name: /^Cierran los pedidos/ }));
+      const chips = p.getByRole('button', { name: /^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom) \d+$/ }); await chips.nth(3).click(); await chips.nth(4).click();
+    };
+    await clic(boton(m, 'Prender un Fogón').first()); ok(await espera(m.getByText('Cuándo y dónde')), 'paso 1');
+    await llena(m, `Tamales ${RUN}`);
+    const elige = m.waitForEvent('filechooser'); await clic(m.getByRole('button', { name: 'Agregar foto' })); await (await elige).setFiles(path.join(ENT.RAIZ, 'apps/web/public/paginas/food-platos-tamales.a82b80f7.webp'));
+    ok(await espera(m.getByText('1/1')), 'la foto queda puesta');
+    await m.getByRole('textbox', { name: 'TEXTO CORTO' }).fill('Hechos en casa.');
+    await clic(boton(m, 'Seguir')); ok(await espera(m.getByText('Qué vendes')), 'paso 2');
+    await clic(m.getByRole('button', { name: /^Tamal de pollo/ })); await clic(m.getByRole('button', { name: /^Tamal de rajas/ }));
+    const fila = (p, t) => p.getByRole('listitem').filter({ hasText: t });
+    await clic(fila(m, 'Tamal de pollo').getByRole('button', { name: 'Uno más' })); // +1
+    await fila(m, 'Tamal de rajas').getByText('Tamal de rajas').click(); await m.getByRole('textbox', { name: /CUÁNTAS HAY · TAMAL DE RAJAS/ }).fill('25');
+    for (let i = 0; i < 4; i++) await clic(boton(m, 'Por persona +'));
+    for (let i = 0; i < 3; i++) await clic(boton(m, 'Pedidos cada media hora +'));
+    ok(/A LA VENTA 27/.test(await dice(m)) && /\$548/.test(await dice(m)), 'a la venta y «si vendes todo» calculados');
+    await clic(boton(m, 'Seguir')); ok(await espera(m.getByText('Revisa y prende')), 'paso 3: se guardó el borrador');
+    ok(await hasta(() => /\?venta=\d+/.test(m.url())), 'la dirección pasa a ?venta=');
+    let v = await venta(`Tamales ${RUN}`);
+    ok(v.estado === 'borrador' && v.foto && v.dias === 2, `borrador con foto y sus 2 días (${JSON.stringify(v)})`);
+    await clic(m.locator('[aria-label="Atrás"], [aria-label="Volver"]').first()); ok(await espera(m.getByText('Qué vendes')) && /A LA VENTA 27/.test(await dice(m)), '«Atrás» no pierde nada');
+    await clic(boton(m, 'Seguir')); ok(await espera(m.getByText('Revisa y prende')), 'y vuelve al 3');
+    await m.screenshot({ path: `${OUT}p3-m.png`, fullPage: true });
+    await clic(boton(m, 'Prender Fogón')); ok(await espera(m.getByText('PRENDIDO AHORA')), 'prendido: vuelve a la lista');
+    v = await venta(`Tamales ${RUN}`);
+    ok(v.estado === 'programada' && v.tope === 4 && v.recoge && !v.lleva && JSON.stringify(v.cap) === '[3,3]' && JSON.stringify(v.hay) === '[2,25]', `publicado con días, cantidades y topes (${JSON.stringify(v)})`);
+    ok((await q1(`select count(*)::int as n from fogones where business_id = $1`, [N])).n === 1, 'una sola venta, no dos');
+
+    console.log('3 · Seguir un borrador (escritorio)');
+    await ir(d, `${base}/fogon`); await clic(boton(d, 'Prender un Fogón')); ok(await espera(d.getByText('Cuándo y dónde')), 'paso 1 limpio');
+    ok((await d.getByRole('textbox', { name: 'TÍTULO' }).inputValue()) === '', 'no arrastra lo del anterior');
+    await llena(d, `Pan ${RUN}`); await d.screenshot({ path: `${OUT}p1-d.png`, fullPage: true }); await clic(boton(d, 'Seguir')); await clic(d.getByRole('button', { name: /^Tamal de pollo/ })); await d.screenshot({ path: `${OUT}p2-d.png`, fullPage: true });
+    await clic(boton(d, 'Seguir')); ok(await espera(d.getByText('Revisa y prende')), 'guardado sin prender'); await d.screenshot({ path: `${OUT}p3-d.png`, fullPage: true });
+    await ir(d, `${base}/fogon`); ok(await espera(d.getByText('SIN TERMINAR')), 'sale en «Sin terminar»');
+    await clic(d.getByRole('button', { name: new RegExp(`^Pan ${RUN}`) })); ok(await espera(d.getByText('Cuándo y dónde')) && (await hasta(async () => (await d.getByRole('textbox', { name: 'TÍTULO' }).inputValue()) === `Pan ${RUN}`)), 'tocar lo sigue con lo guardado');
+    await clic(boton(d, 'Seguir')); await clic(fila(d, 'Tamal de pollo').getByRole('button', { name: 'Uno más' })); await clic(boton(d, 'Seguir')); ok(await espera(d.getByText('Revisa y prende')), 'se vuelve a guardar');
+    const pan = await venta(`Pan ${RUN}`); ok(pan.estado === 'borrador' && JSON.stringify(pan.hay) === '[2]' && pan.dias === 2 && (await q1(`select count(*)::int as n from fogones where business_id = $1`, [N])).n === 2, 'la misma venta, cambiada');
+
+    console.log('4 · Hacer otro igual');
+    await db.query(`update fogones set estado = 'cerrada', cerrada_at = now() where id = $1::bigint`, [v.id]);
+    await ir(d, `${base}/fogon`); ok(await espera(d.getByText('ANTERIORES')), 'la cerrada sin pedidos va a «Anteriores»');
+    await clic(boton(d, 'Hacer otro igual')); ok(await espera(d.getByText('Cuándo y dónde')) && await hasta(async () => (await d.getByRole('textbox', { name: 'TÍTULO' }).inputValue()) === `Tamales ${RUN}`), 'trae lo guardado');
+    ok(/Elige el día y la hora/.test(await dice(d)), 'sin fechas');
+    await llena(d, `Otra ${RUN}`); await clic(boton(d, 'Seguir')); await clic(boton(d, 'Seguir')); ok(await espera(d.getByText('Revisa y prende')), 'guardado');
+    const otra = await venta(`Otra ${RUN}`); ok(otra && otra.id !== v.id && JSON.stringify(otra.hay) === '[2,25]' && otra.tope === 4 && JSON.stringify(otra.cap) === '[3,3]', `venta nueva con los mismos productos y topes (${JSON.stringify(otra)})`);
+
+    }
+    console.log('5 · Qué cocinar, dos personas a la vez');
+    const F = L('fogon'), V = await X.venta(N, { Docena: { hay: 30, cents: 2000 } }), ped = [];
+    for (const [n, q, i] of [['Ana', 3, 0], ['Beto', 2, 1], ['Caro', 1, 2]]) { const u = await X.persona(n); let r = await F.apartarFogon(u, { venta: V.v, hora: V.h[i], lineas: [{ p: V.p.Docena, q, nota: i ? undefined : 'Sin picante' }] }); if (!r.ok) throw new Error(JSON.stringify(r)); r = await X.pagar(F, u, r.apartado); if (!r.ok) throw new Error(JSON.stringify(r)); ped.push(r.numero); }
+    const s = await mk(TEL, DOS.t, 'segunda'), cocina = `${base}/fogon/${V.v}/cocinar`;
+    await ir(m, cocina); await ir(s, cocina); ok(await espera(m.getByText('0 de 6')) && await espera(s.getByText('0 de 6')), 'las dos ven lo pedido');
+    ok(await espera(m.getByText('Sin picante')), 'con la nota de quien pidió');
+    const fila = (p, t) => p.getByRole('listitem').filter({ hasText: t }).first();
+    const mas = (p) => fila(p, 'Docena').getByRole('button', { name: 'Uno más' });
+    await Promise.all([(async () => { for (let i = 0; i < 2; i++) await mas(m).click(); })(), (async () => { for (let i = 0; i < 2; i++) await mas(s).click(); })()]);
+    const hechas = async () => (await q1(`select coalesce(sum(hechas), 0)::int as n from fogon_hechas where producto_id = $1::bigint`, [V.p.Docena])).n;
+    ok(await hasta(async () => (await hechas()) === 4), `suman, no se pisan (${await hechas()})`);
+    await fila(m, 'Docena').getByText('Docena', { exact: true }).click(); await m.getByRole('textbox', { name: /^HECHAS · DOCENA/ }).fill('5'); await clic(boton(m, 'Guardar')); ok(await hasta(async () => (await hechas()) >= 5), 'escribir la cantidad manda la diferencia');
+    await ir(m, cocina); await ir(d, cocina); ok(await espera(m.getByText(/de 6/)), 'vuelve a leer'); await foto('cocinar');
+    await clic(m.getByText('Ver por hora')); ok(await espera(m.getByText('3 Docena')), 'por hora');
+
+    console.log('6 · Quién recoge');
+    const cx = await db.connect(); await cx.query('begin'); await cx.query('set local session_replication_role = replica');
+    await cx.query(`update operations set scheduled_at = now() - interval '1 minute' where number = any($1)`, [[ped[1], ped[2]]]);
+    await cx.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date, prep_from = now() - interval '1 hour', cancel_until = now() - interval '2 hours' where operation_id in (select id from operations where number = any($1))`, [ped]); await cx.query('commit'); cx.release();
+    const recoge = `${base}/fogon/${V.v}/recoge`, est = async (n) => q1(`select status, details->>'recogido_con' as con from operations where number = $1`, [n]);
+    const codigo = (await q1(`select c.cliente from delivery_codes c join operations o on o.id = c.operation_id where o.number = $1`, [ped[0]])).cliente, malo = codigo === '1111' ? '2222' : '1111';
+    await ir(m, recoge); await ir(d, recoge); ok(await espera(m.getByText(`#${ped[0]}`)), 'por hora, con su pedido'); await foto('recoge');
+    const toca = (n) => clic(fila(m, `#${n}`).getByRole('button', { name: 'Entregado' }));
+    await toca(ped[0]); ok(await espera(m.getByRole('dialog', { name: 'Entregar' })) && (await est(ped[0])).status === 'confirmed', '«Entregado» no entrega de un toque: abre la hoja del código');
+    await m.screenshot({ path: `${OUT}hoja-m.png` });
+    await m.keyboard.press('Escape'); ok(await hasta(async () => (await m.getByRole('dialog').count()) === 0), 'Escape la cierra'); await toca(ped[0]); await m.getByRole('button', { name: 'Cerrar' }).click(); ok(await hasta(async () => (await m.getByRole('dialog').count()) === 0), 'y la X'); await toca(ped[0]);
+    ok(/Sin el código, con su identificación desde/.test(await dice(m)), 'antes de su hora no hay identificación');
+    const campo = m.getByRole('textbox', { name: 'CÓDIGO DE RECOGIDA (4 CIFRAS)' });
+    await campo.fill(malo); await clic(boton(m, 'Entregar')); ok(await espera(m.getByText(/quedan/i)) && (await est(ped[0])).status === 'confirmed', 'código malo: lo dice y deja repetir'); await m.screenshot({ path: `${OUT}codigo-m.png`, fullPage: true });
+    await campo.fill(codigo); await clic(boton(m, 'Entregar')); ok(await espera(fila(m, `#${ped[0]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[0])).con === 'codigo', 'con el suyo, entregado');
+    await toca(ped[1]); await clic(boton(m, 'Revisé su identificación')); await clic(boton(m, 'Sí, entregar')); ok(await espera(fila(m, `#${ped[1]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[1])).status === 'done', `con identificación, entregado (${(await est(ped[1])).con})`);
+
+    await ir(m, `${base}/cobros`); await ir(d, `${base}/cobros`); ok(await espera(m.getByText('PAGOS DEL FOGÓN · POR DÍA')) && await espera(d.getByText(/Por recibir · \d+ pedido/)), 'Cobros dice lo que va a recibir'); await foto('cobros');
+    await ir(s, `${base}/cobros`); await s.waitForTimeout(2000); ok(!/PAGOS DEL FOGÓN/.test(await dice(s)), 'sin «Cobros» no se ve');
+
+    console.log('7 · Pedido a mano, avisar y cancelar');
+    await ir(m, `${base}/fogon`); ok(await espera(m.getByText('PRENDIDO AHORA')), 'la venta prendida trae sus entradas');
+    await m.screenshot({ path: `${OUT}lista2-m.png`, fullPage: true });
+    await clic(m.getByRole('button', { name: /Pedido a mano/ })); ok(await espera(m.getByText('QUÉ LLEVA')), 'pedido a mano');
+    await clic(fila(m, 'Docena').getByRole('button', { name: 'Uno más' }));
+    await clic(m.getByRole('radio', { name: /^\d{1,2}:\d{2} (AM|PM)$/ }).first()); await m.getByRole('textbox', { name: 'NOMBRE PARA RECONOCERLO' }).fill('Doña Carmen'); await clic(boton(m, 'Crear enlace'));
+    ok(await espera(m.getByText('ENLACE LISTO · PARA DOÑA CARMEN')) && await espera(m.getByText(/\/venta\/p\/.{6}…/)), 'el enlace se ve una vez, recortado');
+    ok((await q1(`select count(*)::int as n from fogon_enlaces where fogon_id = $1::bigint and para = 'Doña Carmen'`, [V.v])).n === 1, 'y queda en la base');
+    await m.screenshot({ path: `${OUT}mano-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/mano`); ok(await espera(d.getByText('ENLACES POR PAGAR')), 'y sale por pagar'); await d.screenshot({ path: `${OUT}mano-d.png`, fullPage: true });
+    await clic(boton(d, 'Quitar')); ok(await hasta(async () => (await q1(`select count(*)::int as n from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) where l.fogon_id = $1::bigint and a.status = 'held'`, [V.v])).n === 0), '«Quitar» suelta lo apartado');
+
+    await ir(m, `${base}/fogon/${V.v}/avisar`); ok(await espera(m.getByText('TU AVISO')), 'avisar');
+    await m.getByRole('textbox', { name: 'TU AVISO' }).fill('Toca el timbre de la puerta de atrás.'); await m.screenshot({ path: `${OUT}avisar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/avisar`); ok(await espera(d.getByText('TU AVISO')), 'avisar en computadora'); await d.screenshot({ path: `${OUT}avisar-d.png`, fullPage: true });
+    await clic(boton(m, 'Enviar a 1 persona')); // los dos ya entregados no cuentan
+    ok(await hasta(async () => (await q1(`select count(*)::int as n from fogon_avisos where fogon_id = $1::bigint and enviado_at is not null`, [V.v])).n === 1), 'sale a quien sigue esperando');
+
+    await ir(m, `${base}/fogon/${V.v}/cancelar`); ok(await espera(m.getByText('SE DEVUELVE COMPLETO')), 'cancelar dice cuánto vuelve');
+    await m.getByText('Otro motivo').click(); ok(await boton(m, 'Cancelar la venta y devolver').isDisabled(), 'con «otro» el texto es obligatorio');
+    await m.getByText('Cierre imprevisto').click(); await m.screenshot({ path: `${OUT}cancelar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/cancelar`); ok(await espera(d.getByText('SE DEVUELVE COMPLETO')), 'cancelar en computadora'); await d.screenshot({ path: `${OUT}cancelar-d.png`, fullPage: true });
+    await clic(boton(m, 'Cancelar la venta y devolver'));
+    ok(await hasta(async () => (await q1(`select estado from fogones where id = $1::bigint`, [V.v])).estado === 'cancelada'), 'cancelada');
+
+    // Sin «Cobros»: la segunda persona (solo «Hoy y pedidos») no ve «Cancelar» y su enlace directo no cancela.
+    const V2 = await X.venta(N, { Pan: { hay: 9, cents: 900 } });
+    await ir(s, `${base}/fogon`); ok(await espera(s.getByText('PRENDIDO AHORA')) && (await s.getByRole('button', { name: /^Cancelar$/ }).count()) === 0 && await espera(s.getByRole('button', { name: /Pedido a mano/ })), 'sin «Cobros» no sale «Cancelar»');
+    await ir(s, `${base}/fogon/${V2.v}/cancelar`); ok(await espera(s.getByText(/lo hace el dueño o quien tiene «Cobros»/)) && (await boton(s, 'Cancelar la venta y devolver').count()) === 0, 'y la dirección directa lo dice, sin botón');
+    await ir(m, `${base}/fogon`); ok(await espera(m.getByRole('button', { name: /^Cancelar$/ })), 'el dueño sí lo ve');
+
+    console.log('8 · Quien no lleva «Hoy y pedidos», no entra');
+    const x = await mk(TEL, SIN.t, 'sin');
+    for (const u of [`${base}/fogon`, `${base}/fogon/nuevo`, cocina, recoge]) { await ir(x, u); await x.waitForTimeout(1200); const t = await dice(x); if (/Fogón|QUÉ COCINAR|QUIÉN RECOGE|Ana/.test(t) && !/acceso/i.test(t)) { ok(false, `entró a ${u}: ${t.slice(0, 200)}`); break; } }
+    ok(true, 'sin acceso a ninguna de las cuatro');
+    await ir(x, `${base}/vendes`); await x.waitForTimeout(2500); ok(!/Vende por adelantado/.test(await dice(x)), 'ni ve la fila en «Lo que vendes»');
+    ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
+  } finally {
+    if (br) await br.close();
+    await db.query(`update businesses set status = 'suspended' where id = $1`, [N]);
+  }
+});

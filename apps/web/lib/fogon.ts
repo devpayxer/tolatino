@@ -40,7 +40,7 @@ export async function puedeVender(c: Q, negocio: string): Promise<{ ok: true; b:
   const b = await base(c, negocio);
   if (!b || b.cat !== "NEG-FOOD" || !b.mods.includes("menu") || b.off.menu || !b.mods.includes("pedidos") || b.off.pedidos) return NO;
   const p = (await c.query<{ ciudad: boolean; vivo: boolean; permiso: boolean }>(
-    `select flag_en_ciudad('comida.fogon', b.city_id) as ciudad, negocio_recibe(b.id) as vivo, not (b.works_from_home and b.id = any (cocinas_de_casa()) and not permiso_vigente(b.id, 'licencia_alimentos_casa')) as permiso
+    `select flag_en_ciudad('comida.fogon', b.city_id) and b.modules_off->'fogon' is null as ciudad, negocio_recibe(b.id) as vivo, not (b.works_from_home and b.id = any (cocinas_de_casa()) and not permiso_vigente(b.id, 'licencia_alimentos_casa')) as permiso
        from businesses b where b.id = $1`, [negocio])).rows[0];
   if (!p?.ciudad || !p.vivo || !p.permiso) return NO;
   const t = await topeFree(c, b.id, b.mes);
@@ -144,7 +144,7 @@ async function conTurno<R>(f: () => Promise<R>): Promise<R> {
 const conCarrito = async (userId: string, venta: string) => !!(await db().query(`select 1 from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'held'`, [venta, userId])).rowCount;
 /* Todo o nada, con el reloj que ya corría si cambia su carrito. El precio se congela aquí. */
 export const apartarFogon = (userId: string, x: Parameters<typeof apartarYa>[1]): ReturnType<typeof apartarYa> => conTurno(() => apartarYa(userId, x));
-async function apartarYa(userId: string, x: { venta: string; enlace?: string; hora: string; modo?: "pickup" | "delivery"; lineas: LineaIn[] }): Promise<{ ok: true; apartado: string; segundos: number } | NoFogon> {
+async function apartarYa(userId: string, x: { venta: string; enlace?: string; hora: string; modo?: "pickup" | "delivery"; lineas: LineaIn[]; puesta?: boolean /* F-3 · la hora la puso el sistema; la persona la elige antes de pagar */ }): Promise<{ ok: true; apartado: string; segundos: number } | NoFogon> {
   if (!ID.test(String(x?.venta)) || !ID.test(String(x?.hora))) return no("Elige el día y la hora.", "Pick the day and time.", { hora: true });
   let P: ProductoF[] = [];
   const v = await ventaDe(db(), { id: x.venta });
@@ -164,7 +164,7 @@ async function apartarYa(userId: string, x: { venta: string; enlace?: string; ho
       const l = leerLineas(P, x.lineas);
       if (!l.ok) return l;
       const a = (await c.query<{ id: string }>(`select fogon_apartar($1::uuid, $2::bigint, $3::bigint, $4, $5::jsonb, $6, $7)::text as id`, [userId, x.venta, x.hora, modo, JSON.stringify(l.L), l.sub, l.unidades])).rows[0]!.id;
-      if (l.notas) await c.query(`update fogon_apartados set notas = $2::jsonb where id = $1::uuid`, [a, l.notas]);
+      if (l.notas || x.puesta) await c.query(`update fogon_apartados set notas = $2::jsonb, hora_puesta = $3 where id = $1::uuid`, [a, l.notas, !!x.puesta]);
       const s = (await c.query<{ s: number }>(`select greatest(0, extract(epoch from expires_at - clock_timestamp()))::int as s from fogon_apartados where id = $1::uuid`, [a])).rows[0]!.s;
       return { ok: true, apartado: a, segundos: s };
     });
@@ -197,13 +197,20 @@ const SIN_PEDIDO: Bi = { es: "Autorización de una venta con fecha que no llegó
 /* ── La cuenta ── Cada cargo en su línea; suman exactamente el total. La misma para la pantalla y para cobrar. */
 export type CuentaF = { sub: number; tax: number; envio: number; propina: number; cargos: Cargos; total: number; regla: string | null };
 export type EntregaIn = { direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref };
-type Apartado = { id: string; venta: string; biz: string; uid: string | null; st: string; vivo: boolean; num: string | null; lineas: LineaF[]; notas: string[] | null; sub: number; modo: "pickup" | "delivery"; horaId: string; fecha: string; hora: string; iso: string; prep: string; cancela: string; listo: string; intento: number };
+type Apartado = { id: string; venta: string; biz: string; uid: string | null; st: string; vivo: boolean; num: string | null; lineas: LineaF[]; notas: string[] | null; sub: number; modo: "pickup" | "delivery"; horaId: string; fecha: string; hora: string; iso: string; prep: string; cancela: string; listo: string; intento: number; puesta: boolean };
 const leerApartado = async (c: Q, id: string, viaje: number): Promise<Apartado | undefined> => (await c.query<Apartado>(
   `select a.id::text, a.fogon_id::text as venta, f.business_id as biz, a.user_id::text as uid, a.status as st, a.expires_at > clock_timestamp() or coalesce(a.pagando_hasta > clock_timestamp(), false) as vivo, o.number as num, a.lineas, a.notas, a.subtotal_cents as sub, a.modo, h.id::text as "horaId",
           d.fecha::text as fecha, to_char(h.inicio at time zone ci.timezone, 'HH24:MI') as hora, h.inicio as iso, h.inicio - make_interval(mins => x.v) as listo, h.inicio - make_interval(mins => x.v + d.prep_min) as prep,
-          least(fogon_limite(h.id), h.inicio - make_interval(mins => x.v + d.prep_min)) as cancela, a.pay_attempts::int as intento
+          least(fogon_limite(h.id), h.inicio - make_interval(mins => x.v + d.prep_min)) as cancela, a.pay_attempts::int as intento, a.hora_puesta as puesta
      from fogon_apartados a join fogones f on f.id = a.fogon_id join fogon_horas h on h.id = a.hora_id join fogon_dias d on d.id = h.dia_id join cities ci on ci.id = a.city_id left join operations o on o.id = a.operation_id
      cross join lateral (select case when a.modo = 'delivery' then $2::int else 0 end as v) x where a.id = $1::uuid`, [id, viaje])).rows[0];
+/* La cuenta de lo que se recoge, sin persona ni dirección: la del pedido a mano y la del carrito que venció. La misma suma que cuentaDe. */
+export async function cuentaAlRecoger(c: Q, ciudad: string, L: LineaF[], sub: number): Promise<{ sub: number; tax: number; servicio: number; total: number }> {
+  const tax = impuestoDeGrupo(L.map((l) => ({ c: l.unit * l.q, pct: l.tax })));
+  if (tax === null) throw new Error("fogon: una línea sin tasa llegó a la cuenta");
+  const K = cargosDe(await reglaCargos(c, ciudad), sub, true), servicio = K.servicio + K.pequeno;
+  return { sub, tax, servicio, total: sub + tax + servicio };
+}
 async function cuentaDe(c: Q, b: Base, a: Apartado, userId: string, x: EntregaIn): Promise<{ ok: true; K: CuentaF; dir: DirEntrega | null } | NoFogon> {
   const tax = impuestoDeGrupo(a.lineas.map((l) => ({ c: l.unit * l.q, pct: l.tax })));
   if (tax === null) throw new Error("fogon: una línea sin tasa llegó a la cuenta");
@@ -227,7 +234,7 @@ async function cuentaDe(c: Q, b: Base, a: Apartado, userId: string, x: EntregaIn
   return { ok: true, dir, K: { sub: a.sub, tax, envio, propina, cargos: K, total: a.sub + tax + envio + propina + K.servicio + K.pequeno, regla: RC.regla } };
 }
 /* La pantalla de pago (F-3): lo apartado, lo que falta del reloj y la cuenta. Solo de quien lo apartó. */
-export async function carritoFogon(userId: string, apartado: string, x: EntregaIn = {}): Promise<{ ok: true; estado: "vivo" | "vencido" | "pagado"; numero: string | null; segundos: number; a: Pick<Apartado, "venta" | "lineas" | "modo" | "fecha" | "hora">; cuenta: CuentaF; dir: DirEntrega | null } | NoFogon> {
+export async function carritoFogon(userId: string, apartado: string, x: EntregaIn = {}): Promise<{ ok: true; estado: "vivo" | "vencido" | "pagado"; numero: string | null; segundos: number; a: Pick<Apartado, "venta" | "lineas" | "modo" | "fecha" | "hora" | "horaId" | "cancela" | "puesta">; cuenta: CuentaF; dir: DirEntrega | null } | NoFogon> {
   const NO = no("Ese carrito no existe.", "That cart does not exist.");
   if (!UUID.test(apartado)) return NO;
   const biz = (await db().query<{ biz: string; s: number }>(`select f.business_id as biz, greatest(0, extract(epoch from a.expires_at - clock_timestamp()))::int as s from fogon_apartados a join fogones f on f.id = a.fogon_id where a.id = $1::uuid and a.user_id = $2::uuid`, [apartado, userId])).rows[0];
@@ -235,7 +242,7 @@ export async function carritoFogon(userId: string, apartado: string, x: EntregaI
   if (!biz || !b) return NO;
   const a = (await leerApartado(db(), apartado, b.travel_min))!, r = await cuentaDe(db(), b, a, userId, x);
   if (!r.ok) return r;
-  return { ok: true, estado: a.st === "converted" ? "pagado" : a.st === "held" && a.vivo ? "vivo" : "vencido", numero: a.num, segundos: biz.s, a: { venta: a.venta, lineas: a.lineas.map((l, i) => ({ ...l, nota: a.notas?.[i] ?? "" })), modo: a.modo, fecha: a.fecha, hora: a.hora }, cuenta: r.K, dir: r.dir };
+  return { ok: true, estado: a.st === "converted" ? "pagado" : a.st === "held" && a.vivo ? "vivo" : "vencido", numero: a.num, segundos: biz.s, a: { venta: a.venta, lineas: a.lineas.map((l, i) => ({ ...l, nota: a.notas?.[i] ?? "" })), modo: a.modo, fecha: a.fecha, hora: a.hora, horaId: a.horaId, cancela: new Date(a.cancela).toISOString(), puesta: a.puesta }, cuenta: r.K, dir: r.dir };
 }
 
 /* ── Pagar ── */
@@ -254,6 +261,7 @@ export async function pagarFogon(userId: string, p: PagoIn, entorno: string): Pr
   if (a.st === "converted" && a.num) return { ok: true, numero: a.num, cobro: "cobrado" };
   const VENCIDO = no("Se acabó el tiempo de tu carrito. No se cobró nada; vuelve a elegir.", "Your cart time ran out. Nothing was charged; choose again.", { vencido: true });
   if (a.st !== "held") return VENCIDO;
+  if (a.puesta) return no("Elige el día y la hora antes de pagar.", "Pick the day and time before you pay.", { hora: true });
   const pv = await puedeVender(db(), z.biz);
   if (!pv.ok) return pv;
   const b = pv.b, tope = await topePersona(db(), userId, { id: b.id, name: b.name }, "order");

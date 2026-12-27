@@ -128,6 +128,7 @@ X.correr(async () => {
   await db.query(`update items set template_id = (select id from service_templates where module = 'menu' and tax_class is null limit 1) where id = $1::bigint`, [SIN]);
   z = await PAN.guardarBorrador(B, DU, null, { ...base, productos: [{ item: SIN, hay: 3 }] }); ok(!z.ok && /impuesto/.test(z.msg.es), 'sin tasa no se vende');
   z = await PAN.guardarBorrador(B, DU, null, { ...base, dias: [{ fecha: '2027-12-01', desde: '10:00', hasta: '12:00' }] }); ok(!z.ok && /60 días/.test(z.msg.es), 'más de 60 días, no');
+  z = await PAN.guardarBorrador(B, DU, null, { ...base, titulo: { es: 'Llama 704-555-0100', en: '' } }); ok(!z.ok && /tel[eé]fonos/.test(z.msg.es), 'el nombre no lleva teléfonos');
   z = await PAN.guardarBorrador(B, DU, null, base); ok(z.ok, `guarda el borrador (${JSON.stringify(z)})`); const W = z.id;
   z = await PAN.guardarBorrador(B, DU, W, { ...base, titulo: { es: 'Pan dulce', en: '' } }); ok(z.ok && z.id === W, 'y lo cambia entero');
   ok(!(await F.apartarFogon(U, { venta: W, hora: '1', lineas: una('1') })).ok, 'un borrador no se vende');

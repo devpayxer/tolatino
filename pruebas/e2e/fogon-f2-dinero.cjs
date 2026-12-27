@@ -72,6 +72,12 @@ X.correr(async () => {
   await devolver(c.id, Math.round(c.cobrado / 2)); await barrer(); v = (await db.query(`select * from fogon_reversas where operation_id = $1::bigint`, [c.id])).rows; ok(v.length === 1 && Math.abs(v[0].amount_cents - 950) <= 1, `devuelta la mitad: se revierte la mitad (${v[0]?.amount_cents})`);
   await quieta(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated) select 'dp_sim_f' || p.id, p.id, p.operation_id, p.business_id, 'hzl', p.amount_cents, 'general', 'lost', true from payments p where p.operation_id = $1::bigint`, [e.id]); await barrer();
   v = (await db.query(`select * from fogon_reversas where operation_id = $1::bigint`, [e.id])).rows; ok(v.length === 1 && v[0].status === 'done' && v[0].amount_cents === 1900, `perdido en el banco: también se le revierte (${v[0]?.amount_cents})`);
+  // Quién le paga el impuesto al estado es un dato: si pasa a ser el negocio, le llega con su dinero en lo que se venda desde ese día; lo de antes no cambia.
+  const dd = () => q1(`select * from fogon_dinero($1::bigint)`, [pr.id]), d0 = await dd(), cli = await db.connect();
+  try { await cli.query('begin'); await cli.query(`insert into tax_remitters (state, quien, effective_from, reason) values ('PA', 'negocio', now() + interval '1 hour', 'prueba')`); const d1 = (await cli.query(`select * from fogon_dinero($1::bigint)`, [pr.id])).rows[0];
+    await cli.query(`insert into tax_remitters (state, quien, effective_from, reason) values ('PA', 'negocio', (select created_at from payments where operation_id = $1::bigint), 'prueba')`, [pr.id]); const d2 = (await cli.query(`select * from fogon_dinero($1::bigint)`, [pr.id])).rows[0];
+    ok(d0.impuesto === pr.tax_cents && d0.impuesto > 0 && d1.neto === d0.neto && d2.impuesto === 0 && d2.neto === d0.neto + pr.tax_cents, `el impuesto lo guarda quien diga la regla del estado ese día (${d0.neto} → ${d2.neto})`);
+  } finally { await cli.query('rollback'); cli.release(); }
   // La reversión salió y nadie contestó: pasada su llave se pregunta, no se repite.
   const R0 = pas.revertirTransferencia.bind(pas); let rv = 0; pas.revertirTransferencia = async (...x) => { rv++; await R0(...x); throw new Error('se cortó'); };
   await devolver(c.id, c.cobrado - Math.round(c.cobrado / 2)); await barrer(); const r2 = () => q1(`select * from fogon_reversas where operation_id = $1::bigint order by id desc limit 1`, [c.id]); let z = await r2(); const antes = (await mandadas()).r;
@@ -91,6 +97,15 @@ X.correr(async () => {
   }
   const C = await LQ.fogonCobros(B); ok(C.pagos.length === 6 && C.espera.some((x) => x.razon === 'manana' && x.neto === 1900) && C.espera.some((x) => x.razon === 'sin_entregar'), `Cobros: lo pagado y lo que espera (${JSON.stringify(C.espera.map((x) => [x.razon, x.neto]))})`);
   const O = await X.negocio(); const C2 = await LQ.fogonCobros(O.id); ok(!C2.pagos.length && !C2.espera.length, 'otro negocio no ve nada de este');
+  // 27 dic · En un Fogón nadie marca «Listo»: el reloj del pedido que va tarde le devolvía todo a quien no pasó a recoger.
+  { const T = L('pedido-tarde'), CX = L('pedido-cancelar'), AY = L('ayuda'), n = await pedido(1, { sinEntregar: true }), z = await pedido(1, { sinEntregar: true });
+    for (const x of [n, z]) await quieta(`update operations set scheduled_at = now() - interval '2 days' where id = $1::bigint`, [x.id]);
+    await T.barrerPedidosTarde(); await db.query(`update operation_delays set warned_at = now() - interval '1 day' where operation_id = any($1::bigint[])`, [[n.id, z.id]]); await T.barrerPedidosTarde();
+    const c = await CX.cancelarTardeCliente(n.u, n.number), y = await q1(`select o.status, (select sum(refunded_cents)::int from payments where operation_id = o.id) as dev from operations o where o.id = $1::bigint`, [n.id]);
+    ok(!c.ok && y.status === 'confirmed' && y.dev === 0, `quien no pasó a recoger no recupera por el reloj (${JSON.stringify([c.ok, y])})`);
+    const a = await AY.pedirAyuda(n.u, n.number, { reason: 'nolisto', text: 'Fui a la hora y no había nadie.', want: 'refund' }); ok(a.ok, `si no estaba, lo dice en la ayuda (${JSON.stringify(a)})`);
+    const li = await PED.cambiarPaso(B, z.number, 'listo', DU); await db.query(`insert into operation_delays (operation_id, business_id, city_id, hold_until) values ($1::bigint, $2, 'hzl', now() - interval '1 hour') on conflict (operation_id) do update set hold_until = excluded.hold_until`, [z.id, B]); await db.query(`insert into notif_once (key, at) values ($1, now() - interval '3 hours') on conflict (key) do update set at = excluded.at`, [`ord_sin_recoger:${z.id}`]);
+    const ce = await T.cerrarNoRecogido({ negocio: B, userId: DU }, z.number); ok(li.ok && ce.ok && ['manana', 'ya', 'cuenta'].includes(await razon(z.id)), `cerrado como no recogido, se le paga (${JSON.stringify([li, ce, await razon(z.id)])})`); }
   const V2 = await X.venta(O.id, { Pan: { hay: 9, cents: 90000 } }), g = []; for (let i = 0; i < 3; i++) g.push(await pedido(1, { V: V2, biz: O.id, du: O.du })); ok(await razon(g[0].id) === 'nuevo', `su primera vez y mucho dinero: espera una semana (${await razon(g[0].id)})`);
   for (const x of g) await dia(x.id, 8); await barrer(); ok((await liqs(O.id)).length === 1 && (await mandadas(O.id)).n === 1, 'y a la semana sale solo');
 });

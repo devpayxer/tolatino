@@ -40,7 +40,7 @@ export type ClaveConfig =
   // 6d · transferir, cancelar, lista de espera y cortesías
   | "bol_transferir_h" | "bol_cancelar_h" | "espera_oferta_min" | "evt_cortesias_max" | "bol_transferencias_dia_max"
   // 6e · cambios del evento y la liquidación del martes
-  | "evt_aviso_max" | "evt_pago_dia" | "evt_retener_nuevo_cents" | "evt_cancelaciones_confianza" | "evt_cancelaciones_dias" | "evt_ajuste_dias" | "evt_cancelar_lote"
+  | "fogon_aviso_max" | "evt_aviso_max" | "evt_pago_dia" | "evt_retener_nuevo_cents" | "evt_cancelaciones_confianza" | "evt_cancelaciones_dias" | "evt_ajuste_dias" | "evt_cancelar_lote"
   // 0266 · a partir de cuántos días un martes retenido por una devolución fallida sale en el Inicio del Super Admin
   | "evt_devolucion_alerta_dias"
   // 6j · recordatorios, aviso de vendido y señales de Confianza (0115)

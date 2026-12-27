@@ -15,6 +15,8 @@ import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import type { DatosPlanes, Ingresos, TabPlan } from "@/lib/admin-planes";
 import { comisionAnular, comisionProgramar, impuestoClaseProgramar, impuestoProgramar, ingresosCsv, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { impuestoQuienCambiar } from "./acciones-fogon";
+import type { ImpuestoQuien } from "@/lib/fogon-equipo";
 import { alertaDecidir, alertaNota, alertaPreguntar, conciliacionNota, conciliarOtraVez } from "./acciones-conciliacion";
 import { devolverOtraVezTx, devueltaPorFueraTx } from "./acciones-tx";
 import type { DiaConc, FilaDif } from "@/lib/conciliacion";
@@ -65,7 +67,7 @@ const DE_FABRICA = (E2: EF): Record<string, string> => Object.fromEntries(([
   ["Comida para la casa que vende una tienda, sin impuesto (REV-717). Por confirmar con el contador.", E2("Comida para la casa que vende una tienda, sin impuesto (REV-717). Por confirmar con el contador.", "Groceries sold by a store, untaxed (REV-717). To be confirmed with the accountant.")],
 ] as [string, string][]));
 
-export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = false, conc = null, mar = null, conv = null, tab, est, editar, aprobar, exportar, dinero = false, porConfirmar = 0 }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; fuera?: SinTasaFuera[]; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; conv?: { d: InformeSeco | null; ver: "revision" | "todos" } | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean; porConfirmar?: number /* P-3 · mayoristas que esperan la confirmación */ }) {
+export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = false, conc = null, mar = null, conv = null, quien = [], tab, est, editar, aprobar, exportar, dinero = false, porConfirmar = 0 }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; fuera?: SinTasaFuera[]; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; conv?: { d: InformeSeco | null; ver: "revision" | "todos" } | null; quien?: ImpuestoQuien[]; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean; porConfirmar?: number /* P-3 · mayoristas que esperan la confirmación */ }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const en = E2("", "x") === "x", loc = en ? "en-US" : "es-US", KD = KIND_DIF(E2), PD = PROB_DIF(E2), ED = EST_DIA(E2), AL = ALERTA(E2), CO = CONSULTA(E2), ES = EST(E2), KI = KIND(E2), DF = DE_FABRICA(E2), dicho = (t: string) => DF[t] ?? t;
   const [ambito, setAmbito] = useState<string | null>(null); // C-b1 · Impuestos: el estado o la ciudad que se mira
@@ -253,6 +255,12 @@ export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = 
             nota: "interna", hacer: (m, e, v) => impuestoClaseProgramar(el.k, c.clase, e ?? "", v, m) }) }] : [])] : undefined },
         ...c.programadas.map((p) => ({ key: p.id, icon: "dollar", t: `${lugar} · ${clase(c.clase)}`, s: `${E2("Programada desde el", "Scheduled from")} ${fecha(p.desde, en)} · ${sinUrl(p)}`, r: t3(p.tasa), acts: p.fuente ? verFuente(p) : undefined, tag: E2("PROGRAMADA", "SCHEDULED"), tone: "action", chev: false })),
       ]) });
+      // F-3 (1415) · Quién le paga el impuesto al estado: un dato por estado, que confirma el contador. Lo usan las ventas con fecha (Fogón).
+      const qp = quien.find((x) => x.estado === el.estado)?.quien ?? "plataforma", quienT = (q: string) => (q === "plataforma" ? E2("To’Latino", "To’Latino") : E2("El negocio", "The business"));
+      B.push({ type: "rows", k: E2("QUIÉN LE PAGA AL ESTADO", "WHO PAYS THE STATE"), items: [{ key: `quien:${el.estado}`, icon: "dollar", t: `Fogón · ${est(el)}`, chev: false, tone: "action", r: quienT(qp),
+        s: qp === "plataforma" ? E2("El impuesto cobrado se queda en To’Latino.", "The tax charged stays with To’Latino.") : E2("El impuesto cobrado se le manda al negocio.", "The tax charged is sent to the business."),
+        acts: aprobar && todas ? [{ l: E2("Cambiar", "Change"), v: "secondary", onClick: () => setConf({ titulo: `${E2("Quién paga el impuesto", "Who pays the tax")} · ${est(el)}`, cta: E2("Cambiar", "Change"), sub: E2(`Ahora: ${quienT(qp)}. Vale para lo que se venda desde ahora; lo ya vendido no cambia.`, `Now: ${quienT(qp)}. It applies to sales from now on; what was already sold doesn’t change.`),
+          elegir: { label: E2("LO PAGA", "PAID BY"), items: ["plataforma", "negocio"].filter((q) => q !== qp).map((q) => ({ k: q, l: quienT(q) })) }, plantillas: [E2("Indicación del contador.", "Accountant’s instruction."), E2("Cambió la ley del estado.", "State law changed.")], nota: "interna", hacer: (m, e) => impuestoQuienCambiar(el.estado, e ?? "", m) }) }] : undefined }] });
       if (aprobar && !todas && el.tipo === "estado") B.push({ type: "note", tone: "info", icon: "lock", t: E2("La regla de un estado vale para todas sus ciudades: la pone alguien con todas las ciudades.", "A state rule covers all of its cities: someone with every city sets it.") });
     }
   }

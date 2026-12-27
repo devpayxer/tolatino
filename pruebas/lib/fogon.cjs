@@ -7,10 +7,13 @@ module.exports = function fogon(extra = {}) {
   const X = { checks: 0, fallas: 0, RUN: crypto.randomBytes(4).toString('hex') };
   X.ok = (c, m) => { X.checks++; if (c) console.log(`  ✓ ${m}`); else { X.fallas++; console.log(`  ✗ ${m}`); } };
   const D = cargarApp('apps/web/lib/db.ts'), db = D.db(), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
-  const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D });
-  const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
+  // Las funciones de la app entran a la base como el servidor (tolatino_app: con sus permisos y su RLS); la prueba prepara y mira como dueña. Con la dueña en los dos lados, cancelar una venta
+  // con mensaje pasaba aquí y fallaba en el servidor (27 dic).
+  const DA = cargarApp('apps/web/lib/db.ts'); process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db(); process.env.DATABASE_URL = ENT.DBURL;
+  const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': DA });
+  const S = { 'apps/web/lib/db.ts': DA, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
     'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => X.yo ?? null }, 'apps/web/lib/panel.ts': { accesoPanel: async (id, parte) => (X.panel && X.panel.negocio.id === id && X.panel.partes.includes(parte) ? X.panel : null) }, ...extra };
-  Object.assign(X, { D, db, q1, PAS, S, L: (f) => cargarApp(`apps/web/lib/${f}.ts`, S) });
+  Object.assign(X, { D, DA, db, q1, PAS, S, L: (f) => cargarApp(`apps/web/lib/${f}.ts`, S) });
   const FL = 'comida.fogon';
   X.persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Fogon') returning id::text`, [await require('./telefono-libre.cjs').telNuevo(q1), n])).id;
     await db.query(`update users set email = $2, email_verified = true, home_city_id = 'hzl' where id = $1::uuid`, [id, `${n.toLowerCase()}-${crypto.randomBytes(4).toString('hex')}@ejemplo.test`]); return id; };
@@ -38,7 +41,7 @@ module.exports = function fogon(extra = {}) {
     return F.pagarFogon(u, { apartado: ap, pm: o.pm ?? 'pm_sim_visa_4242', regla: K.regla, visto: { envio: K.envio, propina: K.propina, total: K.total }, ...o }, 'pruebas'); };
   X.op = (n) => q1(`select o.*, o.id::text as id, p.status as pst, p.transfer_group as grupo, p.fee_cents as fee, p.service_cents as serv, p.amount_cents as cobrado, p.refunded_cents as devuelto, p.stripe_payment_intent as pi, e.clase from operations o left join operation_encargos e on e.operation_id = o.id left join payments p on p.operation_id = o.id where o.number = $1`, [n]);
   X.correr = async (f) => { const antes = await q1(`select enabled, scope, cities from feature_flags where key = $1`, [FL]); const flag = (x) => db.query(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = $1`, [FL, x.enabled, x.scope, x.cities]); X.flag = flag;
-    try { await flag({ enabled: true, scope: 'all', cities: [] }); await f(X); } catch (e) { X.fallas++; console.log('  ✗ se cayó:', e); } finally { await flag(antes); await db.end(); }
+    try { await flag({ enabled: true, scope: 'all', cities: [] }); await f(X); } catch (e) { X.fallas++; console.log('  ✗ se cayó:', e); } finally { await flag(antes); await db.end(); await DA.db().end(); }
     console.log(X.fallas ? `✗ ${X.fallas} de ${X.checks} comprobaciones` : `✓ ${X.checks} comprobaciones`); process.exit(X.fallas ? 1 : 0); };
   return X;
 };

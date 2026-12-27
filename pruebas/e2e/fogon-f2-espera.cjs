@@ -24,7 +24,8 @@ X.correr(async () => {
   ok(ea?.estado === 'offered' && eb?.estado === 'offered' && ec?.estado === 'waiting' && ec.lugar === 1, 'en orden: las dos primeras; la tercera sigue, ahora primera');
   ok(await avisos(A, 'fog_espera') === 1 && await avisos(C, 'fog_espera') === 0 && (await X.cuentas(V.v)).p.Pan === '3/0', 'aviso solo a quien se le guardó');
   await Promise.all([W.barrerEsperaFogon(), W.barrerEsperaFogon(), W.ofrecerFogon(V.v)]); ok(await avisos(A, 'fog_espera') === 1 && (await X.cuentas(V.v)).p.Pan === '3/0', 'tres barridos a la vez no ofrecen de más');
-  let b = await X.pagar(F, B1, eb.apartado); ok(b.ok, 'la paga como cualquier carrito'); ok(!(await F.carritoFogon(C, ea.apartado)).ok, 'nadie más ve ese carrito');
+  let b = await X.pagar(F, B1, eb.apartado); ok(!b.ok && b.hora, 'antes de pagar elige la hora: la que tenía la puso el sistema');
+  eb = { apartado: (await F.apartarFogon(B1, { venta: V.v, hora: V.h[1], lineas: una(V.p.Pan) })).apartado }; b = await X.pagar(F, B1, eb.apartado); ok(b.ok, 'con su hora, la paga como cualquier carrito'); ok(!(await F.carritoFogon(C, ea.apartado)).ok, 'nadie más ve ese carrito');
   await vence(ea.apartado); await barrer(); await barrer();
   ec = (await W.misEsperas(C, V.v))[0]; ok((await W.misEsperas(A, V.v)).length === 0 && ec?.estado === 'offered' && await avisos(A, 'fog_espera_vence') === 1, 'la que no paga a tiempo pierde el turno y pasa a la siguiente');
   ok((await X.cuentas(V.v)).p.Pan === '1/1', 'y las cuentas cuadran');
@@ -77,6 +78,8 @@ X.correr(async () => {
   if (otro.id) { await db.query(`select fogon_poner_horas($1::bigint)`, [otro.id]); r = await W.cambiarHoraFogon({ usuario: U }, n1, (await q1(`select id::text from fogon_horas where dia_id = $1::bigint limit 1`, [otro.id])).id); ok(!r.ok && /mismo día/.test(r.msg.es), 'a otro día, no'); } else ok(true, `con pedidos dentro no se agregan días (${otro.e})`);
 
   console.log('6 · El 14 de marzo de 2027 no existe la hora de 2 a 3 de la mañana');
+  await db.query(`insert into fogon_enlaces (apartado_id, fogon_id, business_id, city_id, huella, para, created_by, created_at) select a.id, a.fogon_id, f.business_id, a.city_id, md5(random()::text) || md5(random()::text), 'Doña Vieja', $2::uuid, now() - interval '31 days' from fogon_apartados a join fogones f on f.id = a.fogon_id where f.business_id = $1 limit 1`, [B, DU]);
+  await L('fogon-enlace').purgarEnlaces(); ok((await q1(`select count(*)::int as n from fogon_enlaces where business_id = $1 and created_at < now() - interval '30 days' and para is not null`, [B])).n === 0 && (await q1(`select count(*)::int as n from fogon_enlaces where business_id = $1 and created_at < now() - interval '30 days'`, [B])).n === 1, 'el nombre de un enlace viejo se borra solo');
   const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica');
     const dd = (await c.query(`insert into fogon_dias (fogon_id, fecha, desde_min, hasta_min, cada_min, city_id) values ($1::bigint, '2027-03-14', 60, 240, 30, 'hzl') returning id::text`, [V.v])).rows[0].id; await c.query(`select fogon_poner_horas($1::bigint)`, [dd]);
     const H = (await c.query(`select to_char(inicio at time zone 'America/New_York', 'HH24:MI') as h from fogon_horas where dia_id = $1::bigint order by inicio`, [dd])).rows.map((x) => x.h).join(' '); ok(H === '01:00 01:30 03:00 03:30', `no se ofrece (${H})`);

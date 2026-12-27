@@ -43,6 +43,7 @@ const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null }: { guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);
+  const FR = p.encargo?.clase === "fogon" && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
   // C-6 · El cambio que propuso el negocio por la petición de alergia: aprobarlo acepta (y cobra) el pedido; no aprobarlo es cancelar.
@@ -95,7 +96,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   const E = p.encargo;
   const HE = E ? [
     [AP ? E2(`Para el ${E.largo}`, `For ${E.largo}`) : E2("Esperando respuesta", "Waiting for a reply"), AP ? E2(`Te avisamos cuando ${p.negocio.nombre} lo acepte.`, `We’ll let you know when ${p.negocio.nombre} accepts it.`) : E.responde ? E2(`${p.negocio.nombre} contesta antes del ${E.responde}. Para el ${E.para}.`, `${p.negocio.nombre} answers before ${E.responde}. For ${E.para}.`) : E2(`Para el ${E.para}.`, `For ${E.para}.`)],
-    [E2("Encargo aceptado", "Special order accepted"), E2(`Para el ${E.para}. Te avisamos cuando esté listo.`, `For ${E.para}. We’ll let you know when it’s ready.`)],
+    [E2("Encargo aceptado", "Special order accepted"), FR ? E2(`Era para el ${E.para}. Recógelo con tu código.`, `It was for ${E.para}. Pick it up with your code.`) : E2(`Para el ${E.para}. Te avisamos cuando esté listo.`, `For ${E.para}. We’ll let you know when it’s ready.`)],
     [E2("Preparando tu encargo", "Preparing your special order"), E2(`Para el ${E.para}. Te avisamos cuando esté listo.`, `For ${E.para}. We’ll let you know when it’s ready.`)],
     [E2("Listo para recoger", "Ready for pickup"), `${E2(`Para el ${E.para}. Pasa por `, `For ${E.para}. Go to `)}${p.negocio.direccion ?? p.negocio.nombre}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],
     [E2("Recogido", "Picked up"), E2(`Era para el ${E.para}. Buen provecho.`, `It was for ${E.para}. Enjoy.`)],
@@ -320,7 +321,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
           {hero}
           {tarde && !cerrado && <DecideTarde numero={p.numero} t={tarde} es={es} pago={p.pago} />}
           {cx?.tarde?.m === "no_recogido" && ayuda?.puede && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No estaba listo", "It was not ready")} texto={E2("¿Fuiste y no estaba listo, o no te lo dieron? Puedes pedir ayuda hasta 7 días después.", "Did you go and it was not ready, or they did not give it to you? You can ask for help for up to 7 days.")} />}
-          {!tarde && !cerrado && ayuda?.soloNoListo && !ayuda.a && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No estaba listo", "It was not ready")} texto={E2("Dice que está listo. Si fuiste y no lo estaba, dilo en la ayuda.", "It says it is ready. If you went and it was not, say so in help.")} />}
+          {!tarde && !cerrado && ayuda?.soloNoListo && !ayuda.a && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No estaba listo", "It was not ready")} texto={FR && p.stage !== "ready" ? E2("Si fuiste a tu hora y no estaba listo, dilo en la ayuda.", "If you went at your time and it was not ready, say so in help.") : E2("Dice que está listo. Si fuiste y no lo estaba, dilo en la ayuda.", "It says it is ready. If you went and it was not, say so in help.")} />}
           {/* El aviso ya eligió el motivo: va directo al formulario (?de=compa), que trae los de su caso; la hoja de El Compa no ofrece «No me llegó». */}
           {sinLlegar && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No me llegó", "It never arrived")} texto={E2("Tu pedido lleva más de lo esperado en camino. Si no te llegó, dilo en la ayuda.", "Your order has been on the way longer than expected. If it did not arrive, say so in help.")} />}
           {nadie && ayuda?.puede && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} />}
