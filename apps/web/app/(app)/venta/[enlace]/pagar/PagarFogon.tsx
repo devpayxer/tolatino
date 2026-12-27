@@ -100,14 +100,16 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
   const c = K0?.cuenta;
   const cargos: [string, string][] = c ? ([["Subtotal", usd(c.sub)], ...(dl ? [[E2("Envío", "Delivery"), c.envio ? usd(c.envio) : E2("Gratis", "Free")]] : []), ...(c.propina ? [[E2("Propina", "Tip"), usd(c.propina)]] : []),
     [E2("Impuesto", "Tax"), usd(c.tax)], ...(c.cargos.servicio ? [[E2("Cargo de servicio", "Service fee"), usd(c.cargos.servicio)]] : []), ...(c.cargos.pequeno ? [[E2("Pedido pequeño", "Small order fee"), usd(c.cargos.pequeno)]] : [])] as [string, string][]) : [["Subtotal", usd(pago.sub)]];
-  const resumen = <Resumen es={es} lineas={lineas} cargos={cargos} total={usd(c ? c.total : pago.sub)} />;
+  // Paso 1 a domicilio: el envío y la propina dependen de la dirección, que va en el paso 2. Se dice, y no se pinta un total que después sube.
+  const faltaEnvio = paso === 1 && modo === "delivery";
+  const resumen = <Resumen es={es} lineas={lineas} cargos={faltaEnvio ? [["Subtotal", usd(pago.sub)], [E2("Envío, impuesto y cargos", "Delivery, tax and fees"), E2("En el siguiente paso", "Next step")]] : cargos} total={faltaEnvio ? null : usd(c ? c.total : pago.sub)} />;
 
   const izq1 = (
     <>
       <div className={caja}>
         {pago.venta.recoge && pago.venta.lleva ? <div className="mb-3.5"><Modos modes={([["pickup", E2("Recoger", "Pickup"), "bag"], ["delivery", E2("Entrega", "Delivery"), "truck"]] as const).map(([k, l, icon]) => ({ k, l, icon, on: modo === k, onClick: () => setModo(k) }))} /></div> : null}
         <div className={K}>{modo === "delivery" ? E2("ENTREGA", "DELIVERY") : E2("RECOGER", "PICKUP")}</div>
-        <div className="mt-[11px]">{modo === "delivery" ? <Donde t={E2("A tu dirección", "To your address")} s={E2("La confirmas en el siguiente paso.", "You confirm it in the next step.")} /> : <Donde t={zona} s={zonaS} />}</div>
+        <div className="mt-[11px]">{modo === "delivery" ? <Donde t={E2("A tu dirección", "To your address")} s={E2("La confirmas en el siguiente paso, con el envío y el total.", "You confirm it in the next step, with delivery and the total.")} /> : <Donde t={zona} s={zonaS} />}</div>
       </div>
       <div className={caja}>
         <div className={K}>{E2("¿PARA CUÁNDO?", "FOR WHEN?")}</div>

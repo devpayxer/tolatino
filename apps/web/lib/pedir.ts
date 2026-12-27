@@ -410,7 +410,7 @@ function sinApertura(b: Base, tope: { cap: number; usados: number }, modo: ModoE
   return null;
 }
 /* F-1 · Los días y las horas de ESTE carrito para otro día (vacío: los del negocio, para la ficha). Se vuelve a decidir al enviar, con candado. */
-export type FechasOtroDia = { ok: true; modos: ModoEncargo[]; modo: ModoEncargo; efectivo: boolean; tarjeta: boolean; dias: (DiaApertura & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string };
+export type FechasOtroDia = { ok: true; modos: ModoEncargo[]; modo: ModoEncargo; efectivo: boolean; tarjeta: boolean; dias: (DiaApertura & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string; paraHoy?: true };
 export async function fechasOtroDia(negocio: string, lineas: { item: string; q: number }[], modo: ModoEncargo = "pickup"): Promise<FechasOtroDia> {
   const c = db(), crudo = /^[a-z0-9-]{1,80}$/.test(negocio) ? await base(c, negocio) : null;
   if (!crudo || crudo.cat !== "NEG-FOOD" || !crudo.mods.includes("menu") || crudo.off.menu) return { ok: false, msg: { es: "Este negocio no toma pedidos en línea.", en: "This business does not take online orders." } };
@@ -421,7 +421,7 @@ export async function fechasOtroDia(negocio: string, lineas: { item: string; q: 
   const est = calcEstado(b, await rangosHoy(c, b.id, b.dow, b.hoy), tope.usados, tope.cap, true), ids = lineas.map((l) => String(l?.item ?? "")).filter((x) => /^\d{1,18}$/.test(x));
   const ex = ids.length ? (await c.query<{ n: number }>(`select coalesce(max(i.extra_min), 0)::int as n from items i where i.business_id = $1 and i.id = any($2::bigint[]) and ${CONTROL_OK("i")}`, [b.id, ids])).rows[0]!.n : 0;
   const r = await fechasApertura(c, { negocio: b.id, lineas, prep: b.prep_min + ex, entrega: m === "delivery" ? entregaPlan(b) : null, hoyPuede: est.canOrd });
-  return r.ok ? { ok: true, modos, modo: m, efectivo: m === "pickup" && !formaDePago(b, m, false, false), tarjeta: b.pay_card, dias: r.dias.map((d) => ({ ...d, dia: diaLargo(d.fecha) })) } : { ok: false, msg: r.msg, ...(r.item ? { item: r.item } : {}) };
+  return r.ok ? { ok: true, modos, modo: m, efectivo: m === "pickup" && !formaDePago(b, m, false, false), tarjeta: b.pay_card, dias: r.dias.map((d) => ({ ...d, dia: diaLargo(d.fecha) })) } : { ok: false, msg: r.msg, ...(r.item ? { item: r.item } : {}), ...(r.paraHoy ? { paraHoy: true as const } : {}) };
 }
 /* 24 dic · El que no está en el mapa es el NEGOCIO: no se le dice al cliente que revise su dirección. */
 const SIN_PUNTO: Bi = { es: "Este negocio todavía no puede entregar a domicilio.", en: "This business can't deliver yet." };

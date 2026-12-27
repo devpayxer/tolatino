@@ -106,4 +106,8 @@ X.correr(async () => {
     // Cancelada y todavía sin devolver: el negocio no lo puede cerrar para quedárselo.
     await quieta(`update fogones set estado = 'cancelada', cancelada_at = now(), cancelada_equipo = true, motivo = 'cierre', cancelada_por = $2::uuid where id = $1::bigint`, [Y.v, OD]); ok(!(await CE.entregadoDespues(neg, yb.number)).ok && !(await PT.cerrarNoRecogido(neg, yb.number)).ok && await est(yb) === 'confirmed', 'uno de una venta cancelada que falta devolver no se cierra'); await quieta(`update fogones set estado = 'programada', cancelada_at = null, cancelada_equipo = false, motivo = null, cancelada_por = null where id = $1::bigint`, [Y.v]);
     r = await Q.cancelarVentaEquipo(staff(), { venta: Y.v, motivo: 'otro', texto: 'Reporte de clientes' }); await COB.barrerDevolucionesPago(); ok(r.ok && await dev(yb) === yb.cobrado, 'la que cancela el equipo sí devuelve lo de ayer sin marcar'); }
+
+  console.log('El Compa, en nombre de un negocio, no contesta con la ayuda de quien reparte');
+  { X.S['../../../../scripts/ayuda/forma.mjs'] = {}; const { trozosCompa } = L('compa/ayuda-indice'), q = 'llegué y nadie abre la puerta', T = await trozosCompa(q, 'es', ['vecino'], 10, 0), N = await trozosCompa(q, 'es', ['vecino'], 10, 0, true);
+    ok(T.some((x) => x.slug.startsWith('repartidor')) && N.length > 0 && !N.some((x) => x.slug.startsWith('repartidor')), `quien reparte la sigue encontrando; el cliente de un negocio, no (${T.filter((x) => x.slug.startsWith('repartidor')).length} y ${N.length})`); }
 });
