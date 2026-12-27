@@ -41,11 +41,13 @@ export function impuestoPorClase({ readFileSync, readdirSync, existsSync, falla,
   }
 
   // (2) La base: en las migraciones y la semilla, solo tasa_articulo_o_nula lee la tabla.
+  // 1431 · medida_tasa: lo mismo para un pastel a la medida, que no es un artículo del menú: su clase, la regla de su ciudad y después la de su estado. Con esa forma exacta.
+  const MEDIDA = /create or replace function medida_tasa\(p_pastel bigint\) returns numeric language sql stable as \$\$\s+select case when p\.tax_class = 'exento' then 0::numeric else coalesce\(\s+\(select r\.rate_pct from tax_class_rules r where v\.st = c\.state and r\.city_id = c\.id and r\.tax_class = p\.tax_class and r\.effective_from <= now\(\) order by r\.effective_from desc, r\.id desc limit 1\),\s+\(select r\.rate_pct from tax_class_rules r where r\.state = v\.st and r\.tax_class = p\.tax_class and r\.effective_from <= now\(\) order by r\.effective_from desc, r\.id desc limit 1\)\) end\s+from medida_pasteles p join[^$]*\$\$/g;
   for (const f of [...readdirSync(DM).filter((x) => x.endsWith(".sql")).map((x) => `${DM}/${x}`), ...codigo.filter((x) => /^infra\/.*\.sql$/.test(x))]) {
     const t = readFileSync(f, "utf8").replace(/--[^\n]*/g, "");
     if (NULA_A_CERO.test(t)) no(f, "una tasa nula es «sin tasa», no 0: no se envuelve en coalesce");
     if (!/tax_class_rules/.test(t)) continue;
-    const fuera = t.replace(/create or replace function tasa_articulo_o_nula\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
+    const fuera = t.replace(/create or replace function tasa_articulo_o_nula\([\s\S]*?\$\$[\s\S]*?\$\$/g, "").replace(MEDIDA, "");
     if (/\b(?:from|join)\s+tax_class_rules\b/i.test(fuera)) no(f, "tax_class_rules la lee solo tasa_articulo_o_nula");
     if (/\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+tax_class_rules\b|disable trigger/i.test(fuera)) no(f, "tax_class_rules es solo de inserción");
   }

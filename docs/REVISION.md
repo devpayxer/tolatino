@@ -15,11 +15,13 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 27 dic · Paquete 14: la comisión que queda, y el cierre del Fogón (sin servir todavía)
+## 27 dic · Paquete 14: la comisión que queda, el cierre del Fogón y el pastel a la medida (sin servir todavía)
 - **La comisión que enseña el equipo es la que queda de verdad (HGR-65).** Un boleto de $40 que cancela el comprador deja $3.00 a To'Latino, y Super Admin decía $0.22. Ahora el panel del negocio y Super Admin usan la misma regla. No mueve dinero.
 - **«Te llega» de un evento privado con el depósito soltado** decía el depósito entero: ahora $0.
 - **Fogón, cierre:** sus pedidos salen en Hoy, se puede compartir una venta programada, el panel dice qué falta para prenderlo, y el precio del envío se dice en el primer paso.
 - **«Próxima apertura»** dice que se ofrece al cerrar, en vez de culpar al horario.
+- **Pastel a la medida:** la persona cuenta su idea y pide precio, el negocio lo pone, y la persona lo paga en la app. Nace **apagado**, con interruptor por ciudad; los datos de prueba están en Sabor Dominicano.
+- **La app se construye con menos memoria:** no cambia nada de lo que se ve. Un despliegue puede tardar cerca de un minuto más.
 - **Qué mirar:** Super Admin, Transacciones, Boletos, uno cancelado por el comprador; la ficha de un negocio con Fogón, Dinero, con la comisión y los cargos por separado; y el panel de ese negocio en Hoy.
 
 ## 27 dic · Paquete 13 (con la tanda 14 dentro): el Fogón, los textos del Hogar y la barra del Super Admin

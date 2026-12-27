@@ -27,23 +27,24 @@ export const FOTO = {
 export const Foto = ({ src, w, className }: { src: string; w: number; className: string }) => <div aria-hidden className={`bg-photo-bg ${className}`} style={{ background: `center/cover ${fotoFondo(src, w)}` }} />;
 
 /* La cabecera de la ficha (versión reducida de FichaNueva) y sus pestañas. */
-export function Ficha({ c, abierto, aviso, menu, riel, barra }: { c: Ctx; abierto: boolean; aviso: ReactNode; menu: ReactNode; riel: ReactNode; barra?: ReactNode }) {
-  const { E2, desk } = c;
+export type NegFicha = { n: string; k: string; estado: string; abierto: boolean; fotos: [string, string, string] };
+export function Ficha({ c, abierto, aviso, menu, riel, barra, neg }: { c: Ctx; abierto: boolean; aviso: ReactNode; menu: ReactNode; riel: ReactNode; barra?: ReactNode; neg?: NegFicha }) {
+  const { E2, desk } = c, N = neg?.n ?? "Cocina Doña Lila", F = neg?.fotos ?? [FOTO.casera, FOTO.antojos, FOTO.desayuno];
   const estado = (
-    <span className="inline-flex items-center gap-2 text-[13.5px] font-extrabold" style={{ color: abierto ? "var(--tl-open-text)" : "var(--tl-danger)" }}>
-      <span className="size-2 flex-none rounded-full" style={{ background: abierto ? "var(--tl-open)" : "var(--tl-danger)" }} />{abierto ? E2("Abierto · cierra 8 PM", "Open · closes 8 PM") : E2("Cerrado", "Closed")}
+    <span className="inline-flex items-center gap-2 text-[13.5px] font-extrabold" style={{ color: abierto ? "var(--tl-open-text)" : neg ? "var(--tl-ink)" : "var(--tl-danger)" }}>
+      <span className="size-2 flex-none rounded-full" style={{ background: abierto ? "var(--tl-open)" : neg ? "var(--tl-ink)" : "var(--tl-danger)" }} />{neg?.estado ?? (abierto ? E2("Abierto · cierra 8 PM", "Open · closes 8 PM") : E2("Cerrado", "Closed"))}
     </span>);
   const meta = (
     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <span className="inline-flex items-center gap-1 text-[13.5px] font-extrabold"><Icon name="star" size={14} />4.8<span className="font-medium text-ink/60">{E2("(212 reseñas)", "(212 reviews)")}</span></span>
-      <span className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink/60">{E2("COMIDA CASERA · HAZLETON", "HOME COOKING · HAZLETON")}</span>
+      <span className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink/60">{neg?.k ?? E2("COMIDA CASERA · HAZLETON", "HOME COOKING · HAZLETON")}</span>
       {estado}
     </div>);
   const tabs = [{ id: "res", label: E2("Resumen", "Overview") }, { id: "cat", label: E2("Menú", "Menu") }, { id: "rev", label: E2("Reseñas", "Reviews") }, { id: "hor", label: E2("Horario", "Hours") }];
   if (!desk) return (
     <div className="min-h-dvh bg-white pb-[120px]">
-      <Foto src={FOTO.casera} w={480} className="h-[176px]" />
-      <div className="px-5 pt-4"><h1 className="m-0 font-display text-[27px] font-extrabold leading-[1.08] tracking-[-0.04em]">Cocina Doña Lila</h1>{meta}</div>
+      <Foto src={F[0]!} w={480} className="h-[176px]" />
+      <div className="px-5 pt-4"><h1 className="m-0 font-display text-[27px] font-extrabold leading-[1.08] tracking-[-0.04em]">{N}</h1>{meta}</div>
       <div className="mt-2"><PestanasFicha modo="movil" items={tabs} active="cat" onChange={nada} /></div>
       {aviso ? <div className="mx-5 mt-4">{aviso}</div> : null}
       {menu}
@@ -53,10 +54,10 @@ export function Ficha({ c, abierto, aviso, menu, riel, barra }: { c: Ctx; abiert
     <div className="min-h-dvh bg-white">
       <div className="mx-auto max-w-[1240px] px-8 pb-14 pt-5">
         <div className="grid h-[264px] grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 overflow-hidden rounded-[22px]">
-          <Foto src={FOTO.casera} w={800} className="h-full" /><Foto src={FOTO.antojos} w={360} className="h-full" /><Foto src={FOTO.desayuno} w={360} className="h-full" />
+          <Foto src={F[0]!} w={800} className="h-full" /><Foto src={F[1]!} w={360} className="h-full" /><Foto src={F[2]!} w={360} className="h-full" />
         </div>
         <div className="flex items-end justify-between gap-6 pb-3.5 pt-5">
-          <div className="min-w-0"><h1 className="m-0 font-display text-[40px] font-extrabold leading-[1.04] tracking-[-0.045em]">Cocina Doña Lila</h1>{meta}</div>
+          <div className="min-w-0"><h1 className="m-0 font-display text-[40px] font-extrabold leading-[1.04] tracking-[-0.045em]">{N}</h1>{meta}</div>
           <div className="flex flex-none gap-2"><Button variant="secondary" size="sm" icon="heart" onClick={nada}>{E2("Guardar", "Save")}</Button><Button variant="secondary" size="sm" icon="share" onClick={nada}>{E2("Compartir", "Share")}</Button></div>
         </div>
         <PestanasFicha modo="escritorio" items={tabs} active="cat" onChange={nada} />
@@ -147,7 +148,7 @@ export function Cuando({ c, horas, llenas, sel }: { c: Ctx; horas: string[]; lle
 }
 
 /* Marco de finalizar pedido y de pedido (Pagar.tsx / Pedido.tsx): teléfono una columna y barra abajo; computadora, dos columnas. */
-export function Marco({ c, titulo, sub, izq, der, barra, arriba }: { c: Ctx; titulo: string; sub: string; izq: ReactNode; der: ReactNode; barra?: ReactNode; arriba?: ReactNode }) {
+export function Marco({ c, titulo, sub, izq, der, barra, arriba, volver = "Cocina Doña Lila" }: { c: Ctx; volver?: string; titulo: string; sub: string; izq: ReactNode; der: ReactNode; barra?: ReactNode; arriba?: ReactNode }) {
   if (!c.desk) return (
     <div className="min-h-dvh bg-paper pb-[120px]">
       <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3">
@@ -164,7 +165,7 @@ export function Marco({ c, titulo, sub, izq, der, barra, arriba }: { c: Ctx; tit
   return (
     <div className="min-h-dvh bg-paper px-[30px] pb-[60px] pt-[22px]">
       <div className="mx-auto max-w-[1180px]">
-        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} />Cocina Doña Lila</button>
+        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} />{volver}</button>
         <div className="mt-2 flex items-center justify-between gap-6"><h1 className="m-0 font-display text-[32px] font-extrabold leading-none tracking-[-0.045em]">{titulo}</h1>{arriba}</div>
         <div className="mt-[9px] font-mono text-[11px] font-semibold tracking-[0.06em] text-ink/60">{sub}</div>
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)_372px] items-start gap-x-12">
