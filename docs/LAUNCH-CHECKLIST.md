@@ -2746,3 +2746,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, Fogón, 27 dic) En inglés, el pedido a domicilio de un Fogón dice «Made to order».
 - [ ] **→ 9b** · (menor, Fogón, 27 dic) Super Admin: la fila del pedido no dice que es de un Fogón y junta «no vuelve nada» con «Devuelto en parte».
 - [ ] **→ 9b** · (menor, Fogón, 27 dic) El mapa del pedido pide `/api/ruta/vivo` y recibe un 404 antes de que haya viaje.
+- [ ] **→ 9b** · (Hogar 2, HGR-65, 27 dic) Con las disputas a cargo del negocio (C-5b), la regla de la comisión que queda (`QUEDA`, `lib/cobros.ts`) también cambia: hoy el neto de un cobro normal no resta lo perdido en la disputa.
+- [ ] **→ 9b** · (Hogar 2, HGR-65, 27 dic) Super Admin, Analítica y el reporte diario suman la comisión original (`metricas_resumir`, 0471), antes de lo devuelto y con cargos: no cuadran con Ingresos. Pide migración; la ayuda de Analítica ya lo explica.
+- [ ] **→ 9b** · (pruebas, 27 dic) `doc-sesiones` salió inestable en 52086068670: «abrir con motivo no abrió la fila» en 20 s, y pasó al repetirla. Sin causa probada; la misma función está en `adm4m`, `pro-caminos` y `pro-salidas`.
