@@ -19,6 +19,7 @@
     "envios": { "es": "Registro cifrado de los mensajes de texto que se mandaron (reglas de los SMS): el teléfono y el texto se vacían a los 90 días (retener_sms_dias).", "en": "Encrypted record of the text messages that were sent (SMS rules): the phone and the text are cleared after 90 days (retener_sms_dias)." }
   },
   "sinPersona": {
+    "camion_pedidos": { "es": "La parada donde se recoge un pedido de un camión: el lugar, la hora y si aceptó un cambio de lugar. Quién pidió está en su operación.", "en": "The stop where a food truck order is picked up: the place, the time and whether a change of place was accepted. Who ordered is in its operation." },
     "semana_cajas": { "es": "Cada semana de un plan de comida: el tamaño, el precio, cómo va y su pedido. Sigue a su plan (semana_clientes), que al borrar la cuenta queda a nombre de «Usuario»; sin nombre, alergias ni texto.", "en": "Each week of a weekly meals plan: the size, the price, how it is going and its order. It follows its plan (semana_clientes), which on account deletion stays under “User”; with no name, allergies or text." },
     "semana_caja_platos": { "es": "Cuántos de cada plato lleva una semana: solo números, sin quién.", "en": "How many of each dish a week includes: only numbers, without who." },
     "semana_aceptos": { "es": "Lo que se aceptó al apuntarse a la comida por semana: el texto, el monto y la fecha. Es la constancia del cobro y sigue a su plan, sin quién.", "en": "What was accepted when joining weekly meals: the text, the amount and the date. It is the record behind the charge and follows its plan, without who." },
@@ -252,6 +253,7 @@
     "semana_clientes": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "comida_por_semana", "fusion": "mover" } ] },
     "semana_datos": { "reglas": [ { "col": "cliente_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "semana_clientes", "id": "id", "persona": "user_id" } ], "set": { "alergenos": "null", "alergia_nota": "null", "vaciado_at": "coalesce(vaciado_at, now())" } } ] },
     "semana_espera": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "comida_por_semana_avisame", "fusion": "mover" } ] },
+    "camion_paradas": { "equipo": ["creada_por"] },
     "semanas": { "equipo": ["publicada_por"] },
     "medida_datos": { "reglas": [ { "col": "medida_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "medidas", "id": "id", "persona": "user_id" } ], "set": { "idea": "null", "alergenos": "null", "alergia_nota": "null", "incluye": "null", "mensaje": "null", "vaciado_at": "coalesce(vaciado_at, now())" } } ] },
     "medida_precios": { "equipo": ["created_by"] },

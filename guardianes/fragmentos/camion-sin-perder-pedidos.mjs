@@ -1,0 +1,34 @@
+// 27 dic (C-9, LM; plan docs/diseno/plan/comida-parte-2.md, T1 a T12) · Guardián camionSinPerderPedidos: un camión publica solo dentro de su ciudad y con su permiso al día, nadie sabe por dónde anduvo, y a quien ya pagó en
+// una parada nunca se le cambia el lugar en silencio ni se le deja sin su comida y sin su dinero (dinero, permisos y datos: CE, nace con su «al revés»).
+// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesCamionSinPerderPedidos.cjs. Lo que pasa de verdad: pruebas/e2e/camion-base.cjs.
+const G = "camionSinPerderPedidos";
+export const NOMBRE = G;
+export function camionSinPerderPedidos({ existsSync, falla, sinComent, ultimaFn }) {
+  const M = "packages/db/migrations/1433_camion_y_sus_paradas.sql";
+  if (!existsSync(M)) return falla(G, M, 0, "falta la base del camión");
+  const m = sinComent(M), fn = (n) => ultimaFn(n) ?? "";
+  const pide = (t, que) => { for (const [x, d] of que) if (!t.includes(x)) falla(G, M, 0, d); };
+  // (1) Nace apagado; las paradas son públicas, quién pidió no.
+  pide(m, [["('comida.camion', false,", "el camión nace encendido"],
+    ["create policy lee on camion_pedidos for select to tolatino_app using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false) or exists (select 1 from operations o where o.id = operation_id and o.user_id = (select acceso_usuario())));", "quién pidió en una parada lo puede leer cualquiera"],
+    ["create policy pone on camion_pedidos for insert to tolatino_app with check (exists (select 1 from operations o where o.id = operation_id and o.user_id = (select acceso_usuario())));", "un pedido de una parada lo puede poner otra persona"],
+    ["create policy cambia on camion_paradas for update to tolatino_app using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false))", "otro negocio puede cambiar una parada"]]);
+  if (/create policy (cambia|escribe) on camion_pedidos/.test(m)) falla(G, M, 0, "un pedido de una parada se puede cambiar a mano (solo con camion_mover y camion_acepta)");
+  // (2) T5 · No hay recorrido: ni la ubicación del teléfono ni un historial de puntos.
+  if ((m.match(/geography\(/g) ?? []).length !== 1) falla(G, M, 0, "el camión guarda otro punto además del que publicó (su recorrido)");
+  // (3) Publicar: la ciudad (T6), el permiso (T7), el interruptor, y una parada a la vez.
+  pide(fn("camion_paradas_antes"), [["for update", "dos paradas a la vez se cruzan"], ["not flag_en_ciudad('comida.camion', n.city_id) or n.modules_off ? 'camion' then raise", "se publica con el camión apagado"], ["not camion_permiso(n.id, new.desde) then raise", "se publica sin el permiso al día (T7)"],
+    ["(tg_op = 'INSERT' or mueve) and not camion_en_ciudad(new.city_id, new.punto) then raise", "se publica fuera de la ciudad (T6): el impuesto sería el de otro sitio"], ["p.desde < new.hasta and p.hasta > new.desde) then raise", "un camión puede estar en dos sitios a la vez"],
+    ["camion_faltan(old.id) > 0 then raise", "el camión se va con pedidos por recoger sin que nadie decida qué pasa"], ["not sis or old.estado <> 'publicada' or clock_timestamp() < old.hasta then raise", "se da por no llegada antes de que termine, o la da el negocio (T9)"],
+    ["new.vez <> old.vez + 1", "el lugar cambia sin preguntarles a los que pidieron (T3)"]]);
+  pide(fn("camion_en_ciudad"), [[", c.state) = c.state", "una parada de otro estado cobra el impuesto de este"]]);
+  pide(fn("camion_permiso"), [["l.status = 'valid' and licencia_vale(l.id, p_at)", "un permiso vencido vale para publicar"]]);
+  // (4) El pedido: con la parada tomada, el cupo, y pagado en la app.
+  pide(fn("camion_pedidos_antes"), [["where id = new.parada_id for update", "dos pedidos a la vez pasan del cupo, o entran en una parada que se cancela"], ["o.pay_mode is distinct from 'app'", "se pide en una parada sin pagar"], ["clock_timestamp() >= p.hasta - interval '30 minutes'", "se pide cuando el camión ya se va"],
+    ["camion_en_hora(p.id, new.hora) >= p.cupo then raise", "una hora llena sigue recibiendo pedidos"], ["new.lugar := p.lugar; new.vez := p.vez", "el pedido guarda el lugar que mandó la pantalla"]]);
+  if (!m.includes("deferrable initially deferred for each row when (new.clase = 'parada') execute function camion_con_su_parada()")) falla(G, M, 0, "un pedido de camión puede quedar sin su parada");
+  // (5) Cambió de lugar: cada quien contesta, con 30 minutos como poco; sin respuesta, vuelve.
+  pide(fn("camion_mover"), [["acceso_exigir_negocio(p.business_id", "cualquiera mueve la parada"], ["greatest(p.desde, clock_timestamp() + interval '30 minutes')", "no quedan 30 minutos para contestar el cambio de lugar"]]);
+  pide(fn("camion_acepta"), [["acceso_exigir_persona(quien", "otro contesta por la persona"], ["q.contesta_hasta <= clock_timestamp()", "se acepta el cambio cuando ya se está devolviendo"]]);
+  pide(fn("camion_por_devolver"), [["acceso_exigir_sistema(", "cualquiera pide la lista de lo que se devuelve"], ["p.estado in ('cancelada', 'no_llego') or q.vez < p.vez and q.contesta_hasta <= clock_timestamp()", "cancelada, no llegó o sin respuesta: alguien se queda sin su dinero (T3, T4, T9)"]]);
+}
