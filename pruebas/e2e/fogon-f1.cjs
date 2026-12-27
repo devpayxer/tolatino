@@ -10,11 +10,14 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 const RUN = crypto.randomBytes(4).toString('hex'), B = `fogon-${RUN}`, TZ = 'America/New_York';
 const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
-const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D });
+// Las funciones de la app entran a la base como el servidor (tolatino_app, con su RLS); la prueba prepara y mira como dueña.
+if (!process.env.DATABASE_URL_APP) { console.error('✗ falta DATABASE_URL_APP (la pone pruebas/servir/base.sh)'); process.exit(1); }
+const DA = cargarApp('apps/web/lib/db.ts'), suya = process.env.DATABASE_URL; process.env.DATABASE_URL = process.env.DATABASE_URL_APP; DA.db(); process.env.DATABASE_URL = suya;
+const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': DA });
 const cobrarReal = PAS.pasarela.cobrar.bind(PAS.pasarela);
 let decir = null, panel = null;
 PAS.pasarela.cobrar = async (...a) => decir ?? cobrarReal(...a);
-const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
+const S = { 'apps/web/lib/db.ts': DA, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
   'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null }, 'apps/web/lib/panel.ts': { accesoPanel: async (id, parte) => (panel && panel.negocio.id === id && panel.partes.includes(parte) ? panel : null) } };
 const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
 const AP = L('apertura'), PEDIR = L('pedir'), PED = L('pedidos'), CXN = L('pedido-cancelar'), CICLO = L('encargos-ciclo'), MARG = L('margenes'), MC = L('margenes-calculo'), HOYV = L('cerrar-hoy'), AV = L('avisos');
