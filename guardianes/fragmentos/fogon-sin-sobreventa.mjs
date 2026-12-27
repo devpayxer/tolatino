@@ -43,6 +43,13 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   veces(Q, "transferir", 1, "pagarLiquidacion", "hay otra transferencia al negocio, fuera de pagarLiquidacion (sin su llave ni su registro)");
   veces(Q, "revertirTransferencia", 1, "revertir", "hay otra reversa, fuera de revertir (sin su llave ni su registro)");
   veces(P, "cancelarAceptadoNegocio", 1, "cancelarPedidos", "el panel devuelve pedidos fuera de cancelar la venta");
+  veces(P, "cancelarDeVentaEquipo", 1, "cancelarPedidos", "se devuelven pedidos en nombre del equipo fuera de cancelar la venta");
+  // 1417 · Lo que se le escribe a mucha gente: revisado antes de guardarse, solo a quien tiene un pedido en pie de esa venta, y con tope.
+  const av = "apps/web/lib/fogon-avisar.ts", a = sinComent(av), an = fn("fogon_avisos_antes");
+  orden(av, a, ["export async function leerAviso", "notaLinea(t, AVISO_MAX).ok", "revisarTextoSuelto(", "export async function avisarVenta", "await leerAviso(", "if (!t.ok) return t", "insert into fogon_avisos"], "un aviso sale sin revisar lo que dice");
+  pide(av, a, [["o.status = 'confirmed' join fogon_horas h on h.id = a.hora_id\n      where v.id", "el aviso llega a quien ya no tiene un pedido en pie"], ["unaVez: `fog_aviso:${id}`", "un aviso reintentado llega dos veces"]]);
+  pide(an.f, an.t, [["f.business_id <> new.business_id", "un negocio avisa en la venta de otro"], [">= cfg_int('fogon_aviso_max')", "los avisos no tienen tope"], ["for no key update", "dos avisos a la vez pasan del tope"]]);
+  orden(P, p, ["export async function cancelarVenta", "await A.leerAviso(", "if (msj && !msj.ok) return msj", "set estado = 'cancelada'"], "el mensaje de la cancelación sale sin revisar");
   const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
   if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
   pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));
@@ -55,5 +62,5 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   const n = sinComent(N), to = fn("fogon_tomar");
   pide(N, n, [["randomBytes(24)", "el enlace se puede adivinar"], ["huella(t), para, por]", "el enlace se guarda en claro"], ["MAX_VIVOS", "un negocio puede apartar enlaces sin límite"]]);
   pide(to.f, to.t, [["where id = ap for update", "dos cuentas pueden tomar el mismo enlace"], ["if a.user_id is not null then r := 'otro'", "un enlace tomado lo puede usar otra cuenta"]]);
-  pide(B, sinComent(B), ["fogonApartados", "fogonCancelar", "fogonEspera", "fogonEnlaces", "fogonLiquidar"].map((x) => [`["${x}"`, `el barrido no corre ${x}`]));
+  pide(B, sinComent(B), ["fogonApartados", "fogonCancelar", "fogonEspera", "fogonEnlaces", "fogonAvisos", "fogonLiquidar"].map((x) => [`["${x}"`, `el barrido no corre ${x}`]));
 }

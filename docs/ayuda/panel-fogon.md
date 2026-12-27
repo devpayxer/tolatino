@@ -1,6 +1,6 @@
 # Panel: Fogón · Dashboard: Fogón
 
-_Pantallas: `/panel/{negocio}/fogon`, `/fogon/nuevo`, `/fogon/{venta}/cocinar` y `/fogon/{venta}/recoge`. Teléfono y computadora.
+_Pantallas: `/panel/{negocio}/fogon`, `/fogon/nuevo`, `/fogon/{venta}/cocinar`, `/recoge`, `/mano`, `/avisar` y `/cancelar`. Teléfono y computadora.
 Comida y Bebidas. Versión: 26 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
@@ -9,6 +9,9 @@ Comida y Bebidas. Versión: 26 dic 2026. Audiencia: negocio. Tema: panel._
 - **Topes:** por persona en toda la venta y pedidos cada media hora. 0 es sin tope.
 - **Qué cocinar:** cuánto de cada cosa por día, con las notas de tus clientes. Marca lo hecho; lo ve todo tu equipo. Se puede ver por hora e imprimir.
 - **Quién recoge:** por hora, con nombre. Para entregar, pide el código de 4 números o la identificación.
+- **Pedido a mano:** para quien te pide por teléfono o en persona. Eliges qué lleva y la hora, y le mandas un enlace para pagar. La cantidad queda apartada hasta que el enlace vence (2, 12 o 24 horas). El enlace se ve una sola vez, al crearlo: cópialo o compártelo ahí mismo.
+- **Avisar a quienes pidieron:** un mensaje de hasta 160 letras a todos, a un día, a una hora o solo a los de a domicilio. Les llega en la app. Hay un máximo de avisos por venta.
+- **Cancelar la venta:** antes ves cuántos pedidos hay y cuánto se devuelve. Eliges el motivo y, si quieres, escribes un mensaje.
 - **Hacer otro igual:** copia uno anterior; solo pones las fechas.
 
 ## Quién puede
@@ -23,6 +26,9 @@ Quien tiene **Hoy y pedidos**. Hace falta una cuenta de cobro lista y poder cobr
 | Un cliente cancela | Puede hasta que cierran los pedidos. Se le devuelve todo y la cantidad vuelve. |
 | Nadie recoge | Márcalo como no recogido. Cobras ese pedido. |
 | No marcas un pedido | Te avisamos al día siguiente. Sin marcar, no se paga. |
+| Cancelas la venta | Vuelve todo, completo, a cada quien. No se puede deshacer. Tú no cobras ni pagas nada por esos pedidos. |
+| No pagan tu enlace a tiempo | Vence y la cantidad vuelve a la venta. También lo puedes quitar tú. |
+| Tu aviso no se envía | No van teléfonos, correos ni enlaces, ni nada que las reglas no permitan. Reescríbelo. |
 | Tienes el plan gratis | Cuentan para tus pedidos del mes, y te lo decimos antes de prender. |
 | To'Latino lo pausa | No entran pedidos y ves el motivo. Los pagados se entregan. |
 
@@ -41,6 +47,9 @@ Quien tiene **Hoy y pedidos**. Hace falta una cuenta de cobro lista y poder cobr
 - **Limits:** per person for the whole sale, and orders every half hour. 0 means no limit.
 - **What to cook:** how much of each item per day, with your customers' notes. Mark what is done; your whole team sees it. You can view it by time and print it.
 - **Who picks up:** by time, with names. To hand over, ask for the 4-digit code or an ID.
+- **Manual order:** for someone who orders by phone or in person. You pick the items and the time and send a link to pay. The quantity is held until the link expires (2, 12 or 24 hours). The link shows only once, when you create it: copy or share it right there.
+- **Message those who ordered:** up to 160 characters to everyone, one day, one time or only delivery orders. They get it in the app. There is a maximum number of messages per sale.
+- **Cancel the sale:** first you see how many orders are in and how much is refunded. You pick the reason and can add a message.
 - **Do another like this:** copies a past one; you only set the dates.
 
 ### Who can
@@ -55,6 +64,9 @@ Anyone with **Today and orders**. You need a payout account that is ready and ca
 | A customer cancels | They can until orders close. They get everything back and the quantity returns. |
 | Nobody picks up | Mark it as not picked up. You are paid for that order. |
 | You don't mark an order | We remind you the next day. Unmarked orders are not paid out. |
+| You cancel the sale | Everyone gets everything back, in full. It can't be undone. You don't collect or pay anything for those orders. |
+| Your link isn't paid in time | It expires and the quantity goes back to the sale. You can also remove it yourself. |
+| Your message isn't sent | No phone numbers, emails or links, or anything the rules don't allow. Rewrite it. |
 | You are on the free plan | They count toward your monthly orders, and we tell you before you start. |
 | To'Latino pauses it | No orders come in and you see the reason. Paid ones are handed over. |
 

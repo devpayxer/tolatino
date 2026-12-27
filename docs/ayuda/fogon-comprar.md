@@ -18,6 +18,9 @@ acaba, se acaba.
 | Caso | Qué pasa |
 |---|---|
 | Se acaba el reloj | Lo tuyo vuelve a la venta. No se cobra nada; puedes empezar otra vez si queda. |
+| Todavía no abre | Ves cuándo abre. Toca **Avísame cuando abra** y te llega un aviso. |
+| Ya cerró | No recibe pedidos. Puedes seguir al negocio o ver su menú. |
+| El negocio te mandó un enlace para pagar | Ábrelo, entra con tu cuenta y paga antes de que venza. Sirve para una sola cuenta. |
 | Algo dice **Agotado** | Toca **Avísame**. Si vuelve a haber, se te guarda por orden y te llega un aviso para pagarlo. |
 | Quieres cambiar la hora | Desde Tu pedido, ese mismo día y si hay lugar, hasta que cierren los pedidos. |
 | Cancelas | Gratis hasta que cierran los pedidos: vuelve todo. Después ya no. |
@@ -49,6 +52,9 @@ it's gone.
 | Case | What happens |
 |---|---|
 | The clock runs out | Your items go back to the sale. Nothing is charged; you can start again if there is any left. |
+| It isn't open yet | You see when it opens. Tap **Tell me when it opens** and you get a notice. |
+| It already closed | It takes no orders. You can follow the business or see its menu. |
+| The business sent you a link to pay | Open it, sign in and pay before it expires. It works for one account only. |
 | Something says **Sold out** | Tap **Notify me**. If some comes back, it is saved for you in order and you get a notice to pay for it. |
 | You want another time | From Your order, that same day and if there is room, until orders close. |
 | You cancel | Free until orders close: everything goes back. Not after that. |
