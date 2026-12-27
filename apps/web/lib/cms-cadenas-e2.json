@@ -11818,7 +11818,6 @@
   {"id":"APP-CUENTA-INICIO.e2-ad3d313efc25","es":"Tu carro en el taller","en":"Your car at the shop","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/Inicio.tsx"]},
   {"id":"APP-CUENTA-INICIO.e2-ad3fb444fa01","es":"RESERVAS","en":"BOOKINGS","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/Inicio.tsx"]},
   {"id":"APP-CUENTA-INICIO.e2-ae54c5d53d48","es":"Tu enlace para invitar","en":"Your invite link","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/Inicio.tsx"]},
-  {"id":"APP-CUENTA-INICIO.e2-b067396ed946","es":"TU NEGOCIO · ABRIR MI PANEL","en":"YOUR BUSINESS · OPEN MY DASHBOARD","max_len":50,"locked":false,"n":2,"donde":["app/(app)/cuenta/Inicio.tsx","app/(app)/cuenta/ajustes/Ajustes.tsx"]},
   {"id":"APP-CUENTA-INICIO.e2-b09d39521f73","es":"ÁBRELO EN MENSAJES","en":"OPEN IT IN MESSAGES","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/Inicio.tsx"]},
   {"id":"APP-CUENTA-INICIO.e2-b50c3a213c5f","es":"Solicitud enviada · esperando respuesta","en":"Request sent · waiting for a reply","max_len":60,"locked":false,"n":2,"donde":["app/(app)/cuenta/Inicio.tsx","app/(app)/cuenta/citas/Citas.tsx"]},
   {"id":"APP-CUENTA-INICIO.e2-b81c3b438ce1","es":"IDIOMA · MI CIUDAD · PRIVACIDAD","en":"LANGUAGE · MY CITY · PRIVACY","max_len":50,"locked":false,"n":1,"donde":["app/(app)/cuenta/Inicio.tsx"]},

@@ -47,6 +47,7 @@ const llega = (p, re) => p.waitForURL((u) => re.test(new URL(u).pathname), { tim
       let z = await como(dueno, vp, '/'); await avatar(z.p); const h = z.p.getByRole('dialog', { name: 'Tu negocio' }); await h.waitFor(); const t = await h.innerText();
       ok(/Fonda Entrada/.test(t) && /Mi cuenta/.test(t) && /Cerrar sesión/.test(t), `${ap}: el avatar abre su negocio, Mi cuenta y Cerrar sesión`, t);
       await h.getByRole('button', { name: 'Cerrar', exact: true }).click(); ok(await h.count() === 0 && via(z.p) === '/', `${ap}: la X lo cierra`);
+      if (vp === PC) { await avatar(z.p); await h.waitFor(); await z.p.keyboard.press('Escape'); await h.waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined); ok(await h.count() === 0, `${ap}: Escape también lo cierra`); }
       await avatar(z.p); await h.getByText('Fonda Entrada').click(); ok(await llega(z.p, new RegExp(`^/panel/${uno}$`)), `${ap}: tocar el negocio abre el panel`, via(z.p));
       await (await hidratado(z.p.getByRole('button', { name: /Fonda Entrada/ }).filter({ visible: true }).first())).click(); await z.p.getByText('Usar To’Latino como vecino').click(); ok(await llega(z.p, /^\/$/), `${ap}: del panel se vuelve a la app`, via(z.p));
       await avatar(z.p); await h.getByText('Cerrar sesión').click(); await z.p.getByRole('dialog', { name: '¿Cerrar sesión?' }).getByRole('button', { name: 'Cancelar' }).click(); ok(await h.isVisible(), `${ap}: cerrar sesión pregunta antes, y Cancelar no la cierra`);
@@ -57,6 +58,7 @@ const llega = (p, re) => p.waitForURL((u) => re.test(new URL(u).pathname), { tim
       for (const [q, u] of [['sin negocio', vecina], ['del equipo sin partes', sinPartes]]) { z = await como(u, vp, '/'); await avatar(z.p); ok(await llega(z.p, /^\/cuenta$/), `${ap}: ${q}, el avatar va directo a Mi cuenta`, via(z.p)); await z.cx.close(); }
     }
     let z = await como(dueno, PC, '/'); await (await hidratado(z.p.getByRole('button', { name: 'Mi negocio', exact: true }))).click(); ok(await llega(z.p, new RegExp(`^/panel/${uno}$`)), '«Mi negocio» en la barra abre el panel', via(z.p)); await z.cx.close();
+    z = await como(cajero, PC, '/'); ok(await z.p.getByRole('button', { name: 'Publicar mi negocio', exact: true }).count() > 0 && await z.p.getByRole('button', { name: 'Mi negocio', exact: true }).count() === 0, 'a un empleado sin negocio propio la barra le sigue ofreciendo publicar el suyo'); await z.cx.close();
     z = await como(vecina, PC, '/'); ok(await z.p.getByRole('button', { name: 'Mi negocio', exact: true }).count() === 0 && await z.p.getByRole('button', { name: 'Publicar mi negocio', exact: true }).count() > 0, 'sin negocio, la barra sigue diciendo «Publicar mi negocio»'); await z.cx.close();
 
     console.log('3 · Mi cuenta, en inglés y en las apps');
@@ -64,6 +66,9 @@ const llega = (p, re) => p.waitForURL((u) => re.test(new URL(u).pathname), { tim
       z = await como(dueno, vp, '/cuenta'); await z.p.getByText('TU NEGOCIO · ABRIR MI PANEL').waitFor(); const t = await z.p.locator('body').innerText();
       ok(t.split('TU NEGOCIO · ABRIR MI PANEL').length === 2 && t.indexOf('TU NEGOCIO · ABRIR MI PANEL') < t.indexOf('COMPLETA TU CUENTA'), `${ap}: Mi cuenta pone el negocio arriba, una sola vez`); await z.cx.close();
     }
+    z = await como(varios, TEL, '/cuenta'); await z.p.getByText('TU NEGOCIO · ABRIR MI PANEL').first().waitFor(); { const t = await z.p.locator('body').innerText(); ok(t.indexOf('Entrada Dos') >= 0 && t.indexOf('Entrada Dos') < t.indexOf('Entrada Uno'), 'Mi cuenta: con varios negocios salen todos, en el mismo orden que el menú'); } await z.cx.close();
+    for (const ruta of ['/cuenta', '/cuenta/ajustes']) { z = await como(cajero, TEL, ruta); await z.p.getByText('ERES DEL EQUIPO · ABRIR EL PANEL').waitFor(); ok(!/TU NEGOCIO · ABRIR/.test(await z.p.locator('body').innerText()), `${ruta}: a un empleado no le dice que el negocio es suyo`); await z.cx.close(); }
+    z = await como(sinPartes, TEL, '/cuenta'); await z.p.getByText('Publica tu negocio').first().waitFor(); ok(!/ABRIR (MI|EL) PANEL/.test(await z.p.locator('body').innerText()), 'Mi cuenta: a quien no tiene ninguna parte del panel no se lo ofrece'); await z.cx.close();
     z = await como(dueno, PC, '/', 'en'); ok(await z.p.getByRole('button', { name: 'My business', exact: true }).count() === 1, 'en inglés: «My business»'); await avatar(z.p, 'My account');
     ok(/OPEN MY DASHBOARD[\s\S]*My account[\s\S]*Sign out/.test(await z.p.getByRole('dialog', { name: 'Your business' }).innerText()), 'en inglés: el menú entero'); await z.cx.close();
     for (const [app, a2] of [['cliente', '/cuenta'], ['negocio', '/panel'], ['delivery', '/repartidor'], ['checkin', '/puerta']]) {
