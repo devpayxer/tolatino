@@ -12,7 +12,6 @@ const PIDE = /\bretener(?:Pedido|Plataforma|Mas|Falta|Tramo|OtraVez)?\(|\banotar
 const OTRA = {
   "pedir.ts:crearPedido": /if \(!precioVistoVale\(p\.visto, precio\)\) \{/,
   "fogon.ts:pagarFogon": /if \(!reglaVistaVale\(p\.regla, K\.regla\) \|\| !precioVistoVale\(p\.visto, precio\)\) return no\(/,
-  "medida.ts:pagarMedida": /if \(!reglaVistaVale\(p\.regla, K\.regla\) \|\| !precioVistoVale\(p\.visto, precio\)\) \{ await gd\.deshacer\(\); return no\(/,
   "apartados-encargo.ts:encargar": /if \(f\.visto !== cta\.total\) return no\(/,
   "mayoreo.ts:crearPedidoMayoreo": /if \(p\.total !== est\) alto\(/,
   "envios.ts:aceptarPrecio": /if \(t\.v !== Math\.round\(Number\(version\)\)\) \{/,

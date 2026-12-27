@@ -35,18 +35,16 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 const MAX_POR_LINEA = 99;
 
 /* ── ¿Puede vender? ── La ciudad, el negocio (visible, con sus partes vivas), el permiso de una cocina en casa, los pedidos encendidos y la tarjeta lista. Se mira al publicar, al apartar y otra vez al pagar. */
-const VENDE = { fogon: { flag: "comida.fogon", no: no("Este negocio no está tomando pedidos de esta venta ahora.", "This business is not taking orders for this sale right now.") },
-  medida: { flag: "comida.pastel_medida", no: no("Este negocio no está tomando pedidos de pasteles ahora.", "This business is not taking cake orders right now.") } } as const; // 1431 · el pastel a la medida mira lo mismo, con su interruptor y su pausa
-export async function puedeVender(c: Q, negocio: string, que: keyof typeof VENDE = "fogon", sinTope = false /* M15 · pedir un precio no cuenta para el tope del plan gratis; pagarlo, sí */): Promise<{ ok: true; b: Base; cuenta: string } | NoFogon> {
-  const NO = VENDE[que].no;
+export async function puedeVender(c: Q, negocio: string): Promise<{ ok: true; b: Base; cuenta: string } | NoFogon> {
+  const NO = no("Este negocio no está tomando pedidos de esta venta ahora.", "This business is not taking orders for this sale right now.");
   const b = await base(c, negocio);
   if (!b || b.cat !== "NEG-FOOD" || !b.mods.includes("menu") || b.off.menu || !b.mods.includes("pedidos") || b.off.pedidos) return NO;
   const p = (await c.query<{ ciudad: boolean; vivo: boolean; permiso: boolean }>(
-    `select flag_en_ciudad($2, b.city_id) and b.modules_off->$3::text is null as ciudad, negocio_recibe(b.id) as vivo, not (b.works_from_home and b.id = any (cocinas_de_casa()) and not permiso_vigente(b.id, 'licencia_alimentos_casa')) as permiso
-       from businesses b where b.id = $1`, [negocio, VENDE[que].flag, que])).rows[0];
+    `select flag_en_ciudad('comida.fogon', b.city_id) and b.modules_off->'fogon' is null as ciudad, negocio_recibe(b.id) as vivo, not (b.works_from_home and b.id = any (cocinas_de_casa()) and not permiso_vigente(b.id, 'licencia_alimentos_casa')) as permiso
+       from businesses b where b.id = $1`, [negocio])).rows[0];
   if (!p?.ciudad || !p.vivo || !p.permiso) return NO;
   const t = await topeFree(c, b.id, b.mes);
-  if (!sinTope && b.plan !== "pro" && t.usados >= t.cap) return no("Este negocio no toma más pedidos en línea este mes.", "This business takes no more online orders this month.");
+  if (b.plan !== "pro" && t.usados >= t.cap) return no("Este negocio no toma más pedidos en línea este mes.", "This business takes no more online orders this month.");
   const T = await tarjetaDe(b.id);
   if (!T.on || !T.cuenta) return no("Este negocio no está cobrando con tarjeta ahora.", "This business is not taking cards right now.");
   return { ok: true, b, cuenta: T.cuenta };

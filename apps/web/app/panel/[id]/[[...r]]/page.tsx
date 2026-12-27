@@ -78,7 +78,7 @@ const DET_PARTE: Record<string, string> = {
 
 /* S-99 · Las partes que abre el equipo en un negocio reservado, y las pantallas de «Lo que vendes» que traen personas. */
 const PARTES_RESERVADO = ["page", "cat"] as const;
-const SUB_CON_PERSONAS = new Set(["pedidos", "reservaciones", "jobs", "inscripciones", "visitas", "encargos", "otrodia", "puestos", "fogon", "pasteles"]);
+const SUB_CON_PERSONAS = new Set(["pedidos", "reservaciones", "jobs", "inscripciones", "visitas", "encargos", "otrodia", "puestos", "fogon"]);
 
 /* AUT-60 · Direcciones que llevaban avisos ya mandados y que el panel nunca tuvo: siguen abriendo lo suyo. */
 const VIEJAS: Readonly<Record<string, string>> = { resenas: "pagina/resenas", equipo: "pagina/equipo", menu: "vendes/menu", dlv: "entrega" };
@@ -93,8 +93,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r.length === 1 && r[0] === "encargos") ruta = { sec: "hoy", sub: "encargos", det: null }; // P-2 · la agenda (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "otro-dia") ruta = { sec: "hoy", sub: "otrodia", det: null }; // F-1 · los pedidos para otro día, por fecha
   else if (r[0] === "fogon" && (r.length === 1 || (r.length === 2 && r[1] === "nuevo") || (r.length === 3 && /^\d{1,18}$/.test(r[1]!) && ["cocinar", "recoge", "cancelar", "avisar", "mano", "cambiar"].includes(r[2]!)))) ruta = { sec: "hoy", sub: "fogon", det: null }; // F-3 · el Fogón (Hoy y pedidos)
-  else if (r[0] === "pasteles" && r[1] === "ajustes" && (r.length === 2 || (r.length === 3 && /^(nuevo|\d{1,18})$/.test(r[2]!)))) ruta = { sec: "mod", sub: "pasteles", det: null }; // C-7c · lo que se ofrece: el menú
-  else if (r[0] === "pasteles" && (r.length === 1 || (/^[0-9a-f-]{36}$/.test(r[1]!) && (r.length === 2 || (r.length === 3 && r[2] === "no"))))) ruta = { sec: "hoy", sub: "pasteles", det: null }; // C-7c · los pedidos de precio (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "puestos") ruta = { sec: "mod", sub: "puestos", det: null }; // P-3 · puestos del mercado de agricultores (?puesto=)
   else if (r.length === 1 && r[0] === "clientes") ruta = { sec: "cli", sub: null, det: null };
   else if (r.length === 1 && r[0] === "citas") ruta = { sec: "citas", sub: null, det: null }; // E-6 · Mis citas
@@ -118,7 +116,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const dueno = await accesoPanel(id, ruta.sec === "hoy" || ruta.sec === "cli" ? "ord" : ruta.sec === "citas" ? "own" : ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat" : ruta.sec === "dlv" || ruta.sec === "env" ? "dlv" : ruta.sec === "pay" ? "pay" : ruta.sec === "evt" ? "evt" : ruta.sec === "mas" || ruta.sec === "cpa" ? undefined : ruta.sub === "equipo" ? "team" : "page"); // E-2 · Equipo es su propia parte
   // P-3 · Puestos es de «Lo que vendes»; quien solo tiene «Hoy y pedidos» (y sigue el aviso de un apartado) va a la misma pantalla por /hoy/puestos.
   if (!dueno && ruta.sec === "mod" && ruta.sub === "puestos" && (await accesoPanel(id, "ord"))) redirect(`/panel/${id}/hoy/puestos${typeof sp.puesto === "string" ? `?puesto=${encodeURIComponent(sp.puesto)}` : ""}`);
-  if (!dueno && ruta.sec === "mod" && ruta.sub === "pasteles" && (await accesoPanel(id, "ord"))) redirect(`/panel/${id}/pasteles`); // C-7c · quien contesta precios sin llevar el menú
   // 9n-23 · «Panel del dueño»: solo si no es del negocio, viene con ?equipo=1 y es del equipo con neg:ver (dentro de las ciudades de su rol).
   const equipo = !dueno && sp.equipo === "1" ? await accesoPanelSoloLectura(id) : null;
   const acc = dueno ?? equipo;
@@ -206,7 +203,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.det?.startsWith("enc:") && !(food && ruta.sec === "mod")) ruta.det = null;
   if (ruta.det === "apr" && !(food && ord && (ruta.sec === "hoy" || ruta.sec === "mod"))) ruta.det = null;
   if (ruta.sub === "otrodia" && !food) redirect(`/panel/${d.id}/hoy`);
-  if ((ruta.sub === "fogon" || ruta.sub === "pasteles") && !food) redirect(`/panel/${d.id}/hoy`);
+  if (ruta.sub === "fogon" && !food) redirect(`/panel/${d.id}/hoy`);
   if (ruta.sub === "encargos" && !food) redirect(`/panel/${d.id}${ruta.sec === "hoy" ? "/hoy" : "/vendes"}`);
   const f = (FILTROS.has(sp.f ?? "") ? sp.f : "all") as FiltroPed, q = typeof sp.q === "string" ? sp.q.slice(0, 40) : "";
   const ped: PedPanel | undefined = food ? {
@@ -252,11 +249,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       cocinar: vista === "cocinar" ? await F.cocinarFogon(d.id, venta!, dia) : undefined, recoge: vista === "recoge" ? await F.recogeFogon(d.id, venta!, dia) : undefined,
       cancelar: vista === "cancelar" && !acc.soloVer ? await F.cancelarDatos(d.id, venta!) : undefined, avisar: vista === "avisar" && !acc.soloVer ? await (await import("@/lib/fogon-avisar")).avisarDatos(d.id, venta!) : undefined,
       cambiar: vista === "cambiar" && !acc.soloVer ? await F.cambiarDatos(d.id, venta!) : undefined, mano: vista === "mano" && !acc.soloVer ? await F.manoDatos(d.id, venta!) : undefined };
-  })() : undefined;
-  const med = food && (ord || ruta.sec === "mod") && (ruta.sub === "pasteles" || (ruta.sec === "mod" && !ruta.sub)) ? await (async () => {
-    const M = await import("@/lib/medida-panel"), vista = ruta.sub !== "pasteles" ? "entrada" as const : r.length === 1 ? "lista" as const : r[1] === "ajustes" ? (r.length === 3 ? "pastel" as const : "ajustes" as const) : r.length === 3 ? "no" as const : "ver" as const;
-    const panel = await M.medidasPanel(d.id, vista === "lista" ? "lista" : vista === "ajustes" || vista === "pastel" ? "ajustes" : ord ? "entrada" : "sin");
-    return panel ? { vista, panel, id: vista === "pastel" ? r[2]! : vista === "ver" || vista === "no" ? r[1]! : null, m: vista === "ver" || vista === "no" ? await M.medidaPanel(d.id, r[1]!) : undefined } : undefined;
   })() : undefined;
   const tRsv = ruta.sec === "cli" && sp.t === "rsv";
   const rsv: RsvPanel | undefined = food ? {
@@ -608,5 +600,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ve = <T,>(x: T): T => (acc.soloVer ? sinTextoDePersonas(x) : x);
   // S-93 · Y la nota que el cliente dejó al negocio: solo si la hay (se lee con motivo; lib/nota-negocio.ts).
   const notaEq = acc.soloVer ? await (await import("@/lib/nota-negocio")).hayNotaParaNegocio(d.id, ruta.det) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel vendido={vendido} porCerrar={porCerrar} porOtra={porOtra} trasp={trasp} notaEq={notaEq} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} corte={corte} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ve(ped)} enc={ve(enc)} fog={ve(fog)} med={ve(med)} cobros0={ve(cobros0)} rsv={ve(rsv)} res={res} nov={nov} cup={cup} jobs={ve(jobs)} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={ve(citas)} mias={mias ? ve(mias) : mias} ofi={ofi} ret={ret} mped={ve(mped)} fies={ve(fies)} via={ve(via)} noc={ve(noc)} ins={ve(ins)} vis={ve(vis)} evt={evt} evp={ve(evp)} arts={arts} env={ve(env)} enVivo={await panelEnVivo().catch(() => true)} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel vendido={vendido} porCerrar={porCerrar} porOtra={porOtra} trasp={trasp} notaEq={notaEq} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} corte={corte} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ve(ped)} enc={ve(enc)} fog={ve(fog)} cobros0={ve(cobros0)} rsv={ve(rsv)} res={res} nov={nov} cup={cup} jobs={ve(jobs)} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={ve(citas)} mias={mias ? ve(mias) : mias} ofi={ofi} ret={ret} mped={ve(mped)} fies={ve(fies)} via={ve(via)} noc={ve(noc)} ins={ve(ins)} vis={ve(vis)} evt={evt} evp={ve(evp)} arts={arts} env={ve(env)} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }

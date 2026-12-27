@@ -10,7 +10,6 @@ import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
 import { diaCorto, horaDe, mesLargo } from "../fechas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ApartadoCuenta } from "@/lib/apartados";
-import type { MedidaMia } from "@/lib/medida";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 
 import { usd as money } from "@/lib/dinero-comun";
@@ -22,19 +21,13 @@ export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] 
     : st === "no" ? [E2("NO LO ACEPTARON", "NOT ACCEPTED"), "neutral"] : st === "exp" ? [E2("SIN RESPUESTA", "NO REPLY"), "neutral"] : [E2("CANCELADO", "CANCELED"), "neutral"];
 };
 
-export function Pedidos({ puestos = [], medidas = [], d, f, es, yo, pagina, apartados = [] }: { puestos?: ApartadoCliente[]; medidas?: MedidaMia[] /* C-7c · los pedidos de precio que siguen abiertos */; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
+export function Pedidos({ puestos = [], d, f, es, yo, pagina, apartados = [] }: { puestos?: ApartadoCliente[]; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const ir = (q: string) => router.push("/cuenta/pedidos" + q);
   const B: Bloque[] = [];
   B.push({ type: "chips", items: ([["todo", E2("Todos", "All")], ["curso", E2("En curso", "In progress")], ["hechos", E2("Entregados", "Completed")], ["cx", E2("Cancelados", "Canceled")]] as [FiltroPed, string][])
     .map(([k, l]) => ({ l: k === "todo" ? `${l} · ${d.n.todo}` : l, on: f === k, onClick: () => ir(k === "todo" ? "" : `?f=${k}`) })) });
-  // C-7c · Los pasteles a la medida sin terminar: el que ya tiene precio dice hasta cuándo vale.
-  if (medidas.length) {
-    B.push({ type: "sec", t: E2("Pasteles a la medida", "Custom cakes"), mt: "4px" });
-    B.push({ type: "rows", rows: medidas.map((m): Fila => { const ve = m.vence ? diaTexto(m.vence.slice(0, 10)) : null, para = diaTexto(m.fecha); return { key: m.id, ini: m.negocio.slice(0, 1), t: `${es ? m.nombre.es : m.nombre.en || m.nombre.es} · ${E2(`${m.porciones} porciones`, `${m.porciones} servings`)}`, tag: m.estado === "precio" ? [E2("TIENE PRECIO", "PRICE IS IN"), "signal"] : [E2("ESPERA PRECIO", "NEEDS A PRICE"), "action"],
-      s: `${m.negocio}${E2(" · PARA EL ", " · FOR ")}${es ? para.es : para.en}${ve ? `${E2(" · VALE HASTA EL ", " · GOOD UNTIL ")}${es ? ve.es : ve.en}` : ""}`.toUpperCase(), v: m.cents != null ? money(m.cents) : undefined, chev: true, on: () => router.push(`/pastel/p/${m.id}`) }; }) });
-  }
   // 9t · Apartados (diseño ordersV: «LO RECOGES Y PAGAS EN EL LOCAL»): los que siguen vivos, cada uno con su página, cómo llegar y el negocio.
   if (f === "todo" && apartados.length) {
     B.push({ type: "sec", t: E2("Apartados", "On hold"), s: apartados.some((a) => a.ship) ? undefined : apartados.some((a) => a.pagado || a.encargo || a.plan) ? E2("LO RECOGES EN EL LOCAL", "PICK UP IN STORE") : E2("LO RECOGES Y PAGAS EN EL LOCAL", "PICK UP AND PAY IN STORE"), mt: "4px" });
@@ -58,7 +51,7 @@ export function Pedidos({ puestos = [], medidas = [], d, f, es, yo, pagina, apar
     }) });
   }
   B.push(...bloquesPuestos(puestos, es, (h) => router.push(h))); // P-3 · Apartados en el mercado
-  if (!d.filas.length && !puestos.length && !medidas.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
+  if (!d.filas.length && !puestos.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
     s: E2("Pide a los negocios de tu ciudad y aquí ves cada pedido con su recibo.", "Order from businesses in your city and every order shows here with its receipt."), cta: E2("Pedir comida", "Order food"), onCta: () => router.push("/negocios") });
   // Por mes; los que van en curso, arriba.
   const grupos = new Map<string, MiPedido[]>();

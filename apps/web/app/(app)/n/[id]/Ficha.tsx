@@ -598,7 +598,6 @@ export function Ficha({ fogon = null, fila, puestos, f, t, menu, rsv, svc, ofi, 
               {fila && <div className="mx-5 mt-3.5 lg:hidden"><FilaTarjeta fila={fila} negocio={f.id} es={es} /></div>}
               {rv && <div className="mx-5 mt-3.5 lg:hidden"><RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /></div>}
               {oferta && <div className="mx-5 mt-3.5 lg:mx-0 lg:mt-0">{oferta}</div>}
-              {fogon && !(mn && f.pro) ? <div className="mx-5 mt-[26px] lg:mx-0 lg:mt-0">{fogon}</div> : null}
               {mn && (f.pro || freeOn) && mn.tiles.length > 0 && (
                 <>
                   <div className="px-5 pt-[26px] lg:hidden"><MenuResumen mn={mn} desk={false} onAll={f.pro ? () => setTab("menu") : undefined} /></div>

@@ -9,24 +9,18 @@ import { PANEL_FOGON } from "./PanelFogon";
 import { CLIENTE_FOGON } from "./ClienteFogon";
 import { PANEL_FOGON2 } from "./PanelFogon2";
 import { CLIENTE_FOGON3 } from "./ClienteFogon3";
-import { CLIENTE_PASTEL } from "./ClientePastel";
-import { PANEL_PASTEL } from "./PanelPastel";
-import { CLIENTE_SEMANA } from "./ClienteSemana";
-import { PANEL_SEMANA } from "./PanelSemana";
-import { CLIENTE_CAMION } from "./ClienteCamion";
-import { PANEL_CAMION } from "./PanelCamion";
 import type { Ctx, Pantalla } from "./tipos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, AdminBar, AdminNav } = UI as unknown as Record<"Icon" | "AdminBar" | "AdminNav", ComponentType<any>>;
+const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
 const MONO = "'JetBrains Mono',ui-monospace,monospace";
-const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2, ...CLIENTE_PASTEL, ...PANEL_PASTEL, ...CLIENTE_SEMANA, ...PANEL_SEMANA, ...CLIENTE_CAMION, ...PANEL_CAMION];
+const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2];
 const nada = () => undefined;
 
-function Panel({ c, grupo, neg = "Cocina Doña Lila", children }: { c: Ctx; grupo: string; neg?: string; children: ReactNode }) {
+function Panel({ c, grupo, children }: { c: Ctx; grupo: string; children: ReactNode }) {
   const activo = grupo;
   const nav: [string, string, string][] = [["hoy", c.E2("Hoy", "Today"), "home"], ["ped", c.E2("Pedidos", "Orders"), "bag"], ["ven", c.E2("Lo que vendes", "What you sell"), "store"], ["eq", c.E2("Equipo", "Team"), "users"], ["cob", c.E2("Cobros", "Payouts"), "wallet"], ["pag", c.E2("Tu página", "Your page"), "globe"]];
-  const marca = <><span style={{ width: 34, height: 34, borderRadius: 12, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "800 13px Manrope,sans-serif", flex: "none" }}>DL</span><span style={{ font: "800 14px Manrope,sans-serif" }}>{neg}</span></>;
+  const marca = <><span style={{ width: 34, height: 34, borderRadius: 12, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "800 13px Manrope,sans-serif", flex: "none" }}>DL</span><span style={{ font: "800 14px Manrope,sans-serif" }}>Cocina Doña Lila</span></>;
   return (
     <div className="min-h-dvh bg-paper" style={{ display: "flex" }}>
       {c.desk ? (
@@ -52,20 +46,6 @@ function Panel({ c, grupo, neg = "Cocina Doña Lila", children }: { c: Ctx; grup
     </div>);
 }
 
-/* El marco del Super Admin (AdminBar y AdminNav, como admin/ui.tsx y /diseno-alcohol). */
-function Admin({ c, children }: { c: Ctx; children: ReactNode }) {
-  const { E2 } = c;
-  const items = [[E2("Inicio", "Home"), "home"], [E2("Colas", "Queues"), "bell"], [E2("Usuarios", "Users"), "users"], [E2("Negocios", "Businesses"), "store"], [E2("Transacciones", "Transactions"), "card"], [E2("Soporte", "Support"), "chat"]].map(([label, icon]) => ({ label, icon, on: icon === "store", onClick: nada }));
-  return (
-    <div className="min-h-dvh bg-paper">
-      <AdminBar lang={c.es ? "ES" : "EN"} desk={c.desk} assetBase="/assets/" searchPlaceholder={E2("Buscar negocio, usuario, # de operación…", "Search business, user, order #…")} cities={[{ label: "Hazleton", on: true }]} count={0} me={{ name: "Ana Rivas", role: "Admin", initials: "AR" }} />
-      <div className="mx-auto flex w-full max-w-[1440px] gap-6 px-4 pb-16 pt-4 lg:px-6">
-        {c.desk ? <aside style={{ width: 232, flex: "none" }}><AdminNav groups={[{ label: E2("OPERAR", "OPERATE"), items }]} takeNextLabel={E2("Tomar siguiente", "Take next")} onTakeNext={nada} /></aside> : null}
-        <main className="flex min-w-0 flex-1 flex-col gap-3">{children}</main>
-      </div>
-    </div>);
-}
-
 export function Maqueta({ id, es }: { id: string | null; es: boolean }) {
   const desk = useAncho() >= 1024;
   const c: Ctx = { E2: (a, b) => dosIdiomas(es, a, b), es, desk };
@@ -78,6 +58,5 @@ export function Maqueta({ id, es }: { id: string | null; es: boolean }) {
   const p = TODAS.find((x) => x.id === id);
   if (!p) return <div style={{ padding: 24 }}>?</div>;
   if (p.donde === "cliente") return <div data-maqueta={p.id}>{p.v(c)}</div>;
-  if (p.donde === "admin") return <div data-maqueta={p.id}><Admin c={c}>{p.v(c)}</Admin></div>;
-  return <div data-maqueta={p.id}><Panel c={c} grupo={p.grupo} neg={p.neg}>{p.v(c)}</Panel></div>;
+  return <div data-maqueta={p.id}><Panel c={c} grupo={p.grupo}>{p.v(c)}</Panel></div>;
 }

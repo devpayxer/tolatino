@@ -4,7 +4,6 @@ import { idioma } from "@/lib/idioma";
 import { misPedidos, type FiltroPed } from "@/lib/mi-cuenta";
 import { apartadosActivos } from "@/lib/apartados";
 import { contarApartados, misApartados } from "@/lib/puestos";
-import { misMedidas } from "@/lib/medida";
 import { yoMarco } from "../yo";
 import { Pedidos } from "./Pedidos";
 import { titulo } from "@/lib/titulo";
@@ -19,9 +18,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/pedidos")}`);
   const f = (F.has(sp.f ?? "") ? sp.f : "todo") as FiltroPed;
-  const [d, me, apt, pst, nPst, med] = await Promise.all([misPedidos(u.id, f, typeof sp.antes === "string" ? sp.antes : null, lang), yoMarco(u, lang === "es"),
+  const [d, me, apt, pst, nPst] = await Promise.all([misPedidos(u.id, f, typeof sp.antes === "string" ? sp.antes : null, lang), yoMarco(u, lang === "es"),
     f === "todo" && !sp.antes ? apartadosActivos(u.id, lang) : Promise.resolve([]),
-    f === "todo" && !sp.antes ? misApartados(u.id) : Promise.resolve([]), contarApartados(u.id), (f === "todo" || f === "curso") && !sp.antes ? misMedidas(u.id) : []]);
+    f === "todo" && !sp.antes ? misApartados(u.id) : Promise.resolve([]), contarApartados(u.id)]);
   // P-3 · Los apartados de puesto también son suyos: el total los cuenta.
-  return <Pedidos d={{ ...d, n: { ...d.n, todo: d.n.todo + nPst } }} f={f} es={lang === "es"} yo={me} pagina={!!sp.antes} apartados={apt} puestos={pst} medidas={med} />;
+  return <Pedidos d={{ ...d, n: { ...d.n, todo: d.n.todo + nPst } }} f={f} es={lang === "es"} yo={me} pagina={!!sp.antes} apartados={apt} puestos={pst} />;
 }

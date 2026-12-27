@@ -46,8 +46,6 @@ import { ubicacion } from "@/lib/ubicacion";
 import { Ficha } from "./Ficha";
 import { FichaNueva } from "./FichaNueva";
 import { fogonDeFicha } from "@/lib/fogon-cliente";
-import { pastelesDe } from "@/lib/medida";
-import { PastelesPieza } from "./PastelesPieza";
 import { FogonPieza } from "./FogonPieza";
 import { CFG_FICHA } from "@/lib/ficha-nueva";
 import { BASE_URL } from "@/lib/correo";
@@ -268,8 +266,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const rsvInicial = { p: num(sp.p), i: num(sp.d), h: num(sp.h), editar: sp.editar && /^R-\d{1,10}$/.test(sp.editar) ? sp.editar : undefined };
   const t = (await textosT(lang)).ficha;
   // F-3 · La venta con fecha abierta, encima del menú (solo comida).
-  const fv = f.cat === "NEG-FOOD" && !vistaEquipo ? await fogonDeFicha(f.id) : null, pm = f.cat === "NEG-FOOD" && !vistaEquipo ? await pastelesDe(f.id) : []; // C-7c · y sus pasteles a la medida, una sección más
-  const fogon = fv || pm.length ? <div className="flex flex-col gap-6">{fv ? <FogonPieza f={fv} es={lang === "es"} /> : null}{pm.length ? <PastelesPieza L={pm} es={lang === "es"} /> : null}</div> : null;
+  const fv = f.cat === "NEG-FOOD" && !vistaEquipo ? await fogonDeFicha(f.id) : null, fogon = fv ? <FogonPieza f={fv} es={lang === "es"} /> : null;
   // 9t-2 · Buscar abre un plato directo en su hoja (?plato=<id>): la ficha lo abre al hidratar si su menú lo tiene y se puede pedir.
   const platoInicial = sp.plato && /^\d{1,19}$/.test(sp.plato) ? sp.plato : undefined;
   // 9t · ?producto=<id> (de vuelta de entrar con el corazón, o desde Mi cuenta › Guardados): la hoja del producto del mercado o de la tienda.

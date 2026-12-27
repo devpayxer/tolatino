@@ -18,9 +18,6 @@
 # medido con 8 GB) y la app ya lo roza: sin caché, la versión anterior construye y esta muere con «JavaScript heap out of memory». El tope va ESCRITO
 # (3072 MB), igual en todas las máquinas: si un día la app tampoco cabe en él, el CI lo dice antes de subir. Medido con 3072: 4,1 GB de pico con todos
 # los procesos del build. Subirlo exige volver a medir que cabe en 8 GB con la base y la app encendidas. Guardián imagenConTopeDeMemoria.
-# 27 dic · La imagen del paquete 14 no salió: sin caché, la app ya llegaba a los 3072 MB. El build ya no usa la caché de webpack (apps/web/next.config.ts): pide un 25 % menos
-# y sale lo mismo, pero un cambio de pantalla compila todo (medido fuera de Docker: ~110 s en vez de ~50). Lo que sigue en .next/cache es la llave de las acciones, que
-# tiene que ser estable. Cada build deja su pico en .next/pico-memoria. Guardián imagenAvisaAntesDelTope.
 FROM node:22-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /repo
@@ -48,7 +45,6 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=app:app /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=app:app /repo/apps/web/public ./apps/web/public
-COPY --from=build --chown=app:app /repo/apps/web/.next/pico-memoria ./apps/web/.next/pico-memoria
 USER app
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

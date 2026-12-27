@@ -2,9 +2,7 @@
 // La comisión, lo devuelto, los pagos de cada fecha, lo que llega y lo que costaron los independientes son de «Cobros». Teléfono y computadora, ES y EN.
 // Uso: node pruebas/e2e/recorte-de-eventos.cjs (la app y la base de pruebas arriba). Cada comprobación escribe «✓ …» o «✗ …». Capturas solo con PRUEBAS_CAPTURAS=<carpeta>.
 const { chromium } = require('playwright'), path = require('path');
-const { sinAzar: azar } = require('../lib/sin-azar.cjs');
-// 27 dic · Una hora con sus fracciones («12:14:43.211324») casa con el monto buscado ($43.21) sin que viaje nada: se quita la fracción de segundo, y nada más.
-const sinAzar = (h) => azar(h).replace(/(\d{2}:\d{2}:\d{2})\.\d{1,9}/g, '$1');
+const { sinAzar } = require('../lib/sin-azar.cjs');
 const ENT = require('../lib/entorno.cjs'), { arnes } = require('../lib/sq2-comun.cjs'), CAP = process.env.PRUEBAS_CAPTURAS || '';
 
 // 25 dic · La etiqueta de una orden de boletos sale de lo que de verdad pasó (usada, devuelta entera, devuelta en parte o anulada), y dice lo mismo en
