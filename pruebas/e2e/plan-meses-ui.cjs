@@ -28,7 +28,7 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   const pag = async (tel, escritorio) => { const c = await b.newContext(escritorio ? { viewport: { width: 1360, height: 900 } } : { ...devices['iPhone 13'] }), p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrar(p, tel); return p; };
   const lang = (p, l) => p.context().addCookies([{ name: 'tl_lang', value: l, url: B }]);
   const m = await pag('5705550122'), md = await pag('5705550122', true), h = await pag('5705550233'), hd = await pag('5705550233', true);
-  const foto = async (p, n) => p.screenshot({ path: OUT + n + '.png', fullPage: true });
+  const foto = async (p, n) => p.screenshot({ path: OUT + n.replaceAll(':', '') + '.png', fullPage: true });
 
   console.log('1 · Antes de contratar');
   await m.goto(B + `/n/${D}?tab=svc`); await clic(m.getByText('Mantenimiento de la casa', { exact: true }));
