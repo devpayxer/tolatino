@@ -36,6 +36,7 @@ const op = (x) => q1(`select status, stage, driver_id::text as drv, (select coun
       await p.goto(`${URL_}/panel/${N}/hoy?det=ped:${x}`); const B = V(p.getByRole('button', { name: boton, exact: true })); await B.waitFor();
       // El recuadro del cobro llega con el pedido: desde que se ve el botón no se mueve nada (si llega después, un toque cae en otro).
       const caja = V(p.getByText(k === 'pc' ? /cash payment to decide/i : /cobro en efectivo por decidir/i)), ya = await caja.isVisible(), donde = async () => { const z = await B.evaluate((e) => { let y = 0, n = e; while (n) { y += n.offsetTop; n = n.offsetParent; } return y; }); return Math.round(z); }, y0 = await donde(), ys = [];
+      if (k === 'pc') { const h = await (await cx.request.get(p.url())).text(); ok(/CASH PAYMENTS TO DECIDE/.test(h), 'la lista de «Hoy», al lado, también viene en la página'); }
       for (let i = 0; i < 30; i++) { ys.push(await donde()); await p.waitForTimeout(100); }
       ok(ya && ys.every((y) => y === y0), `el recuadro del cobro sale con el pedido y los botones no se mueven (${k})`, { ya, y0, ys: [...new Set(ys)] });
       await (await hidratado(B)).click(); const T = V(p.getByText(aviso, { exact: false })); await T.waitFor({ timeout: 10000 }); await p.waitForTimeout(500); const c = await T.boundingBox(); await p.screenshot({ path: `${OUT}cobro-tardio-panel-${k}.png` });

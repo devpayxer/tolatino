@@ -15,12 +15,12 @@ import type { Ctx } from "./Panel";
 
 export type CobrosUi = { abiertos: CobroTardio[]; devolver: CobroTardio[]; n: string | null; decididos: CobroTardio[]; delPedido: CobroTardio[] };
 /* Lo último que se miró de ESTA pantalla o, si todavía no se ha mirado, lo que llegó con ella. */
-const deAqui = (c: Ctx, numero: string | null): CobrosUi | undefined => { const u = c.ui.cobros as CobrosUi | undefined; return u?.n === numero ? u : c.cobros0?.n === numero ? c.cobros0 : u; };
+const deAqui = (c: Ctx, numero: string | null): CobrosUi | undefined => { const u = c.ui.cobros as CobrosUi | undefined; if (numero === null) return u ?? c.cobros0 ?? undefined; /* las listas son de todo el negocio */ return u?.n === numero ? u : c.cobros0?.n === numero ? c.cobros0 : u; };
 const ids = (u: Pick<CobrosUi, "abiertos" | "devolver">) => [...u.abiertos, ...u.devolver].map((x) => x.id).join();
 export function CobroTardePanel({ negocio, numero, v, cero, setUi }: { negocio: string; numero: string | null; v: number; cero: CobrosUi | null; setUi: (p: Record<string, unknown>) => void }) {
   const router = useRouter(), deCero = useRef(cero); deCero.current = cero;
   useEffect(() => {
-    const ya = v === 0 && deCero.current?.n === numero ? deCero.current : null; // llegó con la pantalla: no se pide otra vez al abrir
+    const ya = v === 0 && deCero.current?.n === numero ? deCero.current : null; // llegó con la pantalla: se pinta ya, y se mira por si es una copia guardada
     let vivo = true, antes: string | null = ya ? ids(ya) : null;
     if (ya) setUi({ cobros: ya });
     const mira = async () => {
@@ -31,7 +31,7 @@ export function CobroTardePanel({ negocio, numero, v, cero, setUi }: { negocio: 
       if (antes !== null && antes !== ahora) refrescar(router); // llegó uno o se decidió: el pedido cambió
       antes = ahora;
     };
-    if (!ya) void mira(); const t = setInterval(() => void mira(), 20_000);
+    void mira(); const t = setInterval(() => void mira(), 20_000);
     return () => { vivo = false; clearInterval(t); };
   }, [negocio, numero, v, setUi, router]);
   return null;

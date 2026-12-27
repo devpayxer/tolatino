@@ -6399,7 +6399,7 @@
   {"id":"ADM-N360.e2-82b97fb06732","es":"¿Por qué se oculta el video?","en":"Why is the video being hidden?","max_len":50,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-8330842030b3","es":"Espectáculos","en":"Shows","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-8400affef2f7","es":"Así lo ve el cliente y así lo edita el negocio. Si editas en su nombre, queda en el historial y el dueño lo ve en su panel.","en":"This is how the customer sees it and how the business edits it. If you edit on their behalf, it stays in the history and the owner sees it in their dashboard.","max_len":240,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
-  {"id":"ADM-N360.e2-847472bb497a","es":"es-US","en":"en-US","max_len":40,"locked":false,"n":2,"donde":["app/admin/N360.tsx"]},
+  {"id":"ADM-N360.e2-847472bb497a","es":"es-US","en":"en-US","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-84e917b89bbc","es":"reabrió","en":"reopened","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-8545c7e66eba","es":"Confirma que el número existe en el registro oficial del estado.","en":"Confirm the number exists in the official state registry.","max_len":100,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-856d9d9d29b0","es":"No ha dicho si vende","en":"Has not said if it sells","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
