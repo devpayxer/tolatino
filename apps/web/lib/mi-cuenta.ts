@@ -193,7 +193,7 @@ export async function resumen(userId: string) {
       `select o.number as num, o.business_id as biz, b.name as t, o.status_detail as st, ${ISO("o.ready_at")} as eta, c.timezone as tz,
               ((o.ready_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-        where o.user_id = $1 and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready') and ${EN_LOCAL} order by o.id desc limit 3`, [userId]),
+        where o.user_id = $1 and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready') and o.details->>'rubro' = 'auto' and ${EN_LOCAL} order by o.id desc limit 3`, [userId]),
   ]);
   const agenda = ag.rows.sort((a, b) => (a.kind === "ped" ? -1 : 0) - (b.kind === "ped" ? -1 : 0) || a.at.localeCompare(b.at));
   return { agenda, pend: pend.rows, mes: mes.rows[0]!, cnt: cnt.rows[0]!, taller: taller.rows };
