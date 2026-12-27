@@ -51,7 +51,7 @@ function lista(c: Ctx, P: MedidasPanel): Bloque[] {
 
 /* ── Ver lo que pidió y ponerle precio ── */
 const ESTADO = (c: Ctx, m: MedidaPanel): string => { const { E2 } = c; return m.estado === "pagada" ? E2("Ya lo pagó.", "They paid for it.") : m.estado === "retirada" ? E2("El cliente ya no lo quiere.", "The customer no longer wants it.") : m.estado === "cerrada" ? E2("To’Latino lo cerró.", "To’Latino closed it.") : m.estado === "no_puede" ? E2("Dijiste que no puedes hacerlo.", "You said you can’t make it.")
-  : m.estado === "vencida" || m.estado === "precio" ? E2("El precio venció sin que lo pagara. Puede pedírtelo otra vez.", "The price expired before they paid. They can ask you again.") : E2("Pasaron las 24 horas sin respuesta y se cerró solo. Puede pedírtelo otra vez.", "24 hours passed without a reply and it closed on its own. They can ask you again."); };
+  : m.estado === "vencida" || m.estado === "precio" ? E2("El precio venció sin que lo pagara. Puede pedírtelo otra vez.", "The price expired before they paid. They can ask you again.") : E2("Pasó el plazo sin respuesta y se cerró solo. Puede pedírtelo otra vez.", "The time to reply passed and it closed on its own. They can ask you again."); };
 const abierta = (m: MedidaPanel) => (m.estado === "pidiendo" || m.estado === "precio") && !m.vencida;
 function ver(c: Ctx, m: MedidaPanel): Bloque[] {
   const { E2, es, d } = c, viva = abierta(m) && !d.soloVer, k = `med:${m.id}:${m.version}`;
@@ -124,7 +124,7 @@ function pastel(c: Ctx, p: PastelPanel | null): Bloque[] {
     [paso(E2("Porciones, mínimo", "Servings, minimum"), "min", 1, 500), paso(E2("Porciones, máximo", "Servings, maximum"), "max", 1, 500),
       paso(E2("Días de anticipación", "Days ahead"), "lead", 1, 60, E2("También es hasta cuándo se cancela gratis.", "Also the free cancellation deadline.")),
       paso(E2("Pasteles por día", "Cakes per day"), "cap", 1, 99, E2("Un día lleno ya no se puede escoger.", "A full day can’t be picked.")),
-      { type: "rows", items: [{ key: "on", icon: "eye", t: E2("Se puede pedir", "Can be ordered"), s: v.activo ? E2("Sale en tu menú.", "It shows on your menu.") : E2("Apagado: no sale en tu menú. Lo ya pedido sigue.", "Off: it doesn’t show on your menu. Existing requests continue."), tgOn: v.activo, onTg: () => F.set({ activo: !v.activo }) }] },
+      { type: "rows", items: [{ key: "on", icon: "store", t: E2("Se puede pedir", "Can be ordered"), s: v.activo ? E2("Sale en tu menú.", "It shows on your menu.") : E2("Apagado: no sale en tu menú. Lo ya pedido sigue.", "Off: it doesn’t show on your menu. Existing requests continue."), tgOn: v.activo, onTg: () => F.set({ activo: !v.activo }) }] },
       ver ? null : { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: c.pending, onClick: guardar }] },
       p && !ver ? { type: "acts", items: c.ui.mdQuitar === p.id ? [{ l: E2("Sí, quitarlo", "Yes, remove it"), v: "danger", icon: "trash", off: c.pending, onClick: () => void c.run(() => medidaQuitar(d.id, p.id), E2("Quitado de tu menú.", "Removed from your menu."), () => c.nav(ruta(c, "/ajustes"))) }, { l: E2("Dejarlo", "Keep it"), v: "secondary", onClick: () => c.setUi({ mdQuitar: null }) }] : [{ l: E2("Quitar este pastel", "Remove this cake"), v: "secondary", icon: "trash", onClick: () => c.setUi({ mdQuitar: p.id }) }] } : null], MITAD);
 }

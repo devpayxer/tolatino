@@ -1477,6 +1477,8 @@ const guardianes = {
       // 23 dic (C-6, pieza 7; sí directo del fundador: «la alergia solo en el pedido») · Única excepción: la petición de alergia de un pedido (operation_allergies) y
       // el sí o no del negocio (menu_settings.alergias), en la 0855 y con estos textos exactos. Lo demás, también en ese archivo, sigue prohibido.
       if (f === `${dir}/0855_peticion_alergia.sql`) sinTexto = sinTexto.replace(DEL_PEDIDO, "");
+      // 27 dic (C-7c) · Un pastel a la medida lleva la misma petición de un pedido: el motivo «por la alergia» con que el negocio dice que no puede, y los dos mensajes de la 0855 que se repiten.
+      if (f === `${dir}/1431_pastel_a_la_medida.sql`) sinTexto = sinTexto.replace(/check \(motivo in \('dia', 'diseno', 'pronto', 'alergia'\)\)|raise exception 'alergia: (?:un pedido con petición no nace aceptado|la petición no tiene su forma)'/g, "");
       const m = MAL.exec(sinTexto); if (m) falla("ninosSinDatosSensibles", f, i + 1, `«${m[0]}»: la app no guarda datos médicos ni de identidad de un niño`);
     });
   },
@@ -4152,7 +4154,7 @@ const guardianes = {
       "apps/web/lib/admin-colas.ts": null, "apps/web/lib/admin-negocios.ts": null, "apps/web/lib/admin-negocios-dup.ts": null, "apps/web/lib/disputas.ts": null, // el equipo
       "apps/web/lib/compa/contexto-negocio.ts": null, "apps/web/lib/direccion-negocio.ts": null, "apps/web/app/(app)/eventos/publicar/page.tsx": null, "apps/web/lib/visitas-inm.ts": "select case when works_from_home then null else address end as d from businesses", // el propio negocio (y lo que sale al cliente, con guarda)
       "apps/web/lib/repartidor.ts": null, "apps/web/lib/repartidor-ofertas.ts": null, "apps/web/lib/reparto-envios.ts": null, "apps/web/lib/drive-despacho.ts": null, // la recogida de un pedido aceptado y el despacho
-      "apps/web/lib/pedir.ts": "direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address,", "apps/web/lib/fiestas-publico.ts": "direccion: b.casa ? null : b.address", "apps/web/lib/trans-publico.ts": "direccion: b.casa ? null : b.address", // el servidor la lee; a la pantalla va con su guarda
+      "apps/web/lib/medida.ts": "dirLocal: pv.b.alConfirmar ? null : pv.b.address", "apps/web/lib/pedir.ts": "direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address,", "apps/web/lib/fiestas-publico.ts": "direccion: b.casa ? null : b.address", "apps/web/lib/trans-publico.ts": "direccion: b.casa ? null : b.address", // el servidor la lee; a la pantalla va con su guarda
       "apps/web/app/(app)/publica/acciones.ts": "and b.geo is not null and not b.works_from_home", // la lista no incluye casas
     };
     for (const f of app) {
@@ -21171,6 +21173,7 @@ const guardianes = {
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
       // F-3 · Cancelar una venta con fecha devuelve a todos: ni la de un negocio suyo ni una con un pedido suyo.
       ["apps/web/lib/fogon-equipo.ts", "cancelarVentaEquipo", N, String.raw`c, s\.id, f\.biz`, /update fogones set/], ["apps/web/lib/fogon-equipo.ts", "cancelarVentaEquipo", P, String.raw`c, s\.id, \.\.\.U`, /update fogones set/],
+      ["apps/web/lib/medida-equipo.ts", "cerrarMedida", N, String.raw`c, s\.id, v\.biz`, /update medidas set/], ["apps/web/lib/medida-equipo.ts", "cerrarMedida", P, String.raw`c, s\.id, v\.uid`, /update medidas set/], // C-7c
       [AN, "paradaLlamada", N, String.raw`c, s\.id, q\.biz`, /marcarLlamada\(c, /], // Doctores · avisar por teléfono de una cita de un consultorio suspendido
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [AD, "pausaTraspasoQuitar", N, String.raw`db\(\), s\.id, id`, /F\.quitarPausa\(|update payout_holds|aplicarPausaEnStripe\(/],
@@ -21386,7 +21389,7 @@ const guardianes = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "selloRevisar", "selloQuitar", "editarCampo", "especialidadesCambiar", "cocinaCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
         "resenaOcultar", "novedadOcultar", "videoOcultar", "videoRetener", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "tipoServicioRevisado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo", "suspenderSalud", "paradaLlamada"].map((x) => [x, x === "paradaLlamada" ? [] : ["hacer"]])),
-      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] }, [A + "acciones-fogon.ts"]: { ventaCancelar: ["cancelarVentaEquipo"] },
+      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] }, [A + "acciones-fogon.ts"]: { ventaCancelar: ["cancelarVentaEquipo"] }, [A + "acciones-medida.ts"]: { medidaCerrar: ["cerrarMedida"] },
       [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
       [AD]: { pagosPausar: [], pagosPausarAnterior: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"], pedidoCerrarEquipo: ["cerrarPedidoEquipo"] }, [A + "acciones-viajes-equipo.ts"]: { viajeEquipoAccion: ["viajeEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], deshacerRentaTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"], decidirGarantiaTx: ["decidirGarantia"] },
@@ -22080,6 +22083,7 @@ const guardianes = {
       "apps/web/lib/fotos-revision.ts": "oculta a la vez TODAS las filas que comparten el archivo (la de su nombre y sus copias, bajo candado): la copia se oculta con ella; y quitarDeLoPublico saca lo público solo si todas siguen ocultas",
       "apps/web/lib/fotos-variantes.ts": "solo las variantes que guardó en ese mismo pedido, cuando la maestra ya no está",
       "apps/web/lib/archivo-publico.ts": "conciliar (Seguridad · S-84): con TODAS las filas de esa dirección tomadas, archivo_en_uso mira también las copias; sale solo si nada visible la usa, y con su copia privada comprobada",
+      "apps/web/lib/medida.ts": "C-7c · las de la idea de un pastel: privadas, de una sola persona y sin copias; antes toma la foto y mira que nada la retenga (conFotoLibre)",
       "apps/web/lib/fotos-privadas.ts": "fotos privadas: nunca tienen copias por url (las copias son de la galería y de los eventos, públicas)",
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
@@ -27195,12 +27199,12 @@ const guardianes = {
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/emergencia/EmergenciaAuto.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
       "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
-      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/panel/Urgencias.tsx" /* la foto del lugar en «no había nadie»: la ven el negocio y el equipo */, "apps/web/app/panel/Citas.tsx" /* la del lugar cuando no se pudo entrar: la ven las dos partes y el equipo */, "apps/web/app/(app)/mandao/Mandao.tsx",
+      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/pastel/[id]/Pedir.tsx" /* C-7c · las fotos de la idea */, "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/panel/Urgencias.tsx" /* la foto del lugar en «no había nadie»: la ven el negocio y el equipo */, "apps/web/app/panel/Citas.tsx" /* la del lugar cuando no se pudo entrar: la ven las dos partes y el equipo */, "apps/web/app/(app)/mandao/Mandao.tsx",
       "apps/web/app/panel/Velorios.tsx" /* Ig-7 · la foto de un aviso de velorio: privada; solo sale por /api/aviso/foto cuando una persona del equipo la aprobó */];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",
-      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx", "apps/web/app/panel/FogonNuevo.tsx", /* F-3 · la portada de la venta */
+      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx", "apps/web/app/panel/Pasteles.tsx" /* C-7c · el pastel que ofrece */, "apps/web/app/panel/FogonNuevo.tsx", /* F-3 · la portada de la venta */
       "apps/web/app/admin/Catalogo.tsx"]; // 23 nov · la portada de una categoría: foto pública (Super Admin › Catálogo)
     for (const x of codigo) {
       if (!/^apps\/web\/app\/.*\.tsx$/.test(x)) continue;
@@ -27237,7 +27241,7 @@ const guardianes = {
     // 'user') por un id o una dirección que llega de afuera, exige not private y not rev_sin_c2 en esa misma consulta. Un dueño nuevo cuenta como
     // público (falla cerrado) hasta que se agregue a DESTINO_PRIVADO; una consulta que exige private (soporte, repartidor) es de un destino privado.
     const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim",
-      "wake" /* Ig-7 · se queda en privado/o/ y su consulta exige private; al público la entrega /api/aviso/foto solo si la aprobó una persona (guardián velorioEscondido) */]);
+      "medida" /* C-7c · las de la idea de un pastel: la persona y su negocio (guardián pastelSoloConSuPrecio) */, "wake" /* Ig-7 · se queda en privado/o/ y su consulta exige private; al público la entrega /api/aviso/foto solo si la aprobó una persona (guardián velorioEscondido) */]);
     // (b) que toman la foto de la persona para un destino PRIVADO sin exigir private: el daño de una renta (su permiso sale de la renta).
     // 24 dic · Las fotos de una cita (fotosListas, lib/deposito-comun.ts): solo las mira y las bloquea antes de retener el depósito; van a la cita, que es privada.
     const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts", "apps/web/lib/deposito-comun.ts", "apps/web/lib/foto-nueva.ts" /* la balanza y el daño de una renta: los ven el cliente y el negocio de ESE pedido */]);

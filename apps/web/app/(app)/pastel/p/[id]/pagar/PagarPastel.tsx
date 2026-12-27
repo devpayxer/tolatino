@@ -1,6 +1,7 @@
 "use client";
 /* C-7c (dibujo pastel-pagar) · Aprobar y pagar el pastel. La tarjeta, la verificación del banco, la dirección y la propina son las de Finalizar pedido y del Fogón (venta/[enlace]/pagar/PagarFogon.tsx).
    El servidor hace la cuenta y decide: aquí se manda lo que la persona vio, con la clave de ese precio (dos toques son un solo cobro). */
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CampoDinero } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -16,11 +17,11 @@ import { Marco } from "../../../../venta/[enlace]/Marco";
 import { Aviso, Donde, Resumen } from "../../../../venta/[enlace]/piezas";
 import { cuentaPastel, pagarPastel } from "../../../acciones";
 import { cargosDe } from "../../../cargos";
-import { alergiaTexto, Button, caja, e2, Icon, K, largo, mayus, Miniatura, tx } from "../../../piezas";
+import { alergiaTexto, Button, caja, Icon, K, largo, mayus, Miniatura, tx } from "../../../piezas";
 
 type Props = { v: MedidaVista; pago0: Awaited<ReturnType<typeof pagoMedida>>; es: boolean; tarjeta: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; acepta: boolean };
 export function PagarPastel({ v, pago0, es, tarjeta: T, acepta }: Props) {
-  const E2 = e2(es), router = useRouter(), dl = v.modo === "delivery", ruta = `/pastel/p/${v.id}`;
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), dl = v.modo === "delivery", ruta = `/pastel/p/${v.id}`;
   const [pago, setPago] = useState(pago0), [error, setError] = useState<string | null>(null), [aviso, setAviso] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const [tip, setTip] = useState("p18"), [tipAmt, setTipAmt] = useState("");
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(T?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(T?.tarjetas.find((t) => t.def) ?? T?.tarjetas[0] ?? null);

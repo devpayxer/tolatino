@@ -17,7 +17,8 @@ import { soloLectura } from "./vista-equipo";
    Lo personal (la idea, las alergias, las fotos) lo lee solo ese negocio, con su acceso; el equipo mirando el panel (solo lectura) no lo recibe. */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): NoMedida => ({ ok: false, msg: { es, en } });
-const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, PARED = "'YYYY-MM-DD HH24:MI'";
+const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PARED = "'YYYY-MM-DD HH24:MI'";
 const ent = (v: unknown, a: number, z: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= a && v <= z;
 const T = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, n);
 
@@ -33,11 +34,11 @@ const FILA = `select m.id::text, m.estado, coalesce(nullif(btrim(coalesce(u.firs
 export async function medidasPanel(negocio: string, lista: boolean): Promise<MedidasPanel | null> {
   const n = (await db().query<{ ciudad: boolean; pausado: string | null }>(`select flag_en_ciudad('comida.pastel_medida', city_id) as ciudad, modules_off->'medida'->>'reason' as pausado from businesses where id = $1 and category_id = 'NEG-FOOD'`, [negocio])).rows[0];
   if (!n) return null;
-  const pasteles = await pastelesPanel(negocio), q = (w: string) => qAcceso<FilaMedida>({ negocio }, `${FILA} and ${w}`, [negocio, soloLectura()]).then((r) => r.rows);
+  const pasteles = await pastelesPanel(negocio), v = [negocio, soloLectura()], filas = (r: { rows: FilaMedida[] }) => r.rows;
   // La entrada en «Lo que vendes» solo cuenta los que esperan; la pantalla, las tres listas.
-  const esperan = await q(`m.estado = 'pidiendo' and m.respond_by > now() order by m.respond_by, m.id limit 60`);
+  const esperan = filas(await qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'pidiendo' and m.respond_by > now() order by m.respond_by, m.id limit 60`, v));
   if (!lista) return { ...n, falta: null, pasteles, esperan, mandados: [], pagados: [] };
-  const [mandados, pagados, pv] = await Promise.all([q(`m.estado = 'precio' and v.id is not null order by v.vale_hasta, m.id limit 60`), q(`m.estado = 'pagada' and o.status = 'confirmed' order by m.para, m.id limit 60`), n.ciudad && pasteles.length ? puedeVender(db(), negocio, "medida", true) : null]);
+  const [mandados, pagados, pv] = await Promise.all([qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'precio' and v.id is not null order by v.vale_hasta, m.id limit 60`, v).then(filas), qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'pagada' and o.status = 'confirmed' order by m.para, m.id limit 60`, v).then(filas), n.ciudad && pasteles.length ? puedeVender(db(), negocio, "medida", true) : null]);
   return { ...n, falta: pv && !pv.ok ? pv.msg : null, pasteles, esperan, mandados, pagados };
 }
 
@@ -49,7 +50,7 @@ export async function medidaPanel(negocio: string, id: string): Promise<MedidaPa
     `select f.*, to_char(m.para at time zone c.timezone, 'HH24:MI') as hora, m.sabor, m.relleno, m.modo, m.version, m.motivo, case when not $2::boolean then d.idea end as idea, case when $2::boolean then '{}'::text[] else coalesce(d.alergenos, '{}'::text[]) end as alergenos, case when not $2::boolean then d.alergia_nota end as "alergiaNota",
             case when not $2::boolean then d.incluye end as incluye, p.cap_dia as cap, p.desde_cents as desde, medidas_del_dia(m.pastel_id, m.fecha) as "nPagados", m.estado = 'pidiendo' and m.respond_by <= now() or m.estado = 'precio' and f.vence is null as vencida, (select t.id::text from chat_threads t where t.user_id = m.user_id and t.business_id = m.business_id and t.blocked_at is null) as hilo,
             case when $2::boolean then '{}'::text[] else array(select q.url from medida_fotos x join media q on q.id = x.media_id where x.medida_id = m.id and x.quitada_at is null and q.status = 'visible' and q.purged_at is null order by x.sort, q.id) end as fotos
-       from (${FILA} and m.id = $3::uuid) f join medidas m on m.id::text = f.id join cities c on c.id = m.city_id join medida_pasteles p on p.id = m.pastel_id left join medida_datos d on d.medida_id = m.id`, [negocio, ver, id])).rows[0];
+       from (${FILA} and m.id = $3::uuid) f join medidas m on m.id = uuid_o_nulo(f.id) join cities c on c.id = m.city_id join medida_pasteles p on p.id = m.pastel_id left join medida_datos d on d.medida_id = m.id`, [negocio, ver, id])).rows[0];
   return m ? { ...m, comision: await comision(db(), "ped", 10000) } : null;
 }
 

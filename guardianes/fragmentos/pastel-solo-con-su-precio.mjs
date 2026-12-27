@@ -15,7 +15,7 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   const m = sinComent(M);
   pide(M, fn("medidas_antes"), [["coalesce(current_setting('tl.medida_paga', true), '') <> new.id::text then raise", "un pedido de precio pasa a pagado sin medida_pagar"], ["if old.estado = 'pagada' then raise", "lo ya pagado puede cambiar"],
     ["and new.version <> old.version + 1 then", "cambiar lo que se pide no anula el precio de antes"], ["medida_lleno(old.pastel_id, old.fecha)", "la fecha cambia con el mismo precio aunque su día no esté lleno"],
-    [">= cfg_int('medida_abiertas_max')", "los pedidos de precio abiertos no tienen tope"], ["pg_advisory_xact_lock(hashtextextended('medida:' || new.user_id", "dos pedidos a la vez pasan del tope"], ["coalesce(current_setting('tl.fusion', true), '') <> old.user_id", "un pedido de precio puede cambiar de persona"]]);
+    [">= cfg_int('medida_abiertas_max')", "los pedidos de precio abiertos no tienen tope"], ["pg_advisory_xact_lock(hashtextextended('medida:' || new.user_id", "dos pedidos a la vez pasan del tope"], ["if not fusion_en_curso(old.user_id, new.user_id) or", "un pedido de precio puede cambiar de persona"]]);
   pide(M, fn("medida_precios_antes"), [["if tg_op <> 'INSERT' then raise", "un precio se puede editar o borrar"], ["new.version <> m.version then raise", "un precio entra para lo que se pidió antes"], ["m.respond_by <= clock_timestamp()", "se pone precio después del plazo"]]);
   pide(M, fn("medida_precio_vigente"), [["order by p.id desc limit 1", "vale un precio que no es el último"], ["x.version = m.version", "vale el precio de otra versión"], ["> clock_timestamp()", "vale un precio vencido"]]);
   const pg = fn("medida_pagar");

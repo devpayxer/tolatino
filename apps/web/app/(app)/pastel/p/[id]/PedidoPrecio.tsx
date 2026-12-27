@@ -1,6 +1,7 @@
 "use client";
 /* C-7c (dibujos pastel-espera, pastel-precio, pastel-vencido y pastel-no) · Lo que ve quien pidió precio, según cómo va. El botón principal lo decide el servidor con el motivo: solo «ese día» y «muy pronto»
    se arreglan con otra fecha (lib/medida-comun.ts › MOTIVOS). */
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -14,13 +15,13 @@ import { Marco } from "../../../venta/[enlace]/Marco";
 import { Aviso, Resumen } from "../../../venta/[enlace]/piezas";
 import { pedirIgual, yaNo } from "../../acciones";
 import { cargosDe } from "../../cargos";
-import { AvisoAlergia, Button, corto, Dice, e2, Encabezado, largo, LoPedido, sub, tx } from "../../piezas";
+import { AvisoAlergia, Button, corto, Dice, Encabezado, largo, LoPedido, sub, tx } from "../../piezas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { OrderTracker } = UI as unknown as Record<"OrderTracker", ComponentType<any>>;
 
 export function PedidoPrecio({ v, otras, cuenta, es }: { v: MedidaVista; otras: boolean; cuenta: CuentaMedida | null; es: boolean }) {
-  const E2 = e2(es), router = useRouter(), desk = useAncho() >= 1024, n = v.negocio.nombre, viva = v.estado === "pidiendo" || v.estado === "precio";
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), desk = useAncho() >= 1024, n = v.negocio.nombre, viva = v.estado === "pidiendo" || v.estado === "precio";
   const [aviso, setAviso] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [seguro, setSeguro] = useState(false), enCurso = useRef(false);
   useEffect(() => { window.scrollTo(0, 0); }, [v.estado]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 5000); return () => clearTimeout(t); }, [aviso]);

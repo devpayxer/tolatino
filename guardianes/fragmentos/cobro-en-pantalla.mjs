@@ -26,6 +26,7 @@ const PROPIAS = {
   [`${A}panel/PatrocinioEvento.tsx`]: [1, "un anuncio pagado al comprarlo"],
   [`${A}panel/Pedidos.tsx`]: [1, "«no se cobraron», solo con el cobro en «failed»"],
   [`${A}panel/Rentas.tsx`]: [1, "los días tarde ya cobrados (lateC)"],
+  [`${A}(app)/pastel/p/[id]/PedidoPrecio.tsx`]: [4, "un pedido de precio sin pagar: todavía no hay ningún cobro"],
   [`${A}panel/envios-bloques.ts`]: [3, "un envío que nadie tomó"],
 };
 const DICE = /(?<!\p{L})(?:Pagaste|(?:Ya )?[Ss]e cobraron|[Nn]o se te cobró)(?!\p{L})/gu;

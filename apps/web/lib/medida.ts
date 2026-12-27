@@ -60,8 +60,9 @@ export async function pastelesDe(negocio: string): Promise<Pastel[]> {
 }
 /* Otra repostería de su ciudad que hoy pueda tomar uno: sin ella, el botón no sale. */
 export async function hayOtras(negocio: string): Promise<boolean> {
-  for (const x of (await db().query<{ id: string }>(`select distinct p.business_id as id from medida_pasteles p join businesses b on b.id = p.business_id where p.city_id = (select city_id from businesses where id = $1) and p.business_id <> $1 and p.activo and p.retirado_at is null and negocio_recibe(b.id) limit 12`, [negocio])).rows)
-    if ((await pastelesDe(x.id)).length) return true;
+  // De la más nueva a la más vieja: la primera que puede vender basta. Las que ya no toman pedidos no tapan a las demás.
+  for (const x of (await db().query<{ id: string }>(`select p.business_id as id from medida_pasteles p where p.city_id = (select city_id from businesses where id = $1) and p.business_id <> $1 and p.activo and p.retirado_at is null and negocio_recibe(p.business_id) and medida_tasa(p.id) is not null group by 1 order by max(p.id) desc limit 100`, [negocio])).rows)
+    if ((await puedeVender(db(), x.id, "medida", true)).ok) return true;
   return false;
 }
 /* Las reposterías de una ciudad que hacen pasteles a la medida, menos una (la lista a la que lleva «Ver otras reposterías»). */
@@ -87,13 +88,13 @@ async function diasDe(c: Q, x: Donde, modo: "pickup" | "delivery", solo?: string
   const U = new Map((await c.query<{ d: string; n: number }>(`select x.d::text as d, medidas_del_dia($1::bigint, x.d) as n from unnest($2::date[]) x(d)`, [x.p.id, r.dias.map((d) => d.fecha)])).rows.map((d) => [d.d, d.n]));
   return { responderH: r.negocio.responderH, dias: r.dias.map((d) => { const lleno = d.lleno || (U.get(d.fecha) ?? 0) >= x.p.cap; return { ...d, lleno, horas: lleno ? [] : d.horas }; }) };
 }
-export type HojaPastel = { negocio: { id: string; nombre: string; zona: string; casa: boolean }; pastel: Pastel; entrega: boolean; alergias: boolean; dias: { pickup: DiaEncargo[]; delivery: DiaEncargo[] }; hoy: string; clave: string };
+export type HojaPastel = { negocio: { id: string; nombre: string; zona: string; casa: boolean }; pastel: Pastel; entrega: boolean; alergias: boolean; dias: { pickup: DiaEncargo[]; delivery: DiaEncargo[] }; hoy: string; clave: string; responderH: number };
 export async function hojaPastel(pastel: string): Promise<{ ok: true; h: HojaPastel } | NoMedida> {
   const r = await abrir(db(), pastel);
   if (!r.ok) return r;
   const { b, p, entrega } = r.x, [pk, dl, a] = await Promise.all([diasDe(db(), r.x, "pickup"), entrega ? diasDe(db(), r.x, "delivery") : null, atiendeAlergias(db(), b.id)]);
-  const zona = (await db().query<{ n: string }>(`select name as n from cities where id = $1`, [b.city])).rows[0]?.n ?? "";
-  return { ok: true, h: { negocio: { id: b.id, nombre: b.name, zona, casa: b.casa }, pastel: p, entrega: entrega && !!dl?.dias.length, alergias: a, dias: { pickup: b.pickup ? pk?.dias ?? [] : [], delivery: dl?.dias ?? [] }, hoy: b.hoy, clave: hoyClave() } };
+  const z = (await db().query<{ n: string; h: number }>(`select name as n, cfg_int('medida_responder_h') as h from cities where id = $1`, [b.city])).rows[0]!, zona = z.n;
+  return { ok: true, h: { negocio: { id: b.id, nombre: b.name, zona, casa: b.casa }, pastel: p, entrega: entrega && !!dl?.dias.length, alergias: a, dias: { pickup: b.pickup ? pk?.dias ?? [] : [], delivery: dl?.dias ?? [] }, hoy: b.hoy, clave: hoyClave(), responderH: z.h } };
 }
 /* El negocio dijo que no atiende peticiones de alergia: no se le puede mandar una (se le llama antes). Sin tocarlo, las atiende. */
 const atiendeAlergias = async (c: Q, negocio: string) => (await c.query<{ si: boolean }>(`select coalesce((select alergias from menu_settings where business_id = $1), true) as si`, [negocio])).rows[0]!.si;
@@ -129,7 +130,7 @@ async function momento(c: Q, x: Donde, v: Pick<Limpio, "modo" | "fecha" | "hora"
   const P = await plazos(c, { negocio: x.b.id, tz: x.b.tz, fecha: v.fecha, hora: v.hora, lead: x.p.lead, responderH: D!.responderH });
   return { ok: true, para: P.para, corte: P.cancelUntil };
 }
-async function guardarDatos(c: PoolClient, id: string, userId: string, v: Limpio): Promise<NoMedida | null> {
+async function guardarDatos(c: PoolClient, id: string, userId: string, v: Limpio): Promise<void> {
   await c.query(`insert into medida_datos (medida_id, idea, alergenos, alergia_nota) values ($1::uuid, $2, $3::text[], $4)
     on conflict (medida_id) do update set idea = excluded.idea, alergenos = excluded.alergenos, alergia_nota = excluded.alergia_nota, incluye = null, mensaje = null, vaciado_at = null`, [id, v.idea, v.alergenos, v.nota]);
   // Las que quitó salen; las que ya estaban se quedan; las nuevas las subió esta persona, privadas y sin usar en otra cosa.
@@ -137,11 +138,10 @@ async function guardarDatos(c: PoolClient, id: string, userId: string, v: Limpio
   const ya = new Set((await c.query<{ id: string }>(`select media_id::text as id from medida_fotos where medida_id = $1::uuid and quitada_at is null`, [id])).rows.map((x) => x.id));
   for (const [i, f] of v.fotos.entries()) {
     if (ya.has(f)) continue;
-    const mia = (await tomarFotoNueva(c, f, userId)) && (await c.query(`update media set owner_kind = 'medida', owner_id = $1 where id = $2::uuid and private and url = '/api/medios/privada/' || id::text`, [id, f])).rowCount;
-    if (!mia) return no("Sube la foto otra vez.", "Upload the photo again.");
+    const mia = (await tomarFotoNueva(c, f, userId)) && (await c.query(`update media set owner_kind = 'medida', owner_id = $1 where id = $2::uuid and owner_kind = 'user' and private and url = '/api/medios/privada/' || id::text`, [id, f])).rowCount;
+    if (!mia) throw new Alto(no("Sube la foto otra vez.", "Upload the photo again."));
     await c.query(`insert into medida_fotos (medida_id, media_id, sort) values ($1::uuid, $2::uuid, $3)`, [id, f, i]);
   }
-  return null;
 }
 class Alto extends Error { constructor(readonly r: NoMedida) { super("medida"); } }
 async function enTx<T>(userId: string, fn: (c: PoolClient) => Promise<T>): Promise<T | NoMedida> {
@@ -160,10 +160,9 @@ export async function pedirPrecio(userId: string, i: PedirIn): Promise<{ ok: tru
     if ((v.v.alergenos || v.v.nota) && !(await atiendeAlergias(c, a.x.b.id))) throw new Alto(NO_ALERGIAS);
     const m = await momento(c, a.x, v.v);
     if (!m.ok) throw new Alto(m);
-    await c.query(`insert into medidas (id, pastel_id, business_id, city_id, user_id, nombre, porciones, sabor, relleno, modo, fecha, para, corte, respond_by) values ($1::uuid, $2::bigint, $3, $4, $5::uuid, '{}'::jsonb, $6, $7::jsonb, $8::jsonb, $9, $10::date, $11::timestamptz, $12::timestamptz, now())`,
+    await c.query(`insert into medidas (id, pastel_id, business_id, city_id, user_id, nombre, porciones, sabor, relleno, modo, fecha, para, corte) values ($1::uuid, $2::bigint, $3, $4, $5::uuid, '{}'::jsonb, $6, $7::jsonb, $8::jsonb, $9, $10::date, $11::timestamptz, $12::timestamptz)`,
       [i.clave, a.x.p.id, a.x.b.id, a.x.b.city, userId, v.v.porciones, json(v.v.sabor), json(v.v.relleno), v.v.modo, v.v.fecha, m.para, m.corte]);
-    const mal = await guardarDatos(c, i.clave, userId, v.v);
-    if (mal) throw new Alto(mal);
+    await guardarDatos(c, i.clave, userId, v.v);
     return { ok: true, id: i.clave, nuevo: true };
   });
   if (!r.ok) return r;
@@ -187,8 +186,7 @@ export async function pedirOtraVez(userId: string, id: string, i: PedirIn): Prom
     if (!t.ok) throw new Alto(t);
     await c.query(`update medidas set estado = 'pidiendo', version = version + 1, motivo = null, porciones = $2, sabor = $3::jsonb, relleno = $4::jsonb, modo = $5, fecha = $6::date, para = $7::timestamptz, corte = $8::timestamptz where id = $1::uuid`,
       [id, v.v.porciones, json(v.v.sabor), json(v.v.relleno), v.v.modo, v.v.fecha, t.para, t.corte]);
-    const mal = await guardarDatos(c, id, userId, v.v);
-    if (mal) throw new Alto(mal);
+    await guardarDatos(c, id, userId, v.v);
     return { ok: true, version: m.version + 1 };
   });
   if (!r.ok) return r;

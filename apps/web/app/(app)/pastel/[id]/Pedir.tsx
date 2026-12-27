@@ -1,6 +1,7 @@
 "use client";
 /* C-7c (dibujo pastel-pedir) · Pedir precio: porciones, sabor, relleno, la idea, fotos de ejemplo, alergias y para cuándo. Comparado (BU): Etsy (el pedido a la medida: se cuenta la idea y llega un precio) y
    DoorDash (la hoja de un producto: opciones y un solo botón con lo que sigue). Lo de alergias y las fotos vive en la memoria de la pantalla; el resto se guarda en la pestaña solo si hay que entrar. */
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -19,7 +20,7 @@ import { Modos } from "../../n/[id]/MenuCliente";
 import { Marco } from "../../venta/[enlace]/Marco";
 import { Aviso, DateStrip, TimeSlots } from "../../venta/[enlace]/piezas";
 import { cambiarFecha, pedir } from "../acciones";
-import { alergiaTexto, Button, caja, Chip, Dato, e2, Foto, Icon, mayus, Miniatura, tx } from "../piezas";
+import { alergiaTexto, Button, caja, Chip, Dato, Foto, Icon, mayus, Miniatura, tx } from "../piezas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { QtyStepper } = UI as unknown as Record<"QtyStepper", ComponentType<any>>;
@@ -29,7 +30,7 @@ const DE_FRENTE = ["leche", "huevo", "nueces", "trigo"] as const;
 type Borrador = { porciones: number; sabor: number | null; relleno: number | null; idea: string; fecha: string; hora: string };
 
 export function Pedir({ h, v, es, sesion }: { h: HojaPastel; v: MedidaVista | null; es: boolean; sesion: boolean }) {
-  const E2 = e2(es), router = useRouter(), desk = useAncho() >= 1024, P = h.pastel, LL = `tl-pastel:${P.id}`;
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), desk = useAncho() >= 1024, P = h.pastel, LL = `tl-pastel:${P.id}`;
   // El precio sigue valiendo y solo se llenó el día: aquí no se cambia nada más.
   const soloFecha = v?.estado === "precio" && v.lleno;
   const busca = (L: { es: string }[], x: { es: string } | null | undefined) => { const i = x ? L.findIndex((o) => o.es === x.es) : -1; return i < 0 ? null : i; };
@@ -137,7 +138,7 @@ export function Pedir({ h, v, es, sesion }: { h: HojaPastel; v: MedidaVista | nu
     <>
       <Marco es={es} pantalla="PASTEL-PEDIR" titulo={nombre} sub={soloFecha ? E2("ESE DÍA SE LLENÓ · TU PRECIO SIGUE IGUAL", "THAT DAY FILLED UP · YOUR PRICE STAYS THE SAME") : `${desde.toUpperCase()} · ${plazo}`} volver={volver} atras={v ? E2("Tu pedido de precio", "Your price request") : h.negocio.nombre} izq={izq} der={der}
         barra={<div className="grid gap-2"><Button variant="action" block disabled={ocupado || subiendo || !dias.length} onClick={() => void mandar()}>{ocupado ? E2("Enviando…", "Sending…") : soloFecha ? E2("Guardar la fecha", "Save the date") : E2("Pedir precio", "Ask for a price")}</Button>
-          {soloFecha ? null : <div className="text-center text-[12px] font-medium text-ink/65">{E2("Pedir es gratis. Si no responde en 24 horas, se cierra solo.", "Asking is free. If they don’t reply in 24 hours, it closes on its own.")}</div>}</div>} />
+          {soloFecha ? null : <div className="text-center text-[12px] font-medium text-ink/65">{E2(`Pedir es gratis. Si no responde en ${h.responderH === 1 ? "1 hora" : `${h.responderH} horas`}, se cierra solo.`, `Asking is free. If they don’t reply in ${h.responderH === 1 ? "1 hour" : `${h.responderH} hours`}, it closes on its own.`)}</div>}</div>} />
       {aviso ? <Aviso msg={aviso} /> : null}
     </>);
 }

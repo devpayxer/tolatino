@@ -105,7 +105,7 @@ X.correr(async () => {
     await Promise.all([M.barrerMedidas(), M.barrerMedidas()]); const st = async (id) => (await q1(`select estado from medidas where id = $1::uuid`, [id])).estado; ok(await st(n1) === 'vencida' && await st(n2) === 'sin_respuesta', `el barrido los cierra (${await st(n1)}, ${await st(n2)})`);
     const av = async (u, t) => (await q1(`select count(*)::int as n from notifications where user_id = $1::uuid and tpl = $2`, [u, t])).n; ok(await av(Z, 'med_vence') === 1 && await av(Z, 'med_sin') === 1 && await av(DU, 'biz_med_vence') === 1, 'dos barridos a la vez: cada quien recibe su aviso una vez');
 
-    console.log('10 · El tope, el Super Admin y la limpieza');
+    console.log('10 · El tope, el Super Admin y la limpieza (retener_medida_dias: 30)');
     const T5 = await X.persona('Tope'), tope = (await q1(`select cfg_int('medida_abiertas_max') as n`)).n; const m5 = await Promise.all(Array.from({ length: tope + 2 }, () => M.pedirPrecio(T5, pide({ dia: 9 })))); ok(m5.filter((x) => x.ok).length === tope, `a la vez, no pasa del tope de abiertos (${m5.filter((x) => x.ok).length} de ${tope})`);
     const jefa = await X.persona('Jefa'), S = { id: jefa, puede: (a, b) => a === 'neg' && b === 'retirar', ciudadesRol: [] }, cl = m5.find((x) => x.ok).id;
     ok(!(await E.cerrarMedida({ ...S, puede: () => false }, { id: cl, motivo: 'Lo pidió la persona' })).ok && !(await E.cerrarMedida({ ...S, ciudadesRol: ['sct'] }, { id: cl, motivo: 'Lo pidió la persona' })).ok && !(await E.cerrarMedida(S, { id: cl, motivo: ' ' })).ok && !(await E.cerrarMedida({ ...S, id: DU }, { id: cl, motivo: 'Es mío' })).ok, 'sin permiso, de otra ciudad, sin motivo o de su propio negocio: no se cierra');

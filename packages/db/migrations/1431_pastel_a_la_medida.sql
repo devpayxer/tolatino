@@ -152,6 +152,9 @@ drop trigger if exists medida_pasteles_antes on medida_pasteles;
 create trigger medida_pasteles_antes before insert or update or delete on medida_pasteles for each row execute function medida_pasteles_antes();
 
 -- Los pasos de un pedido de precio. Todo lo que mueve dinero pasa por medida_pagar.
+-- Hasta cuándo contesta el negocio: la regla de todos los plazos (0596). Desde 24 horas, de reloj y con al menos plazo_min_abierto_h con el local abierto; menos de 24, solo con el local abierto. Nunca después del corte.
+create or replace function medida_plazo(p_biz text, p_corte timestamptz) returns timestamptz language sql stable as $$
+  select (select vence from plazo_negocio(p_biz, now(), (case when h >= 24 then cfg_int('plazo_min_abierto_h') else h end) * 60, p_corte, case when h >= 24 then now() + make_interval(hours => h) end)) from (select cfg_int('medida_responder_h') as h) x $$;
 create or replace function medidas_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare p medida_pasteles;
 begin
@@ -165,7 +168,7 @@ begin
       raise exception 'medida: demasiados pedidos de precio abiertos' using hint = 'medida_abiertas', detail = cfg_int('medida_abiertas_max')::text;
     end if;
     new.business_id := p.business_id; new.city_id := p.city_id; new.nombre := p.nombre; new.operation_id := null; new.created_at := now();
-    new.respond_by := least(clock_timestamp() + make_interval(hours => cfg_int('medida_responder_h')), new.corte);
+    new.respond_by := medida_plazo(new.business_id, new.corte);
     if new.respond_by <= clock_timestamp() then raise exception 'medida: ya no hay tiempo para hacerlo' using hint = 'medida_tarde'; end if;
   else
     if (new.id, new.pastel_id, new.business_id, new.city_id, new.nombre, new.created_at) is distinct from (old.id, old.pastel_id, old.business_id, old.city_id, old.nombre, old.created_at) then
@@ -173,7 +176,7 @@ begin
     end if;
     -- La persona solo cambia al unir sus dos cuentas, y nada más cambia en ese paso (1167).
     if new.user_id is distinct from old.user_id then
-      if coalesce(current_setting('tl.fusion', true), '') <> old.user_id || '>' || new.user_id or (to_jsonb(new) - 'user_id') is distinct from (to_jsonb(old) - 'user_id') then raise exception 'medida: la persona no cambia'; end if;
+      if not fusion_en_curso(old.user_id, new.user_id) or (to_jsonb(new) - 'user_id') is distinct from (to_jsonb(old) - 'user_id') then raise exception 'medida: la persona no cambia'; end if;
       return new;
     end if;
     if old.estado = 'pagada' then raise exception 'medida: ya se pagó' using hint = 'medida_paso'; end if;
@@ -190,7 +193,7 @@ begin
     end if;
     if new.estado = 'pidiendo' and new.version > old.version then
       new.motivo := null;
-      new.respond_by := least(clock_timestamp() + make_interval(hours => cfg_int('medida_responder_h')), new.corte);
+      new.respond_by := medida_plazo(new.business_id, new.corte);
       if new.respond_by <= clock_timestamp() then raise exception 'medida: ya no hay tiempo para hacerlo' using hint = 'medida_tarde'; end if;
     elsif new.respond_by is distinct from old.respond_by then raise exception 'medida: el plazo lo pone la base'; end if;
     -- M5 · Otra fecha con el mismo precio, solo si el día que pidió se llenó mientras tanto.
@@ -244,6 +247,7 @@ alter table operation_line_encargo add constraint operation_line_encargo_texto_c
 create or replace function medida_pagar(p_medida uuid, p_clave uuid, p_op bigint) returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare m medidas; d medida_datos; v record; o operations; e operation_encargos; linea bigint; n int; f record;
 begin
+  perform acceso_exigir_persona((select x.user_id from medidas x where x.id = p_medida), 'medida_pagar'); -- la persona, lo suyo
   select * into m from medidas where id = p_medida for update;
   if not found then raise exception 'medida: no existe' using hint = 'medida_paso'; end if;
   select x.*, (select p.created_by from medida_precios p where p.id = x.id) as de into v from medida_precio_vigente(p_medida) x;
@@ -311,9 +315,6 @@ begin
 end $$;
 
 -- ── Las fotos de la idea ── Privadas. El negocio las ve mientras el pedido de precio está abierto; al pagar pasan a ser la foto de un encargo ('line'), con sus reglas.
-alter table media drop constraint if exists media_owner_kind_check;
-alter table media add constraint media_owner_kind_check check (owner_kind = any (array['papel', 'video', 'wake', 'category', 'dm', 'chat', 'delivery', 'business', 'logo', 'item', 'member', 'review', 'post', 'event', 'user', 'help', 'support', 'claim', 'appointment',
-  'estimate_line', 'request', 'line', 'trip', 'com_post', 'medida'])) not valid; -- más ancha que la de antes: las filas viejas ya la cumplen
 -- De quién es la foto privada y qué negocio la puede ver ahora (lib/fotos-privadas.ts). El equipo de To'Latino, no.
 create or replace function medida_foto_de(p_media uuid) returns table (cliente uuid, negocio text) language sql stable security definer set search_path = public, pg_temp as $$
   select m.user_id, case when m.estado in ('pidiendo', 'precio') then m.business_id end from medida_fotos x join medidas m on m.id = x.medida_id where x.media_id = p_media and x.quitada_at is null $$;
@@ -321,11 +322,34 @@ create or replace function medida_foto_de(p_media uuid) returns table (cliente u
 create or replace function media_foto_puesta() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if old.owner_kind in ('line', 'estimate_line') or exists (select 1 from rentals r where r.damage_photo = old.id or r.said_photo = old.id) or foto_de_un_puesto(old.id)
-    or exists (select 1 from operations o where o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = old.id::text)
-    or old.owner_kind = 'medida' and not (new.owner_kind = 'line' and exists (select 1 from medida_fotos x join medidas m on m.id = x.medida_id join operation_lines l on l.operation_id = m.operation_id where x.media_id = old.id and l.id::text = new.owner_id)) then
+    or (old.owner_kind = 'medida' and not (new.owner_kind = 'line' and exists (select 1 from medida_fotos x join medidas m on m.id = x.medida_id join operation_lines l on l.operation_id = m.operation_id where x.media_id = old.id and l.id = entero_o_nulo(new.owner_id))))
+    or exists (select 1 from operations o where o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = old.id::text) then
     raise exception 'foto: ya está puesta en otra cosa' using errcode = '23514', hint = 'foto_puesta';
   end if;
   return new;
+end $$;
+-- El archivo de una foto de la idea es privado, como el de una cita o un viaje (1341 + este tipo).
+create or replace function archivo_se_ve(p_tipo text, p_id text) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v boolean;
+begin
+  case p_tipo
+    when 'business', 'logo' then return archivo_negocio_se_ve(p_id);
+    when 'item' then select i.status = 'live' and i.removed_at is null and archivo_negocio_se_ve(i.business_id) into v from items i where i.id = entero_o_nulo(p_id);
+    when 'member' then select m.status = 'active' and m.hidden_by_admin is null and archivo_negocio_se_ve(m.business_id) into v from business_members m where m.id = uuid_o_nulo(p_id);
+    when 'review' then select r.status = 'visible' and archivo_negocio_se_ve(r.business_id) into v from reviews r where r.id = entero_o_nulo(p_id);
+    when 'post' then select p.status <> 'removed' and p.hidden_at is null and archivo_negocio_se_ve(p.business_id) into v from business_posts p where p.id = entero_o_nulo(p_id);
+    when 'event' then select e.status <> 'rejected' and e.hidden_at is null and archivo_negocio_se_ve(e.business_id) into v from events e where e.id = entero_o_nulo(p_id);
+    when 'com_post' then select p.status = 'visible' into v from com_posts p where p.id = entero_o_nulo(p_id);
+    -- Una suspensión con fecha termina sola (cuenta_estado): cuenta como visible.
+    when 'cuenta' then select u.status in ('active', 'muted', 'suspended') into v from users u where u.id = uuid_o_nulo(p_id);
+    -- La portada de una categoría la ve todo el mundo; las de destino privado (cita, ayuda, mensaje, viaje…) no usan n/: si queda una de antes, la mueve
+    -- su propio barrido (lib/fotos-privadas.ts › barrerPrivadas), que también cambia las direcciones de operations.details.preFotos.
+    when 'category', 'dm', 'chat', 'delivery', 'help', 'support', 'claim', 'appointment', 'estimate_line', 'request', 'line', 'trip', 'wake', 'medida' then return true;
+    -- Lo retenido de un video nunca usa n/ y no se ve.
+    when 'video', 'papel' then return false;
+    else return true;
+  end case;
+  return coalesce(v, true);
 end $$;
 create or replace function medida_fotos_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -387,7 +411,12 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
   ) v (key, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 
-revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes() from public;
-grant execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date) to tolatino_app;
+revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes() from public;
+grant execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz) to tolatino_app;
 select tolatino_privilegios();
+
+-- El tipo de foto nuevo. Al final: el candado de media dura lo mínimo.
+alter table media drop constraint if exists media_owner_kind_check;
+alter table media add constraint media_owner_kind_check check (owner_kind = any (array['papel', 'video', 'wake', 'category', 'dm', 'chat', 'delivery', 'business', 'logo', 'item', 'member', 'review', 'post', 'event', 'user', 'help', 'support', 'claim', 'appointment',
+  'estimate_line', 'request', 'line', 'trip', 'com_post', 'medida'])) not valid; -- más ancha que la de antes: las filas viejas ya la cumplen
 commit;

@@ -17,6 +17,13 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   const no = (f, t) => falla(G, f, 0, t);
   const ver = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? ver(`${d}/${e.name}`) : /\.(ts|tsx|mjs|js)$/.test(e.name) ? [`${d}/${e.name}`] : []));
 
+  // 1431 · un pastel a la medida: el negocio leyó la petición antes de poner el precio. Solo la escribe medida_pagar, ya contestada, y solo si ese pedido salió de un pedido de precio pagado.
+  const PASTEL = "1431_pastel_a_la_medida.sql";
+  if (existsSync(`${MD}/${PASTEL}`)) {
+    const q = readFileSync(`${MD}/${PASTEL}`, "utf8").replace(/--.*$/gm, "");
+    if ((q.match(/operation_allergies\b(?!_antes)/g) ?? []).length !== 1 || !q.includes("insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, m.city_id, m.user_id, d.alergenos, d.alergia_nota, 'aceptada', v.de, now());") || !q.includes("if new.respuesta = 'aceptada' and new.answered_by is not null and medida_de(new.operation_id) then"))
+      no(`${MD}/${PASTEL}`, "un pastel a la medida solo mueve la petición que el negocio ya leyó, al pagar");
+  }
   // (a) y (b) · Dónde se nombra.
   const LEJOS = /\/lib\/(?:repartidor|reparto|ruta|despacho|mandao|drive|avisos?|resenas?|compa|correo|sms|push|errores|vitales|disputas|recibo)|\/app\/(?:\(app\)\/)?(?:repartidor|repartir|reparto|entregas?|resena|compa|avisos|mandao|envio)|\/resena\/|\/api\/(?:drive|doordash|compa|repartidor)/;
   const TABLA = /\boperation_allergies\b/, PIEZA = /alergia-pedido["']|alergia-comun["']|\b(?:peticionDe|alergia_pide_persona|alergias_retener)\b|\/Alergia(?:Pedido|Panel)["']/;
@@ -30,7 +37,7 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
     if (f !== RT && /\balergias_retener\b/.test(s)) no(f, "alergias_retener la llama solo la retención (lib/datos/retener.ts)");
     if (f !== L && f !== RT && LEJOS.test(f) && PIEZA.test(s)) no(f, "la petición de alergia no llega al repartidor, DoorDash, avisos, correos, reseñas, El Compa ni registros");
   }
-  for (const f of readdirSync(MD).filter((x) => x.endsWith(".sql") && `${MD}/${x}` !== M))
+  for (const f of readdirSync(MD).filter((x) => x.endsWith(".sql") && `${MD}/${x}` !== M && x !== PASTEL))
     if (TABLA.test(readFileSync(`${MD}/${f}`, "utf8").replace(/--.*$/gm, ""))) no(`${MD}/${f}`, "otra migración toca operation_allergies: si es a propósito, este guardián la revisa y la nombra");
 
   // (c) · Quién pide.

@@ -1,7 +1,6 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { auditar, type Staff } from "./admin";
-import { db } from "./db";
 import { alCliente, alNegocio, errorMedida, type NoMedida } from "./medida";
 import type { EstadoMedida } from "./medida-comun";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -10,6 +9,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
    cómo va; nunca quién lo pidió, la idea, las alergias ni las fotos. Cerrar no mueve dinero (nada se ha cobrado): pide retirar en Negocios, la ciudad de su rol y que no sea de un negocio o una persona suya. */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): NoMedida => ({ ok: false, msg: { es, en } });
+const SUYO = no("Es de un negocio o de una cuenta tuya: lo cierra otra persona del equipo.", "It belongs to a business or account of yours: another team member closes it.");
 export type MedidaAdmin = { id: string; estado: EstadoMedida; nombre: Bi; porciones: number; fecha: string; pidio: string; cents: number | null; vence: string | null; numero: string | null };
 export async function medida360(negocio: string): Promise<{ ciudad: boolean; mes: number; ofrece: number; pedidos: MedidaAdmin[] }> {
   const n = (await qAcceso<{ ciudad: boolean; mes: number; ofrece: number }>({ sistema: "medida" }, `select flag_en_ciudad('comida.pastel_medida', b.city_id) as ciudad, (select count(*)::int from medidas m where m.business_id = b.id and m.created_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone) as mes,
@@ -30,7 +30,8 @@ export async function cerrarMedida(s: Staff, x: { id: string; motivo: unknown })
     r = await txAcceso({ sistema: "medida" }, async (c): Promise<{ ok: true } | NoMedida> => {
       const v = (await c.query<{ estado: string; biz: string; uid: string; city: string }>(`select estado, business_id as biz, user_id::text as uid, city_id as city from medidas where id = $1::uuid and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [x.id, s.ciudadesRol])).rows[0];
       if (!v) return no("Ese pedido de precio no existe o no es de tus ciudades.", "That price request does not exist or is not in your cities.");
-      if ((await esSuNegocio(c, s.id, v.biz)) || (await esSuPersona(c, s.id, v.uid))) return no("Es de un negocio o de una cuenta tuya: lo cierra otra persona del equipo.", "It belongs to a business or account of yours: another team member closes it.");
+      if (await esSuNegocio(c, s.id, v.biz)) return SUYO;
+      if (await esSuPersona(c, s.id, v.uid)) return SUYO;
       if (v.estado === "cerrada") return { ok: true };
       if (v.estado !== "pidiendo" && v.estado !== "precio") return no("Ese pedido de precio ya no está abierto.", "That price request is no longer open.");
       await c.query(`update medidas set estado = 'cerrada', cerrada_por = $2::uuid, cerrada_motivo = $3 where id = $1::uuid`, [x.id, s.id, m]);
@@ -43,5 +44,3 @@ export async function cerrarMedida(s: Staff, x: { id: string; motivo: unknown })
   await alNegocio(x.id, "biz_med_cerrada", `biz_med_cerrada:${x.id}`);
   return { ok: true };
 }
-/* Para la ayuda y El Compa: si su ciudad lo tiene encendido. */
-export const pastelEnCiudad = async (ciudad: string): Promise<boolean> => (await db().query<{ si: boolean }>(`select flag_en_ciudad('comida.pastel_medida', $1) as si`, [ciudad])).rows[0]?.si === true;
