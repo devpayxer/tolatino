@@ -1,6 +1,6 @@
-// F-2 (LG; plan docs/diseno/plan/fogon-f2.md) · El motor del Fogón, del lado del servidor. Los números son los de su lista de comprobaciones. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
+// F-2 (LG; plan docs/diseno/plan/fogon-f2.md) · El motor del Fogón, del lado del servidor. Los números son los de su lista de comprobaciones. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (_fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f2.cjs
-const X = require('../lib/fogon.cjs')();
+const X = require('./_fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 X.correr(async () => {

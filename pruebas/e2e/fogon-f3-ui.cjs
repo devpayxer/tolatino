@@ -1,11 +1,11 @@
 // F-3 (LG; plan docs/diseno/plan/fogon-f3.md) · El cliente en el navegador, con dos personas a la vez (teléfono 390 y computadora 1440): la pieza de la ficha, la venta, la última pieza pedida
-// Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
+// Escribe ✓ o ✗ por comprobación (_fogon.cjs).
 // por los dos, el reloj (no lo mueve la hora del teléfono; F5 lo conserva), la última plaza de una hora, pagar (dos toques, un pago), el confirmado con su código y cambiar la hora.
 // Crea sus datos; al terminar suspende el negocio y deja el interruptor como estaba. Uso: node pruebas/e2e/fogon-f3-ui.cjs
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright');
 const NN = require('../lib/negocio-nuevo.cjs');
-const X = require('../lib/fogon.cjs')();
+const X = require('./_fogon.cjs')();
 const { ok, db, q1 } = X;
 const OUT = ENT.S + '/cap/', B = ENT.B;
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
