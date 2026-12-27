@@ -41,12 +41,15 @@ const envDeLaApp = new Proxy(process.env, { get: (t, k) => (k === 'DATABASE_URL'
 const procesoDeLaApp = new Proxy(process, { get: (t, k) => { if (k === 'env') return envDeLaApp; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
 const esDb = (rel) => rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts');
 // La gemela de una db.ts cargada por la prueba: el mismo archivo, con el rol de la app. Lo que la prueba le cambie a la suya (D.db = …) vale también para el código.
-const GEMELAS = new WeakMap();
+const GEMELAS = new WeakMap(), DE_LA_APP = new WeakSet();
 function conGemela(mod, hacer) {
   const D = mod.exports, de0 = { ...D }; let G = null;
   const gemela = () => { if (!G) { G = hacer(); const fin = D.db; if (typeof fin === 'function') try { const p = fin(), e = p.end.bind(p); p.end = async (...a) => { try { await G.db().end(); } catch { /* sin abrir o ya cerrada */ } return e(...a); }; } catch { /* sin base: lo dirá quien la use */ } } return G; };
-  GEMELAS.set(D, new Proxy(D, { get: (t, k) => (k in de0 && t[k] === de0[k] ? gemela()[k] : t[k]) }));
+  const P = new Proxy(D, { get: (t, k) => (k in de0 && t[k] === de0[k] ? gemela()[k] : t[k]) });
+  GEMELAS.set(D, P); DE_LA_APP.add(P);
 }
+// ¿Esta base es la del código (rol de la app)? Entonces quien pide se declara y se firma de verdad (acceso-doble.cjs): sin firma, RLS no deja ver nada.
+const conRolDeLaApp = (B) => !!B && DE_LA_APP.has(B);
 const paraElCodigo = (stubs) => new Proxy(stubs, { get: (t, k) => { const v = t[k]; return v && typeof v === 'object' && GEMELAS.has(v) ? GEMELAS.get(v) : v; } }); // sin copiar: lo que la prueba cambie después en sus dobles se ve
 function evaluar(rel, js, mod, req, deLaPrueba = false) {
   if (deLaPrueba && esDb(rel)) { evaluarUno(rel, js, mod, req, process); return conGemela(mod, () => { const g = { exports: {} }; evaluarUno(rel, js, g, req, procesoDeLaApp); return g.exports; }); }
@@ -99,7 +102,7 @@ function cargar(rel, stubs = {}) {
     // la real, que necesita la petición): { 'apps/web/lib/idioma.ts': { idioma: async () => 'en' } }, o una función que lea tu variable (SESION.lang en equipo9b).
     // 24 dic (S-114) · Lo que frena un pago a un repartidor: el real, con los dobles de quien lo carga.
     if (m === './repartidor-freno') return cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), ...stubs });
-    if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
+    if (/(^|\/)su-persona$/.test(m)) { const b = stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db']; return cargar('apps/web/lib/su-persona.ts', b ? { './db': b } : {}); } // con la base de quien la carga: declara quién pide
     // Seguridad · S-99 · LA regla de lo reservado para el equipo (lib/delicado-equipo.ts) son textos de SQL y la llave sellada: se carga la real, sin stub.
     if (/(^|\/)delicado-equipo$/.test(m)) return cargar('apps/web/lib/delicado-equipo.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './cifrado': cargar('apps/web/lib/cifrado.ts') });
     if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
@@ -279,4 +282,6 @@ function cargarApp(rel, stubs = {}, o = {}) {
   };
   return uno(rel);
 }
-module.exports = { cargar, cargarApp, RAIZ };
+// La base con la que entra el código del servidor cuando la prueba le pasa D: para cortarle la conexión o perderle una respuesta (la de la prueba es otra).
+const baseDelCodigo = (D) => GEMELAS.get(D) ?? D;
+module.exports = { cargar, cargarApp, conRolDeLaApp, baseDelCodigo, RAIZ };

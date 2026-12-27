@@ -7,7 +7,7 @@
 //   O · con un «no» claro del banco no sale (restaurante, repartidor, DoorDash) y con otra tarjeta sí.   J · el repartidor propio.   M · el cobro o la cancelación los anota el aviso de la pasarela.
 const ENT = require('../lib/entorno.cjs');
 const { randomUUID } = require('crypto');
-const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { cargarApp, baseDelCodigo } = require('../lib/ts-servidor.cjs'); // baseDelCodigo: la conexión del servidor, no la de la prueba
 let mal = 0, n = 0;
 const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'} ${t}${c ? '' : ` → ${JSON.stringify(x)}`}`); };
 (async () => {
@@ -79,7 +79,7 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
       if (r.ok) { const e = await cierra('otra vez', u, pm, k); ok(!(await sueltaAbierta(pm)).some((x) => x.subject_id === `suelta:${e?.pi}`), 'la alerta abierta nunca es la de un pedido vivo', await sueltaAbierta(pm)); }
       else ok(!(await sims(pm)).some((x) => x.status === 'requires_capture' && !ab.some((y) => y.subject_id === `suelta:${x.id}`)), 'si no entra, lo retenido tiene su alerta', { r, s: await sims(pm) }); }
     console.log('G · se guarda y se pierde la respuesta');
-    { const [u, pm, k] = await uno(), pool = T.DB.db(), con = pool.connect.bind(pool);
+    { const [u, pm, k] = await uno(), pool = baseDelCodigo(T.DB).db(), con = pool.connect.bind(pool);
       pool.connect = async (...a) => { const c = await con(...a); if (!c || a.length) return c; const q0 = c.query.bind(c), rel = c.release.bind(c); let mio = false;
         c.query = (s, ...r) => { if (typeof s === 'string' && /pedido:/.test(s)) mio = true; if (mio && s === 'commit') { mio = false; return q0('commit').then(() => { throw new Error('prueba: se perdio la respuesta'); }); } return q0(s, ...r); };
         c.release = (...z) => { c.query = q0; c.release = rel; return rel(...z); }; return c; };
@@ -88,7 +88,7 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
     for (const lento of [0, 1500]) { const [u, pm, k] = await uno(); await falla(k); P.liberar = async (...a) => { await new Promise((r) => setTimeout(r, lento)); return lib0.apply(P, a); }; const D = await Promise.all([enviar(u, pm, k), enviar(u, pm, k)]); P.liberar = lib0; await sinFalla();
       ok(D.filter((x) => x.ok).length === 1, `entra uno (soltar tarda ${lento} ms)`, D); await cierra(`${lento} ms`, u, pm, k); }
 
-    const GR = L('guardia-retencion'), pool = T.DB.db();
+    const GR = L('guardia-retencion'), pool = baseDelCodigo(T.DB).db();
     // Una conexión cuyo commit pierde la respuesta; `tarde`: la base lo confirma ms después de que quien lo pidió ya se dio por cortado.
     const conCorte = async (hace) => { const con = pool.connect.bind(pool);
       pool.connect = async (...a) => { const c = await con(...a); if (!c || a.length) return c; const q0 = c.query.bind(c), rel = c.release.bind(c); let mio = false, espera = null;
@@ -128,7 +128,7 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
       const a = await suelta(), c1 = await pool.connect(), g1 = GR.guardia(c1); await c1.query('begin'); await g1.tomar(a.r); await CO.soltarSuelta(a.r.pi, { ...a.r, sinGuardar: true }); let tiro = null; try { await g1.guardar(); } catch (e) { tiro = String(e.message); await g1.fallo(); } c1.release();
       ok(/se está soltando/.test(tiro || '') && (await estado(a.r.pi)) === 'canceled', 'soltada primero: el otro no se guarda con ella', tiro);
       const ref = await pedido(), b = await suelta(), c2 = await pool.connect(), g2 = GR.guardia(c2); await c2.query('begin'); await g2.tomar(b.r); await c2.query(`select pg_advisory_xact_lock(hashtext($1))`, [CO.candadoRetencion(b.r.pi)]);
-      await c2.query(`select set_config('app.sistema', 'cobros', true)`).catch(() => undefined); let acabo = false; const s = CO.soltarSuelta(b.r.pi, { ...b.r, sinGuardar: true }).then((x) => { acabo = true; return x; }); await duerme(700); const antes = [acabo, await estado(b.r.pi)];
+      await L('acceso-db').ponerAcceso(c2, { sistema: 'cobros' }); /* guarda como el servidor: diciendo quién pide */ let acabo = false; const s = CO.soltarSuelta(b.r.pi, { ...b.r, sinGuardar: true }).then((x) => { acabo = true; return x; }); await duerme(700); const antes = [acabo, await estado(b.r.pi)];
       const u2 = await c2.query('update payments set stripe_payment_intent = $2 where id = $1::bigint', [ref.pid, b.r.pi]); await c2.query('commit'); c2.release(); const fin = await s;
       ok(!antes[0] && antes[1] === 'requires_capture' && u2.rowCount === 1 && fin.e === 'retenida' && (await estado(b.r.pi)) === 'requires_capture', 'guardándose en ese instante: se espera, se ve y no se suelta', { antes, fin, u2: u2.rowCount }); }
     console.log('M · lo anota el aviso de la pasarela');
