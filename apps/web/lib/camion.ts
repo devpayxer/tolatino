@@ -30,6 +30,14 @@ export async function paradasDe(negocio: string, dias = 7): Promise<ParadaVista[
   return (await db().query<ParadaVista>(`select ${VISTA} from camion_paradas p join cities c on c.id = p.city_id
     where p.business_id = $1 and p.estado in ('publicada', 'aqui') and p.hasta > now() and p.desde < now() + make_interval(days => $2::int) and camion_encendido(p.business_id) order by p.desde limit 40`, [negocio, dias])).rows;
 }
+/* La pieza de su página: sus paradas, y si todo lo que vende sale en ellas. null: no es un camión, o está apagado. */
+export async function camionEnFicha(negocio: string): Promise<{ L: ParadaVista[]; solo: boolean } | null> {
+  if (!NEGOCIO.test(negocio)) return null;
+  const k = (await db().query<{ on: boolean; solo: boolean }>(`select camion_encendido($1) as on, camion_solo_paradas($1) as solo`, [negocio])).rows[0];
+  if (!k?.on) return null;
+  const L = await paradasDe(negocio, 14);
+  return L.length || k.solo ? { L, solo: k.solo } : null;
+}
 /* Los camiones de hoy en una ciudad: los que están y los que llegan. Cursor: el último visto. */
 export type CamionHoy = ParadaVista & { negocio: string; nombre: string; foto: string | null };
 export async function camionesHoy(ciudad: string): Promise<CamionHoy[]> {
@@ -44,7 +52,15 @@ async function horas(c: Q, parada: string, prep: number): Promise<Hora[]> {
      from camion_paradas p join cities c on c.id = p.city_id cross join lateral generate_series(p.desde, p.hasta - interval '30 minutes', interval '${CADA_MIN} minutes') t(at)
     where p.id = $1::bigint and p.estado in ('publicada', 'aqui') and now() < p.hasta - interval '30 minutes' and t.at - make_interval(mins => $2::int) > now() order by t.at`, [parada, prep])).rows;
 }
-export async function horasParada(negocio: string, parada: string, prep: number): Promise<{ ok: true; parada: ParadaVista; horas: HoraParada[] } | (NoCamion & { sigue: ParadaVista | null })> {
+/* Lo que tarda ESE carrito: el negocio y el plato que más. */
+export async function horasDelCarrito(negocio: string, parada: string, items: string[]): Promise<HorasParada> {
+  if (!NEGOCIO.test(negocio)) return { ...no("Esta parada ya no recibe pedidos.", "This stop no longer takes orders."), sigue: null };
+  const L = items.filter((x) => ID.test(x)).slice(0, 40);
+  const n = (await db().query<{ n: number }>(`select coalesce((select prep_min from delivery_settings where business_id = $1), 20) + coalesce((select max(i.extra_min) from items i where i.business_id = $1 and i.id = any($2::bigint[])), 0) as n`, [negocio, L])).rows[0]!.n;
+  return horasParada(negocio, parada, n);
+}
+export type HorasParada = { ok: true; parada: ParadaVista; horas: HoraParada[] } | (NoCamion & { sigue: ParadaVista | null });
+export async function horasParada(negocio: string, parada: string, prep: number): Promise<HorasParada> {
   const L = await paradasDe(negocio, 28), p = ID.test(parada) ? L.find((x) => x.id === parada) : undefined, H = p?.recibe ? await horas(db(), p.id, prep) : [];
   if (p && H.length) return { ok: true, parada: p, horas: H.map(({ h, llena }) => ({ h, llena })) };
   return { ...no("Esta parada ya no recibe pedidos.", "This stop no longer takes orders."), sigue: L.find((x) => x.recibe && x.id !== parada) ?? null };
@@ -82,14 +98,14 @@ export async function guardarParada(c: PoolClient, op: string, x: PlanParada): P
 /* ── Quien pidió ── */
 export async function camionDelPedido(userId: string, numero: string): Promise<PedidoCamion | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
-  const r = (await qAcceso<Omit<PedidoCamion, "cambio"> & { nuevo: string; antes: string; limite: string | null; mi: string | null }>({ usuario: userId },
+  const r = (await qAcceso<Omit<PedidoCamion, "cambio"> & { nuevo: string; antes: string; limite: string | null }>({ usuario: userId },
     `select p.id::text as parada, p.business_id as negocio, q.lugar, p.lugar as nuevo, q.lugar as antes, st_y(p.punto::geometry) as lat, st_x(p.punto::geometry) as lng, to_char(p.desde at time zone c.timezone, 'HH24:MI') as desde, to_char(p.hasta at time zone c.timezone, 'HH24:MI') as hasta,
-            to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, p.dia = (now() at time zone c.timezone)::date as hoy, p.estado, to_char(p.llego_at at time zone c.timezone, 'HH24:MI') as llego, p.tarde_at is not null and p.estado = 'publicada' as tarde, p.motivo,
+            to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, p.dia::text as dia, p.dia = (now() at time zone c.timezone)::date as hoy, p.estado, to_char(p.llego_at at time zone c.timezone, 'HH24:MI') as llego, p.tarde_at is not null and p.estado = 'publicada' as tarde, p.motivo, case when o.status = 'cancelled' and o.cancel_reason in ('parada_cancelada', 'parada_no_llego', 'parada_cambio') then substr(o.cancel_reason, 8) end as devuelto,
             case when q.vez < p.vez and o.status in ('pending', 'confirmed') and p.estado in ('publicada', 'aqui') and q.contesta_hasta > now() then to_char(q.contesta_hasta at time zone c.timezone, 'HH24:MI') end as limite
        from camion_pedidos q join operations o on o.id = q.operation_id join camion_paradas p on p.id = q.parada_id join cities c on c.id = q.city_id where o.number = $1 and o.user_id = $2::uuid and o.kind = 'order'`, [numero, userId])).rows[0];
   if (!r) return null;
-  const { nuevo, antes, limite, mi: _mi, ...x } = r;
-  return { ...x, cambio: limite ? { antes, lugar: nuevo, mi: "", hasta: limite } : null };
+  const { nuevo, antes, limite, ...x } = r;
+  return { ...x, cambio: limite ? { antes, lugar: nuevo, hasta: limite } : null };
 }
 /* «Sí, recojo ahí». Decir que no es cancelar gratis, por el camino de siempre (puedeCancelar lo deja). */
 export async function aceptarLugar(userId: string, numero: string): Promise<{ ok: true } | NoCamion> {
@@ -114,7 +130,7 @@ async function decir(x: Pedido, tpl: string, v: Record<string, string | Bi>, lla
   await (await import("./avisos")).avisar(x.uid, tpl, { negocio: x.negocio, num: x.num, lugar: x.lugar, dia: diaTexto(x.dia), hora: horaPared(x.hora), ...v }, { href: `/pedido/${x.num}`, ref: ["order", x.num], unaVez: llave });
 }
 async function alCamion(biz: string, tpl: string, v: import("./aviso-dinero").VarsNegocio, llave: string, ref?: [string, string]) {
-  await (await import("./avisos")).avisarNegocio(biz, tpl, v, { href: `/panel/${biz}/pedidos/paradas`, unaVez: llave, ...(ref ? { ref } : {}) });
+  await (await import("./avisos")).avisarNegocio(biz, tpl, v, { href: `/panel/${biz}/paradas`, unaVez: llave, ...(ref ? { ref } : {}) });
 }
 /* Un pedido que ya no va: la base dice si de verdad toca devolverlo, con su fila tomada; todo vuelve una vez, con la llave de siempre. */
 async function devolver(op: string): Promise<void> {

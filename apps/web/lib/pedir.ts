@@ -32,7 +32,8 @@ import { congelarDrive, reglaDriveDe } from "./drive-dinero";
 import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
 import { alcoholOkSql, datoPublico, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
-import { errorCamion, guardarParada, reservarParada, type PlanParada } from "./camion";
+import { errorCamion, guardarParada, paradasDe, reservarParada, type PlanParada } from "./camion";
+import type { ParadaVista } from "./camion-comun";
 import { ajustesApertura, apartarApertura, errorApertura, fechasApertura, reservarApertura, type DiaApertura, type PlanApertura } from "./apertura";
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
@@ -84,6 +85,7 @@ export type PEstado = {
   canOrd: boolean; later: boolean; closed: boolean; closedT: string; closedS: string; readyMin: number; now: number; openAt: number | null;
   sched: boolean; slots: PSlot[]; free: boolean; freeLeft: number | null; low: number; dia: string;
   encargos: { on: boolean; efectivo: boolean; entrega: boolean }; // P-2 · toma encargos (aunque esté cerrado, en pausa o pasado el último pedido), si se pagan en efectivo al recoger y si los entrega (P-2b)
+  camion: { solo: boolean /* todo lo que vende sale en sus paradas */; paradas: ParadaVista[] } | null; // C-9 · un camión con paradas (lib/camion.ts)
   otroDia: { fecha: string; dia: Bi; corto: Bi; modos: ("delivery" | "pickup")[] } | null; // F-1 · recibe pedidos para otro día (el primero con sitio), con las formas de ese día
   auto: boolean; // acepta pedidos al instante ahora (abierto y sin pausa): con tarjeta, se cobra al enviar
   autoTope: TopeAuto; // C-4a · desde cuánto un pedido es grande y lo decide una persona
@@ -230,7 +232,7 @@ function calcEstado(b: Base, R: [number, number][], usados: number, cap: number,
   const dlv = dlvOk ? { zone: b.zone_mi, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, travel: b.travel_min, tip: b.ask_tip, ext: b.who === "external" ? b.external_app : null,
     hasta: dlvTo, d1: readyMin + b.travel_min, d2: readyMin + 2 * b.travel_min } : null;
   return { canOrd: canOrd && (!later || slots.length > 0) && modes.length > 0, later, closed: !!closedT, closedT, closedS, readyMin, now, openAt: sig?.[0] ?? null, sched: b.scheduled_orders, slots,
-    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, otroDia: null, auto: enciendeAuto(b), autoTope: topeAuto(b) };
+    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, otroDia: null, camion: null, auto: enciendeAuto(b), autoTope: topeAuto(b) };
 }
 
 /* ¿El negocio cobra de esta forma ahora? null = sí. Efectivo al recoger (pay_cash_pickup), efectivo al entregar (pay_cash_delivery, solo con su equipo: una app
@@ -341,6 +343,7 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
   const m = armar(b, F, est, es);
   est.encargos = await ponerEncargos(b, F, m, tope);
   const forma = formasDePedido(b); if (!forma.ordOff) await ponerOtroDia(b, F, m, est, es);
+  await ponerCamion(b, F, m, est, es, !forma.ordOff && forma.pickOk);
   const rec = forma.pickOk && b.pay_cash_pickup, ent = forma.dlvOk && b.pay_cash_delivery && b.who !== "external";
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address, telefono: b.phone, pickupNote: tx(b.pickup_note, es), lat: b.lat, lng: b.lng, pro: b.plan === "pro" },
@@ -370,6 +373,10 @@ async function ponerOtroDia(b: Base, F: Awaited<ReturnType<typeof filas>>, m: Re
     est.closedT = E2(`Abre ${que} a las ${horaPared(prox.hora)}`, `Opens ${que} at ${horaPared(prox.hora)}`);
   } else if (!est.closedT) est.closedT = E2("Hoy ya no toma pedidos", "No more orders today");
   est.closedS = prox?.dia === d.fecha ? E2("Pide desde ahora y elige la hora.", "Order now and pick the time.") : E2(`Pide desde ahora para el ${dia.es}.`, `Order now for ${dia.en}.`);
+  await deOtroDia(F, m);
+}
+/* Los platos como se piden para otro día: lo «agotado hoy», lo que queda hoy y el horario de ahora no cuentan. */
+async function deOtroDia(F: Awaited<ReturnType<typeof filas>>, m: ReturnType<typeof armar>): Promise<void> {
   const ago = F.i.filter((i) => m.items[i.id]?.ago || m.items[i.id]?.hrsOff || m.items[i.id]?.left != null);
   const nunca = !ago.length ? new Set<string>() : new Set((await db().query<{ id: string }>(`select i.id::text from items i where i.id = any($1::bigint[]) and ${CONTROL_OK("i")} and i.sold_out and (i.sold_out_until = 'manual' or i.sold_out_at is null)`, [ago.map((i) => i.id)])).rows.map((x) => x.id));
   for (const i of ago) {
@@ -377,6 +384,22 @@ async function ponerOtroDia(b: Base, F: Awaited<ReturnType<typeof filas>>, m: Re
     it.hrsOff = false; it.hrsC = null; it.hasta = null; if (i.stk === "day") it.left = null;
     it.ago = nunca.has(i.id) || (i.stk === "qty" && i.quedan <= 0) || it.grp.some((k) => m.grps[k]!.req && m.grps[k]!.o.every((o) => o.off));
   }
+}
+
+/* C-9 · Un camión: sus paradas y si todo lo que vende sale en ellas (T1). Entonces no hay pedido «ahora» ni «para otro día»: se elige la parada, y el servidor lo decide otra vez al enviar. */
+async function ponerCamion(b: Base, F: Awaited<ReturnType<typeof filas>>, m: ReturnType<typeof armar>, est: PEstado, es: boolean, pide: boolean): Promise<void> {
+  const k = (await db().query<{ on: boolean; solo: boolean }>(`select camion_encendido($1) as on, camion_solo_paradas($1) as solo`, [b.id])).rows[0]!, solo = k.solo;
+  if (!k.on && !solo) return;
+  const L = await paradasDe(b.id, 14);
+  if (!L.length && !solo) return;
+  const paradas = L.filter((x) => x.recibe && pide && b.pay_card);
+  est.camion = { solo, paradas };
+  if (!solo) return;
+  const E2 = (x: string, y: string) => dosIdiomas(es, x, y);
+  est.canOrd = false; est.otroDia = null; est.closed = false; // dónde está y cuándo lo dice su pieza (Paradas.tsx)
+  est.closedT = paradas.length ? "" : L.length ? E2("Esta parada ya no recibe pedidos", "This stop no longer takes orders") : E2("Todavía no hay paradas esta semana", "No stops yet this week");
+  est.closedS = "";
+  if (!paradas.some((x) => x.hoy)) await deOtroDia(F, m);
 }
 
 /* P-2 · Los productos por encargo en el menú: su regla para la hoja. Hoy no los limita (ni el horario de ahora ni «agotado por hoy»); sin encargos en esta

@@ -1,4 +1,5 @@
 "use server";
+import { horasDelCarrito, type HorasParada } from "@/lib/camion";
 import { avisarNegocio } from "@/lib/avisos";
 import { after } from "next/server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
@@ -54,6 +55,12 @@ export async function fechasParaOtroDia(negocio: string, lineas: { item: string;
   const L = Array.isArray(lineas) ? lineas.slice(0, 41) : [];
   if (L.length > 40) return { ok: false, msg: { es: "Revisa tu pedido.", en: "Check your order." } };
   return fechasOtroDia(String(negocio ?? ""), L.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })), modo === "delivery" ? "delivery" : "pickup");
+}
+
+/* C-9 · Las horas de una parada para este carrito; si ya no recibe, cuál sigue. Sin cuenta también: no dice nada de nadie. */
+export async function horasDeParada(negocio: string, parada: string, items: string[]): Promise<HorasParada> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "Recarga la página.", en: "Reload the page." }, sigue: null };
+  return horasDelCarrito(String(negocio ?? ""), String(parada ?? ""), Array.isArray(items) ? items.map(String) : []);
 }
 
 /* 9n-21 · «Aplicar» un cupón para seguidores en el pago: el servidor revisa (sin apartar nada); el pedido lo vuelve a revisar con el candado puesto. */

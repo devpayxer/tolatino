@@ -49,6 +49,9 @@ import { fogonDeFicha } from "@/lib/fogon-cliente";
 import { pastelesDe } from "@/lib/medida";
 import { PastelesPieza } from "./PastelesPieza";
 import { semanaEnFicha } from "@/lib/semana";
+import { camionEnFicha } from "@/lib/camion";
+import { CamionPieza } from "./Paradas";
+import { diaTexto, horaPared } from "@/lib/encargos-comun";
 import { SemanaPieza } from "./SemanaPieza";
 import { FogonPieza } from "./FogonPieza";
 import { CFG_FICHA } from "@/lib/ficha-nueva";
@@ -272,7 +275,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // F-3 · La venta con fecha abierta, encima del menú (solo comida).
   const fv = f.cat === "NEG-FOOD" && !vistaEquipo ? await fogonDeFicha(f.id) : null, pm = f.cat === "NEG-FOOD" && !vistaEquipo ? await pastelesDe(f.id) : []; // C-7c · y sus pasteles a la medida, una sección más
   const sem = f.cat === "NEG-FOOD" && !vistaEquipo ? await semanaEnFicha(f.id) : null; // C-10 · y su comida por semana
-  const fogon = fv || sem || pm.length ? <div className="flex flex-col gap-6">{fv ? <FogonPieza f={fv} es={lang === "es"} /> : null}{sem ? <SemanaPieza negocio={f.id} s={sem} es={lang === "es"} /> : null}{pm.length ? <PastelesPieza L={pm} es={lang === "es"} /> : null}</div> : null;
+  const cam = f.cat === "NEG-FOOD" && !vistaEquipo ? await camionEnFicha(f.id) : null; // C-9 · y, si es un camión, sus paradas
+  if (cam?.solo) { const c = cam.L[0], a = c?.estado === "aqui"; f.abierto = a; f.estado = a ? dosIdiomas(lang === "es", `Aquí ahora · hasta las ${horaPared(c!.hasta)}`, `Here now · until ${horaPared(c!.hasta)}`) : c ? dosIdiomas(lang === "es", `Llega ${c.hoy ? "hoy" : `el ${diaTexto(c.dia).es}`} a las ${horaPared(c.desde)}`, `Arrives ${c.hoy ? "today" : diaTexto(c.dia).en} at ${horaPared(c.desde)}`) : dosIdiomas(lang === "es", "Sin paradas", "No stops"); }
+  const fogon = cam || fv || sem || pm.length ? <div className="flex flex-col gap-6">{cam ? <CamionPieza negocio={f.id} L={cam.L} pide={!!menu?.estado.camion?.paradas.length} es={lang === "es"} /> : null}{fv ? <FogonPieza f={fv} es={lang === "es"} /> : null}{sem ? <SemanaPieza negocio={f.id} s={sem} es={lang === "es"} /> : null}{pm.length ? <PastelesPieza L={pm} es={lang === "es"} /> : null}</div> : null;
   // 9t-2 · Buscar abre un plato directo en su hoja (?plato=<id>): la ficha lo abre al hidratar si su menú lo tiene y se puede pedir.
   const platoInicial = sp.plato && /^\d{1,19}$/.test(sp.plato) ? sp.plato : undefined;
   // 9t · ?producto=<id> (de vuelta de entrar con el corazón, o desde Mi cuenta › Guardados): la hoja del producto del mercado o de la tienda.

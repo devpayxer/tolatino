@@ -10,15 +10,18 @@ import { esSuNegocio } from "./su-persona";
    dinero (Transacciones › aprobar); queda en la auditoría y se avisa al negocio. El equipo ve cuántos pedidos hay, nunca de quién. */
 type R = { ok: true } | NoCamion;
 const no = (es: string, en: string): NoCamion => ({ ok: false, msg: { es, en } });
-export type ParadaAdmin = ParadaVista & { pedidos: number; devueltos: number; motivo: string | null; equipo: boolean };
-export type Camion360 = { es: boolean; ciudad: boolean; permiso: boolean; paradas: ParadaAdmin[] };
+export type ParadaAdmin = ParadaVista & { pedidos: number; devueltos: number; motivo: string | null; equipo: boolean; cobrado: number; hitos: { publico: string; pregunto: string | null; tarde: string | null; llego: string | null; cerro: string } };
+const H = (x: string) => `to_char(${x} at time zone c.timezone, 'YYYY-MM-DD HH24:MI')`;
+export type Camion360 = { es: boolean; ciudad: boolean; permiso: boolean; vivas: number; paradas: ParadaAdmin[] };
 export async function camion360(negocio: string): Promise<Camion360> {
   const b = (await qAcceso<{ es: boolean; ciudad: boolean; permiso: boolean }>(SIS, `select b.subcategory_ids && array['NEG-FOOD-06', 'NEG-FOOD-07']::text[] as es, flag_en_ciudad('comida.camion', b.city_id) as ciudad, camion_permiso(b.id) as permiso from businesses b where b.id = $1`, [negocio])).rows[0];
-  if (!b) return { es: false, ciudad: false, permiso: false, paradas: [] };
+  if (!b) return { es: false, ciudad: false, permiso: false, vivas: 0, paradas: [] };
   const paradas = (await qAcceso<ParadaAdmin>(SIS, `select ${VISTA}, p.motivo, p.cancelo_equipo as equipo, (select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p.id and (camion_vivo(o.status) or o.status = 'done')) as pedidos,
-      (select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p.id and o.status = 'cancelled') as devueltos
+      (select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p.id and o.status = 'cancelled') as devueltos,
+      (select coalesce(sum(o.total_cents), 0)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p.id and o.status in ('confirmed', 'done')) as cobrado,
+      json_build_object('publico', ${H("p.created_at")}, 'pregunto', ${H("p.pregunta_at")}, 'tarde', ${H("p.tarde_at")}, 'llego', ${H("p.llego_at")}, 'cerro', ${H("p.updated_at")}) as hitos
     from camion_paradas p join cities c on c.id = p.city_id where p.business_id = $1 order by (p.estado in ('publicada', 'aqui')) desc, p.desde desc limit 20`, [negocio])).rows;
-  return { ...b, paradas };
+  return { ...b, vivas: paradas.filter((p) => p.estado === "publicada" || p.estado === "aqui").length, paradas };
 }
 export async function cancelarParadaEquipo(s: Staff, x: { parada: string; motivo: unknown }): Promise<R> {
   if (!s.puede("tx", "aprobar")) return no("Tu rol no devuelve dinero (es el permiso de dinero).", "Your role does not refund money (it's the money permission).");
@@ -38,7 +41,7 @@ export async function cancelarParadaEquipo(s: Staff, x: { parada: string; motivo
     });
   } catch (e) { const y = errorCamion(e); if (y) return { ok: false, msg: y }; throw e; }
   if (!r.ok) return r;
-  await (await import("./avisos")).avisarNegocio(r.biz, "biz_cam_equipo", { lugar: r.lugar, dia: diaTexto(r.dia), motivo: m }, { href: `/panel/${r.biz}/pedidos/paradas`, unaVez: `biz_cam_equipo:${x.parada}` });
+  await (await import("./avisos")).avisarNegocio(r.biz, "biz_cam_equipo", { lugar: r.lugar, dia: diaTexto(r.dia), motivo: m }, { href: `/panel/${r.biz}/paradas`, unaVez: `biz_cam_equipo:${x.parada}` });
   await seguir(x.parada);
   return { ok: true };
 }
