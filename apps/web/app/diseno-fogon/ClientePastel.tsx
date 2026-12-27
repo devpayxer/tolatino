@@ -84,7 +84,7 @@ function Pedir({ c }: { c: Ctx }) {
     <div className={caja}><Foto src={PASTEL.rosa} w={480} className="h-[190px] rounded-[14px]" /><div className="mt-3.5 flex items-baseline justify-between gap-3"><span className="font-display text-[18px] font-extrabold tracking-[-0.03em]">{nombre(c)}</span><span className="text-[13.5px] font-bold">{E2("Desde $150", "From $150")}</span></div>
       <div className="mt-2.5">{detalles(c).slice(0, 4).map(([a, b]) => <Linea key={a} a={a} b={b} />)}</div></div>) : null;
   return <Marco c={c} titulo={nombre(c)} sub={E2("DESDE $150 · PIDE CON 5 DÍAS", "FROM $150 · ORDER 5 DAYS AHEAD")} izq={izq} der={der}
-    barra={<div className="grid gap-2"><Button variant="action" block onClick={nada}>{E2("Pedir precio", "Ask for a price")}</Button><div className="text-center text-[12px] font-medium text-ink/65">{E2("Gratis. Te responde en menos de 24 horas.", "Free. You’ll hear back within 24 hours.")}</div></div>} />;
+    barra={<div className="grid gap-2"><Button variant="action" block onClick={nada}>{E2("Pedir precio", "Ask for a price")}</Button><div className="text-center text-[12px] font-medium text-ink/65">{E2("Pedir es gratis. Si no responde en 24 horas, se cierra solo.", "Asking is free. If they don’t reply in 24 hours, it closes on its own.")}</div></div>} />;
 }
 
 /* ── 3. Llegó el precio ── */
@@ -96,13 +96,18 @@ const Pedido = ({ c }: { c: Ctx }) => (
     <div className="mt-3 flex items-start gap-3"><Miniatura src={PASTEL.flores} /><p className="m-0 min-w-0 text-[13px] font-medium leading-[1.5] text-ink/75">{idea(c)}</p></div>
     <div className="mt-2.5 border-t border-ink/[.07]">{detalles(c).map(([a, b]) => <Linea key={a} a={a} b={b} />)}</div>
   </div>);
+/* Con una alergia marcada, antes de aprobar: el texto que ya usa AlergiaPedido.tsx al pagar. */
+const Alergia = ({ c }: { c: Ctx }) => (
+  <div className="flex items-start gap-[11px] rounded-2xl bg-pro/[.16] px-4 py-3.5"><span className="grid flex-none pt-px"><Icon name="info" size={17} color="var(--tl-pro-ink)" /></span>
+    <div className="min-w-0"><div className="text-[13.5px] font-bold">{c.E2("Marcaste una alergia: nueces", "You marked an allergy: tree nuts")}</div><p className="m-0 mt-1 text-[12.5px] font-medium leading-[1.5] text-ink/75">{c.E2("Ninguna cocina puede garantizar cero contacto con un alérgeno. Si tu alergia es grave, llama antes de pedir.", "No kitchen can guarantee zero contact with an allergen. If your allergy is severe, call before ordering.")}</p></div></div>);
 function Precio({ c }: { c: Ctx }) {
   const { E2 } = c;
   const izq = (
     <>
       <Encabezado k={E2("TE PUSIERON PRECIO", "YOUR PRICE IS IN")} t={usd(PRECIO)} s={E2("Vale hasta el sábado 2 de enero, 4:10 PM.", "Good until Saturday, January 2, 4:10 PM.")}>
-        <div className="mt-4 rounded-[14px] bg-ink/5 px-4 py-3"><div className="text-[12.5px] font-bold">Cocina Doña Lila</div><p className="m-0 mt-1 text-[13.5px] font-medium leading-[1.5]">{E2("Dos pisos, 30 porciones. Las flores son de azúcar y «Valeria» va en dorado. La receta no lleva nueces.", "Two tiers, 30 servings. The flowers are sugar and “Valeria” goes in gold. The recipe has no nuts.")}</p></div>
+        <div className="mt-4 rounded-[14px] bg-ink/5 px-4 py-3"><div className="text-[12.5px] font-bold">Cocina Doña Lila</div><p className="m-0 mt-1 text-[13.5px] font-medium leading-[1.5]">{E2("Dos pisos, 30 porciones. Las flores son de azúcar y «Valeria» va en dorado.", "Two tiers, 30 servings. The flowers are sugar and “Valeria” goes in gold.")}</p></div>
       </Encabezado>
+      <Alergia c={c} />
       <Pedido c={c} />
     </>);
   const aprobar = <Button variant="action" block onClick={nada}>{E2("Aprobar y pagar", "Approve and pay")}</Button>;
@@ -146,10 +151,37 @@ function Confirmado({ c }: { c: Ctx }) {
   return <Marco c={c} titulo={E2("Tu pedido", "Your order")} sub={E2("PEDIDO #1062 · COCINA DOÑA LILA", "ORDER #1062 · COCINA DOÑA LILA")} izq={izq} der={der} />;
 }
 
+/* ── 6. Lo que pasa cuando no sale derecho: espera, precio vencido y «no puedo hacerlo» ── */
+function Espera({ c }: { c: Ctx }) {
+  const { E2, desk } = c;
+  const steps = [{ label: E2("Pediste precio", "You asked for a price"), time: E2("Hoy 3:12 PM", "Today 3:12 PM"), state: "done" }, { label: E2("El negocio responde", "The business replies"), time: E2("Hasta mañana 3:12 PM", "By tomorrow 3:12 PM"), state: "current" }, { label: E2("Apruebas y pagas", "You approve and pay"), time: "", state: "next" }];
+  return <Marco c={c} titulo={nombre(c)} sub={E2("PARA EL SÁB 16 DE ENE", "FOR SAT, JAN 16")}
+    izq={<><Encabezado k={E2("ESPERANDO EL PRECIO", "WAITING FOR THE PRICE")} t={E2("Cocina Doña Lila ya tiene tu idea", "Cocina Doña Lila has your idea")} s={E2("Te avisamos cuando ponga el precio. Si no responde antes de mañana a las 3:12 PM, se cierra solo y no pagas nada.", "We’ll let you know when the price is in. If there’s no reply by tomorrow at 3:12 PM, it closes on its own and you pay nothing.")} /><div className="grid"><OrderTracker steps={steps} horizontal={desk} /></div>{desk ? <Pedido c={c} /> : null}</>}
+    der={<>{desk ? null : <Pedido c={c} />}<div className="flex"><Button variant="secondary" icon="chat" block onClick={nada}>{E2("Escribir al negocio", "Message the business")}</Button></div><button type="button" className="min-h-11 text-[13.5px] font-bold text-danger">{E2("Ya no lo quiero", "I no longer want it")}</button></>} />;
+}
+function Vencido({ c }: { c: Ctx }) {
+  const { E2 } = c;
+  return <Marco c={c} titulo={nombre(c)} sub={E2("PARA EL SÁB 16 DE ENE", "FOR SAT, JAN 16")}
+    izq={<><Encabezado k={E2("PRECIO VENCIDO", "PRICE EXPIRED")} t={E2("Este precio ya no vale", "This price is no longer good")} s={E2("Eran $180, hasta el sábado 2 de enero. No se te cobró nada. Tu idea sigue guardada.", "It was $180, good until Saturday, January 2. You weren’t charged. Your idea is still saved.")} /><Pedido c={c} /></>}
+    der={<div className="grid gap-2">{c.desk ? <Button variant="action" block onClick={nada}>{E2("Pedir precio otra vez", "Ask for a price again")}</Button> : null}<Button variant="secondary" block onClick={nada}>{E2("Cambiar algo primero", "Change something first")}</Button></div>}
+    barra={c.desk ? undefined : <Button variant="action" block onClick={nada}>{E2("Pedir precio otra vez", "Ask for a price again")}</Button>} />;
+}
+function NoPuede({ c }: { c: Ctx }) {
+  const { E2 } = c;
+  const otro = <Button variant="action" block onClick={nada}>{E2("Escoger otra fecha", "Pick another date")}</Button>;
+  return <Marco c={c} titulo={nombre(c)} sub={E2("PARA EL SÁB 16 DE ENE", "FOR SAT, JAN 16")}
+    izq={<><Encabezado k={E2("NO SE PUDO", "NOT THIS TIME")} t={E2("Cocina Doña Lila no puede hacerlo ese día", "Cocina Doña Lila can’t make it that day")} s={E2("No se te cobró nada.", "You weren’t charged.")}>
+      <div className="mt-4 rounded-[14px] bg-ink/5 px-4 py-3"><div className="text-[12.5px] font-bold">Cocina Doña Lila</div><p className="m-0 mt-1 text-[13.5px] font-medium leading-[1.5]">{E2("Ese sábado tengo una boda. El domingo 17 sí puedo.", "I have a wedding that Saturday. I can do Sunday the 17th.")}</p></div></Encabezado><Pedido c={c} /></>}
+    der={<div className="grid gap-2">{c.desk ? otro : null}<Button variant="secondary" block onClick={nada}>{E2("Ver otras reposterías", "See other bakeries")}</Button></div>} barra={c.desk ? undefined : otro} />;
+}
+
 export const CLIENTE_PASTEL: Pantalla[] = [
   { id: "pastel-ficha", donde: "cliente", grupo: "c7c", es: "El pastel, en el menú", en: "The cake, on the menu", que: "Un producto más, con «Desde».", v: (c) => <FichaPastel c={c} /> },
   { id: "pastel-pedir", donde: "cliente", grupo: "c7c", es: "Pedir precio", en: "Asking for a price", que: "Porciones, idea, foto y fecha. Un día lleno sale apagado.", v: (c) => <Pedir c={c} /> },
   { id: "pastel-precio", donde: "cliente", grupo: "c7c", es: "Llegó el precio", en: "The price is in", que: "Cuánto, hasta cuándo vale y qué incluye.", v: (c) => <Precio c={c} /> },
   { id: "pastel-pagar", donde: "cliente", grupo: "c7c", es: "Aprobar y pagar", en: "Approve and pay", que: "Se paga completo y se dice hasta cuándo se cancela.", v: (c) => <Pagar c={c} /> },
   { id: "pastel-confirmado", donde: "cliente", grupo: "c7c", es: "Confirmado", en: "Confirmed", que: "Para cuándo, dónde y lo que pidió.", v: (c) => <Confirmado c={c} /> },
+  { id: "pastel-espera", donde: "cliente", grupo: "c7c", es: "Esperando el precio", en: "Waiting for the price", que: "Hasta cuándo, y qué pasa si nadie responde.", v: (c) => <Espera c={c} /> },
+  { id: "pastel-vencido", donde: "cliente", grupo: "c7c", es: "El precio se venció", en: "The price expired", que: "No se cobró; la idea sigue guardada.", v: (c) => <Vencido c={c} /> },
+  { id: "pastel-no", donde: "cliente", grupo: "c7c", es: "El negocio no puede", en: "The business can’t", que: "Por qué, y otra fecha u otro negocio.", v: (c) => <NoPuede c={c} /> },
 ];

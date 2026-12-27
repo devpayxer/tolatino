@@ -4,7 +4,7 @@
 import { fotoFondo, type PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import { nombre, PASTEL, PRECIO } from "./ClientePastel";
-import { chips, Dos, grupo } from "./PanelFogon";
+import { Bq, chips, Dos, grupo } from "./PanelFogon";
 import type { Ctx, Pantalla } from "./tipos";
 
 const nada = () => undefined;
@@ -29,7 +29,7 @@ function Lista(c: Ctx) {
 /* ── Ver lo que pidió y ponerle precio ── */
 function Responder(c: Ctx) {
   const { E2 } = c;
-  const nota = E2("Dos pisos, 30 porciones. Las flores son de azúcar y «Valeria» va en dorado. La receta no lleva nueces.", "Two tiers, 30 servings. The flowers are sugar and “Valeria” goes in gold. The recipe has no nuts.");
+  const nota = E2("Dos pisos, 30 porciones. Las flores son de azúcar y «Valeria» va en dorado.", "Two tiers, 30 servings. The flowers are sugar and “Valeria” goes in gold.");
   return <Dos c={c} ancho="minmax(0,1fr) minmax(0,1fr)"
     arriba={[{ type: "head", onBack: nada, eye: E2("ROSA M. · SÁB 16 DE ENERO, 12:00 PM", "ROSA M. · SAT, JANUARY 16, 12:00 PM"), t: nombre(c) }]}
     izq={[
@@ -44,6 +44,38 @@ function Responder(c: Ctx) {
       { type: "acts", items: [{ l: E2("Mandar precio", "Send price"), v: "primary", onClick: nada }, { l: E2("Preguntar algo", "Ask a question"), v: "secondary", icon: "chat", onClick: nada }] },
       { type: "acts", items: [{ l: E2("No puedo hacerlo", "I can’t make it"), v: "secondary", onClick: nada }] },
     ]} />;
+}
+
+/* ── No puedo hacerlo ── */
+function NoPuedo(c: Ctx) {
+  const { E2 } = c;
+  const t = E2("Ese sábado tengo una boda. El domingo 17 sí puedo.", "I have a wedding that Saturday. I can do Sunday the 17th.");
+  return <Dos c={c} ancho="minmax(0,1fr) minmax(0,1fr)"
+    arriba={[{ type: "head", onBack: nada, eye: E2("ROSA M. · PASTEL DE 2 PISOS", "ROSA M. · 2-TIER CAKE"), t: E2("No puedo hacerlo", "I can’t make it") }]}
+    izq={[
+      chips(E2("¿POR QUÉ?", "WHY?"), [[E2("Ese día no puedo", "Not that day"), true], [E2("No hago ese diseño", "I don’t do that design"), false], [E2("Es muy pronto", "Too soon"), false], [E2("Por la alergia", "Because of the allergy"), false]]),
+      { type: "field", k: E2("MENSAJE PARA ROSA (OPCIONAL)", "MESSAGE TO ROSA (OPTIONAL)"), area: true, rows: 3, val: t, count: `${t.length}/300`, max: 300, onChange: nada },
+      { type: "acts", items: [{ l: E2("Avisar a Rosa", "Tell Rosa"), v: "primary", onClick: nada }] },
+    ]}
+    der={[{ type: "note", tone: "info", icon: "calendar", t: E2("Rosa puede escoger otra fecha y pedirte precio otra vez. No se le cobró nada.", "Rosa can pick another date and ask you for a price again. They weren’t charged.") }]} />;
+}
+
+/* ── Super Admin: Negocio 360 › Lo que vende (donde ya están Fogón y Pedidos para otro día) ── */
+function Admin(c: Ctx) {
+  const { E2 } = c;
+  const cerrar = [{ l: E2("Cerrar", "Close"), v: "secondary", onClick: nada }];
+  return <Bq B={[
+    { type: "head", onBack: nada, eye: E2("NEGOCIO 360° · HAZLETON", "BUSINESS 360° · HAZLETON"), t: "Cocina Doña Lila" },
+    { type: "tabs", items: [[E2("Resumen", "Overview"), 0], [E2("Lo que vende", "What they sell"), 1], [E2("Operación", "Operations"), 0], [E2("Dinero", "Money"), 0], [E2("Confianza", "Trust"), 0]].map(([l, on]) => ({ l: String(l), on: !!on, onClick: nada })) },
+    grupo(E2("MÓDULOS", "MODULES")),
+    { type: "rows", items: [{ key: "p", icon: "calendar", t: E2("Pasteles a la medida", "Custom cakes"), s: E2("Piden precio y pagan al aprobarlo · 5 este mes", "Customers ask for a price and pay on approval · 5 this month"), tag: E2("ACTIVO", "ACTIVE"), tone: "signal", chev: false, acts: [{ l: E2("Pausar", "Pause"), v: "secondary", onClick: nada }] }] },
+    grupo(E2("PEDIDOS DE PRECIO · 4", "PRICE REQUESTS · 4")),
+    { type: "rows", items: [
+      { key: "1", t: E2("Pastel de 2 pisos · 30 porciones", "2-tier cake · 30 servings"), s: E2("Para el 16 de enero · pidió hoy, 3:12 PM", "For January 16 · asked today, 3:12 PM"), tag: E2("ESPERA PRECIO", "NEEDS A PRICE"), tone: "pro", chev: false, acts: cerrar },
+      { key: "2", t: E2("Pastel de 2 pisos · 40 porciones", "2-tier cake · 40 servings"), s: E2("Para el 24 de enero · $220 hasta el 1 de enero", "For January 24 · $220 until January 1"), tag: E2("ESPERA AL CLIENTE", "NEEDS THE CUSTOMER"), tone: "neutral", chev: false, acts: cerrar },
+      { key: "3", t: E2("Pastel de 1 piso · 20 porciones", "1-tier cake · 20 servings"), s: E2("Para el 9 de enero · $85 · pedido #1058", "For January 9 · $85 · order #1058"), tag: E2("PAGADO", "PAID"), tone: "signal", chev: true, onClick: nada },
+      { key: "4", t: E2("Pastel de 1 piso · 12 porciones", "1-tier cake · 12 servings"), s: E2("Para el 3 de enero · nadie respondió", "For January 3 · no reply"), tag: E2("SE CERRÓ SOLO", "CLOSED ITSELF"), tone: "neutral", chev: true, onClick: nada }] },
+  ]} />;
 }
 
 /* ── Los ajustes de un pastel a la medida ── */
@@ -70,4 +102,6 @@ export const PANEL_PASTEL: Pantalla[] = [
   { id: "pastel-lista", donde: "panel", grupo: "ped", es: "Los pedidos de pasteles", en: "Cake requests", que: "Lo que espera tu precio va primero.", v: Lista },
   { id: "pastel-responder", donde: "panel", grupo: "ped", es: "Ponerle precio", en: "Setting the price", que: "Lo que pidió, tu precio y cuánto recibes.", v: Responder },
   { id: "pastel-ajustes", donde: "panel", grupo: "ven", es: "Sus ajustes", en: "Its settings", que: "Porciones, anticipación y cuántos por día.", v: Ajustes },
+  { id: "pastel-no-puedo", donde: "panel", grupo: "ped", es: "No puedo hacerlo", en: "I can’t make it", que: "Un motivo y, si quiere, un mensaje.", v: NoPuedo },
+  { id: "pastel-admin", donde: "admin", grupo: "neg", es: "Super Admin", en: "Super Admin", que: "Pausarlo y cerrar un pedido de precio.", v: Admin },
 ];
