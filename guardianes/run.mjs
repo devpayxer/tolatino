@@ -6255,7 +6255,7 @@ const guardianes = {
     const G = "dineroSinDesbordar";
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
-      for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) for (const m of q.matchAll(/\b[\w.]*_cents(?:,\s*0\))?(::\w+)?\s*\*\s*\(?\s*(?:\$\{\w+\}\.)?[\w.]*_cents/g)) if (!/::(bigint|numeric|int8|float8)/.test(m[0])) falla(G, x, 0, `«${m[0].slice(0, 60)}»: centavos × centavos en integer se desborda; multiplica en bigint`);
+      for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) for (const m of q.matchAll(/\b[\w.]*_cents(::\w+)?\s*\*\s*\(?\s*[\w.]*_cents/g)) if (!/::(bigint|numeric|int8|float8)/.test(m[0])) falla(G, x, 0, `«${m[0].slice(0, 60)}»: centavos × centavos en integer se desborda; multiplica en bigint`);
     }
   },
 
@@ -34952,15 +34952,12 @@ const guardianes = {
     const G = "driveTeLlegaConserva", C = "apps/web/lib/cobros.ts", P = "apps/web/lib/pagos/pasarela.ts", PC = "apps/web/app/panel/Cobros.tsx";
     for (const f of [C, P, PC]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «Te llega» con DoorDash");
     const c = sinComent(C), p = sinComent(P);
-    // HGR-65 (27 dic) · La cuenta es una (cobros.ts › QUEDA): lo devuelto que cuenta y la comisión en proporción salen de ahí, y ahí se mira que lo de To'Latino no cuente.
-    const KT = 'cross join ${QUEDA("p")} kt';
-    if (!c.includes("(${p}.refunded_cents - least(${p}.refunded_cents, coalesce((select sum(kt.amount_cents) from refunds kt where kt.payment_id = ${p}.id and kt.keep_transfer and kt.status = 'done'), 0)))") || !c.includes("${p}.fee_cents::bigint * (${p}.amount_cents - d.dev) / nullif(${p}.amount_cents, 0) end as tot") || !c.includes("(select ${DEV_NEGOCIO(p)}::bigint as dev) d"))
-      falla(G, C, 0, "lo devuelto que cuenta es refunded_cents menos lo hecho con keep_transfer, y la comisión baja en proporción con eso mismo");
+    const KT = "cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt";
     for (const [fn, n] of [["cobrosPanel", 2], ["arrastreDeViajes", 1]]) {
       const b = cuerpoFn(c, fn);
       if (!b.includes(`from payments p ${KT}, c, `)) falla(G, C, 0, `${fn}: lo devuelto que cuenta es refunded_cents menos lo hecho con keep_transfer (lo paga To'Latino, no sale de la transferencia)`);
       if (/\(p\.amount_cents - p\.refunded_cents\)|sum\(p\.refunded_cents\)/.test(b)) falla(G, C, 0, `${fn}: ni lo devuelto ni la comisión en proporción usan refunded_cents entero (incluye lo que pagó To'Latino)`);
-      if ((b.match(/sum\(kt\.com \+ kt\.serv\)|sum\(kt\.serv\)/g) ?? []).length !== n || !/sum\(kt\.dev\)/.test(b)) falla(G, C, 0, `${fn}: la comisión (y el servicio) en proporción y lo devuelto salen de kt.dev`);
+      if ((b.match(/\* \(p\.amount_cents - kt\.dev\) \/ p\.amount_cents\)/g) ?? []).length !== n || !/sum\(kt\.dev\)/.test(b)) falla(G, C, 0, `${fn}: la comisión (y el servicio) en proporción y lo devuelto salen de kt.dev`);
     }
     if (!/and \(\$3::boolean or transfer_reversed_cents \+ \(\(refunded_cents - platform_refunded_cents \+ \$2\)::bigint \* \(captured_cents - fee_cents\) \/ captured_cents\) <= captured_cents - fee_cents\)`, \[pi, centavos, !!o\.plataforma\]\);/.test(p))
       falla(G, P, 0, "el simulador topa la devolución estándar como Stripe: no revierte de la transferencia más de lo que le queda tras un recobro");

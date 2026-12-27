@@ -43,13 +43,6 @@ X.correr(async () => {
   ok((await W.misEsperas(E2, V.v))[0].estado === 'waiting' && (await q1(`select status from fogon_apartados where id = $1::uuid`, [fl.apartado])).status === 'held', 'a quien ya tiene un carrito no se le toca');
   await PAN.cancelarVenta(B, DU, V.v, { motivo: 'agotado' }); await barrer(); ok(!(await W.misEsperas(E2, V.v)).length, 'cancelada la venta, se acaba la fila');
 
-  console.log('15 · Lo vencido vuelve antes de contar, sin esperar al barrido');
-  { const K = L('fogon-cliente'), Y = await X.venta(B, { Pan: { hay: 2 } }), en = (await q1(`select enlace from fogones where id = $1::bigint`, [Y.v])).enlace, aparta = (u, q) => F.apartarFogon(u, { venta: Y.v, hora: Y.h[0], lineas: una(Y.p.Pan, q) });
-    let c = await aparta(U, 2); await vence(c.apartado); const z = await K.vencidoFogon(U, en); ok(z?.lineas[0].quedan === 2 && z.lineas[0].caben === 2 && z.entra[0]?.q === 2, `a quien se le acabó el reloj, sus propias piezas le salen libres (${z?.lineas[0].quedan})`);
-    c = await aparta(U, 2); await vence(c.apartado); const w = await W.anotarseEnEspera(A, { venta: Y.v, linea: { p: Y.p.Pan, q: 1 } }); ok(!w.ok && /todavía quedan 2/.test(w.msg.es), 'con piezas libres no se hace fila');
-    c = await aparta(U, 2); await vence(c.apartado); const e = await EN.crearPedidoAMano(B, DU, { venta: Y.v, hora: Y.h[0], lineas: una(Y.p.Pan, 2), horas: 1 }); ok(e.ok, 'el pedido a mano tampoco las da por tomadas'); await EN.quitarEnlace(B, DU, e.apartado);
-    await db.query(`update fogones set tope_persona = 2 where id = $1::bigint`, [Y.v]); c = await aparta(U, 2); await vence(c.apartado); ok((await aparta(U, 2)).ok, 'ni cuentan para el tope por persona'); }
-
   console.log('16 · Pedido a mano con enlace');
   V = await X.venta(B, { Caja: { hay: 4, cents: 3000 } });
   ok(!(await EN.crearPedidoAMano('otro', DU, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja), horas: 4 })).ok, 'otro negocio no lo crea');

@@ -25,7 +25,6 @@ export function FogonPieza({ f, es }: { f: FogonFicha; es: boolean }) {
   const dias = f.dias.slice(0, 3).map(dia), lista = dias.length < 2 ? dias.join("") : `${dias.slice(0, -1).join(", ")} ${E2("o", "or")} ${dias[dias.length - 1]}`;
   const cierra = dia(new Intl.DateTimeFormat("en-CA", { timeZone: f.tz }).format(new Date(f.cierra)));
   const frase = f.dias.length > 3 ? E2(`Pide hasta el ${cierra}.`, `Order by ${cierra}.`)
-    : f.recoge && f.lleva ? E2(`Pide hasta el ${cierra}, para el ${lista}.`, `Order by ${cierra}, for ${lista}.`)
     : f.recoge ? E2(`Pide hasta el ${cierra}, recoge ${lista}.`, `Order by ${cierra}, pick up ${lista}.`) : E2(`Pide hasta el ${cierra}, llega ${lista}.`, `Order by ${cierra}, delivered ${lista}.`);
   return (
     <div data-fogon-pieza className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -35,7 +34,7 @@ export function FogonPieza({ f, es }: { f: FogonFicha; es: boolean }) {
         <div className="mt-2.5 font-display text-[22px] font-extrabold leading-[1.1] tracking-[-0.035em]">{es ? f.titulo.es : f.titulo.en || f.titulo.es}</div>
         <div className="mt-1.5 text-[13px] font-medium leading-[1.5] text-ink/70" suppressHydrationWarning>{frase}</div>
         <div className="mt-3.5 flex items-center justify-between gap-3">
-          {f.quedan > 0 ? <span className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2(`${f.quedan === 1 ? "QUEDA" : "QUEDAN"} ${f.quedan}`, `${f.quedan} LEFT`)}</span> : <Tag tone="ink">{E2("AGOTADO", "SOLD OUT")}</Tag>}
+          {f.quedan > 0 ? <span className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2(`QUEDAN ${f.quedan}`, `${f.quedan} LEFT`)}</span> : <Tag tone="ink">{E2("AGOTADO", "SOLD OUT")}</Tag>}
           <Button size="md" onClick={() => router.push(`/venta/${f.enlace}`)}>{E2("Ver y pedir", "See and order")}</Button>
         </div>
       </div>

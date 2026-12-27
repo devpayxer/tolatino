@@ -717,7 +717,7 @@ export async function respuestaAuto(q: { userId: string | null }, x: { borrador:
   if (det || detectarAuto(x.ultimo)) return pasar(LINEAS_AUTO.decide(N), `decide:${det?.tipo ?? "negocio"}`);
   // ── La ayuda de vecinos (tapada) y lo que el verificador acepta: la página del negocio y la ayuda, NUNCA lo que escribió el cliente ──
   const cfg = await valores("ayuda_trozos_max", "ayuda_umbral_rank");
-  const hallados = await trozosCompa(x.ultimo, lang, ["vecino"], cfg.ayuda_trozos_max, cfg.ayuda_umbral_rank, true);
+  const hallados = await trozosCompa(x.ultimo, lang, ["vecino"], cfg.ayuda_trozos_max, cfg.ayuda_umbral_rank);
   const trozos: TrozoModelo[] = hallados.map((h) => ({ fuente: h.slug, titulo: h.title[h.lang] ?? h.title.es, seccion: h.heading, texto: tapar(h.body).texto }));
   const titulos = new Map(hallados.map((h) => [h.slug, h.title]));
   const vctx: Contexto = { fuentes: trozos.map((z) => z.fuente), conCuenta: true, confirmadas: false, permitidos: [], maxFrases: 3,

@@ -123,10 +123,10 @@ export function Venta({ v, cesta: cesta0, es, vencido = false }: { v: VentaV; ce
           {agotado ? <span className="absolute left-2 top-2"><Tag tone="ink">{E2("AGOTADO", "SOLD OUT")}</Tag></span> : null}
         </div>
         <div className="mt-auto grid pt-2.5">
-          {previo ? (previo.quedan ? <span className="pb-1 font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2(`${p.quedan} ${p.quedan === 1 ? "DISPONIBLE" : "DISPONIBLES"}`, `${p.quedan} AVAILABLE`)}</span> : null)
+          {previo ? (previo.quedan ? <span className="pb-1 font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2(`${p.quedan} DISPONIBLES`, `${p.quedan} AVAILABLE`)}</span> : null)
             : espera?.estado === "offered" ? <Button size="md" block onClick={() => router.push(`/venta/${v.enlace}/pagar`)}>{E2("Pagar", "Pay")}</Button>
             : agotado ? <Button variant="secondary" size="md" block aria-pressed={!!espera} onClick={() => (espera ? salir(p.id) : conEleccion(p) ? setHoja({ p, espera: true }) : esperar({ p: p.id, q: 1 }))}>{espera ? E2("Te avisamos", "We’ll tell you") : E2("Avísame", "Notify me")}</Button>
-              : <span className="pb-1 font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2(`${p.quedan === 1 ? "QUEDA" : "QUEDAN"} ${p.quedan}`, `${p.quedan} LEFT`)}</span>}
+              : <span className="pb-1 font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2(`QUEDAN ${p.quedan}`, `${p.quedan} LEFT`)}</span>}
         </div>
       </div>);
   };

@@ -88,12 +88,6 @@ export function filaFogon(c: Ctx): Bloque | null {
     tag: n ? E2("PRENDIDO", "LIVE") : null, tone: "signal", chev: true, onClick: () => c.nav(ruta(c, "")) }] };
 }
 
-/* Hoy · los pedidos ya pagados de un Fogón para otros días. null: no hay ninguno. */
-export function filaFogonHoy(c: Ctx): Bloque | null {
-  const { E2 } = c, n = c.ped?.hoy?.nFogFuturos ?? 0;
-  return n ? { type: "rows", k: "FOGÓN", items: [{ icon: "bolt", t: E2("Pedidos de tu Fogón", "Your Fogón orders"), s: E2(`${n} ${n === 1 ? "pagado" : "pagados"} para otros días`, `${n} paid for later days`), chev: true, onClick: () => c.nav(ruta(c, "")) }] } : null;
-}
-
 /* La cerró antes de tiempo: hasta que llegue su cierre se puede volver a abrir. */
 const reabre = (v: VentaPanel) => v.estado === "cerrada" && !!v.cierra && new Date(v.cierra).getTime() > Date.now();
 const prendida = (v: VentaPanel) => v.estado === "abierta" || (v.estado === "cerrada" && v.porEntregar > 0);
@@ -106,15 +100,13 @@ function listaBloques(c: Ctx, f: FogData): Bloque[] {
   const { E2 } = c, P = f.panel, V = P.ventas, ver = !!c.d.soloVer;
   const motivo = P.pausado ? E2(`To’Latino lo pausó en tu negocio. Motivo: ${P.pausado}`, `To’Latino paused this for your business. Reason: ${P.pausado}`)
     : P.falta ? nombre(c, P.falta) : !P.ciudad ? E2("No está disponible en tu ciudad ahora.", "It is not available in your city right now.") : null;
-  // El arreglo se ofrece a quien puede hacerlo.
-  const ir = !P.pausado && P.falta && P.arreglar && (c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes(P.arreglar.parte)) ? P.arreglar : null;
   const puede = !ver && !motivo;
   const prender = { l: E2("Prender un Fogón", "Start a Fogón"), icon: "plus", onClick: () => abrirPrender(c) };
   const vivas = V.filter((v) => prendida(v) || reabre(v)), prog = V.filter((v) => v.estado === "programada"), borr = V.filter((v) => v.estado === "borrador"), ant = V.filter((v) => v.estado === "cancelada" || (v.estado === "cerrada" && !v.porEntregar && !reabre(v)));
   const vendidas = (v: VentaPanel) => E2(`${v.van} vendidas de ${v.hay}`, `${v.van} of ${v.hay} sold`);
   const dias = (v: VentaPanel) => juntos(c, v.dias.map((d) => `${enDia(c, d, { weekday: "short" })} ${diaNum(d)}`));
   const arriba: Lista = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: "Fogón", s: c.desk ? E2("Vende por adelantado y cocina solo lo que te pidieron.", "Sell ahead and cook only what was ordered.") : undefined, act: puede ? prender : undefined },
-    !ver && motivo ? { type: "note", tone: "warn", icon: "warning", t: motivo, ...(ir ? { cta: E2(ir.l.es, ir.l.en), onCta: () => c.nav(`/panel/${c.d.id}${ir.a}`) } : {}) } : null,
+    !ver && motivo ? { type: "note", tone: "warn", icon: "warning", t: motivo } : null,
     !ver && motivo ? { type: "acts", items: [{ ...prender, v: "primary", off: true }] } : null];
   if (!V.length) return limpia([...arriba, { type: "empty", icon: "calendar", t: E2("Sin Fogones todavía", "No Fogones yet"), s: E2("Vende por adelantado y cocina solo lo que te pidieron.", "Sell ahead and cook only what was ordered."), ...(puede ? { cta: prender.l, onCta: prender.onClick } : {}) }]);
   const cambiar = (v: VentaPanel) => ({ l: E2("Cambiar la venta", "Edit the sale"), v: "secondary", icon: "edit", onClick: () => c.nav(ruta(c, `/${v.id}/cambiar`)) });
@@ -135,7 +127,7 @@ function listaBloques(c: Ctx, f: FogData): Bloque[] {
     ...(prog.length ? [grupo(E2("PROGRAMADO", "SCHEDULED")), ...prog.flatMap((v): Bloque[] => { const a = enZona(v.abre!, v.tz);
       return [{ type: "evrow", items: [{ key: v.id, img: v.foto ? fotoFondo(v.foto, 360) : undefined, bm: mesCorto(c, a.d), bd: diaNum(a.d), m: E2(`ABRE EL ${enDia(c, a.d, { weekday: "long" }).toUpperCase()}`, `OPENS ${enDia(c, a.d, { weekday: "long" }).toUpperCase()}`), t: nombre(c, v.titulo),
         s: mayus(momento(c, a)), l: E2(`${v.hay} A LA VENTA`, `${v.hay} FOR SALE`), r: v.desde != null ? usd(v.desde) : "", onClick: () => compartirVenta(c, v) }] },
-        ...(ver ? [] : [{ type: "acts", items: [{ l: E2("Compartir", "Share"), v: "secondary", icon: "share", onClick: () => compartirVenta(c, v) }, cambiar(v), ...(puedeCancelar(c) ? [{ l: E2("Cancelar", "Cancel"), v: "secondary", icon: "close", onClick: () => c.nav(ruta(c, `/${v.id}/cancelar`)) }] : [])] } as Bloque])]; })] : []),
+        ...(ver ? [] : [{ type: "acts", items: [cambiar(v), ...(puedeCancelar(c) ? [{ l: E2("Cancelar", "Cancel"), v: "secondary", icon: "close", onClick: () => c.nav(ruta(c, `/${v.id}/cancelar`)) }] : [])] } as Bloque])]; })] : []),
     ...(borr.length ? [grupo(E2("SIN TERMINAR", "NOT FINISHED")), { type: "rows", items: borr.map((v): Fila => ({ key: v.id, ...foto(v), t: nombre(c, v.titulo), s: ver ? E2("Borrador", "Draft") : E2("Toca para seguir", "Tap to continue"), chev: !ver, ...(ver ? {} : { onClick: () => abrirPrender(c, `?venta=${v.id}`) }) })) } as Bloque] : []),
     ...(ant.length ? [grupo(E2("ANTERIORES", "PAST")), { type: "rows", items: ant.map((v): Fila => ({ key: v.id, ...foto(v), t: nombre(c, v.titulo),
       s: v.estado === "cancelada" ? E2("Cancelada", "Cancelled") : `${v.dias.length ? `${diaTexto(v.dias[v.dias.length - 1]!)[c.es ? "es" : "en"].replace(/^[^,]+, /, "")} · ` : ""}${vendidas(v)}`, chev: false,
@@ -163,7 +155,7 @@ function cocinarBloques(c: Ctx, f: FogData): Bloque[] {
   const dia = C.dias.find((d) => d.id === C.dia)!;
   const hechas = (p: CocinarF["productos"][number]) => { const x = c.ui[`fgH:${C.dia}:${p.id}`] as Puesta | undefined; return Math.min(p.pedidas, x && x.base === p.hechas ? x.v : p.hechas); };
   const total = C.productos.reduce((n, p) => n + p.pedidas, 0), van = C.productos.reduce((n, p) => n + hechas(p), 0), porHora = c.ui.fgVista === "hora";
-  const out: Lista = [{ type: "head", onBack: atras, eye: E2("QUÉ COCINAR", "PREP LIST"), t: diaCabeza(c, dia.fecha), s: total ? E2(`${total} en total: ${van} ${van === 1 ? "hecha" : "hechas"}, ${total - van === 1 ? "falta" : "faltan"} ${total - van}.`, `${total} in total: ${van} made, ${total - van} to go.`) : undefined,
+  const out: Lista = [{ type: "head", onBack: atras, eye: E2("QUÉ COCINAR", "PREP LIST"), t: diaCabeza(c, dia.fecha), s: total ? E2(`${total} en total: ${van} hechas, faltan ${total - van}.`, `${total} in total: ${van} made, ${total - van} to go.`) : undefined,
     act: total ? { l: E2("Imprimir", "Print"), v: "secondary", onClick: () => window.print() } : undefined },
     C.dias.length > 1 ? { type: "tabs", items: C.dias.map((d) => ({ l: diaChip(c, d.fecha), n: String(d.n), on: d.id === C.dia, onClick: () => { c.setUi({ fgHE: null }); c.nav(ruta(c, `/${C.venta.id}/cocinar?dia=${d.id}`)); } })) } : null];
   if (!C.productos.length) return limpia([...out, vacio]);
@@ -234,7 +226,7 @@ function recogeBloques(c: Ctx, f: FogData): Bloque[] {
   if (!R) return [{ type: "head", onBack: atras, eye: E2("QUIÉN RECOGE", "PICKUPS"), t: E2("Sin pedidos", "No orders") }, vacio];
   const dia = R.dias.find((d) => d.id === R.dia)!, ped = (n: number) => E2(`${n} ${n === 1 ? "pedido" : "pedidos"}`, `${n} ${n === 1 ? "order" : "orders"}`);
   const sub = [R.recogen ? `${ped(R.recogen)}, ${E2(`${R.unidades} en total`, `${R.unidades} in total`)}.` : "",
-    R.reparto.pedidos ? E2(`Con tu repartidor: ${R.reparto.pedidos} ${R.reparto.pedidos === 1 ? "pedido" : "pedidos"}, con ${R.reparto.unidades}.`, `With your driver: ${R.reparto.pedidos} ${R.reparto.pedidos === 1 ? "order" : "orders"}, with ${R.reparto.unidades}.`) : ""].filter(Boolean).join(" ");
+    R.reparto.pedidos ? E2(`${R.recogen ? "Otros" : "Van"} ${R.reparto.pedidos}, con ${R.reparto.unidades}, ${R.recogen ? "van " : ""}con tu repartidor.`, `${R.recogen ? "Another " : ""}${R.reparto.pedidos}, with ${R.reparto.unidades}, go out with your driver.`) : ""].filter(Boolean).join(" ");
   const out: Lista = [{ type: "head", onBack: atras, eye: E2("QUIÉN RECOGE", "PICKUPS"), t: mayus(diaLargo(dia.fecha)[c.es ? "es" : "en"]), s: sub || undefined },
     R.dias.length > 1 ? { type: "tabs", items: R.dias.map((d) => ({ l: diaChip(c, d.fecha), n: String(d.n), on: d.id === R.dia, onClick: () => { c.setUi({ fgE: null }); c.nav(ruta(c, `/${R.venta.id}/recoge?dia=${d.id}`)); } })) } : null];
   if (!R.horas.length) out.push(vacio);

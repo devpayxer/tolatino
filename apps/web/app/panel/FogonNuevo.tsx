@@ -173,7 +173,7 @@ export function prenderBloques(c: Ctx, f: FogData): Bloque[] {
   const prender = () => { if (f.venta) void c.run(() => fogonPrender(d.id, f.venta!), E2("Fogón prendido.", "Fogón started."), () => { c.setUi({ fgPaso: 1 }); c.nav(`/panel/${d.id}/fogon`); }); else abrirPrender(c); };
   const izq: Lista = [
     { type: "kv", cols: 2, items: [
-      { k: E2("ABREN LOS PEDIDOS", "ORDERS OPEN"), v: v.ahora ? E2("Ahora", "Now") : v.abre.d ? mayus(momento(c, v.abre, true)) : "" }, { k: E2("CIERRAN LOS PEDIDOS", "ORDERS CLOSE"), v: v.cierra.d ? mayus(momento(c, v.cierra, true)) : "" }, { k: E2("ENTREGA", "HANDOVER"), v: `${mayus(juntos(c, dias.map((x) => corto(x).toLowerCase())))}, ${horas}` },
+      { k: E2("CIERRAN LOS PEDIDOS", "ORDERS CLOSE"), v: v.cierra.d ? mayus(momento(c, v.cierra, true)) : "" }, { k: E2("ENTREGA", "HANDOVER"), v: `${mayus(juntos(c, dias.map((x) => corto(x).toLowerCase())))}, ${horas}` },
       { k: E2("CÓMO", "HOW"), v: v.recoge && v.lleva ? E2("Recoger y entrega", "Pickup and delivery") : v.lleva ? E2("Entrega", "Delivery") : E2("Recoger", "Pickup") }, { k: E2("A LA VENTA", "FOR SALE"), v: String(total) },
       { k: E2("POR PERSONA", "PER PERSON"), v: v.tope ? E2(`Hasta ${v.tope}`, `Up to ${v.tope}`) : E2("Sin tope", "No limit") }, { k: E2("CADA MEDIA HORA", "EVERY HALF HOUR"), v: v.cap ? E2(`${v.cap} ${v.cap === 1 ? "pedido" : "pedidos"}`, `${v.cap} ${v.cap === 1 ? "order" : "orders"}`) : E2("Sin tope", "No limit") }] },
     { type: "rows", items: [
