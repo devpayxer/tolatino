@@ -67,7 +67,7 @@ export function prenderBloques(c: Ctx, f: FogData): Bloque[] {
   });
   const irA = (k: number) => { c.setUi({ fgPaso: k, fgEd: null, fgQ: null, fgMas: null, fgFoto: false }); window.scrollTo({ top: 0 }); };
   const cabeza = (t: string): Bloque => ({ type: "head", onBack: () => (n > 1 ? irA(n - 1) : c.nav(`/panel/${d.id}/fogon`)), eye: E2(`PRENDER UN FOGÓN · PASO ${n} DE 3`, `START A FOGÓN · STEP ${n} OF 3`), t });
-  const sig = (l: string, onClick: () => void, variante = "primary", icon?: string): Bloque => ({ type: "acts", pt: "4px", items: [{ l, v: variante, icon, off: c.pending, onClick }] });
+  const sig = (l: string, onClick: () => void, variante: "primary" | "secondary" = "primary", icon?: string): Bloque => ({ type: "acts", pt: "4px", items: [{ l, v: variante, icon, off: c.pending, onClick }] });
   const dias = [...v.dias].sort(), corto = (x: string) => diaChip(c, x);
   if (f.venta && !f.guardada) return [cabeza(E2("Esa venta no existe", "That sale does not exist"))];
   if (f.guardada && f.venta && f.guardada.estado !== "borrador") return [cabeza(E2("Esta venta ya está publicada", "This sale is already published")), sig(E2("Volver a Fogón", "Back to Fogón"), () => c.nav(`/panel/${d.id}/fogon`))];
@@ -181,7 +181,7 @@ export function prenderBloques(c: Ctx, f: FogData): Bloque[] {
       { key: "cob", icon: "wallet", t: E2("Se cobra al pedir", "Charged when ordered"), s: E2("Lo recibes al día siguiente de entregar.", "You get it the day after handover."), chev: false },
       ...(P.libres != null ? [{ key: "lib", icon: "info", t: E2(`Con el plan gratis te quedan ${P.libres} pedidos este mes.`, `On the free plan you have ${P.libres} orders left this month.`), chev: false }] : [])] },
     ...(c.desk ? [] : cliente),
-    sig(E2("Prender Fogón", "Start Fogón"), prender, "hot"),
+    sig(E2("Prender Fogón", "Start Fogón"), prender, "primary", "hot"),
   ];
   return dos(c, [cabeza(E2("Revisa y prende", "Review and start"))], izq, c.desk ? cliente : []);
 }
