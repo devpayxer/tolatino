@@ -3,7 +3,9 @@
 // Se lee el HTML que manda el panel, no solo la pantalla. Uso: node pruebas/e2e/pedido-cobros-lo-que-llega.cjs (la app y la base de pruebas arriba). Cada comprobación escribe «✓ …» o «✗ …».
 const crypto = require('crypto');
 const { chromium } = require('playwright');
-const { numeroLibre, sinAzar } = require('../lib/sin-azar.cjs');
+const { numeroLibre, sinAzar: azar } = require('../lib/sin-azar.cjs');
+// 27 dic · Una hora con sus fracciones («12:14:43.211324») casa con el monto buscado ($43.21) sin que viaje nada: se quita la fracción de segundo, y nada más.
+const sinAzar = (h) => azar(h).replace(/(\d{2}:\d{2}:\d{2})\.\d{1,9}/g, '$1');
 const ENT = require('../lib/entorno.cjs');
 const { arnes } = require('../lib/sq2-comun.cjs');
 
