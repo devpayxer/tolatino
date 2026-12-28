@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AtrasLimpio, AvanceLimpio, BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { usd } from "@/lib/dinero-comun";
+import { abre } from "@/lib/equipo-partes";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { FilaViva } from "@/lib/pedidos";
 import type { Ctx } from "../Panel";
@@ -134,7 +135,7 @@ export function DetalleLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cer
   return <div className="lm-rueda">{cerrar}<PanelBloquesLimpio bloques={bloques.map((b) => (b?.type === "head" ? { ...b, onBack: undefined } : b))} atras={c.E2("Atrás", "Back")} /></div>;
 }
 export function PantallaPedidos({ c, extra, D, tras }: { c: Ctx; extra: Bs; D: Bs | null; tras: ReactNode }) {
-  const { E2 } = c, titulo = E2("Pedidos", "Orders"), puedeAj = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("cat");
+  const { E2 } = c, titulo = E2("Pedidos", "Orders"), puedeAj = abre(c.d, "cat");
   const cerrar = c.desk ? null : <button type="button" className="lm-lk" onClick={c.closeDet} style={{ alignSelf: "flex-start" }}><Trazo d="atras" /> {titulo}</button>;
   return (
     <div className="lm-dos">

@@ -3,7 +3,7 @@
 Plan de una página para lo sensible del paquete 1 (`panel-nuevo.md`, DECISIONES LS, LT, LU). Todo detrás de `panel.limpio` (migración 1460, nace apagado). Apagado, nada de esto corre.
 
 ## Cómo se decide
-1. **El menú lo arma el servidor** en un solo archivo, `apps/web/lib/panel-menu.ts › menuDelPanel(acc, d)`. Al navegador llega la lista ya recortada (`k`, dirección, número). La pantalla la pinta tal cual: no vuelve a preguntar por partes, por módulos ni por categoría.
+1. **El menú lo arma el servidor** en un solo archivo, `apps/web/lib/panel-menu.ts › menuDelPanel(acc)`. Al navegador llega la lista ya recortada (`k`, dirección, número). La pantalla la pinta tal cual: no vuelve a preguntar por partes, por módulos ni por categoría.
 2. Cada entrada declara **una** parte (tabla `ENTRADAS`), la misma que `page.tsx` exige para abrir esa dirección. Sin esa parte, la entrada no se agrega y su número **no se consulta**. **Única excepción: «Agregar función»**, que abre con cualquiera de tres (`cat`, `evt`, `page`): el servidor manda solo las funciones cuya parte tiene esa persona (Eventos `evt`, Novedades `page`, lo demás `cat`, como sus acciones de hoy). La vista del equipo no entra ni escribiendo la dirección.
 3. Esconder una entrada no es el permiso: el permiso sigue siendo `accesoPanel` en cada página y en cada acción, sin cambios. Las direcciones nuevas pasan por la misma puerta.
 4. Los números salen de `esperanRespuesta(negocio, partes)` (ya filtra por parte) y de los mensajes sin leer (solo con `msg`). Son cuentas: ni nombres ni montos.
