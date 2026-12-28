@@ -52,7 +52,9 @@ const casos = [
   ['apps/web/lib/evento-privado.ts', 'const lee = !soloLectura() && !!(', 'const lee = !!('],
   // (5) la pantalla y el 360°
   [PN, 'off: soloVer || !(e.F.dirty', 'off: !(e.F.dirty'],
-  [PN, '<AvisoSoloLectura es={es} negocio={d.name} />', 'null'],
+  [PN, '"none", margin: "0 auto" }}><AvisoSoloLectura es={es} negocio={d.name} />', '"none", margin: "0 auto" }}>', 'lleva el aviso fijo «VISTA DEL EQUIPO'],
+  [PN, 'aviso={soloVer ? <AvisoSoloLectura es={es} negocio={d.name} /> : null}', 'aviso={null}', 'el panel nuevo lleva el aviso fijo'],
+  ['apps/web/app/panel/limpio/Marco.tsx', '{p.aviso ? <div ref={p.avisoRef} style={{ position: "sticky"', '{p.aviso ? <div ref={p.avisoRef} style={{ position: "static"', 'el panel nuevo lleva el aviso fijo'],
   [PN, 'router.push(conEq(href), { scroll: false })', 'router.push(href, { scroll: false })'],
   [N, 'window.open(`/panel/${n.id}?equipo=1`, "_blank")', 'window.open(`/panel/${n.id}`, "_blank")'],
   [N, '  "negocio.ver_panel": E2("abrió en solo lectura el panel de", "opened read-only the dashboard of"),\n', ''],

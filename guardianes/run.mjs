@@ -7121,6 +7121,8 @@ const guardianes = {
     // (5) la pantalla y el 360°
     const pn = sinComent(PN);
     if (!/\{soloVer \? <div ref=\{avisoRef\}[^\n]*<AvisoSoloLectura /.test(pn)) falla(G, PN, 0, "la vista del equipo lleva el aviso fijo «VISTA DEL EQUIPO · SOLO LECTURA»");
+    { const MR = "apps/web/app/panel/limpio/Marco.tsx", mr = existsSync(MR) ? sinComent(MR) : ""; // 28 dic (LU) · y en el panel nuevo, el mismo aviso, fijo
+      if (!/aviso=\{soloVer \? <AvisoSoloLectura es=\{es\} negocio=\{d\.name\} \/> : null\}/.test(pn) || !/\{p\.aviso \? <div ref=\{p\.avisoRef\} style=\{\{ position: "sticky"[^\n]*\{p\.aviso\}<\/div>/.test(mr)) falla(G, MR, 0, "el panel nuevo lleva el aviso fijo de la vista del equipo"); }
     if (!/off: soloVer \|\| !\(e\.F\.dirty/.test(pn) || !/const showSave = [^\n]*&& !soloVer;/.test(pn)) falla(G, PN, 0, "«Guardar» apagado en la vista del equipo");
     if (!/const soloVer = d\.soloVer;/.test(pn)) falla(G, PN, 0, "la vista del equipo la decide el servidor (d.soloVer)");
     if (!/router\.push\(conEq\(url\(/.test(pn) || !/router\.push\(conEq\(href\)/.test(pn)) falla(G, PN, 0, "navegar dentro del panel conserva ?equipo=1 en la vista del equipo");
