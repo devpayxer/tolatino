@@ -147,14 +147,6 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
   if (!quien?.ok) { console.error(`[cobro] operación ${x.opId}: la tarjeta de la persona no se marcó como predeterminada (la transacción declara a otra identidad)`); return; }
   await dejarPredeterminada(c, x.userId, x.pm);
 }
-/* C-10 · Un cobro con la tarjeta guardada que ya pasó, del pedido que nace con él (la comida por semana): entra cobrado, con su comisión y su cargo de servicio. */
-export async function anotarCobrado(c: PoolClient, x: { op: string; uid: string; negocio: string; ciudad: string | null; pi: string; monto: number; fee: number; servicio: number; marca: string | null; l4: string | null; pm: string }): Promise<void> {
-  if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: x.uid });
-  await c.query(
-    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, service_cents, status, card_brand, card_last4, captured_at, simulated, payment_method)
-     select $1::bigint, $2, $3, $4, 'full', 'card', $5, $6, $6, $7, $8, 'captured', coalesce($9, t.marca), coalesce($10, t.l4), now(), $11, $12 from (select 1) z left join tarjeta_resumen($12) t on true`,
-    [x.op, x.uid, x.negocio, x.ciudad, x.pi, x.monto, x.fee, Math.max(0, Math.min(x.fee, x.servicio)), x.marca, x.l4, x.pi.startsWith("pi_sim_"), x.pm]);
-}
 /* LA regla de la predeterminada (una sola copia): la tarjeta guardada que pagó queda como predeterminada y las demás dejan de serlo. La usan registrarRetencion y los
    boletos (lib/boletos.ts, que anotan su cobro aparte). La transacción ya declara a la persona (o al sistema). Guardián boletosDineroJusto. */
 export async function dejarPredeterminada(c: Q, userId: string, pm: string) {

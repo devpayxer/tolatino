@@ -41,7 +41,7 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   for (const f of [F, P, E]) { const x = sinComent(f).replace(/^import .*$/gm, ""), n = (x.match(/\bretenerPedido\b/g) ?? []).length; if (/\bpasarela\b|\bcobrarOperacion\b/.test(x) || n !== (f === F ? 1 : 0)) falla(G, f, 0, "hay otro sitio que cobra un pastel a la medida"); }
   for (const n of ["pedirOtraVez", "otraFecha", "retirar"]) if (!trozo(t, `export async function ${n}(`).includes("await tomar(c, id, userId)")) falla(G, F, 0, `${n} no toma la fila de esa persona`);
   pide(F, trozo(t, "async function guardarDatos("), [["await tomarFotoNueva(c, f, userId)", "se pone la foto de otra persona"]]);
-  pide(F, trozo(t, "export async function codigoMedida("), [["o.user_id = $2::uuid", "otra persona ve el código"], ["(medida_de(o.id) or semana_de(o.id) or camion_de(o.id))`" /* C-10 y C-9 · o de la comida por semana o de un camión, que se recogen igual */, "el código sale en un pedido que no es de un pastel"]]);
+  pide(F, trozo(t, "export async function codigoMedida("), [["o.user_id = $2::uuid", "otra persona ve el código"], ["medida_de(o.id)`", "el código sale en un pedido que no es de un pastel"]]);
   if (!/`with v as \(update medida_datos d set idea = null[\s\S]*?f as \(update medida_fotos x set quitada_at = now\(\) from v/.test(trozo(t, "export async function vaciarMedidas("))) falla(G, F, 0, "la idea se vacía en una orden y sus fotos en otra: si la segunda falla, quedan");
   pide(`${L}encargos-ciclo.ts`, sinComent(`${L}encargos-ciclo.ts`), [["await P.alNegocio(id, \"biz_med_pago\"", "si el proceso muere al pagar, el negocio no se entera"]]);
   const p = sinComent(P);
@@ -52,7 +52,7 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   pide(A, a, [["await mismoOrigen()", "una acción del panel no mira de dónde viene"], ['parte: "ord" | "cat" = "ord") => ((await mismoOrigen()) && typeof id === "string" ? accesoPanel(id, parte) : null)', "se contesta un precio sin «Hoy y pedidos»"]]);
   if ((a.match(/export async function /g) ?? []).length !== (a.match(/await entrar\(negocio(?:, "cat")?\)/g) ?? []).length || (a.match(/export async function medida(?:Guardar|Quitar)\([^\n]*\n\s+const a = await entrar\(negocio, "cat"\);/g) ?? []).length !== 2) falla(G, A, 0, "una acción del panel no pide su permiso (lo que se ofrece, el del menú)");
   if (!/mismoOrigen\(\)/.test(c) || !/\byo\(\)/.test(c)) falla(G, C, 0, "una acción de la persona no mira su sesión");
-  pide(O, sinComent(O), [["select medida_de($1::bigint) or semana_de($1::bigint) or camion_de($1::bigint) as si", "un pastel pagado se marca entregado sin pedir el código"]]);
+  pide(O, sinComent(O), [["select medida_de($1::bigint) as si", "un pastel pagado se marca entregado sin pedir el código"]]);
   pide(V, sinComent(V), [["medida_foto_de(m.id) f where m.owner_kind = 'medida'", "las fotos de la idea no pasan por su permiso"]]);
   const e = sinComent(E), ce = trozo(e, "export async function cerrarMedida(");
   orden(E, ce, ['s.puede("neg", "retirar")', "m.length < 3", "city_id = any($2::text[])", "for update", "esSuNegocio(", "esSuPersona(", "set estado = 'cerrada'", "await auditar(c,", '"med_cerrada"', '"biz_med_cerrada"'], "cerrar un pedido de precio no pide permiso, ciudad, motivo o que no sea suyo, o no queda anotado ni avisa a los dos");

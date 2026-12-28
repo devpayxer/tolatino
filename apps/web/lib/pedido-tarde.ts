@@ -80,7 +80,7 @@ async function horasQuePuede(c: Q, op: string, enc: boolean, visto: Date | null 
        cross join lateral (select y.min, case when $3::timestamptz > now() and extract(epoch from $3::timestamptz)::numeric % 300 = 0 and y.at - $3::timestamptz between interval '0' and interval '${VISTO_MIN} minutes' then $3::timestamptz else y.at end as at from (select m.min, case when m.min = ${MISMA_HORA_MANANA}
            then ((${PROMETIDA_SQL} at time zone c.timezone) + make_interval(days => greatest(1, ceil(extract(epoch from now() + interval '2 hours' - ${PROMETIDA_SQL}) / 86400)::int))) at time zone c.timezone
            else to_timestamp(ceil(extract(epoch from now() + make_interval(mins => m.min)) / 300) * 300) end as at from unnest($2::int[]) m(min)) y) x
-      where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and x.at <= coalesce(camion_hasta(o.id), x.at) and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
+      where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
       order by x.at`, [op, [...(enc ? OTRA_HORA_MIN.encargo : OTRA_HORA_MIN.pedido)], visto])).rows;
 }
 /* COM-26 · Se manda la hora que decía el botón (visto): si ya no es una de las que se pueden, no se cambia por otra; se vuelve a mirar la lista.
@@ -261,14 +261,11 @@ const CUANDO_CLIENTE = `coalesce(d.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_S
 const LLAVE_CLIENTE = `'ord_tarde:' || o.id || case when d.new_at is null then '' else ':' || d.times end`;
 const marca = (k: string) => db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k]);
 /* El recordatorio dice hasta cuándo se lo guardan y qué pasa con el dinero: es lo que vale. */
-type FilaG = { id: string; num: string; uid: string; biz: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean; cam: boolean; ido: boolean };
-const colsG = (hasta: string) => `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, camion_de(o.id) as cam, camion_ido(o.id) as ido, ${pared(hasta)} as hasta,
+type FilaG = { id: string; num: string; uid: string; biz: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean };
+const colsG = (hasta: string) => `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, ${pared(hasta)} as hasta,
   not negocio_abierto(o.business_id, ((${hasta} - interval '5 minutes') at time zone c.timezone)::timestamp) and exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open) as apura`;
 const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), ya: Bi = x.apura ? { es: " A esa hora el local ya está cerrado: pasa cuanto antes o escríbeles.", en: " The business is already closed by then: go as soon as you can or message them." } : { es: "", en: "" },
     id: Bi = { es: `${ya.es}${x.alcohol ? " Lleva tu identificación." : ""}`, en: `${ya.en}${x.alcohol ? " Bring your ID." : ""}` };
-  // C-9 · En un camión se guarda hasta que se va, y nunca se va sin devolver antes de media hora de su hora (T12).
-  if (x.ido) return { es: "El camión ya se fue y pasó más de media hora de tu hora. Queda como no recogido y no se devuelve, porque ya se preparó" + (x.alcohol ? "; solo vuelve lo del alcohol." : "."), en: "The truck has left and more than half an hour passed since your time. It is marked as not picked up and is not refunded, because it was already prepared" + (x.alcohol ? "; only the alcohol is refunded." : ".") };
-  if (x.cam) return { es: `Te espera al menos 30 minutos desde tu hora, y hasta que el camión se vaya: a más tardar ${h.es}.${x.alcohol ? " Lleva tu identificación." : ""} Después queda como no recogido y no se devuelve, porque ya se preparó${x.alcohol ? "; solo vuelve lo del alcohol" : ""}.`, en: `It waits at least 30 minutes from your time, and until the truck leaves: ${h.en} at the latest.${x.alcohol ? " Bring your ID." : ""} After that it is marked as not picked up and is not refunded, because it was already prepared${x.alcohol ? "; only the alcohol is refunded" : ""}.` };
   if (x.may) return { es: `Te lo guardan hasta ${h.es}.${id.es} Después se cancela${x.app ? " y se te devuelve lo que pagaste" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is cancelled${x.app ? " and you get back what you paid" : ""}.` };
   return x.app ? { es: `Te lo guardan hasta ${h.es}.${id.es} Después queda como no recogido y no se devuelve, porque ya se preparó${x.alcohol ? "; solo vuelve lo del alcohol" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is marked as not picked up and is not refunded, because it was already prepared${x.alcohol ? "; only the alcohol is refunded" : ""}.` }
     : { es: `Te lo guardan hasta ${h.es}.${id.es}`, en: `They will hold it until ${h.en}.${id.en}` }; };
@@ -288,7 +285,6 @@ async function recordar(x: FilaG, k: string): Promise<void> {
     const h = cuando(x.hasta, x.hoy), d: Bi = x.app ? { es: " y se le devuelve todo", en: " and fully refunded" } : { es: "", en: "" };
     if ((await (await import("./avisos")).avisarNegocio(x.biz, "biz_sin_recoger", { num: verNumero(x.num), hora: h, dinero: soloCobros(d) }, { href: panelDe(x.biz, x.num), ref: ["order", x.num], unaVez: `biz_sin_recoger:${x.id}:${k}` })) === false) return;
   }
-  if (x.ido) { if ((await (await import("./avisos")).avisar(x.uid, "cam_se_fue", { num: x.num, negocio: x.negocio }, { href: paginaDe(x.num), ref: ["order", x.num], unaVez: `cam_se_fue:${x.id}` })) !== false) await marca(llave); return; }
   if ((await (await import("./avisos")).avisar(x.uid, "ord_sin_recoger", { num: verNumero(x.num), negocio: x.negocio, que: guarda(x) }, { href: paginaDe(x.num), ref: ["order", x.num], unaVez: llave })) !== false) await marca(llave);
 }
 /* Una alerta por pedido: se cierra sola cuando deja de estar atrasado. */

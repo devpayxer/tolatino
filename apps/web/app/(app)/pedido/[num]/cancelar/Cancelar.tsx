@@ -26,9 +26,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
   const [enviando, setEnviando] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, []); // la pregunta se ve al abrir
   // P-2 · Un encargo se cancela gratis hasta su hora límite, también ya aceptado: lo dice el servidor.
-  const E = p.encargo, limite = E?.cancela.puede ? E.cancela.limite : null;
-  // La pantalla sigue abierta cuando pasa su hora: se vuelve a preguntar al servidor, para no seguir ofreciendo una devolución que ya no es.
-  useEffect(() => { const ms = limite ? new Date(limite).getTime() - Date.now() + 1000 : -1; if (ms < 0 || ms > 86_400_000) return; const t = setTimeout(() => refrescar(router), ms); return () => clearTimeout(t); }, [limite, router]);
+  const E = p.encargo;
   const libre = E ? E.cancela.puede && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta : p.status === "pending" && !p.sinRespuesta;
   const g = p.pago;
   const conE = E?.entrega ? E2(" Incluye el envío y la propina.", " Delivery fee and tip included.") : ""; // P-2b · lo que vuelve
@@ -53,7 +51,6 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
     const r = await cancelarPedido(p.numero, motivo ?? "").catch(() => ({ ok: false as const, msg: { es: "No se pudo cancelar. Revisa tu conexión.", en: "Could not cancel. Check your connection." } }));
     if (r.ok) { router.push(`/pedido/${p.numero}`); refrescar(router); return; }
     setError(es ? r.msg.es : r.msg.en); setEnviando(false);
-    refrescar(router); // si ya no se puede, la pantalla lo dice y quita el botón y el dinero que volvía
   };
 
   return (
@@ -71,7 +68,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
           {libre && <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/60">{E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.")}</div>}
           {libre && devuelve && <div data-que-devuelve className="mt-2 text-pretty text-[13px] font-bold leading-[1.5]">{devuelve}</div>}
         </div>
-        {error && libre && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
+        {error && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
         {box && (
           <div className="flex items-start gap-[11px] rounded-2xl bg-ink/5 px-[15px] py-3.5">
             <span className="grid flex-none pt-px"><Icon name="ban" size={17} color="var(--tl-ink)" strokeWidth={2} /></span>

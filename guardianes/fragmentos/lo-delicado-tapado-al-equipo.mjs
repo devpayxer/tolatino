@@ -19,7 +19,6 @@ export const REGLAS = [
   [L + "admin-usuarios.ts", 'num: null, negocio: rot, biz: ""', "Usuario 360 › Dinero no dice el negocio ni el número"],
   [L + "admin-buscar.ts", "x.tapada ? { ...x, bname: rot, total: null, aprobado: null, desde: false, hasta: null } : x", "el buscador del equipo no dice el negocio ni el monto"],
   [L + "admin-notif.ts", 'claveReservada(tpl) ? { tpl: "", reservado: true }', "Envíos y Correos no nombran la plantilla reservada"],
-  [L + "delicado-equipo.ts", "|sem_peticion|sem_aviso_peticion|sem_escoge)/", "Envíos no dice que una persona tiene una alergia (comida por semana)"],
   [L + "soporte-equipo.ts", 'case when ${SOPORTE_DELICADO("c")} then $9::text else b.name end as negocio', "la lista de Soporte no dice el negocio"],
   [L + "soporte-equipo.ts", "if (c.del && !c.abierto) {", "la ficha de Soporte reservada sale cerrada"],
   [L + "soporte-equipo.ts", 'soloTomar ? null : await exigirAbierto(c, s, "support_case", k.id, k.del)', "atender un caso reservado pide abrirlo"],
@@ -113,9 +112,7 @@ const TABLAS = /\b(?:from|join)\s+(?:operations|appointments|payments|support_[a
 const NADIE = "no lo lee el equipo: es del cliente, del negocio o de un trabajo del servidor", CIFRAS = "solo cifras o reglas, sin persona", ACTUA = "actúa sobre algo ya abierto y no devuelve a la pantalla una lista de personas", PEDIDO = "solo pedidos, productos o envíos por su número, sin la persona";
 export const FUERA = {
   "fogon-cerrar.ts": "cierra UN pedido de comida por su número, tras operacionCerrada; no devuelve nada de la persona", "pedido-tarde.ts": "los pedidos y encargos que van tarde: el equipo solo cierra uno por su número (fogon-cerrar.ts pasó por operacionCerrada); no enseña ninguno",
-  "camion-equipo.ts": "las paradas de un camión: el lugar que publicó, las horas y cuántos pedidos; nunca quién (guardián camionSinPerderPedidos)",
   "medida-equipo.ts": "los pedidos de precio de un pastel: el pastel, la fecha, el precio y el número de pedido; nunca quién, la idea ni las alergias (guardián pastelSoloConSuPrecio)",
-  "semana-cobro.ts": "el barrido y el cobro de la comida por semana: sus números y estados; no le enseña nada a nadie (guardián semanaUnSoloCobro)", "semana-equipo.ts": "un plan de comida para el equipo: tamaño, estado, fechas y montos; nunca quién, los platos ni las alergias (guardián semanaUnSoloCobro)",
   "fogon-panel.ts": "el motor de una venta de comida con fecha: cancela sus pedidos por número (el equipo pasó por fogon-equipo.ts); no enseña ninguno",
   "admin-alcohol.ts": "la edad y la licencia de alcohol: solo negocios que lo venden", "admin-analitica.ts": CIFRAS, "admin-confianza.ts": "tarjetas compartidas entre cuentas, sin negocio", "admin-devoluciones.ts": PEDIDO,
   "alergia-pedido.ts": "la petición de alergia de un pedido: la pide el caso de Soporte, que ya sale cerrado", "citas-salidas.ts": NADIE, "mesa-garantia.ts": "mesas de restaurante: su reservación no es de un rubro reservado",

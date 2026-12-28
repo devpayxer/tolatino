@@ -36,8 +36,7 @@ const MAX_POR_LINEA = 99;
 
 /* ── ¿Puede vender? ── La ciudad, el negocio (visible, con sus partes vivas), el permiso de una cocina en casa, los pedidos encendidos y la tarjeta lista. Se mira al publicar, al apartar y otra vez al pagar. */
 const VENDE = { fogon: { flag: "comida.fogon", no: no("Este negocio no está tomando pedidos de esta venta ahora.", "This business is not taking orders for this sale right now.") },
-  medida: { flag: "comida.pastel_medida", no: no("Este negocio no está tomando pedidos de pasteles ahora.", "This business is not taking cake orders right now.") },
-  semana: { flag: "comida.semana", no: no("Este negocio no está ofreciendo comida por semana ahora.", "This business is not offering weekly meals right now.") } } as const; // 1431 · el pastel a la medida mira lo mismo, con su interruptor y su pausa
+  medida: { flag: "comida.pastel_medida", no: no("Este negocio no está tomando pedidos de pasteles ahora.", "This business is not taking cake orders right now.") } } as const; // 1431 · el pastel a la medida mira lo mismo, con su interruptor y su pausa
 export async function puedeVender(c: Q, negocio: string, que: keyof typeof VENDE = "fogon", sinTope = false /* M15 · pedir un precio no cuenta para el tope del plan gratis; pagarlo, sí */): Promise<{ ok: true; b: Base; cuenta: string } | NoFogon> {
   const NO = VENDE[que].no;
   const b = await base(c, negocio);

@@ -33,11 +33,6 @@ export function filaPasteles(c: Ctx): Bloque | null {
   return { type: "rows", items: [{ icon: "calendar", t: E2("Pasteles a la medida", "Custom cakes"), s: n ? E2(`${n} ${n === 1 ? "espera" : "esperan"} tu precio`, `${n} awaiting your price`) : hay ? E2(`${hay} en tu menú`, `${hay} on your menu`) : E2("Te piden precio y pagan al aprobarlo.", "Customers ask for a price and pay on approval."),
     tag: n ? E2("POR RESPONDER", "TO ANSWER") : null, tone: "action", chev: true, bd: n ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.nav(ruta(c, puede(c, "ord") && (hay || n || !puede(c, "cat")) ? "" : "/ajustes")) }] };
 }
-/* Hoy · los que esperan precio: se cierran solos a las 24 horas. null: ninguno. */
-export function filaPastelesHoy(c: Ctx): Bloque | null {
-  const { E2 } = c, n = c.med?.panel.esperan.length ?? 0;
-  return n ? { type: "rows", k: E2("PASTELES A LA MEDIDA", "CUSTOM CAKES"), items: [{ icon: "calendar", t: E2("Pasteles por cotizar", "Cakes to price"), s: E2(`${n} ${n === 1 ? "espera" : "esperan"} tu precio`, `${n} awaiting your price`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(ruta(c)) }] } : null;
-}
 const avisoDe = (c: Ctx, P: MedidasPanel): Bloque | null => {
   const { E2 } = c, t = P.pausado ? E2(`To’Latino lo pausó en tu negocio. Motivo: ${P.pausado}`, `To’Latino paused this for your business. Reason: ${P.pausado}`) : !P.ciudad ? E2("No está disponible en tu ciudad ahora.", "It is not available in your city right now.") : P.falta ? nm(c, P.falta) : null;
   return t ? { type: "note", tone: "warn", icon: "warning", t } : null;

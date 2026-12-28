@@ -209,8 +209,6 @@ const ADM = '5705550199';
     // C-11a (1281) · La garantía de una mesa suya (suelta), con sus columnas internas llenas (la tarjeta de Stripe y la cola del aviso): garantias_de_mesa.json.
     R(`insert into reservation_guarantees (operation_id, city_id, business_id, user_id, per_person_cents, party_size, amount_cents, cancel_free_h, free_until, pm, terms, status, reason, notice_owed, notice_from)
       values (${LEG}, 'hzl', '${NEG.id}', '${UA}', 1000, 6, 6000, 2, now(), 'pm_sim_n9u2_${RUN}', '{}'::jsonb, 'released', 'prueba', 'released', 'active')`);
-    // C-10 (1432) · Un plan suyo de comida por semana (terminado), con sus dos columnas internas llenas (preguntado_at, fallos): comida_por_semana.json.
-    R(`insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm, estado, terminado_por, terminado_at, preguntado_at, fallos) select p.id, p.business_id, p.city_id, '${UA}', 5, 'pm_sim_n9u2_${RUN}', 'terminado', 'persona', now(), now(), 1 from semana_planes p order by p.id limit 1`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);

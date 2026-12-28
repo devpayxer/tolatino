@@ -84,8 +84,8 @@ async function conTopes(c: Q, a: AjustesApertura, negocio: string, L: Hora[]): P
 }
 
 /* Los platos para ESE día: que se vendan, su canal, su horario propio y el inventario de su fecha (null = cualquier día). Lo «agotado por hoy» no cuenta para otro día. */
-export type Plato = { id: string; nombre: Bi; av: { d: number[]; f: number; t: number } | null; vuelve: string | null; stk: string; left: number; par: number };
-export async function platos(c: Q, negocio: string, lineas: LineaApertura[], entrega: boolean): Promise<{ ok: true; P: Plato[]; cuantos: Map<string, number> } | No> {
+type Plato = { id: string; nombre: Bi; av: { d: number[]; f: number; t: number } | null; vuelve: string | null; stk: string; left: number; par: number };
+async function platos(c: Q, negocio: string, lineas: LineaApertura[], entrega: boolean): Promise<{ ok: true; P: Plato[]; cuantos: Map<string, number> } | No> {
   const cuantos = new Map<string, number>();
   for (const l of lineas) {
     if (!ID.test(String(l?.item ?? "")) || !Number.isInteger(l.q) || l.q < 1) return no("Revisa tu pedido.", "Check your order.");
