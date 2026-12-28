@@ -37,6 +37,26 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const h = (await p.request.get(p.url())).text().then((t) => t.replace(/\\"/g, '"')); const html = await h, m = html.match(/"lim":(\{"entradas":\[.*?\],"funciones":\[.*?\],"volver":(?:true|false)[^}]*\})/);
     return { url: new URL(p.url()), nav, html, lim: m ? JSON.parse(m[1]) : null, texto: await p.innerText('body') };
   };
+  const cierra = () => sql(`update operations set status = 'cancelled', cancelled_at = now() where business_id = '${N}' and status in ('pending', 'confirmed')`), aceptados = () => +sql(`select count(*) from operations where business_id = '${N}' and status = 'confirmed'`);
+  // El servidor lento (3 s la acción y 3 s el refresco): los toques repetidos aceptan un solo pedido, y mientras contesta los demás botones de fila tampoco cuentan.
+  const unoSolo = async (d, ruta, cual) => {
+    cierra(); pedido('pending'); pedido('pending'); await abrir(d, ruta);
+    const bt = d.locator('main').getByRole('button', { name: 'Aceptar', exact: true }); await hidratado(bt.first()); ok(await bt.count() === 2, `${cual} ${ruta}: cada pedido nuevo trae su «Aceptar»`);
+    const punto = async (l) => { const c = await l.boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; }, a = await punto(bt.first()), b = await punto(bt.nth(1));
+    let corta = true, mandadas = 0;
+    const lento = async (r) => { const q = r.request(); if (q.method() === 'POST' && q.headers()['next-action']) { mandadas++; if (corta) return r.abort(); } else if (!q.headers().rsc) return r.fallback(); await new Promise((x) => setTimeout(x, 3000)); await r.continue().catch(() => {}); };
+    await d.route('**/*', lento);
+    try {
+      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }); await d.waitForTimeout(700);
+      ok(mandadas === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); corta = false;
+      await d.mouse.click(...a); await d.mouse.click(...b); await d.mouse.click(...a);
+      for (let i = 0; i < 80 && (await bt.count()) !== 1; i++) { await d.mouse.click(...(i % 9 === 4 ? b : a)); await d.waitForTimeout(100); }
+      ok(await bt.count() === 1, `${cual} ${ruta}: la lista se volvió a pintar sin el aceptado`);
+      for (let i = 0; i < 6; i++) { await d.mouse.click(...a); await d.waitForTimeout(150); } // sigue tocando el mismo sitio, donde ya está la otra persona
+      await d.waitForTimeout(4000); ok(mandadas === 2 && aceptados() === 1, `${cual} ${ruta}: tocar sin parar acepta un solo pedido (${mandadas - 1} enviado, ${aceptados()} aceptado)`);
+      await bt.first().click(); for (let i = 0; i < 40 && aceptados() < 2; i++) await d.waitForTimeout(250); ok(aceptados() === 2, `${cual} ${ruta}: después de la pausa, el otro se acepta con un toque`);
+    } finally { await d.unroute('**/*', lento); }
+  };
   const pagina = async (tel, vp = { width: 1440, height: 900 }) => { const p = await (await br.newContext({ viewport: vp, locale: 'es-US' })).newPage(); p.on('pageerror', (e) => errores.push(e.message)); await entrar(p, tel); return p; };
   try {
     sql(`update feature_flags set enabled = true where key = 'panel.limpio'`);
@@ -67,13 +87,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     await caso('pay', '/cobros', ['cobros'], []);
     // Pedidos: «Aceptar» en la fila (un doble toque acepta uno solo), quién lo lleva, y el día en Inicio
     ok(/(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de [a-z]+/.test((await abrir(d, '/hoy')).texto), 'Inicio dice el día y la fecha');
-    const cierra = () => sql(`update operations set status = 'cancelled', cancelled_at = now() where business_id = '${N}' and status in ('pending', 'confirmed')`), aceptados = () => +sql(`select count(*) from operations where business_id = '${N}' and status = 'confirmed'`);
-    for (const ruta of ['/hoy', '/hoy/pedidos']) {
-      cierra(); pedido('pending'); pedido('pending'); await abrir(d, ruta);
-      const bt = d.locator('main .lm-b').filter({ hasText: /^Aceptar$/ }); await hidratado(bt.first()); ok(await bt.count() === 2, `${ruta}: cada pedido nuevo trae su «Aceptar»`);
-      const c = await bt.first().boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2; for (let i = 0; i < 8; i++) { await d.mouse.click(x, y); await d.waitForTimeout(90); } // la lista sube entre medio
-      for (let i = 0; i < 40 && !aceptados(); i++) await d.waitForTimeout(250); await d.waitForTimeout(2000); ok(aceptados() === 1, `${ruta}: tocar varias veces seguidas acepta un solo pedido`);
-    }
+    for (const ruta of ['/hoy', '/hoy/pedidos']) await unoSolo(d, ruta, 'nuevo');
     const rep = sql(`insert into delivery_drivers (business_id, display_name, user_id, status, accepted_at) values ('${N}', 'Juan Lleva', '${eq.nada.u}', 'active', now()) returning id`), zd = pedido('confirmed');
     sql(`update operations set mode = 'delivery', stage = 'on_the_way', driver_id = ${rep} where number = '${zd}' and business_id = '${N}'`); ok(/Lo lleva Juan Lleva/.test((await abrir(d, '/hoy/pedidos')).texto), 'Pedidos dice en la fila quién lo lleva');
     // 6 · La cuenta de un pedido con tarjeta
@@ -130,6 +144,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(!(await abrir(d, '/hoy')).html.includes('zzpregunta'), 'apagado: lo que escribió el cliente no viaja a Hoy');
     const o = await abrir(d); ok(o.url.pathname === P && !o.lim && !(await d.$('[data-limpio]')), 'apagado: el panel de siempre en su raíz, y el menú nuevo no viaja');
     for (const [de, va] of [['/pagina', ''], ['/agregar', '/vendes'], ['/hoy/pedidos', '/hoy']]) { const x = await abrir(d, de); ok(!x.lim && (x.url.pathname === P + va || (va === '/hoy' && x.url.pathname === P)), `apagado: ${de} lleva a ${x.url.pathname.slice(P.length) || 'la raíz'}`); }
+    await unoSolo(d, '/hoy', 'panel de hoy');
     ok(!errores.length, 'sin errores en las páginas: ' + (errores.join(' · ') || 'ninguno'));
     console.log(`\n${n} comprobaciones`);
   } finally {

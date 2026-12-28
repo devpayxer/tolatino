@@ -25,9 +25,12 @@ const casos = [
   [L, '(x ? suyas(acc, x) : []).reduce', '(x ? [...ENTRADAS] : []).reduce', 'el aterrizaje no sale de la misma lista'],
   [B, 'if (await panelLimpio()) return', 'if (false) return', 'el aterrizaje no usa la lista del menú'],
   [P, 'if (raiz) redirect(`/panel/${acc.negocio.id}${await primeraSeccion(acc)}${resto()}`);', 'if (raiz) redirect(`/panel/${acc.negocio.id}/hoy${resto()}`);', 'la raíz del panel no va a la primera entrada'],
-  ['packages/ui/src/panel/Limpio.tsx', 'if (!toqueDeRebote(e, fila, 1500)) a.onClick?.();', 'a.onClick?.();', 'no descarta el toque que cae en la fila de otra persona'],
-  ['packages/ui/src/panel/Limpio.tsx', 'if (toqueDeRebote(e, fila, 1500)) return;', '', 'no descarta el toque que cae en la fila de otra persona'],
+  ['packages/ui/src/panel/Limpio.tsx', 'if (!toqueDeRebote(e, fila)) a.onClick?.();', 'a.onClick?.();', 'no descarta el toque que cae en la fila de otra persona'],
+  ['packages/ui/src/panel/Limpio.tsx', 'if (toqueDeRebote(e, fila)) return;', '', 'no descarta el toque que cae en la fila de otra persona'],
   ['apps/web/app/panel/limpio/Pedidos.tsx', '<BotonDeFila a={x.a} fila={x.det} />', '<BotonLimpio onClick={x.a.onClick}>{x.a.l}</BotonLimpio>', 'no usa el botón de fila'],
+  ['packages/ui/src/panel/Bloques.tsx', '  if (enCurso) return true;\n', '', 'siguen respondiendo'],
+  ['apps/web/app/panel/Panel.tsx', '    filasOcupadas(true);', '    ', 'no detiene los botones de fila'],
+  ['apps/web/app/panel/Panel.tsx', 'filasOcupadas(pending); return', 'return', 'no detiene los botones de fila'],
 ];
 let bien = 0;
 const correr = () => { try { execFileSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };
