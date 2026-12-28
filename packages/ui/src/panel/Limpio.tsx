@@ -4,11 +4,11 @@
    Aquí no se decide nada: ni permisos, ni qué sale. Este archivo (con sus iconos y su hoja) se carga aparte, solo con el interruptor panel.limpio encendido. */
 import "../limpio.css";
 import type React from "react";
-import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
+import { createElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
 import * as DS from "../ds/index";
 import { fotoCss } from "../foto";
 import { Interruptor, PanelBloque, flechas, foco, llavesDeBloques, llevaAqui, tecla, useFilasDetenidas, toqueDeRebote, type Accion, type Bloque, type Fila } from "./Bloques";
-import { ICONOS_LIMPIO, type IconoLimpioId } from "./iconos-limpio-datos";
+import { ICONOS_LIMPIO, type IconoLimpioId, type PiezaIcono } from "./iconos-limpio-datos";
 
 export type { IconoLimpioId };
 export type AccionLimpia = Accion;
@@ -26,8 +26,14 @@ export function frase(s: string): string {
 }
 const fr = (s?: string) => (s === undefined ? undefined : frase(s));
 
+/* Los dibujos, como elementos de React (iconos-limpio-datos.ts). El mismo icono sale varias veces en una página: sus recortes (clipPath) llevan un id propio de cada vez. */
+const dibuja = (L: readonly PiezaIcono[], u: string): ReactNode => L.map(([etiqueta, a, dentro], i) => {
+  const { style, id, ...r } = a, st = style as Record<string, string> | undefined;
+  return createElement(etiqueta, { key: i, ...r, ...(id ? { id: `${u}${id as string}` } : {}), ...(st ? { style: st.clipPath ? { ...st, clipPath: st.clipPath.replace("#", `#${u}`) } : st } : {}) }, dentro ? dibuja(dentro, u) : undefined);
+});
 export function IconoLimpio({ k, n = 28 }: { k: IconoLimpioId; n?: number }) {
-  return <svg className="lm-il" viewBox="0 0 192 192" width={n} height={n} aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: ICONOS_LIMPIO[k] }} />;
+  const u = `lmi${useId().replace(/\W/g, "")}-`;
+  return <svg className="lm-il" viewBox="0 0 192 192" width={n} height={n} aria-hidden="true" focusable="false">{dibuja(ICONOS_LIMPIO[k], u)}</svg>;
 }
 const TRAZOS = {
   mas: "M12 5v14M5 12h14", ayuda: "M9.2 9a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2 1-1.2 1.9M12 17h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", atras: "M15 5l-7 7 7 7", sigue: "M9 5l7 7-7 7", abajo: "M6 9l6 6 6-6",
