@@ -363,7 +363,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     lista: ruta.sec === "msg" && vMsg ? await hilosNegocio(d.id, "todas", typeof sp.antes === "string" ? sp.antes : null) : undefined,
     det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id, typeof sp.op === "string" ? sp.op.slice(0, 20) : null) : undefined,
     op: typeof sp.op === "string" ? sp.op.slice(0, 20) : null, escribe: vMsg && /^(rsv|ped):/.test(ruta.det ?? "") ? await puedeEscribirle(d.id, ruta.det!.slice(4)) : false, // C-11a · «Escribirle» desde una mesa o un pedido
-    hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin")).hilos.slice(0, 5) : undefined,
+    hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin", null, lim)).hilos.slice(0, 5) : undefined,
     n: vMsg ? (await qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [d.id])).rows[0]?.n ?? 0 : 0,
     compa: ruta.sec === "msg" && RA ? await RA.estadoAutoMensajes(d.id).catch(() => null) : null,
     sugerir: ruta.det?.startsWith("msg:") && RA ? await RA.sugerirDisponible(d.id, ruta.det.slice(4)).catch(() => false) : false,

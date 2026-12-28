@@ -3,7 +3,8 @@
 //   4 · Vista del equipo: el menú sin números, sin Agregar ni Volver; la raíz va a la página y /agregar no abre. 5 · Función apagada con algo vivo, y pausada por To'Latino.
 //   6 · La cuenta de un pedido con tarjeta: cada línea resta y da lo que queda (con cargo, y con devolución en parte), y no viaja a quien no lleva Cobros.
 //   7 · Con un encargo por contestar, Pedidos no dice «No hay nada pendiente». 8 · Eventos se queda en el menú mientras haya uno en pausa o en revisión, y el día siguiente.
-//   9 · Apagado: el panel de siempre, y las direcciones nuevas llevan a la de hoy.
+//   9 · Lo último que escribió el cliente: solo en el Inicio nuevo, y nunca en la vista del equipo ni si está oculto.
+//   10 · Apagado: el panel de siempre, y las direcciones nuevas llevan a la de hoy.
 // Todo es propio (negocio, personas y pedido de esta corrida); el interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
@@ -98,6 +99,13 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(vq.url.pathname === P + '/pagina' && vq.url.searchParams.get('equipo') === '1', 'vista del equipo: la raíz va a la página del negocio');
     ok(vq.lim && !vq.lim.entradas.some((e) => e.n) && !vq.lim.funciones.length && !vq.lim.volver && !vq.nav.includes('agregar') && !vq.nav.includes('volver'), 'vista del equipo: sin números, sin Agregar función y sin Volver');
     ok((await abrir(s, '/agregar?equipo=1')).url.pathname === P + '/mas', 'vista del equipo: /agregar no abre');
+    // El último mensaje del cliente sale en Inicio, y no en la vista del equipo, ni oculto, ni con el interruptor apagado.
+    const hilo = sql(`insert into chat_threads (kind, user_id, business_id, last_from, last_text, biz_unread) values ('user_business', '${cli.u}', '${N}', 'auto', 'zzcompa', 1) returning id`);
+    sql(`insert into chat_messages (thread_id, sender, sender_user_id, body) values (${hilo}, 'user', '${cli.u}', 'zzpregunta${ID}'); insert into chat_messages (thread_id, sender, body) values (${hilo}, 'auto', 'zzcompa')`);
+    ok((await abrir(d, '/hoy')).texto.includes(`zzpregunta${ID}`), 'Inicio: el dueño lee lo último que escribió el cliente');
+    const vh = await abrir(s, '/hoy?equipo=1'); ok(vh.url.pathname === P + '/hoy' && vh.lim && !/zzpregunta|zzcompa/.test(vh.html), 'vista del equipo: en /hoy no viaja el texto del mensaje');
+    sql(`update chat_messages set hidden_at = now() where thread_id = ${hilo} and sender = 'user'`); ok(!(await abrir(d, '/hoy')).html.includes('zzpregunta'), 'un mensaje oculto no sale en Inicio');
+    sql(`update chat_messages set hidden_at = null where thread_id = ${hilo}`);
     // 5 · Apagada con algo vivo · pausada
     sql(`update businesses set modules_on = '{menu,jobs}', modules_off = '{"jobs": {"reason": "zzmotivo"}}' where id = '${N}'`);
     const q = await abrir(d, '/agregar'), fq = Object.fromEntries(q.lim.funciones.map((f) => [f.k, f]));
@@ -105,8 +113,9 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(fq.jobs.pausa && !q.html.includes('zzmotivo') && /En pausa por To/.test(q.texto), 'pausada por To’Latino: lo dice, y el motivo no viaja');
     sql(`update operations set status = 'cancelled', cancelled_at = now() where business_id = '${N}'`);
     ok(!(await abrir(d, '/mas')).nav.includes('pedidos'), 'sin nada vivo, la función apagada sale del menú');
-    // 9 · Apagado
+    // 10 · Apagado
     sql(`update feature_flags set enabled = false where key = 'panel.limpio'`);
+    ok(!(await abrir(d, '/hoy')).html.includes('zzpregunta'), 'apagado: lo que escribió el cliente no viaja a Hoy');
     const o = await abrir(d); ok(o.url.pathname === P && !o.lim && !(await d.$('[data-limpio]')), 'apagado: el panel de siempre en su raíz, y el menú nuevo no viaja');
     for (const [de, va] of [['/pagina', ''], ['/agregar', '/vendes'], ['/hoy/pedidos', '/hoy']]) { const x = await abrir(d, de); ok(!x.lim && (x.url.pathname === P + va || (va === '/hoy' && x.url.pathname === P)), `apagado: ${de} lleva a ${x.url.pathname.slice(P.length) || 'la raíz'}`); }
     ok(!errores.length, 'sin errores en las páginas: ' + (errores.join(' · ') || 'ninguno'));
