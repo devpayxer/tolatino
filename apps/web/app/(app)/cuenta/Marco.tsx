@@ -179,7 +179,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
   );
 }
 
-function HojaConfirmar({ h, M, es, cerrar }: { h: NonNullable<Hoja>; M: boolean; es: boolean; cerrar: Fn }) {
+export function HojaConfirmar({ h, M, es, cerrar }: { h: NonNullable<Hoja>; M: boolean; es: boolean; cerrar: Fn }) {
   const caja: CSSProperties = M ? { position: "absolute", left: 0, right: 0, bottom: 0, borderRadius: "26px 26px 0 0", padding: "12px 20px 30px", maxHeight: "88%" }
     : { position: "absolute", left: "50%", top: "18vh", width: 560, marginLeft: -280, borderRadius: 24, padding: "24px 26px 26px" };
   return (
@@ -201,7 +201,7 @@ function HojaConfirmar({ h, M, es, cerrar }: { h: NonNullable<Hoja>; M: boolean;
   );
 }
 
-function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
+export function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
   switch (b.type) {
     case "sec": return (
       <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: b.mt ?? "8px" }}>
