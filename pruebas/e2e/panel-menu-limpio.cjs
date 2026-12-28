@@ -1,7 +1,9 @@
 // 28 dic (LU) · El panel nuevo (panel.limpio): quién ve qué entrada del menú y qué viaja al navegador. Un caso por fila de «Quién mira» de docs/diseno/plan/panel-menu-reglas.md.
 //   1 · Dueño: todo lo de su negocio, con cuántos esperan. 2 · {msg}, {ord}, {cat}, {pay}: solo lo suyo, también en lo que viaja, y su aterrizaje. 3 · Sin ninguna parte: Más, sin número.
 //   4 · Vista del equipo: el menú sin números, sin Agregar ni Volver; la raíz va a la página y /agregar no abre. 5 · Función apagada con algo vivo, y pausada por To'Latino.
-//   6 · Apagado: el panel de siempre, y las direcciones nuevas llevan a la de hoy.
+//   6 · La cuenta de un pedido con tarjeta: cada línea resta y da lo que queda (con cargo, y con devolución en parte), y no viaja a quien no lleva Cobros.
+//   7 · Con un encargo por contestar, Pedidos no dice «No hay nada pendiente». 8 · Eventos se queda en el menú mientras haya uno en pausa o en revisión, y el día siguiente.
+//   9 · Apagado: el panel de siempre, y las direcciones nuevas llevan a la de hoy.
 // Todo es propio (negocio, personas y pedido de esta corrida); el interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
@@ -61,6 +63,30 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const catF = (await abrir(d)).lim.funciones.filter((f) => ['pedidos', 'citas', 'rsv', 'jobs'].includes(f.k)).map((f) => f.k);
     await caso('cat', '/vendes/menu', ['menu', 'jobs', 'agregar'], catF);
     await caso('pay', '/cobros', ['cobros'], []);
+    // 6 · La cuenta de un pedido con tarjeta
+    const tarjeta = (cargo, comision, devuelto) => { const z = pedido('confirmed'), op = sql(`select id from operations where number = '${z}' and business_id = '${N}'`);
+      sql(`update operations set pay_mode = 'app', confirmed_at = now() where id = ${op}; insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, service_cents, fee_cents, refunded_cents, status, simulated, card_brand, card_last4, held_at, captured_at)
+        values (${op}, '${cli.u}', '${N}', 'hzl', 'full', 'card', 'pi_sim_ml_${op}', 77131, 77131, ${cargo}, ${cargo + comision}, ${devuelto}, '${devuelto ? 'partially_refunded' : 'captured'}', true, 'visa', '4242', now(), now())`); return z; };
+    const cents = (t) => Math.round(Number(t.replace(/[^0-9.]/g, '')) * 100), casos = [['con cargo', tarjeta(199, 2300, 0), 0], ['con devolución en parte', tarjeta(199, 2300, 10000), 10000]], pO = await pagina(eq.ord.t);
+    for (const [m, z, dev] of casos) {
+      const v = await abrir(d, `/hoy/pedidos?det=ped:${z}`), k = JSON.parse(v.html.match(/"queda":(\{"cobrado":[^}]*\})/)?.[1] ?? 'null');
+      ok(k && k.cobrado === 77131 && k.dev === dev && k.serv > 0 && k.com > 0 && k.cobrado - k.dev - k.serv - k.com === k.neto, `pedido ${m}: cobrado - devuelto - cargo - comisión = te queda (${JSON.stringify(k)})`);
+      const F = v.texto.split('\n').map((x) => x.trim()).filter(Boolean), de = (l) => { const i = F.findIndex((x) => x.startsWith(l)); return i < 0 ? null : cents(F[i].slice(l.length).trim() || F[i + 1]); };
+      ok(de('Cargo de To’Latino, no es tuyo') === k.serv && de('Comisión') === k.com && de('Te queda') === k.neto && (dev ? de('Devuelto') === dev : !F.includes('Devuelto')), `pedido ${m}: las líneas pintadas son esas`);
+      const sin = await abrir(pO, `/hoy/pedidos?det=ped:${z}`); ok(sin.html.includes(z) && !/"(neto|com|serv)":\d/.test(sin.html) && !/"queda":\{"/.test(sin.html) && !/Te queda|Comisión/.test(sin.texto), `pedido ${m}: sin Cobros se abre, y ni la comisión ni lo que queda viajan`);
+    }
+    await pO.context().close();
+    // 7 · Lo que espera y no está en la lista: un encargo por contestar
+    const vivos = sql(`select string_agg(id::text, ',') from operations where business_id = '${N}' and status in ('pending', 'confirmed')`);
+    sql(`update operations set status = 'cancelled', cancelled_at = now() where id in (${vivos})`);
+    ok(/No hay nada pendiente/.test((await abrir(d, '/hoy/pedidos')).texto), 'sin nada que espere, Pedidos lo dice');
+    const ze = pedido('pending'); sql(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo) select id, business_id, city_id, current_date + 5, now() + interval '4 days', now() + interval '3 days', 'pickup' from operations where number = '${ze}' and business_id = '${N}'`);
+    ok(!/No hay nada pendiente|Nada pendiente/.test((await abrir(d, '/hoy/pedidos')).texto), 'con un encargo por contestar, Pedidos no dice que no hay nada');
+    // 8 · Eventos apagado y uno sin terminar
+    const evt = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, kind, span_days, day_cap) values ('', 'hzl', '${N}', 'noche', '{"es":"Menú ${ID}","en":"Menu ${ID}"}', (now() at time zone 'America/New_York')::date + 20, 1200, 1380, 'free', 'paused', 'single', 1, 0) returning id`), hayEvt = async () => (await abrir(d)).nav.includes('eventos');
+    ok(await hayEvt(), 'Eventos apagado con uno en pausa: sigue en el menú');
+    sql(`update events set start_date = (now() at time zone 'America/New_York')::date - 1, status = 'live' where id = ${evt}`); ok(await hayEvt(), 'y el día siguiente a su fecha');
+    sql(`update events set status = 'cancelled' where id = ${evt}`); ok(!(await hayEvt()), 'cancelado, Eventos sale del menú');
     // 3 · Sin ninguna parte
     await caso('nada', '/mas', [], []);
     // Teléfono: la barra de quien tiene poco no deja huecos
@@ -79,7 +105,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(fq.jobs.pausa && !q.html.includes('zzmotivo') && /En pausa por To/.test(q.texto), 'pausada por To’Latino: lo dice, y el motivo no viaja');
     sql(`update operations set status = 'cancelled', cancelled_at = now() where business_id = '${N}'`);
     ok(!(await abrir(d, '/mas')).nav.includes('pedidos'), 'sin nada vivo, la función apagada sale del menú');
-    // 6 · Apagado
+    // 9 · Apagado
     sql(`update feature_flags set enabled = false where key = 'panel.limpio'`);
     const o = await abrir(d); ok(o.url.pathname === P && !o.lim && !(await d.$('[data-limpio]')), 'apagado: el panel de siempre en su raíz, y el menú nuevo no viaja');
     for (const [de, va] of [['/pagina', ''], ['/agregar', '/vendes'], ['/hoy/pedidos', '/hoy']]) { const x = await abrir(d, de); ok(!x.lim && (x.url.pathname === P + va || (va === '/hoy' && x.url.pathname === P)), `apagado: ${de} lleva a ${x.url.pathname.slice(P.length) || 'la raíz'}`); }

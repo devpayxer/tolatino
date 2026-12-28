@@ -14,6 +14,7 @@ const MIRADAS = new Set(`menuDelPanel accesoPanel actividadPanel alcoholPanel ap
 /* S-151 · Estas se leen a la vez que otras: el recorte va pegado a la lectura (o solo se leen con Cobros), en todas las veces que salen. */
 const PEGADAS = [["B6.ventasPanel(", "B6.ventasPanel(d.id, eid, fver, cobra).then((x) => sinCob(x, SC.ventasSinCobros))"], ["D6.despuesPanel(", "D6.despuesPanel(d.id, eid, cobra).then((x) => sinCob(x, SC.despuesSinCobros))"], [".cambiosPanel(", ".cambiosPanel(d.id, eid, cobra).then((x) => sinCob(x, SC.cambiosSinCobros))"],
   [".liquidacionesPanel(d.id, eid)", 'cobra ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null'], ["cobrosIndependientes(", 'if (ruta.sec === "env" && ruta.sub === "cobros" && cobraPanel) e.cobros = await cobrosIndependientes(d.id);'],
+  ["quedaDelPedido(d.id", 'queda: lim && ruta.det?.startsWith("ped:") && ord && cobraPanel ? await quedaDelPedido(d.id, ruta.det.slice(4)) : undefined,'],
   ["await envioDelNegocio(", "await envioDelNegocio(d.id, n).then((e) => sinCob(e, SC.envioSinCobros))"]];
 /* Lo que contesta cada acción de lo que se reserva: ninguna negativa sale con el texto crudo del motor. */
 const NEGATIVAS = ["insc", "citas", "estimado", "total", "rentas", "fiesta", "noche", "viajes", "evento-privado"];

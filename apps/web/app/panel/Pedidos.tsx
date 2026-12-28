@@ -40,7 +40,7 @@ export type PedPanel = {
   vivos?: Array<import("@/lib/cerrar-hoy").VivoHoy>; // C-4a · cerró por hoy: los de hoy que siguen vivos
   hoy?: Awaited<ReturnType<typeof pedidosHoy>>; lista?: Awaited<ReturnType<typeof pedidosLista>>; f?: FiltroPed; q?: string;
   det?: DetallePed | null; aj?: AjustesPed;
-  queda?: { com: number; neto: number } | null; // 28 dic (LU) · la comisión y lo que le queda al negocio (panel nuevo; solo quien lleva Cobros)
+  queda?: import("@/lib/pedidos").QuedaPed | null; // 28 dic (LU) · la cuenta de lo que le queda al negocio (panel nuevo; solo quien lleva Cobros)
   drv?: import("@/lib/drive-panel").DriveAjustes | null; // 9dd-6 · DoorDash de respaldo en Entrega (null = «reparto.drive» apagado en la ciudad)
   // Ayuda con el pedido: la solicitud del pedido abierto y las que esperan respuesta (Hoy).
   ayuda?: Ayuda | null; ayudas?: (Ayuda & { num: string; quien: string })[];
@@ -166,6 +166,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
    dirección (h, q, m, l, p, antes), así el refresco en vivo no lo pierde. En el teléfono los filtros van detrás del botón «Filtros». */
 let hoyT: number | undefined; // la espera corta del buscador de Hoy (solo se toca en un evento, nunca al pintar en el servidor)
 const LLEVA = (E2: Ctx["E2"]): Record<string, string> => ({ equipo: E2("Mi equipo", "My team"), doordash: "DoorDash", ext: E2("App externa", "External app") });
+/* 28 dic (LU) · Panel nuevo › Pedidos: ¿espera algo que no está en la lista? Un encargo, algo para otro día, un «No me llegó», un puesto o lo pedido al por mayor. Con eso la pantalla nunca dice «No hay nada pendiente». */
+export const pedidosEsperan = (c: Ctx) => (c.ped?.hoy?.nPend ?? 0) + (c.ped?.ayudas ?? []).length + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length + (c.mped?.pst ?? 0);
 export function hoyTablero(c: Ctx): (Bloque | null)[] {
   const { E2, es } = c, H = c.ped?.hoy;
   if (!H) return [];

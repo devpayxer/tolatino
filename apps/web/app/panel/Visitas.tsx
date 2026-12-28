@@ -14,6 +14,7 @@ import type { FilaVis, VisDetalle, VisPanel } from "@/lib/visitas-inm";
 import { visCancelarNeg, visMarcar, visProponer, visResponder, visRetirar } from "./acciones-vis";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
+import { cabezaDe } from "./con-nombre";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 export type VisP = { dl: boolean; responderH: number; purgaDias: number; panel?: VisPanel; det?: VisDetalle | null };
@@ -106,7 +107,7 @@ export function visDetalleBloques(c: Ctx): Sec {
     : x.enCasa ? (x.casa ? `${x.casa.calle}, ${x.casa.zip}` : x.casaOculta ? E2("En su casa · la dirección se ve cuando confirmas", "At their home · the address shows once you confirm") : E2("En su casa", "At their home")) : x.direccion ?? x.zona;
   const cambio = x.historial.filter((e) => e.kind === "vis_cambio").pop()?.note; // AUT-53 · la persona cambió la hora: lo nuevo y lo de antes, arriba
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${nm(c, Q.t).toUpperCase()} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.item)}`, onBack: c.closeDet },
+    cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${nm(c, Q.t).toUpperCase()} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.item)}`, onBack: c.closeDet }),
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Si no, vence y la hora vuelve a quedar libre.`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Otherwise it expires and the time is free again.`).replace(/\.\./g, ".") } : null,
     x.estado === "pending" && cambio ? { type: "note", tone: "info", icon: "calendar", t: nm(c, cambio) } : null,
     x.enPausa ? { type: "note", tone: "info", icon: "clock", t: c.citas?.revisa ? E2("La solicitud espera: ya se lo dijimos a la persona. No la atiendas hasta que te avisemos.", "The request is on hold: we already told the person. Do not attend it until we let you know.") : E2("Este anuncio está en pausa mientras To'Latino lo revisa. La solicitud espera: ya se lo dijimos a la persona. El motivo está en tu lista de lo que vendes.", "This listing is paused while To'Latino reviews it. The request is on hold: we already told the person. The reason is in your listings.") } : null,

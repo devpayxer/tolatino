@@ -12,7 +12,7 @@ import type { Ctx } from "../Panel";
 import { alergiaLinea } from "../AlergiaPanel";
 import { hoyApartados } from "../Apartados";
 import { hoyMercado } from "../MercadoPanel";
-import { hoyTablero } from "../Pedidos";
+import { hoyTablero, pedidosEsperan } from "../Pedidos";
 import { tieneCobros } from "../cobros-permiso";
 
 type Bs = (Bloque | null)[];
@@ -54,7 +54,7 @@ export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
   const Fila1 = (x: Linea) => (
     <button key={x.det} type="button" className="lm-or" data-nuevo={x.g === "nuevos" ? "" : undefined} aria-current={c.ruta.det === x.det ? "true" : undefined} onClick={() => c.det(x.det)}>
       <span className="lm-fl"><b>{x.n}</b><b>{x.t}</b></span><p>{x.sub}</p>{x.li ? <p>{x.li}</p> : null}{x.al ? <p className="lm-al">{x.al}</p> : null}
-      {x.va ? <AvanceLimpio pct={avance(x.va, c.ahora)} ambar={x.g === "nuevos"} /> : null}
+      {x.va ? <AvanceLimpio pct={x.g === "nuevos" ? 100 - avance(x.va, c.ahora) : avance(x.va, c.ahora)} ambar={x.g === "nuevos"} /> : null}
     </button>);
   if (tablero) return <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><button type="button" className="lm-lk" onClick={() => c.nav(`/panel/${c.d.id}/hoy/pedidos`)}><Trazo d="atras" /> {E2("Lo que está en marcha", "In progress")}</button>
     <PanelBloquesLimpio bloques={hoyTablero(c).filter((b) => b?.type !== "group")} atras={E2("Atrás", "Back")} /></div>;
@@ -63,7 +63,7 @@ export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
   return (<>
     {pinta(resto.filter((b) => b.type === "note"))}
     {vivos ? GRUPOS.map((g) => { const x = L.filter((z) => z.g === g); return x.length ? <section key={g} aria-label={nom[g]}><h2 className="lm-gp">{nom[g]} {x.length}</h2>{x.map(Fila1)}</section> : null; })
-      : <div className="lm-vac"><IconoLimpio k="pedidos" n={64} /><b>{E2("No hay nada pendiente", "Nothing pending")}</b><p>{E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.")}</p></div>}
+      : pedidosEsperan(c) ? null : <div className="lm-vac"><IconoLimpio k="pedidos" n={64} /><b>{E2("No hay nada pendiente", "Nothing pending")}</b><p>{E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.")}</p></div>}
     {H ? <div className="lm-pad" style={{ paddingTop: 8 }}><button type="button" className="lm-lk" onClick={() => c.nav(`/panel/${c.d.id}/hoy/pedidos?h=hechos`)}>{nYa ? E2(`Ver terminados hoy (${nYa})`, `See finished today (${nYa})`) : E2("Buscar un pedido", "Find an order")}</button></div> : null}
     {ya.length ? <><div className="lm-pad" style={{ paddingTop: 8 }}><button type="button" className="lm-lk" aria-expanded={!!c.ui.ya} onClick={() => c.setUi({ ya: !c.ui.ya })}>{E2(`Ver terminados hoy (${ya.length})`, `See finished today (${ya.length})`)}</button></div>{c.ui.ya ? ya.map(Fila1) : null}</> : null}
     {pinta(resto.filter((b) => b.type !== "note"))}
@@ -101,14 +101,18 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
   const { E2, es } = c, x = c.ped!.det!, bs = bloques.filter((b): b is Bloque => !!b), de = (...k: string[]) => bs.filter((b) => b.lim && k.includes(b.lim)), at = E2("Atrás", "Back");
   const iC = bs.findIndex((b) => b.lim === "cuenta"), suelto = (b: Bloque) => !b.lim, antes = bs.slice(0, Math.max(0, iC)).filter(suelto), despues = bs.slice(iC + 1).filter(suelto);
   const v = c.ped?.hoy?.vivos?.find((z) => z.numero === x.numero), vivo = ["pend", "ok", "ready", "out"].includes(x.st), del = x.modo === "Delivery", mi = x.entrega?.to?.mi ?? x.entrega?.cerca?.mi ?? null;
-  const pasos = [E2("Nuevo", "New"), E2("Preparando", "Preparing"), E2("Listo", "Ready"), ...(del ? [E2("En camino", "On the way")] : [])], ya = { pend: 0, ok: 1, ready: 2, out: 3 }[x.st as "pend"] ?? 0;
+  // «Listo» en un delivery solo existe cuando el servidor lo acepta (cambiarPaso): un encargo o con DoorDash pedido. El que lleva tu equipo pasa de Preparando a En camino.
+  const conListo = !del || !!x.encargo || !!x.drive?.vivo || x.st === "ready", pasos = [E2("Nuevo", "New"), E2("Preparando", "Preparing"), ...(conListo ? [E2("Listo", "Ready")] : []), ...(del ? [E2("En camino", "On the way")] : [])], ya = x.st === "pend" ? 0 : x.st === "ok" ? 1 : x.st === "ready" ? 2 : pasos.length - 1;
+  const sinQuien = !de("lleva").length && de("quien", "nadie", "oferta").length > 0; // con «¿Quién lo lleva?» abierto, eso es lo primero: «Salió en camino» no compite
   const cu = de("cuenta")[0] as De<"rows"> | undefined, items = cu?.items.slice(0, -1) ?? [], pagoL = (de("cab").find((b) => b.type === "kv") as De<"kv"> | undefined)?.items[2]?.v, q = c.ped?.queda, cobrado = !!x.pago && tieneCobros(c) && x.pago.estado === "captured";
   const cta: [string, string, boolean?][] = [[E2("Comida", "Food"), usd(x.sub)], ...(del ? [["Delivery", usd(x.envio)] as [string, string]] : []), ...(x.propina ? [[E2("Propina", "Tip"), usd(x.propina)] as [string, string]] : []), ...(x.cupon ? [[`${E2("Cupón", "Coupon")} ${x.cupon.code}`, `−${usd(x.cupon.cents)}`] as [string, string]] : []),
     [E2("Impuesto", "Tax"), usd(x.tax)], ...(x.servicio ? [[E2("Cargo de To’Latino", "To’Latino fee"), usd(x.servicio)] as [string, string]] : []), [cobrado ? E2("Pagó con tarjeta", "Paid by card") : "Total", usd(x.amt), true],
-    ...(q ? [[E2("Comisión", "Commission"), `−${usd(q.com)}`], [E2("Te queda", "You keep"), usd(q.neto), true]] as [string, string, boolean?][] : [])];
+    // Desde lo que pagó con tarjeta: cada línea resta y la suma da lo que queda (lib/pedidos.ts › quedaDelPedido).
+    ...(q ? [...(q.cobrado === x.amt ? [] : [[E2("Cobrado en su tarjeta", "Charged to their card"), usd(q.cobrado)]]), ...(q.dev ? [[E2("Devuelto", "Refunded"), `−${usd(q.dev)}`]] : []), ...(q.serv ? [[E2("Cargo de To’Latino, no es tuyo", "To’Latino fee, not yours"), `−${usd(q.serv)}`]] : []),
+      [E2("Comisión", "Commission"), `−${usd(q.com)}`], [E2("Te queda", "You keep"), usd(q.neto), true]] as [string, string, boolean?][] : [])];
   const pieF = de("pieF")[0] as De<"acts"> | undefined, pie = de("pie") as De<"acts">[], links = de("enlace") as De<"acts">[], can = de("cancela") as De<"acts">[], fin = de("fin");
   const botones: { a: Accion; v: string; ancho?: boolean }[] = pieF ? [{ a: { ...pieF.items[1]!, l: E2("Volver", "Go back") }, v: "secondary" }, { a: pieF.items[0]!, v: "danger", ancho: true }]
-    : pie.flatMap((b) => b.items).sort((a, b) => Number(a.v === "primary") - Number(b.v === "primary")).map((a) => ({ a, v: a.v === "primary" ? "primary" : "secondary", ancho: a.v === "primary" }));
+    : pie.flatMap((b) => b.items).sort((a, b) => Number(a.v === "primary") - Number(b.v === "primary")).map((a) => ({ a, v: a.v === "primary" && !sinQuien ? "primary" : "secondary", ancho: a.v === "primary" }));
   return (<>
     <div className="lm-rueda">
       {cerrar}
@@ -120,7 +124,7 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
       <Quien c={c} bs={bs} />
       <div>{items.map((l, i) => l.img ? <PanelBloquesLimpio key={i} bloques={[{ type: "rows", items: [l] }]} atras={at} /> : <div key={i} className="lm-li"><span>{l.t.replace(" × ", " ")}{l.s ? <small>{l.s}</small> : null}</span><span>{l.r}</span></div>)}</div>
       {x.nota ? <div className="lm-nt" data-t="warn"><span>{x.nota}</span></div> : null}
-      <div className="lm-cu2">{cta.map(([l, m, b]) => <div key={l} data-b={b ? "" : undefined}><span>{l}</span><span>{m}</span></div>)}{pagoL ? <div><span>{E2("Pago", "Payment")}</span><span>{pagoL}</span></div> : null}</div>
+      <div className="lm-cu2">{cta.map(([l, m, b], i) => <div key={i} data-b={b ? "" : undefined}><span>{l}</span><span>{m}</span></div>)}{pagoL ? <div><span>{E2("Pago", "Payment")}</span><span>{pagoL}</span></div> : null}</div>
       <PanelBloquesLimpio bloques={de("dir")} atras={at} />
       <PanelBloquesLimpio bloques={despues} atras={at} />
       <PanelBloquesLimpio bloques={de("form")} atras={at} />

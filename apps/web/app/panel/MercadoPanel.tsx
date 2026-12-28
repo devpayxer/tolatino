@@ -35,6 +35,7 @@ export type MercPanel = { vivos?: Array<import("@/lib/cerrar-hoy").VivoHoy>; /* 
 import { leerDecimal, malEscrito, tecleo, usd as money, cajaCantidad } from "@/lib/dinero-comun";
 import { rotuloPago } from "@/lib/como-se-pago";
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { cabezaDe } from "./con-nombre";
 
 export function hoyMercado(c: Ctx): Bloque[] {
   const { E2 } = c, L = c.mped?.hoy ?? [];
@@ -133,7 +134,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   // Lo que contestó el servidor manda: «Mandar» o «Listo» sobre un pedido del que no quedó nada lo cierra, y se dice eso.
   const dicho = (t: string) => (r: { mensaje?: Bi } | null) => (r?.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : t);
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("PEDIDO DEL MERCADO", "MARKET ORDER")} · ${stL}`, t: x.numero, s: `${x.modo === "delivery" ? E2("Envío", "Delivery") : E2("Recoger", "Pickup")} · ${new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.cuando)).replace(/\./g, "")}`, onBack: c.closeDet },
+    cabezaDe(c, c.mped?.hoy?.find((z) => z.numero === x.numero)?.who ?? "", x.numero, { type: "head", eye: `${E2("PEDIDO DEL MERCADO", "MARKET ORDER")} · ${stL}`, t: x.numero, s: `${x.modo === "delivery" ? E2("Envío", "Delivery") : E2("Recoger", "Pickup")} · ${new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.cuando)).replace(/\./g, "")}`, onBack: c.closeDet }),
     { type: "kv", items: [{ k: E2("ESTIMADO", "ESTIMATE"), v: money(t.est) }, faltan ? { k: E2("TOTAL", "TOTAL"), v: E2("Por pesar", "To weigh") } : { k: conPeso ? E2("PESO REAL", "REAL TOTAL") : E2("TOTAL", "TOTAL"), v: money(t.real) }, x.sinCobro && tieneCobros(c) ? (t.cobrado ? { k: E2("COBRADO", "CHARGED"), v: money(t.cobrado) } : { k: E2("PAGO", "PAYMENT"), v: rotuloPago("confirmed", "failed", E2)! }) : { k: x.local || !tieneCobros(c) ? E2("PAGA", "PAYS") : E2("RETENIDO", "HELD"), v: x.local ? E2("En el mercado", "At the market") : segunCobros(c, money(t.ret), E2("En la app", "In the app")) }, { k: E2("SI ALGO NO HAY", "IF SOMETHING IS OUT"), v: subL }] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];

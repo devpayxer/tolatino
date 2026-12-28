@@ -73,7 +73,7 @@ export function hoyMensajes(c: Ctx): Bloque[] {
   const { E2, d } = c, L = c.msj?.hoy ?? [];
   if (!L.length) return [];
   return [{ type: "rows", lim: "msj", k: E2("MENSAJES SIN RESPONDER", "UNANSWERED MESSAGES"), link: E2("Ver todos", "See all"), onLink: () => c.go("msg"),
-    items: L.map((x) => ({ ...fila(c, x), compact: true, onClick: () => c.nav(`/panel/${d.id}/mensajes?det=msg:${x.id}`) })) }];
+    items: L.map((x) => ({ ...fila(c, x), ...(c.lim ? { t: / \p{L}$/u.test(x.quien) ? `${x.quien}.` : x.quien, s: c.d.soloVer ? fila(c, x).s : x.pregunta ? (x.pregunta === "Foto · Photo" ? sistema(x.pregunta, c.es) : x.pregunta) : fila(c, x).s } : {}), compact: true, onClick: () => c.nav(`/panel/${d.id}/mensajes?det=msg:${x.id}`) })) }];
 }
 
 export function mensajeDetalle(c: Ctx): Sec {

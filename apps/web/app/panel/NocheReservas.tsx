@@ -17,6 +17,7 @@ import { pideAcceso } from "./EventosPuerta";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cabezaDe } from "./con-nombre";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
@@ -81,7 +82,7 @@ export function nocheDetalle(c: Ctx): Sec {
   const enLocal = (x as { resta?: number | null }).resta; // S-148 · sin Cobros, lo que pagan en el local lo dice el servidor
   const cu = x.mesa ? cuentaNoche(x.mesa, x.pay === "captured" ? x.dep : 0) : null;
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${lista ? E2("LISTA", "LIST") : E2("MESA", "TABLE")} · ${stL}`, t: x.numero, s: `${x.who} · ${x.esHoy ? E2("esta noche", "tonight") : nocheCorta(x.night, es)} · ${hNoche(x.llega)}`, onBack: c.closeDet },
+    cabezaDe(c, x.who, x.numero, { type: "head", eye: `${lista ? E2("LISTA", "LIST") : E2("MESA", "TABLE")} · ${stL}`, t: x.numero, s: `${x.who} · ${x.esHoy ? E2("esta noche", "tonight") : nocheCorta(x.night, es)} · ${hNoche(x.llega)}`, onBack: c.closeDet }),
     x.st === "pending" ? { type: "note", tone: "info", icon: "clock", t: x.resp != null ? (x.dep && x.pay === "held" ? E2(`Responde en ${x.resp} min. Si no, vence y pedimos que se suelte la retención del depósito de su tarjeta.`, `Reply within ${x.resp} min. Otherwise it expires and we ask for the deposit hold to come off their card.`) : E2(`Responde en ${x.resp} min. Si no, vence.`, `Reply within ${x.resp} min. Otherwise it expires.`)) : E2("Está por vencer.", "About to expire.") } : null,
     { type: "kv", items: [
       { k: lista ? E2("LISTA", "LIST") : E2("MESA", "TABLE"), v: nm(x.svc) }, { k: E2("PERSONAS", "PEOPLE"), v: String(x.pax) }, { k: E2("LLEGAN", "ARRIVE"), v: hNoche(x.llega) },

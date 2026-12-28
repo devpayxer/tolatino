@@ -21,9 +21,9 @@ Plan de una página para lo sensible del paquete 1 (`panel-nuevo.md`, DECISIONES
 | Cotizaciones | `ord` | Auto y Hogar (hoy reciben solicitudes) | `/hoy/cotizaciones` | las que esperan |
 | Fogón | `ord` | Comida con Fogón, o le quedan ventas por entregar | `/fogon` | no |
 | Delivery | `dlv` | Comida o Mercado con `pedidos`, o le queda una entrega viva | `/entrega` | no |
-| Envíos | `dlv` | `reparto.envios` encendido en su ciudad, o le queda un envío vivo | `/envios` | no |
+| Envíos | `dlv` | solo `reparto.envios` encendido en su ciudad (un envío vivo no la deja puesta); la vista del equipo no la ve | `/envios` | no |
 | Renta | `cat` | `renta` encendido | `/vendes?ver=renta` (sección `mod`, solo los artículos; las rentas de personas se leen en `/hoy` y siguen siendo `ord`) | no |
-| Eventos | `evt` | su categoría los admite y están encendidos | `/eventos` | no |
+| Eventos | `evt` | su categoría los admite y están encendidos, o le queda uno sin terminar: en vivo, en pausa, en revisión o con cambios pedidos, hasta el día siguiente a su fecha | `/eventos` | no |
 | Novedades | `page` | encendidas | `/pagina/nov` | no |
 | Vacantes | `cat` | encendidas | `/vendes/jobs` | no |
 | Agregar función | `cat`, `evt` o `page` | tiene al menos una función que puede mover | `/agregar` | no |
@@ -62,8 +62,8 @@ Lo que cada categoría ya tiene y no está en la tabla (herramienta, inscripcion
 | Sin interruptor en el servidor (Menú, Servicios, Productos, Cotizaciones, Fogón, Renta, Delivery) | según la tabla | no se finge un interruptor: no sale, o lleva a donde se configura |
 
 - Encender y apagar usa **las acciones de hoy** (`pedidosModulo`, `reservasModulo`, `citasModulo`, `evtModulo`, `novModulo`, `vacModulo`), cada una con su parte y su auditoría. No hay una acción nueva.
-- **Apagar con algo sin terminar (LS): en espera de una decisión de Coordinación.** Un negocio con citas a tres semanas, o al que le siguen entrando pedidos, no podría apagar nunca. Mientras se decide queda lo de hoy, que ya es la salida segura: apagar deja de recibir nuevos, lo que hay se termina, y la entrada sigue en el menú hasta entonces. La pantalla lo dice antes de apagar.
-- Qué es «sin terminar», para cuando se decida: Pedidos, Reservaciones y Citas, sus `operations` en `pending`, `change_proposed` o `confirmed`; Eventos, un evento por venir con boletos vendidos; Vacantes, solicitudes sin contestar; Novedades, nada. En la transacción: primero el `update` del negocio, después contar; si hay algo se deshace todo, también la auditoría. El guardián miraría todo sitio que quite algo de `modules_on`.
+- **Apagar con algo sin terminar (LS): provisional, falta el OK del fundador (REVISION).** No se apaga de golpe: la pantalla ofrece «Dejar de recibir nuevos». Usa la acción de hoy, sin migración: no entra nada nuevo, lo que hay se termina, y la entrada sigue en el menú y sale sola cuando no queda nada. Prohibirlo dejaría a un negocio con citas a tres semanas sin poder apagar nunca.
+- Si el fundador prefiere prohibirlo, qué sería «sin terminar»: Pedidos, Reservaciones y Citas, sus `operations` en `pending`, `change_proposed` o `confirmed`; Eventos, un evento por venir con boletos vendidos; Vacantes, solicitudes sin contestar; Novedades, nada. En la transacción: primero el `update` del negocio, después contar; si hay algo se deshace todo, también la auditoría. El guardián miraría todo sitio que quite algo de `modules_on`.
 
 ## Direcciones
 - `/panel/{negocio}`: va a Inicio o a la primera entrada que esa persona sí tiene. «Mi página» pasa a `/pagina`. Se conserva **toda** la consulta (`det`, `equipo`, `b`, `f`, `vuelta`, `puesto`…).
@@ -72,7 +72,7 @@ Lo que cada categoría ya tiene y no está en la tabla (herramienta, inscripcion
 - `/vendes` sigue abriendo para quien tiene `cat`; deja de estar en el menú.
 - Con el interruptor apagado, `/pagina`, `/agregar` y `/hoy/{función}` llevan a la pantalla de hoy equivalente: un enlace guardado no se rompe al apagar.
 
-## Guardián `panelMenuSinFuga` y su «al revés»
+## Guardián `panelMenuPorPermiso` y su «al revés»
 1. Cada entrada declara su parte (y «Agregar función», sus tres), y coincide con la que `page.tsx` exige para su dirección.
 2. `menuDelPanel` filtra por `puedeParte` antes de agregar y antes de contar.
 3. La pantalla limpia no lee `d.partes`, `d.kind` ni `d.mods` para el menú.

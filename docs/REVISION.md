@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
+- **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
+
 ## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
 - **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.
 - **El avatar:** quien tiene negocio ve un menú con sus negocios, Mi cuenta y Cerrar sesión. En computadora, además, la barra dice «Mi negocio» donde decía «Publicar mi negocio».

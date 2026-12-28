@@ -21,6 +21,7 @@ export type ViajesP = { hoy?: { esperan: FilaViaje[]; salidas: SalidaPanel[]; pr
 import { DEVOLVER_CON_COBROS, PRECIO_CON_COBROS } from "@/lib/transporte-comun";
 import { leerDolares, malEscrito, numeroDe, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cabezaDe } from "./con-nombre";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const HORAS = Array.from({ length: 18 }, (_, i) => (i + 5) * 60); // = HORAS_PRIV (lib/viajes)
 const restan = (ms: number | null) => { if (!ms) return null; const h = (ms - Date.now()) / 36e5; return h > 0 ? Math.max(1, Math.round(h)) : 0; };
@@ -94,7 +95,7 @@ export function viajeDetalle(c: Ctx): Sec {
     declined: E2("NO HABÍA CUPO", "NO ROOM"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADO", "CANCELLED"), done: E2("LLEGÓ", "ARRIVED") } as Record<string, string>)[x.st] ?? x.st.toUpperCase();
   const h = restan(x.resp), payL = rotuloPago(x.st, x.dicho, E2) ?? "—";
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${x.k === "priv" ? E2("VEHÍCULO COMPLETO", "WHOLE VEHICLE") : x.k === "caja" ? E2("ENVÍO DE CAJA", "BOX SHIPMENT") : x.k === "cotiza" ? E2("MUDANZA", "MOVE") : E2("ASIENTO", "SEAT")} · ${stL}`, t: x.numero, s: `${x.who} · ${dia(x.ymd, es)} · ${horaL(x.m)}`, onBack: c.closeDet },
+    cabezaDe(c, x.who, x.numero, { type: "head", eye: `${x.k === "priv" ? E2("VEHÍCULO COMPLETO", "WHOLE VEHICLE") : x.k === "caja" ? E2("ENVÍO DE CAJA", "BOX SHIPMENT") : x.k === "cotiza" ? E2("MUDANZA", "MOVE") : E2("ASIENTO", "SEAT")} · ${stL}`, t: x.numero, s: `${x.who} · ${dia(x.ymd, es)} · ${horaL(x.m)}`, onBack: c.closeDet }),
     x.st === "pending" && x.k === "cotiza" ? (x.precio ? null : { type: "note", tone: "info", icon: "clock", t: h ? E2(`Manda el precio cerrado en ${h} h. Si no, vence. No se cobra nada hasta que el cliente lo acepte.`, `Send the fixed price within ${h} h. Otherwise it expires. Nothing is charged until the client accepts it.`) : E2("Está por vencer.", "About to expire.") })
       : x.st === "pending" ? { type: "note", tone: "info", icon: "clock", t: h ? (x.tot && x.pay === "held" ? E2(`Responde en ${h} h. Si no, vence y pedimos que se suelte la retención de su tarjeta.`, `Reply within ${h} h. Otherwise it expires and we ask for the hold to come off their card.`) : E2(`Responde en ${h} h. Si no, vence.`, `Reply within ${h} h. Otherwise it expires.`)) : E2("Está por vencer.", "About to expire.") } : null,
     { type: "kv", items: [

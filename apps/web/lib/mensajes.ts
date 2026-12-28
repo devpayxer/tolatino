@@ -243,7 +243,7 @@ export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre
 /* ── Negocio ──
    23 dic (S-73) · En la vista del equipo (soloLectura) salen cuántos mensajes hay, con quién y la fecha; el texto no se lee de la base. El equipo lee una
    conversación solo desde su caso abierto (Colas › Mensajes reportados). Guardián panelEquipoSoloLectura. */
-export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean; sinCompa: boolean };
+export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean; sinCompa: boolean; pregunta?: string | null /* en Hoy: lo último que escribió el cliente, aunque ya haya contestado El Compa */ };
 export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
   const [L, k] = await Promise.all([
     qAcceso<HiloNeg & { cur: string }>({ negocio }, 
@@ -251,6 +251,7 @@ export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "t
               t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
               t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
               hilo_compa_lee(t.id, t.business_id) is not true as "sinCompa",
+              case when $4::boolean or $2 <> 'sin' then null else (select left(m.body, 160) from chat_messages m where m.thread_id = t.id and m.sender = 'user' and m.hidden_at is null order by m.id desc limit 1) end as pregunta,
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
               ${ISO("t.last_at")} || '|' || t.id as cur
          from chat_threads t join users u on u.id = t.user_id

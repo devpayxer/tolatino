@@ -16,6 +16,7 @@ import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { antesDe, hastaEl, horasTxt, laHora } from "@/lib/plazo-txt";
 import { verBloque } from "./ver-bloque";
+import { cabezaDe, filaDe } from "./con-nombre";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
@@ -98,11 +99,11 @@ const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
 /* Fila de una reservación (reqRow k='rsv'): pendiente con Confirmar / Otra hora / No hay mesa; las demás con su etiqueta. */
 export function rsvRow(c: Ctx, x: FilaMesa, conActs = true): Fila {
   const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : TG(E2)[x.st];
-  return {
+  return filaDe(c, x.who, x.numero, {
     icon: "restaurant", t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${x.who} · ${es ? x.s.es : x.s.en}`,
     tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs || x.chg, onClick: () => c.det(`rsv:${x.numero}`),
     acts: conActs && x.st === "pend" ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg ? "1.5px solid var(--tl-ink)" : undefined,
-  };
+  });
 }
 /* C-11a (S12) · Los que tocaron «Avísame si se libera»: cuántos, para qué hora y para cuántas personas. No hay nada que contestar: la mesa que se libera se le ofrece sola al primero. */
 const grupos = (E2: Ctx["E2"], n: number) => (n === 1 ? E2("1 espera", "1 waiting") : E2(`${n} esperan`, `${n} waiting`));
@@ -133,7 +134,7 @@ export function rsvDetalle(c: Ctx): Sec {
   const P = `${x.p} ${x.p === 1 ? E2("persona", "guest") : E2("personas", "guests")}`, cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.h)}`, who = { numero: x.numero, who: x.quien };
   const tg = TG(E2)[x.st];
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("RESERVACIÓN", "RESERVATION")} · ${x.quien.toUpperCase()}`, t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${cuando} · ${P} · ${areaL(c, x.area)}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet },
+    cabezaDe(c, x.quien, x.numero, { type: "head", eye: `${E2("RESERVACIÓN", "RESERVATION")} · ${x.quien.toUpperCase()}`, t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${cuando} · ${P} · ${areaL(c, x.area)}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet }),
     { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: x.otro ? `${x.otro} (${E2("reservó", "booked by")} ${x.quien})` : x.quien }, { k: E2("CUÁNDO", "WHEN"), v: cuando }, { k: E2("PERSONAS", "GUESTS"), v: String(x.p) }, { k: E2("ÁREA", "AREA"), v: areaL(c, x.area) }] },
   ];
   // 9n-2 · Su historial con tu negocio (L271): cuántas veces no llegó en el último año; solo lo de tu negocio.

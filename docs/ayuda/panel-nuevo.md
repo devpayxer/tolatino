@@ -37,10 +37,10 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 
 ## Pedidos
 - La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla.
-- **El detalle** muestra los pasos (Nuevo, Preparando, Listo y, con delivery, En camino), lo que pidió, la nota del cliente si la hay y la cuenta.
+- **El detalle** muestra los pasos (Nuevo, Preparando y Listo; el delivery que lleva tu equipo pasa de Preparando a En camino), lo que pidió, la nota del cliente si la hay y la cuenta.
 - Un pedido nuevo de comida tiene **Aceptar** y **No puedo**, y el tiempo que te queda para contestar. Con **No puedo** escoges el motivo, que lee el cliente, y confirmas con **Rechazar pedido**.
 - **Más minutos** se piden **después de aceptar**, mientras no esté listo. Cada toque le avisa al cliente la hora nueva.
-- **La cuenta:** comida, delivery, propina, cupón, impuesto, cargo de To'Latino y total. La **comisión** y **Te queda** solo los ve quien lleva Cobros y plan.
+- **La cuenta:** comida, delivery, propina, cupón, impuesto, cargo de To'Latino y total. Quien lleva Cobros y plan ve además lo que le queda al negocio: a lo que pagó el cliente se le resta lo devuelto, el cargo de To'Latino (no es tuyo) y la **comisión**, y da **Te queda**.
 - **¿Quién lo lleva?** En un delivery que lleva tu equipo ves quién lo tiene, o escoges a un repartidor tuyo u ofreces a los que están en línea. **Repartidor de To'Latino** dice «Todavía no está en tu ciudad» y no se puede tocar.
 - **Cancelar pedido** (ya aceptado), con su motivo: el dueño, o quien lleva Hoy y pedidos y también Cobros y plan, antes de que salga en camino. Ver [Cancelar un pedido ya aceptado](panel-cancelar-pedido-aceptado.md).
 - **Ver terminados hoy** abre lo que ya se cerró. En Comida, ahí también puedes buscar y filtrar.
@@ -51,7 +51,7 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 - Ves solo las de tus partes: Eventos pide Eventos, Novedades pide Tu página y las demás, Lo que vendes.
 - **Fogón** no tiene interruptor: si aparece, **Abrir** te lleva a su pantalla.
 - **Reservaciones, Novedades y Vacantes son de Pro.** En la web, quien lleva Cobros y plan ve **Ver Pro**. En las apps de las tiendas no se vende Pro: dice «No está en tu plan.»
-- **Al apagar** una función dejan de entrar cosas nuevas. Si tienes algo sin terminar, te lo pregunta antes (**Apagar** o **Dejarlo encendido**) y la función sigue en tu menú hasta que lo termines.
+- **Al apagar** una función dejan de entrar cosas nuevas. Si tienes algo sin terminar, te ofrece **Dejar de recibir nuevos** o **Dejarlo encendido**; la función sigue en tu menú y sale sola cuando lo termines.
 
 ## Dónde quedó «Lo que vendes»
 Ya no es una entrada del menú. Cada cosa está así:
@@ -116,10 +116,10 @@ Ya no es una entrada del menú. Cada cosa está así:
 
 ### Orders
 - The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. On a computer the order opens beside it; on a phone, on its own screen.
-- **The detail** shows the steps (New, Preparing, Ready and, for delivery, On the way), what they ordered, the client's note if there is one and the totals.
+- **The detail** shows the steps (New, Preparing and Ready; a delivery your team carries goes from Preparing to On the way), what they ordered, the client's note if there is one and the totals.
 - A new food order has **Accept** and **I can’t**, plus the time you have left to reply. With **I can’t** you pick a reason, which the client reads, and confirm with **Decline order**.
 - **More minutes** are asked **after accepting**, while it is not ready. Each tap tells the client the new time.
-- **Totals:** food, delivery, tip, coupon, tax, To'Latino fee and total. **Commission** and **You keep** show only to whoever has Payouts and plan.
+- **Totals:** food, delivery, tip, coupon, tax, To'Latino fee and total. Whoever has Payouts and plan also sees what the business keeps: from what the client paid it takes off refunds, the To'Latino fee (not yours) and the **commission**, and gives **You keep**.
 - **Who takes it?** On a delivery your team handles, you see who has it, or you pick one of your drivers or offer it to those online. **To'Latino driver** says “Not in your city yet” and cannot be tapped.
 - **Cancel order** (already accepted), with a reason: the owner, or whoever has Today and orders and also Payouts and plan, before it goes out. See [Cancel an accepted order](panel-cancelar-pedido-aceptado.md).
 - **See finished today** opens what is already closed. For food businesses you can also search and filter there.
@@ -130,7 +130,7 @@ Ya no es una entrada del menú. Cada cosa está así:
 - You only see the ones for your parts: Events needs Events, Updates needs Your page and the rest need What you sell.
 - **Fogón** has no switch: if it shows, **Open** takes you to its screen.
 - **Reservations, Updates and Job openings are Pro.** On the web, whoever has Payouts and plan sees **See Pro**. Store apps do not sell Pro: it says “Not in your plan.”
-- **Turning a feature off** stops new ones. If you have unfinished work, it asks first (**Turn off** or **Keep it on**) and the feature stays in your menu until you finish.
+- **Turning a feature off** stops new ones. If you have unfinished work, it offers **Stop getting new ones** or **Keep it on**; the feature stays in your menu and goes away once you finish.
 
 ### Where “What you sell” went
 It is no longer a menu entry.

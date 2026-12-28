@@ -45,8 +45,8 @@ export function AgregarFuncion({ c, ir }: { c: Ctx; ir: (a: string) => void }) {
         {f.ir ? <BotonLimpio onClick={() => ir(f.a)}>{E2("Abrir", "Open")}</BotonLimpio>
           : f.pausa ? null : f.falta && !f.on ? c.compraPro ? <BotonLimpio onClick={ctaPro(c, "Pro").onCta}>{E2("Ver Pro", "See Pro")}</BotonLimpio> : null
           : <InterruptorLimpio on={f.on} label={n[f.k]} busy={c.pending} onTg={() => (f.on && f.queda ? c.setUi({ apaga: f.k }) : mover(c, f, !f.on))} />}
-        {c.ui.apaga === f.k && f.on ? <div className="lm-nt" data-t="warn" role="status" style={{ flexBasis: "100%", flexWrap: "wrap" }}><span style={{ flexBasis: "100%" }}>{E2("Tienes algo sin terminar aquí. Al apagarlo no entra nada nuevo; lo que ya tienes sigue en tu panel hasta que lo termines.", "You have unfinished work here. Turning it off stops new ones; what you already have stays in your panel until you finish it.")}</span>
-          <BotonLimpio v="danger" disabled={c.pending} onClick={() => void mover(c, f, false)}>{E2("Apagar", "Turn off")}</BotonLimpio><BotonLimpio onClick={() => c.setUi({ apaga: null })}>{E2("Dejarlo encendido", "Keep it on")}</BotonLimpio></div> : null}
+        {c.ui.apaga === f.k && f.on ? <div className="lm-nt" data-t="warn" role="status" style={{ flexBasis: "100%", flexWrap: "wrap" }}><span style={{ flexBasis: "100%" }}>{E2("Tienes algo sin terminar aquí. Puedes dejar de recibir nuevos: lo que ya tienes sigue en tu menú y sale solo cuando lo termines.", "You have unfinished work here. You can stop getting new ones: what you already have stays in your menu and goes away once you finish it.")}</span>
+          <BotonLimpio v="danger" disabled={c.pending} onClick={() => void mover(c, f, false)}>{E2("Dejar de recibir nuevos", "Stop getting new ones")}</BotonLimpio><BotonLimpio onClick={() => c.setUi({ apaga: null })}>{E2("Dejarlo encendido", "Keep it on")}</BotonLimpio></div> : null}
       </div>))}</div>
   </>);
 }

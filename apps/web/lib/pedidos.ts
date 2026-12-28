@@ -340,10 +340,12 @@ export function sinLoDeCobros(x: DetallePed): DetallePed {
   return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, banco: 0, disputa: false, marca: null, ultimos4: null, estado: porConfirmar(x) ? x.pago.estado : "nodicho" }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null,
     drive: x.drive && driveSinCobros(x.drive), driveAntes: x.driveAntes && { ...x.driveAntes, nota: { es: "", en: "" } } };
 }
-/* 28 dic (LU) · De un pedido pagado con tarjeta, la comisión y lo que le queda al negocio: la misma regla de Cobros (QUEDA). Solo la pide quien lleva Cobros. */
-export async function quedaDelPedido(negocio: string, numero: string): Promise<{ com: number; neto: number } | null> {
+export type QuedaPed = { cobrado: number; dev: number; serv: number; com: number; neto: number };
+/* 28 dic (LU) · De un pedido pagado con tarjeta: lo cobrado, lo devuelto, los cargos de To'Latino, la comisión y lo que le queda al negocio. La misma regla de Cobros (QUEDA), así que
+   cobrado - dev - serv - com = neto. Solo la pide quien lleva Cobros (guardián recorteDeCobros). */
+export async function quedaDelPedido(negocio: string, numero: string): Promise<QuedaPed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
-  return (await qAcceso<{ com: number; neto: number }>({ negocio }, `select k.com, k.neto from operations o join payments p on p.operation_id = o.id and p.kind = 'full' cross join ${QUEDA("p")} k
+  return (await qAcceso<QuedaPed>({ negocio }, `select p.amount_cents as cobrado, k.dev, k.serv, k.com, k.neto from operations o join payments p on p.operation_id = o.id and p.kind = 'full' cross join ${QUEDA("p")} k
       where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.status not in ('released', 'failed') order by p.id desc limit 1`, [negocio, numero])).rows[0] ?? null;
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente

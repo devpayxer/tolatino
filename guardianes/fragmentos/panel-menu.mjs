@@ -1,13 +1,13 @@
-/* 28 dic (LU) · panelMenuSinFuga: el menú del panel nuevo lo arma el servidor (lib/panel-menu.ts) con las partes de quien mira, y al navegador llega ya recortado.
+/* 28 dic (LU) · panelMenuPorPermiso: el menú del panel nuevo lo arma el servidor (lib/panel-menu.ts) con las partes de quien mira, y al navegador llega ya recortado.
    Las reglas: docs/diseno/plan/panel-menu-reglas.md. Al revés: pruebas/alreves/alrevesPanelMenu.cjs. */
 import { readdirSync } from "node:fs";
-export const NOMBRE = "panelMenuSinFuga";
+export const NOMBRE = "panelMenuPorPermiso";
 // Entrada → su parte: la tabla aprobada. Una entrada nueva se agrega aquí, en la tabla del plan y en lib/panel-menu.ts.
 const PARTE = { inicio: "ord", miscitas: "own", pedidos: "ord", citas: "ord", menu: "cat", rsv: "ord", cot: "ord", productos: "cat", servicios: "cat", delivery: "dlv", fogon: "ord", renta: "cat", envios: "dlv", eventos: "evt", nov: "page", jobs: "cat", clientes: "ord", mensajes: "msg", cobros: "pay", pagina: "page", equipo: "team" };
 const FUNCION = { pedidos: "cat", citas: "cat", rsv: "cat", eventos: "evt", nov: "page", jobs: "cat" };
 // La parte que page.tsx pide para abrir una dirección (su línea de accesoPanel la vigila panelPartesSinFuga, palabra por palabra).
 const parteDe = (a) => { const r = a.split("?")[0]; return /^\/(hoy|clientes|fogon)(\/|$)/.test(r) ? "ord" : r === "/citas" ? "own" : r === "/mensajes" ? "msg" : /^\/vendes(\/|$)/.test(r) ? "cat" : r === "/entrega" || r === "/envios" ? "dlv" : r === "/cobros" ? "pay" : r === "/eventos" ? "evt" : r === "/pagina/equipo" ? "team" : /^\/pagina(\/|$)/.test(r) ? "page" : null; };
-export function panelMenuSinFuga({ existsSync, falla, sinComent }) {
+export function panelMenuPorPermiso({ existsSync, falla, sinComent }) {
   const G = NOMBRE, L = "apps/web/lib/panel-menu.ts", P = "apps/web/app/panel/[id]/[[...r]]/page.tsx", B = "apps/web/lib/panel.ts", D = "apps/web/app/panel/limpio", M = "packages/db/migrations/1460_panel_limpio.sql";
   for (const f of [L, P, B, M]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
   const lee = (f) => sinComent(f).replace(/\s+/g, " "), l = lee(L), p = lee(P), b = lee(B);

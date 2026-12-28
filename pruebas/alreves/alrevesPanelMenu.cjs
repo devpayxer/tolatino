@@ -1,7 +1,7 @@
-// Prueba al revés del guardián panelMenuSinFuga (28 dic, LU): cada caso deshace una regla del menú del panel nuevo y el guardián debe fallar con SU mensaje.
+// Prueba al revés del guardián panelMenuPorPermiso (28 dic, LU): cada caso deshace una regla del menú del panel nuevo y el guardián debe fallar con SU mensaje.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const R = ENT.RAIZ, G = 'panelMenuSinFuga';
+const R = ENT.RAIZ, G = 'panelMenuPorPermiso';
 const L = 'apps/web/lib/panel-menu.ts', P = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', M = 'apps/web/app/panel/limpio/Marco.tsx', Q = 'packages/db/migrations/1460_panel_limpio.sql', B = 'apps/web/lib/panel.ts';
 const casos = [
   [L, 'k: "cobros", g: "base", parte: "pay"', 'k: "cobros", g: "base", parte: "ord"', 'la entrada «cobros» no pide la parte'],

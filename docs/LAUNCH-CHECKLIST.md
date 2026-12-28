@@ -2755,6 +2755,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Panel nuevo) `panel.limpio` nace apagado y es para todos los negocios a la vez. Encenderlo es del fundador, en Super Admin › Sistema.
 - [ ] **→ 9b** · (Panel nuevo, paquetes siguientes) Del dibujo, lo que hoy no existe en el servidor: escoger los minutos al aceptar, mandar con DoorDash a mano, anotar una cita, la nota del cliente, la pausa general y comparar lo vendido con la semana anterior.
 - [ ] **→ 9b** · (Panel nuevo) Menú, Productos, Servicios, Delivery, Cotizaciones, Fogón, Renta y Envíos no tienen interruptor en «Agregar función»: no hay una acción del negocio que los apague.
-- [ ] **→ 9b** · **Por decidir** (Panel nuevo): si una función se puede apagar con trabajo sin terminar. Hoy se puede: «Agregar función» lo avisa antes y lo que ya entró se termina en su pantalla.
+- [ ] **→ 9b** · **OK del fundador** (Panel nuevo, provisional): con trabajo sin terminar, «Agregar función» ofrece «Dejar de recibir nuevos»; la función sigue en el menú y sale sola al terminarlo.
+- [ ] **→ 9b** · (menor, Panel nuevo) Un delivery que lleva tu equipo no tiene el paso «Listo»: el servidor solo lo acepta en un encargo o con DoorDash pedido. Si hace falta, se decide con el paquete 2.
 - [ ] **→ 9b** · (menor, Panel nuevo) En el teléfono, tocar «Más» con algo sin guardar lo descarta sin preguntar.
 - [ ] **→ 9b** · (menor, Panel nuevo) Menú y Productos no tienen botón «Ver mi página»; sale «Ver» al guardar y está en Mi página.

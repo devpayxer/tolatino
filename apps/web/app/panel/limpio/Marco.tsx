@@ -1,7 +1,7 @@
 "use client";
 /* 28 dic (LU) · El marco del panel nuevo: el menú (columna en computadora; cabecera y barra en teléfono y tableta), Más y dónde va cada pantalla. Se carga aparte, solo con el interruptor
    panel.limpio encendido. El menú es la lista que mandó el servidor ya recortada (lib/panel-menu.ts): aquí no se mira ninguna parte ni la categoría para decidir qué sale
-   (guardián panelMenuSinFuga). */
+   (guardián panelMenuPorPermiso). */
 import { useEffect, useState, type CSSProperties, type ReactNode, type RefCallback, type RefObject } from "react";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import { AvisoCortoLimpio, BotonLimpio, HojaLimpia, IconoLimpio, PanelBloquesLimpio, Trazo } from "@tolatino/ui/limpio";
@@ -44,13 +44,15 @@ export default function MarcoLimpio(p: MarcoProps) {
   // Teléfono: Inicio, las dos primeras funciones y Mensajes; quien tiene menos, lo primero que tenga. Más siempre.
   const elegidas = [...de("inicio").slice(0, 1), ...de("fun").slice(0, 2), ...E.filter((e) => e.k === "mensajes")], barra = [...elegidas, ...E.filter((e) => !elegidas.includes(e))].slice(0, 4).sort((a, b) => E.indexOf(a) - E.indexOf(b)), fuera = E.filter((e) => !barra.includes(e)), enMas = !barra.some((e) => e.k === aqui);
   const enPedidos = ruta.sec === "hoy" && ruta.sub === "pedidos", atras = E2("Atrás", "Back"), columna = desk && w >= 1200 && !!D && !enPedidos, hoja = desk && w < 1200 && !!D && !enPedidos;
-  const mas = ruta.sec === "mas" && !agregar;
+  const mas = ruta.sec === "mas" && !agregar, masB = mas ? S.filter((b) => b && b.type !== "note") : []; // en el teléfono: funciones, negocio, El Compa, Ayuda y ajustes, y Volver al final
   const pantalla = enPedidos ? <PantallaPedidos c={c} extra={S} D={D} tras={<div className="lm-pad">{p.enVivo}</div>} />
     : !desk && D ? <DetalleLimpio c={c} bloques={D} cerrar={<button type="button" className="lm-lk" style={{ alignSelf: "flex-start" }} onClick={c.closeDet}><Trazo d="atras" /> {atras}</button>} />
     : <div className="lm-an">{p.enVivo}{agregar ? <AgregarFuncion c={c} ir={ir} /> : mas ? <>
         <div className="lm-cb"><div><h1 className="lm-h1">{desk ? E2("Ayuda y ajustes", "Help and settings") : E2("Más", "More")}</h1></div></div>
-        {desk ? null : <div className="lm-ms">{bloques([[...fuera.filter((e) => e.g === "fun" || e.g === "inicio").map(Nav), Agregar], fuera.filter((e) => e.g === "base" || e.g === "tuyo").map(Nav)])}{salir}</div>}
-        <PanelBloquesLimpio bloques={S} atras={atras} /></>
+        {desk ? <PanelBloquesLimpio bloques={S} atras={atras} /> : <>
+          <PanelBloquesLimpio bloques={S.filter((b) => b?.type === "note")} atras={atras} />
+          <div className="lm-ms">{bloques([[...fuera.filter((e) => e.g === "fun" || e.g === "inicio").map(Nav), Agregar], fuera.filter((e) => e.g === "base" || e.g === "tuyo").map(Nav)])}</div>
+          <PanelBloquesLimpio bloques={masB.slice(0, 1)} atras={atras} /><h2 className="lm-st">{E2("Ayuda y ajustes", "Help and settings")}</h2><PanelBloquesLimpio bloques={masB.slice(1)} atras={atras} />{salir}</>}</>
       : ruta.sec === "hoy" && !ruta.sub ? <Inicio c={c} bloques={S} ir={ir} /> : <PanelBloquesLimpio bloques={S} atras={atras} />}</div>;
   const sinBarra = !!p.guarda || (!desk && !!D && ruta.det?.startsWith("ped:"));
   return (

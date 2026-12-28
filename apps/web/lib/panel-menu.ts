@@ -10,7 +10,7 @@ import { TIENDA_CON_CITA } from "./citas-tienda";
 import type { EntradaMenu, FuncionPanel, MenuLimpio } from "./panel-menu-comun";
 
 /* 28 dic (LU) · El menú del panel nuevo: qué ve cada quien. Las reglas, una por una, están en docs/diseno/plan/panel-menu-reglas.md. Aquí se decide y al navegador llega la lista ya
-   recortada; la pantalla la pinta sin volver a preguntar. Esconder una entrada no es el permiso: cada dirección sigue pasando por accesoPanel. Guardián panelMenuSinFuga. */
+   recortada; la pantalla la pinta sin volver a preguntar. Esconder una entrada no es el permiso: cada dirección sigue pasando por accesoPanel. Guardián panelMenuPorPermiso. */
 
 /* Lo que hace falta del negocio para saber qué entradas aplican: nada de personas ni de dinero. */
 type Negocio = { cat: string; mods: string[]; permite: string[]; pausa: string[]; vivo: string[]; pro: boolean; cola: boolean; vende: boolean; fogonCiudad: boolean; fogones: boolean; fogonVivo: boolean; envios: boolean; evtVivo: boolean; vacVivo: boolean; citaTienda: boolean };
@@ -20,7 +20,7 @@ const negocioDe = cache(async (id: string): Promise<Negocio | null> => (await db
           (b.modules_on && array['pedidos', 'citas', 'rsv', 'cot', 'renta'] or coalesce(s.plan = 'pro' and q.queue_on, false) or ${LE_QUEDA_VIVO("b")}) as vende,
           flag_en_ciudad('comida.fogon', b.city_id) as "fogonCiudad", exists (select 1 from fogones f where f.business_id = b.id) as fogones,
           exists (select 1 from operation_encargos e join operations o on o.id = e.operation_id where e.clase = 'fogon' and o.business_id = b.id and o.status in ('pending', 'confirmed')) as "fogonVivo",
-          flag_en_ciudad('reparto.envios', b.city_id) as envios, exists (select 1 from events e where e.business_id = b.id and e.status = 'live' and e.start_date >= (now() at time zone (select ci.timezone from cities ci where ci.id = b.city_id))::date) as "evtVivo",
+          flag_en_ciudad('reparto.envios', b.city_id) as envios, exists (select 1 from events e where e.business_id = b.id and e.status in ('live', 'paused', 'review', 'changes') and e.start_date >= (now() at time zone (select ci.timezone from cities ci where ci.id = b.city_id))::date - 1) as "evtVivo",
           exists (select 1 from job_applications a where a.business_id = b.id and a.status = 'sent') as "vacVivo", ${TIENDA_CON_CITA("b")} as "citaTienda"
      from businesses b left join categories k on k.id = b.category_id left join business_stats_cache s on s.business_id = b.id left join reservation_settings q on q.business_id = b.id where b.id = $1`, [id])).rows[0] ?? null);
 
