@@ -27,8 +27,8 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
     else if (x.falta) E.push({ key: `lleva:${x.numero}`, k: "entrega", t: E2(`¿Quién le lleva a ${n.split(" ")[0]}?`, `Who takes ${n.split(" ")[0]}’s order?`), s, abrir, a: { l: E2("Escoger", "Pick"), onClick: abrir } });
   }
   /* Una fila que pide algo (en su bloque va marcada para actuar) sube a «Te espera»; el resto de su bloque se queda en su sitio. */
-  const sube = (x: Fila, msj = false, k: IconoLimpioId = "pedidos") => { const p = conPersona(x), abrir = () => x.onClick?.(), a = x.acts?.find((z) => z.v === "primary") ?? x.acts?.[0];
-    E.push({ key: x.key ?? `${x.t}|${x.s}`, k: msj ? "msj" : ICONOS[x.icon ?? ""] ?? k, t: p.t, s: `${p.p.join(", ")}${x.tag && !a && !msj ? `. ${frase(x.tag)}` : ""}`, abrir, a: a ?? { l: msj ? E2("Contestar", "Reply") : ver, onClick: abrir } }); };
+  const sube = (x: Fila, msj = false, k: IconoLimpioId = "pedidos") => { const p = conPersona(x), abrir = () => x.onClick?.(), a = x.acts?.find((z) => z.v === "primary") ?? x.acts?.[0], tg = x.tag && !a && !msj ? frase(x.tag) : "", pide = tg.endsWith("?"); // una pregunta («¿Ya llegaste?») va primero: al final se cortaba en el teléfono
+    E.push({ key: x.key ?? `${x.t}|${x.s}`, k: msj ? "msj" : ICONOS[x.icon ?? ""] ?? k, t: p.t, s: `${pide ? `${tg} ` : ""}${p.p.join(", ")}${tg && !pide ? `. ${tg}` : ""}`, abrir, a: a ?? { l: msj ? E2("Contestar", "Reply") : ver, onClick: abrir } }); };
   const agenda: Fila[] = [], avisos: Bloque[] = [], resto: Bloque[] = []; let saludo = "", visto = false;
   for (const b of bs) {
     if (b.lim === "saludo" && b.type === "head") { saludo = b.t; continue; }
