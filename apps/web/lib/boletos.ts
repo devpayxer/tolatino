@@ -879,10 +879,10 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
               -- S-72 (1247) · Los conteos son de todo el evento (la puerta los necesita); el dinero, solo de lo que vendió el dueño de hoy.
               count(o.id)::int as ordenes, count(o.id) filter (where not h.hoy)::int as antes,
               -- EVT-8 · Lo vendido menos lo devuelto y la comisión que de verdad se queda To'Latino, del libro (evt_tramo_calc, el mismo del pago del martes), de los tramos del dueño de hoy: nunca otra suma.
-              (select coalesce(sum(q.gross - q.refunded), 0)::int from events e join event_dates d on d.event_id = e.id cross join lateral (select 0::bigint as t union all select o9.id from business_owner_changes o9 where o9.business_id = e.business_id) z cross join lateral evt_tramo_calc(d.id, z.t) q
-                where e.id = $1::bigint and ($3::bigint is null or d.id = $3::bigint) and evt_tramo_de_hoy(e.business_id, z.t)) as bruto,
-              (select coalesce(sum(q.fee), 0)::int from events e join event_dates d on d.event_id = e.id cross join lateral (select 0::bigint as t union all select o9.id from business_owner_changes o9 where o9.business_id = e.business_id) z cross join lateral evt_tramo_calc(d.id, z.t) q
-                where e.id = $1::bigint and ($3::bigint is null or d.id = $3::bigint) and evt_tramo_de_hoy(e.business_id, z.t)) as comision,
+              (select coalesce(sum(q.gross - q.refunded), 0)::int from events e join event_dates d on d.event_id = e.id cross join evt_tramos_de_hoy($2) z cross join lateral evt_tramo_calc(d.id, z.tramo) q
+                where e.id = $1::bigint and e.business_id = $2 and ($3::bigint is null or d.id = $3::bigint)) as bruto,
+              (select coalesce(sum(q.fee), 0)::int from events e join event_dates d on d.event_id = e.id cross join evt_tramos_de_hoy($2) z cross join lateral evt_tramo_calc(d.id, z.tramo) q
+                where e.id = $1::bigint and e.business_id = $2 and ($3::bigint is null or d.id = $3::bigint)) as comision,
               coalesce(sum(o.discount_cents) filter (where h.hoy), 0)::int as descuentos,
               (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l join operations z on z.id = l.operation_id where z.kind = 'tickets' and z.status = 'confirmed' and evt_tramo_de_hoy(z.business_id, evt_tramo(z.business_id, z.sent_at)) and (z.details->>'event_id')::bigint = $1::bigint
                   and ($3::bigint is null or (z.details->>'event_date_id')::bigint = $3::bigint) and l.options->0->>'k' = 'a') as extras,
