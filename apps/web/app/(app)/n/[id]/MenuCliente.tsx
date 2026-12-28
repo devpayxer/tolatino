@@ -210,7 +210,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const hayEnc = cart.some((l) => !!m.items[l.id]?.encargo);
   // F-1 · Con el local cerrado y el negocio recibiendo pedidos para otro día, el menú se pide igual: el día y la hora se eligen al pagar.
   const paraOtro = !hayEnc && !est.canOrd && !!est.otroDia, paraL = est.otroDia ? E2(`Para el ${est.otroDia.corto.es}`, `For ${est.otroDia.corto.en}`) : "";
-  const canOrd = est.canOrd || !!est.otroDia || (est.encargos.on && hayEnc);
+  // C-9 · Un camión: el pedido es para una de sus paradas; cuál y a qué hora se elige al pagar.
+  const enParada = !hayEnc && !est.canOrd && !est.otroDia && !!est.camion?.paradas.length;
+  const canOrd = est.canOrd || !!est.otroDia || enParada || (est.encargos.on && hayEnc);
   const puede = (it: PItem) => canOrd || (est.encargos.on && !!it.encargo);
   // P-2b · Recoger o entrega se elige al pagar; aquí «delivery» solo cuando lo del encargo no se puede recoger.
   const soloLleva = hayEnc && est.encargos.entrega && cart.some((l) => !m.items[l.id]?.pick) && cart.every((l) => m.items[l.id]?.dlv);
@@ -386,10 +388,11 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const items = (n: number) => `${n} ${es ? (n === 1 ? "artículo" : "artículos") : n === 1 ? "item" : "items"}`;
   const listoA = est.now + est.readyMin + C.extra, D = est.dlv;
   const llega = dl && D ? [est.now + D.d1 + C.extra, est.now + D.d2 + C.extra] : null;
-  const etaL = hayEnc ? E2("Por encargo · eliges el día al pagar", "Made to order · pick the day at checkout") : paraOtro ? paraL : est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
+  const paradaL = E2("Recoges en su parada", "Pick up at its stop");
+  const etaL = hayEnc ? E2("Por encargo · eliges el día al pagar", "Made to order · pick the day at checkout") : enParada ? paradaL : paraOtro ? paraL : est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
     : llega ? E2(`Llega entre ${hora(llega[0]!)} y ${hora(llega[1]!)}`, `Arrives ${hora(llega[0]!)}–${hora(llega[1]!)}`) : E2(`Listo a las ${hora(listoA)}`, `Ready at ${hora(listoA)}`);
   // Cerrado hoy, en pausa o ya sin pedidos: la barra dice eso, no una hora de llegada que nadie va a cumplir.
-  const etaCaps = paraOtro ? paraL.toUpperCase() : !hayEnc && !est.canOrd && est.closedT ? est.closedT.toUpperCase() : !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
+  const etaCaps = enParada ? paradaL.toUpperCase() : paraOtro ? paraL.toUpperCase() : !hayEnc && !est.canOrd && est.closedT ? est.closedT.toUpperCase() : !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
   const ENT = entrega(m, cart, modo, es);
 
   /* Preguntas «otra igual o con cambios» y «cuál quitas» */

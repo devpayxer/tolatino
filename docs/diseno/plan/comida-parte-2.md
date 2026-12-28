@@ -70,17 +70,28 @@ Se toma el calendario de semanas y el corte siempre a la vista. No se toma lo qu
 | W9 | Terminar | Un toque, sin llamar a nadie | propuesta |
 | W10 | Tope del plan gratis | Un cliente apuntado cuenta como un pedido al mes | decidido |
 | W11 | El barrido corre dos veces | Un solo cobro por semana y cliente | técnica |
-| W12 | No escogió platos | Va el menú que puso la cocina, respetando sus alergias. Si un plato choca, no se cobra hasta que escoja | **por decidir** |
-| W13 | Aviso antes de cobrar | 24 horas antes del corte, con el monto y «Saltar» | **por decidir** |
-| W14 | Dos semanas seguidas sin poder cobrar | El plan queda en pausa y se avisa a los dos | **por decidir** |
-| W15 | Cuánto dura una pausa | Hasta 8 semanas; después pregunta si sigue, no cobra sola | **por decidir** |
+| W12 | No escogió platos | Va el menú que puso la cocina, respetando sus alergias. Si un plato choca, no se cobra hasta que escoja | decidido (LM) |
+| W13 | Aviso antes de cobrar | 24 horas antes del corte, con el monto y «Saltar» | decidido (LM) |
+| W14 | Dos semanas seguidas sin poder cobrar | El plan queda en pausa y se avisa a los dos | decidido (LM) |
+| W15 | Cuánto dura una pausa | Hasta 8 semanas; después pregunta si sigue, no cobra sola | decidido (LM) |
 
 **Propuestas nuevas de los dibujos** (con W12 a W15 en su recomendada):
 - W1: al apuntarse no se paga; el primer cobro también es en el corte, y se pide aceptar el cobro de cada semana.
 - W7: el negocio escoge, en sus ajustes, si quien no acepta el precio nuevo sigue con el de antes o termina.
 - W8: se prueba otra vez a las 8:00 AM del día siguiente; si no pasa, la semana se salta.
 - W15: al terminar cualquier pausa se pregunta si sigue; sin respuesta no se cobra.
+- W16: la cocina contesta la alergia de cada persona, una vez por lo que está escrito; si cambia, contesta otra vez. Publicar el menú no cuenta. Sin su sí antes del corte, o con un no, esa semana no se cobra, se avisa y no cuenta como fallo de W14. El pedido copia quién contestó y a qué hora. Un «sí» después del corte vale para las que siguen: esa semana tampoco se cobra. Con la cuenta suspendida tampoco: la persona no puede entrar a saltarla.
+- W13 y W16 juntas: el aviso sale 24 horas antes. A quien le falta la respuesta se le dice el monto y que solo se cobra si la cocina puede; así un sí tardío no acorta las 24 horas.
 - La cocina pone cuántas personas toma por semana. Solo para recoger, un día a la semana.
+
+**La base, hecha (1432), apagada y sin pantallas.** Los planes, las semanas con su menú, quién se apuntó y la semana de cada persona, que es lo único que se cobra.
+- Una por persona y semana, con una clave que no cambia: el barrido puede correr dos veces, o morir a la mitad, y sale un solo cobro (W11).
+- Después del corte nada se salta ni cambia de precio. Antes, saltar, pausar o terminar lo quita del cobro (W2, W3, W4, W9).
+- El precio, los días y la tarjeta solo los cambia la persona (W7).
+- Mientras W12 no se decida, a quien no escogió todos sus platos no se le cobra.
+- Prueba: `pruebas/e2e/semana-base.cjs`. Guardián: `semanaUnSoloCobro`, con su «al revés».
+
+**Falta al conectar:** el cobro con la tarjeta guardada (el mismo camino de los planes de Hogar), el pedido de cada semana, los reintentos (W8), la devolución si cancela el negocio (W5), los avisos, el Super Admin, y frenar lo apuntado cuando se borra una cuenta, se unen dos o se detiene un negocio.
 
 **Costo.** 8 a 10 horas (dos días) y 20 % de los tokens de la semana. Es la que más dinero toca: revisión de dos miradas. **Dibujos:** hechos, 24 pantallas (`/diseno-fogon`, las que empiezan por `semana-`).
 
@@ -105,15 +116,15 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 | T5 | Dónde está ahora | Es público solo mientras está en la parada; nunca se guarda su recorrido | propuesta |
 | T6 | Parada fuera de la ciudad | No se deja publicar | propuesta |
 | T7 | Permiso de alimentos móvil | Sin él al día no se publica ninguna parada | propuesta |
-| T8 | Cuándo se dice que no llegó | 30 minutos después de la hora sin «Estoy aquí»: primero se le pregunta al negocio, luego se avisa al cliente | **por decidir** |
-| T9 | Terminó la parada y nunca llegó | Se devuelve todo solo, sin que el cliente lo pida | **por decidir** |
-| T10 | Avisos a seguidores | Uno por camión al día, aunque haga tres paradas | **por decidir** |
-| T11 | Quién toca «Estoy aquí» | El dueño y quien del equipo maneja pedidos | **por decidir** |
+| T8 | Cuándo se dice que no llegó | 30 minutos después de la hora sin «Estoy aquí»: primero se le pregunta al negocio, luego se avisa al cliente | decidido (LM) |
+| T9 | Terminó la parada y nunca llegó | Se devuelve todo solo, sin que el cliente lo pida | decidido (LM) |
+| T10 | Avisos a seguidores | Uno por camión al día, aunque haga tres paradas | decidido (LM) |
+| T11 | Quién toca «Estoy aquí» | El dueño y quien del equipo maneja pedidos | decidido (LM) |
 
 **Propuestas nuevas de los dibujos.**
 - T8: a los 30 minutos se le pregunta al negocio; si en 10 más no responde, se avisa a quien pidió.
 - T3: el cliente contesta el cambio de lugar hasta la hora de la parada, y nunca con menos de 30 minutos. Mientras contesta, su pedido sigue guardado y no cuenta como no recogido. Si no responde, todo de vuelta.
-- T12: «Me voy» con pedidos sin recoger. Antes de cerrar enseña cuántos faltan y deja quedarse. Si se va antes de la hora publicada, se devuelve completo a quien todavía no le toca; a quien ya se le pasó su hora le vale la regla de «no lo recogió».
+- T12: «Me voy» con pedidos sin recoger. Antes de cerrar enseña cuántos faltan y deja quedarse. Si se va antes de la hora publicada, se devuelve completo a quien todavía no le toca y a quien lleva menos de 30 minutos tarde (30 minutos de gracia desde la hora de cada quien); pasada la gracia vale la regla de «no lo recogió». Con su propio interruptor (`comida.camion_irse`), apagado; pide «Cobros» y confirmar a cuántos se les devuelve.
 - «Voy tarde» avisa enseguida a quien pidió, que puede cancelar gratis.
 - La parada deja de recibir pedidos 30 minutos antes de terminar, y cada 15 minutos hay un tope de pedidos.
 - Una parada se puede repetir cada semana; se publica sola mientras el permiso esté al día.

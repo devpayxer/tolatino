@@ -44,6 +44,15 @@ export function alergiaLinea(c: Pick<C, "es" | "E2">, p: Pick<AlergiaVista, "ale
   return [`${c.E2("ALERGIA", "ALLERGY")}: ${[que, p.nota && `«${p.nota}»`].filter(Boolean).join(" · ")}`, p.ajuste && `${c.E2("ACORDADO", "AGREED")}: «${p.ajuste}»`].filter(Boolean).join(" · ");
 }
 
+/* C-10 · Comida por semana: la alergia de quien está apuntado, por contestar. Las mismas piezas que la de un pedido; se contesta una vez y vale mientras la persona no la cambie. */
+export function alergiaSemana(c: C, p: Pick<PeticionLeida, "alergenos" | "nota"> & { quien: string; platos: string }, contestar: ((si: boolean) => void) | null): Bloque[] {
+  const { E2, es } = c, que = p.alergenos.map((k) => (es ? NOMBRES[k].n.es : NOMBRES[k].n.en)).join(" · ");
+  return [{ type: "note", tone: "danger", icon: "warning", t: `${p.quien} · ${p.platos}. ${[que && E2(`Alergia: ${que}.`, `Allergy: ${que}.`), p.nota && `«${p.nota}»`].filter(Boolean).join(" ")}` },
+    ...(contestar ? [{ type: "acts" as const, items: [
+      { l: E2("Puedo prepararlo así", "I can make it"), v: "primary" as const, icon: "check", off: c.pending, onClick: () => contestar(true) },
+      { l: E2("No puedo", "I can’t"), v: "secondary" as const, icon: "close", off: c.pending, onClick: () => contestar(false) }] }] : [])];
+}
+
 /* Super Admin › Soporte: la petición del pedido ligado al caso, solo para leer. */
 export function alergiaEquipo(es: boolean, p: AlergiaVista): Bloque[] {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), que = p.alergenos.map((k) => (es ? NOMBRES[k].n.es : NOMBRES[k].n.en)).join(" · ");
