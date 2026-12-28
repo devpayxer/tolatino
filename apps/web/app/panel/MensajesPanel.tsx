@@ -72,7 +72,7 @@ export function mensajesBloques(c: Ctx): Sec {
 export function hoyMensajes(c: Ctx): Bloque[] {
   const { E2, d } = c, L = c.msj?.hoy ?? [];
   if (!L.length) return [];
-  return [{ type: "rows", k: E2("MENSAJES SIN RESPONDER", "UNANSWERED MESSAGES"), link: E2("Ver todos", "See all"), onLink: () => c.go("msg"),
+  return [{ type: "rows", lim: "msj", k: E2("MENSAJES SIN RESPONDER", "UNANSWERED MESSAGES"), link: E2("Ver todos", "See all"), onLink: () => c.go("msg"),
     items: L.map((x) => ({ ...fila(c, x), compact: true, onClick: () => c.nav(`/panel/${d.id}/mensajes?det=msg:${x.id}`) })) }];
 }
 
