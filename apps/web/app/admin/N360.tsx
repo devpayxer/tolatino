@@ -11,7 +11,7 @@ import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { MOTIVOS_VIDEO } from "@/lib/video-motivos";
-import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import type { CompaNegocio } from "@/lib/compa/admin-compa";
 import type { Negocio360 } from "@/lib/admin-negocios";
@@ -32,9 +32,13 @@ import { DEVOLVER_VEL } from "./ColasVelorio";
 import { velorioDesdeNegocio } from "./acciones-velorio";
 import { horaLugar } from "@/lib/hora-admin";
 import { MOTIVOS_EQUIPO_VEL } from "@/lib/velorio-comun";
-import { diaTexto } from "@/lib/encargos-comun";
+import { diaTexto, momentoTexto } from "@/lib/encargos-comun";
 import { ventaCancelar } from "./acciones-fogon";
 import { medidaCerrar } from "./acciones-medida";
+import { semanaDevolverPersona, semanaDevolverTodo, semanaPlanVer, semanaSaltarPlan, semanaTerminarPlan } from "./acciones-semana";
+import { CamionAdmin } from "./CamionAdmin";
+import { camionCancelarEquipo } from "./acciones-camion";
+import type { PlanAdmin, SemanaAdmin, UnPlanAdmin } from "@/lib/semana-equipo";
 import { MOTIVOS_CX_EQ, MOTIVO_CX_EQ_L } from "@/lib/pedido-cancelar-comun";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -192,6 +196,15 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
   const momento = (iso: string | null, tz: string) => (iso ? horaLugar(iso, en, tz) : "");
   const [conf, setConf] = useState<Confirmar | null>(null), [verVid, setVerVid] = useState<string | null>(null);
   const [espSel, setEspSel] = useState<string[] | null>(null), [espQ, setEspQ] = useState("");
+  // C-10 · El plan de comida por semana abierto. Se vuelve a leer cuando la ficha cambia (después de cada acción).
+  const [planId, setPlanId] = useState<string | null>(null), [plan, setPlan] = useState<UnPlanAdmin | null | undefined>(undefined);
+  useEffect(() => {
+    if (!planId) return;
+    let vivo = true;
+    semanaPlanVer(n.id, planId).then((p) => { if (vivo) setPlan(p); }, () => { if (vivo) setPlan(null); });
+    return () => { vivo = false; };
+  }, [planId, n]);
+  const [camSel, setCamSel] = useState<string | null>(null); // C-9 · la parada abierta
   const [pend] = useTransition();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setEspSel(null); refrescar(router); };
   const conReservas = (k: string) => k === "rsv" || k === "svc" || k === "citas"; // Belleza pieza A · los módulos con reservas que la pausa deja por decidir
@@ -266,6 +279,58 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
       : <A.AdminNote tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "No one on the team has made changes here yet.")}</A.AdminNote>;
   };
 
+  /* C-10 · Comida por semana: las semanas con sus números y los planes sin nombres (nunca platos escogidos ni alergias). Cada acción pide motivo, avisa y queda en la auditoría. */
+  const fechaLarga = (dia: string) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${dia}T12:00:00Z`));
+  const cuando = (x: string) => bi(momentoTexto(x));
+  const motivoCocina = () => E2("La cocina recibe el motivo. Se avisa a los dos y queda en la auditoría.", "The kitchen gets the reason. Both are told and it stays in the audit log.");
+  const filaSemanaAdm = (w: SemanaAdmin) => {
+    const pendiente = w.estado === "publicada" && (!w.cerrada || w.porCobrar > 0), por = w.cerrada ? w.porCobrar : w.abiertas;
+    const [s, tag, tone] = w.estado === "cancelada" ? [`${w.porque === "equipo" ? E2("La devolvió To’Latino", "Refunded by To’Latino") : E2("La cocina no pudo", "The kitchen couldn’t")} · ${E2(`${w.devueltas} devueltas`, `${w.devueltas} refunded`)}`, E2("DEVUELTA", "REFUNDED"), "neutral"]
+      : w.estado === "saltada" ? [w.porque === "sin_menu" ? E2("No publicó el menú · no se cobra a nadie", "No menu published · no one is charged") : w.porque === "equipo" ? E2("La saltó To’Latino · no se cobra a nadie", "Skipped by To’Latino · no one is charged") : E2("La cocina no cocina · no se cobra a nadie", "The kitchen is off · no one is charged"), E2("SALTADA", "SKIPPED"), "neutral"]
+      : w.estado === "borrador" ? [E2("Todavía sin menú publicado", "No menu published yet"), E2("SIN MENÚ", "NO MENU"), "pro"]
+      : pendiente ? [E2(`${por} por cobrar · ${w.platos} platos`, `${por} to charge · ${w.platos} meals`), E2("POR COBRAR", "TO CHARGE"), "pro"]
+      : [`${E2(`${w.cobradas} cobradas`, `${w.cobradas} charged`)}${w.noPaso ? E2(` · ${w.noPaso} ${w.noPaso === 1 ? "tarjeta no pasó y se saltó" : "tarjetas no pasaron y se saltaron"}`, ` · ${w.noPaso} ${w.noPaso === 1 ? "card declined and skipped" : "cards declined and skipped"}`) : ""}${w.devueltas ? E2(` · ${w.devueltas} devueltas`, ` · ${w.devueltas} refunded`) : ""} · ${usd(w.total)}`, E2("COBRADA", "CHARGED"), "signal"];
+    const t = E2(`Semana del ${fechaLarga(w.dia)}`, `Week of ${fechaLarga(w.dia)}`);
+    return { key: w.id, t, s, tag, tone, chev: false, acts: P.fogon && w.estado === "publicada" && w.cerrada ? [{ l: E2("Devolver la semana", "Refund the week"), v: "secondary" as const, onClick: () => setConf({ titulo: E2(`Devolver la ${t.toLowerCase()}`, `Refund the ${t.toLowerCase()}`), cta: E2("Devolver la semana", "Refund the week"), peligro: true, sub: `${E2("Se devuelve todo lo cobrado de esta semana, a todos, y nadie más paga. No se puede deshacer.", "Everything charged for this week is refunded to everyone, and no one else pays. This can’t be undone.")} ${motivoCocina()}`, nota: "persona", hacer: (m) => semanaDevolverTodo(n.id, w.id, m) }) }] : undefined };
+  };
+  const filaPlan = (p: PlanAdmin) => ({ key: p.id, t: E2(`Plan de ${p.dias} platos · #S-${p.id}`, `${p.dias}-meal plan · #S-${p.id}`),
+    s: p.estado === "detenido" ? E2("En pausa por la tarjeta", "On hold because of the card") : p.fallos ? E2("La última semana no se pudo cobrar", "The last week couldn’t be charged") : p.estado === "pausa" ? E2("En pausa", "On pause") : E2("Activo", "Active"),
+    tag: p.estado === "detenido" || p.estado === "pausa" ? E2("EN PAUSA", "ON HOLD") : p.fallos ? E2("NO PASÓ", "DECLINED") : null, tone: p.estado === "detenido" || p.fallos ? "danger" : "neutral", chev: true, onClick: () => { setPlan(undefined); setPlanId(p.id); } });
+  const paradasCamion = () => (n.camion?.paradas.length ? <CamionAdmin negocio={n.name} L={n.camion.paradas} sel={camSel} onSel={setCamSel} puede={!!P.fogon} desk={desk} onCancelar={(p) => setConf({ titulo: E2("Cancelar la parada", "Cancel the stop"), cta: p.pedidos ? E2("Cancelar y devolver", "Cancel and refund") : E2("Cancelar", "Cancel"), peligro: true,
+    sub: `${p.pedidos ? E2("Se devuelven completos todos sus pedidos y cada persona ve el motivo.", "Every order is fully refunded and each person sees the reason.") : E2("Deja de salir en su página.", "It comes off their page.")} ${E2("No se puede deshacer.", "This can’t be undone.")} ${E2("El negocio recibe el motivo. Queda en la auditoría.", "The business gets the reason. It stays in the audit log.")}`, nota: "persona", hacer: (m) => camionCancelarEquipo(n.id, p.id, m) })} es={!en} /> : null);
+  const semanas = () => {
+    const x = n.semana;
+    if (!x || (!x.semanas.length && !x.planes.length)) return null;
+    const malos = x.planes.filter((p) => p.estado === "detenido" || p.fallos > 0), bien = x.planes.filter((p) => !malos.includes(p));
+    return <PanelBloques bloques={[
+      ...(x.semanas.length ? [{ type: "group" as const, k: E2("SEMANAS", "WEEKS") }, { type: "rows" as const, items: x.semanas.map(filaSemanaAdm) }] : []),
+      ...(malos.length ? [{ type: "group" as const, k: E2(`PLANES CON PROBLEMAS · ${malos.length}`, `PLANS WITH ISSUES · ${malos.length}`) }, { type: "rows" as const, items: malos.map(filaPlan) }] : []),
+      ...(bien.length ? [{ type: "group" as const, k: E2(`PLANES · ${bien.length}`, `PLANS · ${bien.length}`) }, { type: "rows" as const, items: bien.map(filaPlan) }] : [])]} />;
+  };
+  const unPlan = () => {
+    const volver = () => setPlanId(null), p = plan;
+    if (!p || p.id !== planId) return <PanelBloques bloques={[{ type: "head", onBack: volver, eye: n.name.toUpperCase(), t: E2("Plan", "Plan") }, { type: "note", tone: "info", icon: "info", t: p === null ? E2("Ese plan no existe o no es de tus ciudades.", "That plan does not exist or is not in your cities.") : E2("Cargando…", "Loading…") }]} />;
+    const ESTADO = { activo: E2("Activo", "Active"), pausa: E2("En pausa", "On pause"), detenido: E2("En pausa por la tarjeta", "On hold because of the card"), terminado: E2("Terminado", "Ended") };
+    const SIN: Record<string, string> = { persona: E2("La saltó la persona", "Skipped by the person"), pausa: E2("En pausa", "On pause"), fin: E2("Plan terminado", "Plan ended"), cocina: E2("La cocina no la preparó", "The kitchen didn’t make it"), sin_menu: E2("Sin menú publicado", "No menu published"), escoger: E2("No escogió sus platos", "Meals not chosen"), monto: E2("El total subió y no lo aceptó", "Total went up, not accepted"), precio: E2("No aceptó el precio nuevo", "New price not accepted"), tarjeta: E2("La tarjeta no pasó", "Card declined"), apagada: E2("El negocio no podía cobrar", "The business couldn’t take payment"), cuenta: E2("La cuenta no estaba activa", "The account wasn’t active"), sin_aviso: E2("No se pudo avisar a tiempo", "Reminder couldn’t be sent in time"), tarde: E2("No se pudo cobrar a tiempo", "Couldn’t be charged in time"), equipo: E2("La saltó To’Latino", "Skipped by To’Latino"), detenido: E2("Plan en pausa por la tarjeta", "Plan on hold because of the card") };
+    const filas = p.semanas.map((w) => ({ key: w.caja, t: fechaLarga(w.dia), compact: true, chev: false, r: w.devuelta ? usd(0) : w.total != null ? usd(w.total) : undefined,
+      s: w.devuelta ? `${E2("Devuelta", "Refunded")}${w.numero ? E2(` · pedido #${w.numero}`, ` · order #${w.numero}`) : ""}` : w.estado === "cobrada" ? `${E2("Pagada", "Paid")}${w.numero ? E2(` · pedido #${w.numero}`, ` · order #${w.numero}`) : ""}`
+        : w.estado === "abierta" ? (w.aviso ? E2(`Se le avisa el ${cuando(w.aviso)}`, `Reminder goes out ${cuando(w.aviso)}`) : E2("Por cobrar", "To charge")) : w.estado === "por_cobrar" ? E2("Cobrando", "Charging") : `${E2("No se cobró", "Not charged")}${w.motivo ? ` · ${SIN[w.motivo] ?? w.motivo}` : ""}` }));
+    const pagadas = p.semanas.filter((w) => w.estado === "cobrada" && w.devolvible && w.numero);
+    const acciones = [
+      ...(P.retirar && p.proximo && p.estado !== "terminado" ? [{ l: E2("Saltar la próxima", "Skip the next one"), v: "secondary" as const, onClick: () => setConf({ titulo: E2("¿Por qué se salta la próxima semana?", "Why skip the next week?"), cta: E2("Saltar la próxima", "Skip the next one"), sub: `${E2("No se le cobra esa semana.", "They won’t be charged for that week.")} ${motivoCocina()}`, nota: "persona", hacer: (m) => semanaSaltarPlan(n.id, p.id, m) }) }] : []),
+      ...(P.fogon && pagadas.length ? [{ l: E2("Devolver una semana", "Refund a week"), v: "secondary" as const, onClick: () => setConf({ titulo: E2("Devolver una semana", "Refund a week"), cta: E2("Devolver", "Refund"), peligro: true, sub: `${E2("Vuelve entera. No se puede deshacer.", "It’s refunded in full. This can’t be undone.")} ${motivoCocina()}`,
+        elegir: { label: E2("SEMANA", "WEEK"), items: pagadas.map((w) => ({ k: w.caja, l: `${fechaLarga(w.dia)} · ${usd(w.total ?? 0)}` })), ini: pagadas[0]!.caja }, nota: "persona", hacer: (m, k) => semanaDevolverPersona(n.id, k ?? "", m) }) }] : []),
+      ...(P.retirar && p.estado !== "terminado" ? [{ l: E2("Terminar el plan", "End the plan"), v: "secondary" as const, onClick: () => setConf({ titulo: E2("¿Por qué se termina el plan?", "Why end the plan?"), cta: E2("Terminar el plan", "End the plan"), peligro: true, sub: `${E2("No se le cobra ninguna semana más.", "No more weeks are charged.")} ${motivoCocina()}`, nota: "persona", hacer: (m) => semanaTerminarPlan(n.id, p.id, m) }) }] : [])];
+    const izq: Bloque[] = [{ type: "kv", cols: 2, items: [{ k: E2("ESTADO", "STATUS"), v: ESTADO[p.estado] }, { k: E2("CADA SEMANA", "EACH WEEK"), v: usd(p.tope) }, { k: E2("ACEPTÓ EL COBRO", "AGREED TO CHARGES"), v: cuando(p.acepto) }, { k: E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: p.proximo ? cuando(p.proximo) : "—" }] },
+      ...(filas.length ? [{ type: "group" as const, k: E2("SEMANAS", "WEEKS") }, { type: "rows" as const, items: filas }] : [])];
+    const der: Bloque[] = [...(acciones.length ? [{ type: "group" as const, k: E2("ACCIONES", "ACTIONS"), first: true }, { type: "acts" as const, items: acciones }] : []), { type: "note", tone: "info", icon: "shield", t: E2("Cada acción pide un motivo, avisa a los dos y queda en la auditoría.", "Each action asks for a reason, notifies both and stays in the audit log.") }];
+    return (<>
+      <PanelBloques bloques={[{ type: "head", onBack: volver, eye: `${n.name} · #S-${p.id}`.toUpperCase(), t: E2(`Plan de ${p.dias} platos`, `${p.dias}-meal plan`) }]} />
+      <div style={{ display: "grid", gridTemplateColumns: desk ? "minmax(0,1.15fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: desk ? 24 : 12, alignItems: "start" }}>
+        {[izq, der].map((B, i) => <div key={i} style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}><PanelBloques bloques={B} /></div>)}
+      </div>
+    </>);
+  };
   let cuerpo: ReactNode;
   if (tab === "ficha") {
     const vis = n.fotos.filter((f) => f.status === "visible"), quit = n.fotos.filter((f) => f.status !== "visible");
@@ -326,10 +391,12 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
         <PanelBloques bloques={[{ type: "group", k: E2("HORARIO", "HOURS") }, { type: "kv", cols: 2, items: DIAS(E2).map((d, i) => { const x = n.horas[i]!; return { k: d.toUpperCase(), v: x.on ? `${fmtHora(x.a)} – ${fmtHora(x.b)}${x.two ? ` · ${fmtHora(x.a2)} – ${fmtHora(x.b2)}` : ""}` : E2("Cerrado", "Closed"), fg: x.on ? undefined : "rgba(11,14,18,.6)" }; }) }]} />
       </>);
   } else if (tab === "vende" && n.cat_id === "NEG-FOOD") {
-    const MOD: ["menu" | "pedidos" | "otrodia" | "fogon" | "medida" | "delivery" | "rsv", string, string][] = [["menu", E2("Menú", "Menu"), E2("La pestaña Menú de su página", "The Menu tab on their page")], ["pedidos", E2("Pedidos en línea", "Online orders"), E2(`Que se pueda pedir desde su menú · ${n.pedidosMes} este mes${n.plan === "pro" ? "" : ` (${n.pedidosFree} de ${n.pedidosCap} con Free)`}`, `Ordering from their menu · ${n.pedidosMes} this month${n.plan === "pro" ? "" : ` (${n.pedidosFree} of ${n.pedidosCap} on Free)`}`)],
+    const MOD: ["menu" | "pedidos" | "otrodia" | "fogon" | "medida" | "semana" | "camion" | "delivery" | "rsv", string, string][] = [["menu", E2("Menú", "Menu"), E2("La pestaña Menú de su página", "The Menu tab on their page")], ["pedidos", E2("Pedidos en línea", "Online orders"), E2(`Que se pueda pedir desde su menú · ${n.pedidosMes} este mes${n.plan === "pro" ? "" : ` (${n.pedidosFree} de ${n.pedidosCap} con Free)`}`, `Ordering from their menu · ${n.pedidosMes} this month${n.plan === "pro" ? "" : ` (${n.pedidosFree} of ${n.pedidosCap} on Free)`}`)],
       ["otrodia", E2("Pedidos para otro día", "Orders for another day"), !n.otroDia || !n.otroDia.dias ? E2("Apagado por el dueño: con el local cerrado no se pide", "Off by the owner: no orders while closed") : E2(`${n.otroDia.ciudad ? "" : "Apagado en su ciudad · "}${n.otroDia.dias === 1 ? "Próxima apertura" : `Hasta ${n.otroDia.dias} días`} · se pide hasta ${n.otroDia.cierreMin ? `${n.otroDia.cierreMin / 60} h antes de abrir` : "abrir"} · ${n.otroDia.capDia ? `${n.otroDia.capDia} por día` : "sin tope por día"} · ${n.otroDia.capMedia ? `${n.otroDia.capMedia} cada media hora` : "sin tope por media hora"} · ${n.otroDia.vivos} en pie`, `${n.otroDia.ciudad ? "" : "Off in its city · "}${n.otroDia.dias === 1 ? "Next opening" : `Up to ${n.otroDia.dias} days`} · orders until ${n.otroDia.cierreMin ? `${n.otroDia.cierreMin / 60} h before opening` : "opening"} · ${n.otroDia.capDia ? `${n.otroDia.capDia} per day` : "no daily limit"} · ${n.otroDia.capMedia ? `${n.otroDia.capMedia} per half hour` : "no half-hour limit"} · ${n.otroDia.vivos} live`)],
       ["fogon", E2("Fogón", "Fogón"), `${n.fogon?.ciudad ? "" : E2("Apagado en su ciudad · ", "Off in its city · ")}${E2("Ventas con día, cantidad y cierre", "Sales with a date, a quantity and a deadline")}`],
       ["medida", E2("Pasteles a la medida", "Custom cakes"), `${n.medida?.ciudad ? "" : E2("Apagado en su ciudad · ", "Off in its city · ")}${E2(`Piden precio y pagan al aprobarlo · ${n.medida?.mes ?? 0} este mes`, `Customers ask for a price and pay on approval · ${n.medida?.mes ?? 0} this month`)}`],
+      ...(n.camion?.es ? [["camion", E2("Paradas del camión", "Truck stops"), `${n.camion.ciudad ? "" : E2("Apagado en su ciudad · ", "Off in its city · ")}${E2(`${n.camion.vivas} publicadas`, `${n.camion.vivas} published`)} · ${n.camion.permiso ? E2("permiso móvil al día", "mobile permit up to date") : E2("sin permiso móvil al día", "no valid mobile permit")}`] as ["camion", string, string]] : []),
+      ["semana", E2("Comida por semana", "Weekly meals"), `${n.semana?.ciudad ? "" : E2("Apagado en su ciudad · ", "Off in its city · ")}${!n.semana?.ofrece && !n.semana?.apuntados ? E2("No la ofrece", "Not offered") : `${E2(`${n.semana.apuntados} ${n.semana.apuntados === 1 ? "apuntado" : "apuntados"}`, `${n.semana.apuntados} signed up`)}${n.semana.proximo ? E2(` · el próximo cobro es el ${momentoTexto(n.semana.proximo).es}`, ` · next charge is ${momentoTexto(n.semana.proximo).en}`) : ""}`}`],
       ["delivery", "Delivery", E2("Que le lleven el pedido a la casa (si se pausa, la página solo ofrece recoger)", "Orders delivered to the customer’s home (the page offers pickup only if paused)")],
       ["rsv", E2("Reservaciones", "Reservations"), n.plan !== "pro" ? E2("Es de Pro: este negocio no la ofrece", "Pro only: this business doesn’t offer it") : E2(`${n.rsvOn ? "La pestaña Reservaciones de su página" : "Apagada por el dueño"} · ${n.rsvMes} este mes${n.rsvPend ? ` · ${n.rsvPend} esperan respuesta` : ""}${n.filaOn ? ` · Fila de hoy: ${n.filaViva} ahora, ${n.filaHoy} en el día (${n.filaSent} con mesa, ${n.filaSal} se fueron)` : ""}`, `${n.rsvOn ? "The Reservations tab on their page" : "Turned off by the owner"} · ${n.rsvMes} this month${n.rsvPend ? ` · ${n.rsvPend} awaiting reply` : ""}${n.filaOn ? ` · Today’s list: ${n.filaViva} now, ${n.filaHoy} today (${n.filaSent} seated, ${n.filaSal} left)` : ""}`)]];
     const PL = [E2("Platos que no corresponden a su categoría", "Dishes that don’t fit their category"), E2("Precios o fotos engañosos", "Misleading prices or photos"), E2("Lo pidió el dueño", "The owner asked for it"), E2("Reportes de clientes", "Customer reports")];
@@ -337,9 +404,11 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
     cuerpo = (
       <>
         <A.AdminList label={E2("MÓDULOS", "MODULES")} rows={MOD.map(([k, t, sub]) => { const off = n.modsOff[k] as { reason?: string } | undefined; return {
-          icon: k === "menu" ? "restaurant" : k === "rsv" || k === "otrodia" || k === "medida" ? "calendar" : k === "fogon" ? "clock" : k === "delivery" ? "truck" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
+          icon: k === "menu" ? "restaurant" : k === "rsv" || k === "otrodia" || k === "medida" || k === "semana" ? "calendar" : k === "camion" ? "pin" : k === "fogon" ? "clock" : k === "delivery" ? "truck" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
-            : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: k === "menu" ? E2("La pestaña Menú deja de salir en su página. El dueño ve el motivo en su panel.", "The Menu tab stops showing on their page. The owner sees the reason in their dashboard.") : k === "fogon" ? E2("Sus ventas dejan de recibir pedidos. Los ya pagados se entregan, y ninguna venta se cancela con esto. El dueño ve el motivo en su panel.", "Their sales stop taking orders. Paid ones are handed over, and this cancels no sale. The owner sees the reason in their dashboard.") : k === "medida" ? E2("Nadie nuevo le pide precio y los precios ya puestos no se pueden pagar mientras dure. Los pedidos pagados se entregan. El dueño ve el motivo en su panel.", "No one new can ask for a price, and prices already set can’t be paid while it lasts. Paid orders are fulfilled. The owner sees the reason in their dashboard.") : k === "otrodia" ? E2("Con el local cerrado deja de recibir pedidos para otro día; los que ya tiene siguen. El dueño ve el motivo en su panel.", "While closed it stops taking orders for another day; the ones it has continue. The owner sees the reason in their dashboard.") : k === "delivery" ? E2("Su página solo ofrece recoger; los pedidos en curso siguen. El dueño ve el motivo en su panel.", "Their page offers pickup only; orders in progress continue. The owner sees the reason in their dashboard.") : k === "rsv" ? E2("La pestaña Reservaciones y la fila de hoy dejan de salir en su página; las reservaciones hechas y los que ya están en la fila siguen. El dueño ve el motivo en su panel.", "The Reservations tab and today’s list stop showing on their page; existing reservations and people already on the list continue. The owner sees the reason in their dashboard.") : E2("Su menú se ve, pero no se puede pedir. El dueño ve el motivo en su panel.", "Their menu shows, but no one can order. The owner sees the reason in their dashboard."), peligro: true, plantillas: PL, previo: conReservas(k) ? previoVivas(n.id, E2, "pausar", k) : undefined, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m, conReservas(k) ? VISTO[n.id] : null).then(trasNo(n.id)) }) }] : undefined }; })} />
+            : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: k === "menu" ? E2("La pestaña Menú deja de salir en su página. El dueño ve el motivo en su panel.", "The Menu tab stops showing on their page. The owner sees the reason in their dashboard.") : k === "semana" ? E2("Nadie nuevo se apunta y en el corte no se cobra. Lo ya pagado se entrega. El dueño ve el motivo en su panel.", "No one new can sign up and nothing is charged at the cutoff. What’s paid is delivered. The owner sees the reason in their dashboard.") : k === "camion" ? E2("No publica paradas nuevas y las suyas dejan de recibir pedidos. Los ya pagados se entregan. El dueño ve el motivo en su panel.", "No new stops can be published and theirs stop taking orders. Paid ones are handed over. The owner sees the reason in their dashboard.") : k === "fogon" ? E2("Sus ventas dejan de recibir pedidos. Los ya pagados se entregan, y ninguna venta se cancela con esto. El dueño ve el motivo en su panel.", "Their sales stop taking orders. Paid ones are handed over, and this cancels no sale. The owner sees the reason in their dashboard.") : k === "medida" ? E2("Nadie nuevo le pide precio y los precios ya puestos no se pueden pagar mientras dure. Los pedidos pagados se entregan. El dueño ve el motivo en su panel.", "No one new can ask for a price, and prices already set can’t be paid while it lasts. Paid orders are fulfilled. The owner sees the reason in their dashboard.") : k === "otrodia" ? E2("Con el local cerrado deja de recibir pedidos para otro día; los que ya tiene siguen. El dueño ve el motivo en su panel.", "While closed it stops taking orders for another day; the ones it has continue. The owner sees the reason in their dashboard.") : k === "delivery" ? E2("Su página solo ofrece recoger; los pedidos en curso siguen. El dueño ve el motivo en su panel.", "Their page offers pickup only; orders in progress continue. The owner sees the reason in their dashboard.") : k === "rsv" ? E2("La pestaña Reservaciones y la fila de hoy dejan de salir en su página; las reservaciones hechas y los que ya están en la fila siguen. El dueño ve el motivo en su panel.", "The Reservations tab and today’s list stop showing on their page; existing reservations and people already on the list continue. The owner sees the reason in their dashboard.") : E2("Su menú se ve, pero no se puede pedir. El dueño ve el motivo en su panel.", "Their menu shows, but no one can order. The owner sees the reason in their dashboard."), peligro: true, plantillas: PL, previo: conReservas(k) ? previoVivas(n.id, E2, "pausar", k) : undefined, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m, conReservas(k) ? VISTO[n.id] : null).then(trasNo(n.id)) }) }] : undefined }; })} />
+        {semanas()}
+        {paradasCamion()}
         {/* F-3 · Sus ventas con fecha: verlas y, con el permiso de dinero, cancelar una (devuelve todo a todos). */}
         {n.fogon?.ventas.length ? <A.AdminList label={E2(`FOGONES · ${n.fogon.ventas.length}`, `FOGONES · ${n.fogon.ventas.length}`)} rows={n.fogon.ventas.map((v) => { const t = bi(v.titulo), viva = v.estado === "programada" || v.estado === "abierta" || v.porEntregar > 0;
           return { icon: "clock", title: t, sub: `${E2(`Abre ${momento(v.abre, v.tz)} · cierra ${momento(v.cierra, v.tz)}`, `Opens ${momento(v.abre, v.tz)} · closes ${momento(v.cierra, v.tz)}`)} · ${E2(`${v.van} de ${v.hay} vendidas`, `${v.van} of ${v.hay} sold`)} · $${(v.ventas / 100).toFixed(2)}${v.porEntregar ? E2(` · ${v.porEntregar} por entregar`, ` · ${v.porEntregar} to hand over`) : ""}`,
@@ -722,7 +791,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
       <PanelBloques bloques={cab} />
       {notasEstado}
       <PanelBloques bloques={[tabs]} />
-      {cuerpo}
+      {planId && tab === "vende" ? unPlan() : camSel && tab === "vende" ? paradasCamion() : cuerpo}
       <PanelBloques bloques={[{ type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {historial()}
       <Toast t={toast} desk={desk} />

@@ -60,7 +60,7 @@ export async function fogonPanel(negocio: string): Promise<FogonPanel | null> {
   const ventas = await ventasDeNegocio(negocio);
   if (!n.ciudad && !ventas.length) return { ciudad: false, pausado: n.pausado, falta: null, ventas, comision: { fogon: 0, normal: 0 }, entrega: { puede: false, por: null, envio: 0 }, libres: null };
   const [pv, b, fog, ped] = [await puedeVender(db(), negocio), await base(db(), negocio), await comision(db(), "fog", 10000), await comision(db(), "ped", 10000)];
-  const por = b ? await sinEntregaEncargo(db(), b, "otroDia") : null;
+  const por = b ? await sinEntregaEncargo(db(), b, "dueno") : null;
   const t = b && b.plan !== "pro" ? await topeFree(db(), b.id, b.mes) : null;
   return { ciudad: n.ciudad, pausado: n.pausado, ...(pv.ok ? { falta: null } : await faltaFogon(negocio, pv.msg)), ventas, comision: { fogon: fog, normal: ped }, entrega: { puede: !!b && !por, por, envio: n.envio }, libres: t ? Math.max(0, t.cap - t.usados) : null };
 }

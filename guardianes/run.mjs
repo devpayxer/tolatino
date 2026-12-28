@@ -1479,6 +1479,8 @@ const guardianes = {
       if (f === `${dir}/0855_peticion_alergia.sql`) sinTexto = sinTexto.replace(DEL_PEDIDO, "");
       // 27 dic (C-7c) · Un pastel a la medida lleva la misma petición de un pedido: el motivo «por la alergia» con que el negocio dice que no puede, y los dos mensajes de la 0855 que se repiten.
       if (f === `${dir}/1431_pastel_a_la_medida.sql`) sinTexto = sinTexto.replace(/check \(motivo in \('dia', 'diseno', 'pronto', 'alergia'\)\)|raise exception 'alergia: (?:un pedido con petición no nace aceptado|la petición no tiene su forma)'/g, "");
+      // 27 dic (C-10) · La comida por semana lleva la misma petición de un pedido: por qué tiene que escoger («su alergia») y el mensaje de la 0855 que se repite.
+      if (f === `${dir}/1432_comida_por_semana.sql`) sinTexto = sinTexto.replace(/y\.alergenos && d\.alergenos\) then 'alergia'|raise exception 'alergia: la petición no tiene su forma'/g, "");
       const m = MAL.exec(sinTexto); if (m) falla("ninosSinDatosSensibles", f, i + 1, `«${m[0]}»: la app no guarda datos médicos ni de identidad de un niño`);
     });
   },
@@ -21174,6 +21176,9 @@ const guardianes = {
       // F-3 · Cancelar una venta con fecha devuelve a todos: ni la de un negocio suyo ni una con un pedido suyo.
       ["apps/web/lib/fogon-equipo.ts", "cancelarVentaEquipo", N, String.raw`c, s\.id, f\.biz`, /update fogones set/], ["apps/web/lib/fogon-equipo.ts", "cancelarVentaEquipo", P, String.raw`c, s\.id, \.\.\.U`, /update fogones set/],
       ["apps/web/lib/medida-equipo.ts", "cerrarMedida", N, String.raw`c, s\.id, v\.biz`, /update medidas set/], ["apps/web/lib/medida-equipo.ts", "cerrarMedida", P, String.raw`c, s\.id, v\.uid`, /update medidas set/], // C-7c
+      ["apps/web/lib/semana-equipo.ts", "tomado", N, String.raw`c, s\.id, k\.biz`, /return \{ ok: true, k \}/], ["apps/web/lib/semana-equipo.ts", "tomado", P, String.raw`c, s\.id, k\.uid`, /return \{ ok: true, k \}/], // C-10 · las tres que tocan un plan lo toman aquí
+      ["apps/web/lib/camion-equipo.ts", "cancelarParadaEquipo", N, String.raw`c, s\.id, p\.biz`, /update camion_paradas set/], ["apps/web/lib/camion-equipo.ts", "cancelarParadaEquipo", P, String.raw`c, s\.id, \.\.\.U`, /update camion_paradas set/], // C-9
+      ["apps/web/lib/semana-equipo.ts", "devolverSemanaEquipo", N, String.raw`c, s\.id, w\.biz`, /update semanas set/],
       [AN, "paradaLlamada", N, String.raw`c, s\.id, q\.biz`, /marcarLlamada\(c, /], // Doctores · avisar por teléfono de una cita de un consultorio suspendido
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [AD, "pausaTraspasoQuitar", N, String.raw`db\(\), s\.id, id`, /F\.quitarPausa\(|update payout_holds|aplicarPausaEnStripe\(/],
@@ -21390,6 +21395,8 @@ const guardianes = {
         "resenaOcultar", "novedadOcultar", "videoOcultar", "videoRetener", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "tipoServicioRevisado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo", "suspenderSalud", "paradaLlamada"].map((x) => [x, x === "paradaLlamada" ? [] : ["hacer"]])),
       [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] }, [A + "acciones-fogon.ts"]: { ventaCancelar: ["cancelarVentaEquipo"] }, [A + "acciones-medida.ts"]: { medidaCerrar: ["cerrarMedida"] },
+      [A + "acciones-camion.ts"]: { camionCancelarEquipo: ["cancelarParadaEquipo"] }, // C-9
+      [A + "acciones-semana.ts"]: { semanaSaltarPlan: ["saltarProxima"], semanaTerminarPlan: ["terminarPlanEquipo"], semanaDevolverPersona: ["devolverUna"], semanaDevolverTodo: ["devolverSemanaEquipo"] }, // C-10
       [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
       [AD]: { pagosPausar: [], pagosPausarAnterior: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"], pedidoCerrarEquipo: ["cerrarPedidoEquipo"] }, [A + "acciones-viajes-equipo.ts"]: { viajeEquipoAccion: ["viajeEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], deshacerRentaTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"], decidirGarantiaTx: ["decidirGarantia"] },
@@ -21422,6 +21429,7 @@ const guardianes = {
         driveCulpaPrevia: ["previaCulpaStaff"], driveResolver: ["cerrarDriveStaff"], driveDevolver: ["devolverCulpaDoorDashStaff"], driveCredito: ["creditoDoorDashStaff"] },
     };
     const SIN_NEGOCIO = [
+      [A + "acciones-semana.ts", ["semanaPlanVer"], "C-10 · un plan de comida por semana sin nombres, platos ni alergias (lectura): no cambia nada"],
       [ACF, ["decidirNumero"], "KR · si un número reconocido puede abrir cuenta: es de una persona, no de un negocio (la base no deja decidir a quien puso el baneo ni a la persona de la cuenta: guardián huellaDeBaneo)"],
       ["apps/web/app/admin/acciones-repartidores.ts", ["dlvCobros", "dlvCobrosDevolver"], "0829: las listas de cobros por aclarar y por devolver (lectura): no cambian nada; quién puede decidir cada uno lo dice puedeDecidir"],
       ["apps/web/app/admin/acciones-retirar.ts", ["retirarCambio"], "ADM-20 · quien pidió un cambio sensible retira SU pedido (cuenta_que_queda de quien lo pidió): no aplica, decide ni cambia nada del negocio (guardián deshacerAntesDeQuePase)"],
@@ -27205,7 +27213,7 @@ const guardianes = {
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",
-      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx", "apps/web/app/panel/Pasteles.tsx" /* C-7c · el pastel que ofrece */, "apps/web/app/panel/FogonNuevo.tsx", /* F-3 · la portada de la venta */
+      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx", "apps/web/app/panel/Pasteles.tsx" /* C-7c · el pastel que ofrece */, "apps/web/app/panel/Semana.tsx" /* C-10 · los platos del menú de la semana */, "apps/web/app/panel/FogonNuevo.tsx", /* F-3 · la portada de la venta */
       "apps/web/app/admin/Catalogo.tsx"]; // 23 nov · la portada de una categoría: foto pública (Super Admin › Catálogo)
     for (const x of codigo) {
       if (!/^apps\/web\/app\/.*\.tsx$/.test(x)) continue;
