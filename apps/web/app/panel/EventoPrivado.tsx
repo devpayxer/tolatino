@@ -22,6 +22,7 @@ import type { Ctx, Sec } from "./Panel";
 import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, cajaDinero } from "@/lib/dinero-comun";
 import { enEspera } from "./cobro-espera";
 import { fechaEn } from "@/lib/zona";
+import { cabezaDe } from "./con-nombre";
 
 export type EvpData = { hoy?: FilaEvp[]; det?: EvpPanelV | null; aj?: AjustesEvp & { min: number; tarjeta: boolean } };
 /* Vacío = 0; mal escrito = NaN (la caja dice por qué y no se manda). */
@@ -143,7 +144,7 @@ export function evpDetalle(c: Ctx): Sec {
     confirmed: x.detail === "change_req" ? E2("PIDE UN CAMBIO", "CHANGE ASKED") : x.detail === "change_quote" ? E2("CAMBIO MANDADO", "CHANGE SENT") : E2("CONFIRMADO", "CONFIRMED"), declined: E2("NO PUDISTE", "DECLINED"),
     expired: x.detail === "propuesta_vencida" ? E2("LA PROPUESTA VENCIÓ", "PROPOSAL EXPIRED") : E2("VENCIÓ SIN RESPUESTA", "EXPIRED WITHOUT REPLY"), cancelled: E2("CANCELADO", "CANCELLED"), done: E2("PASÓ EL EVENTO", "EVENT DONE") } as Record<string, string>)[x.st] ?? x.st.toUpperCase();
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("EVENTO PRIVADO", "PRIVATE EVENT")} · ${stL}`, t: x.numero, s: `${x.who} · ${diaEvp(x.ymd, es)} · ${horaL(x.m)} · ${x.p} ${E2("personas", "guests")}`, onBack: c.closeDet },
+    cabezaDe(c, x.who, x.numero, { type: "head", eye: `${E2("EVENTO PRIVADO", "PRIVATE EVENT")} · ${stL}`, t: x.numero, s: `${x.who} · ${diaEvp(x.ymd, es)} · ${horaL(x.m)} · ${x.p} ${E2("personas", "guests")}`, onBack: c.closeDet }),
     { type: "kv", items: [
       { k: E2("CELEBRAN", "CELEBRATING"), v: lbl(OCASIONES(es), x.pedido.occ) }, { k: E2("PERSONAS", "GUESTS"), v: `${x.pedido.personas} · ${es ? AREAS_EVP[x.pedido.area]?.es : AREAS_EVP[x.pedido.area]?.en}` },
       { k: E2("PIDIERON", "ASKED FOR"), v: `${diaEvp(x.pedido.ymd, es)} · ${horaL(x.pedido.m)} · ${x.pedido.horas} h` }, { k: E2("MENÚ", "MENU"), v: `${nm(x.pedido.menu, es)} · ${lbl(PRESUPUESTOS(es), x.pedido.bud)}${E2(" por persona", " per person")}` },

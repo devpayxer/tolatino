@@ -50,6 +50,7 @@ type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "sehizo" | "nosehizo" | "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie" | "deshacer";
 export const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 import { centavosDe, leerDinero, leerDolares, leerEntero, malEscrito, noSiMal, numeroDe, tecleo, usd as money, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
+import { cabezaDe, filaDe } from "./con-nombre";
 const MDAY = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 export const diaL = (c: Ctx, ymd: string, n: number) => {
@@ -223,17 +224,19 @@ export function citaRow(c: Ctx, x: FilaCita, conActs = true): Fila {
   const { E2, es } = c, tg = viva(x) ? [E2("POR ASIGNAR", "TO ASSIGN"), "action"] as const : x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : x.falta ? [E2("FALTA SU TOTAL", "TOTAL PENDING"), "action"] as const : x.late && x.st === "ok" ? [E2(`LLEGA ${x.late} MIN TARDE`, `${x.late} MIN LATE`), "action"] as const
     : enSuSitio(c, x) ?? TG(E2)[x.st];
   const svc = es ? x.svc.es : x.svc.en || x.svc.es;
-  return {
+  return filaDe(c, x.who, x.numero, {
     icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc}${x.dom && !x.rubro ? ` · ${E2("a domicilio", "at the client’s place")}` : ""} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}${x.silla && ["pend", "ok", "alt", "in", "done", "nos"].includes(x.st) ? ` · ${x.silla.mia ? E2("el depósito es tuyo", "the deposit is yours") : E2(`el depósito es de ${x.silla.nombre.split(" ")[0]}`, `the deposit belongs to ${x.silla.nombre.split(" ")[0]}`)}` : ""}`,
     r: x.dep ? `${E2("Dep. ", "Dep. ")}${money(x.dep)}` : undefined, tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs || x.chg || x.falta || viva(x), onClick: () => c.det(`cita:${x.numero}`),
     acts: conActs && x.st === "pend" && !x.porAsignar ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg || x.falta || viva(x) ? "1.5px solid var(--tl-ink)" : undefined,
-  };
+  });
 }
 /* Para Hoy: las que esperan respuesta, piden cambio o están por asignar (E-4: de cualquier día), y las de hoy. */
 export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
   const V = c.citas?.vivas ?? [];
   return { pend: [...(c.citas?.sol ?? []).map((x) => solicitudFila(c, x)), ...V.filter((x) => x.st === "pend" || x.chg || x.falta || viva(x)).map((x) => citaRow(c, x))], agenda: V.filter((x) => x.dia === 0 && !viva(x) && ["ok", "in", "alt", "road", "work", "ready", "est", "xtra"].includes(x.st) && !x.chg && !x.falta).map((x) => citaRow(c, x, false)) };
 }
+/* 28 dic (LU) · Panel nuevo › Citas: las confirmadas de los próximos días (las mismas que ya manda el servidor), después de las de hoy. */
+export const citasProximas = (c: Ctx): Fila[] => (c.citas?.vivas ?? []).filter((x) => x.dia > 0 && !viva(x) && x.st === "ok" && !x.chg && !x.falta).sort((a, b) => a.dia - b.dia || a.m - b.m).map((x) => citaRow(c, x, false));
 
 /* HGR-54 · La visita que no se cobra aquí porque ya está pagada o va sin cargo: la de un plan y la de una garantía, mientras no lleve nada extra. */
 const yaCubierta = (x: CitaPanel) => (!!x.plan || x.garantiaSinCargo) && !x.total && !x.est?.estimado && !x.est?.extras.length;
@@ -448,7 +451,7 @@ export function citaDetalle(c: Ctx): Sec {
   const cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} – ${hora(x.of?.emer && x.of.win != null ? x.of.win : x.m + x.dur)}`, tg = enSuSitio(c, x) ?? TG(E2)[x.st];
   const cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, es) : null;
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("CITA", "BOOKING")} · ${x.who.toUpperCase()}`, t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${nm(x.svc)}${x.cant.u ? ` · ${cantidadTexto(x.cant, es)}` : ""} · ${cuando}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet },
+    cabezaDe(c, x.who, x.numero, { type: "head", eye: `${E2("CITA", "BOOKING")} · ${x.who.toUpperCase()}`, t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${nm(x.svc)}${x.cant.u ? ` · ${cantidadTexto(x.cant, es)}` : ""} · ${cuando}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet }),
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),

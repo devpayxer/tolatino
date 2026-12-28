@@ -28,6 +28,7 @@ import { sigueCatalogo } from "@/lib/onb/alta-catalogo";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { AMEN_TRANS } from "@/lib/transporte-comun";
 import { LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
+import { panelLimpio } from "./panel-limpio";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -59,6 +60,7 @@ export const puedeParte = (partes: readonly string[], parte: string) => partes.i
    «Hoy y pedidos»; Mensajes; Lo que vendes; Eventos (si su categoría lo admite); Entrega (Comida o Mercado con pedidos); Cobros y plan; si no tiene
    ninguna, Más (El Compa, Ayuda, Mi cuenta), que abre todo miembro activo. Devuelve el sufijo de la ruta («» = Tu página). */
 export async function primeraSeccion(acc: Acceso): Promise<string> {
+  if (await panelLimpio()) return (await import("./panel-menu")).primeraLimpia(acc); // 28 dic (LU) · con el panel nuevo, la misma lista de su menú
   const p = acc.partes;
   if (puedeParte(p, "page")) return "";
   const b = (await db().query<{ vende: boolean; evt: boolean; dlv: boolean }>(

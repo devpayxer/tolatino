@@ -13,6 +13,7 @@ import type { Ctx, Editor } from "./Panel";
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 import { enteroDe, leerEntero, malEscrito, tecleo, usd as money, cajaCantidad } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cabezaDe } from "./con-nombre";
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 
@@ -43,7 +44,7 @@ export function rentaDetalle(c: Ctx): Sec {
   const conC = tieneCobros(c), sinC = x as typeof x & { sinConfirmar?: boolean; noEntregar?: boolean }; // S-148 · sin Cobros, el servidor manda la renta sin cómo va el pago y dice si se puede entregar
   const depV = !x.dep ? E2("Sin depósito", "No deposit") : !conC ? money(x.dep) : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "soltando" ? E2(" · se está soltando", " · being released") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : x.depSt === "devuelto" ? E2(" · vuelve a su tarjeta", " · goes back to their card") : x.depSt === "revisa" ? E2(" · lo revisa To'Latino", " · To'Latino is reviewing it") : E2(" · al recoger", " · at pickup")}`;
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("RENTA", "RENTAL")} · ${stL}`, t: nm(x.n), s: `#${x.numero} · ${x.cliente}`, onBack: c.closeDet },
+    cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${E2("RENTA", "RENTAL")} · ${stL}`, t: nm(x.n), s: c.lim ? nm(x.n) : `#${x.numero} · ${x.cliente}`, onBack: c.closeDet }),
     x.foto ? { type: "photos", cols: 3, items: [{ key: x.foto, bg: `url("${x.foto}")` }] } : null,
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.cliente },

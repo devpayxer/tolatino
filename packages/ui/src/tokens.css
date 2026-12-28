@@ -142,6 +142,35 @@
   --ease-sheet: cubic-bezier(.2,.8,.2,1); /* @kind other */
 }
 
+/* ── «Limpio» (28 dic): los colores del panel nuevo del negocio (dibujo aprobado, DECISIONES LO y LU). Solo los usa packages/ui/src/limpio.css. */
+:root {
+  --tl-lim-tinta: #15171A;
+  --tl-lim-gris: #5E646B;
+  --tl-lim-linea: #E8EAED;
+  --tl-lim-borde: #B9BEC4;
+  --tl-lim-suave: #F1F2F4;
+  --tl-lim-toque: #F5F6F7;
+  --tl-lim-morado: #5F43EE;
+  --tl-lim-morado-suave: #F1EEFE;
+  --tl-lim-morado-tinta: #3F28B8;
+  --tl-lim-foco: #C9BFFB;
+  --tl-lim-destello: #E4DEFD;
+  --tl-lim-rojo: #B3261E;
+  --tl-lim-rojo-suave: #FDECEA;
+  --tl-lim-cuenta: #E0341B;
+  --tl-lim-verde: #1FA463;
+  --tl-lim-verde-tinta: #0A7A43;
+  --tl-lim-verde-suave: #E9F7EF;
+  --tl-lim-verde-hondo: #0A5E34;
+  --tl-lim-cerrado: #D2532E;
+  --tl-lim-cerrado-tinta: #8A2B12;
+  --tl-lim-ambar: #F08A00;
+  --tl-lim-ambar-tinta: #7A4B00;
+  --tl-lim-ambar-suave: #FFF4D6;
+  --tl-lim-apagado: #C9CDD2;
+  --tl-lim-velo: rgba(20,24,28,.42);
+}
+
 /* ── Puntuales del sistema (generado por scripts/portar-sistema.mjs): colores que los componentes
    del sistema usan una o pocas veces y no tenían token. Se nombran por su valor; no se usan en pantallas nuevas. */
 :root {

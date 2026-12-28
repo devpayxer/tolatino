@@ -15,6 +15,7 @@ import { notaCobros, segunCobros, tieneCobros } from "./cobros-permiso";
 import { inscCancelarGrupo, inscCancelarNeg, inscConfirmarBaja, inscCuota, inscMarcar, inscMarcarGrupo, inscOfrecer, inscResponder, inscSigueNeg } from "./acciones-insc";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
+import { cabezaDe } from "./con-nombre";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 export type InsPanel = { feResponderH: number; panel?: InscPanel; det?: InscDetalle | null };
@@ -116,7 +117,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
     declined: E2("NO HABÍA CUPO", "NO OPENING"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELLED"), done: E2("TERMINADA", "FINISHED") } as Record<string, string>)[x.estado] ?? x.estado.toUpperCase();
   const pay = rotuloPago(x.estado, x.dicho, E2, true) ?? "—";
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet },
+    cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet }),
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
     x.noRecibe ? { type: "note", tone: "warn", icon: "shield", t: nm(c, x.noRecibe), cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : null,
     x.tapada ? { type: "note", tone: "info", icon: "lock", t: E2("Lo que se pidió en esta inscripción es privado: aquí solo lo ve el negocio.", "What was requested in this enrollment is private: only the business sees it here.") } : null,

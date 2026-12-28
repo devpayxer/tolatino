@@ -7097,7 +7097,9 @@ const guardianes = {
     ]) { if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; } if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, m); }
     // 23 dic (S-73) · El texto de una conversación no se lee en la vista del equipo: la lista, la conversación y lo que contestó El Compa.
     { const M = "apps/web/lib/mensajes.ts", RA = "apps/web/lib/compa/respuesta-auto.ts", m = existsSync(M) ? sinComent(M) : "", hn = cuerpoFn(m, "hilosNegocio"), cn = cuerpoFn(m, "conversacionNegocio"), aj = existsSync(RA) ? cuerpoFn(sinComent(RA), "ajustesAuto") : "";
-      if (!/case when \$4::boolean then null else t\.last_text end as last\b/.test(hn) || (hn.match(/last_text/g) ?? []).length !== 2 || !/\? antes : null, soloLectura\(\)\]/.test(hn)) falla(G, M, 0, "la lista de Mensajes sale sin el texto en la vista del equipo");
+      if (!/case when \$4::boolean then null else t\.last_text end as last\b/.test(hn) || (hn.match(/last_text/g) ?? []).length !== 2 || !/\? antes : null, soloLectura\(\), conPregunta\]/.test(hn)) falla(G, M, 0, "la lista de Mensajes sale sin el texto en la vista del equipo");
+      // 28 dic (LU) · Lo último que escribió el cliente, en el Inicio del panel nuevo: tampoco en la vista del equipo, ni lo oculto, ni con el interruptor apagado.
+      if (!/case when \$4::boolean or not \$5::boolean then null else \(select left\(m\.body, 160\) from chat_messages m where m\.thread_id = t\.id and m\.sender = 'user' and m\.hidden_at is null order by m\.id desc limit 1\) end as pregunta\b/.test(hn) || (hn.match(/\bbody\b/g) ?? []).length !== 1 || !/\? antes : null, soloLectura\(\), conPregunta\]/.test(hn)) falla(G, M, 0, "la pregunta del cliente en Inicio no sale en la vista del equipo ni si el mensaje está oculto");
       const iT = cn.search(/if \(soloLectura\(\)\) \{/), iM = cn.indexOf("MSJS"), bT = iT < 0 ? "" : cn.slice(iT, cn.indexOf("\n  }", iT));
       if (iT < 0 || iM < iT || !/return \{[^;]*msjs: \[\],[^;]*tapada: /.test(bT) || /\bbody\b|MSJS|last_text/.test(bT)) falla(G, M, 0, "la conversación, en la vista del equipo, dice cuántos, con quién y la fecha, sin leer el texto");
       if (!/const conTexto = puede && !\(await import\("\.\.\/vista-equipo"\)\)\.soloLectura\(\);/.test(aj) || !/conTexto \? qAcceso<AutoPanel\["registro"\]\[number\]>/.test(aj) || !/conTexto \? import\("\.\/conversacion"\)\.then\(\(m\) => m\.registroCanalNegocio/.test(aj)) falla(G, RA, 0, "lo que contestó El Compa no sale en la vista del equipo (solo las cifras)");
@@ -7121,6 +7123,8 @@ const guardianes = {
     // (5) la pantalla y el 360°
     const pn = sinComent(PN);
     if (!/\{soloVer \? <div ref=\{avisoRef\}[^\n]*<AvisoSoloLectura /.test(pn)) falla(G, PN, 0, "la vista del equipo lleva el aviso fijo «VISTA DEL EQUIPO · SOLO LECTURA»");
+    { const MR = "apps/web/app/panel/limpio/Marco.tsx", mr = existsSync(MR) ? sinComent(MR) : ""; // 28 dic (LU) · y en el panel nuevo, el mismo aviso, fijo
+      if (!/aviso=\{soloVer \? <AvisoSoloLectura es=\{es\} negocio=\{d\.name\} \/> : null\}/.test(pn) || !/\{p\.aviso \? <div ref=\{p\.avisoRef\} style=\{\{ position: "sticky"[^\n]*\{p\.aviso\}<\/div>/.test(mr)) falla(G, MR, 0, "el panel nuevo lleva el aviso fijo de la vista del equipo"); }
     if (!/off: soloVer \|\| !\(e\.F\.dirty/.test(pn) || !/const showSave = [^\n]*&& !soloVer;/.test(pn)) falla(G, PN, 0, "«Guardar» apagado en la vista del equipo");
     if (!/const soloVer = d\.soloVer;/.test(pn)) falla(G, PN, 0, "la vista del equipo la decide el servidor (d.soloVer)");
     if (!/router\.push\(conEq\(url\(/.test(pn) || !/router\.push\(conEq\(href\)/.test(pn)) falla(G, PN, 0, "navegar dentro del panel conserva ?equipo=1 en la vista del equipo");
@@ -31464,6 +31468,7 @@ const guardianes = {
     };
     // [archivo (o «fn:<función de la base>»), fragmento único del texto, por qué vale para fijo e independiente]
     const SITIOS = [
+      ["apps/web/lib/pedidos.ts", "(select r.display_name from delivery_drivers r where r.id = o.driver_id) as rep", "28 dic (LU) · el nombre de quien lleva ESE pedido (o.driver_id), fijo o independiente, en la fila del panel nuevo: el mismo que ya dice su detalle; el negocio sale del pedido"],
       ["apps/web/lib/pedido-sin-cobro.ts", "select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2::uuid", "25 dic (dinero) · antes de «Recogí», el pago de ESE pedido (d.id = o.driver_id) que lleva esa persona, fijo o independiente; el negocio no se lee del repartidor"],
       ["apps/web/lib/pedido-sin-cobro.ts", "select o.number as n from operations o join payments p on p.operation_id = o.id join delivery_drivers d on d.id = o.driver_id", "25 dic (dinero) · los pedidos que lleva la persona y todavía no pueden salir (d.id = o.driver_id), fijo o independiente; solo el número"],
       ["apps/web/lib/datos/al-unir.ts", "select d.id, d.user_id, d.status from delivery_drivers d where d.user_id = any ($1::uuid[])", "S-113 · los repartos de ESAS dos personas (d.user_id = $1) impiden unir sus cuentas, sean fijos o independientes; no se lee ningún negocio"],

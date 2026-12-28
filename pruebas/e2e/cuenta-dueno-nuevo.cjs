@@ -128,6 +128,10 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     ok(LA.filas.some((x) => x.fecha === vieja.f) && deF(LA).length === 2 && deF(LA).some((x) => x.bruto === 3100 && x.dueno === 'Ana Primera') && new Set(LA.filas.map((x) => x.k)).size === LA.filas.length, 'el equipo ve las dos partes y de quién es cada una');
     const BO = cargarApp('apps/web/lib/boletos.ts', { 'apps/web/lib/db.ts': D }), vp = await BO.ventasPanel(id, futura.e, null, true);
     ok(vp.dinero.bruto === 2000 && vp.dinero.neto === 2000 && vp.kpi.ordenes === 3 && vp.kpi.antes === 2 && vp.compradores.filter((x) => x.antes).length === 2, 'en la ficha del evento salen todas las órdenes y el dinero de las suyas');
+    // 28 dic · Con el rol de la app, como servido: la lista de tramos sale solo para ese negocio, y al dueño nuevo le da lo suyo.
+    const tramos = async (quien, neg = id) => { const c = await db.connect(); try { await c.query('begin'); if (quien) await AC.ponerAcceso(c, quien); await c.query('set local role tolatino_app'); return (await c.query(`select tramo::text as t from evt_tramos_de_hoy($1) order by 1`, [neg])).rows.map((x) => x.t).join(); } finally { await c.query('rollback').catch(() => undefined); c.release(); } };
+    ok((await tramos({ negocio: id })) === String(tB), 'con el rol de la app, el negocio ve solo el tramo de su dueño de hoy');
+    ok((await tramos(null)) === '' && (await tramos({ usuario: uB })) === '' && (await tramos({ negocio: 'barberia-0' })) === '', 'sin decir quién pide, como persona o desde otro negocio, nada');
     const BD = cargarApp('apps/web/lib/boletos-despues.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': AV }), dv = await BD.devolverDesdePanel(id, uB, deA.num, ['TL-ABC-2345'], crypto.randomUUID());
     ok(!dv.ok && /dueño anterior/.test(dv.msg.es), 'el nuevo no devuelve lo que cobró el anterior (el boleto volvería a la venta para él)');
     const cx = await crudo(async (k) => (await k.query(`insert into event_cancellations (event_id, event_date_id, business_id, city_id, scope, reason_key, by_kind, status) values ($1::bigint, $2::bigint, $3, 'hzl', 'date', 'clima', 'business', 'done') returning id::text`, [futura.e, futura.f, id])).rows[0].id);
@@ -162,6 +166,8 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     for (const [p, k] of [[pb, 'telefono'], [pbe, 'escritorio']]) {
       await p.goto(`${B}/panel/${id}/eventos?det=evt:${futura.e}`); await p.getByText('del dueño anterior: esos boletos valen igual en tu puerta', { exact: false }).first().waitFor({ timeout: 20000 });
       ok((await vis(p.getByText('La vendió el dueño anterior', { exact: false }))) && !(await vis(p.getByText('$51', { exact: false }))) && !(await vis(p.getByText('$31', { exact: false }))), `su panel dice cuáles vendió el anterior, sin su dinero (${k})`); await foto(p, `eventos-1-ficha-${k}`);
+      // 28 dic · Servido, con el rol de la app: lo que él vendió, y no $0.
+      const cifras = (await p.locator('body').innerText()).replace(/\s+/g, ' '); ok(/BRUTO \$20(?![\d,]|\.[1-9])/.test(cifras), `y enseña los $20 que vendió él (${k}: ${/BRUTO \S+/.exec(cifras)?.[0]})`);
       await clic(p.getByRole('button', { name: 'Cancelar evento', exact: true })); await p.getByText('Devolvemos todo a los 3 que compraron', { exact: false }).first().waitFor({ timeout: 10000 });
       ok((await vis(p.getByText('De tus ventas salen $20.', { exact: false }))) && (await vis(p.getByText('2 de esas órdenes las vendió el dueño anterior', { exact: false }))), `y al cancelar, qué parte es suya (${k})`); await foto(p, `eventos-2-cancelar-${k}`);
     }
