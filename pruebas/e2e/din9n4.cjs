@@ -19,6 +19,8 @@ const usd = require('../lib/usd.cjs'); // la regla real del dinero (lib/dinero-c
 const { entrarComo, telLibre, sql, abiertoTodoElDia, direccion, medios, publicarBarberia } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B, OUT = ENT.OUT, FOTO = ENT.rec('fotos') + '/portada.jpg';
 const SOLO = (process.env.SOLO || '').split(',').filter(Boolean);
+// Un aviso al negocio le llega a su dueño y a quien de su equipo lleva esa parte (otra prueba puede haber dejado a alguien más): cuántas veces, lo más, a una misma persona; 0 si el dueño no lo recibió.
+const aCadaUno = (tpl, num) => sql(`select coalesce((select case when bool_or(x.user_id = b.owner_user_id) then max(x.n) else 0 end from (select user_id, count(*) as n from notifications where tpl = '${tpl}' and ref_id = '${num}' group by user_id) x, operations o join businesses b on b.id = o.business_id where o.number = '${num}' group by b.id), 0)`);
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { for (let i = 0; i < 48; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)); };
@@ -318,7 +320,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await shot(m, 'd-mercado-ok-mas-390-en');
       await clic(m.getByRole('button', { name: 'No, cut less' }));
       ok(await espera(() => sql(`select (details ? 'ok_mas_no')::text from operations where id = ${O}`), 'true') === 'true', '«No, cut less»: el mercado lo sabe');
-      ok(sql(`select count(*) from notifications where tpl = 'biz_merc_mas_no' and ref_id = '${N}'`) === '1', 'aviso al mercado: «No quiere pagar más»');
+      ok(aCadaUno('biz_merc_mas_no', N) === '1', 'aviso al mercado: «No quiere pagar más»');
       // El mercado corta un poco y vuelve a pedir el OK (sigue pasando).
       await pesar('Pierna de cerdo', 8.0);
       await panel(); await clic(D.getByRole('button', { name: /^Pedir OK por \$/ }));
@@ -530,11 +532,11 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       ok(sql(`select count(*) from notifications where tpl = 'drv_oferta' and ref_id = '${PN}' and position('${T3.slice(-4)}' in body) = 0`) === '1', 'al repartidor le llega la oferta (sin el teléfono del cliente)');
       // Las ofertas vencen solas (oferta_seg en 20 s para la prueba; se devuelve al final): a la tercera sin nadie, el aviso.
       for (let k = 2; k <= 3; k++) ok(await hasta(() => sql(`select count(*) from delivery_offers where operation_id = ${OP} and created_by is null`), String(k), 90) === String(k), `venció sin nadie: oferta ${k} de 3`);
-      ok(await hasta(() => sql(`select count(*) from notifications where tpl = 'biz_reparto_nadie' and ref_id = '${PN}'`), '1') === '1', 'nadie lo tomó en 3 ofertas: un aviso al negocio «Nadie tomó el pedido»');
+      ok(await hasta(() => aCadaUno('biz_reparto_nadie', PN), '1') === '1', 'nadie lo tomó en 3 ofertas: el dueño recibe «Nadie tomó el pedido», y cada quien del negocio una sola vez');
       ok(sql(`select count(*) from delivery_offers where operation_id = ${OP} and created_by is null`) === '3', 'y no se ofrece más solo (el tope de Configuración)');
-      barrer(); ok(sql(`select count(*) from notifications where tpl = 'biz_reparto_nadie' and ref_id = '${PN}'`) === '1', 'el aviso sale una sola vez');
+      barrer(); ok(aCadaUno('biz_reparto_nadie', PN) === '1', 'el aviso sale una sola vez a cada quien');
       const PP = pedido(true), OPP = sql(`select id from operations where number = '${PP}'`);
-      ok(await hasta(() => sql(`select count(*) from notifications where tpl = 'biz_programado' and ref_id = '${PP}'`), '1') === '1', `el programado #${PP}: a 30 min de estar listo, el recordatorio al negocio`);
+      ok(await hasta(() => aCadaUno('biz_programado', PP), '1') === '1', `el programado #${PP}: a 30 min de estar listo, el recordatorio al negocio`);
       ok(sql(`select count(*) from delivery_offers where operation_id = ${OPP} and created_by is null`) === '1', 'y se ofrece solo a esa hora (no al aceptarlo)');
       // G4 · La noche especial con boleto en la ficha: el precio real del boleto más barato y «Comprar boletos».
       const NEG = 'la-terraza-night', EV = sql(`select e.id from events e where e.business_id = '${NEG}' and exists (select 1 from event_dates x where x.event_id = e.id and x.listable and x.ends_at > now()) and exists (select 1 from ticket_types t where t.event_id = e.id and not t.off and t.quantity > 0) order by e.id limit 1`);
