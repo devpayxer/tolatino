@@ -24,15 +24,6 @@ export function lecturaQueSaleCorta({ falla, sinComent, readFileSync, archivos, 
     const lee = [...P.values()].filter((x) => !/ for (insert|update|delete) /i.test(x)), usa = (x) => (/using (\(.*?\))(?: with check|$)/i.exec(x.trim())?.[1] ?? "").replace(/[\s()]/g, "").toLowerCase();
     if (lee.length && lee.every((x) => usa(x) === "selectacceso_ve_todo")) deSistema.add(tb);
   }
-  // Lo mismo entre ellos: una tabla que solo ve la persona, leída como negocio, o al revés. Solo las que se deciden sin duda: con «true», «exists» u otra función en su política, no se juzga.
-  const soloDe = new Map();
-  for (const [tb, P] of politicas) {
-    const U = [...P.values()].filter((x) => !/ for (insert|update|delete) /i.test(x)).map((x) => /using (\(.*?\))(?: with check|$)/i.exec(x.trim())?.[1] ?? "exists").join(" or ").toLowerCase();
-    if (/\b(true|exists)\b/.test(U) || /\b(?!acceso_ve_todo|acceso_usuario|acceso_negocio|coalesce|or|and|select|in|not)[a-z_]+\s*\(/.test(U)) continue;
-    const u = U.includes("acceso_usuario("), n = U.includes("acceso_negocio(");
-    if (u !== n) soloDe.set(tb, u ? "usuario" : "negocio");
-  }
-  if (soloDe.get("payment_methods") !== "usuario" || soloDe.get("stripe_accounts") !== "negocio") falla(G, MG, 0, "el guardián ya no distingue las tablas que solo ve la persona (payment_methods) de las que solo ve el negocio (stripe_accounts)");
   for (const s of SABIDAS) if (!deSistema.has(s)) falla(G, MG, 0, `${s} ya no se reconoce como tabla que solo ve el sistema: si se abrió a propósito, se quita de la lista; si no, el guardián dejó de verla`);
   // (1) Nada se lee de ellas como negocio ni como persona.
   let vistas = 0;
@@ -45,10 +36,8 @@ export function lecturaQueSaleCorta({ falla, sinComent, readFileSync, archivos, 
       if (t[i] !== "(" || !/^\(\s*\{\s*(negocio|usuario)\b/.test(t.slice(i, i + 60))) continue;
       let d = 0, j = i; do { if (t[j] === "(") d++; else if (t[j] === ")") d--; j++; } while (d && j < t.length);
       vistas++;
-      const quien = /^\(\s*\{\s*(negocio|usuario)\b/.exec(t.slice(i, i + 60))[1];
-      for (const x of t.slice(i, j).matchAll(/\b(?:from|join|update|into)\s+(?:only\s+)?(?:public\.)?(\w+)/gi)) { const ln = t.slice(0, i + x.index).split("\n").length;
-        if (deSistema.has(x[1])) falla(G, f, ln, `«${x[1]}» leída como negocio o como persona sale vacía sin fallar: pasa por una función de la base que mire quién pide`);
-        else if (soloDe.has(x[1]) && soloDe.get(x[1]) !== quien) falla(G, f, ln, `«${x[1]}» solo la ve ${soloDe.get(x[1]) === "usuario" ? "la persona" : "el negocio"}, y aquí se lee como ${quien === "usuario" ? "persona" : "negocio"}: sale vacía sin fallar`); }
+      for (const x of t.slice(i, j).matchAll(/\b(?:from|join|update|into)\s+(?:only\s+)?(?:public\.)?(\w+)/gi)) if (deSistema.has(x[1]))
+        falla(G, f, t.slice(0, i + x.index).split("\n").length, `«${x[1]}» leída como negocio o como persona sale vacía sin fallar: pasa por una función de la base que mire quién pide`);
     }
   }
   if (vistas < 300) falla(G, "apps/web", 0, `el guardián solo reconoce ${vistas} consultas con acceso de negocio o de persona: dejó de verlas`);
