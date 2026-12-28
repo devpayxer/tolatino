@@ -34,6 +34,7 @@ export async function semana360(negocio: string): Promise<Semana360> {
 }
 export type UnPlanAdmin = { id: string; negocio: string; nombre: string; dias: number; estado: "activo" | "pausa" | "detenido" | "terminado"; por: string | null; tope: number; cents: number; acepto: string; texto: Bi; aceptos: number; proximo: string | null;
   semanas: { caja: string; dia: string; estado: EstadoCaja; motivo: MotivoCaja | null; aviso: string | null; total: number | null; numero: string | null; devuelta: boolean; devolvible: boolean /* pagada y sin entregar: lo demás se devuelve en Transacciones */ }[] };
+/* Una alergia sin su «sí» sale igual que cualquier semana que la cocina no preparó: el equipo no sabe que hay una. */
 export async function unPlanAdmin(s: Staff, id: string): Promise<UnPlanAdmin | null> {
   if (!ID.test(id)) return null;
   const k = (await qAcceso<Omit<UnPlanAdmin, "semanas">>(SIS,
@@ -41,7 +42,7 @@ export async function unPlanAdmin(s: Staff, id: string): Promise<UnPlanAdmin | n
             (select to_char(min(s.corte) at time zone c.timezone, ${PARED}) from semana_cajas x join semanas s on s.id = x.semana_id where x.cliente_id = k.id and x.estado = 'abierta' and s.corte > now()) as proximo
        from semana_clientes k join businesses b on b.id = k.business_id join cities c on c.id = k.city_id join lateral (select z.* from semana_aceptos z where z.cliente_id = k.id order by z.desde desc, z.id desc limit 1) a on true where k.id = $1::bigint and (cardinality($2::text[]) = 0 or k.city_id = any($2::text[]))`, [id, s.ciudadesRol])).rows[0];
   if (!k) return null;
-  const semanas = (await qAcceso<UnPlanAdmin["semanas"][number]>(SIS, `select x.id::text as caja, s.recoge_on::text as dia, x.estado, case when x.motivo not like 'peticion%' then x.motivo end as motivo, to_char(coalesce(x.aviso_at, s.corte - interval '24 hours') at time zone c.timezone, ${PARED}) as aviso, x.total_cents as total, o.number as numero, coalesce(o.status = 'cancelled', false) as devuelta, coalesce(o.status = 'confirmed', false) as devolvible
+  const semanas = (await qAcceso<UnPlanAdmin["semanas"][number]>(SIS, `select x.id::text as caja, s.recoge_on::text as dia, x.estado, case when x.motivo like 'peticion%' then 'cocina' else x.motivo end as motivo, to_char(coalesce(x.aviso_at, s.corte - interval '24 hours') at time zone c.timezone, ${PARED}) as aviso, x.total_cents as total, o.number as numero, coalesce(o.status = 'cancelled', false) as devuelta, coalesce(o.status = 'confirmed', false) as devolvible
       from semana_cajas x join semanas s on s.id = x.semana_id join cities c on c.id = s.city_id left join operations o on o.id = x.operation_id where x.cliente_id = $1::bigint order by s.recoge_on desc limit 16`, [id])).rows;
   return { ...k, semanas };
 }

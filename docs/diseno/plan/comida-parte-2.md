@@ -80,7 +80,7 @@ Se toma el calendario de semanas y el corte siempre a la vista. No se toma lo qu
 - W7: el negocio escoge, en sus ajustes, si quien no acepta el precio nuevo sigue con el de antes o termina.
 - W8: se prueba otra vez a las 8:00 AM del día siguiente; si no pasa, la semana se salta.
 - W15: al terminar cualquier pausa se pregunta si sigue; sin respuesta no se cobra.
-- W16: la cocina contesta la alergia de cada persona, una vez por lo que está escrito; si cambia, contesta otra vez. Publicar el menú no cuenta. Sin su sí antes del corte, o con un no, esa semana no se cobra, se avisa y no cuenta como fallo de W14. El pedido copia quién contestó y a qué hora. Un «sí» después del corte vale para las que siguen: esa semana tampoco se cobra. Con la cuenta suspendida tampoco: la persona no puede entrar a saltarla. El Super Admin ve que no se cobró, no que fue por una alergia.
+- W16: la cocina contesta la alergia de cada persona, una vez por lo que está escrito; si cambia, contesta otra vez. Publicar el menú no cuenta. Sin su sí antes del corte, o con un no, esa semana no se cobra, se avisa y no cuenta como fallo de W14. El pedido copia quién contestó y a qué hora. Un «sí» después del corte vale para las que siguen: esa semana tampoco se cobra. Con la cuenta suspendida tampoco: la persona no puede entrar a saltarla. El Super Admin ve «La cocina no la preparó», igual que en cualquier otra semana sin cocinar: no sabe que hay una alergia.
 - W13 y W16 juntas: el aviso sale 24 horas antes. A quien le falta la respuesta se le dice el monto y que solo se cobra si la cocina puede; así un sí tardío no acorta las 24 horas.
 - La cocina pone cuántas personas toma por semana. Solo para recoger, un día a la semana.
 
