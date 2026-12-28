@@ -3,6 +3,7 @@
 _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
+- Si ves el menú nuevo, el menú, la barra y a dónde entras cambian: mira [El panel nuevo del negocio](panel-nuevo.md).
 - A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mis citas, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan, y Equipo.
   El dueño tiene todas, siempre.
 - **Un puesto las trae marcadas**: Recepción, Profesional o Cajero, Portero, Encargado o Sin panel. Después cambias las que quieras, una por una.
@@ -63,6 +64,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 ## English
 
 ### What it does
+- If you see the new menu, the menu, the bar and where you land are different: see [The new business dashboard](panel-nuevo.md).
 - You give each team member **parts** of the dashboard: Your page, Today and orders, My bookings, Messages, What you sell, Delivery, Events, Payouts and plan, and Team.
   The owner always has them all.
 - **A role comes with parts already on**: Front desk, Professional or Cashier, Door staff, Manager or No dashboard. Then change any of them, one by one.
