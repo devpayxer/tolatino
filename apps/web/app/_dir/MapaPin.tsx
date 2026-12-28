@@ -14,9 +14,8 @@ const Z = 18, W = 720, H = 260;
 const desproyectar = (x: number, y: number, z: number): LL => { const n = Math.pow(2, z) * 256; return [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI, (x / n) * 360 - 180]; };
 export const metrosEntre = (a: LL, b: LL) => Math.round(millas(a, b) * 1609.34);
 
-export function MapaPin({ origen, pin, onPin, es, maxM = 250, desk = false, etiqueta, textos: T }: {
+export function MapaPin({ origen, pin, onPin, es, maxM = 250, desk = false, etiqueta }: {
   origen: LL; pin: LL | null; onPin: (p: LL | null) => void; es: boolean; maxM?: number; desk?: boolean; etiqueta?: string;
-  textos?: { aria: string; etiqueta: string; pie: string; volver: string }; // C-9 · el punto no es una puerta: es donde se estaciona un camión
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const centro = pin ?? origen;
@@ -50,17 +49,17 @@ export function MapaPin({ origen, pin, onPin, es, maxM = 250, desk = false, etiq
   };
   return (
     <div data-pieza="mapa-pin" data-pin={pin ? `${pin[0].toFixed(6)},${pin[1].toFixed(6)}` : ""} data-lejos={lejos ? "1" : "0"}>
-      <div role="application" aria-label={T?.aria ?? E2("Mapa: mueve el mapa con las flechas hasta que el pin quede en tu puerta", "Map: move it with the arrow keys until the pin is at your door")}
+      <div role="application" aria-label={E2("Mapa: mueve el mapa con las flechas hasta que el pin quede en tu puerta", "Map: move it with the arrow keys until the pin is at your door")}
         tabIndex={0} onKeyDown={flechas} onPointerDown={abajo} onPointerMove={mover} onPointerUp={arriba} onPointerCancel={arriba} onLostPointerCapture={arriba}
         style={{ touchAction: "none", cursor: mov ? "grabbing" : "grab", userSelect: "none", outlineOffset: 3 }}>
-        <RadiusMap desk={desk} label={T?.etiqueta ?? etiqueta ?? E2("LA PUERTA ESTÁ AQUÍ", "THE DOOR IS HERE")} radius={pin && !T ? `${d} m` : undefined} tiles={tiles} dots={dots} circle={0}
+        <RadiusMap desk={desk} label={etiqueta ?? E2("LA PUERTA ESTÁ AQUÍ", "THE DOOR IS HERE")} radius={pin ? `${d} m` : undefined} tiles={tiles} dots={dots} circle={0}
           note={lejos ? E2(`Muy lejos de la dirección (${d} m). Acércalo a la puerta: hasta ${maxM} m.`, `Too far from the address (${d} m). Bring it to the door: up to ${maxM} m.`) : undefined}
           count={undefined}
-          towns={T ? T.pie : pin ? E2("Movido por ti: el repartidor llega a este punto.", "Moved by you: the driver comes to this point.") : E2("Mueve el mapa hasta que el pin quede en tu puerta.", "Move the map until the pin is at your door.")} />
+          towns={pin ? E2("Movido por ti: el repartidor llega a este punto.", "Moved by you: the driver comes to this point.") : E2("Mueve el mapa hasta que el pin quede en tu puerta.", "Move the map until the pin is at your door.")} />
       </div>
       {pin ? (
         <button type="button" onClick={() => onPin(null)} style={{ marginTop: 8, background: "none", border: 0, padding: "6px 0", font: "700 12.5px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>
-          {T?.volver ?? E2("Volver al punto de la dirección", "Back to the address point")}
+          {E2("Volver al punto de la dirección", "Back to the address point")}
         </button>
       ) : null}
     </div>

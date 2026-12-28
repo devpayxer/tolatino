@@ -18,22 +18,22 @@ import { deClase, diaTexto, esPedido, FRANJA_MIN, franjaTexto, horaPared, moment
      respuesta de la pasarela queda «cobro pendiente» y el barrido insiste.
    - Los avisos llevan la fecha y lo que de verdad pasó con el dinero; nunca el texto ni la foto. Guardián encargoConFecha. */
 type Bi = { es: string; en: string };
-type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean; entrega: boolean; mayoreo: boolean; clase: string; local: string | null; lugar: string | null /* C-9 · la parada del camión */ };
+type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean; entrega: boolean; mayoreo: boolean; clase: string; local: string | null };
 const DATO = `select o.id::text, o.number as numero, o.user_id::text as uid, coalesce(nullif(u.first_name, ''), '') as cliente, o.business_id as biz, b.name as negocio, o.status,
-          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, e.mayoreo, e.clase, case when o.pay_mode = 'local' then o.details->>'pago_local' end as local, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms, e.modo = 'delivery' as entrega, camion_lugar(o.id) as lugar
+          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, e.mayoreo, e.clase, case when o.pay_mode = 'local' then o.details->>'pago_local' end as local, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms, e.modo = 'delivery' as entrega
      from operations o join operation_encargos e on e.operation_id = o.id join users u on u.id = o.user_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
     where true`;
 const porId = async (id: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.id = $1::bigint`, [id])).rows[0] ?? null;
 const porNumero = async (n: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.number = $1`, [n])).rows[0] ?? null;
 const conEspacio = (x: Bi): Bi => ({ es: ` ${x.es}`, en: ` ${x.en}` });
-const base = (d: D) => ({ negocio: d.negocio, num: d.numero, dia: diaTexto(d.fecha), hora: d.entrega ? { es: `entrega de ${franjaTexto(d.hora)}`, en: `delivery ${franjaTexto(d.hora)}` } : horaPared(d.hora), franja: franjaTexto(d.hora), ...(d.lugar ? { lugar: d.lugar } : {}) });
+const base = (d: D) => ({ negocio: d.negocio, num: d.numero, dia: diaTexto(d.fecha), hora: d.entrega ? { es: `entrega de ${franjaTexto(d.hora)}`, en: `delivery ${franjaTexto(d.hora)}` } : horaPared(d.hora), franja: franjaTexto(d.hora) });
 /* A dónde lleva el aviso: la página del pedido (1051) o la del apartado (A-12). */
 const sitio = (d: D) => d.mayoreo ? { cliente: `/mercado/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=merc:${d.numero}`, ref: ["order", d.numero] as [string, string] } : ({ cliente: `/${d.apartado ? "apartado" : "pedido"}/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=${d.apartado ? "apt" : "ped"}:${d.numero}`, ref: [d.apartado ? "apartado" : "order", d.numero] as [string, string] });
 /* P-3 · Un pedido de mayoreo dice lo mismo con sus palabras (siempre con el día). La llave de «una vez» es la del encargo: los barridos miran esa. */
 const MAYOREO: Record<string, string> = { enc_ok: "may_ok", enc_no: "may_no", enc_exp: "may_exp", enc_cx: "may_cx", enc_cx_neg: "may_cx_neg", enc_tarjeta: "may_tarjeta", enc_cobro: "may_cobro", enc_listo: "may_listo", enc_camino: "may_camino",
   biz_enc_req: "biz_may_req", biz_enc_cx: "biz_may_cx", biz_enc_tarjeta: "biz_may_tarjeta", biz_enc_prep: "biz_may_prep", biz_enc_tarde: "biz_may_tarde", biz_enc_camino: "biz_may_camino" };
 /* F-1 · Un pedido para otro día dice lo mismo con sus palabras (1391): «pedido», nunca «encargo». */
-const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "fogon" && tpl === "enc_ok" ? "ape_fogon" /* nadie lo aceptó: quedó hecho al pagar (1401); su llave es la de siempre */ : d.clase === "semana" && tpl === "enc_ok" ? "sem_cobrada" /* 1432 · la comida de una semana */ : d.clase === "parada" && tpl === "enc_ok" ? "cam_ok" /* 1433 · un camión */ : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
+const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "fogon" && tpl === "enc_ok" ? "ape_fogon" /* nadie lo aceptó: quedó hecho al pagar (1401); su llave es la de siempre */ : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
@@ -154,14 +154,13 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   if (e === "rechazada") {
     const dev = await devolverEncargo(opId, null);
     await alCliente(d, "enc_tarjeta", { dinero: dineroAlCancelar(dev) });
-    if (d.clase !== "fogon" && d.clase !== "semana" && d.clase !== "parada") await alNegocio(d, "biz_enc_tarjeta"); // F-2 · en una venta con fecha el negocio no llegó a saber de él
+    if (d.clase !== "fogon") await alNegocio(d, "biz_enc_tarjeta"); // F-2 · en una venta con fecha el negocio no llegó a saber de él
     await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, ["nada", "liberada", "retenida"].includes(dev.e) ? [] : [dev]); // solo si se había cobrado
     await encargoDicho(opId);
     return e;
   }
   const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
   if (d.clase === "fogon") await alNegocio(d, "biz_enc_fogon", { cliente: d.cliente });
-  if (d.clase === "parada" && !(await db().query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'accepted' and actor <> 'system'`, [opId])).rowCount) await alNegocio(d, "biz_cam_pedido", { cliente: d.cliente }); // C-9 · nadie lo aceptó: quedó hecho al pagar
   // C-7c · Un pastel a la medida: aprobaron su precio y pagaron. Aquí, y no al pagar, para que también salga si lo termina el barrido.
   if (d.clase === "encargo") { const P = await import("./medida"), id = await P.medidaDe(opId); if (id) await P.alNegocio(id, "biz_med_pago", `biz_med_pago:${id}`); }
   await alCliente(d, "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
@@ -194,7 +193,7 @@ export async function prepararEncargos(): Promise<number> {
 async function recordarEncargos(): Promise<void> {
   const L = (await db().query<{ id: string }>(
     `select o.id::text from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
-      where e.clase <> 'parada' and e.prep_from > now() - interval '1 day' and e.prep_from < now() + interval '1 day' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing')
+      where e.prep_from > now() - interval '1 day' and e.prep_from < now() + interval '1 day' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing')
         and (e.prep_from at time zone c.timezone)::date = (now() at time zone c.timezone)::date
         and (extract(hour from now() at time zone c.timezone) >= 8 or e.prep_from <= now())
         and (o.confirmed_at at time zone c.timezone)::date < (e.prep_from at time zone c.timezone)::date

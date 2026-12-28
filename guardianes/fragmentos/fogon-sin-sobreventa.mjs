@@ -57,7 +57,7 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   pide(cl, sinComent(cl), [["n.created_at > now() - interval '24 hours'", "un negocio le avisa a la misma gente cuantas veces quiera"], ["and negocio_recibe(b.id) as ciudad", "se ve la venta de un negocio que ya no está"]]);
   pide(lib, sinComent(lib), [["process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);
   const pt = "apps/web/lib/pedido-tarde-comun.ts";
-  pide(pt, sinComent(pt), [["or ${DRIVE_VIVO}) and not ${RECOGE_FOGON} and not camion_espera(o.id))`", "el reloj de «sin listo» le devuelve todo a quien no pasó a recoger su Fogón"], ["or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", "quien fue a recoger y no estaba no puede pedir ayuda"]]);
+  pide(pt, sinComent(pt), [["or ${DRIVE_VIVO}) and not ${RECOGE_FOGON})`", "el reloj de «sin listo» le devuelve todo a quien no pasó a recoger su Fogón"], ["or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", "quien fue a recoger y no estaba no puede pedir ayuda"]]);
   // 27 dic · Lo que quedó sin marcar y su día ya pasó: se cierra sin devolver, una vez, con aviso y registro; cancelar la venta no lo devuelve solo.
   const ce = `${L}fogon-cerrar.ts`, c = sinComent(ce), ptc = sinComent(pt);
   if (!/export const FOGON_PASADO_SQL = `[^`]*te\.fecha < \(now\(\)/.test(ptc) || !ptc.includes("FOGON_SIN_MARCAR_SQL = `(${FOGON_PASADO_SQL} and")) falla(G, pt, 0, "«sin marcar» alcanza a pedidos cuyo día no ha pasado");

@@ -46,7 +46,7 @@ const avisos = (t) => sql(`select count(*) from notifications where tpl = 'sal_m
     const av = sql(`select title || ' ' || body from notifications where tpl = 'sal_msg_borrar' and ref_id = '${a}'`); ok(!/quisqueya|consultorio|m[eé]dic|salud/i.test(av), `el aviso no dice con quién: «${av}»`);
     await barrer(); ok(avisos(a) === '1', 'una sola vez');
     await m.goto(B + '/cuenta/mensajes'); await visE(m.getByText(/SE BORRA EL/)); await foto(m, 'lista'); ok(true, 'la lista dice cuál y qué día');
-    await m.goto(B + `/cuenta/mensajes/${S}`); await visE(m.getByText(/No escribas aquí síntomas ni resultados\..*Esta conversación se borra el [a-záé]+, \d+ de [a-z]+, si/)); await foto(m, 'chat'); ok(true, 'la conversación dice qué no escribir y el día');
+    await m.goto(B + `/cuenta/mensajes/${S}`); await visE(m.getByText(/No escribas aquí síntomas ni resultados\..*Esta conversación se borra el [a-zá]+, \d+ de [a-z]+, si/)); await foto(m, 'chat'); ok(true, 'la conversación dice qué no escribir y el día');
     const con = await abre('5705550244', D); await con.goto(B + `/panel/${S}/mensajes?det=msg:${a}`); await visE(con.getByText(/se borra el \d+ de [a-z]+, si nadie escribe antes/)); await foto(con, 'panel-d'); ok(true, 'el consultorio también ve el día');
     const en = await abre(TEL, D); await en.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await en.goto(B + `/cuenta/mensajes/${S}`); await visE(en.getByText(/This conversation will be deleted on/)); await foto(en, 'chat-en-d'); ok(true, 'en inglés y en computadora');
 

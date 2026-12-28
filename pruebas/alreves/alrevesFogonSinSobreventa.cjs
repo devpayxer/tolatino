@@ -57,7 +57,7 @@ const casos = [
   ['apps/web/lib/fogon-cliente.ts', "and n.created_at > now() - interval '24 hours'", ''],
   ['apps/web/lib/fogon-cliente.ts', 'and negocio_recibe(b.id) as ciudad', 'as ciudad'],
   ['pruebas/e2e/_fogon.cjs', "process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", 'DA.db()'],
-  ['apps/web/lib/pedido-tarde-comun.ts', ' and not ${RECOGE_FOGON} and not camion_espera(o.id))', ' and not camion_espera(o.id))'],
+  ['apps/web/lib/pedido-tarde-comun.ts', ' and not ${RECOGE_FOGON})', ')'],
   ['apps/web/lib/pedido-tarde-comun.ts', "or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", 'or'],
   [B, '["fogonLiquidar"', '["otraCosa"'],
   [U('operations_fogon_recoge'), 'e.fecha < (now() at time zone zona_ciudad(new.city_id))::date', 'true'],

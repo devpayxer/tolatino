@@ -72,10 +72,3 @@ export async function ayudaRevision(numero: string): Promise<ResCli> {
   const r = await pedirRevisionAyuda(u.id, String(numero ?? ""));
   return r.ok ? { ok: true } : r;
 }
-/* C-9 · «Sí, recojo ahí»: el camión cambió de lugar. Decir que no es cancelar, por el camino de siempre. */
-export async function aceptarLugarNuevo(numero: string): Promise<ResCli> {
-  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
-  const u = await yo();
-  if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
-  return (await import("@/lib/camion")).aceptarLugar(u.id, String(numero ?? ""));
-}

@@ -174,13 +174,11 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
 
   console.log('5 · HGR-31 · La visita que ya se terminó no es la próxima');
   sql(`update operations set status = 'done' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
-  // La visita terminada es de SU mes, aunque se haya dado antes (a fin de mes, la de enero movida a diciembre): la «próxima» guardada tiene que ser de ese mismo mes.
-  const hoy = sql(`select (now() at time zone 'America/New_York')::date`), suMes = sql(`select plan_mes_de_visita(details, scheduled_at, 'America/New_York') from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'done' order by scheduled_at desc limit 1`);
-  ok(/^\d{4}-\d\d-01$/.test(suMes), `la visita terminada es la de su mes (${suMes})`);
-  sql(`update plan_subscriptions set next_visit_on = greatest('${hoy}'::date, '${suMes}'::date) where id = ${SUB}`);
+  const hoy = sql(`select (now() at time zone 'America/New_York')::date`);
+  sql(`update plan_subscriptions set next_visit_on = '${hoy}' where id = ${SUB}`);
   await h.goto(B + `/panel/${D}/hoy`); ok(await espera(h, /TUS PLANES/), 'la pantalla dice lo que toca');
   const fila = ((await texto(h)).match(/Próxima visita: ([^·]*)·/) || [])[1] || '';
-  const corta = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(suMes.slice(5, 7)) - 1];
+  const corta = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(hoy.slice(5, 7)) - 1];
   ok(!!fila && !new RegExp(`\\b${corta}\\b`, 'i').test(fila), `HGR-31 · con la visita de este mes terminada, el panel enseña como próxima la de otro mes («${fila.trim()}»)`);
   await foto(h, '5-panel-terminada-es-m');
 

@@ -150,7 +150,7 @@ export async function publicarVenta(negocio: string, por: string, id: string): P
     if (!z.fechas) return no("El cierre tiene que ser después de abrir, y todavía por llegar.", "It must close after it opens, and still be ahead.");
     if (z.viejos || !z.horas) return no("Cambia los días de entrega: así nadie alcanza a pedir.", "Change the delivery days: as they are, nobody has time to order.");
     if (!z.venta) return no("Pon cuántos hay de al menos un producto.", "Set how many there are of at least one item.");
-    const sin = z.lleva ? await sinEntregaEncargo(c, pv.b, "dueno") : null;
+    const sin = z.lleva ? await sinEntregaEncargo(c, pv.b, "otroDia") : null;
     if (sin) return { ok: false, msg: sin };
     try { await c.query(`update fogones set estado = 'programada', publicada_at = coalesce(publicada_at, now()), cerrada_at = null where id = $1::bigint`, [id]); } catch (e) { return deshacer(dicho(e)); }
     await rastro(c, { por, accion: f.estado === "cerrada" ? "fogon.reabrir" : "fogon.publicar", venta: id, ciudad: f.city, antes: f.estado });

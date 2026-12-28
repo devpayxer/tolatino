@@ -21,7 +21,6 @@ const COLUMNAS = {
   "mandao_orders.pm": "m.pm = $2 and (o.status in ('pending', 'confirmed', 'change_proposed')",
   "payments.payment_method": "p.payment_method = $2 and p.status = 'held'",
   "reservation_guarantees.pm": "cuenta_que_queda(m.user_id) = cuenta_que_queda($1::uuid) and m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging')",
-  "semana_clientes.pm": "w.user_id = $1::uuid and w.pm = $2 and w.estado <> 'terminado'",
   "offsession_charges.pm": "from offsession_charges q where q.pm = $2",
   "subscription_charges.pm": "from subscription_charges k where k.pm = $2",
   "payment_actions.pm": "from payment_actions pa where pa.user_id = $1::uuid and pa.pm = $2 and pa.status = 'pendiente' and pa.expires_at > now()",
@@ -30,7 +29,7 @@ const COLUMNAS = {
 };
 const ES_PM = /^(?:pm|\w+_pm|payment_method|stripe_pm_id|payment_method_id)$/;
 // Quien escribe la tarjeta de algo que se cobra después. La renovación de un patrocinio copia la del que se renueva con su cobro en camino: quitarla ya espera.
-const GUARDA = /(?:insert into (?:subscriptions|plan_subscriptions|rentals|sponsorships|event_sponsorships|mandao_orders|mandao_recurrences|semana_clientes) \([^)]*\b(?:card_pm|payment_method|pm)\b|update (?:subscriptions|plan_subscriptions|rentals|sponsorships|event_sponsorships|mandao_recurrences|semana_clientes|\$\{T\}) set [^`]*?\b(?:card_pm|payment_method|pm) = \$\d)/g;
+const GUARDA = /(?:insert into (?:subscriptions|plan_subscriptions|rentals|sponsorships|event_sponsorships|mandao_orders|mandao_recurrences) \([^)]*\b(?:card_pm|payment_method|pm)\b|update (?:subscriptions|plan_subscriptions|rentals|sponsorships|event_sponsorships|mandao_recurrences|\$\{T\}) set [^`]*?\b(?:card_pm|payment_method|pm) = \$\d)/g;
 const EXENTAS = new Set(["patrocinio.ts:vencerUno", "patrocinio-evento.ts:vencerUnoEvt"]);
 const u = (t) => t.replace(/\s+/g, " ");
 const cuerpo = (t, n) => { const i = t.search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : u(t.slice(i, t.indexOf("\n}", i))); };

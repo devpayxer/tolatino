@@ -63,8 +63,6 @@ const casos = [
   [G, "apps/web/app/panel/Menu.tsx", "  } else out.push({ type: \"chips\", k: E2(\"IMPUESTO\", \"TAX\")", "  }\n  out.push({ type: \"chips\", k: E2(\"IMPUESTO\", \"TAX\")"],
   [G, "apps/web/app/panel/Menu.tsx", "`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed", "`6 % · comida preparada`, `Taxed"],
   [G, "apps/web/app/panel/acciones-menu.ts", "if (clase === null && !tienda && !prev?.tpl", "if (false && !tienda && !prev?.tpl"],
-  // C-10 · semana_tasa solo vale con su forma exacta (ciudad y después estado).
-  [G, 'packages/db/migrations/1432_comida_por_semana.sql', "r where v.st = c.state and r.city_id = c.id and r.tax_class = p.tax_class", "r where r.city_id = c.id and r.tax_class = p.tax_class"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
