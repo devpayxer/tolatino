@@ -55,8 +55,8 @@ export const envioEnLista = <T extends { numero: string; reservado?: boolean }>(
 export const incidenciaEnLista = <T extends { numero: string | null; nota: { es: string; en: string }; foto: string | null; reservado?: boolean }>(x: T): T => (x.reservado ? { ...x, numero: null, nota: { ...RESERVADO }, foto: null } : x);
 export const envioConPersonas = async <T extends { negocio: string | null }>(x: T, reservado: boolean): Promise<T> => (reservado ? { ...x, negocio: await rotuloReservado() } : x);
 
-/* Las plantillas cuyo nombre ya dice el rubro: en la lista de Envíos salen como «Reservado». */
-const CLAVE_RESERVADA = /^(biz_)?(sal_|del_|fe_|insc_fe)/;
+/* Las plantillas cuyo nombre ya dice el rubro, o que esa persona tiene una alergia (la comida por semana): en la lista de Envíos salen como «Reservado». */
+const CLAVE_RESERVADA = /^(biz_)?(sal_|del_|fe_|insc_fe|sem_peticion|sem_aviso_peticion|sem_escoge)/;
 export const claveReservada = (tpl: string) => CLAVE_RESERVADA.test(tpl);
 
 /* La auditoría que lee el equipo (pantalla, CSV y 360): el renglón de algo reservado dice quién del equipo, qué acción y cuándo; ni de qué caso es, ni qué cambió, ni lo
