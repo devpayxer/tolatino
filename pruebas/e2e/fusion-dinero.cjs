@@ -67,6 +67,9 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     [PLAN, plan(NUM + 12), quitaPlan(NUM + 12)],
     [PLAN, plan(NUM + 13, { st: 'paused', hasta: 'current_date + 20' }), quitaPlan(NUM + 13)],
     [PLAN, plan(NUM + 14, { st: 'paused', razon: "'servicio'" }), quitaPlan(NUM + 14)],
+    // 28 dic · La comida por semana sin terminar (al día, en pausa o detenida), y su cobro en camino aunque el plan ya terminó.
+    ...['activo', 'pausa', 'detenido'].map((st, i) => ['Un plan de comida por semana sin terminar', `insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm, estado, pausa_hasta) values (${NUM + 18 + i}, '${NEG}', 'hzl', '${U}', 5, 'pm_fusd', '${st}', ${st === 'pausa' ? 'current_date + 20' : 'null'})`, `delete from semana_clientes where plan_id = ${NUM + 18 + i} and user_id = '${U}'`]),
+    ['Un cobro de una renta, de un plan, de un patrocinio o de una comida por semana en camino', cobroSolo(NUM + 21).replace("'renta'", "'semana'").replace("'done'", "'pending'"), `delete from offsession_charges where id = ${NUM + 21}`],
     [RENTA, renta(NUM + 15, 'held'), quitaRenta(NUM + 15)], [RENTA, renta(NUM + 16, 'out'), quitaRenta(NUM + 16)], [RENTA, renta(NUM + 17, 'back', "'accepted'"), quitaRenta(NUM + 17)],
   ];
   const limpiar = () => { for (const [, , q] of C) try { sinDisp(q); } catch (e) { console.log('  (limpiar)', String(e.stderr ?? e).slice(0, 160)); } };
