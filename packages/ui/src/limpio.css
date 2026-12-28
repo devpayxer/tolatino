@@ -9,7 +9,7 @@
 [data-limpio] *{font-family:Figtree,sans-serif!important}
 [data-limpio] [style*="JetBrains Mono"]{font-size:13.5px!important;letter-spacing:0!important;line-height:1.4!important}
 [data-limpio] :is(h1,h2,p){margin:0}
-[data-limpio] :is(.lm-b,.lm-nv,.lm-or,.lm-lk,.lm-sal,.lm-x,.lm-ch button,.lm-bar button){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left;text-decoration:none;transition:transform .12s,background .18s}
+[data-limpio] :where(.lm-b,.lm-nv,.lm-or,.lm-lk,.lm-sal,.lm-x,.lm-ch button,.lm-bar button){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left;text-decoration:none;transition:transform .12s,background .18s}
 [data-limpio] :is(.lm-b,.lm-or,.lm-ch button,.lm-bar button):active{transform:scale(.975)}
 [data-limpio] :is(button,a,[role=button],[role=link],[role=tab],[role=switch]):focus-visible{outline:3px solid var(--tl-lim-foco);outline-offset:2px}
 
@@ -61,6 +61,7 @@
 .lm-fi{min-width:0;border-bottom:1px solid var(--l);padding:13px 0}.lm-fi[data-ojo]{box-shadow:inset 3px 0 0 var(--tl-lim-ambar);padding-left:12px}
 .lm-es{display:flex;align-items:center;gap:14px;width:100%}.lm-es[role=button]{cursor:pointer}.lm-es[data-parte]{flex-wrap:wrap;row-gap:9px}
 .lm-tx{flex:1;min-width:0}.lm-es[data-parte] .lm-tx{flex:1000 1 150px}.lm-tx>b{font-size:16.5px;font-weight:700;display:block;line-height:1.3;overflow-wrap:anywhere}.lm-tx>p{font-size:14.5px;line-height:1.4;color:var(--g);margin-top:1px;overflow-wrap:anywhere}
+.lm-tx>.lm-dl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .lm-fi[data-dim] :is(.lm-tx,.lm-ft){opacity:.6}
 .lm-ft{width:44px;height:44px;border-radius:12px;flex:none;background:var(--tl-lim-suave) center/cover;display:grid;place-items:center;font-size:17px;font-weight:800;color:var(--tl-lim-morado-tinta)}.lm-ft[data-ini]{border-radius:44px;background:var(--vs)}
 .lm-ic{width:42px;height:42px;border-radius:42px;flex:none;background:var(--vs);display:grid;place-items:center}

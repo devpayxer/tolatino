@@ -234,6 +234,8 @@ export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
   const V = c.citas?.vivas ?? [];
   return { pend: [...(c.citas?.sol ?? []).map((x) => solicitudFila(c, x)), ...V.filter((x) => x.st === "pend" || x.chg || x.falta || viva(x)).map((x) => citaRow(c, x))], agenda: V.filter((x) => x.dia === 0 && !viva(x) && ["ok", "in", "alt", "road", "work", "ready", "est", "xtra"].includes(x.st) && !x.chg && !x.falta).map((x) => citaRow(c, x, false)) };
 }
+/* 28 dic (LU) · Panel nuevo › Citas: las confirmadas de los próximos días (las mismas que ya manda el servidor), después de las de hoy. */
+export const citasProximas = (c: Ctx): Fila[] => (c.citas?.vivas ?? []).filter((x) => x.dia > 0 && !viva(x) && x.st === "ok" && !x.chg && !x.falta).sort((a, b) => a.dia - b.dia || a.m - b.m).map((x) => citaRow(c, x, false));
 
 /* HGR-54 · La visita que no se cobra aquí porque ya está pagada o va sin cargo: la de un plan y la de una garantía, mientras no lleve nada extra. */
 const yaCubierta = (x: CitaPanel) => (!!x.plan || x.garantiaSinCargo) && !x.total && !x.est?.estimado && !x.est?.extras.length;

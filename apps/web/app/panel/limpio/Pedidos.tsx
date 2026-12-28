@@ -59,12 +59,14 @@ export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
   if (tablero) return <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><button type="button" className="lm-lk" onClick={() => c.nav(`/panel/${c.d.id}/hoy/pedidos`)}><Trazo d="atras" /> {E2("Lo que está en marcha", "In progress")}</button>
     <PanelBloquesLimpio bloques={hoyTablero(c).filter((b) => b?.type !== "group")} atras={E2("Atrás", "Back")} /></div>;
   const vivos = L.length - ya.length, nYa = H?.cuentas.hechos ?? 0, resto = extra.filter((b): b is Bloque => !!b);
+  const pinta = (B: Bloque[]) => (B.length ? <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloquesLimpio bloques={B} atras={E2("Atrás", "Back")} /></div> : null);
   return (<>
-    {resto.length ? <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloquesLimpio bloques={resto} atras={E2("Atrás", "Back")} /></div> : null}
+    {pinta(resto.filter((b) => b.type === "note"))}
     {vivos ? GRUPOS.map((g) => { const x = L.filter((z) => z.g === g); return x.length ? <section key={g} aria-label={nom[g]}><h2 className="lm-gp">{nom[g]} {x.length}</h2>{x.map(Fila1)}</section> : null; })
       : <div className="lm-vac"><IconoLimpio k="pedidos" n={64} /><b>{E2("No hay nada pendiente", "Nothing pending")}</b><p>{E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.")}</p></div>}
     {H ? <div className="lm-pad" style={{ paddingTop: 8 }}><button type="button" className="lm-lk" onClick={() => c.nav(`/panel/${c.d.id}/hoy/pedidos?h=hechos`)}>{nYa ? E2(`Ver terminados hoy (${nYa})`, `See finished today (${nYa})`) : E2("Buscar un pedido", "Find an order")}</button></div> : null}
     {ya.length ? <><div className="lm-pad" style={{ paddingTop: 8 }}><button type="button" className="lm-lk" aria-expanded={!!c.ui.ya} onClick={() => c.setUi({ ya: !c.ui.ya })}>{E2(`Ver terminados hoy (${ya.length})`, `See finished today (${ya.length})`)}</button></div>{c.ui.ya ? ya.map(Fila1) : null}</> : null}
+    {pinta(resto.filter((b) => b.type !== "note"))}
   </>);
 }
 

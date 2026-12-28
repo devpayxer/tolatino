@@ -44,7 +44,7 @@ import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPane
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, hoyMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
 import { hoyFila } from "./FilaSalud";
-import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
+import { citaDetalle, citasProximas, clientesCitas, hoyAyudasCitas, hoyCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
 import { hoyPausa, urgenciaCitaBloques } from "./Urgencias";
 import { hoyRentas, rentaDetalle } from "./Rentas";
@@ -588,9 +588,9 @@ function hoyFuncion(c: Ctx, sub: string): (Bloque | null)[] {
     return [{ type: "head", t, act: k ? ajustes(k) : undefined }, ...(B.length ? B : [{ type: "empty", icon: "check", t: E2("No hay nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") } as Bloque])];
   };
   if (sub === "reservaciones") return dos(E2("Reservaciones", "Reservations"), "reservaciones", hoyMesas(c), [...filaHoyBloques(c), ...hoyEvp(c), ...hoyNoche(c)]);
-  const C = hoyCitas(c), esSol = (x: Fila) => (c.citas?.sol ?? []).some((z) => x.key === z.numero || x.t.includes(z.numero));
+  const C = hoyCitas(c), prox = citasProximas(c), esSol = (x: Fila) => (c.citas?.sol ?? []).some((z) => x.key === z.numero || x.t.includes(z.numero));
   if (sub === "cotizaciones") return dos(E2("Cotizaciones", "Quotes"), null, { pend: C.pend.filter(esSol), agenda: [] }, hoyRespondidas(c));
-  return dos(E2("Citas", "Bookings"), "citas", { pend: C.pend.filter((x) => !esSol(x)), agenda: C.agenda }, [...hoyEmergencias(c), ...hoyAyudasCitas(c), ...hoyPlanes(c), ...hoyFila(c), ...hoyEspera(c), ...hoyFiestas(c), ...hoyViajes(c), ...hoyInsc(c), ...hoyVis(c)]);
+  return dos(E2("Citas", "Bookings"), "citas", { pend: C.pend.filter((x) => !esSol(x)), agenda: C.agenda }, [...(prox.length ? [{ type: "rows", k: E2("PRÓXIMOS DÍAS", "COMING UP"), items: prox } as Bloque] : []), ...hoyEmergencias(c), ...hoyAyudasCitas(c), ...hoyPlanes(c), ...hoyFila(c), ...hoyEspera(c), ...hoyFiestas(c), ...hoyViajes(c), ...hoyInsc(c), ...hoyVis(c)]);
 }
 const FUNCIONES_HOY = new Set(["pedidos", "citas", "reservaciones", "cotizaciones"]);
 /* En el panel nuevo «Lo que vendes» no es una página del menú: Menú, Productos y Servicios son su propia pantalla, los ajustes vuelven a su función, y lo demás de esa página queda a un toque. */

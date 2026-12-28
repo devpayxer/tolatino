@@ -64,7 +64,7 @@ export function jobsBloques(c: Ctx): Sec {
 export function hoyJobs(c: Ctx): Bloque[] {
   const { E2, es, d } = c, L = c.jobs?.hoy ?? [];
   if (!d.pro || !L.length) return [];
-  return [{ type: "rows", k: E2("SOLICITUDES DE EMPLEO NUEVAS", "NEW JOB APPLICATIONS"), link: E2("Ver Jobs", "See Jobs"), onLink: () => c.nav(`/panel/${d.id}/vendes/jobs`),
+  return [{ type: "rows", lim: "jobs", k: E2("SOLICITUDES DE EMPLEO NUEVAS", "NEW JOB APPLICATIONS"), link: E2("Ver Jobs", "See Jobs"), onLink: () => c.nav(`/panel/${d.id}/vendes/jobs`),
     items: L.map((x) => ({ imgIni: x.name.slice(0, 1), imgW: "40px", t: x.name, s: `${bi(x.title, es)} · ${fechaL(c, x.at, d.hoy.tz)}`, tag: E2("NUEVA", "NEW"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/vendes/jobs?det=vap:${x.id}`) })) }];
 }
 

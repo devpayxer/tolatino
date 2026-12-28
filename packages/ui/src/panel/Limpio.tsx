@@ -17,7 +17,7 @@ const { Icon, SelectBox, QtyStepper } = DS as unknown as Record<"Icon" | "Select
 
 /* Un rótulo en mayúsculas de los bloques de siempre («CON CONTENIDO · SALEN EN TU PÁGINA») se dice como frase. Un código con números y las siglas se quedan; los nombres propios que
    el panel escribe en sus rótulos vuelven a su forma. Lo que ya trae minúsculas no se toca. */
-const NOMBRES: Readonly<Record<string, string>> = { DOORDASH: "DoorDash", PRO: "Pro", FREE: "Free", GOOGLE: "Google", STRIPE: "Stripe", COMPA: "Compa", I: "I", AM: "AM", PM: "PM", ID: "ID", ES: "ES", EN: "EN", IG: "IG", QR: "QR", PIN: "PIN", VIN: "VIN", FOGÓN: "Fogón", "TO'LATINO": "To'Latino", "TO’LATINO": "To’Latino",
+const NOMBRES: Readonly<Record<string, string>> = { DOORDASH: "DoorDash", PRO: "Pro", FREE: "Free", GOOGLE: "Google", STRIPE: "Stripe", COMPA: "Compa", I: "I", AM: "AM", PM: "PM", ID: "ID", IG: "IG", QR: "QR", PIN: "PIN", VIN: "VIN", FOGÓN: "Fogón", "TO'LATINO": "To'Latino", "TO’LATINO": "To’Latino",
   MONDAY: "Monday", TUESDAY: "Tuesday", WEDNESDAY: "Wednesday", THURSDAY: "Thursday", FRIDAY: "Friday", SATURDAY: "Saturday", SUNDAY: "Sunday" };
 export function frase(s: string): string {
   if (/\p{Ll}/u.test(s) || (s.match(/\p{Lu}/gu)?.length ?? 0) < 3) return s;
