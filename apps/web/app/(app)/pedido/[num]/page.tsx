@@ -16,6 +16,8 @@ import { fogonDePedido } from "@/lib/fogon-cliente";
 import { codigoMedida } from "@/lib/medida";
 import { FogonListo } from "./FogonListo";
 import { CodigoRecoger } from "./CodigoRecoger";
+import { camionDelPedido } from "@/lib/camion";
+import { CamionPedido } from "./CamionPedido";
 import { db } from "@/lib/db";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaPedido } from "@/lib/puede-cancelar";
@@ -53,7 +55,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
   // F-3 · Un pedido de una venta con fecha: confirmado y para recoger, su pantalla; en cualquier otro caso la de siempre, con su código encima si lo tiene.
   const fog = await fogonDePedido(u.id, num);
-  const codigo = fog?.codigo ?? (p.encargo?.clase === "encargo" && !p.delivery ? await codigoMedida(u.id, num) : null); // C-7c · un pastel a la medida también se recoge con su código
+  const codigo = fog?.codigo ?? ((p.encargo?.clase === "encargo" || p.encargo?.clase === "semana" || p.encargo?.clase === "parada") && !p.delivery ? await codigoMedida(u.id, num) : null); // C-7c · un pastel a la medida y la comida de una semana también se recogen con su código
+  // C-9 · Para una parada de un camión: su pantalla mientras sigue, y cuando se le devolvió porque el camión canceló, no llegó o cambió de lugar. Lo demás, la de siempre.
+  const cam = p.encargo?.clase === "parada" ? await camionDelPedido(u.id, num) : null;
+  if (cam && (cam.devuelto || (!otra && !tarde && !a?.a && !a?.puede && !al && ((p.status === "pending" && !p.sinRespuesta) || (p.status === "confirmed" && p.stage !== "picked_up")))))
+    return <><CamionPedido p={p} c={cam} es={lang === "es"} codigo={codigo} guarda={guarda} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} /><MomentoAvisos es={lang === "es"} /></>;
   // El día de recoger, en la zona de la ciudad del negocio.
   const tz = fog ? (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [p.negocio.id])).rows[0]?.tz : undefined;
   const hoy = !!tz && p.encargo?.fecha === new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());

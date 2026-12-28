@@ -122,6 +122,17 @@ const CASOS = {
       insert into medidas (pastel_id, business_id, city_id, user_id, nombre, porciones, modo, fecha, para, corte) select id, $2, 'hzl', $1, '{}', 12, 'pickup', current_date + 9, now() + interval '9 days', now() + interval '7 days' from p returning id`, [x.D, biz])).id;
     return [{ donde: `id = '${await una(x.biz)}'` }, { donde: `id = '${await una(x.bizH)}'`, que: 'el negocio es de la cuenta que queda' }];
   },
+  // C-10 (1432) · Los planes de comida por semana ya terminados pasan con su historia (uno vivo no deja unir las cuentas: fusion-dinero), y quien pidió que le avisen.
+  'semana_clientes.user_id': async (x) => {
+    const pone = async (biz) => (await x.q1(`with p as (select id from semana_planes where business_id = $1), n as (insert into semana_planes (business_id, city_id, tax_class, dias3_cents, recoge_dow, recoge_desde, recoge_hasta, corte_min, antes_dias, cupo) select $1, 'hzl', 'exento', 3000, 0, 600, 840, 1200, 3, 20 where not exists (select 1 from p) returning id) select id from p union all select id from n`, [biz])).id;
+    const uno = async (biz) => { const p = await pone(biz), k = (await x.q1(`insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm) values ($1, $2, 'hzl', $3, 3, 'pm_sim_visa_4242') returning id`, [p, biz, x.D])).id; await x.q1(`update semana_clientes set estado = 'terminado', terminado_por = 'persona' where id = $1 returning id`, [k]); return k; };
+    return [{ donde: `id = '${await uno(x.biz)}'` }, { donde: `id = '${await uno(x.bizH)}'`, que: 'el negocio es de la cuenta que queda' }];
+  },
+  'semana_espera.user_id': async (x) => {
+    const plan = async (biz) => (await x.q1(`with p as (select id from semana_planes where business_id = $1), n as (insert into semana_planes (business_id, city_id, tax_class, dias3_cents, recoge_dow, recoge_desde, recoge_hasta, corte_min, antes_dias, cupo) select $1, 'hzl', 'exento', 3000, 0, 600, 840, 1200, 3, 20 where not exists (select 1 from p) returning id) select id from p union all select id from n`, [biz])).id;
+    const p1 = await plan(x.biz), p2 = await plan(x.bizH), p3 = await plan(x.biz2); for (const [p, u] of [[p1, x.D], [p2, x.D], [p3, x.D], [p3, x.H]]) await x.q1(`insert into semana_espera (plan_id, user_id, city_id) values ($1, $2, 'hzl') returning plan_id`, [p, u]);
+    return [{ donde: `plan_id = '${p1}' and user_id in ('${x.D}', '${x.H}')` }, { donde: `plan_id = '${p2}' and user_id in ('${x.D}', '${x.H}')`, que: 'el negocio es de la cuenta que queda' }, { donde: `user_id = '${x.D}' and plan_id = '${p3}'`, choque: true }];
+  },
   'job_saves.user_id': async (x) => { await x.q(`insert into job_saves (job_id, user_id) values ($1, $2)`, [x.job, x.D]); return [{ donde: `job_id = ${x.job} and user_id = '${x.H}'` }]; },
   'post_saves.user_id': async (x) => { await x.q(`insert into post_saves (post_id, user_id) values ($1, $2)`, [x.bpost, x.D]); return [{ donde: `post_id = ${x.bpost} and user_id = '${x.H}'` }]; },
   'item_saves.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into item_saves (user_id, item_id, city_id) values ($1, $2, 'hzl') returning id`, [x.D, x.item])).id}` }],
