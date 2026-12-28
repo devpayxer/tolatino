@@ -99,7 +99,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!lim && (agregar || funcion || (r.length === 1 && r[0] === "pagina"))) redirect(`/panel/${encodeURIComponent(id)}${agregar ? "/vendes" : funcion ? "/hoy" : ""}${resto()}`);
   if (raiz || agregar) ruta = { sec: "mas", sub: agregar ? "agregar" : null, det: null };
   else if (funcion) ruta = { sec: "hoy", sub: r[1]!, det: null };
-  else if (r.length === 0 || (r.length === 1 && r[0] === "pagina")) ruta = { sec: "pag", sub: null, det: null };
+  else if (r.length === 1 && r[0] === "pagina") ruta = { sec: "pag", sub: null, det: null };
+  else if (r.length === 0) ruta = { sec: "pag", sub: null, det: null };
   else if (r.length === 1 && r[0] === "hoy") ruta = { sec: "hoy", sub: null, det: null };
   else if (r.length === 1 && r[0] === "encargos") ruta = { sec: "hoy", sub: "encargos", det: null }; // P-2 · la agenda (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "otro-dia") ruta = { sec: "hoy", sub: "otrodia", det: null }; // F-1 · los pedidos para otro día, por fecha

@@ -2,8 +2,8 @@
 import type { IconoLimpioId } from "@tolatino/ui/limpio";
 import type { ClaveEntrada, FuncionPanel } from "@/lib/panel-menu-comun";
 
-type E2 = (a: string, b: string) => string;
-export const nombreDe = (E2: E2): Record<ClaveEntrada, string> => ({
+type Dos = (a: string, b: string) => string;
+export const nombreDe = (E2: Dos): Record<ClaveEntrada, string> => ({
   inicio: E2("Inicio", "Home"), miscitas: E2("Mis citas", "My bookings"), pedidos: E2("Pedidos", "Orders"), citas: E2("Citas", "Bookings"), menu: E2("Menú", "Menu"), rsv: E2("Reservaciones", "Reservations"),
   cot: E2("Cotizaciones", "Quotes"), productos: E2("Productos", "Products"), servicios: E2("Servicios", "Services"), delivery: "Delivery", fogon: E2("Fogón", "Fogón"), renta: E2("Renta", "Rentals"),
   envios: E2("Envíos", "Shipments"), eventos: E2("Eventos", "Events"), nov: E2("Novedades", "Updates"), jobs: E2("Vacantes", "Job openings"), clientes: E2("Clientes", "Clients"), mensajes: E2("Mensajes", "Messages"),
@@ -15,7 +15,7 @@ const ICONO: Record<ClaveEntrada, IconoLimpioId> = {
 };
 /* El de Servicios va con el oficio: tijeras en belleza, llave en taller y hogar; en lo demás, la persona que atiende. */
 export const iconoDe = (k: ClaveEntrada, cat: string): IconoLimpioId => (k !== "servicios" ? ICONO[k] : cat === "NEG-BELL" ? "corte" : cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? "taller" : "equipo");
-export const queHace = (E2: E2): Record<FuncionPanel["k"], string> => ({
+export const queHace = (E2: Dos): Record<FuncionPanel["k"], string> => ({
   pedidos: E2("Te piden por la app, para recoger o con delivery.", "People order in the app, for pickup or delivery."),
   citas: E2("Tus clientes escogen día y hora.", "Your clients pick a day and time."),
   rsv: E2("Te piden mesa y tú confirmas.", "They ask for a table and you confirm."),
