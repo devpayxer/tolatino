@@ -142,7 +142,7 @@ create table if not exists semana_cajas (
   total_cents  integer check (total_cents >= cents), -- lo que se mandó a cobrar
   clave        uuid not null unique default gen_random_uuid(), -- la del cobro: dos barridos, o uno que murió a la mitad, van siempre con esta
   estado       text not null default 'abierta' check (estado in ('abierta', 'saltada', 'por_cobrar', 'cobrada', 'no_paso')),
-  motivo       text check (motivo in ('persona', 'pausa', 'fin', 'cocina', 'sin_menu', 'escoger', 'monto', 'precio', 'tarjeta', 'apagada', 'sin_aviso', 'tarde', 'equipo', 'detenido', 'peticion_no', 'peticion_sin')), -- peticion_*: la cocina no puede con lo que la persona anotó, o no contestó
+  motivo       text check (motivo in ('persona', 'pausa', 'fin', 'cocina', 'sin_menu', 'escoger', 'monto', 'precio', 'tarjeta', 'apagada', 'cuenta', 'sin_aviso', 'tarde', 'equipo', 'detenido', 'peticion_no', 'peticion_sin')), -- peticion_*: la cocina no puede con lo que la persona anotó, o no contestó
   operation_id bigint unique references operations(id),
   aviso_at     timestamptz, -- W13 · se le dijo el monto y la hora antes del corte; sin esto no se cobra
   tomada_at    timestamptz,

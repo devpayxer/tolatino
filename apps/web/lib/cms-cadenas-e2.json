@@ -6286,6 +6286,7 @@
   {"id":"ADM-N360.e2-4bd6460fa1c7","es":"Jueves","en":"Thursday","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-4c246b78be78","es":"La pestaña Productos de su página","en":"The Products tab on their page","max_len":50,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-4ca123e1cad8","es":"LO QUE VE EL CLIENTE","en":"WHAT THE CUSTOMER SEES","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
+  {"id":"ADM-N360.e2-4cbff357045a","es":"La cuenta no estaba activa","en":"The account wasn’t active","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-4d0bf6698dde","es":"Ocultar la vacante","en":"Hide the job","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-4d10a37d6472","es":"La pestaña y el riel del equipo en su página (reservar con quién sigue igual)","en":"The team tab and rail on their page (choosing who to book with stays the same)","max_len":120,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-4da4fdf7c5eb","es":"Grúa · se llama","en":"Tow · call","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
