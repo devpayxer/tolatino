@@ -35,15 +35,15 @@ export function pasoSrv(p: { t: string; s?: string; v?: string } & PasoSrv): Ext
   return { type: "step", t, ...(s ? { s } : {}), v: v ?? srv.fmt(srv.n), onM: va(-1), onP: va(1), srv };
 }
 // 9c · Enter y Espacio activan lo que es un botón con rol (solo con el foco en el propio elemento, para no robarle la tecla a un campo de dentro).
-const tecla = (fn?: Fn) => fn ? (e: React.KeyboardEvent<HTMLElement>) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); fn(); } } : undefined;
+export const tecla = (fn?: Fn) => fn ? (e: React.KeyboardEvent<HTMLElement>) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); fn(); } } : undefined;
 const K: CSSProperties = { font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" };
 
 /* 23 dic · Las pestañas son UNA parada del tabulador (la elegida; si no hay, la primera) y entre ellas se va con las flechas. Sin esto, las del Super Admin
    y las del panel no se alcanzaban con el teclado (axe «scrollable-region-focusable», 50 pantallas). Prueba: axe23d. */
-const foco = (L: { on: boolean }[], i: number) => (L[i]!.on || (i === 0 && !L.some((x) => x.on)) ? 0 : -1);
+export const foco = (L: { on: boolean }[], i: number) => (L[i]!.on || (i === 0 && !L.some((x) => x.on)) ? 0 : -1);
 
 /* 9c · Las flechas entre pestañas (como __ds_scope.__flechas del sistema y flechas() de apps/web/lib/tec.ts): ← → en círculo, Inicio y Fin. */
-function flechas(e: React.KeyboardEvent<HTMLElement>) {
+export function flechas(e: React.KeyboardEvent<HTMLElement>) {
   const k = e.key;
   if (k !== "ArrowRight" && k !== "ArrowLeft" && k !== "Home" && k !== "End") return;
   const L = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')], i = L.indexOf(document.activeElement as HTMLElement);
@@ -129,12 +129,12 @@ export type Bloque =
 const toque = (on: boolean): CSSProperties => ({ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-ink)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: "pointer", transition: "background .2s" });
 const bolita = (on: boolean): CSSProperties => ({ position: "absolute", top: 3, left: 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transform: `translateX(${on ? 18 : 0}px)`, transition: "transform .2s" });
 /* Una nota con `ver`: cuando sale, la pantalla baja hasta ella (una confirmación al final de una hoja larga no se queda sin ver). */
-const llevaAqui = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "center" }); };
+export const llevaAqui = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "center" }); };
 const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.06)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
 /* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
    Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí. */
 let ultimoToque = { t: 0, x: 0, y: 0, fila: "" };
-const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
+export const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
   if (!e || !e.detail) return false;
   const a = ultimoToque, t = Date.now(), rebote = t - a.t < 600 && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
   if (!rebote) ultimoToque = { t, x: e.clientX, y: e.clientY, fila };
@@ -152,7 +152,7 @@ const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
    promesa que nunca termina no deja el interruptor muerto). Mientras tanto se ve ocupado (aria-busy, media opacidad) y no llama a onTg. `busy` (tgBusy) sigue
    siendo el pendiente de quien lo pasa. Con stop={false} el toque sigue subiendo a la fila (como antes el de «rvar»).
    Guardián interruptorEsperaSuAccion. */
-export function Interruptor({ on, label, busy, onTg, stop = true }: { on: boolean; label: string; busy?: boolean; onTg?: () => unknown; stop?: boolean }) {
+export function Interruptor({ on, label, busy, onTg, stop = true, limpio }: { on: boolean; label: string; busy?: boolean; onTg?: () => unknown; stop?: boolean; limpio?: boolean /* 28 dic · el aspecto del panel «Limpio» (limpio.css); el candado es el mismo */ }) {
   const [espera, setEspera] = useState(false);
   const llave = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null), tope = useRef<ReturnType<typeof setTimeout> | null>(null), vivo = useRef(true);
   const soltar = () => { llave.current = false; if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (tope.current) { clearTimeout(tope.current); tope.current = null; } if (vivo.current) setEspera(false); };
@@ -170,7 +170,7 @@ export function Interruptor({ on, label, busy, onTg, stop = true }: { on: boolea
   };
   return <span role="switch" aria-checked={on} aria-label={label} aria-busy={ocupado || undefined} aria-disabled={ocupado || undefined} tabIndex={0}
     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toca(); } }} onClick={(e) => { if (stop) para(e); toca(); }}
-    style={ocupado ? { ...toque(on), opacity: .5, cursor: "progress" } : toque(on)}><span style={bolita(on)} /></span>;
+    {...(limpio ? { className: "lm-sw" } : { style: ocupado ? { ...toque(on), opacity: .5, cursor: "progress" } : toque(on) })}>{limpio ? <i /> : <span style={bolita(on)} />}</span>;
 }
 
 /* 21 nov · El paso (− valor +). Sin srv es el de siempre. Con srv: `want` es el último valor pedido (lo que se ve y de donde sale el siguiente
