@@ -92,8 +92,6 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "appointment_alerts.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA } },
   "fogon_avisame.user_id": { columnas: { business_id: NEGOCIO_PASA } },
   "medidas.user_id": { columnas: { business_id: NEGOCIO_PASA, pastel_id: NEGOCIO_PASA, operation_id: SUYO, cerrada_por: EQUIPO } },
-  "semana_espera.user_id": { columnas: { plan_id: NEGOCIO_PASA } },
-  "semana_clientes.user_id": { columnas: { business_id: NEGOCIO_PASA, plan_id: NEGOCIO_PASA } },
   "job_saves.user_id": { columnas: { job_id: NEGOCIO_PASA } },
   "post_saves.user_id": { columnas: { post_id: NEGOCIO_PASA } },
   "item_saves.user_id": { columnas: { item_id: NEGOCIO_PASA } },
@@ -252,7 +250,6 @@ async function candadosDeLoVivo(c: PoolClient, desde: string): Promise<void> {
   await c.query(`select id from reservation_waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by id for update`, [desde]);
   await c.query(`select id from reservation_holds where user_id = $1::uuid and expires_at > now() order by id for update`, [desde]);
   await c.query(`select id from coupon_redemptions where user_id = $1::uuid and status = 'issued' order by id for update`, [desde]);
-  await c.query(`select id from semana_clientes where user_id = $1::uuid and estado <> 'terminado' order by id for update`, [desde]); // C-10 · el que sigue vivo frena la fusión (DINERO.comida)
   // 25 dic · Un plan o una renta que la persona está cambiando (reanudar, otra tarjeta): se espera y se mira como quedó.
   await c.query(`select id from plan_subscriptions where user_id = $1::uuid and status <> 'cancelled' order by id for update`, [desde]);
   await c.query(`select id from rentals where user_id = $1::uuid and status in ('held', 'out', 'back') order by id for update`, [desde]);

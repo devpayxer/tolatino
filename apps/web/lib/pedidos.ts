@@ -165,7 +165,6 @@ export type FilaHoy = Fila & { lleva: "equipo" | "doordash" | "ext" | null };
 const ENC = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
 const ENC_FUTURO = `(o.status = 'confirmed' and o.stage is not distinct from 'accepted' and ${ENC})`;
 const DE_FOGON = `exists (select 1 from operation_encargos ef where ef.operation_id = o.id and ef.clase = 'fogon')`; // los de una venta con fecha se ven en su Fogón, no en la agenda de encargos
-const DE_SEMANA = `exists (select 1 from operation_encargos es where es.operation_id = o.id and es.clase = 'semana')`; // C-10 · los de comida por semana, en su pantalla
 export const TABS_HOY: TabHoy[] = ["pend", "cocina", "listos", "camino", "hechos"];
 export const PAGINA_HOY = 20;
 const esc = (x: string) => x.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -203,7 +202,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
             count(*) filter (where ${ESTADOS.camino} and ${wq} and ${wf})::int as camino, count(*) filter (where ${ESTADOS.hechos} and ${wq} and ${wf})::int as hechos,
             count(*) filter (where ${wq} and ${wf})::int as todos,
             count(*) filter (where o.status = 'confirmed' and not ${ENC_FUTURO})::int as agenda, count(*) filter (where o.status = 'pending' and not ${ENC})::int as pend_todo,
-            count(*) filter (where o.status = 'pending' and ${ENC})::int as enc_pend, count(*) filter (where ${ENC_FUTURO} and not ${DE_FOGON} and not ${DE_SEMANA})::int as enc_fut, count(*) filter (where ${ENC_FUTURO} and ${DE_FOGON})::int as fog_fut
+            count(*) filter (where o.status = 'pending' and ${ENC})::int as enc_pend, count(*) filter (where ${ENC_FUTURO} and not ${DE_FOGON})::int as enc_fut, count(*) filter (where ${ENC_FUTURO} and ${DE_FOGON})::int as fog_fut
        ${BASE}`, v)).rows[0]!;
   // La pestaña: la pedida si existe (y «todos» solo con búsqueda); si no, Por aceptar si hay, y si no la primera con algo (En cocina si no hay nada).
   const h: TabHoy = typeof op.h === "string" && (TABS_HOY as string[]).includes(op.h) || (op.h === "todos" && busca) ? (op.h as TabHoy) : busca ? "todos" : cu.pend ? "pend" : "cocina";
@@ -401,7 +400,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     noEntrega: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,
     tarde: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./entrega-tarde")).vaTarde(negocio, o.id) : false,
     fogon: o.enc?.c === "fogon" && o.mode !== "delivery" && o.status === "confirmed" ? await (await import("./fogon-panel-lee")).fogonDelPedido(negocio, o.id) : null,
-    medida: (o.enc?.c === "encargo" || o.enc?.c === "semana") && o.mode === "pickup" && o.status === "confirmed" ? await (await import("./medida-panel")).entregaMedida(o.id) : null,
+    medida: o.enc?.c === "encargo" && o.mode === "pickup" && o.status === "confirmed" ? await (await import("./medida-panel")).entregaMedida(o.id) : null,
     ...(await (async () => { const T = await import("./pedido-tarde"); // S-89
       return { otraHora: o.status === "confirmed" ? await T.tardeDelPanel(negocio, numero) : null, sinRecoger: o.status === "confirmed" && o.stage === "ready" ? await T.sinRecogerDelPanel(negocio, numero) : null,
         cierreTarde: o.status === "cancelled" ? (await T.cierreTarde({ negocio }, numero))?.negocio ?? null : null }; })()),
@@ -454,7 +453,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (o.enc && paso === "entregado" && !o.enc.dia) return { ok: false, msg: deClase({ es: "Es un encargo para otro día: se entrega en su fecha.", en: "This special order is for another day: hand it over on its date." }, o.enc.clase) };
     if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El pago no está confirmado: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The payment is not confirmed: do not hand it over yet. Try again in a moment or contact us." } };
     // F-2 · Lo que se compró en una venta con fecha se entrega con su código o su identificación (la base lo repite: operations_fogon_recoge).
-    if (o.enc && paso === "entregado" && o.mode === "pickup" && (o.enc.clase === "fogon" || (await c.query<{ si: boolean }>(`select medida_de($1::bigint) or semana_de($1::bigint) or camion_de($1::bigint) as si`, [o.id])).rows[0]?.si)) { const m = await (await import("./fogon-recoge")).recogerConCodigo(c, o.id, x.recoge); if (m) return m; }
+    if (o.enc && paso === "entregado" && o.mode === "pickup" && (o.enc.clase === "fogon" || (await c.query<{ si: boolean }>(`select medida_de($1::bigint) as si`, [o.id])).rows[0]?.si)) { const m = await (await import("./fogon-recoge")).recogerConCodigo(c, o.id, x.recoge); if (m) return m; }
     // P-2b · Un encargo con entrega sale y se entrega en su día, «Listo» y cobrado: lo mismo que contesta la base al repartidor (encargo-salida).
     if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m }; }
     // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la

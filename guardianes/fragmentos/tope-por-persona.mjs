@@ -9,8 +9,6 @@ export const NOMBRE = G;
 const L = "apps/web/lib/", T = `${L}citas-tope.ts`, P = `${L}tope-persona.ts`, M = "packages/db/migrations/0720_tope_persona.sql";
 const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas-salud.ts": "x)", "citas-pro.ts": "x)" };
 const GARANTIA = "visita-garantia.ts";
-// C-10 · Los pedidos de la comida por semana nacen de un plan: el tope se pregunta al apuntarse (semana.ts), una vez; cada semana, un solo pedido por persona (guardián semanaUnSoloCobro).
-const SEMANA = "semana-cobro.ts";
 const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1,
   "noche-reservas.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
@@ -23,15 +21,10 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
   for (const f of archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x))) {
     const t = sinComent(f), n = (t.match(INSERTA) ?? []).length, k = f.startsWith(L) ? f.slice(L.length) : f;
     if (!n || Object.hasOwn(CITAS, k)) continue;
-    if (k === GARANTIA || k === SEMANA) continue;
+    if (k === GARANTIA) continue;
     const van = sinTope(t), dice = TODAVIA_SIN_CONECTAR[k] ?? 0;
     if (van > dice) falla(G, f, 0, `guarda ${van} operación(es) sin pasar por el tope y la lista declara ${dice}: llama antes a topePersona (lib/tope-persona.ts); la lista no crece`);
     if (van < dice) falla(G, f, 0, `ya pasa por el tope: baja su número en TODAVIA_SIN_CONECTAR de ${dice} a ${van} (con 0, sácalo)`);
-  }
-  if (existsSync(L + SEMANA)) {
-    const sc = sinComent(L + SEMANA), se = sinComent(`${L}semana.ts`), a = se.slice(se.indexOf("export async function apuntarse(")), i = a.indexOf('const t = await topePersona(c, uid, { id: v.b.id, name: v.b.name }, "order");\n    if (t) return { ok: false, msg: t };'), j = a.indexOf("insert into semana_clientes");
-    if (i < 0 || j < i || (se.match(/insert into semana_clientes/g) ?? []).length !== 1) falla(G, `${L}semana.ts`, 0, "apuntarse a la comida por semana pregunta al tope antes de guardar el plan, y es el único lugar que lo guarda");
-    if ((sc.match(INSERTA) ?? []).length !== 1 || !sc.includes("semana_cobrada(")) falla(G, L + SEMANA, 0, "la comida por semana guarda su pedido en un solo lugar, y su semana pasa a cobrada con él (semana_cobrada)");
   }
   // 24 dic · La visita sin cargo ya aceptada no cuenta (regla 13; antes, `warr ? null` en visitas.ts): su tope es propio y más estrecho, UNA por ayuda aceptada, y se mira aquí.
   const g = existsSync(L + GARANTIA) ? sinComent(L + GARANTIA) : "", una = "warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and (warranty_op_id is null or garantia_perdida(warranty_op_id))`, [g.id, op])).rowCount) return await mal(";

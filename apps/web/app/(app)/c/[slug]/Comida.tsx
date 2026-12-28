@@ -1,5 +1,3 @@
-import { camionesHoy } from "@/lib/camion";
-import { CamionesFila } from "../../camiones/Camiones";
 import { after } from "next/server";
 import type { ReactNode } from "react";
 import { Foto, IconoCategoria, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
@@ -66,8 +64,6 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctx.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctx.dev));
 
-  // C-9 · Los camiones de hoy: sin filtros, en la primera página.
-  const camiones = res.pagina === 0 && !filtrando ? await camionesHoy(loc.ciudad) : [];
   // Semillas (negocios sin reclamar que recomendó un vecino): al final de la primera página, sin filtros.
   const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null; phone: string | null }>(
     `select id::text, name, address, phone from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
@@ -197,7 +193,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: resultadosTxt, mapa: L("Mapa", "Map"), limpiar: borrar, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       pestanas={pestanas} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={L("Elige lo que necesitas, un antojo, un país o un tipo de lugar", "Pick what you need, a craving, a country or a type of place")} anchoItem={anchoItem}
-      spons={patrocinados.length > 0 || camiones.length ? <div className="flex flex-col gap-4">{camiones.length ? <CamionesFila n={camiones.length} ahora={camiones.filter((x) => x.estado === "aqui").length} es={es} /> : null}{patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}</div> : null}
+      spons={patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}
       filtros={{ grupos, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} vacio={vacio}

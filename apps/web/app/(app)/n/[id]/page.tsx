@@ -48,11 +48,6 @@ import { FichaNueva } from "./FichaNueva";
 import { fogonDeFicha } from "@/lib/fogon-cliente";
 import { pastelesDe } from "@/lib/medida";
 import { PastelesPieza } from "./PastelesPieza";
-import { semanaEnFicha } from "@/lib/semana";
-import { camionEnFicha } from "@/lib/camion";
-import { CamionPieza } from "./Paradas";
-import { diaTexto, horaPared } from "@/lib/encargos-comun";
-import { SemanaPieza } from "./SemanaPieza";
 import { FogonPieza } from "./FogonPieza";
 import { CFG_FICHA } from "@/lib/ficha-nueva";
 import { BASE_URL } from "@/lib/correo";
@@ -274,17 +269,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const t = (await textosT(lang)).ficha;
   // F-3 · La venta con fecha abierta, encima del menú (solo comida).
   const fv = f.cat === "NEG-FOOD" && !vistaEquipo ? await fogonDeFicha(f.id) : null, pm = f.cat === "NEG-FOOD" && !vistaEquipo ? await pastelesDe(f.id) : []; // C-7c · y sus pasteles a la medida, una sección más
-  const sem = f.cat === "NEG-FOOD" && !vistaEquipo ? await semanaEnFicha(f.id) : null; // C-10 · y su comida por semana
-  const cam = f.cat === "NEG-FOOD" && !vistaEquipo ? await camionEnFicha(f.id, u?.id ?? null) : null; // C-9 · y, si es un camión, sus paradas
-  if (cam?.solo) { // Su horario es dónde está: lo dice arriba en vez de «Cerrado».
-    const c = cam.L[0], a = c?.estado === "aqui", va = !a && !!c?.tarde, e2 = (x: string, y: string) => dosIdiomas(lang === "es", x, y);
-    f.abierto = a; f.estadoCorto = a ? e2("Aquí ahora", "Here now") : va ? e2("Va tarde", "Running late") : c ? e2(`Llega ${c.hoy ? "hoy" : `el ${diaTexto(c.dia).es}`}`, `Arrives ${c.hoy ? "today" : diaTexto(c.dia).en}`) : e2("Sin paradas", "No stops");
-    const nota = a ? e2(`hasta las ${horaPared(c!.hasta)}`, `until ${horaPared(c!.hasta)}`) : va ? "" : c ? e2(`a las ${horaPared(c.desde)}`, `at ${horaPared(c.desde)}`) : "";
-    f.estadoResto = nota ? `· ${nota}` : ""; f.estadoNota = nota.toUpperCase(); f.estado = `${f.estadoCorto}${nota ? ` ${nota}` : ""}`;
-    f.hoy = { ...f.hoy, title: f.estado, dot: a ? "var(--tl-open)" : "var(--tl-danger)", cols: [], sub: menu?.estado.camion?.paradas.length ? e2("Pide y paga con tarjeta. Recoges en su parada.", "Order and pay by card. Pick up at its stop.") : e2("Vende en sus paradas.", "It sells at its stops.") };
-  }
-  const piezaCam = cam ? <CamionPieza negocio={f.id} L={cam.L} sigue={cam.sigue} sesion={!!u} pide={!!menu?.estado.camion?.paradas.length} es={lang === "es"} /> : null;
-  const fogon = cam || fv || sem || pm.length ? <div className="flex flex-col gap-6">{piezaCam}{fv ? <FogonPieza f={fv} es={lang === "es"} /> : null}{sem ? <SemanaPieza negocio={f.id} s={sem} es={lang === "es"} /> : null}{pm.length ? <PastelesPieza L={pm} es={lang === "es"} /> : null}</div> : null;
+  const fogon = fv || pm.length ? <div className="flex flex-col gap-6">{fv ? <FogonPieza f={fv} es={lang === "es"} /> : null}{pm.length ? <PastelesPieza L={pm} es={lang === "es"} /> : null}</div> : null;
   // 9t-2 · Buscar abre un plato directo en su hoja (?plato=<id>): la ficha lo abre al hidratar si su menú lo tiene y se puede pedir.
   const platoInicial = sp.plato && /^\d{1,19}$/.test(sp.plato) ? sp.plato : undefined;
   // 9t · ?producto=<id> (de vuelta de entrar con el corazón, o desde Mi cuenta › Guardados): la hoja del producto del mercado o de la tienda.
@@ -300,13 +285,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {vistaEquipo ? <AvisoEquipo es={lang === "es"} estado={f.situacion} /> : null}
     {/* C-005 · Ficha nueva (cambios.md · paquete C-005 → C-008): solo Pro y solo las categorías que ya tienen su versión nueva. Free sigue con la de siempre. */}
     {f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
-      <FichaNueva fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
+      <FichaNueva fogon={fogon} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
         noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
         sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}
         t={{ ...t, photosAll: f.nFotos === 1 ? t.photosOne : t.photosN.replace("{n}", String(f.nFotos)) }} />
     ) : (
     <Ficha
-      fogon={fogon} camion={piezaCam}
+      fogon={fogon}
       fila={fila}
       puestos={puestos}
       f={{ ...f, guardado: fav.has(f.id) }}

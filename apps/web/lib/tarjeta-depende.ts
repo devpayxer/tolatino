@@ -16,7 +16,7 @@ import { PRO_CAMINO_SQL } from "./suscripcion";
    Los que guardan una tarjeta para después la toman con tarjeta-viva › fijarTarjeta (for share): quitar y guardar nunca se cruzan. Toda columna de la base con una
    tarjeta está clasificada en el guardián tarjetaDepende. */
 type Bi = { es: string; en: string };
-export type TipoDep = "pro" | "plan" | "renta" | "patrocinio" | "patrocinio_evento" | "semana" | "mandao" | "retencion" | "mesa" | "comida" | "cobro";
+export type TipoDep = "pro" | "plan" | "renta" | "patrocinio" | "patrocinio_evento" | "semana" | "mandao" | "retencion" | "mesa" | "cobro";
 export type Dep = { tipo: TipoDep; id: string; ref: string; nombre: Bi; detalle: Bi; href: string | null; modo: "cambia" | "espera"; soltar: Bi | null };
 const PM = /^pm_[A-Za-z0-9_]{3,200}$/;
 const b = (es: string, en: string): Bi => ({ es, en });
@@ -82,11 +82,6 @@ export async function queDependeDe(c: PoolClient, uid: string, pm: string): Prom
     `select o.number as num, g.name as n from reservation_guarantees m join operations o on o.id = m.operation_id join businesses g on g.id = m.business_id
       where cuenta_que_queda(m.user_id) = cuenta_que_queda($1::uuid) and m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging') order by m.operation_id`, v)).rows)
     D.push({ tipo: "mesa", id: x.num, ref: x.num, nombre: b(`Tu mesa en ${x.n}`, `Your table at ${x.n}`), detalle: b("Esta tarjeta está en garantía: la puedes quitar cuando pase la reservación.", "This card is a guarantee: you can remove it after the reservation."), href: `/reserva/${x.num}`, modo: "espera", soltar: null });
-  // C-10 · Comida por semana: se cobra en cada corte. Una semana ya tomada para cobrar va con esta tarjeta: espera.
-  for (const x of (await c.query<{ id: string; n: string; camino: boolean }>(
-    `select w.id::text, g.name as n, exists (select 1 from semana_cajas y where y.cliente_id = w.id and ${EN_CAMINO("semana", "y.id")}) as camino from semana_clientes w join businesses g on g.id = w.business_id
-      where w.user_id = $1::uuid and w.pm = $2 and w.estado <> 'terminado' order by w.id`, v)).rows)
-    D.push({ tipo: "comida", id: x.id, ref: x.id, nombre: b(`Comida por semana · ${x.n}`, `Weekly meals · ${x.n}`), detalle: x.camino ? ESPERA_BANCO : b("Se cobra cada semana con esta tarjeta.", "Charged every week to this card."), href: `/semana/p/${x.id}`, modo: x.camino ? "espera" : "cambia", soltar: x.camino ? null : b("Terminar el plan", "End the plan") });
   // Cualquier otro cobro abierto con esta tarjeta (una vez, si nada de lo de arriba ya lo dice).
   if (!D.some((d) => d.modo === "espera") && (await c.query(
     `select 1 where exists (select 1 from offsession_charges q where q.pm = $2 and q.payer_user_id = $1::uuid and q.status = 'pending')
@@ -177,7 +172,6 @@ async function cambiarUna(uid: string, d: Dep, de: string, a: string): Promise<{
     case "patrocinio": return (await import("./patrocinio")).cambiarTarjetaPatrocinio("negocio", uid, d.id, de, a);
     case "patrocinio_evento": return (await import("./patrocinio")).cambiarTarjetaPatrocinio("evento", uid, d.id, de, a);
     case "semana": return (await import("./mandao-cliente")).cambiarTarjetaSemana(uid, d.id, de, a);
-    case "comida": return (await import("./semana")).cambiarTarjeta(uid, d.id, a, de);
     default: return { ok: false, msg: SOLO_ESPERA };
   }
 }
@@ -189,7 +183,6 @@ export async function soltarDeLaTarjeta(uid: string, pm: string, tipo: string, i
   if (d.tipo === "pro") return (await import("./suscripcion")).soltarPagadorPro(d.id, uid, pm);
   if (d.tipo === "patrocinio") return (await import("./patrocinio")).renovarSolo(d.ref, uid, d.id, false);
   if (d.tipo === "semana") return (await import("./reparto-envios")).cambiarRepeticion(uid, d.id, "ended");
-  if (d.tipo === "comida") return (await import("./semana")).terminarPlan(uid, d.id);
   const ev = (await tx((c) => c.query<{ e: string }>(`select event_id::text as e from event_sponsorships where id = $1::bigint and payer_user_id = $2::uuid`, [d.id, uid]))).rows[0]?.e;
   return ev ? (await import("./patrocinio-evento")).renovarSoloEvento(d.ref, ev, uid, d.id, false) : { ok: false, msg: NO_EXISTE };
 }

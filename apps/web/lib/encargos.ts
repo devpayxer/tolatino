@@ -252,7 +252,7 @@ const YA_LISTO = ["ready", "on_the_way", "delivered", "picked_up"];
 export async function puedeCancelar(c: Q, opId: string, userId: string): Promise<Cancelable | null> {
   if (!ID.test(opId)) return null;
   const r = (await c.query<{ puede: boolean; aceptado: boolean; hasta: Date }>(
-    `select (camion_cancela(o.id) and o.status in ('pending', 'confirmed') or o.status in ('pending', 'confirmed') and coalesce(o.stage, '') <> all($3::text[]) and (clock_timestamp() < e.cancel_until or e.mayoreo and o.status = 'pending') and not (e.mayoreo and coalesce(o.stage, '') = 'preparing')
+    `select (o.status in ('pending', 'confirmed') and coalesce(o.stage, '') <> all($3::text[]) and (clock_timestamp() < e.cancel_until or e.mayoreo and o.status = 'pending') and not (e.mayoreo and coalesce(o.stage, '') = 'preparing')
              and (o.status <> 'pending' or o.respond_by is null or o.respond_by > clock_timestamp())) as puede, o.status = 'confirmed' as aceptado, e.cancel_until as hasta
        from operations o join operation_encargos e on e.operation_id = o.id where o.id = $1::bigint and o.user_id = $2::uuid`, [opId, userId, YA_LISTO])).rows[0];
   return r ? { puede: r.puede, aceptado: r.aceptado, hasta: r.hasta.toISOString() } : null;
