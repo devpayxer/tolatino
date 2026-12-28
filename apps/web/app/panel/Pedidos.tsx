@@ -568,7 +568,7 @@ export function clientesBloques(c: Ctx): (Bloque | null)[] {
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Clientes", "Clients"), s: E2("Todo lo que tus clientes te piden, en un solo lugar. Cada uno abre su detalle.", "Everything clients ask of you, in one place. Each opens its detail.") }];
   if (!L || !L.total) {
-    out.push({ type: "empty", icon: "users", t: E2("Aún no hay clientes", "No clients yet"), s: E2("Comparte tu página para recibir los primeros.", "Share your page to get the first ones."), cta: E2("Ver mi página", "See my page"), onCta: () => window.open(`/n/${c.d.id}`, "_blank", "noopener") });
+    out.push({ type: "empty", icon: "users", t: E2("Aún no hay clientes", "No clients yet"), s: E2("Comparte tu página para recibir los primeros.", "Share your page to get the first ones."), cta: E2("Ver mi página", "See my page"), onCta: () => (c.lim ? c.verPagina() : void window.open(`/n/${c.d.id}`, "_blank", "noopener")) });
     return out;
   }
   const ir = async (p: Record<string, string | null>) => {

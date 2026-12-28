@@ -15,6 +15,7 @@ import { useEsteTelefono, type EsteTelefono } from "@/app/_cascara/useEsteTelefo
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelAccion as Accion, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { apuntarVuelta } from "@/app/_negocio/BarraNegocio";
 import { esApp } from "@/lib/nativo/puente";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { traducirBorradas } from "@/lib/textos-cuenta";
@@ -166,12 +167,16 @@ export type Editor = { F: Form<any>; l: string; valid: boolean; always?: boolean
 /* CTA-2 · El traspaso del negocio: el pedido en curso (solo su dueño lo recibe) y los envíos al banco que esperan a que el nuevo dueño confirme la cuenta de
    cobro (`suya`: la puede confirmar quien mira; `otra`: además hay otra pausa). */
 export type TraspPanel = { t: { estado: "offered" | "accepted"; quien: string | null } | null; pausa: { suya: boolean; banco: string | null; otra: boolean } | null };
+/* La pestaña de su página donde se ve lo que se cambia en cada sección (si ese negocio no la tiene, la ficha abre en Resumen). */
+const TAB_SUB: Record<string, string> = { hor: "hor", equipo: "staff", resenas: "rev", nov: "nov", jobs: "jobs", reservaciones: "rsv", visitas: "cat", menu: "cat", servicios: "cat", productos: "cat", propiedades: "cat", inventario: "cat", pasteles: "cat", inscripciones: "cat" };
+const tabDe = (r: Ruta): string | undefined => r.sec === "evt" ? "evt" : r.sec === "mod" || r.sec === "pag" ? TAB_SUB[r.sub ?? ""] : undefined;
 export type Ctx = {
   lim?: MenuLimpio; consulta?: string; // 28 dic (LU) · el panel nuevo: su menú, y la consulta de la dirección. Sin `lim`, el panel de siempre
   pst?: PstPanel; // P-3 · Panel › Puestos del mercado de agricultores
   tel: EsteTelefono;
   d: DatosPanel; es: boolean; E2: (a: string, b: string) => string; desk: boolean; w: number; detCol: boolean;
   go: (sec: Ruta["sec"], sub?: string | null) => void; det: (id: string) => void; closeDet: () => void; ruta: Ruta;
+  verPagina: (tab?: string) => void; // 27 dic · su página, en la pestaña de lo que está cambiando (y de vuelta a esta sección)
   toast: (t: string) => void; run: (f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void) => Promise<boolean>;
   guardaHorario: AlGuardar; // CIT-3 · como run, para lo que escribe un horario: con reservas dentro abre la hoja (Cierre.tsx)
   vendido?: number | null; // AUT-83 · centavos cerrados hoy (Hoy, con «Hoy y pedidos»)
@@ -193,7 +198,7 @@ export type Ctx = {
 
 function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, fog, med, cobros0, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { lim?: MenuLimpio; trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; fog?: FogData; med?: MedData; cobros0?: import("./CobroTardePanel").CobrosUi | null; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
-  const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
+  const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]), yaSeVe = E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now");
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
   const [pending, start] = useTransition();
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
@@ -220,9 +225,10 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   // 9b-1 · También con una función (sobre lo ÚLTIMO que hay, no sobre lo que había al dibujar): dos cambios seguidos a la misma lista (escribir
   // el precio y tocar «Mano de obra +») no se pisan.
   const setUi = useCallback((p: Record<string, any> | ((z: Record<string, any>) => Record<string, any>)) => setUiS((z) => ({ ...z, ...(typeof p === "function" ? p(z) : p) })), []);
+  const conVer = !!lim;
   const [toastT, setToastT] = useState<string | null>(null);
   const tt = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const toast = useCallback((t: string) => { if (tt.current) clearTimeout(tt.current); setToastT(t); tt.current = setTimeout(() => setToastT(null), 2600); }, []);
+  const toast = useCallback((t: string) => { if (tt.current) clearTimeout(tt.current); setToastT(t); tt.current = setTimeout(() => setToastT(null), conVer && t === yaSeVe ? 6000 : 2600); }, [yaSeVe, conVer]); // con «Ver» (panel nuevo), tiempo de tocarlo
   const base = `/panel/${d.id}`;
   // 9n-23 · Vista del equipo (solo lectura, d.soloVer lo decide el servidor): toda navegación dentro de este panel lleva ?equipo=1 (sin eso, la página
   // pide ser del negocio y dice «Sin acceso»). ?det= y cerrar el detalle ya conservan los parámetros de la dirección.
@@ -238,6 +244,17 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const irA = useCallback((a: string) => { setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null, cierre: null, resolver: false, apaga: null }); router.push(conEq(`${base}${a}`)); if (!desk) window.scrollTo({ top: 0 }); }, [router, desk, conEq, base, setUi]);
   const det = useCallback((id: string) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); router.push(`${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
   const nav = useCallback((href: string) => router.push(conEq(href), { scroll: false }), [router, conEq]);
+  /* 27 dic · Con el panel nuevo, salir a To'Latino o a su página, en la misma pestaña. Con algo sin guardar no se sale: se perdería, y en su página tampoco se vería. La vista del
+     equipo y la app Negocios (que no abre la de vecinos) la abren aparte, como antes. */
+  const sinGuardar = () => { if (!edRef.current) return false; toast(dosIdiomas(lang === "es", "Tienes cambios sin guardar. Guárdalos o descártalos primero.", "You have unsaved changes. Save or discard them first.")); return true; };
+  const verPagina = useCallback((tab?: string) => {
+    const h = `/n/${d.id}${tab ? `?tab=${tab}` : ""}`;
+    if (!soloVer && d.adm.status !== "active") { toast(dosIdiomas(lang === "es", "Tu página no se ve ahora. Mira el aviso en «Tu página».", "Your page is not visible right now. See the notice in “Your page”.")); return; }
+    if (soloVer || esApp()) { window.open(h, "_blank", "noopener"); return; }
+    if (sinGuardar()) return;
+    apuntarVuelta(); router.push(h);
+  }, [router, d.id, d.adm.status, soloVer, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const verApp = () => { if (soloVer) { nav("/"); return; } if (sinGuardar()) return; apuntarVuelta(); router.push("/"); };
   const vencio = !!sp.get("bv");
   useEffect(() => { if (vencio) toast(busquedaVencida(lang === "es")); }, [vencio]); // eslint-disable-line react-hooks/exhaustive-deps -- S-75: la búsqueda de la dirección ya no abre
   const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); router.push(q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
@@ -270,6 +287,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
     const cur = (forms[key] as T | undefined) ?? b;
     return { key, d: cur, dirty: forms[key] !== undefined && JSON.stringify(cur) !== JSON.stringify(b), set: (p) => setForms((z) => ({ ...z, [key]: { ...((z[key] as T | undefined) ?? b), ...p } })) };
   }, [forms]);
+  const edRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null), fileCb = useRef<((f: File[]) => void) | null>(null);
   const pickFiles = useCallback((multi: boolean, cb: (f: File[]) => void, accept = "image/*") => { const el = fileRef.current; if (!el) return; el.multiple = multi; el.accept = accept; el.value = ""; fileCb.current = cb; el.click(); }, []);
 
@@ -280,7 +298,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const tel = useEsteTelefono(es, toast);
   // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
   const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
-  const ctx: Ctx = { lim, consulta: lim ? `?${sp}` : undefined, guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, med, cobros0, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
+  const ctx: Ctx = { lim, consulta: lim ? `?${sp}` : undefined, guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, verPagina, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, med, cobros0, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -288,8 +306,9 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
+  edRef.current = !!(ed?.F.dirty || S.ed?.F.dirty); // al dibujar, no después: tocar «Ver mi página» justo tras escribir también lo ve
   const commit = (e: Editor | null) => { if (e) manda(e, null); };
-  const manda = (e: Editor, ok: CambioPrecio[] | null) => { const k = e.F.key; guardaHorario(async () => e.apply(e.F.d, ok).then((r) => confP(e).con(async () => r)), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : typeof e.toast === "function" ? e.toast(r) : e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")), (r) => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!r?.escoger) e.onDone?.(); /* S-91 · lo que sigue es la hoja de su especialidad, no la lista */ }); };
+  const manda = (e: Editor, ok: CambioPrecio[] | null) => { const k = e.F.key; guardaHorario(async () => e.apply(e.F.d, ok).then((r) => confP(e).con(async () => r)), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : typeof e.toast === "function" ? e.toast(r) : e.toast ?? yaSeVe), (r) => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!r?.escoger) e.onDone?.(); /* S-91 · lo que sigue es la hoja de su especialidad, no la lista */ }); };
   // Un precio ya guardado que cambia diez veces o más: antes de guardar se enseña el antes y el después (el servidor lo pide; lib/dinero-comun).
   const confP = (e: Editor) => confirmaPrecio(E2, { estado: ui.cpEd, poner: (x) => setUi({ cpEd: x }), huella: `${e.F.key}:${JSON.stringify(e.F.d)}` });
   const pide = (e: Editor | null): Bloque[] => (e ? confP(e).bloques(() => manda(e, (ui.cpEd as { L?: CambioPrecio[] } | undefined)?.L ?? null)) : []);
@@ -402,7 +421,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
       aviso={soloVer ? <AvisoSoloLectura es={es} negocio={d.name} /> : null} nota={notaEq ? <NotaDelEquipo key={notaEq.det} es={es} negocio={d.id} nota={notaEq} /> : null}
       enVivo={enVivo ? <EnVivo negocio={d.id} es={es} enHoy={!lim.entradas.some((e) => e.k === "inicio") || sec === "hoy"} soloVer={!!soloVer} onVer={(x) => irA(lim.entradas.find((e) => e.k === (x === "env" ? "envios" : "pedidos"))?.a ?? lim.entradas[0]?.a ?? "/mas")} /> : null}
       archivo={fileRef} alArchivo={(f) => fileCb.current?.(f)} guarda={showSave && ed ? { l: ed.l, off: !(ed.F.dirty || ed.always) || !ed.valid || pending, sucio: ed.F.dirty, falta: porQue, si: () => commit(ed), no: () => discard(ed) } : null}
-      toast={toastT} cola1={cola1} cola2={cola2} />);
+      toast={toastT} verToast={toastT === yaSeVe && !soloVer ? () => verPagina(tabDe(ruta)) : undefined} verApp={verApp} cola1={cola1} cola2={cola2} />);
 
   return (
     <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", background: "var(--tl-paper)" }}>
@@ -771,7 +790,8 @@ function pagina(c: Ctx): (Bloque | null)[] {
       { v: String(f.sc), k: E2("FUERZA DEL PERFIL", "PROFILE STRENGTH"), s: f.tasks.length ? E2(`faltan ${f.tasks.length} cosas`, `${f.tasks.length} things left`) : E2("completo", "complete"), sFg: f.tasks.length ? "var(--tl-pro)" : "var(--tl-signal)" },
     ],
     acts: [
-      { l: E2("Ver como cliente", "View as client"), icon: "store", onClick: () => window.open(`/n/${d.id}`, "_blank") },
+      c.lim ? { l: E2("Ver mi página", "View my page"), icon: "store", onClick: () => c.verPagina() }
+        : { l: E2("Ver como cliente", "View as client"), icon: "store", onClick: () => window.open(`/n/${d.id}`, "_blank") },
       { l: E2("Compartir", "Share"), icon: "share", onClick: () => {
         const u = `${location.origin}/n/${d.id}`;
         void compartirNativo({ titulo: d.name, url: u }).then((r) => { if (r === "copiado") c.toast(`${u.replace(/^https?:\/\//, "")}${E2(" · link copiado", " · link copied")}`); });
@@ -1189,7 +1209,8 @@ function masBloques(c: Ctx): (Bloque | null)[] {
       ...(d.kind === "owner" ? [] : [["turno", "clock", ["También fuera de mi turno", "Also outside my shift"], ["Apagado: fuera de tu horario el aviso te espera en la campana, sin sonar.", "Off: outside your schedule, the notice waits in your bell without a sound."]]]),
     ] as [string, string, [string, string], [string, string]][]).filter(([k]) => k === "turno" || avisosDe(d).includes(k)).map(([k, icon, t, s]) => { const on = k === "turno" ? d.fueraTurno : !d.avisosOff.includes(k); return { key: `av-${k}`, icon, t: E2(...t), s: E2(...s), tgOn: on, chev: false,
       onTg: () => c.run(() => avisoNegocio(d.id, k, !on), on ? k === "turno" ? E2("Apagado.", "Off.") : E2("Apagado solo para ti. Lo sigues viendo en el panel.", "Off, only for you. You still see it in the dashboard.") : E2("Encendido.", "On.")) }; }) }] : []),
-    { type: "rows", k: E2("TAMBIÉN", "ALSO"), items: [{ icon: "search", t: E2("Ver mi página como cliente", "View my page as a client"), onClick: () => window.open(`/n/${d.id}`, "_blank", "noopener") },
+    { type: "rows", k: E2("TAMBIÉN", "ALSO"), items: [c.lim ? { icon: "store", t: E2("Ver mi página", "View my page"), onClick: () => c.verPagina() }
+      : { icon: "search", t: E2("Ver mi página como cliente", "View my page as a client"), onClick: () => window.open(`/n/${d.id}`, "_blank", "noopener") },
       // 9d · Exportar los datos del negocio (solo el dueño): lo que el panel ya muestra, en un ZIP que se baja una vez en 24 horas.
       ...(d.kind === "owner" && !d.soloVer ? [{ icon: "folder", t: E2("Exportar los datos del negocio", "Export business data"), s: E2("Lo que tu panel muestra, en un archivo. Lo bajas aquí durante 24 horas.", "What your dashboard shows, in one file. Download it here for 24 hours."), onClick: () => c.nav(`/panel/${d.id}/exportar`) },
         { icon: "users", t: E2("Pasar el negocio a otra persona", "Hand the business to someone else"), s: E2("La otra persona lo acepta y To’Latino lo aprueba.", "The other person accepts it and To’Latino approves it."), onClick: () => c.nav(`/cuenta/ajustes/negocio/${d.id}/pasar`) }] : []),
