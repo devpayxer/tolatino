@@ -265,8 +265,8 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const run = useCallback((f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void): Promise<boolean> => new Promise<boolean>((fin) => {
     // QA2 · Sin red, una acción del servidor hacía que Next recargara la página entera (se pierde lo escrito y queda en blanco): se avisa antes de llamarla.
     if (sinRed()) { toast(dosIdiomas(lang === "es", "Sin conexión. No se guardó nada: lo que escribiste sigue aquí.", "No connection. Nothing was saved: what you typed is still here.")); fin(false); return; }
-    filasOcupadas(true); // desde ya: el segundo toque puede llegar antes de que se pinte
     start(async () => {
+      filasOcupadas(true); // corre en el mismo toque: el segundo puede llegar antes de que se pinte
       let bien = false;
       try {
         const r = await conRed(f);

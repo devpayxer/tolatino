@@ -3,7 +3,7 @@
    renderizador de bloques. Cada bloque se copió 1:1 de la plantilla del diseño (estilos y textos por defecto); los
    colores son tokens. Las pantallas del panel arman listas de bloques y las pinta <PanelBloques>. */
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import * as DS from "../ds/index";
 import type { ComponentType } from "react";
@@ -135,17 +135,24 @@ export const llevaAqui = (el: HTMLElement | null) => { el?.scrollIntoView?.({ bl
 const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.06)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
 /* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
    Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí.
-   28 dic · Con el servidor lento, 600 ms desde el toque no bastan. filasOcupadas(true) al mandar la acción deja sin efecto TODOS los botones de fila; con
-   filasOcupadas(false), cuando la lista ya se volvió a pintar, los 600 ms cuentan desde ahí. Quien sigue tocando los renueva: hace falta una pausa. */
-let ultimoToque = { t: 0, x: 0, y: 0, fila: "" }, enCurso = false;
-export const filasOcupadas = (si: boolean): void => { if (enCurso && !si) ultimoToque = { ...ultimoToque, t: Date.now(), fila: "(repintada)" }; enCurso = si; };
+   28 dic · Con el servidor lento, 600 ms desde el toque no bastan. Va por estado: filasOcupadas(true) al mandar la acción deja sin efecto TODOS los botones de
+   fila; filasOcupadas(false), con la lista ya vuelta a pintar, los suelta 600 ms después. Quien sigue tocando renueva ese margen. Mientras tanto el botón lo
+   dice (aria-disabled, useFilasDetenidas), sin apagarse: no pierde el foco del teclado. */
+let ultimoToque = { t: 0, x: 0, y: 0, fila: "" }, enCurso = false, margen: ReturnType<typeof setTimeout> | undefined;
+const alSoltar = new Set<() => void>(), detener = (si: boolean) => { if (enCurso !== si) { enCurso = si; alSoltar.forEach((f) => f()); } };
+export const filasOcupadas = (si: boolean): void => {
+  clearTimeout(margen); margen = undefined;
+  if (si) detener(true); else if (enCurso) margen = setTimeout(() => { margen = undefined; detener(false); }, 600);
+};
+export const useFilasDetenidas = (): true | undefined => useSyncExternalStore((f) => { alSoltar.add(f); return () => { alSoltar.delete(f); }; }, () => enCurso, () => false) || undefined;
 export const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
-  if (enCurso) return true;
+  if (enCurso) { if (margen) filasOcupadas(false); return true; }
   if (!e || !e.detail) return false;
   const a = ultimoToque, t = Date.now(), rebote = t - a.t < 600 && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
-  ultimoToque = rebote ? { ...a, t } : { t, x: e.clientX, y: e.clientY, fila };
+  if (!rebote) ultimoToque = { t, x: e.clientX, y: e.clientY, fila };
   return rebote;
 };
+const BotonActo = ({ a, fila }: { a: Accion; fila: string }) => { const quieto = useFilasDetenidas(); return <Button variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} aria-disabled={a.off || quieto} onClick={(e?: React.MouseEvent) => { e?.stopPropagation?.(); if (!toqueDeRebote(e, fila)) a.onClick?.(); }}>{a.l}</Button>; };
 /* El rol y el teclado de lo que se toca; el onClick va en la caja de afuera, y desde aquí sube solo. */
 const BOTON = (fn?: Fn) => (fn ? { role: "button", tabIndex: 0, onKeyDown: tecla(fn) } as const : {});
 const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -391,7 +398,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
                 </span>
                 {varios ? <span style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }}>{etiquetaFila(x)}<span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>{restoFila(x, tg, chev, gris)}</span></span> : <>{etiquetaFila(x)}{restoFila(x, tg, chev, gris)}</>}
               </div>
-              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: React.MouseEvent) => { e?.stopPropagation?.(); if (!toqueDeRebote(e, `${x.key ?? ""}|${x.t}|${x.s ?? ""}`)) a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
+              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <BotonActo key={j} a={a} fila={`${x.key ?? ""}|${x.t}|${x.s ?? ""}`} />)}</div> : null}
             </div>); })}
         </div>
       </div>);

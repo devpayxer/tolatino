@@ -7,7 +7,7 @@ import type React from "react";
 import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
 import * as DS from "../ds/index";
 import { fotoCss } from "../foto";
-import { Interruptor, PanelBloque, flechas, foco, llavesDeBloques, llevaAqui, tecla, toqueDeRebote, type Accion, type Bloque, type Fila } from "./Bloques";
+import { Interruptor, PanelBloque, flechas, foco, llavesDeBloques, llevaAqui, tecla, useFilasDetenidas, toqueDeRebote, type Accion, type Bloque, type Fila } from "./Bloques";
 import { ICONOS_LIMPIO, type IconoLimpioId } from "./iconos-limpio-datos";
 
 export type { IconoLimpioId };
@@ -44,7 +44,8 @@ export function BotonLimpio({ v = "secondary", grande, ancho, ...p }: { v?: stri
 }
 /* El botón de una fila de una lista que se mueve al contestar: el segundo toque, que caería en la fila de otra persona, no cuenta (toqueDeRebote). */
 export function BotonDeFila({ a, fila, v = a.v ?? "secondary" }: { a: Accion; fila: string; v?: string }) {
-  return <BotonLimpio v={v} disabled={a.off} onClick={(e) => { e.stopPropagation(); if (!toqueDeRebote(e, fila)) a.onClick?.(); }}>{a.l}</BotonLimpio>;
+  const quieto = useFilasDetenidas();
+  return <BotonLimpio v={v} disabled={a.off} aria-disabled={quieto} onClick={(e) => { e.stopPropagation(); if (!toqueDeRebote(e, fila)) a.onClick?.(); }}>{a.l}</BotonLimpio>;
 }
 export function AtrasLimpio({ onClick, l }: { onClick: () => void; l: string }) { return <button type="button" className="lm-x" aria-label={l} onClick={onClick}><Trazo d="atras" n={22} /></button>; }
 
@@ -79,7 +80,7 @@ export function InterruptorLimpio(p: { on: boolean; label: string; busy?: boolea
 
 const Lk = ({ l, onClick }: { l: string; onClick?: () => void }) => <button type="button" className="lm-lk" onClick={onClick}>{l}</button>;
 const Acts = ({ items, fila }: { items: Accion[]; fila?: string }) => (
-  <div className="lm-acts">{items.map((a, i) => <BotonLimpio key={i} v={a.v ?? "secondary"} disabled={a.off} onClick={(e) => { if (fila !== undefined) { e.stopPropagation(); if (toqueDeRebote(e, fila)) return; } a.onClick?.(); }}>{a.l}</BotonLimpio>)}</div>);
+  <div className="lm-acts">{items.map((a, i) => fila !== undefined ? <BotonDeFila key={i} a={a} fila={fila} /> : <BotonLimpio key={i} v={a.v ?? "secondary"} disabled={a.off} onClick={() => a.onClick?.()}>{a.l}</BotonLimpio>)}</div>);
 
 function FilaLimpia({ x }: { x: Fila }) {
   const tg = x.tgOn !== undefined, dentro = !!x.sel || x.qv !== undefined || tg, solo = x.acts?.length === 1 && !x.r && !x.tag && !tg, chev = x.chev !== undefined ? x.chev : !!x.onClick && !x.acts && !tg;
