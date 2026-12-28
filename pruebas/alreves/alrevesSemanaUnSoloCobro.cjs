@@ -52,7 +52,8 @@ const casos = [
   // (7) La alergia: nadie la acepta por la cocina, y sin su «sí» no hay cobro ni pedido.
   [U('semana_tomar'), "elsif pet = 'pendiente' then f := 'peticion_sin';", ''],
   [U('semana_tomar'), 'd.contesto_at > s.corte', 'false'],
-  [C, ' and ${ENTRA("k.user_id")} as on,', ' as on,'],
+  [C, 'if (!k.entra) return cerrar("cuenta");', ''],
+  ['apps/web/lib/semana-equipo.ts', "case when x.motivo not like 'peticion%' then x.motivo end as motivo", 'x.motivo'],
   [U('semana_tomar'), "elsif pet = 'rechazada' then f := 'peticion_no';", ''],
   [U('semana_tomar'), "perform pg_advisory_xact_lock_shared(hashtextextended('semana_alergia:'", "perform (hashtextextended('semana_alergia:'"],
   [U('semana_peticion'), 'select d.respuesta from semana_datos d', "select 'aceptada' from semana_datos d"],

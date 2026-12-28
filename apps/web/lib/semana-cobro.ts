@@ -137,8 +137,8 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
   return txAcceso(SIS, async (c): Promise<Empieza> => {
     const t = (await c.query<{ clave: string; cents: number; tope: number; falta: "tarde" | "sin_aviso" | "precio" | "escoger" | "pausa" | "fin" | "peticion_no" | "peticion_sin" | null }>(`select clave::text, cents, tope, falta from semana_tomar($1::bigint)`, [caja])).rows[0];
     if (!t) return null;
-    const k = (await c.query<{ uid: string; biz: string; ciudad: string; plan: string; pm: string; toca: boolean; on: boolean; devueltas: number }>(
-      `select k.user_id::text as uid, k.business_id as biz, k.city_id as ciudad, k.plan_id::text as plan, k.pm, coalesce(x.proximo_at <= clock_timestamp(), true) as toca, ${VIVA("k.business_id", "k.city_id")} and ${ENTRA("k.user_id")} as on,
+    const k = (await c.query<{ uid: string; biz: string; ciudad: string; plan: string; pm: string; toca: boolean; on: boolean; entra: boolean; devueltas: number }>(
+      `select k.user_id::text as uid, k.business_id as biz, k.city_id as ciudad, k.plan_id::text as plan, k.pm, coalesce(x.proximo_at <= clock_timestamp(), true) as toca, ${VIVA("k.business_id", "k.city_id")} as on, ${ENTRA("k.user_id")} as entra,
               (select count(*)::int from offsession_charges i where i.kind = 'semana' and i.ref_id = x.id::text and i.status = 'failed' and i.last_error = 'devuelto') as devueltas
          from semana_cajas x join semana_clientes k on k.id = x.cliente_id join businesses b on b.id = k.business_id where x.id = $1::bigint`, [caja])).rows[0]!;
     // Otra vuelta lo anotó mientras esta esperaba la fila: se termina ese, no otro.
@@ -147,6 +147,7 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
     const cerrar = async (m: MotivoCaja): Promise<Empieza> => ((await c.query<{ si: boolean }>(`select semana_cerrar($1::bigint, $2) as si`, [caja, m])).rows[0]?.si ? { no: m } : null);
     // Paga ella misma y la cocina todavía no contesta su alergia: ni se cobra ni se pierde la semana. La cierra su segunda vez.
     if (t.falta === "peticion_sin" && quien === "persona") return { espera: true };
+    if (!k.entra) return cerrar("cuenta");
     if (t.falta) return cerrar(t.falta);
     // Dos veces cobrada sin poder crear el pedido (y devuelta): no se prueba una tercera.
     if (k.devueltas >= 2) return cerrar("apagada");
@@ -286,7 +287,7 @@ const PASOS = {
   cortar: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'abierta' and s.estado = 'publicada' and s.corte <= now() and ${NUEVA("x")} order by s.corte, x.id limit 50`, [v]),
   repetir: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.estado = 'por_cobrar' and s.estado = 'publicada' and x.proximo_at <= now() and x.updated_at < now() - interval '1 minute' and ${NUEVA("x")} order by x.proximo_at, x.id limit 50`, [v]),
   devolver: (v) => qAcceso<Fila>(SIS, `select s.id::text from semanas s where s.estado = 'cancelada' and s.corte > now() - interval '30 days' and ${NUEVA("s")} and exists (select 1 from semana_cajas x left join operations o on o.id = x.operation_id where x.semana_id = s.id and (x.estado = 'por_cobrar' or x.estado = 'cobrada' and o.status = 'confirmed')) order by s.id limit 50`, [v]),
-  decir: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x where x.estado in ('saltada', 'no_paso') and x.motivo in ('cocina', 'sin_menu', 'escoger', 'monto', 'apagada', 'sin_aviso', 'tarde', 'equipo', 'tarjeta', 'peticion_no', 'peticion_sin') and x.updated_at > now() - interval '3 days' and ${NUEVA("x")} and not exists (select 1 from notif_once n where n.key = 'sem_dicha:' || x.id)
+  decir: (v) => qAcceso<Fila>(SIS, `select x.id::text from semana_cajas x where x.estado in ('saltada', 'no_paso') and x.motivo in ('cocina', 'sin_menu', 'escoger', 'monto', 'apagada', 'cuenta', 'sin_aviso', 'tarde', 'equipo', 'tarjeta', 'peticion_no', 'peticion_sin') and x.updated_at > now() - interval '3 days' and ${NUEVA("x")} and not exists (select 1 from notif_once n where n.key = 'sem_dicha:' || x.id)
       and not exists (select 1 from semana_clientes k where k.id = x.cliente_id and k.estado = 'detenido') order by x.updated_at, x.id limit 50`, [v]),
   /* Una alergia por contestar: al escribirla (si el aviso no salió entonces) y otra vez en las 24 horas antes del corte, si ya pasaron 3 horas del primero. */
   peticion: (v) => qAcceso<Fila>(SIS, `select k.id::text from semana_datos d join semana_clientes k on k.id = d.cliente_id where ${ESPERA} and ${NUEVA("k")} and not exists (select 1 from notif_once n where n.key = 'sem_peticion_dicha:' || k.id || ':' || d.alergia_v) order by k.id limit 50`, [v]),
