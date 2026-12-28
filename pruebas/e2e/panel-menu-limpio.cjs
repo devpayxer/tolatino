@@ -90,6 +90,16 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     for (const ruta of ['/hoy', '/hoy/pedidos']) await unoSolo(d, ruta, 'nuevo');
     const rep = sql(`insert into delivery_drivers (business_id, display_name, user_id, status, accepted_at) values ('${N}', 'Juan Lleva', '${eq.nada.u}', 'active', now()) returning id`), zd = pedido('confirmed');
     sql(`update operations set mode = 'delivery', stage = 'on_the_way', driver_id = ${rep} where number = '${zd}' and business_id = '${N}'`); ok(/Lo lleva Juan Lleva/.test((await abrir(d, '/hoy/pedidos')).texto), 'Pedidos dice en la fila quién lo lleva');
+    // Camión y comida por semana: con Pedidos encendido en el menú, y «Atrás» vuelve a donde toca
+    const fl = sql(`select string_agg(key || '=' || enabled || '=' || scope, ',') from feature_flags where key in ('comida.semana', 'comida.camion')`);
+    sql(`update feature_flags set enabled = true, scope = 'all' where key in ('comida.semana', 'comida.camion'); update businesses set status = 'active', subcategory_ids = '{NEG-FOOD-06}' where id = '${N}'`); // un camión
+    try {
+      for (const [de, atras] of [['/semana', '/hoy/pedidos'], ['/semana/ajustes', '/semana'], ['/paradas', '/hoy/pedidos'], ['/paradas/nueva', '/paradas'], ['/pasteles/ajustes', '/pasteles']]) {
+        const x = await abrir(d, de); if (x.url.pathname !== P + de) { ok(false, `${de} abre (fue a ${x.url.pathname})`); }
+        ok(await d.locator('[data-nav="pedidos"][aria-current="page"]').count() > 0, `${de}: «Pedidos» queda encendido`);
+        const at = d.locator('main').getByRole('button', { name: 'Atrás' }).first(); await hidratado(at); await at.click(); await d.waitForURL((u) => u.pathname === P + atras, { timeout: 15000 }); ok(true, `${de}: «Atrás» va a ${atras}`);
+      }
+    } finally { for (const t of fl.split(',')) { const [k, en, sc] = t.split('='); sql(`update feature_flags set enabled = ${en}, scope = '${sc}' where key = '${k}'`); } sql(`update businesses set status = 'hidden', subcategory_ids = '{}' where id = '${N}'`); }
     // 6 · La cuenta de un pedido con tarjeta
     const tarjeta = (cargo, comision, devuelto) => { const z = pedido('confirmed'), op = sql(`select id from operations where number = '${z}' and business_id = '${N}'`);
       sql(`update operations set pay_mode = 'app', confirmed_at = now() where id = ${op}; insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, service_cents, fee_cents, refunded_cents, status, simulated, card_brand, card_last4, held_at, captured_at)

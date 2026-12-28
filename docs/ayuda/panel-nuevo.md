@@ -36,7 +36,7 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 - **Todavía no lo usas:** hasta tres funciones apagadas que puedes prender, con **Agregar**.
 
 ## Pedidos
-- La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Un pedido nuevo se acepta ahí mismo con **Aceptar**; un encargo o uno con petición de alergia se abre primero. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla.
+- La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Un pedido nuevo se acepta ahí mismo con **Aceptar**; un encargo o uno con petición de alergia se abre primero. Mientras se guarda, los demás botones de la lista esperan, para que un segundo toque no acepte el pedido de otra persona. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla.
 - **El detalle** muestra los pasos (Nuevo, Preparando y Listo; el delivery que lleva tu equipo pasa de Preparando a En camino), lo que pidió, la nota del cliente si la hay y la cuenta.
 - Un pedido nuevo de comida tiene **Aceptar** y **No puedo**, y el tiempo que te queda para contestar. Con **No puedo** escoges el motivo, que lee el cliente, y confirmas con **Rechazar pedido**.
 - **Más minutos** se piden **después de aceptar**, mientras no esté listo. Cada toque le avisa al cliente la hora nueva.
@@ -115,7 +115,7 @@ Ya no es una entrada del menú. Cada cosa está así:
 - **Not using it yet:** up to three features that are off and you can turn on, with **Add**.
 
 ### Orders
-- The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Accept a new order right there with **Accept**; a special order or one with an allergy request opens first. On a delivery you see who is taking it. On a computer the order opens beside it; on a phone, on its own screen.
+- The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Accept a new order right there with **Accept**; a special order or one with an allergy request opens first. While it saves, the other buttons on the list wait, so a second tap never accepts someone else’s order. On a delivery you see who is taking it. On a computer the order opens beside it; on a phone, on its own screen.
 - **The detail** shows the steps (New, Preparing and Ready; a delivery your team carries goes from Preparing to On the way), what they ordered, the client's note if there is one and the totals.
 - A new food order has **Accept** and **I can’t**, plus the time you have left to reply. With **I can’t** you pick a reason, which the client reads, and confirm with **Decline order**.
 - **More minutes** are asked **after accepting**, while it is not ready. Each tap tells the client the new time.

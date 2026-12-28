@@ -35,7 +35,7 @@ Plan de una página para lo sensible del paquete 1 (`panel-nuevo.md`, DECISIONES
 | Ayuda, Más | ninguna | todo miembro activo | `/ayuda?t=panel`, `/mas` | no |
 | Volver a To'Latino | ninguna | no en la app Negocios ni en la vista del equipo | `/` | no |
 
-Lo que cada categoría ya tiene y no está en la tabla (herramienta, inscripciones, visitas, propiedades, inventario, puestos, encargos, pasteles) queda en `/vendes`, que sigue abriendo con `cat`: se llega desde Servicios, Productos o Menú. Nada se pierde.
+Lo que cada categoría ya tiene y no está en la tabla (herramienta, inscripciones, visitas, propiedades, inventario, puestos, encargos, pasteles, comida por semana, paradas del camión) queda en `/vendes`, que sigue abriendo con `cat`: se llega desde Servicios, Productos o Menú. Nada se pierde.
 
 ## Quién mira
 | Caso | Qué pasa |
