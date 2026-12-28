@@ -94,7 +94,6 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 **Se reutiliza.** Seguir un negocio, los avisos, el mapa, pedir para otro día (F-1: horas, cupo, corte y agenda) y las devoluciones de una venta que se cancela.
 **Falta.** Las paradas (lugar, día y horas), «Estoy aquí», el punto del día en la ficha y en el mapa, y el pedido atado a una parada. Hoy un negocio tiene una sola dirección: es lo delicado, porque impuesto, recogida y distancia salen de ella.
 **Cómo.** Tabla de paradas con punto e índice GIST y su ciudad. El pedido guarda la parada con la que se hizo; si la parada cambia, el pedido no cambia en silencio.
-**Impuesto y zona.** El impuesto de un pedido sale del punto de la parada, no de la dirección del negocio. Qué ciudad o zona vecina vale sale de los datos de cada ciudad, nunca escrito a mano: es para todo EE. UU.
 
 | Regla | Caso | Qué pasa | Estado |
 |---|---|---|---|
@@ -112,8 +111,7 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 
 **Propuestas nuevas de los dibujos.**
 - T8: a los 30 minutos se le pregunta al negocio; si en 10 más no responde, se avisa a quien pidió.
-- T3: el cliente contesta el cambio de lugar hasta la hora de la parada, y nunca con menos de 30 minutos. Mientras contesta, su pedido sigue guardado y no cuenta como no recogido. Si no responde, todo de vuelta.
-- T12: «Me voy» con pedidos sin recoger. Antes de cerrar enseña cuántos faltan y deja quedarse. Si se va antes de la hora publicada, se devuelve completo a quien todavía no le toca; a quien ya se le pasó su hora le vale la regla de «no lo recogió».
+- T3: quien no responde al cambio de lugar antes de la hora de la parada recibe todo de vuelta.
 - «Voy tarde» avisa enseguida a quien pidió, que puede cancelar gratis.
 - La parada deja de recibir pedidos 30 minutos antes de terminar, y cada 15 minutos hay un tope de pedidos.
 - Una parada se puede repetir cada semana; se publica sola mientras el permiso esté al día.
@@ -123,4 +121,4 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 ## Lo que hay que saber antes de construir
 - Las tres nacen apagadas, con su interruptor por ciudad, y cada una trae Super Admin, ayuda ES/EN y avisos.
 - Total: 18 a 23 horas y 45 % de una semana de tokens. Con lo que queda hasta el 30 dic no caben las tres.
-- C-9 ya tiene sus dibujos (27 dic): 29 pantallas en `/diseno-fogon?p=camion-…`, con T8 a T11 como están recomendadas. Sin conectar.
+- C-9 ya tiene sus dibujos (27 dic): 25 pantallas en `/diseno-fogon?p=camion-…`, con T8 a T11 como están recomendadas. Sin conectar.

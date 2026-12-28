@@ -39,7 +39,7 @@ const Clave = ({ children }: { children: ReactNode }) => (
 
 const enviar = (url: string, cuerpo: unknown) => enviarJson<{ mensaje?: { es: string; en: string }; espera?: number } & Record<string, unknown>>(url, cuerpo);
 
-export function Entrar({ inicial, destino = "/cuenta", tras = destino, lang0 = "es", bv, llaves = false }: { inicial: { paso: 1 | 2 | 3 | 7; telefono?: string }; destino?: string; tras?: string /* a dónde va quien YA tenía cuenta */; lang0?: L; bv?: DatosBienvenida; llaves?: boolean }) {
+export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves = false }: { inicial: { paso: 1 | 2 | 3 | 7; telefono?: string }; destino?: string; lang0?: L; bv?: DatosBienvenida; llaves?: boolean }) {
   const router = useRouter();
   const [lang, setLang] = useState<L>(lang0);
   const E2 = (es: string, en: string) => dosIdiomas(lang === "es", es, en);
@@ -101,7 +101,7 @@ export function Entrar({ inicial, destino = "/cuenta", tras = destino, lang0 = "
     setOcupado(false);
     if (r.cancelado) return;
     if (!r.ok) return msg(r);
-    if (r.nombre) return router.replace(tras);
+    if (r.nombre) return router.replace(destino);
     setPaso(2);
   }
 
@@ -137,7 +137,7 @@ export function Entrar({ inicial, destino = "/cuenta", tras = destino, lang0 = "
     const r = await enviar("/api/cuenta/verificar", { telefono: tel, codigo });
     setOcupado(false);
     if (!r.ok) { setApel((r.apelar as typeof apel) ?? null); setRev((r.revision as RevisionVista) ?? null); setSusp(r.suspendida === true); return msg(r); }
-    if (r.nombre) return despues(() => router.replace(tras)); // ya tenía cuenta: entra directo
+    if (r.nombre) return despues(() => router.replace(destino)); // ya tenía cuenta: entra directo
     setPaso(2);
   }
   async function guardar() {

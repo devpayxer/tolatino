@@ -93,9 +93,7 @@ const quienes = (o) => Object.entries(GENTE).filter(([, g]) => g[o]).map(([k]) =
     const publican = [];
     for (const k of Object.keys(GENTE)) if (k !== 'suspendida') { // suspendida: no puede ni entrar a su cuenta
       const p = await (await fetch(`${B}/eventos/publicar`, { headers: { cookie: await entrar(TEL[k]) } })).text();
-      // 27 dic (LO) · El nombre viaja también en el menú de arriba, a quien abre el panel (id, name, dueno, foto): esa copia se quita y solo se mira la oferta de la página.
-      const sinMenu = p.replace(/\{\\?"id\\?":\\?"[^"\\]+\\?",\\?"name\\?":\\?"[^"\\]+\\?",\\?"dueno\\?":(?:true|false),\\?"foto\\?":(?:null|\\?"[^"\\]*\\?")\}/g, '');
-      if (sinMenu.includes(`Una Puerta ${RUN}`)) publican.push(k);
+      if (p.includes(`Una Puerta ${RUN}`)) publican.push(k);
     }
     ok(publican.sort().join(',') === quienes(3), 'Publicar un evento ofrece el negocio a quien lleva Eventos hoy', publican);
   } finally {

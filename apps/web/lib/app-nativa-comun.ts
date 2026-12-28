@@ -46,8 +46,6 @@ export const esInicio = (ruta: string) => APPS.inicio.includes(ruta.split("?")[0
 export function destinoEnApp(app: ClaveApp, ruta: string): string | null {
   const e = defApp(app).entrada;
   if (esInicio(ruta) && e !== "/") return e;
-  // 27 dic · Recién entrado sin venir de ningún lado (/entrar/listo): cada app a lo suyo. En la de vecinos, a Mi cuenta: el panel se abre en la app Negocios.
-  if (ruta.split("?")[0]!.replace(/\/$/, "") === "/entrar/listo") return e === "/" ? "/cuenta" : e;
   if (enAlcance(app, ruta)) return null;
   return `/app/fuera?r=${encodeURIComponent(ruta.slice(0, 300))}`;
 }

@@ -15,7 +15,6 @@ import { useEsteTelefono, type EsteTelefono } from "@/app/_cascara/useEsteTelefo
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelAccion as Accion, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { esApp } from "@/lib/nativo/puente";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { traducirBorradas } from "@/lib/textos-cuenta";
 import type { DatosPanel } from "@/lib/panel";
@@ -342,8 +341,6 @@ function PanelBase({ trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc
       img: n.foto ? `url("${n.foto}")` : undefined, imgIni: n.foto ? undefined : n.name.slice(0, 1), t: n.name,
       s: n.trial?.on ? E2(`Pro · prueba · quedan ${n.trial.left} d`, `Pro · trial · ${n.trial.left} d left`) : n.plan === "pro" ? "Pro" : "Free",
       tag: n.id === d.id ? E2("AHORA", "CURRENT") : null, tone: "action", onClick: () => { setUi({ sheet: null }); if (n.id !== d.id) router.push(`/panel/${n.id}`); } })) },
-    // 27 dic · El camino de vuelta: usar To'Latino como vecino. En la app Negocios no sale (esa app no abre la de vecinos).
-    ...(esApp() || soloVer ? [] : [{ type: "rows", items: [{ icon: "home", t: E2("Usar To’Latino como vecino", "Use To’Latino as a neighbor"), s: E2("Pide, reserva y ve la Comunidad con tu cuenta.", "Order, book and see the Community with your account."), onClick: () => router.push("/") }] } as Bloque]),
   ];
 
   return (

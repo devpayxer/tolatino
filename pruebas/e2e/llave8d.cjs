@@ -159,7 +159,7 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
     await q.getByText(/Entra la próxima vez con/).waitFor({ timeout: 15000 });
     await q.screenshot({ path: OUT + 'l8d-hoja-1360.png' });
     await boton(q, 'Ahora no').first().click();
-    ok(await espera(() => q.url().endsWith('/panel/boutique-yaritza')) && sql(`select count(*) from passkeys where user_id = '${IDS.Y}' and revoked_at is null`) === '0', '«Ahora no» sigue a donde iba (tiene negocio: su panel) sin guardar nada');
+    ok(await espera(() => q.url().endsWith('/cuenta')) && sql(`select count(*) from passkeys where user_id = '${IDS.Y}' and revoked_at is null`) === '0', '«Ahora no» sigue a donde iba sin guardar nada');
     await q.goto(B + '/cuenta/ajustes/privacidad'); await q.getByText(/Agregar .* en este dispositivo/).first().waitFor();
     await q.screenshot({ path: OUT + 'l8d-privacidad-vacia-1360.png', fullPage: true });
     await q.getByText(/Agregar .* en este dispositivo/).first().click();
@@ -292,7 +292,7 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
     ok(st.slice(0, -1).every((x) => x === 200) && st[st.length - 1] === 429, `al pasar passkey_retos_hora retos por dirección por hora (${topeR} en la prueba) → 429`);
     altos(); await configLista();
     // Tope: Yaritza agrega una llave (la del clon se quitó); con passkey_max = 1, una segunda → no (la app y la base).
-    await porSms(q, YARI); ok(await espera(() => q.url().endsWith('/panel/boutique-yaritza')), 'esperaba: llega a su panel');
+    await porSms(q, YARI); ok(await espera(() => q.url().endsWith('/cuenta')), 'esperaba: llega a /cuenta');
     await Bq.cdp.send('WebAuthn.clearCredentials', { authenticatorId: Bq.aid });
     await q.goto(B + '/cuenta/ajustes/privacidad'); await q.getByText(/Agregar .* en este dispositivo/).first().click();
     ok(await espera(() => sql(`select count(*) from passkeys where user_id = '${IDS.Y}' and revoked_at is null`) === '1'), 'Yaritza agrega otra llave');

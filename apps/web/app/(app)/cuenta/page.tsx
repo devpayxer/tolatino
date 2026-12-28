@@ -5,7 +5,7 @@ import { misDirecciones, numeroVecino } from "@/lib/direcciones";
 import { idioma } from "@/lib/idioma";
 import { resumen } from "@/lib/mi-cuenta";
 import { motivoBi, sinPunto } from "@/lib/motivos-plantilla";
-import { negociosMenu } from "@/lib/panel";
+import { misNegocios } from "@/lib/panel";
 import { misPuestos } from "@/lib/puestos";
 import { estadoVecino } from "@/lib/compa/hoja";
 import { casosAbiertos, horario } from "@/lib/soporte";
@@ -31,7 +31,7 @@ export default async function Page() {
     db().query<{ kind: string; reason: string; ends_at: string | null }>(
       `select kind, reason, ends_at from sanctions where target_kind = 'user' and target_id = $1::text and kind in ('adv', 'mute7', 'nopub')
           and lifted_at is null and (ends_at is null or ends_at > now()) order by starts_at desc limit 3`, [u.id]),
-    misDirecciones(u.id), yoMarco(u, es), resumen(u.id), numeroVecino(u.id), negociosMenu(u.id),
+    misDirecciones(u.id), yoMarco(u, es), resumen(u.id), numeroVecino(u.id), misNegocios(u.id),
     db().query<{ d: string | null }>(`select to_char(delete_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as d from users where id = $1`, [u.id]),
     db().query<{ en: boolean; rango: number; nombre: { es: string; en: string } | null; monedas: number }>(
       `select coalesce(cp.welcome_at is not null and cp.adult is true, false) as en, coalesce(cp.rank_level, 1) as rango, r.name as nombre, coalesce(cp.coins, 0) as monedas
@@ -49,7 +49,7 @@ export default async function Page() {
   ]);
   const c0 = com.rows[0];
   return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ? `${nv.ciudad}, ${nv.estado}` : null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
-    nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocios={negs}
+    nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocio={negs[0] ? { id: negs[0].id, name: negs[0].name } : null}
     sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: sinPunto(motivoBi(x.reason)[es ? "es" : "en"]), hasta: x.ends_at }))}
     com={c0?.en ? { rango: c0.rango, nombre: c0.nombre ?? { es: "Recluta", en: "Recruit" }, monedas: c0.monedas } : null}
     soporte={{ abiertos: sopN, horario: horarioCorto(sopH, es), compa }} repartir={repartir} puesto={puesto} turnos={turnos} />;

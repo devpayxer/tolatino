@@ -100,17 +100,6 @@ export async function negocioDeEntrada(userId: string): Promise<string | null> {
     `select m.business_id as id from equipo_hoy m join business_members v on v.id = m.member_id join businesses b on b.id = m.business_id
       where m.user_id = $1 order by cardinality(m.partes) > 0 desc, v.panel_visto_at desc nulls last, (m.kind = 'owner') desc, b.created_at limit 1`, [userId])).rows[0]?.id ?? null;
 }
-/* La primera foto visible del negocio, para la lista de los negocios de su propio equipo («Tus negocios» y el menú del avatar). */
-const FOTO_NEGOCIO = `(select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto`;
-/* 27 dic · Los negocios que esta persona puede abrir, para el botón de arriba y el menú del avatar (en cada página: una sola consulta, corta). El primero es al que entra /panel. */
-export type NegocioMenu = { id: string; name: string; foto: string | null; dueno: boolean };
-export async function negociosMenu(userId: string): Promise<NegocioMenu[]> {
-  return (await db().query<NegocioMenu>(
-    `select b.id, b.name, m.kind = 'owner' as dueno,
-            ${FOTO_NEGOCIO}
-       from equipo_hoy m join business_members v on v.id = m.member_id join businesses b on b.id = m.business_id
-      where m.user_id = $1 and cardinality(m.partes) > 0 order by v.panel_visto_at desc nulls last, (m.kind = 'owner') desc, b.created_at limit 12`, [userId])).rows;
-}
 /* Apunta que esta persona abrió este panel. Solo escribe si pasó un minuto o si el último que abrió fue otro; si la fila está ocupada, se la salta: nunca hace esperar a la pantalla. */
 export async function panelVisto(userId: string, negocio: string): Promise<void> {
   await db().query(
@@ -125,7 +114,7 @@ export async function panelVisto(userId: string, negocio: string): Promise<void>
 export async function misNegocios(userId: string) {
   return (await db().query<{ id: string; name: string; kind: string; plan: string; foto: string | null; until: string | null; days: number | null }>(
     `select b.id, b.name, m.kind, coalesce(s.plan, 'free') as plan,
-            ${FOTO_NEGOCIO},
+            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto,
             (select to_char(x.trial_ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from subscriptions x where x.business_id = b.id and x.status = 'trial') as until,
             (select round(extract(epoch from x.trial_ends_at - x.trial_started_at) / 86400)::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as days
        from equipo_hoy m join businesses b on b.id = m.business_id left join business_stats_cache s on s.business_id = b.id

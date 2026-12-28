@@ -45,24 +45,12 @@ function Pregunta(c: Ctx) {
       { type: "acts", items: [{ l: E2("Estoy aquí", "I’m here"), v: "primary", icon: "pin", onClick: nada }, { l: E2("Voy tarde", "I’m running late"), v: "secondary", onClick: nada }] }]}
     der={[{ type: "rows", items: [{ key: "x", icon: "close", t: E2("No voy a llegar", "I won’t make it"), s: E2("Cancela la parada y devuelve todo.", "Cancels the stop and refunds everything."), chev: true, onClick: nada }] }]} />;
 }
-function Mover({ c, tarde }: { c: Ctx; tarde?: boolean }) {
+function Mover(c: Ctx) {
   const { E2 } = c;
   return <Dos c={c} ancho="minmax(0,1fr) minmax(0,1fr)" arriba={cab(c, E2("HOY · 5:00 A 8:00 PM", "TODAY · 5:00 TO 8:00 PM"), E2("Cambiar de lugar", "Change the place"))}
     izq={[{ type: "field", k: E2("LUGAR NUEVO", "NEW PLACE"), val: E2("Frente a la biblioteca", "In front of the library"), onChange: nada }, mapaDe(c, E2("EL PUNTO", "THE POINT"))]}
-    der={[{ type: "note", tone: "warn", icon: "warning", t: tarde ? E2(`Faltan 5 minutos y hay ${PEDIDOS} pedidos. Cada cliente tiene hasta las 5:25 PM para contestar; guarda su comida hasta entonces. A quien diga que no, o no responda, se le devuelve todo.`, `It’s 5 minutes away and there are ${PEDIDOS} orders. Each customer has until 5:25 PM to answer; hold their food until then. Anyone who says no, or doesn’t reply, is fully refunded.`) : E2(`Hay ${PEDIDOS} pedidos. Les preguntamos si les sirve; a quien diga que no, o no responda antes de las 5:00 PM, se le devuelve todo.`, `There are ${PEDIDOS} orders. We’ll ask if it works for them; anyone who says no, or doesn’t reply by 5:00 PM, is fully refunded.`) },
+    der={[{ type: "note", tone: "warn", icon: "warning", t: E2(`Hay ${PEDIDOS} pedidos. Les preguntamos si les sirve; a quien diga que no, o no responda antes de las 5:00 PM, se le devuelve todo.`, `There are ${PEDIDOS} orders. We’ll ask if it works for them; anyone who says no, or doesn’t reply by 5:00 PM, is fully refunded.`) },
       { type: "acts", items: [{ l: E2("Cambiar y avisar", "Change and notify"), v: "primary", onClick: nada }, { l: E2("Volver", "Back"), v: "secondary", onClick: nada }] }]} />;
-}
-/* Son las 5:40 PM: a Ana (5:30) ya le pasó la hora; Luis y Rosa todavía no recogen. */
-function MeVoy(c: Ctx) {
-  const { E2 } = c;
-  return <Dos c={c} arriba={cab(c, E2("5:40 PM · LA PARADA ES HASTA LAS 8:00 PM", "5:40 PM · THE STOP RUNS UNTIL 8:00 PM"), E2("Faltan 3 por recoger", "3 still to pick up"))}
-    izq={[grupo(E2("SI TE VAS AHORA", "IF YOU LEAVE NOW")),
-      { type: "rows", items: [
-        { key: "l", t: "Luis A.", s: E2("#1091 · recoge a las 5:45 PM", "#1091 · picks up at 5:45 PM"), tag: E2("SE DEVUELVE", "REFUNDED"), tone: "danger", chev: false },
-        { key: "r", t: "Rosa M.", s: E2("#1092 · recoge a las 6:00 PM", "#1092 · picks up at 6:00 PM"), tag: E2("SE DEVUELVE", "REFUNDED"), tone: "danger", chev: false },
-        { key: "a", t: "Ana P.", s: E2("#1088 · era a las 5:30 PM", "#1088 · was at 5:30 PM"), tag: E2("NO RECOGIÓ", "NOT PICKED UP"), tone: "neutral", chev: false }] }]}
-    der={[{ type: "note", tone: "warn", icon: "warning", t: E2("Te vas antes de la hora que publicaste: a quien todavía no le toca se le devuelve todo. A quien ya se le pasó la hora le vale la regla de «no lo recogió».", "You’re leaving before the time you published: anyone whose time hasn’t come is fully refunded. For anyone past their time, the “not picked up” rule applies.") },
-      { type: "acts", items: [{ l: E2("Quedarme", "Stay"), v: "primary", onClick: nada }, { l: E2("Irme y devolver 2", "Leave and refund 2"), v: "danger", onClick: nada }] }]} />;
 }
 function Cancelar(c: Ctx) {
   const { E2 } = c;
@@ -104,9 +92,7 @@ export const PANEL_CAMION: Pantalla[] = [
   p("lejos", "ped", "Fuera de la ciudad", "Outside the city", "No se publica.", (c) => <Nueva c={c} no="lejos" />),
   p("permiso", "ped", "Permiso vencido", "Expired permit", "No se publica hasta subirlo.", (c) => <Nueva c={c} no="permiso" />),
   p("pregunta", "ped", "30 minutos y no ha llegado", "30 minutes late", "Primero se le pregunta.", Pregunta),
-  p("mover", "ped", "Cambiar de lugar con pedidos", "Moving with orders in", "Se pregunta a cada cliente.", (c) => <Mover c={c} />),
-  p("mover-tarde", "ped", "Cambiar de lugar a última hora", "Moving at the last minute", "Cada cliente tiene 30 minutos.", (c) => <Mover c={c} tarde />),
-  p("mevoy", "ped", "«Me voy» con pedidos sin recoger", "“I’m leaving” with orders left", "Cuántos faltan y qué pasa con cada uno.", MeVoy),
+  p("mover", "ped", "Cambiar de lugar con pedidos", "Moving with orders in", "Se pregunta a cada cliente.", Mover),
   p("cancelar", "ped", "Cancelar la parada", "Canceling the stop", "Se devuelve todo.", Cancelar),
   p("vacia", "ped", "Sin paradas todavía", "No stops yet", "Qué hacer para empezar.", Vacia),
   p("admin", "neg", "Super Admin: el negocio", "Super Admin: the business", "Pausarlo y ver sus paradas.", Admin, "admin"),

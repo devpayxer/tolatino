@@ -25,15 +25,8 @@ Es donde el dueño maneja su página de To'Latino. Todo lo que cambia aquí se v
 - **El Compa:** el asistente de IA del panel (en **Tu negocio** del escritorio y en **Más** del teléfono): le preguntas cómo se hace algo y
   te lleva a la sección (ver `panel-el-compa.md`).
 
-## Cómo se entra
-Con la misma cuenta con la que publicó (teléfono y código). No hace falta ningún enlace:
-- **Al entrar** a To'Latino cae directo en su panel (con varios negocios, el último que abrió). Si venía de un pedido, una cita u otra página, sigue ahí.
-- **Con la sesión abierta:** toca su **avatar** (arriba a la derecha) y elige su negocio. En computadora, también el botón **Mi negocio** de la barra de arriba.
-- **En Mi cuenta:** su negocio sale justo debajo de su tarjeta.
-- **En la app Negocios:** el panel es lo primero que abre.
-
-Para **cambiar de negocio** o volver a usar To'Latino como vecino: toca el nombre del negocio arriba en el panel.
-Quien es del equipo entra igual, a las partes que el dueño le abrió; sin ninguna parte abierta, llega a Mi cuenta.
+Entra en **/panel** con la misma cuenta con la que publicó (teléfono y código). Si tiene varios negocios, toca el
+nombre arriba para cambiar.
 
 ## La fuerza del perfil
 Empieza en 30 y sube hasta 100 con 11 cosas: 3 o más productos o servicios (+12), 5 fotos (+10), quiénes son (+8),
@@ -102,15 +95,7 @@ This is where the owner manages their To'Latino page. Everything that changes he
 - **El Compa:** the panel's AI assistant (in **Your business** on desktop and in **More** on the phone): you ask how to do something and it takes you to the
   section (see `panel-el-compa.md`).
 
-### How to get in
-With the same account they published with (phone and code). No link needed:
-- **When signing in** to To'Latino they land straight on their dashboard (with several businesses, the last one they opened). If they came from an order, an appointment or another page, they carry on there.
-- **Already signed in:** tap the **avatar** (top right) and pick the business. On a computer, also the **My business** button in the top bar.
-- **In My account:** the business shows right below their card.
-- **In the Negocios app:** the dashboard is the first thing that opens.
-
-To **switch business** or go back to using To'Latino as a neighbor: tap the business name at the top of the dashboard.
-Someone on the team gets in the same way, to the parts the owner opened for them; with no parts open, they land on My account.
+Enter at **/panel** with the same account they published with (phone and code). If they have several businesses, tap the name at the top to switch.
 
 ### Profile strength
 It starts at 30 and goes up to 100 with 11 things: 3 or more products or services (+12), 5 photos (+10), who they are (+8), logo (+4), Verified badge (+6),

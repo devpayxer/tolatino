@@ -4,7 +4,6 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { chromium } = require('playwright');
-const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const B = ENT.B, CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', 'hogar'); fs.mkdirSync(CAP, { recursive: true });
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -17,7 +16,7 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
 (async () => {
   const nav = await chromium.launch(), ops = [];
   const uno = async ([d, o]) => {
-    const T = telefonoLibre('5705554'); // 27 dic · uno que nadie tenga: al azar chocaba con la cuenta de otra prueba (users_phone_key)
+    const T = `5705554${String(Math.floor(Math.random() * 900) + 100)}`;
     const U = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T}', now(), 'Rosa', 'Hogar', 'hzl', 'es', true) returning id`).split('\n')[0];
     sql(`insert into user_addresses (user_id, street, zip, is_default) values ('${U}', '12 W Broad St', '18201', true)`);
     const ctx = await nav.newContext({ ...o, locale: 'es-US' }), p = await ctx.newPage(), errores = [], foto = (n) => p.screenshot({ path: path.join(CAP, `casa-${d}-${n}.png`), fullPage: true });

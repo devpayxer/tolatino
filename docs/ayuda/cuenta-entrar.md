@@ -17,7 +17,6 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 5. Tu sesión queda abierta en ese teléfono. Para salir: **Mi cuenta → Cerrar sesión**. Sin
    conexión no se cierra: te lo dice y sigues dentro. Si en ese teléfono hay escaneos de una puerta o pasos de una entrega hechos sin señal, primero se
    suben los escaneos; si algo no se pudo enviar, te dice cuánto es y te pregunta otra vez. Si sales igual, queda guardado en ese teléfono y se envía si vuelves a entrar ahí pronto; después de unos días ya no se puede enviar.
-6. **¿Tienes un negocio?** Entra con tu mismo teléfono: llegas directo a tu panel. Si venías de un pedido o de otra página, sigues ahí. Después, tu panel está en tu avatar.
 
 ## Qué pasa en cada caso
 | Caso | Qué ve la persona | Qué hacer |
@@ -81,7 +80,6 @@ straight in; if it is new, we ask for your name.
 5. Your session stays open on that phone. To leave: **My account → Sign out**. Without a connection you
    are not signed out: it tells you and you stay in. If that phone has door scans or delivery steps made without signal, the scans are uploaded first; if
    something could not be sent, it tells you how much and asks again. If you still leave, it stays saved on that phone and is sent if you sign in there again soon; after a few days it can no longer be sent.
-6. **Do you have a business?** Sign in with your same phone: you land straight on your dashboard. If you came from an order or another page, you carry on there. After that, your dashboard is under your avatar.
 
 ### What happens in each case
 | Case | What the person sees | What to do |
