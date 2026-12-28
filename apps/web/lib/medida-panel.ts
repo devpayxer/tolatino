@@ -61,7 +61,7 @@ export async function medidaPanel(negocio: string, id: string): Promise<MedidaPa
 /* Un pastel a la medida pagado, para recoger: se entrega con el código de quien lo pidió o, desde su hora, con su identificación. El código nunca llega al panel. */
 export type EntregaMedidaP = { agotado: boolean; quedan: number; idYa: boolean };
 export async function entregaMedida(op: string): Promise<EntregaMedidaP | null> {
-  const k = (await db().query<{ n: number | null; ya: boolean }>(`select k.intentos as n, o.scheduled_at <= now() as ya from operations o left join delivery_codes k on k.operation_id = o.id where o.id = $1::bigint and o.mode = 'pickup' and o.status = 'confirmed' and medida_de(o.id)`, [op])).rows[0];
+  const k = (await db().query<{ n: number | null; ya: boolean }>(`select k.intentos as n, o.scheduled_at <= now() as ya from operations o left join delivery_codes k on k.operation_id = o.id where o.id = $1::bigint and o.mode = 'pickup' and o.status = 'confirmed' and (medida_de(o.id) or semana_de(o.id) or camion_de(o.id))`, [op])).rows[0];
   if (!k) return null;
   const q = Math.max(0, (await valor("entrega_codigo_intentos")) - (k.n ?? 99));
   return { agotado: q === 0, quedan: q, idYa: k.ya };

@@ -97,8 +97,8 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
-  fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */;
+export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+  camion?: React.ReactNode /* C-9 · las paradas del camión, también en Resumen */; fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */;
   puestos?: MercadoPuestos | null;
   fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
@@ -547,6 +547,7 @@ export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, r
                 {hoyVacia ? null : <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}
                 {oferta}
               </div>
+              {camion}
               {dueno(false)}
               {ley}{conf}
               {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}

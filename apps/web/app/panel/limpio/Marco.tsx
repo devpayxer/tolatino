@@ -20,8 +20,8 @@ export type MarcoProps = {
 };
 
 /* Qué entrada queda encendida. Una pantalla de ajustes enciende la función a la que pertenece. */
-const DE_HOY: Record<string, ClaveEntrada> = { pedidos: "pedidos", encargos: "pedidos", otrodia: "pedidos", puestos: "pedidos", pasteles: "pedidos", citas: "citas", reservaciones: "rsv", cotizaciones: "cot", fogon: "fogon" };
-const DE_MOD: Record<string, ClaveEntrada> = { menu: "menu", productos: "productos", servicios: "servicios", pedidos: "pedidos", encargos: "pedidos", pasteles: "pedidos", citas: "citas", sillas: "citas", inscripciones: "citas", visitas: "citas", reservaciones: "rsv", jobs: "jobs" };
+const DE_HOY: Record<string, ClaveEntrada> = { pedidos: "pedidos", encargos: "pedidos", otrodia: "pedidos", puestos: "pedidos", pasteles: "pedidos", semana: "pedidos", paradas: "pedidos", citas: "citas", reservaciones: "rsv", cotizaciones: "cot", fogon: "fogon" };
+const DE_MOD: Record<string, ClaveEntrada> = { menu: "menu", productos: "productos", servicios: "servicios", pedidos: "pedidos", encargos: "pedidos", pasteles: "pedidos", semana: "pedidos", citas: "citas", sillas: "citas", inscripciones: "citas", visitas: "citas", reservaciones: "rsv", jobs: "jobs" };
 function donde(r: Ruta, E: EntradaMenu[]): ClaveEntrada | null {
   const esta = (k: ClaveEntrada) => E.some((e) => e.k === k);
   if (r.sec === "hoy") return r.sub ? DE_HOY[r.sub] ?? "inicio" : "inicio";

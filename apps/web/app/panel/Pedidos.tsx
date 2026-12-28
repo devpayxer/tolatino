@@ -28,6 +28,8 @@ import { hoyCitas } from "./Citas";
 import { conRed } from "@/lib/con-red";
 import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { filaFogonHoy } from "./Fogon";
+import { filaPastelesHoy } from "./Pasteles";
+import { filaSemanaHoy } from "./Semana";
 import { filaAjusteOtroDia, filaOtroDia } from "./Apertura";
 import { deClaseT, e2De, esPedido } from "@/lib/encargos-comun";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
@@ -129,7 +131,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
     + (c.ins?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length + (c.ins?.panel?.bajas ?? []).length // CAT-15: inscripciones, fechas de iglesia y bajas pedidas
     + (c.citas?.apartados ?? []).filter((x) => x.st === "pending" && !x.encargo).length; // TIE-0 · apartados por confirmar (los encargos ya van en c.enc.pend)
   const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
-    nPend = nDia + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
+    nCoc = cocinaEspera(c), // PAS-1 · un pastel sin precio y una alergia sin contestar también esperan
+    nPend = nDia + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + nMay + nPst + nCoc; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", lim: "cif", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
     { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? E2("responde antes de que venza", "reply before it expires") : undefined },
     { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
@@ -152,9 +155,9 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
       cta: E2("Cómo funciona", "How it works"), onCta: () => window.open("/ayuda/panel-cancelar-pedido-aceptado", "_blank", "noopener") }); }
   out.push(filaOtroDia(c));
   out.push(filaEncargos(c, "hoy")); // P-2 · los encargos se cuentan aparte de los del día
-  out.push(filaFogonHoy(c));
+  out.push(filaFogonHoy(c), filaPastelesHoy(c), filaSemanaHoy(c));
   if (nPst) out.push({ type: "rows", k: E2("PUESTOS DEL MERCADO", "MARKET STALLS"), items: [{ icon: "store", t: E2("Apartados en tus puestos", "Reservations at your stalls"), s: E2(`${nPst} ${nPst === 1 ? "espera" : "esperan"} tu respuesta`, `${nPst} waiting for your reply`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(`/panel/${d.id}/hoy/puestos`) }] });
-  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !c.enc?.ape?.pend && !nMay && !nPst)) out.push({ type: "rows", lim: "espera", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
+  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !c.enc?.ape?.pend && !nMay && !nPst && !nCoc)) out.push({ type: "rows", lim: "espera", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", lim: "nada", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
   if (H && !c.lim) out.push(...hoyTablero(c)); // en el panel nuevo, Pedidos es su propia pantalla
   out.push(...filaHoyBloques(c).map((b) => b && { ...b, lim: "mesas" })); // C-11a · quien quiere mesa ahora
@@ -166,8 +169,9 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
    dirección (h, q, m, l, p, antes), así el refresco en vivo no lo pierde. En el teléfono los filtros van detrás del botón «Filtros». */
 let hoyT: number | undefined; // la espera corta del buscador de Hoy (solo se toca en un evento, nunca al pintar en el servidor)
 const LLEVA = (E2: Ctx["E2"]): Record<string, string> => ({ equipo: E2("Mi equipo", "My team"), doordash: "DoorDash", ext: E2("App externa", "External app") });
-/* 28 dic (LU) · Panel nuevo › Pedidos: ¿espera algo que no está en la lista? Un encargo, algo para otro día, un «No me llegó», un puesto o lo pedido al por mayor. Con eso la pantalla nunca dice «No hay nada pendiente». */
-export const pedidosEsperan = (c: Ctx) => (c.ped?.hoy?.nPend ?? 0) + (c.ped?.ayudas ?? []).length + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length + (c.mped?.pst ?? 0);
+const cocinaEspera = (c: Ctx) => (c.med?.panel.esperan.length ?? 0) + (c.sem?.panel.alergias.length ?? 0);
+/* 28 dic (LU) · Panel nuevo › Pedidos: ¿espera algo que no está en la lista? Un encargo, algo para otro día, un «No me llegó», un puesto, lo pedido al por mayor, un pastel sin precio o una alergia. Con eso la pantalla nunca dice «No hay nada pendiente». */
+export const pedidosEsperan = (c: Ctx) => (c.ped?.hoy?.nPend ?? 0) + (c.ped?.ayudas ?? []).length + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length + (c.mped?.pst ?? 0) + cocinaEspera(c);
 export function hoyTablero(c: Ctx): (Bloque | null)[] {
   const { E2, es } = c, H = c.ped?.hoy;
   if (!H) return [];
