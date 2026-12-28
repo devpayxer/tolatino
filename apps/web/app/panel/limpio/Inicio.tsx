@@ -14,7 +14,7 @@ const HORA = /^\d{1,2}(:\d\d)? (AM|PM)$/;
 /* «Cita #C-12» + «Rosa · Corte · hoy · 3:00 PM» se dice con la persona primero. */
 const conPersona = (x: Fila) => { const p = String(x.s ?? "").split(" · ").filter(Boolean); return x.t.includes("#") && p.length > 1 ? { t: p[0]!, p: p.slice(1) } : { t: x.t, p }; };
 /* «Lunes 28 de diciembre»: el día de la ciudad, que manda el servidor. */
-const fechaHoy = (ymd: string, es: boolean) => { const s = new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${ymd}T12:00:00Z`)); return es ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(",", "") : s; };
+const fechaHoy = (ymd: string, es: boolean) => { const s = new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${ymd}T12:00:00Z`)); return es ? (s.charAt(0).toUpperCase() + s.slice(1)).split(", ").join(" ") : s; };
 type Espera = { key: string; k: IconoLimpioId; t: string; s: string; abrir: () => void; a: Accion };
 const ICONOS: Record<string, IconoLimpioId> = { calendar: "citas", restaurant: "rsv", bag: "pedidos", truck: "entrega", ticket: "eventos", users: "gente", chat: "msj", bubble: "msj", star: "nov", wrench: "taller", edit: "cot", brief: "jobs", store: "tienda", party: "rsv" };
 
