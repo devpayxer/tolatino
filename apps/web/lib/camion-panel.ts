@@ -60,6 +60,7 @@ export async function publicarParada(negocio: string, userId: string, x: NuevaPa
 async function cambiar(negocio: string, id: string, set: string, cuando: string, v: unknown[] = [], si: NoCamion = no("Esta parada ya cambió. Actualiza la pantalla.", "This stop already changed. Refresh the screen.")): Promise<R> {
   if (!ID.test(String(id))) return no("Esa parada no existe.", "That stop does not exist.");
   // La parada tomada en su propia sentencia: un pedido que entra a la vez ya se ve al decidir.
+  // nosemgrep: tolatino-sql-con-texto-interpolado — `set` y `cuando` son texto fijo de los cuatro pasos de este archivo (Estoy aquí, Voy tarde, Me voy, Cancelar); el motivo y lo demás de afuera va en `v`, por parámetro
   const r = await correr(() => txAcceso({ negocio }, async (c) => { await c.query(`select 1 from camion_paradas where id = $1::bigint and business_id = $2 for update`, [id, negocio]); return c.query<{ id: string }>(`update camion_paradas set ${set} where id = $1::bigint and business_id = $2 and ${cuando} returning id::text`, [id, negocio, ...v]); }));
   if ("ok" in r) return r;
   if (!r.rowCount) return si;

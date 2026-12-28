@@ -156,10 +156,12 @@ type Parada = { id: string; biz: string; negocio: string; lugar: string; dia: st
 const PARADA = `select p.id::text, p.business_id as biz, b.name as negocio, p.lugar, p.dia::text as dia, to_char(p.desde at time zone c.timezone, 'HH24:MI') as desde, to_char(p.hasta at time zone c.timezone, 'HH24:MI') as hasta, to_char((now() + interval '${RESPUESTA_MIN} minutes') at time zone c.timezone, 'HH24:MI') as limite, camion_faltan(p.id) as n
   from camion_paradas p join businesses b on b.id = p.business_id join cities c on c.id = p.city_id`;
 const cuantos = (n: number): Bi => (n === 1 ? { es: "1 pedido", en: "1 order" } : { es: `${n} pedidos`, en: `${n} orders` });
+// nosemgrep: tolatino-sql-con-texto-interpolado — `set` y `cuando` son texto fijo de los pasos de aquí abajo; de afuera solo entra el número de la parada, por parámetro
 const poner = (set: string, cuando: string) => (id: string) => qAcceso<{ id: string }>(SIS, `update camion_paradas set ${set} where id = $1::bigint and ${cuando} returning id::text`, [id]);
 /* Cada paso: a quién le toca (de una parada, o de todas) y qué se hace con cada uno. */
 type Paso = [string, (p: string | null) => Promise<void>];
 const de = <T extends { id: string }>(nombre: string, sql: string, f: (x: T) => Promise<unknown>): Paso => [nombre, async (p) => {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — `sql` es la consulta fija de cada paso de PASOS, aquí abajo; de afuera solo entra el número de la parada, por parámetro
   const L = (await qAcceso<T>(SIS, sql, [p])).rows, B = new (await import("./barrido-uno")).Fallos(`camion.${nombre}`);
   await B.cada(L, (x) => x.id, f); B.fin();
 }];
