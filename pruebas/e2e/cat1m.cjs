@@ -9,12 +9,6 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const t = (p, x) => p.getByText(x, { exact: true }).last();
 const shot = async (p, n, full = true) => { await p.waitForTimeout(450); await p.screenshot({ path: OUT + n, fullPage: full }); };
 const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoadState('networkidle'); return ((await p.locator('body').innerText()).match(re) || []).length; };
-// 28 dic · La lista entera, página por página: «Relevancia» rota cada día a los Pro (categoria.ts, ORDENES rel) y hay días, como el 28, sin ninguna dominicana en la primera.
-const cuentaLista = async (p, url, re) => {
-  let n = await cuenta(p, url, re); const N = Number(/Página 1 de (\d+)/.exec(await p.locator('body').innerText())?.[1] ?? 1);
-  for (let i = 2; i <= N; i++) n += await cuenta(p, `${url}?p=${i}`, re);
-  return n;
-};
 (async () => {
   const b = await chromium.launch(); const err = [];
   const watch = (p, tag) => { p.on('pageerror', e => err.push(tag + ' ' + e.message)); p.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels/.test(x.text())) err.push(tag + ' console ' + x.text()); }); };
@@ -33,18 +27,18 @@ const cuentaLista = async (p, url, re) => {
   // Por eso la cuenta exacta se mira donde no depende de ese orden: la pestaña «Por país» (el mosaico y su filtro); en las tarjetas basta con que vuelva a salir.
   const cuentaPais = async () => { await v.goto(B + '/c/comida?tab=pais'); await v.waitForLoadState('networkidle'); return ((await v.locator('[data-tl="FilaIconos"]').innerText()).match(/dominicana/gi) || []).length; };
   const paisAntes = await cuentaPais();
-  const antes = await cuentaLista(v, '/c/comida', /dominicana/gi), fichaAntes = await cuenta(v, '/n/' + BID, /dominicana/gi);
+  const antes = await cuenta(v, '/c/comida', /dominicana/gi), fichaAntes = await cuenta(v, '/n/' + BID, /dominicana/gi);
   await a.goto(B + '/admin/catalogo?c=NEG-FOOD'); await a.locator('text=SUBCATEGORÍAS').first().waitFor(); await shot(a, 'm2-categoria-d.png');
   await a.getByText('Dominicana', { exact: true }).first().locator("xpath=ancestor::*[contains(normalize-space(.),'Quitar')][1]").getByText('Quitar', { exact: true }).first().click();
   // 9b-1 · Cuántos negocios tienen «Dominicana» sale de la base (antes «10» fijo: la cuenta de una base vieja).
   const NDOM = sql("select count(*) from businesses b where b.subcategory_ids @> array[(select id from subcategories where category_id = 'NEG-FOOD' and name->>'es' = 'Dominicana')] and b.status = 'active'");
   await a.locator(`text=/Afecta a ${NDOM} negocios?/`).waitFor(); console.log(`  ✓ «Quitar» avisa: afecta a ${NDOM} negocios`); await a.locator('textarea').last().fill('Prueba: se junta con Caribeña'); await t(a, 'Quitar').click(); await a.locator('text=/Quitada. Los negocios conservan su ficha./').waitFor();
-  const despues = await cuentaLista(v, '/c/comida', /dominicana/gi), fichaDesp = await cuenta(v, '/n/' + BID, /dominicana/gi);
+  const despues = await cuenta(v, '/c/comida', /dominicana/gi), fichaDesp = await cuenta(v, '/n/' + BID, /dominicana/gi);
   const paisDesp = await cuentaPais();
   ok(antes > 0 && despues === 0 && paisAntes > 0 && paisDesp === 0 && fichaDesp < fichaAntes, `«Dominicana» en /c/comida: ${antes} → ${despues} (Por país: ${paisAntes} → ${paisDesp}) · en la ficha: ${fichaAntes} → ${fichaDesp}`);
   await a.goto(B + '/admin/catalogo?c=NEG-FOOD'); await a.locator('text=/QUITADAS · 1/').waitFor(); await shot(a, 'm3-quitada-d.png');
   await t(a, 'Restaurar').click(); await a.locator('textarea').last().fill('Fin de la prueba'); await t(a, 'Restaurar').click(); await a.locator('text=Restaurada.').waitFor();
-  const rest = await cuentaLista(v, '/c/comida', /dominicana/gi), paisRest = await cuentaPais();
+  const rest = await cuenta(v, '/c/comida', /dominicana/gi), paisRest = await cuentaPais();
   ok(rest > 0 && paisRest === paisAntes, `restaurada → /c/comida: ${rest} (Por país: ${paisRest}, igual que antes: ${paisAntes})`);
   // Agregar subcategoría
   await t(a, 'Agregar subcategoría').click(); await a.getByLabel('NOMBRE · ES / EN', { exact: true }).fill(`Pupusería ${Date.now() % 10000} / Pupuseria ${Date.now() % 10000}`); await a.locator('textarea').last().fill('La piden los vecinos'); await t(a, 'Agregar').click();
@@ -74,13 +68,13 @@ const cuentaLista = async (p, url, re) => {
   const U = sql("select id from users where phone='+15705550133'"); sql(`insert into search_alerts (user_id, city_id, query, filters) values ('${U}', 'hzl', 'Tamales oaxaqueños', jsonb_build_object('cat','NEG-FOOD'))`);
   await a.goto(B + '/admin/catalogo?tab=nosup'); await a.locator('text=/MÁS BUSCADO SIN OFERTA/').waitFor(); await shot(a, 'm5-sinoferta-d.png');
   // Filtros: apagar «Delivery» → deja de salir en la página; encender todos
-  let dAntes = await cuentaLista(v, '/c/comida', /\bDelivery\b/g);
+  let dAntes = await cuenta(v, '/c/comida', /\bDelivery\b/g);
   await a.goto(B + '/admin/catalogo?f=NEG-FOOD'); await a.getByText('FILTROS DE LA CATEGORÍA', { exact: true }).waitFor();
   // Si una corrida anterior se cortó con un filtro apagado, se empieza con todos encendidos.
-  if (sql("select count(*) from filter_options where category_id = 'NEG-FOOD' and not active") !== '0') { await a.getByText('Encender todos', { exact: true }).first().click(); await a.locator('text=Todos salen en la página.').waitFor(); await a.reload(); await a.getByText('FILTROS DE LA CATEGORÍA', { exact: true }).waitFor(); dAntes = await cuentaLista(v, '/c/comida', /\bDelivery\b/g); }
+  if (sql("select count(*) from filter_options where category_id = 'NEG-FOOD' and not active") !== '0') { await a.getByText('Encender todos', { exact: true }).first().click(); await a.locator('text=Todos salen en la página.').waitFor(); await a.reload(); await a.getByText('FILTROS DE LA CATEGORÍA', { exact: true }).waitFor(); dAntes = await cuenta(v, '/c/comida', /\bDelivery\b/g); }
   await a.getByText('Delivery', { exact: true }).first().locator("xpath=ancestor::*[.//*[@role='switch']][1]").getByRole('switch').first().click();
   await a.locator('text=/Apagado: ya no sale en la página/').waitFor(); await shot(a, 'm6-filtros-d.png');
-  const dDesp = await cuentaLista(v, '/c/comida', /\bDelivery\b/g); ok(dDesp < dAntes, `«Delivery» apagado deja de salir en /c/comida: ${dAntes} → ${dDesp}`);
+  const dDesp = await cuenta(v, '/c/comida', /\bDelivery\b/g); ok(dDesp < dAntes, `«Delivery» apagado deja de salir en /c/comida: ${dAntes} → ${dDesp}`);
   // 9b-1 · «Encender todos» es el botón (el primero): el HISTORIAL RECIENTE de abajo también dice «Encender todos» desde la segunda corrida.
   // El interruptor ya se ve apagado (el refresco de la página llegó): si se toca «Encender todos» antes, su aviso (2,6 s) sale detrás del refresco en curso.
   const swDelivery = a.getByText('Delivery', { exact: true }).first().locator("xpath=ancestor::*[.//*[@role='switch']][1]").getByRole('switch').first();

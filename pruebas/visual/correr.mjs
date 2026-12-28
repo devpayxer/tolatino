@@ -93,12 +93,7 @@ const antes = (cfg.abiertos || []).map((b) => [b, sql(`select coalesce((select o
 const minAhora = Number(sql("select (extract(hour from now() at time zone 'America/New_York') * 60 + extract(minute from now() at time zone 'America/New_York'))::int"));
 const rango = minAhora >= 11 * 60 ? '[["11:00","02:00"]]' : minAhora < 8 * 60 ? '[["00:00","09:00"]]' : '[["00:00","13:00"]]';
 for (const [b] of antes) sql(`insert into business_hours (business_id, module, weekday, open, ranges) values ('${b}', '', ${hoy}, true, '${rango}'::jsonb) on conflict (business_id, module, weekday) do update set open = true, ranges = excluded.ranges`);
-/* 28 dic · «Camiones hoy» sale en /c/comida solo mientras quede una parada hoy (la semilla pone una hasta las 9 PM): la aprobada no la tiene y el CI caía a cualquier hora
-   menos de noche (corrida 52250496158). Para la captura se apaga comida.camion y al terminar vuelve; la velocidad se mide con la fila puesta. La fila la prueban las de camión. */
-const camion = !flag("--velocidad") && sql("select enabled from feature_flags where key = 'comida.camion'") === "t";
-if (camion) sql("update feature_flags set enabled = false where key = 'comida.camion'");
-const devolverCamion = () => { if (camion) sql("update feature_flags set enabled = true where key = 'comida.camion'"); };
-const devolverHorario = () => { devolverCamion(); for (const [b, v] of antes) { if (!v) sql(`delete from business_hours where business_id = '${b}' and module = '' and weekday = ${hoy}`); else { const [o, ...r] = v.split("|"); sql(`update business_hours set open = ${o}, ranges = '${r.join("|").replace(/'/g, "''")}'::jsonb where business_id = '${b}' and module = '' and weekday = ${hoy}`); } } };
+const devolverHorario = () => { for (const [b, v] of antes) { if (!v) sql(`delete from business_hours where business_id = '${b}' and module = '' and weekday = ${hoy}`); else { const [o, ...r] = v.split("|"); sql(`update business_hours set open = ${o}, ranges = '${r.join("|").replace(/'/g, "''")}'::jsonb where business_id = '${b}' and module = '' and weekday = ${hoy}`); } } };
 console.log(`${disp.nombre} (${id}, ${disp.motor}) · ${pantallas.length} pantallas${flag("--velocidad") ? " · velocidad" : flag("--aprobar") ? " · APROBAR capturas nuevas" : ""}`);
 try {
   for (const pa of pantallas) {
