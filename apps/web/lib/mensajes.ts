@@ -243,20 +243,21 @@ export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre
 /* ── Negocio ──
    23 dic (S-73) · En la vista del equipo (soloLectura) salen cuántos mensajes hay, con quién y la fecha; el texto no se lee de la base. El equipo lee una
    conversación solo desde su caso abierto (Colas › Mensajes reportados). Guardián panelEquipoSoloLectura. */
-export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean; sinCompa: boolean };
-export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
+export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean; sinCompa: boolean; pregunta?: string | null /* en Hoy: lo último que escribió el cliente, aunque ya haya contestado El Compa */ };
+export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null, conPregunta = false /* solo el Inicio del panel nuevo */): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
   const [L, k] = await Promise.all([
     qAcceso<HiloNeg & { cur: string }>({ negocio }, 
       `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, case when $4::boolean then null else t.last_text end as last,
               t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
               t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
               hilo_compa_lee(t.id, t.business_id) is not true as "sinCompa",
+              case when $4::boolean or not $5::boolean then null else (select left(m.body, 160) from chat_messages m where m.thread_id = t.id and m.sender = 'user' and m.hidden_at is null order by m.id desc limit 1) end as pregunta,
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
               ${ISO("t.last_at")} || '|' || t.id as cur
          from chat_threads t join users u on u.id = t.user_id
         where t.business_id = $1 and t.last_text is not null and ($2 = 'todas' or t.biz_unread > 0)
           and ($3::text is null or (t.last_at, t.id) < (split_part($3, '|', 1)::timestamptz, split_part($3, '|', 2)::bigint))
-        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura()]),
+        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura(), conPregunta]),
     qAcceso<{ n: number; auto: boolean }>({ negocio }, `select (select count(*)::int from chat_threads where business_id = $1 and biz_unread > 0) as n, (select chat_auto_reply from businesses where id = $1) as auto`, [negocio]),
   ]);
   const mas = L.rows.length > 40 ? L.rows[39]!.cur : null;

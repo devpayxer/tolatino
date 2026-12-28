@@ -19,6 +19,7 @@ type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
 export type FiesPanel = { hoy?: FilaFiesta[]; det?: FiestaPanelV | null };
 import { usd as money } from "@/lib/dinero-comun";
+import { cabezaDe } from "./con-nombre";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const restan = (ms: number | null) => { if (!ms) return null; const h = (ms - Date.now()) / 36e5; return h > 0 ? Math.max(1, Math.round(h)) : 0; };
 
@@ -76,7 +77,7 @@ export function fiestaDetalle(c: Ctx): Sec {
     expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELLED"), done: E2("TERMINADA", "DONE") } as Record<string, string>)[x.st] ?? x.st.toUpperCase();
   const h = restan(x.resp), resto = Math.max(0, x.tot - x.dep);
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${x.visita ? E2("VISITA AL SALÓN", "VENUE TOUR") : E2("FIESTA", "PARTY")} · ${stL}`, t: x.numero, s: `${x.who} · ${dia} · ${horaL(x.m)}`, onBack: c.closeDet },
+    cabezaDe(c, x.who, x.numero, { type: "head", eye: `${x.visita ? E2("VISITA AL SALÓN", "VENUE TOUR") : E2("FIESTA", "PARTY")} · ${stL}`, t: x.numero, s: `${x.who} · ${dia} · ${horaL(x.m)}`, onBack: c.closeDet }),
     x.st === "pending" ? { type: "note", tone: "info", icon: "clock", t: h ? (x.dep && x.pay === "held" ? E2(`Responde en ${h} h. Si no, vence y pedimos que se suelte la retención del depósito de su tarjeta.`, `Reply within ${h} h. Otherwise it expires and we ask for the deposit hold to come off their card.`) : E2(`Responde en ${h} h. Si no, vence.`, `Reply within ${h} h. Otherwise it expires.`)) : E2("Está por vencer.", "About to expire.") } : null,
     { type: "kv", items: [
       { k: E2("SERVICIO", "SERVICE"), v: `${nm(x.svc)}${x.k === "unid" && x.qty > 1 ? ` × ${x.qty}` : x.horas ? ` · ${x.horas} h` : ""}` },

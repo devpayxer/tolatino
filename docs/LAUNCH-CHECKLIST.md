@@ -2750,6 +2750,17 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Hogar 2, HGR-65, 27 dic) Super Admin, Analítica y el reporte diario suman la comisión original (`metricas_resumir`, 0471), antes de lo devuelto y con cargos: no cuadran con Ingresos. Pide migración; la ayuda de Analítica ya lo explica.
 - [ ] **→ 9b** · (pruebas, 27 dic) `doc-sesiones` salió inestable en 52086068670: «abrir con motivo no abrió la fila» en 20 s, y pasó al repetirla. Sin causa probada; la misma función está en `adm4m`, `pro-caminos` y `pro-salidas`.
 - [ ] **→ 9b** · (pruebas, 27 dic) `prd1-corte-ui` salió inestable en 52112933195: tras elegir la hora y cambiar un precio, «Enviar pedido» no enseñó en 20 s el aviso de que una opción cambió; seguía en el paso 3. Pasó al repetirla y en el repaso. Sin causa probada: hay que descartar que el botón se quede sin respuesta.
+
+## 28 dic · Panel nuevo del negocio (LU), paquete 1 — lo que quedó anotado
+- [ ] **→ 9b** · (menor, Panel) Botones de fila: los 30 s con aviso son de la acción, no del refresco. Si la acción sale bien y el refresco se cuelga, siguen quietos, sin aviso, hasta que el navegador corte o se recargue.
+- [ ] **→ 9b** · (menor, Panel) Sin red justo después de una acción, la lista se vuelve a pintar cuando vuelve la señal, con los botones ya sueltos: ahí solo vale el margen de 600 ms.
+- [ ] **→ 9b** · (Panel nuevo) `panel.limpio` nace apagado y es para todos los negocios a la vez. Encenderlo es del fundador, en Super Admin › Sistema.
+- [ ] **→ 9b** · (Panel nuevo, paquetes siguientes) Del dibujo, lo que hoy no existe en el servidor: escoger los minutos al aceptar, mandar con DoorDash a mano, anotar una cita, la nota del cliente, la pausa general y comparar lo vendido con la semana anterior.
+- [ ] **→ 9b** · (Panel nuevo) Menú, Productos, Servicios, Delivery, Cotizaciones, Fogón, Renta y Envíos no tienen interruptor en «Agregar función»: no hay una acción del negocio que los apague.
+- [ ] **→ 9b** · **OK del fundador** (Panel nuevo, provisional): con trabajo sin terminar, «Agregar función» ofrece «Dejar de recibir nuevos»; la función sigue en el menú y sale sola al terminarlo.
+- [ ] **→ 9b** · (menor, Panel nuevo) Un delivery que lleva tu equipo no tiene el paso «Listo»: el servidor solo lo acepta en un encargo o con DoorDash pedido. Si hace falta, se decide con el paquete 2.
+- [ ] **→ 9b** · (menor, Panel nuevo) En el teléfono, tocar «Más» con algo sin guardar lo descarta sin preguntar.
+- [ ] **→ 9b** · (menor, Panel nuevo) Menú y Productos no tienen botón «Ver mi página»; sale «Ver» al guardar y está en Mi página.
 - [ ] **→ 9b** · (pruebas, 28 dic) `plan2m` salió inestable en 52193177148: al abrir «Tu plan» con la renovación vencida y una tarjeta que rechaza, no salió «intento 1 de 3» en 30 s; pasó al repetirla. Sin causa probada; sospecha: el barrido tenía el candado de ese plan en ese momento y la página salió con el estado de antes.
 - [ ] **→ 9b** · (pruebas, 28 dic) `fe-turnos` no se corre de 11:40 PM a 12:30 AM de Pensilvania: necesita dos ventanas del mismo día, y a esa hora sale en rojo (así salió en 52224867519). Falta que esa parte sirva a cualquier hora.
 - [ ] **→ 9b** · (pruebas, 28 dic) `cobro-tardio-panel-ui` falló una vez aquí, en computadora: los botones bajaron 1 px (el defecto que vigila eran unos 300 px). Seis repeticiones en verde. Sin causa probada; sospecha: la letra que termina de cargar. No se le hace esperar a la letra, porque taparía ese defecto.

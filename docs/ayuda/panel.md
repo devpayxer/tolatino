@@ -4,6 +4,7 @@ _Pantallas: DASH-PAGINA (Tu página y sus apartados Horario, Fotos y portada, Qu
 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
+- Si ves el menú nuevo, el menú, la barra y a dónde entras cambian: mira [El panel nuevo del negocio](panel-nuevo.md).
 Es donde el dueño maneja su página de To'Latino. Todo lo que cambia aquí se ve en su página al momento:
 - **Tu página:** su negocio en una tarjeta negra (abierto o cerrado, vistas y contactos de los últimos 7 días, fuerza
   del perfil), lo que le falta para tener la página completa y los apartados.
@@ -83,6 +84,7 @@ quienes tienen un negocio en To'Latino (`centro-de-ayuda.md`).
 ## English
 
 ### What it does
+- If you see the new menu, the menu, the bar and where you land are different: see [The new business dashboard](panel-nuevo.md).
 This is where the owner manages their To'Latino page. Everything that changes here shows on their page right away:
 - **Your page:** their business on a black card (open or closed, views and contacts in the last 7 days, profile strength), what is missing for the page to be
   complete and the sections.

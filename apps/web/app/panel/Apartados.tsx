@@ -24,6 +24,7 @@ import { textoPanelCancelar, contar, sinDevoluciones } from "@/lib/devolucion-ca
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cabezaDe } from "./con-nombre";
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
@@ -69,7 +70,7 @@ export function apartadoDetalle(c: Ctx): Sec {
   const muerto = ["declined", "expired", "cancelled"].includes(x.st);
   const vivas = x.lineas.filter((l) => l.st !== "removed");
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("APARTADO", "HOLD")} · ${stL}`, t: `#${x.numero}`, s: `${x.cliente} · ${money(x.tot)} ${x.pagado ? dineroApartado(c, x) : x.plan ? E2("· plan de pagos", "· layaway") : x.ship ? E2("con tarjeta", "by card") : E2("en la caja", "at the register")}`, onBack: c.closeDet },
+    cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${E2("APARTADO", "HOLD")} · ${stL}`, t: `#${x.numero}`, s: `${x.cliente} · ${money(x.tot)} ${x.pagado ? dineroApartado(c, x) : x.plan ? E2("· plan de pagos", "· layaway") : x.ship ? E2("con tarjeta", "by card") : E2("en la caja", "at the register")}`, onBack: c.closeDet }),
     { type: "rows", k: E2("LO QUE APARTÓ", "WHAT THEY HELD"), items: vivas.map((l): Fila => ({ key: l.id, ...(l.foto ? { img: `url("${l.foto}")` } : { imgIni: (l.n.es || "?").slice(0, 1) }), imgW: "44px", t: nm(l.n), s: `${l.item === null ? E2("Pieza · ", "Part · ") : ""}${l.talla ? `${E2("Talla", "Size")} ${l.talla} · ` : ""}× ${l.qty} · ${money(l.precio)}`, r: l.st === "out" ? (l.otra ? `${E2("Ofreciste la ", "Offered ")}${l.otra.label}` : E2("No había", "Out")) : money(l.total), tag: l.st === "out" ? E2("FALTA", "MISSING") : null, tone: "danger", chev: false })) },
     { type: "kv", items: x.ship ? [{ k: E2("CLIENTE", "CLIENT"), v: x.cliente }, { k: E2("ENVÍO A", "SHIP TO"), v: x.to ?? (["pending", "change_proposed"].includes(x.st) ? E2("La dirección se ve al confirmar", "The address shows once you confirm") : "—") }, { k: E2("ENVÍO", "SHIPPING"), v: x.envio ? money(x.envio) : E2("Gratis", "Free") }, { k: E2("PAGO", "PAYMENT"), v: !tieneCobros(c) ? E2("En la app", "In the app") : x.cobro.dev > 0 || x.cobro.camino > 0 ? dineroApartado(c, x) : x.cobrado != null ? `${E2("Cobrado ", "Charged ")}${money(x.cobrado)}` : muerto ? E2("No se cobró nada", "Nothing was charged") : sinCobrar(c, x) ? `${money(x.retenido ?? x.tot)} · ${sinCobrar(c, x)}` : `${E2("Retenido ", "Held ")}${money(x.retenido ?? x.tot)} · ${E2("se cobra al enviarlo", "charged when it ships")}` }]
       // TIE-0 · Un plan no tiene día ni hora, ni se paga en la caja al recogerlo: lo que falta va en sus pagos (abajo) y lo terminado ya no se cobra.
@@ -183,7 +184,7 @@ function encargoDetalle(c: Ctx, x: ApartadoPanelVista): Sec {
   const dineroL = !tieneCobros(c) ? E2("· se paga en la app", "· paid in the app") : cobrado ? (devuelto ? E2(`cobrado · ${money(devuelto)} devuelto`, `charged · ${money(devuelto)} refunded`) : E2("cobrado", "charged")) : muerto ? E2("no se cobró", "not charged") : e.cobro === "pendiente" ? E2("cobro pendiente", "charge pending") : E2("pago retenido", "payment held");
   const vivas = x.lineas.filter((l) => l.st !== "removed");
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("ENCARGO", "SPECIAL ORDER")} · ${stL}`, t: `#${x.numero}`, s: `${x.cliente} · ${money(x.tot)} ${dineroL}`, onBack: c.closeDet },
+    cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${E2("ENCARGO", "SPECIAL ORDER")} · ${stL}`, t: `#${x.numero}`, s: `${x.cliente} · ${money(x.tot)} ${dineroL}`, onBack: c.closeDet }),
     { type: "kv", items: [{ k: E2("PARA CUÁNDO", "FOR WHEN"), v: tt(e.para) }, { k: E2("CLIENTE", "CLIENT"), v: x.cliente }, { k: E2("CÓMO", "HOW"), v: E2("Por encargo · recoge en la tienda", "Special order · picks up in store") },
       { k: E2("LA PREPARACIÓN EMPIEZA", "PREPARATION STARTS"), v: tt(e.empieza) }, ...(x.imp > 0 ? [{ k: E2("IMPUESTO (INCLUIDO EN EL TOTAL)", "TAX (INCLUDED IN TOTAL)"), v: money(x.imp) }] : [])] },
   ];

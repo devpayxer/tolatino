@@ -11,6 +11,7 @@ import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, 
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cabezaDe } from "./con-nombre";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 const LIGHTS = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { ce: E2("Check engine", "Check engine"), bat: E2("Batería", "Battery"), temp: E2("Temperatura", "Temperature"), abs: E2("Frenos o ABS", "Brakes or ABS"), oil: E2("Aceite", "Oil"), tpms: E2("Presión de gomas", "Tire pressure") }; };
@@ -96,7 +97,7 @@ export function solicitudDetalle(c: Ctx): Sec {
   }
   const lado = f.lado ? PZ_LADO_ETIQ[f.lado as PzLado] : null;
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${tipo} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: `${nm(x.svc)}${(pq || pz) && x.otros > 0 ? E2(` · lo pidió a ${x.otros + 1} negocios`, ` · sent to ${x.otros + 1} businesses`) : ""}`, onBack: c.closeDet },
+    cabezaDe(c, x.quien, x.numero, { type: "head", eye: `${tipo} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: `${nm(x.svc)}${(pq || pz) && x.otros > 0 ? E2(` · lo pidió a ${x.otros + 1} negocios`, ` · sent to ${x.otros + 1} businesses`) : ""}`, onBack: c.closeDet }),
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.quien },
       ...(f.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: `${f.veh.t}${f.veh.mi ? ` · ${f.veh.mi.toLocaleString("en-US")} mi` : ""}` }] : []),
@@ -248,7 +249,7 @@ export function emergenciaDetalle(c: Ctx): Sec {
     cierre, verVisita,
   ], ed: null };
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("EMERGENCIA", "EMERGENCY")} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: tipoEm(es, x), onBack: c.closeDet },
+    cabezaDe(c, x.quien, x.numero, { type: "head", eye: `${E2("EMERGENCIA", "EMERGENCY")} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: tipoEm(es, x), onBack: c.closeDet }),
     { type: "kv", items: [
       { k: E2("QUÉ PASA", "WHAT HAPPENED"), v: tipoEm(es, x) },
       ...(auto ? [
