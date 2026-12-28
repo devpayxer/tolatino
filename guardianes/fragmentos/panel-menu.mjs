@@ -38,8 +38,8 @@ export function panelMenuPorPermiso({ existsSync, falla, sinComent }) {
   const UI = "packages/ui/src/panel/Limpio.tsx", u = existsSync(UI) ? lee(UI) : "", fila = (f) => (archivos.includes(f) ? lee(`${D}/${f}`) : "");
   if (!u.includes("if (!toqueDeRebote(e, fila)) a.onClick?.();") || !u.includes("if (toqueDeRebote(e, fila)) return;")) falla(G, UI, 0, "un botón de fila no descarta el toque que cae en la fila de otra persona");
   if (!fila("Inicio.tsx").includes('<BotonDeFila v="primary" a={x.a} fila={x.key} />') || !fila("Pedidos.tsx").includes("<BotonDeFila a={x.a} fila={x.det} />")) falla(G, D, 0, "«Aceptar» en una lista no usa el botón de fila");
-  const BL = "packages/ui/src/panel/Bloques.tsx", b = lee(BL), pn = lee("apps/web/app/panel/Panel.tsx");
-  if (!b.includes("  if (enCurso) return true;\n") || !b.includes('if (enCurso && !si) ultimoToque = { ...ultimoToque, t: Date.now(), fila: "(repintada)" }')) falla(G, BL, 0, "con una acción en curso los botones de fila siguen respondiendo");
+  const BL = "packages/ui/src/panel/Bloques.tsx", bl = lee(BL), pn = lee("apps/web/app/panel/Panel.tsx");
+  if (!bl.includes("  if (enCurso) return true;\n") || !bl.includes('if (enCurso && !si) ultimoToque = { ...ultimoToque, t: Date.now(), fila: "(repintada)" }')) falla(G, BL, 0, "con una acción en curso los botones de fila siguen respondiendo");
   if (!/filasOcupadas\(true\);[^\n]*\n\s*start\(async/.test(pn) || !pn.includes("useLayoutEffect(() => { filasOcupadas(pending); return () => filasOcupadas(false); }, [pending]);")) falla(G, "apps/web/app/panel/Panel.tsx", 0, "el panel no detiene los botones de fila mientras el servidor contesta");
   // 5 · Nace apagado, y apagado no corre nada de esto.
   pide(M, sinComent(M).replace(/\s+/g, " "), "('panel.limpio', false,", "panel.limpio no nace apagado");
