@@ -60,8 +60,8 @@ function MeVoy(c: Ctx) {
       { type: "rows", items: [
         { key: "l", t: "Luis A.", s: E2("#1091 · recoge a las 5:45 PM", "#1091 · picks up at 5:45 PM"), tag: E2("SE DEVUELVE", "REFUNDED"), tone: "danger", chev: false },
         { key: "r", t: "Rosa M.", s: E2("#1092 · recoge a las 6:00 PM", "#1092 · picks up at 6:00 PM"), tag: E2("SE DEVUELVE", "REFUNDED"), tone: "danger", chev: false },
-        { key: "a", t: "Ana P.", s: E2("#1088 · era a las 5:30 PM", "#1088 · was at 5:30 PM"), tag: E2("NO RECOGIÓ", "NOT PICKED UP"), tone: "neutral", chev: false }] }]}
-    der={[{ type: "note", tone: "warn", icon: "warning", t: E2("Te vas antes de la hora que publicaste: a quien todavía no le toca se le devuelve todo. A quien ya se le pasó la hora le vale la regla de «no lo recogió».", "You’re leaving before the time you published: anyone whose time hasn’t come is fully refunded. For anyone past their time, the “not picked up” rule applies.") },
+        { key: "a", t: "Ana P.", s: E2("#1088 · era a las 5:00 PM", "#1088 · was at 5:00 PM"), tag: E2("NO RECOGIÓ", "NOT PICKED UP"), tone: "neutral", chev: false }] }]}
+    der={[{ type: "note", tone: "warn", icon: "warning", t: E2("Te vas antes de la hora que publicaste: se le devuelve todo a quien no le ha tocado o lleva menos de 30 minutos tarde. A quien ya se le pasó la hora por más le vale la regla de «no lo recogió».", "You’re leaving before the time you published: anyone whose time hasn’t come, or who is less than 30 minutes late, is fully refunded. For anyone later than that, the “not picked up” rule applies.") },
       { type: "acts", items: [{ l: E2("Quedarme", "Stay"), v: "primary", onClick: nada }, { l: E2("Irme y devolver 2", "Leave and refund 2"), v: "danger", onClick: nada }] }]} />;
 }
 function Cancelar(c: Ctx) {
