@@ -163,7 +163,8 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     const otraVez = await v1(`select status from service_requests where number = $1`, [rz.numero]);
     ok(otraVez.status === 'sent', 'la otra solicitud sigue abierta');
     await p.getByText(rq.numero).first().waitFor({ timeout: 20000 });
-    ok(/CERRADA/.test(await p.locator('body').innerText()), 'la lista la muestra cerrada');
+    // El número ya estaba en pantalla antes de cerrarla: lo que se espera (con tope) es que la lista diga que está cerrada.
+    ok(await p.waitForFunction(() => /CERRADA/.test(document.body.innerText), null, { timeout: 20000 }).then(() => true, () => false), 'la lista la muestra cerrada');
     await p.screenshot({ path: path.join(ENT.S, 'cap', 'admin-cotizaciones-cerrada-escritorio.png') });
 
     parte('Lo suyo y lo vencido no se cierran');
