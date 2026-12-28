@@ -2752,6 +2752,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (pruebas, 27 dic) `prd1-corte-ui` salió inestable en 52112933195: tras elegir la hora y cambiar un precio, «Enviar pedido» no enseñó en 20 s el aviso de que una opción cambió; seguía en el paso 3. Pasó al repetirla y en el repaso. Sin causa probada: hay que descartar que el botón se quede sin respuesta.
 
 ## 28 dic · Panel nuevo del negocio (LU), paquete 1 — lo que quedó anotado
+- [ ] **→ 9b** · (menor, Panel) Botones de fila: los 30 s con aviso son de la acción, no del refresco. Si la acción sale bien y el refresco se cuelga, siguen quietos, sin aviso, hasta que el navegador corte o se recargue.
+- [ ] **→ 9b** · (menor, Panel) Sin red justo después de una acción, la lista se vuelve a pintar cuando vuelve la señal, con los botones ya sueltos: ahí solo vale el margen de 600 ms.
 - [ ] **→ 9b** · (Panel nuevo) `panel.limpio` nace apagado y es para todos los negocios a la vez. Encenderlo es del fundador, en Super Admin › Sistema.
 - [ ] **→ 9b** · (Panel nuevo, paquetes siguientes) Del dibujo, lo que hoy no existe en el servidor: escoger los minutos al aceptar, mandar con DoorDash a mano, anotar una cita, la nota del cliente, la pausa general y comparar lo vendido con la semana anterior.
 - [ ] **→ 9b** · (Panel nuevo) Menú, Productos, Servicios, Delivery, Cotizaciones, Fogón, Renta y Envíos no tienen interruptor en «Agregar función»: no hay una acción del negocio que los apague.

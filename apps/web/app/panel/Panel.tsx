@@ -606,7 +606,7 @@ function notaSinQuien(c: Ctx, sub: string): Bloque | null {
 /* 28 dic (LU) · Panel nuevo: la pantalla de una función dentro de «Hoy y pedidos»: sus bloques de Hoy, solos. Los pedidos en marcha los pinta su propia lista (limpio/Pedidos.tsx). */
 function hoyFuncion(c: Ctx, sub: string): (Bloque | null)[] {
   const { E2 } = c, ajustes = (k: string) => (abre(c.d, "cat") ? { l: E2("Ajustes", "Settings"), v: "secondary", onClick: () => c.go("mod", k) } : undefined);
-  if (sub === "pedidos") return [...vivosBloques(c), ...hoyPedidos(c).filter((b) => b && !b.lim), ...hoyMayoreo(c), ...hoyAyudas(c)];
+  if (sub === "pedidos") return [...vivosBloques(c), ...hoyPedidos(c).filter((b) => b && !b.lim), ...hoyMayoreo(c), ...hoyAyudas(c), filaCamion(c, "hoy"), filaSemana(c, "hoy")];
   const dos = (t: string, k: string | null, F: { pend: Fila[]; agenda: Fila[] }, mas: (Bloque | null)[]): (Bloque | null)[] => {
     const B = [...(F.pend.length ? [{ type: "rows", k: E2("TE ESPERA", "WAITING ON YOU"), items: F.pend } as Bloque] : []), ...(F.agenda.length ? [{ type: "rows", k: E2("HOY", "TODAY"), items: F.agenda } as Bloque] : []), ...mas].filter((b) => !!b);
     return [{ type: "head", t, act: k ? ajustes(k) : undefined }, ...(B.length ? B : [{ type: "empty", icon: "check", t: E2("No hay nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") } as Bloque])];

@@ -170,8 +170,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
 let hoyT: number | undefined; // la espera corta del buscador de Hoy (solo se toca en un evento, nunca al pintar en el servidor)
 const LLEVA = (E2: Ctx["E2"]): Record<string, string> => ({ equipo: E2("Mi equipo", "My team"), doordash: "DoorDash", ext: E2("App externa", "External app") });
 const cocinaEspera = (c: Ctx) => (c.med?.panel.esperan.length ?? 0) + (c.sem?.panel.alergias.length ?? 0);
-/* 28 dic (LU) · Panel nuevo › Pedidos: ¿espera algo que no está en la lista? Un encargo, algo para otro día, un «No me llegó», un puesto, lo pedido al por mayor, un pastel sin precio o una alergia. Con eso la pantalla nunca dice «No hay nada pendiente». */
-export const pedidosEsperan = (c: Ctx) => (c.ped?.hoy?.nPend ?? 0) + (c.ped?.ayudas ?? []).length + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length + (c.mped?.pst ?? 0) + cocinaEspera(c);
+/* 28 dic (LU) · Panel nuevo › Pedidos: ¿espera algo que no está en la lista? Un encargo, algo para otro día, un «No me llegó», un puesto, lo pedido al por mayor, un pastel sin precio, una alergia o «¿Ya llegaste?» del camión. Con eso la pantalla nunca dice «No hay nada pendiente». */
+export const pedidosEsperan = (c: Ctx) => (c.ped?.hoy?.nPend ?? 0) + (c.ped?.ayudas ?? []).length + (c.enc?.pend ?? 0) + (c.enc?.ape?.pend ?? 0) + (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length + (c.mped?.pst ?? 0) + cocinaEspera(c) + (c.cam?.panel.paradas[0]?.pregunta ? 1 : 0);
 export function hoyTablero(c: Ctx): (Bloque | null)[] {
   const { E2, es } = c, H = c.ped?.hoy;
   if (!H) return [];

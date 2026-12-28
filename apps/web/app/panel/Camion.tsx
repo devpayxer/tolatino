@@ -27,7 +27,7 @@ const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:$
 export function filaCamion(c: Ctx, donde: "hoy" | "vendes"): Bloque | null {
   const { E2 } = c, P = c.cam?.panel, p = P?.paradas[0];
   if (!P?.encendido || (donde === "hoy" && !p)) return null;
-  return { type: "rows", items: [{ icon: "pin", t: titulo(c), s: p ? `${dia(c, p)}, ${horas(c, p)}: ${p.lugar}` : E2("Publica dónde vas a estar y la gente pide antes.", "Publish where you’ll be and people order ahead."),
+  return { type: "rows", lim: donde === "hoy" && p?.pregunta ? "espera" : undefined, items: [{ icon: "pin", t: titulo(c), s: p ? `${dia(c, p)}, ${horas(c, p)}: ${p.lugar}` : E2("Publica dónde vas a estar y la gente pide antes.", "Publish where you’ll be and people order ahead."),
     tag: p?.pregunta ? E2("¿YA LLEGASTE?", "ARE YOU THERE?") : p?.estado === "aqui" ? E2("AHORA", "NOW") : null, tone: p?.pregunta ? "pro" : "signal", chev: true, onClick: () => c.nav(ruta(c)) }] };
 }
 const permiso = (c: Ctx, P: PanelCamion): Bloque | null => {
