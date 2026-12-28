@@ -43,6 +43,7 @@ const IGLESIAS = (E2: (a: string, b: string) => string): Record<string, { t: str
 /* A-2 · El interruptor del panel en vivo, con su nombre y qué pasa al apagarlo (el `note` de la base es de una sola lengua). */
 const PANEL = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
   "panel.en_vivo": { t: E2("Panel en vivo y con sonido", "Live dashboard with sound"), n: E2("Apagado, el panel del negocio vuelve a actualizarse solo al recargar y no suena.", "Off, the business dashboard only updates on reload again and stays silent.") },
+  "panel.limpio": { t: E2("Panel nuevo del negocio", "New business dashboard"), n: E2("Encendido, todos los negocios ven el menú, el Inicio y los Pedidos nuevos. Apagado, el panel de siempre.", "On, every business sees the new menu, Home and Orders. Off, the usual dashboard.") },
 });
 /* ADM-35 · La descripción de los demás interruptores (`note` nace en las migraciones, solo en español): lista cerrada, por su clave. */
 const NOTAS = (E2: (a: string, b: string) => string): Record<string, string> => ({
