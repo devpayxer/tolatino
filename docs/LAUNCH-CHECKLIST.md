@@ -2750,3 +2750,11 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Hogar 2, HGR-65, 27 dic) Super Admin, Analítica y el reporte diario suman la comisión original (`metricas_resumir`, 0471), antes de lo devuelto y con cargos: no cuadran con Ingresos. Pide migración; la ayuda de Analítica ya lo explica.
 - [ ] **→ 9b** · (pruebas, 27 dic) `doc-sesiones` salió inestable en 52086068670: «abrir con motivo no abrió la fila» en 20 s, y pasó al repetirla. Sin causa probada; la misma función está en `adm4m`, `pro-caminos` y `pro-salidas`.
 - [ ] **→ 9b** · (pruebas, 27 dic) `prd1-corte-ui` salió inestable en 52112933195: tras elegir la hora y cambiar un precio, «Enviar pedido» no enseñó en 20 s el aviso de que una opción cambió; seguía en el paso 3. Pasó al repetirla y en el repaso. Sin causa probada: hay que descartar que el botón se quede sin respuesta.
+
+## 28 dic · Panel nuevo del negocio (LU), paquete 1 — lo que quedó anotado
+- [ ] **→ 9b** · (Panel nuevo) `panel.limpio` nace apagado y es para todos los negocios a la vez. Encenderlo es del fundador, en Super Admin › Sistema.
+- [ ] **→ 9b** · (Panel nuevo, paquetes siguientes) Del dibujo, lo que hoy no existe en el servidor: escoger los minutos al aceptar, mandar con DoorDash a mano, anotar una cita, la nota del cliente, la pausa general y comparar lo vendido con la semana anterior.
+- [ ] **→ 9b** · (Panel nuevo) Menú, Productos, Servicios, Delivery, Cotizaciones, Fogón, Renta y Envíos no tienen interruptor en «Agregar función»: no hay una acción del negocio que los apague.
+- [ ] **→ 9b** · **Por decidir** (Panel nuevo): si una función se puede apagar con trabajo sin terminar. Hoy se puede: «Agregar función» lo avisa antes y lo que ya entró se termina en su pantalla.
+- [ ] **→ 9b** · (menor, Panel nuevo) En el teléfono, tocar «Más» con algo sin guardar lo descarta sin preguntar.
+- [ ] **→ 9b** · (menor, Panel nuevo) Menú y Productos no tienen botón «Ver mi página»; sale «Ver» al guardar y está en Mi página.

@@ -21,7 +21,7 @@ const casos = [
   [AD + 'acciones-tx.ts', 'if (!con) return', 'if (false) return', 'la exportación usa los filtros sin abrir la llave'],
   [AD + 'acciones-negocios.ts', 'leerFiltros(con)', 'leerFiltros(filtros ?? {})', 'la exportación usa los filtros sin abrir la llave'],
   [AD + 'Usuarios.tsx', 'await direccionDe(', 'await otraCosa(', 'este buscador pone lo escrito en la dirección'],
-  [P + 'Pedidos.tsx', 'const h = await direccionDe(`/panel/${c.d.id}/hoy`, s, "q",', 'const h = ((..._x: unknown[]) => `/panel/${c.d.id}/hoy?${s}`)("q",', 'este `ir` navega con lo buscado sin pasar por direccionDe'],
+  [P + 'Pedidos.tsx', 'const h = await direccionDe(`/panel/${c.d.id}/hoy${c.lim ? "/pedidos" : ""}`, s, "q",', 'const h = ((..._x: unknown[]) => `/panel/${c.d.id}/hoy?${s}`)("q",', 'este `ir` navega con lo buscado sin pasar por direccionDe'],
   [AD + 'DisputasTx.tsx', 'const ir = (', 'const verNombre = (x: string) => router.push(`/admin/usuarios?nombre=${x}`); const ir = (', 'un enlace lleva «nombre» con un dato'],
   ['apps/web/lib/repartidor-dinero.ts', '`/admin/transacciones/ajustes?r=${repartidor}`', '`/admin/usuarios?q=${nombre}`', 'un enlace lleva lo buscado en la dirección'],
   [AD + 'Crecimiento.tsx', 'onChange: setQ, onClear: () => setQ("") }', 'onChange: setQ, onClear: () => ir({ zz: q }) }', 'lo escrito en la caja'],
