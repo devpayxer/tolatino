@@ -45,7 +45,7 @@ export function jobsBloques(c: Ctx): Sec {
     progT: `${done}${E2(" de ", " of ")}${A}${E2(" solicitudes respondidas", " applications answered")}`, progR: `${pc} %`, pct: `${Math.max(done ? 3 : 0, pc)}%`, barC: "var(--tl-open-text)",
     stats: [{ k: E2("ABIERTAS", "LIVE"), v: String(open.length), s: E2("en tu página", "on your page") }, { k: E2("SOLICITUDES", "APPLICATIONS"), v: String(A), s: E2("en total", "in total") },
       { k: E2("POR RESPONDER", "TO ANSWER"), v: String(pend), s: E2("esperan tu respuesta", "waiting for your reply"), fg: pend ? "var(--tl-action)" : undefined }],
-    tools: [{ icon: "search", l: E2("Ver página", "View page"), onClick: () => c.nav(`/n/${d.id}?tab=jobs`) }, { icon: "plus", l: E2("Publicar", "Post"), onClick: () => c.det("vac:new") }] });
+    tools: [{ icon: "search", l: c.lim ? E2("Ver mi página", "View my page") : E2("Ver página", "View page"), onClick: () => (c.lim ? c.verPagina("jobs") : c.nav(`/n/${d.id}?tab=jobs`)) }, { icon: "plus", l: E2("Publicar", "Post"), onClick: () => c.det("vac:new") }] });
   const ST = ST_V(c);
   const row = (j: (typeof J.filas)[number]): Fila => ({
     icon: "brief", t: bi(j.title, es), s: `${pagoLargo(j.payFrom, j.payTo, j.tips, es)} · ${diasL(j.days, es)} · ${horarioL(j.start, j.end)}`,

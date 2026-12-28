@@ -16,7 +16,7 @@ import { iconoDe, nombreDe } from "./nombres";
 type Bs = (Bloque | null)[];
 export type MarcoProps = {
   c: Ctx; S: Bs; D: Bs | null; negocios: Bs; ir: (a: string) => void; inerte: boolean; avisoH: number; avisoRef: RefCallback<HTMLDivElement>; aviso: ReactNode; nota: ReactNode; enVivo: ReactNode; archivo: RefObject<HTMLInputElement | null>; alArchivo: (f: File[]) => void;
-  guarda: { l: string; off: boolean; sucio: boolean; falta: Bs; si: () => void; no: () => void } | null; toast: string | null; cola1: ReactNode; cola2: ReactNode;
+  guarda: { l: string; off: boolean; sucio: boolean; falta: Bs; si: () => void; no: () => void } | null; toast: string | null; verToast?: () => void; verApp: () => void; cola1: ReactNode; cola2: ReactNode;
 };
 
 /* Qué entrada queda encendida. Una pantalla de ajustes enciende la función a la que pertenece. */
@@ -39,7 +39,7 @@ export default function MarcoLimpio(p: MarcoProps) {
   const negocio = <button type="button" className="lm-neg" aria-haspopup="dialog" onClick={() => c.setUi({ sheet: "biz" })}><span>{d.name}</span>{d.negocios.length > 1 ? <Trazo d="abajo" n={16} /> : null}</button>;
   const Nav = (e: EntradaMenu) => <button key={e.k} type="button" className="lm-nv" data-nav={e.k} aria-current={aqui === e.k ? "page" : undefined} onClick={() => ir(e.a)}><IconoLimpio k={iconoDe(e.k, d.cat)} n={28} /><b>{n[e.k]}</b><Cuenta n={e.n} l={esperan(e.n)} /></button>;
   const Agregar = puedeAg ? <button key="ag" type="button" className="lm-nv" data-nav="agregar" aria-current={agregar ? "page" : undefined} onClick={() => ir("/agregar")}><span className="lm-mas-c"><Trazo d="mas" /></span><b>{E2("Agregar función", "Add a feature")}</b></button> : null;
-  const salir = volver ? <button type="button" className="lm-sal" data-nav="volver" onClick={() => c.nav("/")}><Trazo d="atras" /> {E2("Volver a To’Latino", "Back to To’Latino")}</button> : null;
+  const salir = volver ? <button type="button" className="lm-sal" data-nav="volver" onClick={p.verApp}><Trazo d="atras" /> {E2("Volver a To’Latino", "Back to To’Latino")}</button> : null;
   const de = (...g: EntradaMenu["g"][]) => E.filter((e) => g.includes(e.g)), bloques = (L: ReactNode[][]) => L.filter((x) => x.some(Boolean)).map((x, i) => <div key={i} className="lm-blq">{x}</div>);
   // Teléfono: Inicio, las dos primeras funciones y Mensajes; quien tiene menos, lo primero que tenga. Más siempre.
   const elegidas = [...de("inicio").slice(0, 1), ...de("fun").slice(0, 2), ...E.filter((e) => e.k === "mensajes")], barra = [...elegidas, ...E.filter((e) => !elegidas.includes(e))].slice(0, 4).sort((a, b) => E.indexOf(a) - E.indexOf(b)), fuera = E.filter((e) => !barra.includes(e)), enMas = !barra.some((e) => e.k === aqui);
@@ -79,7 +79,7 @@ export default function MarcoLimpio(p: MarcoProps) {
           : hoja ? <HojaLimpia l={E2("Detalle", "Details")} cerrarL={cerrarL} onCerrar={c.closeDet}><aside data-screen-label="Panel v2 · detalle" style={{ minWidth: 0, display: "flex", flexDirection: "column", margin: "0 -24px" }}><DetalleLimpio c={c} bloques={D!} cerrar={null} /></aside></HojaLimpia> : null}
       </div>
       {p.cola1}
-      {p.toast ? <AvisoCortoLimpio t={p.toast} /> : null}
+      {p.toast ? <AvisoCortoLimpio t={p.toast} l={p.verToast ? E2("Ver", "View") : undefined} onClick={p.verToast} /> : null}
       {p.cola2}
     </div>);
 }
