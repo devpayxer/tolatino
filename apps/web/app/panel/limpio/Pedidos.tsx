@@ -34,7 +34,7 @@ function lineas(c: Ctx): Linea[] {
     const al = x.trae?.alergia === "negocio" ? E2("Petición de alergia: ábrelo para contestar", "Allergy request: open it to answer") : x.trae?.alergia ? E2("Propusiste un cambio. Espera al cliente", "You suggested a change. Waiting on the client")
       : x.trae?.peticion ? frase(alergiaLinea(c, x.trae.peticion)) : x.vaTarde ? E2("Va tarde", "Running late") : x.falta ? E2("Falta quien lo lleve", "Needs someone to take it") : undefined;
     L.push({ det: `ped:${x.numero}`, g: x.st === "pend" ? "nuevos" : x.st === "ok" ? "preparando" : x.st === "ready" ? "listos" : "camino", n: nombreVisible(x.who, es), t: usd(x.amt),
-      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : comoLlega(c, x), li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null });
+      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null });
   }
   // Mercado y apartados: el estado y su frase son los de sus propias filas.
   const filas = (bs: Bloque[]) => new Map(bs.flatMap((b) => (b.type === "rows" ? b.items.map((f): [string, Fila] => [String(f.key), f]) : [])));
