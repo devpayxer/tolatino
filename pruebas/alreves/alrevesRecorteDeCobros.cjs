@@ -13,7 +13,7 @@ const casos = [
   [SC, 'a.kind === "owner" || a.partes.includes("all") || a.partes.includes("pay")', 'a.kind === "owner" || a.partes.includes("ord")', 'quien tiene esa parte'],
   [PG, '(x && !cobraPanel ? f(x) : x)', 'x', 'recorta según el permiso'],
   [PG, 'sinCob(await ayudaPanel(d.id, ruta.det.slice(4)), SC.ayudaSinCobros)', 'await ayudaPanel(d.id, ruta.det.slice(4))', 'ayudaPanel llega al navegador'],
-  [PG, '&& ord && cobraPanel ? await quedaDelPedido(', '&& ord ? await quedaDelPedido(', 'quedaDelPedido(d.id llega al navegador'],
+  [PG, '&& ord && cobraPanel ? await quedaDelPedido(', '&& ord ? await quedaDelPedido(', 'quedaDelPedido llega al navegador'],
   [PG, 'suSilla ? (a) => a : SC.ayudaSinCobros)', '(y) => y)', 'ayudaCitaPanel llega al navegador'],
   [PG, 'sinCob(await I.inscDetalle(d.id, ruta.det.slice(5), acc.yo.id), SC.inscSinCobros)', 'await I.inscDetalle(d.id, ruta.det.slice(5), acc.yo.id)', 'I.inscDetalle llega al navegador'],
   [PG, 'sinCob(await I.inscPanel(d.id), SC.listaInscSinCobros)', 'await I.inscPanel(d.id)', 'I.inscPanel llega al navegador'],
