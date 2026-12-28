@@ -6,8 +6,10 @@
    «Únete» lleva a la bienvenida. */
 import { useRouter } from "next/navigation";
 import type { Resumen } from "@/lib/mi-cuenta";
+import type { NegocioMenu } from "@/lib/panel";
 import { tagMesa } from "./citas/Citas";
 import { diaRel, horaDe } from "./fechas";
+import { filaNegocio } from "./filaNegocio";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "./Marco";
 import { tagPed } from "./pedidos/Pedidos";
 import { useSalir } from "./useSalir";
@@ -15,9 +17,9 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false, puesto = null, turnos = false }: {
+export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sanciones, borrar, com, soporte, repartir = false, puesto = null, turnos = false }: {
   puesto?: { n: number; pendientes: number } | null;
-  es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocio: { id: string; name: string } | null;
+  es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocios: NegocioMenu[];
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
   soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean; turnos?: boolean;
 }) {
@@ -34,6 +36,8 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     cells: [{ label: E2("RANGO", "RANK"), value: com ? `${com.rango} · ${es ? com.nombre.es : com.nombre.en}` : E2("Únete", "Join"), color: "var(--tl-white)", onClick: () => ir(com ? "/comunidad/rango" : "/comunidad") },
       { label: E2("MONEDAS", "COINS"), value: com ? com.monedas.toLocaleString("en-US") : "0", color: "var(--tl-pro)", onClick: () => ir(com ? "/comunidad/monedas" : "/comunidad") },
       { label: E2("RESEÑAS", "REVIEWS"), value: String(c.resenas), color: "var(--tl-signal)", onClick: () => ir("/cuenta/resenas") }] });
+  // 27 dic · Quien tiene negocio lo ve de primero, en teléfono y computadora (antes, la última fila y solo en el teléfono).
+  if (negocios.length) B.push({ type: "rows", rows: negocios.map((n) => filaNegocio(es, n, ir)) });
   // Completa tu cuenta (lo que ya se puede completar).
   const cp: [string, boolean, string | null][] = [[E2("Teléfono verificado", "Phone verified"), true, null], [E2("Tu nombre", "Your name"), !!nombre, "/cuenta/perfil"], [E2("Tu foto", "Your photo"), !!c.foto, "/cuenta/perfil"], [E2("Correo para tus recibos", "Email for receipts"), !!c.email, "/cuenta/perfil"]];
   const hechos = cp.filter((x) => x[1]).length;
@@ -102,8 +106,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     // 7b · Ayuda y soporte (MEM 850: «N CASOS ABIERTOS»): los casos con To'Latino; el horario sale de Configuración.
     { ic: "chat", t: E2("Ayuda y soporte", "Help and support"), s: `${soporte.abiertos ? `${soporte.abiertos} ${soporte.abiertos === 1 ? E2("CASO ABIERTO", "OPEN CASE") : E2("CASOS ABIERTOS", "OPEN CASES")} · ` : ""}${soporte.compa ? E2("EL COMPA · IA AL INSTANTE · ", "EL COMPA · AI RIGHT AWAY · ") : ""}${E2("EN ESPAÑOL · ", "IN SPANISH · ")}${soporte.horario.toUpperCase()}`, chev: true, on: () => ir("/soporte") },
   ] }, { type: "rows", rows: [
-    negocio ? { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: negocio.name, s: E2("TU NEGOCIO · ABRIR MI PANEL", "YOUR BUSINESS · OPEN MY DASHBOARD"), chev: true, on: () => ir(`/panel/${negocio.id}/hoy`) }
-      : { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Publica tu negocio", "List your business"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") },
+    ...(negocios.some((n) => n.dueno) ? [] : [{ ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Publica tu negocio", "List your business"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") }]),
     ...(repartir ? [filaRepartir] : []),
     ...(puesto ? [{ ic: "store", t: puesto.n ? E2("Mi puesto", "My stall") : E2("Tengo un código de puesto", "I have a stall code"), s: puesto.pendientes ? E2(`${puesto.pendientes} APARTADOS POR CONTESTAR`, `${puesto.pendientes} RESERVATIONS TO ANSWER`) : E2("MERCADO DE AGRICULTORES", "FARMERS MARKET"), chev: true, on: () => ir("/puesto") }] : []),
     { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },

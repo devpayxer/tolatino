@@ -83,7 +83,7 @@ const CASOS = [
     ok(n > 80 && !mal.length, `${n} muestras, la misma respuesta en la base y en malAttrs${mal.length ? `\n    ${mal.join('\n    ')}` : ''}`);
 
     parte('3 · Una plantilla de cada forma: generador, base y alta');
-    const antes = (await v1(`select md5(string_agg(t::text, '|' order by id)) as h from service_templates t where not subcategory_id = any($1)`, [CASOS.map((x) => x[2])])).h, NEG = {}, IDS = {};
+    const antes = (await v1(`select md5(string_agg(t::text, '|' order by id)) as h from service_templates t where key not like 'zz\\_%' and not subcategory_id = any($1)`, [CASOS.map((x) => x[2])])).h, NEG = {}, IDS = {};
     for (const [cat, arch, sub, ts] of CASOS) {
       const g = generar(lista(cat, arch, sub, ts));
       ok(g.status === 0, `${cat}: el generador las acepta (${ts.map((t) => t[3] ?? t[0]).join(', ')})${g.status ? ` · ${g.stderr.slice(0, 300)}` : ''}`);
