@@ -225,7 +225,7 @@ export async function contestarAlergia(negocio: string, persona: string, x: { id
   // Con quien contesta declarado: la base mira que sea esa persona y que atienda pedidos en ese negocio.
   const r = await hacer({ usuario: persona }, async (c): Promise<R> => {
     const city = (await c.query<{ city: string }>(`select semana_contesta($1, $2::bigint, $3::int, $4::uuid, $5::boolean) as city`, [negocio, x.id, x.v, persona, x.si])).rows[0]!.city;
-    await rastro(c, persona, "semana.alergia_contestada", "semana_cliente", x.id, city, null, { version: x.v });
+    await rastro(c, persona, "semana.peticion_contestada", "semana_cliente", x.id, city, null, { version: x.v });
     return { ok: true };
   });
   if (r.ok) await decirRespuesta(x.id).catch((e) => console.error(`[semana] plan ${x.id}: la respuesta queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));

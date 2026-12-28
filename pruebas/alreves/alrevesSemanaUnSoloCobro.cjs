@@ -53,7 +53,7 @@ const casos = [
   [U('semana_tomar'), "elsif pet = 'pendiente' then f := 'peticion_sin';", ''],
   [U('semana_tomar'), 'd.contesto_at > s.corte', 'false'],
   [C, 'if (!k.entra) return cerrar("cuenta");', ''],
-  ['apps/web/lib/semana-equipo.ts', "case when x.motivo like 'peticion%' then 'cocina' else x.motivo end as motivo", 'x.motivo'],
+  ['apps/web/lib/semana-equipo.ts', "case when x.motivo like 'peticion%' or x.motivo = 'escoger' then 'cocina' else x.motivo end as motivo", 'x.motivo'],
   [U('semana_tomar'), "elsif pet = 'rechazada' then f := 'peticion_no';", ''],
   [U('semana_tomar'), "perform pg_advisory_xact_lock_shared(hashtextextended('semana_alergia:'", "perform (hashtextextended('semana_alergia:'"],
   [U('semana_peticion'), 'select d.respuesta from semana_datos d', "select 'aceptada' from semana_datos d"],

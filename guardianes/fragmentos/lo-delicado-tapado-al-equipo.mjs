@@ -19,6 +19,7 @@ export const REGLAS = [
   [L + "admin-usuarios.ts", 'num: null, negocio: rot, biz: ""', "Usuario 360 › Dinero no dice el negocio ni el número"],
   [L + "admin-buscar.ts", "x.tapada ? { ...x, bname: rot, total: null, aprobado: null, desde: false, hasta: null } : x", "el buscador del equipo no dice el negocio ni el monto"],
   [L + "admin-notif.ts", 'claveReservada(tpl) ? { tpl: "", reservado: true }', "Envíos y Correos no nombran la plantilla reservada"],
+  [L + "delicado-equipo.ts", "|sem_peticion|sem_aviso_peticion|sem_escoge)/", "Envíos no dice que una persona tiene una alergia (comida por semana)"],
   [L + "soporte-equipo.ts", 'case when ${SOPORTE_DELICADO("c")} then $9::text else b.name end as negocio', "la lista de Soporte no dice el negocio"],
   [L + "soporte-equipo.ts", "if (c.del && !c.abierto) {", "la ficha de Soporte reservada sale cerrada"],
   [L + "soporte-equipo.ts", 'soloTomar ? null : await exigirAbierto(c, s, "support_case", k.id, k.del)', "atender un caso reservado pide abrirlo"],
