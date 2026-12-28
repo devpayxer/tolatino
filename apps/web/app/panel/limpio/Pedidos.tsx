@@ -3,7 +3,7 @@
    (Pedidos.tsx, MercadoPanel.tsx, Apartados.tsx), con sus permisos y sus condiciones: aquí solo se colocan. */
 import { useEffect, useState, type ReactNode } from "react";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { AtrasLimpio, AvanceLimpio, BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
+import { AtrasLimpio, AvanceLimpio, BotonDeFila, BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { usd } from "@/lib/dinero-comun";
 import { abre } from "@/lib/equipo-partes";
 import { nombreVisible } from "@/lib/textos-cuenta";
@@ -12,14 +12,14 @@ import type { Ctx } from "../Panel";
 import { alergiaLinea } from "../AlergiaPanel";
 import { hoyApartados } from "../Apartados";
 import { hoyMercado } from "../MercadoPanel";
-import { hoyTablero, pedidosEsperan } from "../Pedidos";
+import { hoyTablero, pedidosEsperan, reqRow } from "../Pedidos";
 import { tieneCobros } from "../cobros-permiso";
 
 type Bs = (Bloque | null)[];
 type De<T extends Bloque["type"]> = Extract<Bloque, { type: T }>;
 const GRUPOS = ["nuevos", "preparando", "listos", "camino"] as const;
 type Grupo = (typeof GRUPOS)[number];
-type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null };
+type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null; a?: Accion };
 
 export const comoLlega = (c: Ctx, x: FilaViva) => {
   const { E2 } = c, h = x.programado ?? (x.st === "ok" && x.va ? horaDe(c, x.va[1]) : null);
@@ -34,7 +34,8 @@ function lineas(c: Ctx): Linea[] {
     const al = x.trae?.alergia === "negocio" ? E2("Petición de alergia: ábrelo para contestar", "Allergy request: open it to answer") : x.trae?.alergia ? E2("Propusiste un cambio. Espera al cliente", "You suggested a change. Waiting on the client")
       : x.trae?.peticion ? frase(alergiaLinea(c, x.trae.peticion)) : x.vaTarde ? E2("Va tarde", "Running late") : x.falta ? E2("Falta quien lo lleve", "Needs someone to take it") : undefined;
     L.push({ det: `ped:${x.numero}`, g: x.st === "pend" ? "nuevos" : x.st === "ok" ? "preparando" : x.st === "ready" ? "listos" : "camino", n: nombreVisible(x.who, es), t: usd(x.amt),
-      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null });
+      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : x.rep ? E2(`. Lo lleva ${x.rep}`, `. ${x.rep} is taking it`) : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null,
+      a: c.d.soloVer || x.st !== "pend" ? undefined : reqRow(c, x).acts?.[0] }); // el mismo «Aceptar» de Inicio: con un encargo o una petición de alergia no sale, se contesta dentro
   }
   // Mercado y apartados: el estado y su frase son los de sus propias filas.
   const filas = (bs: Bloque[]) => new Map(bs.flatMap((b) => (b.type === "rows" ? b.items.map((f): [string, Fila] => [String(f.key), f]) : [])));
@@ -51,7 +52,8 @@ function lineas(c: Ctx): Linea[] {
 export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
   const { E2 } = c, H = c.ped?.hoy, tablero = !!H && /[?&](h|q|m|l|p|antes)=/.test(c.consulta ?? ""), L = lineas(c), ya = L.filter((x) => x.g === "ya");
   const nom: Record<Grupo, string> = { nuevos: E2("Nuevos", "New"), preparando: E2("Preparando", "Preparing"), listos: E2("Listos", "Ready"), camino: E2("En camino", "On the way") };
-  const Fila1 = (x: Linea) => (
+  const Fila1 = (x: Linea) => x.a ? <div key={x.det} className="lm-orc" data-on={c.ruta.det === x.det ? "" : undefined}>{Caja(x)}<BotonDeFila a={x.a} fila={x.det} /></div> : Caja(x);
+  const Caja = (x: Linea) => (
     <button key={x.det} type="button" className="lm-or" data-nuevo={x.g === "nuevos" ? "" : undefined} aria-current={c.ruta.det === x.det ? "true" : undefined} onClick={() => c.det(x.det)}>
       <span className="lm-fl"><b>{x.n}</b><b>{x.t}</b></span><p>{x.sub}</p>{x.li ? <p>{x.li}</p> : null}{x.al ? <p className="lm-al">{x.al}</p> : null}
       {x.va ? <AvanceLimpio pct={x.g === "nuevos" ? 100 - avance(x.va, c.ahora) : avance(x.va, c.ahora)} ambar={x.g === "nuevos"} /> : null}

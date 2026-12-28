@@ -34,6 +34,10 @@ export function panelMenuPorPermiso({ existsSync, falla, sinComent }) {
   pide(L, l, "export const mueveFunciones = (acc: Acceso) => !acc.soloVer && PARTES_FUNCION.some((p) => puedeParte(acc.partes, p));", "«Agregar función» se abre en la vista del equipo o sin ninguna de sus partes");
   pide(L, l, "if (!mueveFunciones(acc)) return [];", "las funciones viajan a quien no puede moverlas");
   pide(P, p, /if \(agregar && !mueveFunciones\(acc\)\) redirect\(/, "/agregar se abre sin poder mover ninguna función");
+  // 28 dic · Aceptar cobra: tocar varias veces mientras el servidor contesta aceptaba también el pedido de la fila que sube.
+  const UI = "packages/ui/src/panel/Limpio.tsx", u = existsSync(UI) ? lee(UI) : "", fila = (f) => (archivos.includes(f) ? lee(`${D}/${f}`) : "");
+  if (!u.includes("if (!toqueDeRebote(e, fila, 1500)) a.onClick?.();") || !u.includes("if (toqueDeRebote(e, fila, 1500)) return;")) falla(G, UI, 0, "un botón de fila no descarta el toque que cae en la fila de otra persona");
+  if (!fila("Inicio.tsx").includes('<BotonDeFila v="primary" a={x.a} fila={x.key} />') || !fila("Pedidos.tsx").includes("<BotonDeFila a={x.a} fila={x.det} />")) falla(G, D, 0, "«Aceptar» en una lista no usa el botón de fila");
   // 5 · Nace apagado, y apagado no corre nada de esto.
   pide(M, sinComent(M).replace(/\s+/g, " "), "('panel.limpio', false,", "panel.limpio no nace apagado");
   pide(P, p, /const lim2 = lim \? \{ \.\.\.\(await menuDelPanel\(acc\)\)/, "el menú nuevo se arma con el interruptor apagado");

@@ -161,7 +161,7 @@ export type QuienHoy = "equipo" | "doordash" | "ext";
 export type OpcHoy = { h?: string | null; q?: string | null; modo?: string | null; quien?: string | null; prog?: boolean; antes?: string | null; persona?: string | null /* quien mira, si atiende pedidos: sin ella no viaja ninguna alergia */;
   vivos?: boolean /* 28 dic (LU) · el panel nuevo: además, todo lo que está en marcha en una sola lista. No sale de la dirección: lo pide page.tsx con su interruptor */ };
 /* 28 dic (LU) · Un pedido en marcha en la lista del panel nuevo: sus millas, si le falta quien lo lleve y entre qué horas corre su barra (contestar, o prepararlo). */
-export type FilaViva = FilaHoy & { mi: number | null; falta: boolean; va: [string, string] | null; lineas: Bi };
+export type FilaViva = FilaHoy & { mi: number | null; falta: boolean; rep: string | null; /* quién de tu equipo lo lleva, el mismo nombre del detalle */ va: [string, string] | null; lineas: Bi };
 export type FilaHoy = Fila & { lleva: "equipo" | "doordash" | "ext" | null };
 /* P-2 · Hoy no mezcla los encargos de otro día: los que esperan respuesta y los aceptados cuya preparación no empieza van en su agenda (lib/encargos-panel.ts)
    y se cuentan aparte (nEncPend, nEncFuturos). Desde que empieza su preparación salen en «En cocina» como los demás. */
@@ -233,8 +233,8 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
       order by ${orden ? `${orden} desc, o.id desc` : `${K1}, ${K2}, o.id`}
       limit ${h === "pend" ? 200 : PAGINA_HOY + 1}`, v);
   const pag = r.rows.slice(0, h === "pend" ? undefined : PAGINA_HOY);
-  const enMarcha = !op.vivos ? null : (await db().query<FilaDb & { drive: boolean; ext: string | null; mi: number | null; falta: boolean; va0: Date | null; va1: Date | null; todo: NonNullable<FilaDb["trae"]> }>(
-    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext, ${NOTAS} as notas, (o.details->'to'->>'mi')::float8 as mi, (o.mode = 'delivery' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and o.driver_id is null and o.details->>'ext' is null and not ${DD} and not ${ENC}
+  const enMarcha = !op.vivos ? null : (await db().query<FilaDb & { drive: boolean; ext: string | null; mi: number | null; rep: string | null; falta: boolean; va0: Date | null; va1: Date | null; todo: NonNullable<FilaDb["trae"]> }>(
+    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext, ${NOTAS} as notas, (o.details->'to'->>'mi')::float8 as mi, (select r.display_name from delivery_drivers r where r.id = o.driver_id) as rep, (o.mode = 'delivery' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and o.driver_id is null and o.details->>'ext' is null and not ${DD} and not ${ENC}
               and coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team') as falta,
             case when o.status = 'pending' then o.sent_at when o.stage is distinct from 'ready' and o.stage is distinct from 'on_the_way' then coalesce(o.confirmed_at, o.sent_at) end as va0, case when o.status = 'pending' then o.respond_by else ${LISTO_AHORA_SQL} end as va1,
             (select jsonb_build_object('platos', coalesce(jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) filter (where l.k <= 4), '[]'::jsonb), 'mas', greatest(0, count(*) - 4)) from (select y.*, row_number() over (order by y.id) as k from operation_lines y where y.operation_id = o.id) l) as todo
@@ -243,7 +243,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   const conAlergia = (f: Fila): Fila => (f.trae && al?.has(f.numero) ? { ...f, trae: { ...f.trae, peticion: al.get(f.numero)! } } : f);
   const filas: FilaHoy[] = pag.map((x) => ({ ...conAlergia(fila(x)), viaDrive: !!x.drive && drive, lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
   const vivos: FilaViva[] | undefined = enMarcha?.map((x) => ({ ...conAlergia(fila(x)), viaDrive: !!x.drive && drive,
-      lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const, mi: x.mi, falta: x.falta, va: x.va0 && x.va1 ? [x.va0.toISOString(), x.va1.toISOString()] : null, lineas: { es: platosDe(x.todo, "es"), en: platosDe(x.todo, "en") } }));
+      lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const, mi: x.mi, rep: x.mode === "delivery" ? x.rep : null, falta: x.falta, va: x.va0 && x.va1 ? [x.va0.toISOString(), x.va1.toISOString()] : null, lineas: { es: platosDe(x.todo, "es"), en: platosDe(x.todo, "en") } }));
   return {
     vivos, h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,

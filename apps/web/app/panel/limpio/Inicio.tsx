@@ -2,7 +2,7 @@
 /* 28 dic (LU) · Panel nuevo › Inicio: lo que te espera, lo vendido, lo que falta hoy y lo que todavía no usas. Los datos y las acciones son los bloques de Hoy de siempre (Panel.tsx › hoy):
    los que tienen sitio en el dibujo van ahí; los demás siguen debajo, en su orden. */
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, Trazo, type IconoLimpioId } from "@tolatino/ui/limpio";
+import { BotonDeFila, frase, IconoLimpio, PanelBloquesLimpio, Trazo, type IconoLimpioId } from "@tolatino/ui/limpio";
 import { usd } from "@/lib/dinero-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { Ctx } from "../Panel";
@@ -13,6 +13,8 @@ import { Sugeridas } from "./Funciones";
 const HORA = /^\d{1,2}(:\d\d)? (AM|PM)$/;
 /* «Cita #C-12» + «Rosa · Corte · hoy · 3:00 PM» se dice con la persona primero. */
 const conPersona = (x: Fila) => { const p = String(x.s ?? "").split(" · ").filter(Boolean); return x.t.includes("#") && p.length > 1 ? { t: p[0]!, p: p.slice(1) } : { t: x.t, p }; };
+/* «Lunes 28 de diciembre»: el día de la ciudad, que manda el servidor. */
+const fechaHoy = (ymd: string, es: boolean) => { const s = new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${ymd}T12:00:00Z`)); return es ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(",", "") : s; };
 type Espera = { key: string; k: IconoLimpioId; t: string; s: string; abrir: () => void; a: Accion };
 const ICONOS: Record<string, IconoLimpioId> = { calendar: "citas", restaurant: "rsv", bag: "pedidos", truck: "entrega", ticket: "eventos", users: "gente", chat: "msj", bubble: "msj", star: "nov", wrench: "taller", edit: "cot", brief: "jobs", store: "tienda", party: "rsv" };
 
@@ -39,12 +41,12 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
   }
   const espera = (c.lim?.entradas ?? []).reduce((n, e) => n + (e.n ?? 0), 0), v = c.lim?.ventas ?? 0;
   return (<>
-    <div className="lm-cb"><div><h1 className="lm-h1">{saludo}</h1></div></div>
+    <div className="lm-cb"><div><h1 className="lm-h1">{saludo}</h1><p className="lm-in">{fechaHoy(d.hoy.fecha, es)}</p></div></div>
     <PanelBloquesLimpio bloques={avisos} atras={at} />
     {E.length ? <><h2 className="lm-st">{E2("Te espera", "Waiting on you")}</h2><div className="lm-ls" role="list">{E.map((x) => (
       <div key={x.key} role="listitem" className="lm-fi"><div className="lm-es"><IconoLimpio k={x.k} n={42} />
         <span className="lm-tx" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={x.abrir} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); x.abrir(); } }}><b>{x.t}</b><p className="lm-dl">{x.s}</p></span>
-        {d.soloVer ? null : <BotonLimpio v="primary" disabled={x.a.off} onClick={x.a.onClick}>{x.a.l}</BotonLimpio>}</div></div>))}</div></>
+        {d.soloVer ? null : <BotonDeFila v="primary" a={x.a} fila={x.key} />}</div></div>))}</div></>
       : espera ? null : <div className="lm-dia" role="status"><Trazo d="listo" n={22} /><b>{E2("Estás al día. No hay nada esperando.", "You are all caught up. Nothing is waiting.")}</b></div>}
     {c.vendido == null ? null : <div className="lm-vt"><strong>{usd(c.vendido)}</strong><p>{v ? E2(`${v} ${v === 1 ? "venta" : "ventas"} hoy.`, `${v} ${v === 1 ? "sale" : "sales"} today.`) : E2("Todavía no hay ventas hoy.", "No sales yet today.")}</p></div>}
     <p className="lm-in">{d.kpis.viewsToday === 1 ? E2("1 vista a tu página hoy.", "1 view of your page today.") : E2(`${d.kpis.viewsToday} vistas a tu página hoy.`, `${d.kpis.viewsToday} views of your page today.`)}</p>

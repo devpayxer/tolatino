@@ -8,6 +8,7 @@
 // Todo es propio (negocio, personas y pedido de esta corrida); el interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
+const { hidratado } = require('../lib/hidratado.cjs');
 const { execSync } = require('child_process');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const B = ENT.B, ID = String(Date.now()).slice(-7), N = 'menu-limpio-' + ID, P = '/panel/' + N;
@@ -64,6 +65,17 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const catF = (await abrir(d)).lim.funciones.filter((f) => ['pedidos', 'citas', 'rsv', 'jobs'].includes(f.k)).map((f) => f.k);
     await caso('cat', '/vendes/menu', ['menu', 'jobs', 'agregar'], catF);
     await caso('pay', '/cobros', ['cobros'], []);
+    // Pedidos: «Aceptar» en la fila (un doble toque acepta uno solo), quién lo lleva, y el día en Inicio
+    ok(/(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de [a-z]+/.test((await abrir(d, '/hoy')).texto), 'Inicio dice el día y la fecha');
+    const cierra = () => sql(`update operations set status = 'cancelled', cancelled_at = now() where business_id = '${N}' and status in ('pending', 'confirmed')`), aceptados = () => +sql(`select count(*) from operations where business_id = '${N}' and status = 'confirmed'`);
+    for (const ruta of ['/hoy', '/hoy/pedidos']) {
+      cierra(); pedido('pending'); pedido('pending'); await abrir(d, ruta);
+      const bt = d.locator('main .lm-b').filter({ hasText: /^Aceptar$/ }); await hidratado(bt.first()); ok(await bt.count() === 2, `${ruta}: cada pedido nuevo trae su «Aceptar»`);
+      const c = await bt.first().boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2; for (let i = 0; i < 8; i++) { await d.mouse.click(x, y); await d.waitForTimeout(90); } // la lista sube entre medio
+      for (let i = 0; i < 40 && !aceptados(); i++) await d.waitForTimeout(250); await d.waitForTimeout(2000); ok(aceptados() === 1, `${ruta}: tocar varias veces seguidas acepta un solo pedido`);
+    }
+    const rep = sql(`insert into delivery_drivers (business_id, display_name, user_id, status, accepted_at) values ('${N}', 'Juan Lleva', '${eq.nada.u}', 'active', now()) returning id`), zd = pedido('confirmed');
+    sql(`update operations set mode = 'delivery', stage = 'on_the_way', driver_id = ${rep} where number = '${zd}' and business_id = '${N}'`); ok(/Lo lleva Juan Lleva/.test((await abrir(d, '/hoy/pedidos')).texto), 'Pedidos dice en la fila quién lo lleva');
     // 6 · La cuenta de un pedido con tarjeta
     const tarjeta = (cargo, comision, devuelto) => { const z = pedido('confirmed'), op = sql(`select id from operations where number = '${z}' and business_id = '${N}'`);
       sql(`update operations set pay_mode = 'app', confirmed_at = now() where id = ${op}; insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, service_cents, fee_cents, refunded_cents, status, simulated, card_brand, card_last4, held_at, captured_at)

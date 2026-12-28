@@ -42,6 +42,11 @@ export function Trazo({ d, n = 18 }: { d: keyof typeof TRAZOS; n?: number }) {
 export function BotonLimpio({ v = "secondary", grande, ancho, ...p }: { v?: string; grande?: boolean; ancho?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" {...p} className={`lm-b${grande ? " lm-g" : ""}${ancho ? " lm-ancho" : ""}`} data-v={v} />;
 }
+/* El botón de una fila de una lista que se mueve al contestar: el segundo toque, que caería en la fila de otra persona, no cuenta (toqueDeRebote).
+   Segundo y medio y no 600 ms: mientras el servidor contesta el botón está apagado y sus toques no se ven, así que el margen cubre esa espera. */
+export function BotonDeFila({ a, fila, v = a.v ?? "secondary" }: { a: Accion; fila: string; v?: string }) {
+  return <BotonLimpio v={v} disabled={a.off} onClick={(e) => { e.stopPropagation(); if (!toqueDeRebote(e, fila, 1500)) a.onClick?.(); }}>{a.l}</BotonLimpio>;
+}
 export function AtrasLimpio({ onClick, l }: { onClick: () => void; l: string }) { return <button type="button" className="lm-x" aria-label={l} onClick={onClick}><Trazo d="atras" n={22} /></button>; }
 
 /* La barra de pasos: los hechos y el de ahora, en morado. */
@@ -75,7 +80,7 @@ export function InterruptorLimpio(p: { on: boolean; label: string; busy?: boolea
 
 const Lk = ({ l, onClick }: { l: string; onClick?: () => void }) => <button type="button" className="lm-lk" onClick={onClick}>{l}</button>;
 const Acts = ({ items, fila }: { items: Accion[]; fila?: string }) => (
-  <div className="lm-acts">{items.map((a, i) => <BotonLimpio key={i} v={a.v ?? "secondary"} disabled={a.off} onClick={(e) => { if (fila !== undefined) { e.stopPropagation(); if (toqueDeRebote(e, fila)) return; } a.onClick?.(); }}>{a.l}</BotonLimpio>)}</div>);
+  <div className="lm-acts">{items.map((a, i) => <BotonLimpio key={i} v={a.v ?? "secondary"} disabled={a.off} onClick={(e) => { if (fila !== undefined) { e.stopPropagation(); if (toqueDeRebote(e, fila, 1500)) return; } a.onClick?.(); }}>{a.l}</BotonLimpio>)}</div>);
 
 function FilaLimpia({ x }: { x: Fila }) {
   const tg = x.tgOn !== undefined, dentro = !!x.sel || x.qv !== undefined || tg, solo = x.acts?.length === 1 && !x.r && !x.tag && !tg, chev = x.chev !== undefined ? x.chev : !!x.onClick && !x.acts && !tg;

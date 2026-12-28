@@ -136,9 +136,9 @@ const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok
 /* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
    Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí. */
 let ultimoToque = { t: 0, x: 0, y: 0, fila: "" };
-export const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
+export const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string, ms = 600): boolean => {
   if (!e || !e.detail) return false;
-  const a = ultimoToque, t = Date.now(), rebote = t - a.t < 600 && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
+  const a = ultimoToque, t = Date.now(), rebote = t - a.t < ms && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
   if (!rebote) ultimoToque = { t, x: e.clientX, y: e.clientY, fila };
   return rebote;
 };
