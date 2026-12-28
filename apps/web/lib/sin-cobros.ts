@@ -159,3 +159,7 @@ export function respuestaSegunCobros<R extends { ok: boolean }>(a: { kind: strin
   const { soltada: _s, cobro: _c, monto: _i, devolucion: _d, dinero: _n, dicho: _h, mensaje: _m, ...x } = r as R & { soltada?: unknown; cobro?: unknown; monto?: unknown; dicho?: unknown; devolucion?: unknown; dinero?: unknown; mensaje?: unknown };
   return { ...x, ...(neutro ? { mensaje: neutro } : {}) } as unknown as R;
 }
+
+/* C-10 · La comida por semana: sin decir qué pagos faltan. */
+export const semanaSinCobros = <T extends { porCobrar: number }>(x: T): T => ({ ...x, porCobrar: 0 });
+export const semanasSinCobros = <T extends { semanas: { porCobrar: number }[] }>(x: T): T => ({ ...x, semanas: x.semanas.map(semanaSinCobros) });

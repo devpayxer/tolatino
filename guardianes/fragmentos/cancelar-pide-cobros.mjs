@@ -29,6 +29,8 @@ const PORQUE = {
   "acciones-mias#miCitaMarcar": "sus seis pasos (llegó, en camino, ya llegué, empezar, listo, no había nadie) no aceptan, no rechazan y no cancelan: ninguno devuelve ni deja elegir un monto (lo guarda misCitasSoloLoMio)",
   "acciones-fiesta#fiestaNoEstaba": "decir que el cliente no estaba abre un caso que decide el equipo de To'Latino; quien toca no devuelve nada ni elige el monto",
   "acciones-mercado#mercPaso": PASOS, "acciones-mayoreo#mayoreoPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
+  "acciones-camion#camionMarcar": "«Estoy aquí», «Voy tarde», «Me voy» y dejar de repetir: ninguno cancela. Al terminar corre lo que ya tocaba por regla (lo que el barrido haría en un minuto); quien toca no elige devolver ni el monto",
+  "acciones-camion#camionMover": "cambiar de lugar pregunta a cada persona; vuelve por regla a quien no contesta a tiempo. Quien toca no elige devolver ni el monto",
   "acciones-pedidos#pedidoAjuste": "solo propone un cambio por alergia: su aviso (ord_cambio) nunca es el de un encargo, que es el único que devuelve (se comprueba abajo)",
 };
 // [archivo, función que cancela, archivo de la acción, función que llama]

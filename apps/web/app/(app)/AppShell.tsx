@@ -81,13 +81,13 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
     if (!abierta && !CON_CIUDAD.test(ruta)) router.push("/");
     else refrescar(router);
   };
-  const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
+  const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/camiones") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
   // Buscar en el teléfono es pantalla completa: sin encabezado ni barra inferior (prototipo showMHeader / showNav).
   const pantallaCompleta = !desk && (ruta.startsWith("/buscar") || /^\/n\/[^/]+\/licencia/.test(ruta)); // Licencia: su propia barra (showMHeader false)
   // Pantallas de detalle (prototipo showMBrand): encabezado compacto y sin barra inferior en el teléfono.
   // C-002 · En el teléfono, la página de categoría lleva su buscador sobre la portada: el header va sin buscador (sigue la barra de abajo).
   const sinBuscador = !desk && ruta.startsWith("/c/");
-  const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|pastel\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/|venta\/)/.test(ruta);
+  const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|pastel\/|semana\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/|venta\/|camiones)/.test(ruta);
   const ir = (id: string) => router.push(id === "me" && !yo ? "/entrar" : RUTAS[id] ?? "/");
   // 9h · Con el interruptor growth.landing (producción en acceso anticipado, 9t), «/» es la landing: trae su propio encabezado y su pie.
   if (landing && ruta === "/") return <>{children}</>;

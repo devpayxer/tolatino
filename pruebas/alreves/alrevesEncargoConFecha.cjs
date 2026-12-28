@@ -61,8 +61,8 @@ const casos = [
   [G, PD, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
   [G, PD, 'if (E) await guardarEncargo(c,', 'if (E) await guardarLuego(c,'],
   [G, PD, 'if (!conTarjeta && !E.efectivo)', 'if (false)'],
-  [G, PD, 'const auto = !E && ', 'const auto = '],
-  [G, PD, 'if (!E) for (const [id, q] of cuenta)', 'for (const [id, q] of cuenta)'],
+  [G, PD, ': !E && solo.auto', ': solo.auto'],
+  [G, PD, 'if (deHoy) for (const [id, q] of cuenta)', 'for (const [id, q] of cuenta)'],
   // A la cocina hoy; «Listo» o «Entregado» antes de su día; aceptado sin cobro; cancelar por el camino de siempre; inventario de más; copiar sin personalizar.
   [G, PS, '${o.enc ? "accepted" : "preparing"}', 'preparing'],
   [G, PS, 'if (o.enc && paso === "listo" && !o.enc.listo) return', 'if (false) return'],

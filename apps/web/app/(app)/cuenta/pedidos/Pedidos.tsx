@@ -11,6 +11,7 @@ import { diaCorto, horaDe, mesLargo } from "../fechas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ApartadoCuenta } from "@/lib/apartados";
 import type { MedidaMia } from "@/lib/medida";
+import type { misSemanas } from "@/lib/semana";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 
 import { usd as money } from "@/lib/dinero-comun";
@@ -22,7 +23,7 @@ export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] 
     : st === "no" ? [E2("NO LO ACEPTARON", "NOT ACCEPTED"), "neutral"] : st === "exp" ? [E2("SIN RESPUESTA", "NO REPLY"), "neutral"] : [E2("CANCELADO", "CANCELED"), "neutral"];
 };
 
-export function Pedidos({ puestos = [], medidas = [], d, f, es, yo, pagina, apartados = [] }: { puestos?: ApartadoCliente[]; medidas?: MedidaMia[] /* C-7c · los pedidos de precio que siguen abiertos */; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
+export function Pedidos({ puestos = [], medidas = [], semanas = [], d, f, es, yo, pagina, apartados = [] }: { puestos?: ApartadoCliente[]; medidas?: MedidaMia[] /* C-7c · los pedidos de precio que siguen abiertos */; semanas?: Awaited<ReturnType<typeof misSemanas>> /* C-10 · sus planes de comida por semana */; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const ir = (q: string) => router.push("/cuenta/pedidos" + q);
@@ -34,6 +35,13 @@ export function Pedidos({ puestos = [], medidas = [], d, f, es, yo, pagina, apar
     B.push({ type: "sec", t: E2("Pasteles a la medida", "Custom cakes"), mt: "4px" });
     B.push({ type: "rows", rows: medidas.map((m): Fila => { const ve = m.vence ? diaTexto(m.vence.slice(0, 10)) : null, para = diaTexto(m.fecha); return { key: m.id, ini: m.negocio.slice(0, 1), t: `${es ? m.nombre.es : m.nombre.en || m.nombre.es} · ${E2(`${m.porciones} porciones`, `${m.porciones} servings`)}`, tag: m.estado === "precio" ? [E2("TIENE PRECIO", "PRICE IS IN"), "signal"] : [E2("ESPERA PRECIO", "NEEDS A PRICE"), "action"],
       s: `${m.negocio}${E2(" · PARA EL ", " · FOR ")}${es ? para.es : para.en}${ve ? `${E2(" · VALE HASTA EL ", " · GOOD UNTIL ")}${es ? ve.es : ve.en}` : ""}`.toUpperCase(), v: m.cents != null ? money(m.cents) : undefined, chev: true, on: () => router.push(`/pastel/p/${m.id}`) }; }) });
+  }
+  // C-10 · Los planes de comida por semana que siguen, con lo próximo de cada uno.
+  if (semanas.length) {
+    B.push({ type: "sec", t: E2("Comida por semana", "Weekly meals"), mt: "4px" });
+    B.push({ type: "rows", rows: semanas.map((m): Fila => { const dia = m.dia ? diaTexto(m.dia) : null; return { key: `sem-${m.id}`, ini: m.negocio.slice(0, 1), t: `${m.negocio} · ${E2(`${m.dias} platos a la semana`, `${m.dias} meals a week`)}`,
+      tag: m.pide ? [E2("FALTA TU RESPUESTA", "NEEDS YOU"), "action"] : m.estado === "activo" ? [E2("ACTIVO", "ACTIVE"), "signal"] : [E2("EN PAUSA", "PAUSED"), "neutral"],
+      s: (m.estado !== "activo" ? E2("SIN COMIDA NI COBROS", "NO MEALS, NO CHARGES") : dia ? `${E2("PARA EL ", "FOR ")}${es ? dia.es : dia.en}` : E2("SIN PRÓXIMA SEMANA", "NO UPCOMING WEEK")).toUpperCase(), chev: true, on: () => router.push(`/semana/p/${m.id}`) }; }) });
   }
   // 9t · Apartados (diseño ordersV: «LO RECOGES Y PAGAS EN EL LOCAL»): los que siguen vivos, cada uno con su página, cómo llegar y el negocio.
   if (f === "todo" && apartados.length) {
@@ -58,7 +66,7 @@ export function Pedidos({ puestos = [], medidas = [], d, f, es, yo, pagina, apar
     }) });
   }
   B.push(...bloquesPuestos(puestos, es, (h) => router.push(h))); // P-3 · Apartados en el mercado
-  if (!d.filas.length && !puestos.length && !medidas.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
+  if (!d.filas.length && !puestos.length && !medidas.length && !semanas.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
     s: E2("Pide a los negocios de tu ciudad y aquí ves cada pedido con su recibo.", "Order from businesses in your city and every order shows here with its receipt."), cta: E2("Pedir comida", "Order food"), onCta: () => router.push("/negocios") });
   // Por mes; los que van en curso, arriba.
   const grupos = new Map<string, MiPedido[]>();
