@@ -17,7 +17,7 @@ X.correr(async () => {
   const antes = await q1(`select enabled, scope, cities from feature_flags where key = $1`, [FL]), T = NN.telLibre(), T2 = NN.telLibre(), equipo = NN.telLibre(), soloMenu = NN.telLibre(), soloPed = NN.telLibre(), nombre = `Sazón Prueba ${X.RUN}`;
   const N = await X.negocio({ nombre }), P = L('semana-panel'), S = L('semana'), C = L('semana-cobro'); let b;
   const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } finally { c.release(); } };
-  const corte = (s, en) => quieta(`update semanas set corte = now() + $2::interval, recoge_de = date_trunc('hour', now()) + interval '3 days', recoge_a = date_trunc('hour', now()) + interval '3 days 4 hours' where id = $1::bigint`, [s, en]);
+  const corte = async (s, en) => { await quieta(`update semanas set corte = now() + $2::interval, recoge_de = date_trunc('hour', now()) + interval '3 days', recoge_a = date_trunc('hour', now()) + interval '3 days 4 hours' where id = $1::bigint`, [s, en]); await quieta(`update semana_datos d set contesto_at = d.contesto_at - interval '1 day' where d.cliente_id in (select x.cliente_id from semana_cajas x where x.semana_id = $1::bigint)`, [s]); };
   try {
     await db.query(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = $1`, [FL]);
     await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["09:00","18:00"]]' from generate_series(0, 6) d on conflict do nothing`, [N.id]);
