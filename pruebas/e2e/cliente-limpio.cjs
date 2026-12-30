@@ -61,6 +61,7 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     // 4 · Lista
     await ve(m, '/c/comida'); const cuenta = async (p) => +(await p.locator('[data-resultados]').getAttribute('data-resultados')), todos = await cuenta(m);
     ok(todos > 0 && await m.locator('[data-lista] [data-tl="TarjetaCategoria"]').count() > 0, `lista: ${todos} negocios con su tarjeta`);
+    ok(await m.locator('[data-lista] [data-tl="TarjetaCategoria"]').evaluateAll((L) => L.every((e) => e.querySelectorAll('a[href^="/n/"]').length === 1)), 'lista: cada tarjeta es un enlace a su página');
     const bf = m.locator('.lc-chips button').first(); await hidratado(bf); await bf.click();
     const hoja = m.locator('[data-tl="HojaFiltros"]'); await hoja.waitFor(); ok(true, 'lista: «Filtros» abre su hoja en el teléfono');
     const op = hoja.locator('a.lc-opp').filter({ has: m.locator('small') }).first(), cuantos = +(await op.locator('small').innerText()); await op.click(); await m.waitForURL(/f=/);
