@@ -10,7 +10,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ComponentType } from "react";
+import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { quedan as quedanEsp } from "@/lib/eventos-especiales";
 import { dinero, hora } from "@/lib/evt-comun";
 import type { FichaEvt } from "@/lib/evt-publico";
@@ -34,7 +34,16 @@ function tema(dark: boolean) {
     : { dark, bg: "var(--tl-white)", fg: "var(--tl-ink)", card: "var(--tl-paper)", ac: "var(--tl-action)", acT: "rgba(75,55,245,.1)", ok: "var(--tl-open-text)", okBg: "rgba(0,229,196,.12)", okBd: "rgba(0,168,143,.3)", warn: "var(--tl-pro-ink)", chipBg: "var(--tl-ink)", chipFg: "var(--tl-white)", bar: "rgba(247,246,243,.96)", cta: "var(--tl-ink)", w };
 }
 
-export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: boolean }) {
+/* 30 dic (MF) · Con cliente.limpio, limpio/PuertaEventos.tsx pone `Vista`: la pantalla nueva pinta con todo lo que esta ya decidió (barra, avisos, textos y acciones). */
+export type CtxFicha = { f: FichaEvt; es: boolean; pend: boolean;
+  barra: { p: string; s: string; cta: string; on: (() => void) | null; activo: boolean; alt?: { t: string; on: () => void } };
+  rows: { ic: string; t: string; s: string; link?: string; on?: () => void }[]; tags: string[]; st: { t: string; s: string } | null; linea: string; pol: string; antes: string[]; van: string | null; freeT: string; freeS: string;
+  personas: { max: number; valor: number; nota: string; cabe: (n: number) => boolean; elegir: (n: number) => void } | null;
+  lista: boolean; espera: "offered" | "otro"; tiposV: { n: string; s?: string; p: number; quedan: number; vale?: string }[]; abierta: boolean; aviso: string | null;
+  mesasV: { z: string; seats: number; min: number; dep: number; quedan: number }[]; mesaNota: string; ahora: number; resta: (m: number) => string;
+  saved: boolean; guardar: () => void; toastEl: ReactNode; compartir: () => void; llegar: (() => void) | null; ir: (href: string) => void };
+
+export function FichaEvento({ f, es, Vista }: { f: FichaEvt; es: boolean; conSesion: boolean; Vista?: ComponentType<CtxFicha> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es);
   const router = useRouter(), path = usePathname(), [pend, start] = useTransition(), { toast, el } = useToast();
   const th = tema(f.dark), w = th.w;
@@ -344,6 +353,10 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
     <button type="button" disabled={pend} onClick={() => barra.on?.()} className={`whitespace-nowrap font-extrabold ${d ? "flex-1 rounded-[14px] p-3.5 text-center text-[14px]" : "rounded-[14px] px-[26px] py-[13px] text-[14px]"}`} style={{ background: barBg, color: barFg, opacity: pend ? 0.6 : 1 }}>{pend ? E2("Un momento…", "One moment…") : barra.cta}</button>
   );
   const altB = (d: boolean) => (barra.alt ? <button type="button" onClick={barra.alt.on} className={`whitespace-nowrap rounded-[14px] font-extrabold ${d ? "px-4 py-3.5 text-[13px]" : "px-[15px] py-[13px] text-[13px]"}`} style={{ background: w[".1"], color: th.fg }}>{barra.alt.t}</button> : null);
+
+  if (Vista) return <Vista {...{ f, es, pend, barra, rows, tags, st, linea, pol, antes, van, freeT, freeS, lista, abierta, mesasV, ahora, resta, saved, compartir, tiposV }}
+    personas={conParty ? { max: party.length, valor: pk, cabe, elegir, nota: lista ? E2(`Hasta ${party.length} por grupo en la lista de espera.`, `Up to ${party.length} per group on the waitlist.`) : rv ? E2("Puedes cambiarlo hasta el día del evento.", "You can change it until the day of the event.") : E2(`Hasta ${f.partyMax} por RSVP.`, `Up to ${f.partyMax} per RSVP.`) } : null}
+    espera={mw?.estado === "offered" ? "offered" : "otro"} aviso={vt?.aviso ?? null} mesaNota={mesaNote} guardar={() => void g.toggle(f.id)} toastEl={el} llegar={llegar ? irMapa : null} ir={(h) => router.push(h)} />;
 
   return (
     <div data-pantalla="APP-EVT-LISTING" data-tema={f.dark ? "oscuro" : "claro"} style={{ background: th.bg, color: th.fg }}>
