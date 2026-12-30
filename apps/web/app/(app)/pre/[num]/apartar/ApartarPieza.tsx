@@ -4,6 +4,7 @@
    Compuesto con las piezas del Apartado de la Tienda. */
 import * as UI from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OpcionesPieza } from "@/lib/apartados";
@@ -12,6 +13,10 @@ import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { verAviso } from "@/lib/ver-aviso";
+import { enFrase } from "@tolatino/ui/limpio-frase";
+
+// La vista del dibujo aprobado (cliente.limpio): se pide solo con el interruptor encendido.
+const ApartarL = dynamic(() => import("./limpio/Vista").then((m) => m.ApartarL), { loading: () => null });
 
 type N = "Icon" | "Button" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,7 +27,7 @@ const exacto = (c: number) => usd(c); // la regla única del dinero: «$99», «
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 
-export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
+export function ApartarPieza({ o, es, limpio = false }: { o: OpcionesPieza; es: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), num = o.numero;
   const [nota, setNota] = useState(""), [sms, setSms] = useState(true), [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
@@ -45,6 +50,10 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   const cuando = dia && h != null ? `${dL(dia)} · ${hL(h)}` : "—";
   const filas: [string, string][] = [[E2("PIEZA", "PART"), o.pieza], ...(ll ? [[E2("PRECIO", "PRICE"), E2(`${exacto(o.precio)} por llanta · ${o.n} llantas = ${exacto(o.total)}`, `${exacto(o.precio)} per tire · ${o.n} tires = ${exacto(o.total)}`)] as [string, string]] : [[E2("PRECIO", "PRICE"), exacto(o.precio)] as [string, string]]), [E2("DÓNDE", "WHERE"), o.negocio.alConfirmar ? E2("El negocio te da la dirección al confirmar", "The business gives you the address when it confirms") : o.negocio.dir || o.negocio.nombre],
     [E2("CUÁNDO", "WHEN"), cuando], [E2("TE LA GUARDAN", "HELD FOR"), E2(`${o.horas} horas`, `${o.horas} hours`)], [E2("CÓMO SE PAGA", "HOW YOU PAY"), E2("En caja, al recogerla", "At the counter, when you pick it up")]];
+  const ponDia = (id: string) => { setI(Number(id.slice(1))); setH(null); }, ponHora = (t: string) => { const m = dia?.horas.find((z) => hL(z) === t); if (m != null) setH(m); }, volver = () => router.push(`/pre/${num}`);
+  const llegan = o.desde > 0 ? E2(`La consiguen en ${o.desde} días: eliges desde ese día.`, `They can get it in ${o.desde} days: you pick from that day.`) : null, guardan = E2(`Te la guardan ${o.horas} horas desde esa hora.`, `They hold it ${o.horas} hours from that time.`);
+  if (limpio) return <ApartarL es={es} volver={volver} pieza={o.pieza} negocio={o.negocio.nombre} foto={o.negocio.foto} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow) }))} dia={`d${i}`} onDia={ponDia} ayuda={llegan} horas={(dia?.horas ?? []).map(hL)} hora={h != null ? hL(h) : null} onHora={ponHora} guarda={guardan}
+    nota={nota} onNota={setNota} sms={sms} onSms={() => setSms(!sms)} filas={filas.map(([k, v]) => [enFrase(k), v === "—" ? E2("Sin escoger", "Not chosen") : v.replaceAll(" · ", ", ")])} falta={miss} error={error} ocupado={ocupado} enviar={() => void enviar()} capas={llave.hoja} />;
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>
@@ -55,12 +64,12 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
       </div>
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className={K}>{E2("DÍA", "DAY")}</div>
-          {o.desde > 0 && <div className="mt-1.5 text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`La consiguen en ${o.desde} días: eliges desde ese día.`, `They can get it in ${o.desde} days: you pick from that day.`)}</div>}
-          <div className="mt-[11px] grid min-w-0"><DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /></div></div>
+          {llegan && <div className="mt-1.5 text-[12px] font-medium leading-[1.5] text-ink/60">{llegan}</div>}
+          <div className="mt-[11px] grid min-w-0"><DateStrip days={dias} selected={`d${i}`} onSelect={ponDia} /></div></div>
         <div><div className={K}>{E2("HORA EN QUE PASAS", "PICKUP TIME")}</div>
-          {dia?.horas.length ? <div className="mt-[9px] grid"><TimeSlots slots={dia.horas.map((m) => ({ t: hL(m), taken: false }))} selected={h != null ? hL(h) : ""} onSelect={(t: string) => { const m = dia.horas.find((z) => hL(z) === t); if (m != null) setH(m); }} /></div>
+          {dia?.horas.length ? <div className="mt-[9px] grid"><TimeSlots slots={dia.horas.map((m) => ({ t: hL(m), taken: false }))} selected={h != null ? hL(h) : ""} onSelect={ponHora} /></div>
             : <div className="mt-2 text-[12.5px] font-medium text-ink/60">{E2("Cerrado ese día.", "Closed that day.")}</div>}</div>
-        <div className="flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="clock" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2(`Te la guardan ${o.horas} horas desde esa hora.`, `They hold it ${o.horas} hours from that time.`)}</span></div>
+        <div className="flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="clock" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{guardan}</span></div>
       </div>
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className="flex justify-between gap-2.5"><span className="font-display text-[16px] font-extrabold tracking-[-0.03em]">{E2("Nota para el negocio", "Note for the business")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 200</span></div>
@@ -88,7 +97,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
     <div data-screen-label="APP-NEG-AUTO-PIEZA-APARTAR" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
       {llave.hoja}
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/pre/${num}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={volver} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Apartar con este", "Hold with this one")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${o.negocio.nombre} · #${num}`.toUpperCase()}</div></div>
       </div>
