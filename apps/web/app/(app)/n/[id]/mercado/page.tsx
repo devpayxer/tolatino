@@ -1,3 +1,4 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -23,11 +24,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (!cat || cat.lleno) redirect(`/n/${id}`); // con el mes lleno la ficha lo dice: no se arma un pedido que el servidor va a rechazar
     const m = await modoDeNegocio(id);
     const p = m !== "apagado" && cat.formas.tarjeta ? { modo: m, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, m) : [] } : null;
-    return <PedidoMayoreo cat={cat} es={lang === "es"} yo={!!u} pago={p} comprador={u ? await compradorDe(u.id) : null} />;
+    return <PedidoMayoreo limpio={await clienteLimpio()} cat={cat} es={lang === "es"} yo={!!u} pago={p} comprador={u ? await compradorDe(u.id) : null} />;
   }
   const o = await opcionesMercado(id, u?.id ?? null);
   if (!o) redirect(`/n/${id}`);
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" && o.tarjeta ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
-  return <PedidoMercado o={o} es={lang === "es"} yo={!!u} pago={pago} />;
+  return <PedidoMercado limpio={await clienteLimpio()} o={o} es={lang === "es"} yo={!!u} pago={pago} />;
 }
