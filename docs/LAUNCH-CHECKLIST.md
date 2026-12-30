@@ -2771,3 +2771,9 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Fogones, para otro día», «Comida por semana», «Pedir presupuesto», «¿Qué carro tienes?» y tu pedido en marcha.
 - [ ] **→ 9b** · (menor, Cliente nuevo) «Sin cita» en Negocios: el dibujo lo trae y hoy no existe ese filtro para toda la ciudad.
 - [ ] **→ 9b** · (menor, Cliente nuevo) El pin gris del dibujo es «cerrado»; aquí es «fuera de tu radio», como hoy. Para pintar cerrado, el mapa tendría que recibir el horario.
+
+## 30 dic · Cliente nuevo (LV, MF), sección 4 — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
+- [ ] **→ 9b** · (menor, Cliente nuevo, sección 4) «Ayuda con esta orden» de un boleto y la pantalla sin conexión siguen con el diseño de hoy.
+- [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.

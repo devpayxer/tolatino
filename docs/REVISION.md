@@ -7,6 +7,12 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 30 dic · Cliente nuevo, sección 4: Comunidad y Eventos (sin servir todavía, detrás de `cliente.limpio`, apagado)
+- **Qué trae:** el muro, el hilo, publicar, el vecino, el rango, la tabla, las monedas, los mensajes y «Hoy en el barrio»; la cartelera, el evento, escoger, pagar, la orden, transferir, cancelar, Mis boletos y publicar un evento. La lista marcada está en `docs/diseno/plan/cliente-nuevo-seccion-4.md`.
+- **Elegido mientras tanto (se puede cambiar):** la escalera de rangos enseña 4 y «Ver los 10»; en computadora, Hoy y los mensajes van sin la columna de la derecha, como el dibujo.
+- **Qué mirar:** con la app nueva encendida en el sandbox: abre una pregunta y contesta un comentario; compra dos boletos y una mesa; transfiere uno y cancela otro; ponlo todo en inglés.
+- Comparado con (BU): Nextdoor y Reddit para Comunidad; Eventbrite y Dice para Eventos.
+
 ## 30 dic · Cliente nuevo, sección 1 (sin servir todavía, detrás de `cliente.limpio`, apagado)
 - **Qué trae:** la cabecera, la barra y el pie, Inicio, Negocios, la lista de categoría, Buscar, el mapa y la ciudad, con el dibujo aprobado. La lista de todo lo que hace hoy, marcada, está en `docs/diseno/plan/cliente-nuevo-seccion-1.md`.
 - **Por confirmar:** el orden de los bloques del Inicio es el que guardaste en Super Admin; si una ciudad no lo ha tocado, es el del dibujo.
