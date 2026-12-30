@@ -120,6 +120,8 @@ X.correr(async () => {
   ok(f1?.comision === c.fee, `Transacciones: el boleto que canceló el comprador deja ${c.fee} (${f1?.comision})`);
   const w = W.parte, wk = await queda(w.id), f2 = (await TX.listaTx(S, { ...VACIO, q: w.number })).filas?.find((x) => x.num === w.number), dv = (await TX.porDevolverTx(S, [w.number])).get(w.number); ok(f2?.comision === wk.com && dv?.comision === wk.com, `y la venta con fecha devuelta en parte, ${wk.com}, en la fila y en «Devolver» (${f2?.comision}, ${dv?.comision})`);
   let com = 0, svc = 0; for (const op of OPS) { const k = await queda(op); com += k.com; svc += k.serv; }
+  const suelto = (await q1(`select count(*)::int as n from payments p where p.business_id in (select o.business_id from operations o where o.id = any($1::bigint[])) and not (p.operation_id = any($1::bigint[]))`, [OPS])).n;
+  ok(suelto === 0, `todos los cobros de estos negocios están en la cuenta: ninguno pasa por ajeno (${suelto})`);
   const c1 = await cifras(); ok(c1.com - c0.com === com && c1.svc - c0.svc === svc, `los 90 días suben justo lo que queda de estos cobros (${c1.com - c0.com} de ${com}; cargos ${c1.svc - c0.svc} de ${svc})`);
   ok(c1.sem - c0.sem === com + svc, `Ingresos, también con lo devuelto entero (${c1.sem - c0.sem} de ${com + svc})`);
   const ficha = (await AD.datosDinero(S, B)), suma = async (xs) => { let s = 0; for (const x of xs) s += (await queda(x.op ?? x.id)).com; return s; };

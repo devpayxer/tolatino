@@ -10,6 +10,9 @@ const casos = [
   ['apps/web/lib/boletos.ts', "cross join evt_tramos_de_hoy($2) z cross join lateral evt_tramo_calc(d.id, z.tramo) q", "cross join lateral (select 0::bigint as t union all select o9.id from business_owner_changes o9 where o9.business_id = e.business_id) z cross join lateral evt_tramo_calc(d.id, z.t) q"],
   ['apps/web/lib/camion-panel.ts', "from camion_paradas", "from payout_holds"],
   ['apps/web/lib/camion.ts', "join camion_paradas p on p.id = q.parada_id join cities c on c.id = q.city_id where o.number", "join negocio_traspasos p on p.id = q.parada_id join cities c on c.id = q.city_id where o.number"],
+  // Una tabla que solo ve la persona, leída como negocio, y al revés.
+  ['apps/web/lib/camion-panel.ts', "from camion_paradas", "from payment_methods"],
+  ['apps/web/lib/camion.ts', "join camion_paradas p on p.id = q.parada_id join cities c on c.id = q.city_id where o.number", "join stripe_accounts p on p.id = q.parada_id join cities c on c.id = q.city_id where o.number"],
   ['apps/web/lib/boletos.ts', "and e.business_id = $2 and ($3::bigint is null or d.id", "and ($3::bigint is null or d.id"],
   [M, "coalesce(acceso_negocio() = p_negocio, false)", "acceso_negocio() is not null"],
   [M, " and evt_tramo_de_hoy(p_negocio, z.t)", ""],
