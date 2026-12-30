@@ -2,7 +2,7 @@
 /* 30 dic (MF) · La tarjeta de un negocio del dibujo aprobado (foto con corazón, etiqueta blanca, nombre, nota, dónde queda y tipo). Lo que pasa al tocar es lo de TarjetaNegocio.tsx:
    abrir, llamar, el botón que decide el servidor, el corazón (sin cuenta: entrar y volver), las fotos y «Hoy en el barrio». */
 import { Foto } from "@tolatino/ui";
-import { bajito, enFrase, Ic, Nota, recoger, salta, Verificado } from "@tolatino/ui/limpio-cliente";
+import { aMillas, bajito, enFrase, Ic, Nota, recoger, salta, seguido, Verificado } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -16,11 +16,13 @@ import { guardarNegocio } from "../acciones";
 import { useAvisoFallo } from "../AvisoFallo";
 import { VideoTarjeta, VisorHoy } from "../VideoNegocio";
 
-export function TarjetaLimpia({ b, origen, es, urgente = false, acciones = false, quitaDe }: { b: TarjetaL; origen: string; es: boolean; urgente?: boolean; acciones?: boolean; quitaDe?: string }) {
+export function TarjetaLimpia({ b, origen, es, urgente = false, acciones = false, quitaDe, linea, patrocinada, alEntrar }: { b: TarjetaL; origen: string; es: boolean; urgente?: boolean; acciones?: boolean; quitaDe?: string;
+  /* La lista de una categoría trae su línea ya decidida; un patrocinado cuenta la entrada antes de abrir. */ linea?: string; patrocinada?: string; alEntrar?: () => void }) {
   const E2 = (a: string, c: string) => dosIdiomas(es, a, c), router = useRouter();
   const [si, setSi] = useState(b.saved), [hoy, setHoy] = useState(false), [fallo, decir] = useAvisoFallo();
   const h = b.historia?.avisos.length ? b.historia : null, oferta = b.offer ?? h?.avisos[0]?.texto ?? null;
   const hacer = (a: Accion) => {
+    alEntrar?.();
     if (a === "ficha") router.push(`/n/${b.id}`);
     else if (a === "llamar" && b.phone) { contarToque(b.id, "call", origen); location.href = `tel:${b.phone}`; }
     else if (a === "llegar" && b.lat != null && b.lng != null) { contarToque(b.id, "directions", origen); abrirComoLlegar({ lat: b.lat, lng: b.lng }); }
@@ -35,20 +37,20 @@ export function TarjetaLimpia({ b, origen, es, urgente = false, acciones = false
   };
   useGuardarAlVolver("negocio", b.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setSi(!!r.on); });
   /* «Abierto · hasta 8 PM» se dice corto: «Hasta 8 PM». */
-  const dato = recoger([...(b.open ? [enFrase(b.status.replace(/^(Abierto|Open) · /, ""))] : []), ...b.chips.map((c) => c.label.replace(/ · /g, ", "))].join(", "), es);
-  const donde = b.donde ? bajito(b.donde).replace(/ · /g, ", ") : "";
+  const dato = linea ?? recoger([...(b.open ? [enFrase(b.status.replace(/^(Abierto|Open) · /, ""))] : []), ...b.chips.map((c) => c.label.replace(/ · /g, ", "))].join(", "), es);
+  const donde = b.donde ? aMillas(bajito(b.donde).replace(/ · /g, ", "), es) : "";
   return (
-    <article className="lc-tarj" data-negocio={b.id} data-plan={b.plan}>
+    <article className="lc-tarj" data-negocio={b.id} data-plan={b.plan} data-patrocinada={patrocinada} data-tl={linea == null ? undefined : "TarjetaCategoria"} data-pro={b.plan === "pro" ? "1" : undefined}>
       <button type="button" className="lc-tb" onClick={() => hacer("ficha")}>
         <span className="lc-tf">
           {b.video ? <VideoTarjeta src={b.video.src} poster={b.video.poster} nombre={b.name} es={es} solo /> : b.photo ? <Foto src={b.photo} alt="" ancho={400} urgente={urgente} /> : <span className="lc-sinf"><Ic n="tienda" s={46} /></span>}
           {oferta && !h ? <i>{oferta}</i> : null}{b.open ? null : <em>{enFrase(b.status)}</em>}
         </span>
         <span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span>
-        <span className="lc-td"><Nota r={b.rating} n={b.reviews} />{[donde, b.que === quitaDe ? "" : b.que].filter(Boolean).map((x) => `, ${x}`).join("")}</span>
+        <span className="lc-td"><Nota r={b.rating} n={b.reviews} />{[donde, b.que === quitaDe ? "" : seguido(b.que, es)].filter(Boolean).map((x) => `, ${x}`).join("")}</span>
         {dato ? <span className="lc-td">{dato}</span> : null}
       </button>
-      {h ? <button type="button" className="lc-hoyb" aria-label={`${E2("Hoy en el barrio", "Today nearby")}, ${b.name}: ${oferta ?? ""}`} onClick={() => setHoy(true)}><span>{oferta}</span></button> : null}
+      {h ? <button type="button" className="lc-hoyb" aria-label={`${E2("Hoy en el barrio", "Today nearby")}, ${b.name}: ${oferta ?? ""}`} onClick={() => { alEntrar?.(); setHoy(true); }}><span>{oferta}</span></button> : null}
       <button type="button" className="lc-cora" aria-pressed={si} aria-label={`${si ? E2("Quitar de guardados", "Remove from saved") : E2("Guardar", "Save")}: ${b.name}`} onClick={(e) => void guardar(e.currentTarget)}><Ic n="cor" s={21} lleno={si} /></button>
       {acciones ? <div className="lc-tac">
         <button type="button" className="lc-b2" data-cta={b.accion} aria-label={`${b.cta}: ${b.name}`} onClick={() => hacer(b.accion)}>{b.cta}</button>

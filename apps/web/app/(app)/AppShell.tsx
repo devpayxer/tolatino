@@ -10,8 +10,10 @@ import { Pendiente } from "@/app/Pendiente";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { cambiarIdioma } from "./acciones";
 import { CiudadSelector } from "./CiudadSelector";
+import { CiudadNueva } from "./limpio/PuertaCiudad";
 import { ProveedorBuscador, type BuscadorPagina } from "./BuscadorPagina";
 import { Desplegable, type AnclaBuscar } from "./buscar/Desplegable";
+import { DesplegableNuevo } from "./limpio/PuertaBuscar";
 import { abrirTeclado } from "./buscar/teclado";
 import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 import { useAvisoFallo } from "./AvisoFallo";
@@ -145,9 +147,12 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
         />}
       </div>
       <div className={desk || pantallaCompleta || compacto ? "" : "pb-[96px]"}><Pendiente>{children}</Pendiente></div>
-      {drop !== false && desk ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
+      {drop !== false && desk && !limpio ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
         onCiudad={(r) => { setDrop(false); setAncla({ left: Math.max(16, Math.min(r.left - 1, window.innerWidth - 780 - 16)), top: r.bottom + 8 }); setSel({ pedir: false }); }} /> : null}
-      {sel ? <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> : null}
+      {drop !== false && desk && limpio ? <DesplegableNuevo lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
+        onCiudad={(r) => { setDrop(false); setAncla({ left: Math.max(16, Math.min(r.left - 1, window.innerWidth - 780 - 16)), top: r.bottom + 8 }); setSel({ pedir: false }); }} /> : null}
+      {sel ? (limpio ? <CiudadNueva lang={lang} modo={desk ? "pop" : "sheet"} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> :
+        <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} />) : null}
       {menu && negocios.length ? <MenuCuenta es={lang === "es"} desk={desk} negocios={negocios} onClose={cerrarMenu} /> : null}
       {fallo}
       {!desk && !pantallaCompleta && !compacto && (limpio ? <BarraNueva es={lang === "es"} items={t.nav} activo={activo || (ruta === "/cuenta" ? "me" : "")} onIr={ir} /> :

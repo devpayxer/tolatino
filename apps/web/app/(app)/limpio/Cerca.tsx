@@ -28,5 +28,5 @@ export function CercaLista({ es, l }: { es: boolean; l: Cercano[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   return <ul className="lc-cerl" data-lista="cercanos">{l.map((c) => (
     <li key={c.id}><button type="button" data-negocio={c.id} onClick={() => router.push(`/n/${c.id}`)}><span className="lc-mini">{c.photo ? <Foto src={c.photo} alt="" ancho={64} /> : null}</span>
-      <span><b>{c.name}</b><small><i className={c.open ? "lc-abi" : "lc-cer"} data-estado={c.open ? "abierto" : "cerrado"}>{c.open ? E2("Abierto", "Open") : E2("Cerrado", "Closed")}</i>{c.mi != null ? `, ${c.mi} mi` : ""}, {c.cat}</small></span></button></li>))}</ul>;
+      <span><b>{c.name}</b><small><i className={c.open ? "lc-abi" : "lc-cer"} data-estado={c.open ? "abierto" : "cerrado"}>{c.open ? E2("Abierto", "Open") : E2("Cerrado", "Closed")}</i>{c.mi != null ? `, ${E2("a ", "")}${c.mi} mi` : ""}, {c.cat}</small></span></button></li>))}</ul>;
 }

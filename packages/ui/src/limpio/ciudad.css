@@ -1,0 +1,43 @@
+/* 30 dic (LV, MF) · «¿Dónde buscas?» y la ciudad que viene, según el dibujo aprobado. Cuelga de [data-lc]; se descarga solo con cliente.limpio (la importan esas dos piezas). */
+[data-lc] .lc-hc h3{font-size:17px;font-weight:700;margin:24px 0 10px}
+.lc-sub{margin-bottom:12px!important}.lc-baj{margin:10px 0 14px!important}.lc-calle{margin:8px 0 0!important}
+[data-lc] .lc-mal{color:var(--tl-lim-rojo);font-weight:600;font-size:15px}
+.lc-cib{display:flex;align-items:center;gap:10px;height:50px;border-radius:25px;background:var(--s);padding:0 4px 0 18px}.lc-cib:focus-within{box-shadow:0 0 0 2px var(--t)}
+[data-lc] .lc-cib input{flex:1;min-width:0;border:0;background:none;outline:0;height:100%;font:inherit;font-size:16px;color:inherit;text-overflow:ellipsis}
+[data-lc] .lc-fila{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 0;box-sizing:border-box;border-bottom:1px solid var(--l);text-align:left}
+.lc-fila>span:not(.lc-cir,.lc-ico,.lc-punto){flex:1;min-width:0}.lc-fila b{display:block;line-height:1.3;overflow-wrap:anywhere}.lc-fila small{text-wrap:pretty}
+.lc-ico{display:grid;place-items:center;width:22px;flex:none}.lc-ico[data-busca]{animation:lc-late 1s ease-in-out infinite alternate;color:var(--v)}
+.lc-cir{width:46px;height:46px;border-radius:23px;background:var(--s);display:grid;place-items:center;flex:none}
+.lc-punto{width:26px;height:26px;border-radius:13px;border:2px solid var(--tl-lim-borde);box-sizing:border-box;flex:none;transition:border-width .15s}.lc-punto[data-si]{border:8px solid var(--t)}
+[data-lc] .lc-entra b{color:var(--v)}
+.lc-opps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[data-lc] .lc-opp{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--tl-lim-pildora);font-weight:600;font-size:15px}
+[data-lc] .lc-opp[aria-pressed=true]{border-color:var(--t);background:var(--t);color:var(--b)}
+.lc-props{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+[data-lc] .lc-props button{min-height:48px;border-radius:14px;background:var(--s);font-weight:600;text-align:center}[data-lc] .lc-props [aria-pressed=true]{background:var(--t);color:var(--b)}
+.lc-mapar{position:relative;height:200px;border-radius:22px;overflow:hidden;background:var(--s);flex:none}.lc-mapar img{position:absolute;max-width:none}
+.lc-aro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--v);background:color-mix(in srgb,var(--v) 9%,transparent);box-sizing:border-box}
+.lc-dot{position:absolute;width:8px;height:8px;margin:-4px;border-radius:4px;box-shadow:0 0 0 1.5px var(--b)}.lc-mapar .lc-yo{left:50%;top:50%}
+.lc-mia{margin:16px 0 0!important}[data-lc] .lc-mia .lc-lnk{display:flex}
+.lc-cipie{display:grid;gap:6px;width:100%;justify-items:center}.lc-cipie .lc-mal{justify-self:start}[data-lc] .lc-hp .lc-cipie .lc-gde{flex:none;width:100%}.lc-cipie .lc-reset{min-height:44px}.lc-esc{font-size:13px;color:var(--g)}
+.lc-hp:has(>.lc-cipie){display:block}
+.lc-pedir{display:grid;gap:14px;padding:4px 0}.lc-pedir label{display:grid;gap:8px}
+[data-lc] .lc-campo{height:54px;border:1.5px solid var(--tl-lim-pildora);border-radius:16px;padding:0 18px;font:inherit;font-size:17px;background:var(--b);color:inherit;box-sizing:border-box;width:100%}
+.lc-tel{display:flex;align-items:center;height:62px;border:2px solid var(--t);border-radius:16px;padding:0 18px;font-size:21px;font-weight:600;gap:12px}[data-lc] .lc-tel input{border:0;outline:0;flex:1;min-width:0;height:100%;background:none;font:inherit;color:inherit}.lc-tel:focus-within{box-shadow:0 0 0 3px var(--v)}
+.lc-cerca{display:grid;gap:10px;padding:14px 16px;border-radius:18px;background:var(--vs)}
+.lc-listo{text-align:center;padding:24px 0 14px;display:grid;justify-items:center;gap:6px;font-size:17px}[data-lc] .lc-listo h2{font-size:25px}.lc-listo .lc-gris{max-width:34ch}.lc-ok{width:64px;height:64px;border-radius:32px;background:var(--tl-lim-verde-tinta);color:var(--b);display:grid;place-items:center;margin-bottom:8px}
+
+/* La ciudad que viene */
+.lc-pr{max-width:600px;margin:0 auto;padding:12px 20px 48px;box-sizing:border-box;display:grid;gap:24px;grid-template-columns:minmax(0,1fr);background:var(--b)}
+.lc-prcab{text-align:center;display:grid;justify-items:center;gap:8px}[data-lc] .lc-prcab h1{font-size:28px;font-weight:800;letter-spacing:-.03em}.lc-prcab svg{width:132px;height:132px}.lc-prcab p{max-width:52ch;text-wrap:pretty}
+.lc-prtag{padding:5px 12px;border-radius:14px;background:var(--vs);color:var(--vt);font-weight:700;font-size:14px}.lc-prsobre{font-weight:600}
+.lc-prdat{display:grid;gap:16px;align-content:start;min-width:0}
+.lc-prlisto{display:grid;gap:10px}.lc-prlisto>span{display:block;height:10px;border-radius:5px;background:var(--l);overflow:hidden}.lc-prlisto i{display:block;height:100%;border-radius:5px;background:var(--v)}
+[data-lc] .lc-prcif{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.lc-prcif>div{display:flex;flex-direction:column-reverse;padding:14px 16px;border-radius:18px;background:var(--s)}[data-lc] .lc-prcif dd{font-size:25px;font-weight:800}.lc-prcif dt{font-size:14.5px;color:var(--g)}
+.lc-pracc{display:grid;gap:4px;align-content:start;min-width:0}[data-lc] .lc-gde2{background:var(--s);color:var(--t)}.lc-pracc>.lc-gris{margin-top:14px!important}
+.lc-prmien{display:grid;justify-items:start;gap:4px;margin-top:18px;padding:18px;border-radius:22px;background:var(--vs)}[data-lc] .lc-prmien .lc-b1{margin-top:8px}
+@keyframes lc-late{to{transform:scale(1.25)}}
+@media(min-width:1024px){
+  .lc-pr{max-width:1180px;padding:36px 32px 56px;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;align-items:start}
+  .lc-prcab{text-align:left;justify-items:start}[data-lc] .lc-prcab h1{font-size:40px}.lc-prdat{grid-column:2;grid-row:1/3}.lc-pracc{grid-column:1}
+}

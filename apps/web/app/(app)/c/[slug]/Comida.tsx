@@ -21,6 +21,11 @@ import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { Patrocinados } from "./Patrocinados";
 import { Armazon, type Atajo, type TarjetaVista } from "./Armazon";
 import { db } from "@/lib/db";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { deLista, tarjetasLimpias, type TarjetaL } from "@/lib/tarjetas-limpias";
+import { horaPared } from "@/lib/encargos-comun";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import type { ExtraLista } from "../../limpio/Lista";
 
 /* C-018 · Comida y Bebidas (APP-NEG-CAT · Comida; Henry eligió A el 17 dic): la columna de filtros fija a la izquierda (teléfono: la hoja «Filtros»), el centro
    limpio (título, cifras, pestañas «Qué se te antoja · Por país · Tipo de lugar» con su fila de iconos), Patrocinados más bajo (se esconde al filtrar),
@@ -62,7 +67,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     // Patrocinados: solo sin filtros (se esconde al filtrar); la vitrina la decide el servidor, como siempre.
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
-  const spon0 = vit.length ? await armarTarjetas(loc.ciudad, vit, lang, userId) : [];
+  const limpia = await clienteLimpio(), spon0: Tarjeta[] = vit.length ? await (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : [];
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctx.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctx.dev));
 
@@ -192,8 +197,17 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const atajos: Atajo[] = (["pickup", "delivery", "open", "oferta"] as const).filter(activo).map((k) => ({ id: k, on: f.includes(k), href: tf(k),
     label: k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? L("Recoger", "Pickup") : "Delivery" }));
 
+  // 30 dic (MF) · Lo mismo, para la app nueva del cliente (cliente.limpio).
+  const pasteles = cont.antojo.cake ?? 0;
+  const limpio: ExtraLista | undefined = limpia ? {
+    tarjetas: deLista(tarjetas, cards, res.items.map((b) => nombresTipo.get(b.subs[0] ?? "") ?? ""), es), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
+    camiones: camiones.map((x) => ({ id: x.negocio, nombre: x.nombre, foto: x.foto, lugar: x.lugar, aqui: x.estado === "aqui", cuando: x.estado === "aqui" ? L("Está ahora", "Here now") : x.tarde ? L("Todavía no llega", "Not there yet") : L(`Llega a las ${horaPared(x.desde)}`, `Arrives at ${horaPared(x.desde)}`) })),
+    accesos: filtrando ? [] : [...(camiones.length ? [{ l: L("Camiones hoy", "Food trucks today"), href: "/camiones", icono: <IconoCategoria id="truck" size={38} /> }] : []), ...(pasteles ? [{ l: L("Pasteles a la medida", "Custom cakes"), href: href({ sub: claveAntojo("cake") }), icono: <IconoCategoria id="fc-cake" size={38} /> }] : [])],
+    vacio: n === 0 ? { t: filtrando ? t.emptyFilters : t.emptyNone.replace("{x}", P.title[lang].toLowerCase()).replace("{c}", nombreCiudad), s: t.emptyBody, borrar: filtrando ? limpiarTodo : null, invita: t.invite, icono: <IconoCliente k="k-menu" n={110} /> } : null, recomendar: `/recomendar?cat=${cat}`,
+  } : undefined;
+
   return (
-    <Armazon clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifras} volverHref="/negocios"
+    <Armazon limpio={limpio} clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifras} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: resultadosTxt, mapa: L("Mapa", "Map"), limpiar: borrar, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       pestanas={pestanas} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={L("Elige lo que necesitas, un antojo, un país o un tipo de lugar", "Pick what you need, a craving, a country or a type of place")} anchoItem={anchoItem}

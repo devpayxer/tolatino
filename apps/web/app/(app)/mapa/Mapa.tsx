@@ -35,7 +35,8 @@ function useAncho() {
   return w;
 }
 
-export function Mapa({ v }: { v: VistaMapa }) {
+/* Todo lo que hace el mapa (zoom, arrastre, toque del pin más cercano, filtros en la dirección): lo usan esta pantalla y la de la app nueva (limpio/Mapa.tsx), que da su propia medida. */
+export function useMapa(v: VistaMapa, medida?: { W: number; H: number }) {
   const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = usePathname(), sp = useSearchParams();
   const dw = useAncho(), desk = dw >= 1024, wide = desk && dw >= 960;
@@ -47,7 +48,7 @@ export function Mapa({ v }: { v: VistaMapa }) {
   // Cambia la lista (filtros nuevos del servidor): se cierra lo elegido y se vuelve a 20.
   useEffect(() => { setSel(null); setHov(null); setN(20); }, [v.pins]);
 
-  const W = wide ? Math.max(480, Math.min(dw, 1440) - 60 - 400 - 28) : desk ? dw - 60 : dw || 393, H = wide ? 680 : desk ? 440 : 380;
+  const W = medida ? medida.W : wide ? Math.max(480, Math.min(dw, 1440) - 60 - 400 - 28) : desk ? dw - 60 : dw || 393, H = medida ? medida.H : wide ? 680 : desk ? 440 : 380;
   const L = desk
     ? { pad: "22px 30px 48px", gap: "18px", topBg: "transparent", topPad: "0", topBd: "none", h1: "28px", chipsM: "0", chipsP: "0", cols: wide ? "400px minmax(0,1fr)" : "minmax(0,1fr)", colGap: wide ? "28px" : "18px", mapOrder: wide ? 2 : 1, listOrder: wide ? 1 : 2, mapPos: wide ? "sticky" : "relative", mapTop: "16px", mapR: "22px", cardR: "auto", cardW: "380px", listMax: wide ? `${H + 30}px` : "none", listOv: wide ? "auto" : "visible", listPad: "2px 4px 2px 2px" }
     : { pad: "0 0 32px", gap: "0", topBg: "var(--tl-white)", topPad: "12px 16px 12px", topBd: "1px solid rgba(11,14,18,.07)", h1: "20px", chipsM: "0 -16px", chipsP: "0 16px", cols: "minmax(0,1fr)", colGap: "16px", mapOrder: 1, listOrder: 2, mapPos: "relative", mapTop: "0", mapR: "0", cardR: "12px", cardW: "auto", listMax: "none", listOv: "visible", listPad: "0 16px" };
@@ -127,6 +128,11 @@ export function Mapa({ v }: { v: VistaMapa }) {
     for (const p of pins) { const k = Math.hypot(p.x - x, p.y - y); if (k < mejor || (k === mejor && p.id === suyo)) { mejor = k; id = p.id; } }
     return id;
   };
+  return { es, E2, dw, desk, wide, n, setN, arrastrando, caja, W, H, L, tiles, z, sc, rc, rd, rad, d, setDz, setCen, setSel, setHov, hot, seleccion, conPin, pins, fila, abrir, comoLlegar, ir, chips, hayFiltros, atras, cambiarRadio, abajo, mover, arriba, clicMapa, parar, cercano, movio };
+}
+
+export function Mapa({ v }: { v: VistaMapa }) {
+  const { E2, dw, desk, wide, n, setN, arrastrando, caja, H, L, tiles, sc, rc, rd, rad, d, setDz, setCen, setSel, setHov, hot, seleccion, conPin, pins, fila, abrir, comoLlegar, ir, chips, hayFiltros, atras, cambiarRadio, abajo, mover, arriba, clicMapa, parar, cercano, movio } = useMapa(v);
   const boton: CSSProperties = { width: 38, height: 38, borderRadius: 12, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.1)", display: "grid", placeItems: "center", cursor: "pointer" };
 
   if (!dw) return <div style={{ minHeight: 600, background: "var(--tl-paper)" }} />;
