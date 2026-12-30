@@ -30,7 +30,7 @@
 [data-lc] button.lc-ngr:hover{background:var(--tl-lim-tinta)}
 [data-lc] .lc-ngr:disabled{background:var(--tl-lim-linea);color:var(--g)}
 [data-lc] .lc-una{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-[data-lc] .lc-fcon>span.lc-cun{flex:none}
+[data-lc] .lc-fcon>span.lc-cun{flex:none;display:grid;justify-items:end;gap:4px}
 [data-lc] .lc-kvb{display:flex;justify-content:space-between;gap:12px;width:100%;padding:12px 0;border-bottom:1px solid var(--l)}
 [data-lc] .lc-kvb span:last-child{text-align:right}
 [data-lc] .lc-dosb2{display:grid;gap:10px;margin-top:14px}
