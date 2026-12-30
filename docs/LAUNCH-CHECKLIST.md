@@ -2765,3 +2765,10 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (pruebas, 28 dic) `fe-turnos` no se corre de 11:40 PM a 12:30 AM de Pensilvania: necesita dos ventanas del mismo día, y a esa hora sale en rojo (así salió en 52224867519). Falta que esa parte sirva a cualquier hora.
 - [ ] **→ 9b** · (pruebas, 28 dic) `cobro-tardio-panel-ui` falló una vez aquí, en computadora: los botones bajaron 1 px (el defecto que vigila eran unos 300 px). Seis repeticiones en verde. Sin causa probada; sospecha: la letra que termina de cargar. No se le hace esperar a la letra, porque taparía ese defecto.
 - [ ] **→ 9b** · (menor, 27 dic) En un pedido ya cancelado, a «voy a llegar tarde a recoger» El Compa contesta que se está tardando y cómo cancelarlo (visto con el modelo simulado). Falta mirarlo con el modelo real y darle el estado del pedido antes de responder.
+
+## 30 dic · Cliente nuevo (LV, MG), secciones 2 y 5: la página del negocio — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` sigue apagado. Antes de encenderlo hay que pasar al dibujo nuevo las pruebas que leen la página de hoy (la lista está en el plan `cliente-nuevo-seccion-2.md`); apagado siguen igual. No se quita ninguna.
+- [ ] **→ 9b** · (Cliente nuevo, del dibujo, sin dato en el servidor) Guardar un carro o una casa, «Avísame cuando vuelva» y «Avísame cuando quede libre», subasta e ITIN por carro, el mapa de las paradas del camión, el reloj del Fogón que abre pronto, la foto de quien escribe la reseña y las fotos de vecinos.
+- [ ] **→ 9b** · (menor, ya estaba) Mayoreo: «Cancelas gratis hasta …» puede enseñar una hora que ya pasó si recoges a menos de 24 horas.
+- [ ] **→ 9b** · (menor, ya estaba, textos) «Elige el sesión» y «Elige el temporada» en inscripción, «1 semanas», «Faltan 1 días» en la fiesta de hoy, y la guardería con beca que dice «$0 al mes» junto a «Total gratis».
+- [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.

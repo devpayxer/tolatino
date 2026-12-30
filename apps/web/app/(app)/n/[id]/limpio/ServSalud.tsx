@@ -24,6 +24,16 @@ function TuSeguro({ v, it }: { v: Sa; it?: SvcPub }) {
     accion={s ? E2("Cambiar", "Change") : E2("Agregar", "Add")} al={() => v.setSegHoja(true)} />;
 }
 
+/* Sin cita: cuánto se espera ahora y la fila de hoy. Va en su pestaña y en el Resumen. */
+export function AhoraSalud({ v }: { v: Sa }) {
+  const { E2, sp } = v;
+  return <>
+      {sp.espera ? <Caja pantalla="Resumen · sin cita ahora" t={E2("Sin cita, ahora", "Walk-in, now")} v={E2(`Espera ~${sp.espera.min} min`, `~${sp.espera.min} min wait`)} s={`${E2("Si es grave, llama al 911.", "If it is serious, call 911.")} ${E2(`Hace ${sp.espera.hace} min`, `${sp.espera.hace} min ago`)}`} /> : null}
+      {sp.fila && (sp.fila.on || sp.fila.mio != null) ? <Tuyo ic="users" k={E2("La fila", "The line")} t={sp.fila.mio != null ? E2(`Tienes el número ${sp.fila.mio}`, `You have number ${sp.fila.mio}`) : E2("Aparta tu lugar antes de salir", "Save your spot before you leave")}
+        s={sp.fila.mio != null ? E2("Mira cuántos van antes que tú.", "See how many are ahead of you.") : sp.fila.n === 0 ? E2("Nadie en la fila ahora. No es una cita.", "No one in line now. It is not an appointment.") : sp.fila.n === 1 ? E2("1 lugar en la fila. No es una cita.", "1 spot in line. It is not an appointment.") : E2(`${sp.fila.n} lugares en la fila. No es una cita.`, `${sp.fila.n} spots in line. It is not an appointment.`)}
+        accion={E2("Ver", "See")} al={() => v.router.push(`/n/${sp.negocio.id}/fila`)} /> : null}
+  </>;
+}
 export function SaTabL({ v, desk }: { v: Sa; desk: boolean }) {
   const { E2, sp } = v;
   const fila = (it: Sa["top"][number]): FilaD => {
@@ -34,10 +44,7 @@ export function SaTabL({ v, desk }: { v: Sa; desk: boolean }) {
   };
   return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} notas={v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
     arriba={<>
-      {sp.espera ? <Caja pantalla="Resumen · sin cita ahora" t={E2("Sin cita, ahora", "Walk-in, now")} v={E2(`Espera ~${sp.espera.min} min`, `~${sp.espera.min} min wait`)} s={`${E2("Si es grave, llama al 911.", "If it is serious, call 911.")} ${E2(`Hace ${sp.espera.hace} min`, `${sp.espera.hace} min ago`)}`} /> : null}
-      {sp.fila && (sp.fila.on || sp.fila.mio != null) ? <Tuyo ic="users" k={E2("La fila", "The line")} t={sp.fila.mio != null ? E2(`Tienes el número ${sp.fila.mio}`, `You have number ${sp.fila.mio}`) : E2("Aparta tu lugar antes de salir", "Save your spot before you leave")}
-        s={sp.fila.mio != null ? E2("Mira cuántos van antes que tú.", "See how many are ahead of you.") : sp.fila.n === 0 ? E2("Nadie en la fila ahora. No es una cita.", "No one in line now. It is not an appointment.") : sp.fila.n === 1 ? E2("1 lugar en la fila. No es una cita.", "1 spot in line. It is not an appointment.") : E2(`${sp.fila.n} lugares en la fila. No es una cita.`, `${sp.fila.n} spots in line. It is not an appointment.`)}
-        accion={E2("Ver", "See")} al={() => v.router.push(`/n/${sp.negocio.id}/fila`)} /> : null}
+      <AhoraSalud v={v} />
       <TuSeguro v={v} />
     </>} />;
 }

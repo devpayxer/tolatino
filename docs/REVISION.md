@@ -7,6 +7,11 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 30 dic · Cliente nuevo, secciones 2 y 5: la página del negocio (sin servir todavía, detrás de `cliente.limpio`, apagado)
+- **Qué trae:** la página de cualquier negocio de las 17 categorías con el dibujo aprobado, y todo lo que se pide desde ella: citas, mesas, visitas, apartar, mercado, mayoreo, renta, viajes, fiestas, inscripciones y empleos. La lista de lo que hace hoy, marcada, está en `docs/diseno/plan/cliente-nuevo-seccion-2-lista.md`.
+- **Por confirmar:** en la computadora, la tarjeta de la derecha abre la hoja para escoger la cita, en vez de llevar el formulario dentro; y las iniciales junto al nombre ya no salen cuando el negocio no tiene logo.
+- **Qué mirar:** con la app nueva encendida en el sandbox, abre Sabor Dominicano, Barbería El Primo, Autos El Cibao, Rentas Hazleton Latino y Supermercado La Cosecha, en el teléfono y en la computadora, y pide algo en cada uno.
+
 ## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
 - **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
 

@@ -8,7 +8,7 @@ import { usd, type Fi } from "../Fiesta";
 import { enFrase } from "./Comun";
 import { Aviso, Caja, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo, type FilaD } from "./PestServicio";
 
-function TuFecha({ v, cap }: { v: Fi; cap?: number | null }) {
+export function TuFecha({ v, cap }: { v: Fi; cap?: number | null }) {
   const { E2, fecha, fp, es } = v;
   if (!v.pro) return null;
   const d = cap !== undefined ? dispoFiesta(fp.cal, fecha, es, cap) : v.dispo;
