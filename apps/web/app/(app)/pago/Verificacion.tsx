@@ -12,7 +12,7 @@ import { bancoSimulado, verificarPago } from "./acciones";
 import { cargarStripe, type ModoTarjeta } from "./MetodoPago";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-/* cliente.limpio (LV): la misma hoja con el dibujo nuevo; solo se baja encendida. */
+/* cliente.limpio (LV): la misma hoja con el dibujo nuevo, cuando la pantalla que cobra ya lo lleva (.lf-raiz); solo se baja entonces. */
 const VerificacionL = dynamic(() => import("./limpio/Verificacion").then((m) => m.VerificacionL), { loading: () => null });
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -129,15 +129,15 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar, limpio = fals
 }
 
 /* Para cada pantalla que cobra: si el servidor contestó `verificar`, abre la hoja y, al confirmar, vuelve a enviar lo mismo (la misma llave). */
-export function useVerificacion(es: boolean, modo: ModoTarjeta | null | undefined, pk: string | null | undefined, limpio = false) {
-  const [v, setV] = useState<{ x: VerificarT; luego: () => void } | null>(null);
+export function useVerificacion(es: boolean, modo: ModoTarjeta | null | undefined, pk: string | null | undefined) {
+  const [v, setV] = useState<{ x: VerificarT; luego: () => void; limpio: boolean } | null>(null);
   return {
     /* true si había que verificar (la pantalla no muestra el error de siempre). */
     pide: (r: unknown, luego: () => void) => {
       const x = r && typeof r === "object" && "verificar" in r ? (r as { verificar?: VerificarT }).verificar : undefined;
       if (!x || !modo) return false;
-      setV({ x, luego }); return true;
+      setV({ x, luego, limpio: !!document.querySelector(".lf-raiz") }); return true;
     },
-    hoja: v && modo ? <Verificacion limpio={limpio} es={es} v={v.x} modo={modo} pk={pk ?? null} onCerrar={() => setV(null)} onListo={() => { const f = v.luego; setV(null); f(); }} /> : null,
+    hoja: v && modo ? <Verificacion limpio={v.limpio} es={es} v={v.x} modo={modo} pk={pk ?? null} onCerrar={() => setV(null)} onListo={() => { const f = v.luego; setV(null); f(); }} /> : null,
   };
 }

@@ -30,7 +30,7 @@ export function PagarPastel({ v, pago0, es, tarjeta: T, acepta, limpio }: Props)
   const [tip, setTip] = useState("p18"), [tipAmt, setTipAmt] = useState("");
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(T?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(T?.tarjetas.find((t) => t.def) ?? T?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null);
-  const V = useVerificacion(es, T?.modo, T?.pk, limpio), enCurso = useRef(false), pagado = useRef(false), n = useRef(0);
+  const V = useVerificacion(es, T?.modo, T?.pk), enCurso = useRef(false), pagado = useRef(false), n = useRef(0);
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 4500); return () => clearTimeout(t); }, [aviso]);
   const P = pago.ok ? pago : null, c = P?.cuenta ?? null, p = v.precio!;

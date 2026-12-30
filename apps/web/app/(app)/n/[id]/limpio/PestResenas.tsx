@@ -1,5 +1,5 @@
 "use client";
-/* 30 dic (MG) · Reseñas en la página nueva del negocio: la pestaña, las dos primeras del Resumen, «Reportar reseña», el visor de fotos y el aviso. Las reglas son las de
+/* 30 dic (MG) · Reseñas en la página nueva del negocio: la pestaña, las primeras (dos; tres en Free, como las manda el servidor) del Resumen, «Reportar reseña», el visor de fotos y el aviso. Las reglas son las de
    Resenas.tsx (useResenas y v.card): aquí solo se pinta con la forma del dibujo. */
 import "./resenas.css";
 import { bajito, Estrella, Hoja, Ic, mayu } from "@tolatino/ui/limpio-cliente";
@@ -73,9 +73,9 @@ function Pide({ v }: { v: CtlResenas }) {
 }
 const Escribir = ({ v }: { v: CtlResenas }) => v.r.propio ? null : <button type="button" className="lc-b2 lcr-anc" onClick={v.escribir}>{v.r.tengo ? E(v.es)("Ver tu reseña", "See your review") : E(v.es)("Escribir una reseña", "Write a review")}</button>;
 
-/* En el Resumen, debajo de las notas: «tu pedido de hoy», las dos primeras y el botón (sin reseñas, el botón ya lo pone la página). */
+/* En el Resumen, debajo de las notas: «tu pedido de hoy», las primeras (dos; tres en Free, como las manda el servidor) y el botón (sin reseñas, el botón ya lo pone la página). */
 export function ResenasDeResumen({ v }: { v: CtlResenas }) {
-  return <>{<Pide v={v} />}{v.r.destacadas.slice(0, 2).map((c) => <Resena key={c.id} v={v} c={c} corta />)}{v.r.n > 0 ? <Escribir v={v} /> : null}</>;
+  return <>{<Pide v={v} />}{v.r.destacadas.map((c) => <Resena key={c.id} v={v} c={c} corta />)}{v.r.n > 0 ? <Escribir v={v} /> : null}</>;
 }
 
 export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMenu: () => void }) {

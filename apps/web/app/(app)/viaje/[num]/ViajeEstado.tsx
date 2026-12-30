@@ -41,7 +41,7 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
   const llave = useLlave("viaje_precio", x.numero, es, !!x.precio), clave = llave.clave; // Seguridad · S-65
-  const V = useVerificacion(es, pago?.modo, pago?.pk, !!dib);
+  const V = useVerificacion(es, pago?.modo, pago?.pk);
   const precio = async (que: "aceptar" | "no") => {
     if (ocupado || !x.precio) return; setOcupado(true); setError(null);
     if (que === "aceptar") { const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; } }

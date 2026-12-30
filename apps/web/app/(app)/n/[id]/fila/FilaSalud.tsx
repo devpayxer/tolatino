@@ -39,7 +39,8 @@ export function useFilaSalud({ es, negocio, on, n, espera, servicios, svc0, mio,
   };
   const ir = () => abrirComoLlegar({ dir: negocio.direccion, nombre: negocio.nombre });
   const antes = mio ? (mio.antes === 0 ? E2("Nadie va antes que tú", "No one is ahead of you") : mio.antes === 1 ? E2("1 lugar antes que tú", "1 spot ahead of you") : E2(`${mio.antes} lugares antes que tú`, `${mio.antes} spots ahead of you`)) : "";
-  return { es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo, router, E2, nm, svc, setSvc, personas, setPersonas, ocupado, error, hacer, ir, antes };
+  const mover = (que: "llegue" | "nove") => { if (mio) void hacer(() => lugarMover(mio.id, que)); }, apartar = () => void hacer(() => apartarLugar(negocio.id, svc ?? "", personas));
+  return { mover, apartar, es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo, router, E2, nm, svc, setSvc, personas, setPersonas, ocupado, error, hacer, ir, antes };
 }
 
 export function FilaSalud({ limpio, ...p }: PropsFilaSalud & { limpio?: boolean }) {

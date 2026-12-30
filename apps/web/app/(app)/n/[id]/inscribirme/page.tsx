@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { idioma } from "@/lib/idioma";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingInsc } from "@/lib/inscripciones";
@@ -22,5 +23,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" && b.mat > 0 ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   const g0 = sp.grupo && /^\d{1,18}$/.test(sp.grupo) ? sp.grupo : null, b0 = sp.banda && /^\d{1,18}$/.test(sp.banda) ? sp.banda : null;
-  return <Inscribirme b={b} es={lang === "es"} pago={pago} yo={!!u} grupo0={g0} banda0={b0} />;
+  return <Inscribirme limpio={await clienteLimpio()} b={b} es={lang === "es"} pago={pago} yo={!!u} grupo0={g0} banda0={b0} />;
 }

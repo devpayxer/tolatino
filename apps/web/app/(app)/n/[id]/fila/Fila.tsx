@@ -42,7 +42,8 @@ export function useFila({ f, id, es }: { f: FilaPublica; id: string; es: boolean
     : f.recibe ? [esperaTxt(es, f.grupos, f.espera), E2("La espera es aproximada. Anotarte es gratis y no es una reservación.", "The wait is approximate. Joining is free and is not a reservation.")]
       : f.porque === "pausa" ? [E2("La fila está en pausa", "The list is paused"), E2(`${n} no está anotando gente en línea por ahora. Vuelve a mirar en un rato.`, `${n} is not taking names online for now. Check again in a while.`)]
         : [E2("El restaurante está cerrado", "The restaurant is closed"), E2("La fila abre cuando abra el restaurante.", "The list opens when the restaurant opens.")];
-  return { f, id, es, E2, router, m, n, p, setP, error, ocupado, sale, setSale, hacer, P, fin, T };
+  const anotar = () => void hacer(() => filaAnotar(id, p)), contestar = (que: "voy" | "salir") => { if (m) void hacer(() => filaContestar(m.id, que)); };
+  return { anotar, contestar, f, id, es, E2, router, m, n, p, setP, error, ocupado, sale, setSale, hacer, P, fin, T };
 }
 
 export function Fila({ limpio, ...p }: PropsFila & { limpio?: boolean }) {

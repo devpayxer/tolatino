@@ -15,6 +15,7 @@ import { tuFechaGuardar } from "./acciones-fiesta";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import type { Extra, QueHace } from "./limpio/ExtraServ";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -238,7 +239,8 @@ export function FiFecha({ v }: { v: Fi }) {
   );
 }
 
-export function FiResumen({ v, desk, onAll }: { v: Fi; desk: boolean; onAll?: () => void }) {
+/* Lo que pinta la vista de siempre y la nueva: los datos, los pasos, lo que dice la columna y qué hace el botón. */
+export function fiDatos(v: Fi): Extra {
   const { E2, fp, es } = v;
   const libres = fp.cal.libres.map((d) => diaFiesta(d, es)).join(" · ");
   const facts: [string, string, string][] = [
@@ -249,6 +251,18 @@ export function FiResumen({ v, desk, onAll }: { v: Fi; desk: boolean; onAll?: ()
   ];
   const pasos = [E2("Agrega tu fecha: te decimos si está libre.", "Add your date: we tell you if it is free."), fp.dep ? E2("Pides la fecha y se retiene el depósito para apartarla.", "Request the date and the deposit is held to reserve it.") : E2("Pides la fecha, sin depósito.", "Request the date, with no deposit."),
     fp.dep ? E2("El negocio confirma por escrito. Si no puede, el depósito se libera completo.", "The business confirms in writing. If they cannot, the deposit is fully released.") : E2("El negocio confirma por escrito.", "The business confirms in writing."), fp.dep ? E2("El resto lo pagas como diga el acuerdo, nunca más de lo confirmado.", "You pay the rest per the agreement, never more than confirmed.") : E2("Pagas como diga el acuerdo, nunca más de lo confirmado.", "You pay per the agreement, never more than confirmed.")];
+  return { facts, pasos };
+}
+export function fiTexto(v: Fi) {
+  const { E2 } = v;
+  return v.pro ? `${v.linea} ${E2("Pides la fecha aquí; el negocio confirma por escrito.", "Request the date here; the business confirms in writing.")}` : `${v.linea} ${E2("Llama para preguntar por tu fecha.", "Call to ask about your date.")}`;
+}
+export function fiNota({ E2, fp, linea }: Fi) {
+  return fp.soloTienda ? E2("Tienda: ve directo, no hace falta cita.", "Store: just walk in, no appointment needed.") : `${E2("No toma reservas en To’Latino: llama para preguntar por tu fecha.", "No To’Latino bookings: call to ask about your date.")} ${linea}`;
+}
+export const fiQue = (v: Fi): QueHace => v.fp.soloTienda ? "ir" : !v.pro ? (v.fp.negocio.telefono ? "llamar" : null) : "cita";
+export function FiResumen({ v, desk, onAll }: { v: Fi; desk: boolean; onAll?: () => void }) {
+  const { E2, fp } = v, { facts, pasos } = fiDatos(v);
   return (
     <div>
       {v.pro && <div className="mb-5 flex flex-col gap-3"><TuFechaCard v={v} />
@@ -260,7 +274,7 @@ export function FiResumen({ v, desk, onAll }: { v: Fi; desk: boolean; onAll?: ()
       <div data-screen-label={desk ? "Resumen desktop · servicios" : "Resumen · servicios"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div>
-      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{fp.soloTienda ? E2("Tienda: ve directo, no hace falta cita.", "Store: just walk in, no appointment needed.") : `${E2("No toma reservas en To’Latino: llama para preguntar por tu fecha.", "No To’Latino bookings: call to ask about your date.")} ${v.linea}`}</div>}
+      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{fiNota(v)}</div>}
       {v.pro && (
         <div className="mt-6 flex flex-col gap-4">
           <div data-screen-label="Resumen · datos de la fiesta" className="rounded-[18px] border border-ink/[.08] bg-white px-4">
@@ -294,7 +308,7 @@ export function FiRiel({ v, onCta }: { v: Fi; onCta: () => void }) {
       {v.pro && <div className="grid grid-cols-3 gap-2">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>}
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.pro ? `${v.linea} ${E2("Pides la fecha aquí; el negocio confirma por escrito.", "Request the date here; the business confirms in writing.")}` : `${v.linea} ${E2("Llama para preguntar por tu fecha.", "Call to ask about your date.")}`}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{fiTexto(v)}</div>
       <div className="flex"><Cta v={v} onCta={onCta} block /></div>
     </div>
   );

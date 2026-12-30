@@ -61,7 +61,7 @@ export type Pie = { k?: string; v?: string; cta: string; al: () => void; ic?: st
 export function HojaSvc({ es, pantalla, t, foto, fotos, cerrar, pie, children }: { es: boolean; pantalla: string; t: string; foto?: string | null; fotos?: string[]; cerrar: () => void; pie?: Pie | null; children: ReactNode }) {
   return (
     <Hoja t={t} cerrarL={dosIdiomas(es, "Cerrar", "Close")} onCerrar={cerrar} data-screen-label={pantalla}
-      pie={pie ? <div className="lcs-pief">{pie.falta ? <span className="lcs-falta" data-te-falta="">{pie.falta}</span> : null}<div className="lcs-pie">{pie.v ? <span>{pie.k ? <small>{pie.k}</small> : null}<b>{pie.v}</b></span> : null}
+      pie={pie ? <div className="lcs-pief">{pie.falta ? <span className="lcs-falta" data-te-falta="">{pie.falta.replace(/ · /g, ", ")}</span> : null}<div className="lcs-pie">{pie.v ? <span>{pie.k ? <small>{pie.k}</small> : null}<b>{pie.v}</b></span> : null}
         <button type="button" className="lc-gde" data-rojo={pie.rojo ? "" : undefined} disabled={pie.off} onClick={pie.al}>{pie.ic ? <Ic n={trazo(pie.ic)} s={20} /> : null}{pie.cta}</button></div></div> : undefined}>
       {foto ? <span className="lcs-foto" aria-hidden="true"><Foto src={foto} alt="" ancho={560} /></span> : null}
       {fotos && fotos.length ? <div className="lcs-minis" aria-hidden="true">{fotos.map((u) => <Foto key={u} src={u} alt="" ancho={88} />)}</div> : null}

@@ -12,11 +12,11 @@ import type { ficha } from "@/lib/ficha";
 import { Cara, enFrase } from "./Comun";
 
 export type F = NonNullable<Awaited<ReturnType<typeof ficha>>> & { guardado: boolean };
-export type Persona = { id: string; name: string; short: string; role: string; prox: string; como: string; foto: string | null; owner: boolean; silla: number | null };
+export type Persona = { id: string; name: string; short: string; role: string; prox: string; como: string; foto: string | null; owner: boolean; silla: number | null; desde?: string; nada?: string };
 
 export function Equipo({ gente, es, cita, silla }: { gente: Persona[]; es: boolean; cita: ((id: string) => void) | null; silla: ((n: number) => void) | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return <div data-screen-label="Ficha · equipo">{gente.map((p) => <div key={p.id} className="lcn-eqf" data-persona={p.id}><Cara foto={p.foto} nombre={p.name} /><span><b>{p.name}</b>{p.role ? <small>{p.role}</small> : null}{p.prox ? <small className="lc-abi" style={{ color: "var(--tl-lim-verde-tinta)" }}>{p.prox}</small> : null}{p.como ? <small>{p.como}</small> : null}</span>
+  return <div data-screen-label="Ficha · equipo">{gente.map((p) => <div key={p.id} className="lcn-eqf" data-persona={p.id}><Cara foto={p.foto} nombre={p.name} /><span><b>{p.name}</b>{p.role ? <small>{p.role}</small> : null}{p.desde ? <small>{p.desde}</small> : null}{p.nada ? <small>{p.nada}</small> : null}{p.prox ? <small className="lc-abi" style={{ color: "var(--tl-lim-verde-tinta)" }}>{p.prox}</small> : null}{p.como ? <small>{p.como}</small> : null}</span>
     {cita || (silla && p.silla != null) ? <span className="lcn-eqb">{cita ? <button type="button" className="lc-b2" aria-label={`${E2("Hacer cita con", "Book with")} ${p.short}`} onClick={() => cita(p.id)}>{E2("Hacer cita", "Book")}</button> : null}{silla && p.silla != null ? <button type="button" className="lc-lnk" style={{ justifyContent: "center" }} aria-label={`${E2("Ver la página de", "See the page of")} ${p.short}`} onClick={() => silla(p.silla!)}>{E2("Ver su página", "See profile")}</button> : null}</span> : null}</div>)}</div>;
 }
 

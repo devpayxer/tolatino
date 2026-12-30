@@ -13,7 +13,8 @@ import { PRE_K, detalleL, siNoDe } from "@/lib/oficios-texto";
 import { admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
 import { verAviso } from "@/lib/ver-aviso";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "../acciones-oficio";
-import { AGE, campoDelError, casaMeta, cuentaHoja, datosDe, etiquetaBase, faltaDeCasa, faltaVeh, formListo, formVacio, FormVehiculo, HEAT, modoDe, OWN, PETS, SZ, TIPO, vehName, WH, YR, type ErrVeh, type FormVeh, type Of } from "../Oficios";
+import { AGE, campoDelError, casaMeta, cuentaHoja, datosDe, etiquetaBase, faltaDeCasa, faltaVeh, formListo, formVacio, HEAT, MARCAS, mkName, modoDe, OWN, PETS, SZ, TIPO, TOPV, useFormVehiculo, vehName, WH, YR, type ErrVeh, type FormVeh, type Of, type PropsFormVeh } from "../Oficios";
+import { CampoLf } from "@tolatino/ui/limpio-formas";
 import { enFrase } from "./Comun";
 import { Aviso, Caja, Elegir, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo, type FilaD } from "./PestServicio";
 
@@ -122,6 +123,24 @@ export function OfHojaL({ v }: { v: Of }) {
   );
 }
 
+/* El formulario del vehículo: lo mismo que se pide hoy (marca, modelo, año, millaje, tipo, gomas, y placa y VIN si el negocio los usa). */
+function FormVehiculoL({ es, f, setF, vin, errC, setErrC }: PropsFormVeh) {
+  const { E2, M, anios, viejos, antes, setAntes, viejo, sugerida, miMal, gomaDice, setEscribe, gomaT } = useFormVehiculo(es, f), otraMk = !!f.mk && !TOPV.includes(f.mk);
+  return <>
+    <Pildoras t={E2("Marca", "Make")} L={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, al: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })), { l: otraMk ? mkName(f.mk, es) : E2("Otra marca", "Other make"), on: otraMk, al: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
+    {f.mkOpen ? <div className="lcs-campo"><select className="lcs-in" aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })}><option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select></div> : null}
+    {M ? <Pildoras t={E2("Modelo", "Model")} L={[...M.map(([n, sz]) => ({ l: n, on: f.model === n, al: () => setF({ ...f, model: n, sz, tire: f.model === n ? f.tire : "" }) })), ...(f.model && !M.some((m) => m[0] === f.model) ? [{ l: f.model, on: true, al: () => setF({ ...f, model: f.model }) }] : [])]} />
+      : f.mk ? <CampoLf l={f.mk === "otra" ? E2("Marca y modelo", "Make and model") : E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} /> : null}
+    <Pildoras t={E2("Año", "Year")} L={[...anios.map((y) => ({ l: String(y), on: f.y === y, al: () => { setAntes(false); setF({ ...f, y }); } })), { l: viejo ? String(f.y) : E2("Más antiguo", "Older"), on: viejo, al: () => setAntes(!antes) }]} />
+    {antes ? <div className="lcs-campo"><select className="lcs-in" aria-label={E2("Año, antes de 2000", "Year, before 2000")} value={viejo ? String(f.y) : ""} onChange={(e) => { setAntes(false); setF({ ...f, y: e.target.value ? Number(e.target.value) : f.y }); }}><option value="">{E2("Elige el año", "Pick the year")}</option>{viejos.map((y) => <option key={y} value={y}>{y}</option>)}</select></div> : null}
+    <CampoLf l={E2("Millaje (si quieres)", "Mileage (optional)")} inputMode="numeric" value={f.mi} error={miMal} onChange={(e) => setF({ ...f, mi: tecleo(e.target.value).slice(0, 12) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} />
+    <Pildoras t={E2("Tipo", "Type")} L={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, al: () => setF({ ...f, sz: k }) }))} />
+    <CampoLf l={E2("Medida de las gomas (si quieres)", "Tire size (optional)")} value={f.tire} onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onChange={(e) => setF({ ...f, tire: e.target.value.toUpperCase().slice(0, 20) })} placeholder={E2("Ej.: 225/65R17", "E.g. 225/65R17")} error={gomaDice ? gomaT : null} ayuda={gomaDice ? undefined : gomaT} />
+    {sugerida && !f.tire ? <button type="button" className="lc-b2" onClick={() => setF({ ...f, tire: sugerida })}>{E2(`Usar ${sugerida}`, `Use ${sugerida}`)}</button> : null}
+    {vin ? <><CampoLf l={E2("Placa (si quieres)", "Plate (optional)")} value={f.placa} error={errC.placa} onChange={(e) => { setErrC({ ...errC, placa: undefined }); setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) }); }} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} />
+      <CampoLf l={E2("VIN, 17 letras y números (si quieres)", "VIN, 17 characters (optional)")} value={f.vin} error={errC.vin} onChange={(e) => { setErrC({ ...errC, vin: undefined }); setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) }); }} placeholder="1HGCM82633A004352" ayuda={E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")} /></> : null}
+  </>;
+}
 /* «Tu vehículo» (vhs): la lista de la cuenta o el formulario de siempre (el mismo de Mi cuenta). */
 export function HojaVehiculoL({ v, vin = false }: { v: Of; vin?: boolean }) {
   const { E2, es } = v;
@@ -149,7 +168,7 @@ export function HojaVehiculoL({ v, vin = false }: { v: Of; vin?: boolean }) {
         <button type="button" className="lc-b2" onClick={() => setModo("form")}>{E2("Agregar otro vehículo", "Add another vehicle")}</button>
       </>) : (<>
         {v.vehs.length > 0 ? <button type="button" className="lc-lnk" onClick={() => setModo("list")}>{E2("Tus vehículos", "Your vehicles")}</button> : null}
-        <FormVehiculo es={es} f={f} setF={setF} vin={vin} errC={errC} setErrC={setErrC} />
+        <FormVehiculoL es={es} f={f} setF={setF} vin={vin} errC={errC} setErrC={setErrC} />
         <small>{E2("Se guarda en tu cuenta. El precio, el estimado y la garantía van con tu vehículo.", "Saved to your account. The price, estimate and warranty go with your vehicle.")}</small>
       </>)}
     </HojaSvc>

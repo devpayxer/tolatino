@@ -149,7 +149,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   // 9n-21 · Cupón para seguidores (diseño del pago: «Código de cupón», «Aplicar», «Quitar», línea «Cupón CODE −$X»). El servidor decide.
   const [cupIn, setCupIn] = useState(""), [cup, setCup] = useState<{ code: string; off: number } | null>(null), [cupErr, setCupErr] = useState(""), [cupBusy, setCupBusy] = useState(false);
   // 9k · 3-D Secure: si el banco pide confirmar, la hoja lo completa y el pedido se vuelve a enviar con la misma clave.
-  const V = useVerificacion(es, pago?.modo, pago?.pk, !!limpio);
+  const V = useVerificacion(es, pago?.modo, pago?.pk);
   // P-2 · Cómo se puede pagar un encargo lo dice el servidor: tarjeta (si el negocio cobra con ella) y efectivo solo si lo acepta para encargos.
   const conPm = !!pago && (!conF || !fe?.ok || fe.tarjeta), conEf = conF ? !!fe?.ok && fe.efectivo : !pago || m.efectivo === "siempre" || m.efectivo === (modo === "delivery" ? "entrega" : "recoger"); // COM-25 · el efectivo que el negocio tiene apagado en esta forma de entrega no se ofrece
   const conTarjeta = conPm && (payK === "card" || !conEf);

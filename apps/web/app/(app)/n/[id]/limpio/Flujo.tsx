@@ -2,6 +2,7 @@
 /* 30 dic (MG) · El marco de lo que se reserva o se pide desde la página de un negocio (cita, visita, mesa, viaje, fiesta, inscripción, consulta…): en el teléfono, un paso a la vez con su barra
    abajo; en la computadora, todo en una página con el pago a la derecha. Como Fresha y Booksy (paso a paso) y DoorDash (el botón con el monto siempre a la mano).
    Solo pinta: los montos, los plazos, lo que falta y lo que se envía llegan ya resueltos de la pantalla de siempre, con las mismas props de ResumenPago y SalidasDeposito. */
+import { Foto } from "@tolatino/ui";
 import "./ficha.css";
 import "./flujo.css";
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
@@ -46,7 +47,7 @@ export const NotasL = ({ l, titulo, ...p }: { l: [TrazoLf, ReactNode][]; titulo?
 export const ResumenL = ({ filas, ...p }: { filas: (readonly [string, ReactNode] | string[])[]; [k: `data-${string}`]: string | undefined }) => <dl className="lcf-res" {...p}>{filas.map(([k, v]) => <div key={String(k)}><dt>{enFrase(String(k))}</dt><dd>{typeof v === "string" ? v.replace(/ · /g, ", ") : v}</dd></div>)}</dl>;
 /* Con quién: la foto o las iniciales, el nombre y su próxima hora. */
 export function GenteL({ l, gente, sel, onSel, cualquiera }: { l: string; gente: { id: string; name: string; image?: string; initials?: string; next?: string; soon?: boolean }[]; sel: string; onSel: (id: string) => void; cualquiera?: string }) {
-  return <div className="lcn-qui" role="group" aria-label={l}>{[...(cualquiera ? [{ id: "any", name: cualquiera } as (typeof gente)[number]] : []), ...gente].map((x) => <button key={x.id} type="button" data-persona={x.id} aria-pressed={sel === x.id} onClick={() => onSel(x.id)}><span className="lcn-cir">{x.image ? <img src={x.image} alt="" loading="lazy" /> : x.initials ?? <Ic n="gente" s={26} />}</span><b>{x.name}</b>{x.next ? <small className={x.soon ? "lc-abi" : undefined}>{enFrase(x.next)}</small> : null}</button>)}</div>;
+  return <div className="lcn-qui" role="group" aria-label={l}>{[...(cualquiera ? [{ id: "any", name: cualquiera } as (typeof gente)[number]] : []), ...gente].map((x) => <button key={x.id} type="button" data-persona={x.id} aria-pressed={sel === x.id} onClick={() => onSel(x.id)}><span className="lcn-cir">{x.image ? <Foto src={x.image} alt="" ancho={64} /> : x.initials ?? <Ic n="gente" s={26} />}</span><b>{x.name}</b>{x.next ? <small className={x.soon ? "lc-abi" : undefined}>{enFrase(x.next)}</small> : null}</button>)}</div>;
 }
 const V = (v: ReactNode) => (typeof v === "string" ? v.replace(/ · /g, ", ") : v);
 /* Las mismas props de ResumenPago: el precio, cuándo se cobra cada parte y con qué tarjeta. */

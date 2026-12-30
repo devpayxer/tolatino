@@ -21,7 +21,7 @@ export type VistaOtra = { es: boolean; hecho: string | null; dice: string; error
 export function OtraTarjeta({ numero, monto, cobrado = 0, es, modo, pk, tarjetas: T0, Vista, Hojas }: { Vista?: ComponentType<VistaOtra>; Hojas?: ComponentType<VistaTarjetas>; numero: string; monto: number; cobrado?: number /* lo que de este pedido ya se cobró en la app */; es: boolean; modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [tarjetas, setTarjetas] = useState(T0), [sel, setSel] = useState<Tarjeta | null>(null), [hoja, setHoja] = useState(false), [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [hecho, setHecho] = useState(false);
-  const V = useVerificacion(es, modo, pk, !!Vista);
+  const V = useVerificacion(es, modo, pk);
   const pagar = async (t: Tarjeta) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await pagarOtraTarjeta(numero, t.pm, monto).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));

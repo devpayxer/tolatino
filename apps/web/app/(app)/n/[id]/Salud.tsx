@@ -19,6 +19,7 @@ import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
+import type { Extra, QueHace } from "./limpio/ExtraServ";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -313,7 +314,8 @@ export function SaResumen({ v, desk, onAll }: { v: Sa; desk: boolean; onAll?: ()
 }
 
 /* Hechos (SEGUROS · SIN SEGURO · IDIOMAS · PAGO) y «Cómo funciona» en 4 pasos (listingAdd facts / how). */
-function SaDatos({ v }: { v: Sa }) {
+/* Lo que pinta la vista de siempre y la nueva: los datos, los pasos, la nota de ley, lo que dice la columna y qué hace el botón. */
+export function saDatos(v: Sa): Extra & { ley: string } {
   const { E2, sp, es } = v;
   const idiomas = v.medico && v.tg("medesp") ? E2("El médico habla español · English", "Doctor speaks Spanish · English") : sp.h.interp ? E2("Inglés · con intérprete sin costo", "English · with a free interpreter") : sp.h.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ") || E2("Pregunta en recepción", "Ask the front desk");
   const facts = ([
@@ -324,6 +326,16 @@ function SaDatos({ v }: { v: Sa }) {
   ] as [string, string, string][]).filter(([ic]) => v.conSeg || (ic !== "insurance" && ic !== "dollar"));
   const pasos = !v.conSeg ? [E2("Elige el servicio, el día y la hora.", "Choose the service, the day and the time."), E2(`La cita es una solicitud: ${v.sitio} la confirma.`, `The visit is a request: ${v.sitio} confirms it.`), E2("Pagas en el local. Nada se cobra antes.", "You pay in person. Nothing is charged before.")] : [E2("Agrega tu seguro: te decimos si lo aceptan.", "Add your insurance: we tell you if they take it."), E2("Si no lo aceptan o no tienes, te lo decimos antes de pedir la cita.", "If they do not take it or you have none, we tell you before booking."),
     E2(`La cita es una solicitud: ${v.sitio} revisa tu seguro y confirma.`, `The visit is a request: ${v.sitio} checks your insurance and confirms.`), E2("Pagas el copago o el precio en la consulta. Nada se cobra antes.", "You pay the copay or price at the visit. Nothing is charged before.")];
+  const ley = !v.conSeg ? E2("To’Latino no da consejo veterinario. Si es una emergencia con tu mascota, llama a una veterinaria de urgencias.", "To’Latino does not give veterinary advice. If your pet has an emergency, call an emergency vet.") : E2("To’Latino no da consejo médico. Aquí ves qué seguros aceptan, el precio sin seguro y quién habla español. Si es una emergencia, llama al 911.", "To’Latino does not give medical advice. Here you see which insurance they take, the uninsured price and who speaks Spanish. If it is an emergency, call 911.");
+  return { facts, pasos, ley };
+}
+export function saTexto(v: Sa) {
+  const { E2 } = v;
+  return `${v.conSeg ? E2("To’Latino no da consejo médico. ", "To’Latino does not give medical advice. ") : ""}${v.soloSinCita ? E2("Ve directo: no hace falta cita.", "Just walk in.") : v.sp.sinNadie ? E2(`Por ahora no toma citas en línea: llama a ${v.sitio}.`, `Not taking online bookings right now: call ${v.sitio}.`) : v.conSeg ? E2(`Booking es una solicitud: ${v.sitio} revisa tu seguro y confirma.`, `Booking is a request: ${v.sitio} checks your insurance and confirms.`) : E2(`Booking es una solicitud: ${v.sitio} la confirma.`, `Booking is a request: ${v.sitio} confirms it.`)}`;
+}
+export const saQue = (v: Sa): QueHace => v.soloSinCita ? "ir" : v.sp.sinNadie ? (v.sp.negocio.telefono ? "llamar" : null) : "cita";
+function SaDatos({ v }: { v: Sa }) {
+  const { E2 } = v, { facts, pasos, ley } = saDatos(v);
   return (
     <div className="mt-6 flex flex-col gap-4">
       <div data-screen-label="Resumen · datos de salud" className="rounded-[18px] border border-ink/[.08] bg-white px-4">
@@ -337,7 +349,7 @@ function SaDatos({ v }: { v: Sa }) {
         <div className="font-display text-[16px] font-extrabold tracking-[-0.02em]">{E2("Cómo funciona", "How it works")}</div>
         <div className="mt-2.5 flex flex-col gap-2.5">{pasos.map((p, i) => (
           <div key={p} className="flex items-start gap-3"><span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-ink font-mono text-[11px] font-bold text-white">{i + 1}</span><span className="flex-1 text-pretty pt-0.5 text-[13px] font-medium leading-[1.5] text-ink/75">{p}</span></div>))}</div>
-        <div className="mt-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{!v.conSeg ? E2("To’Latino no da consejo veterinario. Si es una emergencia con tu mascota, llama a una veterinaria de urgencias.", "To’Latino does not give veterinary advice. If your pet has an emergency, call an emergency vet.") : E2("To’Latino no da consejo médico. Aquí ves qué seguros aceptan, el precio sin seguro y quién habla español. Si es una emergencia, llama al 911.", "To’Latino does not give medical advice. Here you see which insurance they take, the uninsured price and who speaks Spanish. If it is an emergency, call 911.")}</div>
+        <div className="mt-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ley}</div>
       </div>
     </div>
   );
@@ -351,7 +363,7 @@ export function SaRiel({ v, onCta }: { v: Sa; onCta: () => void }) {
       <div className="grid grid-cols-3 gap-2">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.conSeg && E2("To’Latino no da consejo médico. ", "To’Latino does not give medical advice. ")}{v.soloSinCita ? E2("Ve directo: no hace falta cita.", "Just walk in.") : v.sp.sinNadie ? E2(`Por ahora no toma citas en línea: llama a ${v.sitio}.`, `Not taking online bookings right now: call ${v.sitio}.`) : v.conSeg ? E2(`Booking es una solicitud: ${v.sitio} revisa tu seguro y confirma.`, `Booking is a request: ${v.sitio} checks your insurance and confirms.`) : E2(`Booking es una solicitud: ${v.sitio} la confirma.`, `Booking is a request: ${v.sitio} confirms it.`)}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{saTexto(v)}</div>
       <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.sp.sinNadie ? v.sp.negocio.telefono && <Button icon="phone" block onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button icon="calendar" block onClick={onCta}>Booking</Button>}</div>
     </div>
   );

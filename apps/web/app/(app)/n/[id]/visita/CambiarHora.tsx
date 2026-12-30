@@ -5,6 +5,7 @@
    que el negocio responde. Las horas y si se puede las decide el servidor (lib/visitas-cambio.ts). */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import type { CitaVista } from "@/lib/citas";
@@ -19,11 +20,14 @@ type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots";
 const { Icon, Button, StepHeader, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+export const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function CambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
+/* 30 dic (MG) · La vista del diseño nuevo solo se baja con cliente.limpio encendido; la lógica es la misma (useCambiarHora). */
+const CambiarHoraL = dynamic(() => import("./CambiarHoraL").then((m) => m.CambiarHoraL), { loading: () => null });
+export type PropsCambiarHora = Parameters<typeof useCambiarHora>[0];
+export function useCambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const DOW = [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")];
   const DL = [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")];
@@ -51,13 +55,27 @@ export function CambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
   };
   const falta = alto ? "" : hSel == null ? (franja ? E2("Elige la franja", "Choose the window") : E2("Elige día y hora", "Choose day and time")) : misma ? E2("Esa es la hora que ya tienes", "That is the time you already have") : "";
 
+  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("ANTES", "BEFORE"), antes], [E2("NUEVA", "NEW"), nueva ?? "—"]];
+  const T = franja ? E2("Cambiar la franja", "Change the window") : E2("Cambiar la hora", "Change the time");
+  const avisoT = c.st === "pend" ? E2("Cambiando tu solicitud", "Changing your request") : E2(`Cambiando tu cita de ${antes.charAt(0).toLowerCase() + antes.slice(1)}`, `Changing your booking for ${antes}`);
+  const avisoD = c.st === "pend" ? E2(`Elige la nueva hora. ${neg.nombre} todavía no ha respondido.`, `Pick the new time. ${neg.nombre} hasn't replied yet.`)
+          : G?.auto ? E2(`${neg.nombre} confirma al instante: la hora nueva queda en cuanto la elijas.`, `${neg.nombre} confirms instantly: the new time is set as soon as you pick it.`)
+            : E2(`Tu hora actual sigue tuya hasta que ${neg.nombre} confirme la nueva.`, `Your current time stays yours until ${neg.nombre} confirms the new one.`);
+  const vacioL = dia ? franja ? E2(`No quedan franjas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No windows left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : E2(`No quedan horas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No times left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : "";
+  const igualL = c.dep > 0 ? E2(`Lo demás sigue igual: el precio, tu depósito de ${dinero(c.dep)} y lo que ya le dijiste al negocio.`, `Everything else stays the same: the price, your ${dinero(c.dep)} deposit and what you already told the business.`) : c.salud?.ninguno ? E2("Lo demás sigue igual: el precio, con quién es y lo que ya escribiste. Nada se cobra por cambiarla.", "Everything else stays the same: the price, who you see and what you already wrote. Changing it costs nothing.") : c.salud ? E2("Lo demás sigue igual: tu seguro, con quién es y lo que ya escribiste. Nada se cobra por cambiarla.", "Everything else stays the same: your insurance, who you see and what you already wrote. Changing it costs nothing.") : E2("Lo demás sigue igual: el precio y lo que ya le dijiste al negocio.", "Everything else stays the same: the price and what you already told the business.");
+  return { c, es, E2, nm, neg, auto, franja, DOW, i, setI, hSel, setH, G, cargando, alto, cuando, slots, hayLibres, volver, enviarL, ocupado, listo, falta, error, enviar, router, avisoT, avisoD, vacioL, igualL, filas, T };
+}
+
+export function CambiarHora({ limpio, ...p }: PropsCambiarHora & { limpio?: boolean }) {
+  return limpio ? <CambiarHoraL {...p} /> : <CambiarHoraDeSiempre {...p} />;
+}
+function CambiarHoraDeSiempre(p: PropsCambiarHora) {
+  const { c, es, E2, nm, neg, auto, franja, DOW, i, setI, hSel, setH, G, cargando, alto, cuando, slots, hayLibres, volver, enviarL, ocupado, listo, falta, error, enviar, router, avisoT, avisoD, vacioL, igualL, filas, T } = useCambiarHora(p);
   const aviso = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
       <span className="grid flex-none pt-px"><Icon name="edit" size={16} color="var(--tl-pro-ink)" /></span>
-      <div className="min-w-0 flex-1"><div className="text-[13px] font-bold leading-[1.4] text-pro-ink">{c.st === "pend" ? E2("Cambiando tu solicitud", "Changing your request") : E2(`Cambiando tu cita de ${antes.charAt(0).toLowerCase() + antes.slice(1)}`, `Changing your booking for ${antes}`)}</div>
-        <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{c.st === "pend" ? E2(`Elige la nueva hora. ${neg.nombre} todavía no ha respondido.`, `Pick the new time. ${neg.nombre} hasn't replied yet.`)
-          : G?.auto ? E2(`${neg.nombre} confirma al instante: la hora nueva queda en cuanto la elijas.`, `${neg.nombre} confirms instantly: the new time is set as soon as you pick it.`)
-            : E2(`Tu hora actual sigue tuya hasta que ${neg.nombre} confirme la nueva.`, `Your current time stays yours until ${neg.nombre} confirms the new one.`)}</div></div>
+      <div className="min-w-0 flex-1"><div className="text-[13px] font-bold leading-[1.4] text-pro-ink">{avisoT}</div>
+        <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{avisoD}</div></div>
     </div>
   );
   const sinPoder = alto && (
@@ -76,23 +94,21 @@ export function CambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
         <div aria-busy={cargando}><div className={K}>{franja ? E2("LLEGA ENTRE", "ARRIVES BETWEEN") : E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? cuando(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div aria-busy={cargando} className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
-          <div className="text-[13.5px] font-bold leading-[1.4]">{dia ? franja ? E2(`No quedan franjas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No windows left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : E2(`No quedan horas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No times left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : ""}</div>
+          <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>
           {G.sig && <button type="button" onClick={() => { setI(G.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(G.sig.m)}`, `See the next open day · from ${horaL(G.sig.m)}`)}</button>}
         </div>
       )}
     </div>
   );
-  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("ANTES", "BEFORE"), antes], [E2("NUEVA", "NEW"), nueva ?? "—"]];
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{auto ? E2("TU CITA", "YOUR BOOKING") : E2("TU VISITA", "YOUR VISIT")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{neg.nombre}</div></div>
       <div className="px-[15px] py-0.5">{filas.map(([k, v], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v}</span></div>)}</div>
-      <div className="border-t border-ink/[.07] px-[15px] py-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{c.dep > 0 ? E2(`Lo demás sigue igual: el precio, tu depósito de ${dinero(c.dep)} y lo que ya le dijiste al negocio.`, `Everything else stays the same: the price, your ${dinero(c.dep)} deposit and what you already told the business.`) : c.salud?.ninguno ? E2("Lo demás sigue igual: el precio, con quién es y lo que ya escribiste. Nada se cobra por cambiarla.", "Everything else stays the same: the price, who you see and what you already wrote. Changing it costs nothing.") : c.salud ? E2("Lo demás sigue igual: tu seguro, con quién es y lo que ya escribiste. Nada se cobra por cambiarla.", "Everything else stays the same: your insurance, who you see and what you already wrote. Changing it costs nothing.") : E2("Lo demás sigue igual: el precio y lo que ya le dijiste al negocio.", "Everything else stays the same: the price and what you already told the business.")}</div>
+      <div className="border-t border-ink/[.07] px-[15px] py-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{igualL}</div>
     </div>
   );
   const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const boton = <Button variant="primary" block disabled={!listo} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : enviarL}</Button>;
-  const T = franja ? E2("Cambiar la franja", "Change the window") : E2("Cambiar la hora", "Change the time");
 
   return (
     <div className="min-h-[100dvh] bg-paper">
