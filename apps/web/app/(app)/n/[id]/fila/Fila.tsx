@@ -1,6 +1,7 @@
 "use client";
 /* C-11a · «Fila de hoy» (Yelp Waitlist y OpenTable): cuántos son → anotarme → mi lugar y la espera aproximada → «mesa lista» con «Voy» o «Ya no». Se refresca sola mientras espera. */
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -15,7 +16,9 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 type R = Awaited<ReturnType<typeof filaAnotar>>;
 
-export function Fila({ f, id, es }: { f: FilaPublica; id: string; es: boolean }) {
+const FilaL = dynamic(() => import("./FilaL").then((m) => m.FilaL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useFila)
+export type PropsFila = Parameters<typeof useFila>[0];
+export function useFila({ f, id, es }: { f: FilaPublica; id: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), m = f.mia, n = f.negocio;
   const [p, setP] = useState(Math.min(2, f.max)), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [sale, setSale] = useState(false), [ahora, setAhora] = useState<number | null>(null);
   useEffect(() => { const t = setInterval(() => refrescar(router), m ? 15000 : 30000); return () => clearInterval(t); }, [m, router]);
@@ -39,6 +42,14 @@ export function Fila({ f, id, es }: { f: FilaPublica; id: string; es: boolean })
     : f.recibe ? [esperaTxt(es, f.grupos, f.espera), E2("La espera es aproximada. Anotarte es gratis y no es una reservación.", "The wait is approximate. Joining is free and is not a reservation.")]
       : f.porque === "pausa" ? [E2("La fila está en pausa", "The list is paused"), E2(`${n} no está anotando gente en línea por ahora. Vuelve a mirar en un rato.`, `${n} is not taking names online for now. Check again in a while.`)]
         : [E2("El restaurante está cerrado", "The restaurant is closed"), E2("La fila abre cuando abra el restaurante.", "The list opens when the restaurant opens.")];
+  return { f, id, es, E2, router, m, n, p, setP, error, ocupado, sale, setSale, hacer, P, fin, T };
+}
+
+export function Fila({ limpio, ...p }: PropsFila & { limpio?: boolean }) {
+  return limpio ? <FilaL {...p} /> : <FilaDeSiempre {...p} />;
+}
+function FilaDeSiempre(q: PropsFila) {
+  const { f, id, es, E2, router, m, n, p, setP, error, ocupado, sale, setSale, hacer, P, fin, T } = useFila(q);
   return (
     <div data-pantalla="APP-NEG-FILA" className="min-h-dvh bg-paper pb-10 lg:px-[30px] lg:pt-[22px]">
       <div className="mx-auto w-full lg:max-w-[560px]">

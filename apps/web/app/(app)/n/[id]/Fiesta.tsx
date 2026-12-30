@@ -22,7 +22,7 @@ const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
-const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
+export const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const LLAVE = "tl.tuFecha";
 const leerLocal = (): TuFecha | null => { try { const x = JSON.parse(localStorage.getItem(LLAVE) ?? "null"); return tuFechaValida(x) ? x : null; } catch { return null; } };
 const guardarLocal = (f: TuFecha) => { try { localStorage.setItem(LLAVE, JSON.stringify(f)); } catch { /* sin almacenamiento: solo esta vista */ } };

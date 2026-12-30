@@ -14,6 +14,10 @@ const TRAZOS = {
   mapa: "M9 4L3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20", lista: "M4 6h16M4 12h16M4 18h16", mic: "M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4", bolsa: "M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0", comp: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8",
   moto: "M6 18a2.5 2.5 0 1 0 0-.01M18 18a2.5 2.5 0 1 0 0-.01M8.5 17.5h6L17 8h-3M4 12h6l2 5.5", ale: "M12 4L2.5 20h19zM12 10v4.5M12 17.2v.01", gus: "M7 11v9H4v-9zM7 11l4-7a2.3 2.3 0 0 1 2.3 2.7L12.8 10H18a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 17 20H7", cand: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   mira: "M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3M12 19v3M2 12h3M19 12h3M12 12v.01", img: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5v.01", mal: "M4 8h16v11H4zM9 8V5h6v3M4 13h16", env: "M12 19V5M6 11l6-6 6 6", flecha: "M7 17L17 7M9 7h8v8", escu: "M12 3l7.5 3v5.5c0 4.5-3 7.5-7.5 9.5-4.5-2-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15 10",
+  /* La barra de opciones de la página del negocio. */
+  nov: "M4 5h16v12H9l-5 4zM8 9h8M8 13h5", menu: "M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-3-2-3-5s1.5-6 3-6z", tij: "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.5 7.5L20 18M8.5 16.5L20 6",
+  estr: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9l-5.3 2.8 1.1-5.9L3.5 9.7l5.9-.8z", bol: "M4 7h16v3.5a1.8 1.8 0 0 0 0 3.5V17H4v-3a1.8 1.8 0 0 0 0-3.5zM14 7v10", ayu: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.2 1-1.2 1.8M12 17v.01",
+  rayo: "M13 3L5 13.5h6L10 21l8-10.5h-6z", msj: "M4 5h16v12H9l-5 4z", carro: "M4 17v-5l2.5-6h11L20 12v5zM4 12h16M7.5 17v2M16.5 17v2M7.5 14.5h1M15.5 14.5h1", pausa: "M8.5 6v12M15.5 6v12", toca: "M8 5.5l10 6.5-10 6.5z",
 } as const;
 export type TrazoLc = keyof typeof TRAZOS;
 export function Ic({ n, s = 22, lleno }: { n: TrazoLc; s?: number; lleno?: boolean }) {

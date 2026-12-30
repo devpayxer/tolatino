@@ -46,13 +46,13 @@ const MODELOS: Record<string, [string, string, string][]> = { toyota: [["Corolla
   jeep: [["Compass", "s", "215/65R17"], ["Cherokee", "s", "225/60R17"], ["Grand Cherokee", "s", "265/60R18"], ["Wrangler", "s", "245/75R17"]], hyundai: [["Elantra", "c", "205/55R16"], ["Sonata", "c", "215/55R17"], ["Tucson", "s", "225/60R17"], ["Santa Fe", "s", "235/60R18"]],
   kia: [["Forte", "c", "205/55R16"], ["K5", "c", "215/55R17"], ["Sportage", "s", "235/60R17"], ["Sorento", "s", "235/65R17"], ["Telluride", "s", "245/60R18"]], dodge: [["Charger", "c", "245/55R18"], ["Journey", "s", "225/65R17"], ["Durango", "s", "265/60R18"], ["Grand Caravan", "v", "225/65R17"]],
   ram: [["1500", "s", "275/65R18"], ["2500", "s", "275/70R18"], ["ProMaster", "v", "225/75R16"]] };
-const TIPO = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["casa", E2("Casa", "House")], ["apto", E2("Apartamento", "Apartment")], ["duplex", E2("Dúplex o twin", "Duplex or twin")], ["movil", E2("Casa móvil", "Mobile home")]]; };
-const OWN = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["dueno", E2("Soy dueño", "I own")], ["inq", E2("Soy inquilino", "I rent")], ["land", E2("Tengo propiedades de renta", "I have rental properties")]]; };
-const YR = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pre50", E2("Antes de 1950", "Before 1950")], ["50", E2("1950–1979", "1950–1979")], ["80", E2("1980–1999", "1980–1999")], ["00", E2("2000 o después", "2000 or later")]]; };
-const PETS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["no", E2("No", "No")], ["perro", E2("Perro", "Dog")], ["gato", E2("Gato", "Cat")], ["otra", E2("Otra", "Other")]]; };
-const HEAT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["caldera", E2("Caldera (agua o vapor)", "Boiler (water or steam)")], ["horno", E2("Horno de aire", "Furnace")], ["bomba", E2("Bomba de calor", "Heat pump")], ["zocalo", E2("Eléctrica de zócalo", "Electric baseboard")]]; };
-const WH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["gas", E2("Gas", "Gas")], ["elec", E2("Eléctrico", "Electric")], ["sintanque", E2("Sin tanque", "Tankless")], ["aceite", E2("Aceite", "Oil")]]; };
-const AGE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["5", E2("Menos de 5 años", "Under 5 years")], ["10", E2("5 a 10", "5 to 10")], ["20", E2("10 a 20", "10 to 20")], ["mas", E2("Más de 20", "Over 20")], ["ns", E2("No sé", "Not sure")]]; };
+export const TIPO = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["casa", E2("Casa", "House")], ["apto", E2("Apartamento", "Apartment")], ["duplex", E2("Dúplex o twin", "Duplex or twin")], ["movil", E2("Casa móvil", "Mobile home")]]; };
+export const OWN = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["dueno", E2("Soy dueño", "I own")], ["inq", E2("Soy inquilino", "I rent")], ["land", E2("Tengo propiedades de renta", "I have rental properties")]]; };
+export const YR = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pre50", E2("Antes de 1950", "Before 1950")], ["50", E2("1950–1979", "1950–1979")], ["80", E2("1980–1999", "1980–1999")], ["00", E2("2000 o después", "2000 or later")]]; };
+export const PETS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["no", E2("No", "No")], ["perro", E2("Perro", "Dog")], ["gato", E2("Gato", "Cat")], ["otra", E2("Otra", "Other")]]; };
+export const HEAT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["caldera", E2("Caldera (agua o vapor)", "Boiler (water or steam)")], ["horno", E2("Horno de aire", "Furnace")], ["bomba", E2("Bomba de calor", "Heat pump")], ["zocalo", E2("Eléctrica de zócalo", "Electric baseboard")]]; };
+export const WH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["gas", E2("Gas", "Gas")], ["elec", E2("Eléctrico", "Electric")], ["sintanque", E2("Sin tanque", "Tankless")], ["aceite", E2("Aceite", "Oil")]]; };
+export const AGE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["5", E2("Menos de 5 años", "Under 5 years")], ["10", E2("5 a 10", "5 to 10")], ["20", E2("10 a 20", "10 to 20")], ["mas", E2("Más de 20", "Over 20")], ["ns", E2("No sé", "Not sure")]]; };
 const lab = (L: [string, string][], k: string | null) => L.find((z) => z[0] === k)?.[1] ?? "";
 export const vehName = (v: Vehiculo, es: boolean) => `${v.year} ${mkName(v.make, es)} ${v.model}`;
 export const vehMeta = (v: Vehiculo, es: boolean) => `${SZ(es)[v.size] ?? ""}${v.mileage ? ` · ${v.mileage.toLocaleString("en-US")} mi` : ""}${v.tire ? `${es ? " · gomas " : " · tires "}${v.tire}` : ""}${v.placa ? `${es ? " · placa " : " · plate "}${v.placa}` : ""}${v.vin ? ` · VIN …${v.vin.slice(-6)}` : ""}`.toUpperCase();
@@ -257,28 +257,9 @@ export function OfTab({ v, desk }: { v: Of; desk: boolean }) {
   );
 }
 
-/* La hoja del servicio (Servicio · opciones). */
-export function OfHoja({ v }: { v: Of }) {
-  const router = useRouter();
-  const { op, E2, es, hoja: q, auto } = v;
-  if (!q) return null;
-  const s0 = op.servicios.find((x) => x.id === q.svc);
-  if (!s0) return null;
-  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
-  const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
-  const a = s.a ?? {};
-  // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
-  // Con el perfil del servicio: el vehículo es obligatorio (como siempre), opcional (se puede seguir sin él) o no se pide (ni bloquea ni se muestra, y el precio por tamaño no lo toma de él).
-  const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
-  const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
-  const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
-  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
-    opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
-  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
-    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
-  if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
-    done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
-    onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
+/* La cuenta de la hoja del servicio (total, lo que vale con cotización, depósito y lo que se lee): UNA sola para la hoja de hoy y la del estilo Limpio (limpio/ServOficios.tsx). */
+export function cuentaHoja(v: Of, q: Hoja, s: ReturnType<typeof conVisitaCot<OficioPub>>, s0: OficioPub, szIdx: number | null) {
+  const { op, E2, es, auto } = v, a = s.a ?? {};
   const extras = a.x ?? [];
   const base = a.sz ? a.sz[szIdx ?? 0]! : s.cents, F = conLoQueFalta(s.opts, q.opts); // lo que falta por elegir cuenta con lo más barato, como en la lista
   let dur = s.dur ?? 0;
@@ -301,6 +282,32 @@ export function OfHoja({ v }: { v: Of }) {
   // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
   const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
   const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
+  return { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL };
+}
+
+/* La hoja del servicio (Servicio · opciones). */
+export function OfHoja({ v }: { v: Of }) {
+  const router = useRouter();
+  const { op, E2, es, hoja: q, auto } = v;
+  if (!q) return null;
+  const s0 = op.servicios.find((x) => x.id === q.svc);
+  if (!s0) return null;
+  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
+  const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
+  const a = s.a ?? {};
+  // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
+  // Con el perfil del servicio: el vehículo es obligatorio (como siempre), opcional (se puede seguir sin él) o no se pide (ni bloquea ni se muestra, y el precio por tamaño no lo toma de él).
+  const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
+  const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
+  const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
+  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
+    opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
+  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
+    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
+  if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
+    done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
+    onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
+  const { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL } = cuentaHoja(v, q, s, s0, szIdx);
   const pend = groups.find((g) => !g.done), bad = !casaCot && ((!!cpU && !cpU.ok) || !!zipM), sinDato = auto ? vehM === "req" && !v.veh : !casaCot && !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
