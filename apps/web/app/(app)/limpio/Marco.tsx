@@ -19,7 +19,7 @@ export function Cabecera(p: CabeceraProps) {
       <button type="button" className="lc-logo" aria-label={E2("To'Latino, ir al inicio", "To'Latino, go home")} onClick={() => p.onIr("home")}>To&#39;Latino</button>
       {p.compacto ? null : (
         <div className="lc-busq">
-          <button type="button" className="lc-bus" data-abre-buscar="" onClick={(e) => p.onBuscar((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}><Ic n="lupa" s={20} /><span>{p.ph}</span></button>
+          <button type="button" className="lc-bus" data-abre-buscar="" aria-label={/^(Buscar|Search)/.test(p.ph) ? undefined : `${E2("Buscar", "Search")}: ${p.ph}`} onClick={(e) => p.onBuscar((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}><Ic n="lupa" s={20} /><span>{p.ph}</span></button>
           <button type="button" className="lc-ciu" data-abre-ciudad="" aria-label={`${E2("Cambiar dónde buscas", "Change where you search")}: ${p.ciudad}, ${p.radio}`} onClick={(e) => p.onCiudad(e.currentTarget.getBoundingClientRect())}>
             <Ic n="pin" s={17} /><b>{p.corto}</b>{p.desk && p.radio ? <span>{p.radio}</span> : null}<Ic n="abajo" s={15} /></button>
         </div>)}

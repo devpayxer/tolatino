@@ -43,7 +43,7 @@ export function TarjetaLimpia({ b, origen, es, urgente = false, acciones = false
   return (
     <article className="lc-tarj" data-fila={fila ? "" : undefined} data-negocio={b.id} data-plan={b.plan} data-patrocinada={patrocinada} data-tl={linea == null ? undefined : "TarjetaCategoria"} data-pro={b.plan === "pro" ? "1" : undefined}>
       <Link className="lc-tb" href={`/n/${b.id}`} prefetch={false} onClick={() => alEntrar?.()}>
-        <span className="lc-tf">
+        <span className="lc-tf" data-lisa={b.video || b.photo ? undefined : ""}>
           <SinFoto dibujo={b.dibujo} />{b.video ? <VideoTarjeta src={b.video.src} poster={b.video.poster} nombre={b.name} es={es} solo /> : b.photo ? <Foto src={b.photo} alt="" ancho={400} urgente={urgente} /> : null}
           {oferta && !h ? <i><Etiqueta t={oferta} es={es} /></i> : null}{b.open ? null : <em>{enFrase(b.status)}</em>}
         </span>

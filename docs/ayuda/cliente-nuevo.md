@@ -21,7 +21,10 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 | No hay negocios con esos filtros | Toca **Borrar todo**, o recomienda un negocio que conozcas. |
 | Un negocio dice **Nuevo** | Todavía no tiene suficientes reseñas para enseñar su calificación. |
 | Un negocio sale en «Sin reclamar» | Su dueño todavía no está en To'Latino. Tócalo para llamar o para reclamarlo si es tuyo. |
-| La foto sale oscura con «Cerrado» | Está cerrado ahora, y dice cuándo abre. |
+| La foto dice **Cerrado** | Está cerrado ahora. Si se sabe, dice cuándo abre. |
+| No sabes en qué orden salen | En **Relevancia**, los abiertos van primero. Cámbialo en **Ordenar**. |
+| La etiqueta de la foto es muy corta | Es el resumen de la oferta. Tócala, o entra al negocio, para leerla entera. |
+| En el mapa ves puntos sin número | Son negocios sin calificación, o que quedan muy juntos. Toca uno para ver cuál es, o acércate. |
 
 ## Preguntas frecuentes
 **¿Se pierde algo de lo que ya tenía?** No. Tu cuenta, tus guardados, tus pedidos y tus direcciones son los mismos.
@@ -51,7 +54,10 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 | No businesses match those filters | Tap **Clear all**, or recommend a business you know. |
 | A business says **New** | It does not have enough reviews yet to show its rating. |
 | A business is listed as unclaimed | Its owner is not on To'Latino yet. Tap it to call, or to claim it if it is yours. |
-| The photo is dark and says “Closed” | It is closed now, and it says when it opens. |
+| The photo says **Closed** | It is closed now. If known, it says when it opens. |
+| You wonder how they are sorted | Under **Relevance**, open businesses come first. Change it in **Sort**. |
+| The label on the photo is very short | It is a summary of the deal. Tap it, or open the business, to read all of it. |
+| The map shows dots with no number | They are businesses with no rating yet, or very close together. Tap one to see which it is, or zoom in. |
 
 ### FAQ
 **Do I lose anything I had?** No. Your account, saved businesses, orders and addresses are the same.
