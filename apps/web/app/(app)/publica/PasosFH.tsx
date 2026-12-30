@@ -8,7 +8,7 @@ import type { Sigue } from "@/lib/onb/alta-auto-comun";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import { juntas, subirFoto } from "@/lib/subir-foto";
 import * as UI from "@tolatino/ui";
-import { useRef, useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { probarPromo } from "./acciones";
 import { derive, items, limites, opOf, own, X, type Borrador } from "./logica";
 import { K } from "./PasosBC";
@@ -50,8 +50,14 @@ function proRows(d: Borrador, es: boolean) {
   return out.slice(0, 6);
 }
 
-export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, promoMal, quitarPromoMal }: {
-  vende: boolean; d: Borrador; up: Up; es: boolean; desk: boolean; dw: number; pv: unknown; fechas: { fin: string; aviso: string }; len: number; toast: (t: string) => void; promoMal: boolean; quitarPromoMal: () => void;
+/* Lo que reciben las vistas nuevas (cliente.limpio, limpio/Paso5.tsx y Publicada.tsx). Solo pintan: todo se decide aquí. */
+export type CtxF1 = {
+  vende: boolean; d: Borrador; es: boolean; desk: boolean; dw: number; pv: unknown; fechas: { fin: string; aviso: string }; len: number;
+  cam: RefObject<HTMLInputElement | null>; rollo: RefObject<HTMLInputElement | null>; subir: (f: FileList | null) => Promise<void>; subiendo: number; todas: string[]; portada: (id: string) => void; quitar: (id: string) => void;
+  full: boolean; setFull: (v: boolean) => void; filas: typeof proRows; escrito: string; malo: boolean; escribir: (t: string) => void; aplicar: () => Promise<void>; quitarCodigo: () => void;
+};
+export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, promoMal, quitarPromoMal, Vista }: {
+  Vista?: ComponentType<CtxF1>; vende: boolean; d: Borrador; up: Up; es: boolean; desk: boolean; dw: number; pv: unknown; fechas: { fin: string; aviso: string }; len: number; toast: (t: string) => void; promoMal: boolean; quitarPromoMal: () => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const cam = useRef<HTMLInputElement>(null), rollo = useRef<HTMLInputElement>(null);
@@ -78,6 +84,9 @@ export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, pro
   const portada = (id: string) => up((z) => { const t = [z.cover, ...(z.gallery || [])].filter((x): x is string => !!x && x !== id); return { cover: id, gallery: t }; });
   const quitar = (id: string) => up((z) => { const t = [z.cover, ...(z.gallery || [])].filter((x): x is string => !!x && x !== id); return { cover: t[0] ?? null, gallery: t.slice(1) }; });
   const aplicar = async () => { const v0 = escrito; if (!v0) return; const r = await probarPromo(v0); if (r.ok) { quitarPromoMal(); up((z) => (z.promoOk || z.promo !== v0 ? {} : { promo: v0, promoOk: true, promoDias: r.dias })); setPromo({ open: false, err: null }); } else setPromo((z) => ({ ...z, err: v0 })); };
+  if (Vista) return <Vista {...{ vende, d, es, desk, dw, pv, fechas, len, cam, rollo, subir, subiendo, todas, portada, quitar, full, setFull, escrito, malo, aplicar }} filas={proRows}
+    escribir={(t) => { const v = t.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); setPromo({ open: true, err: null }); quitarPromoMal(); up({ promo: v, promoOk: false, promoDias: 0 }); }}
+    quitarCodigo={() => up({ promo: "", promoOk: false, promoDias: 0 })} />;
   return (
     <div data-screen-label="ONB-NEG-F1 · tu foto y tu página" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
       <input ref={cam} type="file" accept="image/*" capture="environment" onChange={(e) => { void subir(e.target.files); e.target.value = ""; }} style={{ display: "none" }} />
@@ -170,13 +179,16 @@ function fuerza(d: Borrador, p: Publicado, es: boolean) {
   return { sc: Math.round(30 + (70 * got) / max), tasks: T.map((t, i) => ({ ok: t[0], p: t[1], t: t[2], g: t[3], icon: t[4], part: PART[i] ?? "" })).filter((t) => !t.ok) };
 }
 
-export function PasoH1({ p, d, es, pv, toast }: { p: Publicado; d: Borrador; es: boolean; pv: unknown; toast: (t: string) => void }) {
+export type CtxH1 = { es: boolean; pv: unknown; sc: number; tareas: ReturnType<typeof fuerza>["tasks"]; ver: () => void; compartir: () => Promise<void>; irA: (part: string) => void; sigue: ReactNode };
+export function PasoH1({ p, d, es, pv, toast, Vista }: { p: Publicado; d: Borrador; es: boolean; pv: unknown; toast: (t: string) => void; Vista?: ComponentType<CtxH1> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), S = fuerza(d, p, es);
   const ver = () => { window.location.href = `/n/${p.id}`; };
   const compartir = async () => {
     const url = `${window.location.origin}/n/${p.id}`;
     if ((await compartirNativo({ titulo: p.nombre, url })) === "copiado") toast(E2("Link copiado · ", "Link copied · ") + url.replace(/^https?:\/\//, ""));
   };
+  if (Vista) return <Vista {...{ es, pv, ver, compartir }} sc={S.sc} tareas={S.tasks} irA={(part) => { window.location.href = `/panel/${p.id}/pagina/${part}`; }}
+    sigue={p.sigue?.length ? <SigueAuto sigue={p.sigue} es={es} /> : null} />;
   return (
     <div data-screen-label="ONB-NEG-H1 · publicada" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>

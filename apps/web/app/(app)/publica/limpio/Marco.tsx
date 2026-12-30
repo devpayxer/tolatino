@@ -18,11 +18,12 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
   const rail = desk && dw >= 1200 && flow, vivo = desk && dw >= 960 && (flow || st === "H1");
   const DESC = [E2("Qué haces y cómo se llama", "What you do and its name"), E2("Lo propio de tu categoría", "Your category’s details"), E2("Marca y pon el precio", "Check and set the price"), E2("Dirección y horario", "Address and hours"), E2("Foto y publicar", "Photo and publish")];
   const paso = `${E2("Paso ", "Step ")}${idx + 1}${E2(" de 5", " of 5")}`;
-  const nota = c.note ? <p className="lc-p8falta" data-mal={c.goB.disabled ? "" : undefined}>{enFrase(c.note)}</p> : null;
-  const boton = <button type="button" className="lc-gde" disabled={c.goB.disabled} onClick={c.goB.onClick}>{c.goB.label}</button>;
+  const sinPunto = (t: string) => t.replace(/ · /g, ", "), fin = st === "H1";
+  const nota = c.note ? <p className="lc-p8falta" data-mal={c.goB.disabled ? "" : undefined}>{sinPunto(enFrase(c.note))}</p> : null;
+  const boton = <button type="button" className="lc-gde" disabled={c.goB.disabled} onClick={c.goB.onClick}>{sinPunto(c.goB.label)}</button>;
   return (
     <div data-lc="" data-publica-nueva="" data-screen-label={`ONB-NEG-${st}${desk ? " · desktop" : " · móvil"}`} className="lc-p8raiz">
-      <div className={`lc-p8pag${vivo ? " lc-p8vivo" : ""}${rail ? " lc-p8rl" : ""}`}>
+      <div className={`lc-p8pag${fin ? " lc-p8fin" : ""}${vivo ? " lc-p8vivo" : ""}${rail ? " lc-p8rl" : ""}`}>
         {flow ? (<>
           <div className="lc-p8cab">
             <button type="button" className="lc-red" aria-label={E2("Atrás", "Back")} onClick={c.atras}><Ic n="atras" /></button>
@@ -42,9 +43,11 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
                 </li>))}</ol>
             </aside>) : null}
           <main className="lc-p8cue">
+            {fin ? <span className="lc-p8ok"><Ic n="ok" s={40} /></span> : null}
             {H.show ? (<div className="lc-p8tit">{H.tag ? <span className="lc-p8tag">{enFrase(H.tag)}</span> : null}<h1>{H.t}</h1>{H.s ? <p>{H.s}</p> : null}</div>) : null}
+            {fin ? <div className="lc-p8abre">{boton}{nota}</div> : null}
             {children}
-            {desk ? <div className="lc-p8bot">{nota}{boton}{d.started && flow ? <p className="lc-gris">{E2("Se guarda solo.", "It saves itself.")}</p> : null}</div> : null}
+            {desk && !fin ? <div className="lc-p8bot">{nota}{boton}{d.started && flow ? <p className="lc-gris">{E2("Se guarda solo.", "It saves itself.")}</p> : null}</div> : null}
           </main>
           {vivo ? (
             <aside data-screen-label="Publica tu negocio · tu página en vivo" className="lc-p8lado">
@@ -56,7 +59,7 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
             </aside>) : null}
         </div>
       </div>
-      {desk ? null : <div className="lc-p8barra">{nota}{boton}</div>}
+      {desk || fin ? null : <div className="lc-p8barra">{nota}{boton}</div>}
       {c.toastT ? <div role="status" className="lc-avi lc-p8avisa">{c.toastT}</div> : null}
     </div>);
 }
