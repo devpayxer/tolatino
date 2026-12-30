@@ -289,3 +289,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   que compila el servidor llegaba a su tope de 3072 MB. Medido con el código del 14: de ~3090 a 2296–2324 MB de montón (76 % del tope) y de 5,9 a 3,6 GB en total; lo construido es
   igual byte a byte y una construcción limpia tarda lo mismo o menos. **Lo que cuesta:** un cambio de pantalla en el servidor compila todo (~110 s en vez de ~50; ver el Dockerfile).
   Descartado, medido: dejarla solo en disco (2793 MB), quitar el catálogo de textos (−50 MB), quitar las páginas de dibujo (−30 MB), no minificar el servidor (2722 MB).
+- **30 dic · Diseño nuevo del cliente, tres secciones a la vez (MG).** La sección 1 hace la base (marco, piezas, interruptor `cliente.limpio` apagado) y los carriles A, B y C
+  construyen encima, cada uno con sus páginas; las piezas comunes se avisan entre carriles para no repetirlas. Varias secciones apagadas comparten **una** verificación completa,
+  con las pruebas de lo tocado corridas antes aquí. Punto de partida para comparar: el paquete 1 del panel, solo, costó ~8 h de sesión; una completa tarda ~75 min y 9 de las
+  últimas 20 dirigidas (26–28 dic) salieron rojas. Falta medir el resultado al cerrar las secciones 1 a 4.
