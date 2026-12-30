@@ -13,7 +13,8 @@
     "./limpio": "./src/panel/Limpio.tsx",
     "./limpio-cliente": "./src/limpio/Cliente.tsx",
     "./limpio-iconos": "./src/limpio/IconoCliente.tsx",
-    "./limpio-frase": "./src/limpio/frase.ts"
+    "./limpio-frase": "./src/limpio/frase.ts",
+    "./limpio-formas": "./src/limpio/Formas.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
