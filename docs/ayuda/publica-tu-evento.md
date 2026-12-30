@@ -3,11 +3,8 @@
 _Pantallas: **Eventos › Publica tu evento** (`/eventos/publicar`). Teléfono y escritorio. Para quien maneja un negocio en To'Latino (dueño o con la
 parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Versión: 9 nov 2026. Audiencia: vecino. Tema: eventos._
 
-Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
-
-If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
-
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **¿Qué negocio lo organiza?** Tus negocios. Si el tuyo no está: «Mi negocio no está aquí · Publícalo gratis» (Publica tu negocio).
 - **El evento:** nombre (70), tipo (los de la categoría de ese negocio), **cartel** (sube una foto) y de qué se trata (400).
 - **Cuándo y dónde:** uno de los próximos 14 días, empieza y termina, cuándo abren puertas, en tu negocio o en otro lugar (nombre y dirección).
@@ -42,6 +39,7 @@ If you see the new app, these screens look different and do the same: see [The n
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **Which business is organizing it?** Your businesses. If yours is not there: «My business isn’t here · List it free» (List your business).
 - **The event:** name (70), type (those of that business's category), **poster** (upload a photo) and what it is about (400).
 - **When and where:** one of the next 14 days, start and end, when doors open, at your business or at another place (name and address).

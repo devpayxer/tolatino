@@ -1,6 +1,6 @@
 # La app nueva: Comunidad y Eventos · The new app: Community and Events
 
-_Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: `/comunidad` y sus páginas (publicación, publicar, vecino, rango, tabla, monedas, mensajes, Hoy en el barrio), `/eventos` y sus páginas (evento, boletos, pago, orden, transferir, publicar) y Mis boletos, en teléfono, tableta y computadora. Versión: 30 dic 2026. Audiencia: vecino. Tema: comunidad y eventos._
+_Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: `/comunidad` y sus páginas (publicación, publicar, vecino, rango, tabla, monedas, mensajes, Hoy en el barrio), `/eventos` y sus páginas (evento, boletos, pago, orden, transferir, publicar) y Mis boletos, en teléfono, tableta y computadora. Versión: 30 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
 - Es la misma Comunidad y los mismos Eventos, con otra forma: menos texto, letras más claras y todo a la mano.

@@ -3,11 +3,8 @@
 _Pantallas: **Mi cuenta › Boletos** (`/cuenta/boletos`), **el boleto** (`/cuenta/boletos/TL-…`) y **la orden** (`/eventos/orden/B-…`). Teléfono y
 escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 
-Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
-
-If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
-
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **Mi cuenta › Boletos**: **Próximos** y **Pasados**, una fila por orden con la fecha, cuántos boletos y **CON QR** (o **USADO** ·
   **DEVUELTO** · **DEVUELTO EN PARTE** · **ANULADO**). Si se devolvió solo una parte, la fila dice cuántos boletos. Tocar abre la orden con todos los QR.
 - **El boleto**: el QR grande, el código humano (**TL-XXX-0000**), a nombre de quién y su estado. **Toca el código para verlo grande. Sube
@@ -47,6 +44,7 @@ If you see the new app, these screens look different and do the same: see [The n
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **My account › Tickets**: **Upcoming** and **Past**, one row per order with the date, how many tickets and **WITH QR** (or **USED** ·
   **REFUNDED** · **PARTLY REFUNDED** · **VOID**). If only some were refunded, the row says how many. Tapping opens the order with all the QRs.
 - **The ticket**: the big QR, the human code (**TL-XXX-0000**), whose name it is under and its status. **Tap the code to see it big. Turn up the

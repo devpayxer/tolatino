@@ -3,11 +3,8 @@
 _Pantallas: **la ficha del evento** (`/eventos/{evento}`) → **Boletos** (`/eventos/{evento}/boletos`) → **Pago** (`/eventos/pagar/{apartado}`) → **la
 orden** (`/eventos/orden/B-…`). Teléfono y escritorio. Para vecinos con cuenta. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
-Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
-
-If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
-
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - En un evento con boletos, **Boletos** abre la compra. Eliges cuántos de cada tipo (con **MÁX. N POR PERSONA**), **una mesa por orden**
   (trae sus entradas: «4 personas · incluye sus entradas»; el depósito se descuenta de tu consumo esa noche) y los **extras** (algunos van
   **SOLO CON MESA**). Debajo de cada boleto dice **Solo quedan N.** o **Agotado.**
@@ -50,6 +47,7 @@ Los minutos que se guardan boletos y mesa mientras se paga se cambian en Configu
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - On an event with tickets, **Tickets** opens checkout. You pick how many of each type (with **MAX. N PER PERSON**), **one table per order** (it
   comes with its entries: "4 people · includes their entries"; the deposit comes off your spend that night) and the **extras** (some are
   **TABLE ONLY**). Below each ticket it says **Only N left.** or **Sold out.**

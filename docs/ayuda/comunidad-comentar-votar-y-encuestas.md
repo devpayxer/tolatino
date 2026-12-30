@@ -3,11 +3,8 @@
 _Pantallas: **la publicación y su hilo** (`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en
 buscadores. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
-Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
-
-If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
-
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **El hilo:** debajo de la publicación están los comentarios, **20 a la vez** («Ver más comentarios» trae los siguientes),
   ordenados por **Más relevantes** (los más votados) o **Más recientes**; los eliges en el botón de arriba (**Más relevantes ⌄**).
 - **La destacada:** si quien preguntó marcó **«Me sirvió»**, esa respuesta sale arriba en verde con **«LE SIRVIÓ A … ·
@@ -109,6 +106,7 @@ publicaciones y To'Latino lo puede ajustar). Después, puedes borrarlo y comenta
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **The thread:** below the post are the comments, **20 at a time** ("See more comments" brings the next ones), sorted by **Most relevant** (the most voted) or **Newest**; you pick in the button at the top (**Most relevant ⌄**).
 - **The highlighted one:** if the person who asked marked **"Helped me"**, that answer shows at the top in green with **"HELPED … · N
   VOTES"**. If nobody marked one, the one with **5 votes or more** that is the top voted shows at the top as **"TOP VOTED · N VOTES"**. If it

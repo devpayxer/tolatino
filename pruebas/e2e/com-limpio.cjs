@@ -65,7 +65,7 @@ const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = 
     ok(await espera(async () => !!(await vis(a.locator('[data-tl="FilaComentario"]').filter({ hasText: 'Gracias, pásame el nombre' }).last().getByText(/^@/)))), 'y se ve a quién le contestas, también en el teléfono');
     await clic(btn(a, 'Me sirvió')); ok(await espera(() => sql(`select (solved_at is not null)::text from com_posts where id = ${Q}`) === 'true') && await contiene(a, 'Resuelta'), '«Me sirvió»: queda resuelta');
     await b.goto(`${B}/comunidad/p/${Q}`); await clic(b.getByRole('button', { name: 'Votar a favor' })); ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === '1'), 'votar la publicación cuenta uno');
-    await comenta(b, 'Tu comentario', 'Comentar', 'Este lo borro'); await espera(() => com('count(*)', 'Este lo borro') === '1');
+    await comenta(b, 'Tu comentario', 'Comentar', 'Este lo borro'); ok(await espera(() => com('count(*)', 'Este lo borro') === '1'), 'otro comentario, para editar y borrar');
     const menu = async (t, op) => { await clic(fila(b, t).getByRole('button', { name: 'Opciones del comentario' })); await clic(b.getByRole('dialog').getByText(op, { exact: true })); };
     await menu('Este lo borro', 'Editar comentario'); await comenta(b, 'Editar tu comentario', 'Guardar cambios', 'Este lo cambio'); ok(await espera(() => com('count(*)', 'Este lo cambio') === '1'), 'editar un comentario propio');
     await b.reload(); await menu('Este lo cambio', 'Borrar comentario'); const si = await vis(b.getByRole('dialog').getByRole('button', { name: /^(Sí, )?[Bb]orrar/ })); if (si) await si.click();
