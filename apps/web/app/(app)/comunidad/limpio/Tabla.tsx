@@ -18,7 +18,7 @@ export function TablaVista(p: CtxTabla) {
   const { es, yo, ciudad, ui } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   if (!p.d) return <Marco es={es} yo={yo} ui={ui} code="APP-GAM-TABLA" titulo={E2("Tabla del Barrio", "Leaderboard")}><Vacio t={E2("Esta ciudad todavía no tiene tabla.", "This city has no board yet.")} d={ciudad} /></Marco>;
   const { d, filas, cursor, busy, ir, verMas, mine, notas } = p;
-  const e = d.estado, estado = d.mes === "actual" ? E2(`Hasta el ${fecha(vispera(e.reinicia), true)}`, `Until ${fecha(vispera(e.reinicia), false)}`)
+  const e = d.estado, estado = d.mes === "actual" ? E2(`Termina el ${Number(vispera(e.reinicia).slice(8))}`, `Ends ${fecha(vispera(e.reinicia), false)}`)
     : e.cerrada ? (e.ganador ? E2(`Cerrada, ganó ${e.ganador}`, `Closed, won by ${e.ganador}`) : E2("Cerrada", "Closed")) : E2(`Congelada, se cierra el ${fecha(e.cierraEl ?? d.meses.actual, true)}`, `Frozen, closes ${fecha(e.cierraEl ?? d.meses.actual, false)}`);
   const podio = filas.length >= 3 ? filas.slice(0, 3) : [], resto = filas.slice(podio.length);
   const abre = (x: FilaTabla) => () => router.push(`/comunidad/v/${x.yo ? "yo" : x.id}`);

@@ -9,7 +9,7 @@ import type { BoletoVista } from "@/lib/boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxOrden } from "../orden/[num]/Orden";
 import { fechaHora } from "../Despues";
-import { Afiche, BoletoN, CodigoGrande, cuandoL, Kv, sinPunto, tarjetaN, tipoL } from "./PiezasBoletos";
+import { Afiche, BoletoN, CodigoGrande, cuandoL, Kv, mayus, sinPunto, tarjetaN, tipoL } from "./PiezasBoletos";
 
 export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, conPlazos, textoDev, textoFallida, estadoRecibo, elige, elegir, deshacer, abrir, calendario, llegar }: CtxOrden) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [g, setG] = useState<BoletoVista | null>(null), ev = o.evento, cuando = cuandoL(ev, es);
@@ -29,7 +29,7 @@ export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, 
         {textoDev ? <div className="lc-ofer lc-yap lc-dev" role="status" data-screen-label="Orden · devolución"><Ic n="tarj" s={20} /><p>{textoDev}</p></div> : null}
         {textoFallida ? <div className="lc-peli" role="alert"><p>{textoFallida}</p></div> : null}
         {cambio?.cancelada ? <div role="alert" data-screen-label="Orden · cancelado por el organizador" className="lc-peli"><p><b>{E2("Este evento fue cancelado por el organizador.", "This event was cancelled by the organizer.")}</b> {cambio.cancelada.motivo ? `${cambio.cancelada.motivo}. ` : ""}{es ? cambio.cancelada.dinero.es : cambio.cancelada.dinero.en}</p></div> : null}
-        {mov ? <div className="lc-caja lc-prop" role="status" data-screen-label="Orden · cambió de fecha"><Kv k={E2("Antes", "Before")} v={sinPunto(mov.antes)} /><Kv k={E2("Ahora", "Now")} v={sinPunto(mov.ahora)} />
+        {mov ? <div className="lc-caja lc-prop" role="status" data-screen-label="Orden · cambió de fecha"><Kv k={E2("Antes", "Before")} v={mayus(sinPunto(mov.antes))} /><Kv k={E2("Ahora", "Now")} v={mayus(sinPunto(mov.ahora))} />
           {mov.puede ? <><button type="button" className="lc-gde lc-mt" disabled={elige} onClick={() => elegir("keep")}>{E2("Voy en la nueva fecha", "Keep the new date")}</button><button type="button" className="lc-b2 lc-anc" disabled={elige} onClick={() => elegir("refund")}>{E2("Devolverme todo", "Full refund")}</button></>
             : <p className="lc-gris">{mov.eleccion === "keep" ? E2("Elegiste quedarte con la nueva fecha.", "You kept the new date.") : mov.eleccion === "refund" ? mov.espera ? E2("Pediste la devolución total: sale sola cuando tu banco confirme la anterior.", "You asked for a full refund: it goes out on its own once your bank confirms the earlier one.") : E2("Pediste la devolución total.", "You asked for a full refund.") : E2("Ya empezó: tus boletos valen para la nueva fecha.", "It started: your tickets are for the new date.")}</p>}</div> : null}
         {cancelada ? <div role="alert" className="lc-peli"><p>{E2("Tu banco no completó el cobro. No se cobró nada y estos boletos no valen. Puedes comprar otra vez.", "Your bank did not complete the charge. Nothing was charged and these tickets are not valid. You can buy again.")}</p></div> : null}

@@ -42,10 +42,10 @@ export function RangoVista({ es, yo, d, ahora, ui, cta, reglas, dib }: CtxRango)
         {escalera.map((x) => (
           <div key={x.n} className={`lc-esc${x.n < d.n ? " lc-ya" : x.n === d.n ? " lc-si" : ""}`}><i>{x.n < d.n ? <Ic n="ok" s={18} /> : x.n}</i><div><b>{es ? x.name.es : x.name.en}</b>
             {x.n === d.n ? <Pildora c="vi">{E2("Aquí estás", "You are here")}</Pildora> : x.n === 10 ? <Pildora>{E2("3 plazas", "3 seats")}</Pildora> : x.n === 9 ? <Pildora>{E2("Por invitación", "Invite only")}</Pildora> : null}
-            <small className="lc-gris">{`${x.min ? `${numL(x.min, es)} ${E2("puntos", "points")}. ` : ""}${es ? x.req.es : x.req.en}`}</small><small className="lc-esd">{`${es ? x.unl.es : x.unl.en}${x.patio ? ` · ${es ? CUANDO_PATIO.es : CUANDO_PATIO.en}` : ""}`}</small></div></div>))}
+            <small className="lc-gris">{`${x.min ? `${numL(x.min, es)} ${E2("puntos", "points")}. ` : ""}${es ? x.req.es : x.req.en}`}</small><small className="lc-esd">{`${es ? x.unl.es : x.unl.en}${x.patio ? `. ${es ? CUANDO_PATIO.es : CUANDO_PATIO.en}` : ""}`}</small></div></div>))}
       </Grupo>
       <Grupo t={E2("Lo que ya puedes hacer", "What you can do")} data-screen-label="Rango · lo que ya puedes">
-        {R.filter((x) => x.n <= d.n).map((x) => <p key={x.n} className={`lc-pue${x.patio ? " lc-gris" : ""}`}><Ic n="ok" s={18} /><span>{`${es ? x.unl.es : x.unl.en}${x.patio ? ` · ${es ? CUANDO_PATIO.es : CUANDO_PATIO.en}` : ""}`}</span></p>)}
+        {R.filter((x) => x.n <= d.n).map((x) => <p key={x.n} className={`lc-pue${x.patio ? " lc-gris" : ""}`}><Ic n="ok" s={18} /><span>{`${es ? x.unl.es : x.unl.en}${x.patio ? `. ${es ? CUANDO_PATIO.es : CUANDO_PATIO.en}` : ""}`}</span></p>)}
       </Grupo>
       {d.log.length > 0 ? <Grupo t={E2("Tus puntos", "Your points")} data-screen-label="Rango · tus puntos">
         {d.log.map((x, i) => <div className="lc-kvb" key={i}><span><b>{es ? x.t.es : x.t.en}</b><small className="lc-gris">{haceL(x.at, es, ahora)}</small></span><b className={x.v < 0 ? "lc-rojo" : undefined}>{signo(x.v)}</b></div>)}

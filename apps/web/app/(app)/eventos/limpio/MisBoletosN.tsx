@@ -37,7 +37,7 @@ export function BoletoVistaN({ x, es, franja, walletNo, grande, setGrande, guard
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="USR-BOLETO"><div className="lc-pag lc-pagr">
       <BarraAtras t={E2("Tu boleto", "Your ticket")} volver={x.mia ? `${E2("Orden", "Order")} ${x.numero}` : E2("Mis boletos", "My tickets")} al={volver} />
-      <div className="lc-dosc lc-dosb"><div className="lc-bol1">{franja}
+      <div className="lc-dosc lc-bolp"><div className="lc-bol1">{franja}
         <BoletoN b={b} es={es} title={ev.title} img={ev.img} cuando={`${cuandoL(b.suDia ?? ev, es)}, ${ev.venue}`} onGrande={() => setGrande(true)}>
           {b.estado === "valid" && !b.envio && !ev.pasado && V.transferir ? <><button type="button" className="lc-b2" onClick={() => abrir("tr")}>{E2("Transferir este boleto", "Transfer this ticket")}</button><button type="button" className="lc-b2" onClick={() => abrir("nombre")}>{E2("Cambiar el nombre", "Change the name")}</button></> : null}</BoletoN>
       </div><div>

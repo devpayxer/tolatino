@@ -19,6 +19,7 @@ export const Kv = ({ k, v, t, c }: { k: ReactNode; v: ReactNode; t?: boolean; c?
 /* «VISA ·· 4242» → «Visa 4242»; «Mesa · Pista» → «Mesa, Pista». */
 export const tarjetaN = (s: string) => enFrase(s.replace(/\s*[·•]+\s*/g, " "));
 export const sinPunto = (s: string) => s.replace(/\s*·\s*/g, ", ");
+export const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /* El afiche: la foto o, sin foto, el fondo claro con el icono (la solución común de toda tarjeta sin foto). */
 export const Afiche = ({ src, n = 30, ancho = 240 }: { src: string | null; n?: number; ancho?: number }) => (src ? <Foto src={src} alt="" ancho={ancho} /> : <span className="lc-afb" aria-hidden="true"><SinFoto n="cal" s={n} /></span>);
 export function CabezaEvento({ img, title, cuando, lugar, children }: { img: string | null; title: string; cuando: string; lugar: string; children?: ReactNode }) {

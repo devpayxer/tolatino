@@ -10,6 +10,6 @@
 [data-lc] .lc-bolc .lc-pil{margin-bottom:6px}[data-lc] .lc-bolc small{display:block}[data-lc] .lc-bole h3{font-size:18px;font-weight:800;margin:4px 0 0}[data-lc] .lc-bol1{max-width:520px}
 [data-lc] .lc-citc>.lc-afb{width:74px;height:74px;border-radius:18px;flex:none}[data-lc] .lc-dev svg{flex:none}
 [data-lc] .lc-cual{border:0;padding:0;margin:14px 0 0}[data-lc] .lc-wal>div:nth-child(2){margin:0 0 10px}
-@media(min-width:1024px){[data-lc] .lc-dosc.lc-dosb{grid-template-columns:520px minmax(0,1fr)}[data-lc] .lc-dosb .lc-h2c:first-child{margin-top:0}}
+@media(min-width:1024px){[data-lc] .lc-dosc.lc-bolp{grid-template-columns:520px minmax(0,1fr)}[data-lc] .lc-bolp .lc-h2c:first-child{margin-top:0}}
 [data-lc] .lc-ordt .lc-pil{margin-top:6px}[data-lc] .lc-ordt>.lc-b2{flex:none}[data-lc] .lc-bolf+.lc-bolc{padding-top:16px}
 [data-lc] .lc-peli+.lc-relo,[data-lc] .lc-peli+.lc-evm0{margin-top:12px}

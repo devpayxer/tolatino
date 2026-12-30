@@ -62,3 +62,4 @@
 [data-lc] .lc-opps button.lc-pbt{min-height:0;height:auto}
 [data-lc] .lc-podio+.lc-tbl{margin-top:4px}
 [data-lc] div[data-screen-label="Tabla · tu lugar"]{margin-top:14px}
+[data-lc] .lc-kv>b{flex:none;max-width:60%}

@@ -8,7 +8,7 @@ import { HOY_T, type Historia } from "@/lib/hoy-comun";
 
 export function TarjetaHoyN({ h, es, onAbre }: { h: Historia; es: boolean; onAbre: (h: Historia) => void }) {
   const [i, setI] = useState(0), n = h.avisos.length, a = h.avisos[Math.min(i, n - 1)]; if (!a) return null;
-  const queda = a.dias != null ? (es ? `hace ${a.dias} d` : `${a.dias}d ago`) : es ? `quedan ${Math.max(1, a.quedan)} h` : `${Math.max(1, a.quedan)} h left`, lugar = h.mi != null ? `${h.mi} mi` : h.domicilio ? (es ? "A domicilio" : "Mobile") : "";
+  const queda = a.dias != null ? (es ? `hace ${a.dias} d` : `${a.dias}d ago`) : es ? `quedan ${Math.max(1, a.quedan)} h` : `${Math.max(1, a.quedan)} h left`, lugar = h.mi != null ? `${h.mi}\u00a0mi` : h.domicilio ? (es ? "A domicilio" : "Mobile") : "";
   return (
     <div className="lc-hoy" role="group" data-hoy={h.id} data-lisa={a.foto ? undefined : ""} aria-label={h.nombre}>
       {a.foto ? <Foto src={a.foto} alt="" ancho={480} /> : null}

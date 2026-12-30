@@ -135,6 +135,17 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.screenshot({ path: OUT + 'lcb-mis-m.png', fullPage: true });
     await clic(btn(p1, /^Pasados/)); await p1.waitForURL(/f=pasados/); ok(await contiene(p1, 'Boletos'), 'Pasados se abre');
     await p1.goto(`${B}/cuenta/boletos/${COD[2]}`); ok(await contiene(p1, '4 entradas') && await contiene(p1, 'Si no hay señal, el código funciona igual.'), 'el boleto de la mesa: 4 entradas y qué hacer en la puerta');
+    // 8b · Sin señal: el mismo boleto sale de lo guardado en el teléfono, con el diseño nuevo y el código que firma el servidor
+    ok(await contiene(p1, 'Guardado en este teléfono', 20000), 'el boleto queda guardado en este teléfono');
+    const FIRMADO = await leerQR(p1, '.lc-bolq'), SS = '[data-lc][data-pantalla="USR-BOLETO-SIN-SENAL"]';
+    ok(!!FIRMADO && await espera(() => p1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r)), 20000), 'y la pantalla sin señal también');
+    await p1.context().setOffline(true); await p1.reload().catch(() => undefined);
+    ok(await espera(async () => await p1.locator(SS).count() === 1, 20000) && await espera(async () => !!(await leerQR(p1, SS))), 'sin señal, al recargar: el boleto con el diseño nuevo');
+    ok(await leerQR(p1, SS) === FIRMADO && await contiene(p1, COD[2]), 'su código se lee y es el mismo que firmó el servidor');
+    ok(await p1.locator(`${SS} .lc-bolt`).first().evaluate((x) => parseFloat(getComputedStyle(x).borderTopLeftRadius)) >= 12 && await desborde(p1) <= 0, 'con sus estilos y sin desborde');
+    await p1.screenshot({ path: OUT + 'lcb-sin-senal-m.png', fullPage: true }); await clic(p1.locator(`${SS} .lc-bolq`)); await new Promise((r) => setTimeout(r, 400)); await p1.screenshot({ path: OUT + 'lcb-sin-senal-grande-m.png' });
+    await p1.goto(`${B}/cuenta/boletos`).catch(() => undefined); ok(await espera(async () => await p1.locator(`${SS} [data-boleto], ${SS} .lc-bolq, ${SS} button`).count() >= 1), 'la lista sin señal también abre');
+    await p1.screenshot({ path: OUT + 'lcb-sin-senal-lista-m.png', fullPage: true }); await p1.context().setOffline(false);
     await p1.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     await p1.goto(`${B}/eventos/orden/${O}`); ok(await contiene(p1, 'You are going!') && await contiene(p1, 'Help with this order') && !/Ayuda con|Agregar a mi|Recibo/.test(await texto(p1)), 'la orden en inglés, sin restos en español');
     ok(!p1.fallos.length && !p2.fallos.length && !p3.fallos.length, `ninguna pantalla lanzó un error (${[...p1.fallos, ...p2.fallos, ...p3.fallos].join(' | ')})`);

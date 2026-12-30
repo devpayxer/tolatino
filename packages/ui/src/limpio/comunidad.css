@@ -249,3 +249,6 @@
 @media(min-width:700px) and (max-width:1023px){[data-lc] section.lc-tira.lc-tira{padding-left:0;padding-right:0}[data-lc] .lc-tira>.lc-t24{padding:0 24px}}
 [data-lc] .lc-hoyg{margin-top:14px}
 [data-lc] .lc-hoyg .lc-hoy small{white-space:normal}
+[data-lc] .lc-cma button:nth-child(2) svg{transform:scale(1.35)}
+[data-lc] .lc-tira .lc-hoy small{white-space:normal}
+@media(min-width:1024px){[data-lc] .lc-trio.lc-inv3{max-width:none}[data-lc] .lc-b2.lc-anc.lc-evn{display:inline-flex;width:auto}}

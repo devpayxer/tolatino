@@ -113,12 +113,13 @@ function Opcion({ icon, title, sub, onClick, dibujo }: { icon: string; title: st
   const dib = useContext(Dib);
   return <Fila icono={TRAZO[icon] ?? "msj"} dibujo={dibujo ? dib?.[dibujo] : undefined} t={title} d={sub} al={onClick} />;
 }
+const sinPunto = (s: string) => s.replace(/\s*·\s*/g, ", ").replace(/^\p{Ll}/u, (x) => x.toUpperCase());
 function Operacion({ label, tag, tone, title, sub, onClick }: { label: string; tag: string; tone?: string; title: string; sub?: string; onClick?: Fn }) {
   if (tone === "action") {
     const x = <><span><b>{title}</b><small>{frase(label, [])}. {sub}</small></span><Ic n="sig" s={20} /></>;
     return <button type="button" className="lc-cp-b" disabled={!onClick} onClick={onClick}>{x}</button>;
   }
-  const x = <span><small className="lc-cp-eti">{frase(label)}</small><span className="lc-pil lc-vi">{frase(tag)}</span><b>{title}</b>{sub ? <small>{sub}</small> : null}</span>;
+  const x = <span><small className="lc-cp-eti">{frase(label)}</small><span className="lc-pil lc-vi">{frase(tag)}</span><b>{sinPunto(title)}</b>{sub ? <small>{sinPunto(sub)}</small> : null}</span>;
   return onClick ? <button type="button" className="lc-cp-o" onClick={onClick}>{x}<Ic n="sig" s={20} /></button> : <div className="lc-cp-o">{x}</div>;
 }
 function AsiQueda({ label, title, sub, rows, active }: { label: string; title: string; sub?: string; rows: { k: string; v: string; c?: string }[]; active?: boolean }) {
