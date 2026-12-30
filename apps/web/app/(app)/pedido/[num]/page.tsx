@@ -63,12 +63,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // C-9 · Para una parada de un camión: su pantalla mientras sigue, y cuando se le devolvió porque el camión canceló, no llegó o cambió de lugar. Lo demás, la de siempre.
   const cam = p.encargo?.clase === "parada" ? await camionDelPedido(u.id, num) : null;
   if (cam && (cam.devuelto || (!otra && !tarde && !a?.a && !a?.puede && !al && ((p.status === "pending" && !p.sinRespuesta) || (p.status === "confirmed" && p.stage !== "picked_up")))))
-    return <><CamionPedido p={p} c={cam} es={lang === "es"} codigo={codigo} guarda={guarda} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} /><MomentoAvisos es={lang === "es"} /></>;
+    return <><CamionPedido p={p} c={cam} es={lang === "es"} codigo={codigo} guarda={guarda} limpio={limpio ? <DibujoCliente k="i-truck" n={84} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />} /><MomentoAvisos es={lang === "es"} /></>;
   // El día de recoger, en la zona de la ciudad del negocio.
   const tz = fog ? (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [p.negocio.id])).rows[0]?.tz : undefined;
   const hoy = !!tz && p.encargo?.fecha === new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   if (fog && !p.delivery && p.status === "confirmed" && (p.stage === "accepted" || p.stage === "preparing" || (hoy && p.stage === "ready")) && !tarde && !a?.a && !a?.puede)
-    return <><FogonListo p={p} f={fog} es={lang === "es"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}</>} hoy={hoy} guarda={guarda} /><MomentoAvisos es={lang === "es"} /></>;
+    return <><FogonListo p={p} f={fog} es={lang === "es"} limpio={limpio ? <DibujoCliente k="z-chef" n={84} /> : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}</>} hoy={hoy} guarda={guarda} /><MomentoAvisos es={lang === "es"} /></>;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
   // 30 dic (LV, MG) · La ilustración del estado, del dibujo aprobado; con el interruptor apagado no se pide.
   const viene = p.delivery && p.stage === "on_the_way", dibujo = p.status === "done" || p.stage === "ready" && !p.delivery || p.stage === "picked_up" || p.stage === "delivered" || viene && p.repartidor?.llego ? "z-llego" as const : p.status !== "confirmed" || tarde || drive?.fase === "fallo" ? "z-hora" as const : viene ? "z-moto" as const : "z-chef" as const;

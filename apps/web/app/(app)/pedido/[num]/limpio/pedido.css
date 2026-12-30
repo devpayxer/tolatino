@@ -8,5 +8,7 @@
 [data-lc] .lp-msj{display:grid;gap:8px;margin:10px 0;max-height:340px;overflow-y:auto}[data-lc] .lp-msj p{max-width:82%;padding:10px 14px;border-radius:18px;background:var(--s);justify-self:start;overflow-wrap:anywhere}[data-lc] .lp-msj p[data-mio]{background:var(--vs);justify-self:end}[data-lc] .lp-msj small{margin-top:2px}
 [data-lc] .lp-propuesta{font-size:17px;font-weight:600;margin:10px 0 14px;overflow-wrap:anywhere}[data-lc] .lf-caja .lc-gde{margin-top:14px}[data-lc] .lf-caja .lf-leg{margin-top:10px}[data-lc] .lp-fotos{display:flex;gap:10px;margin-top:8px}[data-lc] .lp-fotos img,[data-lc] .lp-mini{width:72px;height:72px;border-radius:14px;object-fit:cover;display:block}
 [data-lc] .lp-ali{margin-top:26px}[data-lc] .lp-ali .lc-gde{margin-top:12px}
+[data-lc] .lp-cab{display:flex;align-items:center;gap:16px;padding:14px 0 10px}[data-lc] .lp-cab>span{flex:none;width:84px;display:grid;place-items:center}[data-lc] .lp-cab>span svg{max-width:84px;max-height:84px}[data-lc] .lp-cab>div{min-width:0;overflow-wrap:anywhere}[data-lc] .lp-cab small{color:var(--g);font-size:15px}
+[data-lc] .lp-cab h2{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:2px 0 0;text-wrap:balance}[data-lc] .lp-cab p{color:var(--g);margin-top:4px;text-wrap:pretty}[data-lc] .lp-mini-m{margin-top:20px}[data-lc] .lp-dia{margin-bottom:12px}
 @media(min-width:700px) and (max-width:1023px){[data-lc] :is(.lp-mapa,.lp-foto){margin:0 -24px}}
 @media(min-width:1024px){[data-lc] :is(.lp-mapa,.lp-foto){margin:0;border-radius:22px;height:380px}}
