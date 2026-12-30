@@ -3,6 +3,8 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import { estacionHecha, guardarEstacion, platosAEstacion, quitarEstacion } from "@/lib/cocina-estaciones";
+import { guardarTope, type TopeFranja } from "@/lib/tope-franja";
 import { guardarTramos, tramosTexto } from "@/lib/tramos-panel";
 import type { Res } from "./acciones";
 
@@ -28,4 +30,42 @@ export async function envioTramos(id: string, tramos: unknown): Promise<Res> {
     if (r.ok) await auditar(c, a, "entrega.tramos", { envio: tramosTexto(r.antes) }, { envio: tramosTexto(r.v) });
   });
   return r!.ok ? { ok: true } : { ok: false, mensaje: (r as { msg: { es: string; en: string } }).msg };
+}
+
+/* Un cambio con su auditoría, los dos en la misma transacción. */
+type Hecho = { ok: true } | { ok: false; msg: { es: string; en: string } };
+async function cambia<T extends Hecho>(a: Acceso, hacer: (c: PoolClient) => Promise<T>, accion: string, rastro: (r: Extract<T, { ok: true }>) => [unknown, unknown]): Promise<Res> {
+  const r = await tx(async (c) => { const x = await hacer(c); if (x.ok) { const [antes, ahora] = rastro(x as Extract<T, { ok: true }>); await auditar(c, a, accion, antes, ahora); } return x; });
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+
+/* El tope por franja (Pedidos en línea › Cocina). Vacío = sin tope. */
+const topeTexto = (t: TopeFranja) => ({ pedidos_cada_15_min: t.pedidos ?? "sin tope", platos_cada_15_min: t.platos ?? "sin tope" });
+export async function topeFranja(id: string, x: { pedidos: number | null; platos: number | null }): Promise<Res> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  return cambia(a, (c) => guardarTope(c, a.negocio.id, x), "pedidos.tope_franja", (r) => [topeTexto(r.antes), topeTexto(r.v)]);
+}
+/* Las estaciones de la cocina: crear o cambiar el nombre, quitar, y qué platos van a cada una. */
+export async function estacionGuardar(id: string, x: { id: string | null; nombre: string }): Promise<Res> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  return cambia(a, (c) => guardarEstacion(c, a.negocio.id, { id: typeof x?.id === "string" ? x.id : null, nombre: String(x?.nombre ?? "") }), "cocina.estacion", (r) => [r.antes ? { estacion: r.antes } : null, { estacion: r.nombre }]);
+}
+export async function estacionQuitar(id: string, estacion: string): Promise<Res> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  return cambia(a, (c) => quitarEstacion(c, a.negocio.id, String(estacion ?? "")), "cocina.estacion_quitar", (r) => [{ estacion: r.nombre }, null]);
+}
+export async function estacionPlatos(id: string, items: string[], estacion: string | null): Promise<Res> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  return cambia(a, (c) => platosAEstacion(c, a.negocio.id, items, typeof estacion === "string" ? estacion : null), "cocina.platos", (r) => [null, { platos: r.n, estacion: estacion ?? "General" }]);
+}
+/* «Hecho» en una estación. Queda quién y cuándo en operation_estaciones; no es un cambio de ajustes. */
+export async function cocinaHecha(id: string, x: { numero: string; estacion: string | null; hecha: boolean }): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await tx((c) => estacionHecha(c, a.negocio.id, a.yo.id, { numero: String(x?.numero ?? ""), estacion: typeof x?.estacion === "string" ? x.estacion : null, hecha: x?.hecha === true }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }

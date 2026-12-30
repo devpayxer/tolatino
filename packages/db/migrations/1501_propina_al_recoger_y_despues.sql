@@ -42,7 +42,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
 select v.key, v.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
   from (values
     ('biz_propina', 'biz', 'biz_enc_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{cliente} dejó {monto} por el pedido #{num}.{rep}","en":"{cliente} left {monto} for order #{num}.{rep}"}'),
-    ('rep_propina', 'tx', 'enc_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{monto} por el pedido #{num} de {negocio}. Es tuya: te la paga el negocio.","en":"{monto} for order #{num} from {negocio}. It’s yours: the business pays you."}'),
+    ('drv_propina', 'tx', 'drv_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{monto} por el pedido #{num} de {negocio}. Es tuya: te la paga el negocio.","en":"{monto} for order #{num} from {negocio}. It’s yours: the business pays you."}'),
     ('propina_no', 'tx', 'enc_cx', '{"es":"Tu propina no se cobró","en":"Your tip was not charged"}', '{"es":"El banco no dejó cobrar los {monto} para {negocio}. No se te cobró nada.","en":"The bank did not allow the {monto} for {negocio}. You weren’t charged."}')
   ) v (key, grp, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;

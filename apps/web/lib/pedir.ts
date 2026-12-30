@@ -38,6 +38,7 @@ import { ajustesApertura, apartarApertura, errorApertura, fechasApertura, reserv
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaBoton, diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
+import { errorFranja, franjaPara, franjasHoy, guardarFranja, LLENA_HORA, LLENA_HOY } from "./tope-franja";
 import { envioPara, zonaDe, type Tramo } from "./tramos-envio";
 import { errorRecibe, guardarRecibe, leerRecibe, RECIBE_ALCOHOL, RECIBE_APAGADO, RECIBE_DOORDASH } from "./recibe-otra";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
@@ -93,6 +94,7 @@ export type PEstado = {
   sched: boolean; slots: PSlot[]; free: boolean; freeLeft: number | null; low: number; dia: string;
   encargos: { on: boolean; efectivo: boolean; entrega: boolean }; // P-2 · toma encargos (aunque esté cerrado, en pausa o pasado el último pedido), si se pagan en efectivo al recoger y si los entrega (P-2b)
   camion: { solo: boolean /* todo lo que vende sale en sus paradas */; paradas: ParadaVista[] } | null; // C-9 · un camión con paradas (lib/camion.ts)
+  demora: number | null; // C-4b · minutos que se corre «lo antes posible» porque la cocina está llena (ya sumados); null = ahora no hay sitio: solo con hora
   otraPersona: boolean; // C-7a · se puede pedir para otra persona
   propinaRecoger: boolean; // C-7a · se puede dejar propina al recoger, con tarjeta
   otroDia: { fecha: string; dia: Bi; corto: Bi; modos: ("delivery" | "pickup")[] } | null; // F-1 · recibe pedidos para otro día (el primero con sitio), con las formas de ese día
@@ -243,7 +245,7 @@ function calcEstado(b: Base, R: [number, number][], usados: number, cap: number,
   const dlv = dlvOk ? { tramos: b.tramos, zone: b.zone_mi, free: b.free_over_cents, ...envioPara({ fee: b.fee_cents, min: b.min_order_cents, tramos: b.tramos }, null), travel: b.travel_min, tip: b.ask_tip, ext: b.who === "external" ? b.external_app : null,
     hasta: dlvTo, d1: readyMin + b.travel_min, d2: readyMin + 2 * b.travel_min } : null;
   return { canOrd: canOrd && (!later || slots.length > 0) && modes.length > 0, later, closed: !!closedT, closedT, closedS, readyMin, now, openAt: sig?.[0] ?? null, sched: b.scheduled_orders, slots,
-    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, otroDia: null, camion: null, propinaRecoger: b.tip_pick, otraPersona: b.otra, auto: enciendeAuto(b), autoTope: topeAuto(b) };
+    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, otroDia: null, camion: null, demora: 0, propinaRecoger: b.tip_pick, otraPersona: b.otra, auto: enciendeAuto(b), autoTope: topeAuto(b) };
 }
 
 /* ¿El negocio cobra de esta forma ahora? null = sí. Efectivo al recoger (pay_cash_pickup), efectivo al entregar (pay_cash_delivery, solo con su equipo: una app
@@ -382,6 +384,12 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
   const [R, tope, F, guardados] = await Promise.all([rangosHoy(db(), negocio, b.dow, b.hoy), topeFree(db(), negocio, b.mes), filas(db(), negocio, b.tz, false, userId ?? null), platosGuardadosDe(userId ?? null, negocio)]);
   const est = calcEstado(b, R, tope.usados, tope.cap, es);
   const m = armar(b, F, est, es);
+  // C-4b · Con tope por franja: las horas llenas no se ofrecen y «lo antes posible» dice la primera con sitio.
+  const cierre = R.find(([a, z]) => a <= est.now && est.now < z)?.[1] ?? null, FH = est.canOrd ? await franjasHoy(db(), { negocio, hoy: b.hoy, tz: b.tz, listo: est.now + est.readyMin, hasta: cierre, horas: [...est.slots, ...est.slotsD].map((s) => hm2m(s.v)), camino: b.travel_min }) : null;
+  if (FH) {
+    est.slots = est.slots.filter((s) => !FH.llenas.has(hm2m(s.v))); est.slotsD = est.slotsD.filter((s) => !FH.llenasD.has(hm2m(s.v))); est.demora = FH.demora;
+    if (FH.demora) { est.readyMin += FH.demora; if (est.dlv) est.dlv = { ...est.dlv, d1: est.dlv.d1 + FH.demora, d2: est.dlv.d2 + FH.demora }; }
+  }
   est.encargos = await ponerEncargos(b, F, m, tope);
   const forma = formasDePedido(b); if (!forma.ordOff) await ponerOtroDia(b, F, m, est, es);
   await ponerCamion(b, F, m, est, es, !forma.ordOff && forma.pickOk);
@@ -561,6 +569,7 @@ export type PedidoIn = {
   apertura?: { fecha: string; hora: string };               // F-1 · un pedido normal para otro día, con el local cerrado (lib/apertura.ts). Si algo va por encargo, manda el encargo
   parada?: { id: string; hora: string; lugar: string };                    // C-9 · para recoger en una parada de un camión (lib/camion.ts)
   negocio: string; lineas: LineaIn[]; cuando: string; nota?: string; clave: string;
+  listo?: number;                                          // C-4b · los minutos del día en que la pantalla dijo que estaría listo; solo se mira si la cocina está llena y se corre (lib/tope-franja.ts)
   recibe?: unknown;                                         // C-7a · «Es para otra persona»: nombre, teléfono y nota (lib/recibe-otra.ts); sin esto, lo recibe quien pide
   modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref & { guardar?: boolean };
   pago?: { tipo: "tarjeta" | "efectivo"; pm?: string };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
@@ -578,6 +587,7 @@ export type PedidoIn = {
 export type PedidoOut = { ok: true; numero: string; sinAlergia?: true } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
   edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown };
   apertura?: { fecha?: boolean; item?: string };             // F-1 · qué corregir de un pedido para otro día
+  listo?: number;                                            // C-4b · la cocina está llena: estaría listo a esta hora (minutos del día); la pantalla la enseña y vuelve a enviar con ella
   recibe?: true;                                             // C-7a · los datos de quien recibe: hay que corregirlos
   parada?: true;                                             // C-9 · esa parada o esa hora ya no: hay que elegir otra
   encargo?: { fecha?: boolean; item?: string; campo?: string } };   // P-2 · qué corregir de un encargo: la fecha, o el campo de un producto
@@ -832,6 +842,12 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // enviar otra vez (cargos: true). Nunca se cobra un monto que la persona no vio. Guardián precioVistoEnElPedido.
     const precio: PrecioVisto = { envio, propina, total };
     if (!precioVistoVale(p.visto, precio)) { await c.query("rollback"); return no(`El precio cambió: ahora son ${money(total)}. Revisa el total antes de enviar.`, `The price changed: it is now ${money(total)}. Check the total before you place the order.`, { cargos: true, precio }); }
+    // C-4b · El tope por franja, con el candado del negocio y ANTES de retener. Una hora elegida no se mueve; «lo antes posible» pasa a la primera con sitio, y si es más tarde de lo que la persona vio, se le enseña.
+    const listoPide = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra, nPlatos = Math.max(1, L.reduce((a, x) => a + x.q, 0));
+    const FR = E ? null : await franjaPara(c, { negocio: b.id, hoy: b.hoy, tz: b.tz, listo: listoPide, platos: nPlatos, fijo: programado != null, hasta: R.find(([a, z]) => a <= est.now && est.now < z)?.[1] ?? null });
+    if (FR && !FR.ok) { await c.query("rollback"); const x = programado != null ? LLENA_HORA : LLENA_HOY; return no(x.es, x.en); }
+    const listoMin = FR?.listo ?? listoPide;
+    if (listoMin > listoPide && !(Number(p.listo) >= listoMin)) { await c.query("rollback"); return no(`La cocina está llena: estaría listo a las ${hora(listoMin)}. Confírmalo o elige otra hora.`, `The kitchen is full: it would be ready at ${hora(listoMin)}. Confirm or pick another time.`, { listo: listoMin }); }
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
     // Tarjeta: se retiene el total antes de guardar el pedido (si el banco la rechaza, no hay pedido).
     let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null;
@@ -853,7 +869,6 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const drop: DropPref | null = modo === "delivery" && p.entrega && typeof p.entrega === "object" ? {
       drop: p.entrega.drop === "puerta" ? "puerta" : "mano", at: Array.isArray(p.entrega.at) ? p.entrega.at.filter((x) => ["timbre", "noTimbre", "llamar", "texto"].includes(x)).slice(0, 4) : [],
       note: String(p.entrega.note ?? "").trim().slice(0, 200) } : E && modo === "delivery" ? { drop: "mano", at: [], note: "" } : null;
-    const listoMin = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra;
     // C-4a (K1, regla 10) · Lo decide lib/aceptar-solo.ts y nadie más; un pedido grande espera a una persona y queda marcado para el panel.
     const solo = decideAceptarSolo({ enciende: enciendeAuto(b), encargo: !!E, programado: programado != null, cantidades: cuenta.values(), sub, tope: topeAuto(b) }), grande = solo.grande;
     // C-6 · Con petición de alergia tampoco: la contesta una persona.
@@ -876,7 +891,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
           // Lo que necesitan el negocio y su repartidor, guardado como era al pedir.
           to: { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id }, drop, ext: D.ext,
           ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}),
-          eta: { d1: (programado ?? est.now + extra) + (programado != null ? 0 : D.d1), d2: E ? ((programado ?? 0) + FRANJA_MIN) % 1440 : (programado ?? est.now + extra) + (programado != null ? 10 : D.d2) }, // P-2b · un encargo promete su franja de una hora
+          eta: { d1: (programado ?? est.now + extra + listoMin - listoPide) + (programado != null ? 0 : D.d1), d2: E ? ((programado ?? 0) + FRANJA_MIN) % 1440 : (programado ?? est.now + extra + listoMin - listoPide) + (programado != null ? 10 : D.d2) }, // P-2b · un encargo promete su franja de una hora
         } : { pickupNote: b.pickup_note ?? null }) }),
         modo, ret?.ok ? "app" : modo === "delivery" ? "entrega" : "local", envio, propina, desc, cup?.post ?? null,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null,
@@ -888,6 +903,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     );
     const opId = op.rows[0]!.id;
     if (pa.peticion) { const g = await guardarPeticion(c, { opId, userId, negocio: b.id, peticion: pa.peticion }); if (!g.ok) { await dinero.deshacer(); return g; } }
+    if (FR?.ok) await guardarFranja(c, { opId, negocio: b.id, hoy: b.hoy, tz: b.tz, franja: FR.franja, platos: nPlatos }); // C-4b
     if (RB.v) await guardarRecibe(c, { opId, userId, negocio: b.id, v: RB.v }); // C-7a
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
     if (cup) await c.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`,
@@ -937,6 +953,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const X = errorEncargo(e);
     if (X) return no(X.es, X.en, { encargo: { fecha: (e as { hint?: string }).hint === "encargo_lleno" } });
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
+    const FE = errorFranja(e);
+    if (FE) return no(FE.es, FE.en);
     const RE = errorRecibe(e);
     if (RE) return no(RE.es, RE.en, { recibe: true });
     const G = errorAlergia(e);

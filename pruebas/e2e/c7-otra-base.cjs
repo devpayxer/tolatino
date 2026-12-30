@@ -53,6 +53,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     ok((await falla(() => AC.qAcceso({ sistema: 'pruebas' }, `update operation_recibe set nombre = 'Eva' where operation_id = $1::bigint`, [id]))) === 'recibe_fija', 'cambiarlo'); ok(/nada se borra/.test(await falla(() => q(`delete from operation_recibe where operation_id = $1::bigint`, [id]))), 'borrar la fila');
 
     console.log('Cuándo se borran');
+    ok(+(await q1(`select def from config_keys where key = 'retener_recibe_dias'`)).def === 30, 'por defecto, 30 días');
     await RET.retenerRecibe(); ok((await fila(num)).nombre === 'Rosa', 'recién entregado, siguen'); await mueve(id, `update operation_recibe set created_at = now() - interval '40 days' where operation_id = $1::bigint`);
     await mueve(id, `update operations set done_at = now() - interval '29 days' where id = $1::bigint`); await RET.retenerRecibe(); ok((await fila(num)).nombre === 'Rosa', 'a los 29 días, siguen');
     await mueve(id, `update operations set done_at = now() - interval '31 days' where id = $1::bigint`); await RET.retenerRecibe(); f = await fila(num); ok(f.nombre === null && f.telefono === null && f.nota === null && !!f.purged_at, 'a los 31 ya no están', f);

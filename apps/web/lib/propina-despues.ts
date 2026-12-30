@@ -124,7 +124,7 @@ export async function cobrarPropina(pago: string): Promise<"cobrada" | "espera" 
   if (!hecha) return "cobrada";
   await alertarOtroMontoPago(pago, p.n, r.cobrado);
   await avisarNegocio(p.negocio, "biz_propina", { cliente: p.cliente ?? { es: "Cliente", en: "Customer" }, num: p.num, monto: soloCobros(usd(p.n), { es: "una propina", en: "a tip" }), rep: p.rep ? { es: ` Es de ${p.rep}, que lo llevó.`, en: ` It belongs to ${p.rep}, who delivered it.` } : "" }, { href: `/panel/${p.negocio}/hoy?det=ped:${p.num}`, ref: ["order", p.num], unaVez: `propina:${pago}` }).catch(() => undefined);
-  if (p.drv) await avisar(p.drv, "rep_propina", { monto: usd(p.n), num: p.num, negocio: p.nombre }, { href: "/repartidor", ref: ["order", p.num], unaVez: `propina_rep:${pago}` }).catch(() => undefined);
+  if (p.drv) await avisar(p.drv, "drv_propina", { monto: usd(p.n), num: p.num, negocio: p.nombre }, { href: "/repartidor", ref: ["order", p.num], unaVez: `propina_rep:${pago}` }).catch(() => undefined);
   return "cobrada";
 }
 

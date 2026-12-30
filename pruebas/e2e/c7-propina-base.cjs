@@ -14,7 +14,7 @@ const FL = ['comida.propina_recoger', 'comida.propina_despues'], VISA = 'pm_sim_
 const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Propina') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
 const flag = (k, cities) => q(`update feature_flags set enabled = $2, scope = 'city', cities = $3::text[] where key = $1`, [k, !!cities, cities ?? []]);
 const mueve = async (id, sql, v = []) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(sql, [id, ...v]); await c.query("commit"); } catch (e) { await c.query("rollback"); throw e; } finally { c.release(); } };
-const tips = (id) => q(`select id::text, status, amount_cents as n, fee_cents as fee, coalesce(service_cents, 0) as ser, refunded_cents as dev, stripe_payment_intent as pi from payments where operation_id = $1::bigint and kind = 'tip' order by id`, [id]);
+const tips = (id) => q(`select id::text, status, amount_cents as n, fee_cents as fee, coalesce(service_cents, 0) as ser, refunded_cents as dev, stripe_payment_intent as pi from payments where operation_id = $1::bigint and kind = 'tip' order by payments.id`, [id]);
 const avisos = (num, tpl) => q(`select body, user_id::text as uid from notifications where ref_id = $1 and tpl = $2`, [num, tpl]);
 const rechaza = async (f) => { try { await f(); return null; } catch (e) { return e.hint ?? e.message; } };
 
@@ -93,7 +93,7 @@ const rechaza = async (f) => { try { await f(); return null; } catch (e) { retur
     const REP = await persona('Reparte'), drv = (await q1(`insert into delivery_drivers (business_id, city_id, user_id, kind, status, display_name) values ($1, 'hzl', $2::uuid, 'fixed', 'active', 'Luis') returning id::text`, [B, REP])).id;
     const conR = await hecho(); await mueve(conR.id, `update operations set driver_id = $2::bigint, mode = 'delivery' where id = $1::bigint`, [drv]);
     v = await PD.propinaDespuesDe(conR.u, conR.num); ok(v.repartidor === 'Luis', 'la pantalla dice para quién es', v); r = await deja(conR); ok(r.ok, 'se deja', r);
-    a = await avisos(conR.num, 'biz_propina'); ok(/Es de Luis, que lo llevó/.test(a[0]?.body ?? ''), `al negocio se le dice de quién es: «${a[0]?.body}»`, a); a = await avisos(conR.num, 'rep_propina'); ok(a.length === 1 && a[0].uid === REP, `y a quien lo llevó: «${a[0]?.body}»`, a);
+    a = await avisos(conR.num, 'biz_propina'); ok(/Es de Luis, que lo llevó/.test(a[0]?.body ?? ''), `al negocio se le dice de quién es: «${a[0]?.body}»`, a); a = await avisos(conR.num, 'drv_propina'); ok(a.length === 1 && a[0].uid === REP, `y a quien lo llevó: «${a[0]?.body}»`, a);
     const g = await PD.propinasDelRepartidor(REP); ok(g.length === 1 && g[0].propinas === 300 && (await PD.propinasDelRepartidor(OTRA)).length === 0, 'sale en sus ganancias y en las de nadie más', g);
 
     console.log('Lo que quedó a medias y lo que vuelve');
