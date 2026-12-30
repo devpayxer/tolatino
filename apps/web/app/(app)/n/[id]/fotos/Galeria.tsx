@@ -3,6 +3,7 @@
    deslizar, teclado) y «Reportar foto». Las fotos de los vecinos (reseñas) se suman cuando existan las reseñas (Fase 2). */
 import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { reportarFoto } from "../../../acciones";
@@ -17,7 +18,9 @@ type Foto = { id: string; chica: string; grande: string; reportada: boolean };
 type Textos = Record<string, string | undefined>;
 const fondo = (u: string, w: number) => ({ backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" });
 
-export function Galeria({ es, g, inicial, conSesion, t, motivos }: {
+const GaleriaL = dynamic(() => import("./GaleriaL").then((m) => m.GaleriaL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useGaleria)
+export type PropsGaleria = Parameters<typeof useGaleria>[0];
+export function useGaleria({ es, g, inicial, conSesion, t, motivos }: {
   es: boolean;
   g: { id: string; nombre: string; fotos: Foto[] }; inicial: number; conSesion: boolean; t: Textos; motivos: { k: string; l: string }[];
 }) {
@@ -61,6 +64,14 @@ export function Galeria({ es, g, inicial, conSesion, t, motivos }: {
     else setFalloRep(esFallo(r) ? r.msg : { es: "No se pudo. Prueba de nuevo.", en: "Could not do it. Try again." });
   };
 
+  return { es, g, inicial, conSesion, t, motivos, router, vi, setVi, rep, setRep, reportadas, enviando, falloRep, toque, n, ir, volver, x, yaReportada, pedirReporte, enviar };
+}
+
+export function Galeria({ limpio, ...p }: PropsGaleria & { limpio?: boolean }) {
+  return limpio ? <GaleriaL {...p} /> : <GaleriaDeSiempre {...p} />;
+}
+function GaleriaDeSiempre(p: PropsGaleria) {
+  const { es, g, inicial, conSesion, t, motivos, router, vi, setVi, rep, setRep, reportadas, enviando, falloRep, toque, n, ir, volver, x, yaReportada, pedirReporte, enviar } = useGaleria(p);
   return (
     <div data-pantalla="APP-NEG-GALERIA" className="min-h-full bg-white">
       {/* ── Teléfono ── */}

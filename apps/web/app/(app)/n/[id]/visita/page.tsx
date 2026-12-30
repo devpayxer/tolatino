@@ -17,6 +17,7 @@ import { Visita } from "./Visita";
 import { VisitaGarantia } from "./VisitaGarantia";
 import { visitaDeGarantia } from "@/lib/visita-garantia";
 import { llave } from "@/lib/llaves-proveedores";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (cv && !cv.rubro && !cv.pro) redirect(paginaCambiar(cv.negocio.id, cv.numero, cv.salud ? "salud" : null));
     // Lo que no cambia de hora vuelve a Tu cita, que dice por qué.
     if (!cv?.rubro || cv.negocio.id !== id || cv.noCambia || (cv.st !== "pend" && cv.st !== "ok") || cv.paso || cv.chg) redirect(`/cita/${encodeURIComponent(sp.cambiar)}`);
-    return <CambiarHora c={cv} es={lang === "es"} />;
+    return <CambiarHora limpio={await clienteLimpio()} c={cv} es={lang === "es"} />;
   }
   // 24 dic · «Que vuelva sin cargo» (?warr=H-…): sale de la cita original, no de la ficha: vale aunque el servicio ya no se venda o fuera una emergencia. Lo que no se puede, se dice aquí.
   if (sp.warr) {
@@ -44,7 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const n = (await db().query<{ id: string; nombre: string; telefono: string | null }>(`select b.id, b.name as nombre, b.phone as telefono from businesses b join help_requests h on h.business_id = b.id where b.id = $1 and h.number = $2 and h.user_id = $3`, [id, sp.warr, u.id])).rows[0]; // solo con una solicitud suya en ese negocio
     if (!n) notFound();
     const g = v.ok ? v.g : null;
-    return <VisitaGarantia neg={n} alto={v.ok ? null : v.msg} es={lang === "es"} g={g && { num: g.num, de: g.de, svc: g.svc, opts: g.opts.map((o) => o.o), adds: g.adds, auto: g.rubro === "auto", franja: g.dom, veh: g.veh, lugar: g.casa?.dir ?? (g.dom ? g.lugar : null), inq: g.casa?.tenure === "inq" }} />;
+    return <VisitaGarantia limpio={await clienteLimpio()} neg={n} alto={v.ok ? null : v.msg} es={lang === "es"} g={g && { num: g.num, de: g.de, svc: g.svc, opts: g.opts.map((o) => o.o), adds: g.adds, auto: g.rubro === "auto", franja: g.dom, veh: g.veh, lugar: g.casa?.dir ?? (g.dom ? g.lugar : null), inq: g.casa?.tenure === "inq" }} />;
   }
   const op = await oficiosPublico(id, u?.id ?? null);
   if (!op) notFound();
@@ -85,5 +86,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sv = u && pre?.mode === "tr" ? await solicitudVista(u.id, pre.num) : null, d = sv?.lugar?.dest ?? null;
   const rad = (g: number) => (g * Math.PI) / 180, mi = sv?.lugar && d ? Math.round(2 * 3958.8 * Math.asin(Math.sqrt(Math.sin(rad(d.lat - sv.lugar.lat) / 2) ** 2 + Math.cos(rad(sv.lugar.lat)) * Math.cos(rad(d.lat)) * Math.sin(rad(d.lng - sv.lugar.lng) / 2) ** 2)) * 10) / 10 : null;
   const trLugares = sv?.lugar && d ? { origen: `${sv.lugar.texto}${sv.lugar.ref ? ` · ${sv.lugar.ref}` : ""}`, destino: d.texto, millas: mi } : null;
-  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} pide={pide} dom={dom} dirs={dirs} trLugares={trLugares} />;
+  return <Visita limpio={await clienteLimpio()} op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} pide={pide} dom={dom} dirs={dirs} trLugares={trLugares} />;
 }

@@ -8,6 +8,7 @@ import { candidatosPz } from "@/lib/solicitudes";
 import { admiteLlanta, admitePz } from "@/lib/solicitudes-comun";
 import { Pieza } from "./Pieza";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Preguntar por una pieza · To'Latino", "Ask about a part · To'Latino");
@@ -21,5 +22,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const s = op.servicios.find((x) => x.id === sp.s);
   if (!op.can || op.cotOff || op.rubro !== "auto" || !s || !(admitePz({ cta: s.cta }) || admiteLlanta(s.a))) redirect(`/n/${id}?tab=svc`);
   const [cands, pide, maxN, plazoH, valeH] = await Promise.all([op.solOff.pz ? Promise.resolve([]) : candidatosPz(u?.id ?? null, id, s.id), askServicio(id, s.id), valor("sol_pq_n"), valor("sol_pz_h"), valor("sol_pz_vale_h")]);
-  return <Pieza op={op} svcId={s.id} cands={cands} es={lang === "es"} yo={!!u} maxN={Math.max(1, Math.min(3, maxN))} pide={pide} plazoH={plazoH} valeH={valeH} apagado={op.solOff.pz} />;
+  return <Pieza limpio={await clienteLimpio()} op={op} svcId={s.id} cands={cands} es={lang === "es"} yo={!!u} maxN={Math.max(1, Math.min(3, maxN))} pide={pide} plazoH={plazoH} valeH={valeH} apagado={op.solOff.pz} />;
 }
