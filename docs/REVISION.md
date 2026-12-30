@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 30 dic · Pruebas que dependían de la fecha (nada que mirar en la app)
+- Cinco pruebas dependían de la fecha o la hora, no la app: planes del Hogar a fin de mes (cobro y visita, ahora en el mismo mes, como los pone la app), la salida del 1/1 que se confundía con la del 31/12, la etiqueta de la próxima hora en el minuto en que vence y una captura sobre un elemento que se repinta. Ninguna comprobación se quitó; `vivo-motores` mira además que la visita pagada siga en pie.
+
 ## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
 - **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
 
