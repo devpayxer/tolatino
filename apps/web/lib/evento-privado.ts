@@ -149,7 +149,7 @@ export async function paginaEvp(negocio: string, userId: string | null): Promise
   const ciudad = (await db().query<{ n: string }>(`select name as n from cities where id = $1`, [x.city])).rows[0]?.n ?? "";
   const u = userId ? (await db().query<{ nombre: string; tel4: string; n: number }>(
     `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4,
-            (select count(*)::int from operations where user_id = $1 and kind = 'private_event' and status in ('pending', 'change_proposed')) as n from users where id = $1`, [userId])).rows[0] : null;
+            (select count(*)::int from operations where user_id = $1 and kind = 'private_event' and not catering_de(id) and status in ('pending', 'change_proposed')) as n from users where id = $1`, [userId])).rows[0] : null;
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, direccion: x.address, alConfirmar: x.alConfirmar, ciudad }, aj, hoy: x.hoy,
     desde: masDias(x.hoy, Math.max(aj.leadDays, cfg.evp_anticipacion_dias)), hasta: masDias(x.hoy, cfg.evp_dias_adelante),
@@ -191,7 +191,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     if (!menu) return no("Elige qué van a comer.", "Pick what you will eat.");
     const ext = [...new Set((Array.isArray(f.ext) ? f.ext : []).map(String))];
     if (ext.some((k) => !aj.extras.some((z) => z.k === k))) return no("Ese extra ya no está. Revisa lo que necesitan.", "That extra is gone. Check what you need.");
-    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'private_event' and status in ('pending', 'change_proposed')`, [userId])).rows[0]?.n ?? 0;
+    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'private_event' and not catering_de(id) and status in ('pending', 'change_proposed')`, [userId])).rows[0]?.n ?? 0;
     if (pend >= cfg.evp_pendientes_max) return no(`Tienes ${pend} solicitudes esperando. Espera a que te contesten.`, `You have ${pend} requests waiting. Wait for a reply.`);
     if (x.plan !== "pro") {
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
@@ -230,9 +230,9 @@ const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as
 async function leerEvp(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
   // El candado va en su propia sentencia: si espera a otra que está cobrando, la lectura de después ve también el cobro nuevo (en una sola, el pago salía con la foto de antes
   // y la cancelación no devolvía lo que se acababa de cobrar). Prueba: cancelar-pide-cobros.
-  if (lock && !(await c.query(`select 1 from operations o where o.kind = 'private_event' and o.number = $2 and $1::text in (o.user_id::text, o.business_id) for update of o`, args)).rowCount) return null;
+  if (lock && !(await c.query(`select 1 from operations o where o.kind = 'private_event' and not catering_de(o.id) and o.number = $2 and $1::text in (o.user_id::text, o.business_id) for update of o`, args)).rowCount) return null;
   // nosemgrep: tolatino-sql-con-texto-interpolado — leerEvp() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}`, args)).rows[0] ?? null;
+  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and not catering_de(o.id) and ${where}`, args)).rows[0] ?? null;
 }
 /* Seguridad · S-02 · Leer fuera de una transacción: con quién pide declarado (el cobro del depósito tiene RLS; sin declarar se leería «sin cobro»). */
 async function leerEvpComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
@@ -691,7 +691,7 @@ export async function vencerEvp(f: { negocio?: string; userId?: string; numero?:
   const y = w.length ? ` and ${w.join(" and ")}` : "";
   const U = await import("./barrido-uno"), B = new U.Fallos("eventoPrivado");
   const sinResp = (await db().query<{ id: string; num: string }>(
-    `update operations o set status = 'expired', status_detail = 'sin_respuesta', respond_by = null, updated_at = now() where o.kind = 'private_event' and o.status = 'pending' and o.respond_by < now()${y}
+    `update operations o set status = 'expired', status_detail = 'sin_respuesta', respond_by = null, updated_at = now() where o.kind = 'private_event' and not catering_de(o.id) and o.status = 'pending' and o.respond_by < now()${y}
      returning o.id::text, o.number as num`, a)).rows;
   await B.cada(sinResp, (v) => v.num, async (v) => {
     await ev(db(), v.id, "expired", "system", null, { es: "No respondieron a tiempo", en: "No reply in time" });
@@ -700,7 +700,7 @@ export async function vencerEvp(f: { negocio?: string; userId?: string; numero?:
   });
   const propVencida = (await db().query<{ id: string; num: string }>(
     `update operations o set status = 'expired', status_detail = 'propuesta_vencida', respond_by = null, updated_at = now()
-      where o.kind = 'private_event' and o.status = 'change_proposed' and (select q.valid_until from private_event_quotes q where q.operation_id = o.id order by q.version desc limit 1) <= now()${y}
+      where o.kind = 'private_event' and not catering_de(o.id) and o.status = 'change_proposed' and (select q.valid_until from private_event_quotes q where q.operation_id = o.id order by q.version desc limit 1) <= now()${y}
      returning o.id::text, o.number as num`, a)).rows;
   await B.cada(propVencida, (v) => v.num, async (v) => {
     await ev(db(), v.id, "expired", "system", null, { es: "La propuesta venció sin aceptarse", en: "The proposal expired without being accepted" });
@@ -710,25 +710,25 @@ export async function vencerEvp(f: { negocio?: string; userId?: string; numero?:
   // Un cambio que nadie aceptó a tiempo: el evento sigue como se acordó.
   const cambioV = (await db().query<{ id: string }>(
     `update operations o set status_detail = null, updated_at = now()
-      where o.kind = 'private_event' and o.status = 'confirmed' and o.status_detail = 'change_quote' and (select q.valid_until from private_event_quotes q where q.operation_id = o.id order by q.version desc limit 1) <= now()${y}
+      where o.kind = 'private_event' and not catering_de(o.id) and o.status = 'confirmed' and o.status_detail = 'change_quote' and (select q.valid_until from private_event_quotes q where q.operation_id = o.id order by q.version desc limit 1) <= now()${y}
      returning o.id::text`, a)).rows;
   await B.cada(cambioV, (v) => `op ${v.id}`, (v) => ev(db(), v.id, "change_expired", "system", null, { es: "El cambio venció: sigue lo acordado", en: "The change expired: the agreement stands" }));
   // Recordatorio del día antes (una vez).
   const rec = (await db().query<{ num: string }>(
-    `update operations o set details = o.details || '{"rec1":true}'::jsonb where o.kind = 'private_event' and o.status = 'confirmed' and not coalesce((o.details->>'rec1')::boolean, false)
+    `update operations o set details = o.details || '{"rec1":true}'::jsonb where o.kind = 'private_event' and not catering_de(o.id) and o.status = 'confirmed' and not coalesce((o.details->>'rec1')::boolean, false)
         and o.scheduled_at > now() and o.scheduled_at < now() + interval '24 hours'${y} returning o.number as num`, a)).rows;
   await B.cada(rec, (v) => v.num, async (v) => { await avisarEvp(v.num, "cliente", "evp_recordatorio").catch(() => undefined); await avisarEvp(v.num, "negocio", "evp_biz_recordatorio").catch(() => undefined); });
   // «Pasó el evento»: 12 h después del final, si no hay ayuda abierta (el depósito ya es consumo descontado).
   const fin = (await db().query<{ id: string; num: string }>(
     `update operations o set status = 'done', status_detail = null, done_at = now(), updated_at = now()
-      where o.kind = 'private_event' and o.status = 'confirmed' and o.scheduled_at + make_interval(mins => o.duration_min) + interval '12 hours' < now()
+      where o.kind = 'private_event' and not catering_de(o.id) and o.status = 'confirmed' and o.scheduled_at + make_interval(mins => o.duration_min) + interval '12 hours' < now()
         and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')${y} returning o.id::text, o.number as num`, a)).rows;
   await B.cada(fin, (v) => v.num, async (v) => { await ev(db(), v.id, "done", "system", null, { es: "Pasó el evento", en: "The event is over" }); await avisarEvp(v.num, "cliente", "evp_done").catch(() => undefined); });
   // Devoluciones que quedaron a medias (Stripe no respondió): la misma llave, una sola devolución. Lo más viejo primero, sin repetir lo ya visto.
   const pv = `$${a.length + 1}::text[]`;
   await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ num: string }>({ sistema: "barrido-evp" },
     `select o.number as num from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where o.kind = 'private_event' and o.status = 'cancelled' and coalesce((o.details->>'dev')::int, 0) > 0 and p.status in ('captured', 'partially_refunded')
+      where o.kind = 'private_event' and not catering_de(o.id) and o.status = 'cancelled' and coalesce((o.details->>'dev')::int, 0) > 0 and p.status in ('captured', 'partially_refunded')
         and not exists (select 1 from refunds r where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) = o.details->>'devIdem')${y}
         and not (o.number = any(${pv}))
       order by o.id limit 50`, [...a, vistos])).rows, (v) => v.num, (v) => moverDinero(v.num, { sistema: "barrido-evp" }));
@@ -791,7 +791,7 @@ export async function evpHoy(negocio: string): Promise<FilaEvp[]> {
             (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             (extract(epoch from o.respond_by) * 1000)::float8 as resp, o.scheduled_at < now() as pasada
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
-      where o.business_id = $1 and o.kind = 'private_event' and (o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at < now() + interval '60 days'))
+      where o.business_id = $1 and o.kind = 'private_event' and not catering_de(o.id) and (o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at < now() + interval '60 days'))
       order by (o.status = 'pending' or o.status_detail in ('counter', 'change_req')) desc, o.scheduled_at limit 60`, [negocio])).rows;
 }
 export type EvpPanelV = {

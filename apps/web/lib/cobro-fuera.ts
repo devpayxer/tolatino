@@ -22,7 +22,7 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
    que contestó (lib/consulta-pasarela.ts › veredicto): salió → se cierra hecha por este mismo cierre (marcarHecho + lo del flujo, una vez); el banco dijo
    que no → rechazada (el flujo hace lo de un «no»); no está en Stripe (y se mandó con el dato y pasó el margen) → rechazada «nunca llegó» (nada salió:
    el siguiente cobro del objeto puede salir; el flujo no lo cuenta como rechazo); en curso, varios o sin respuesta → sigue en camino con su alerta. */
-export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento" | "mesa" | "semana"; // mesa: la garantía de una reservación (C-11a, lib/mesa-garantia.ts) · semana: la comida de una semana (C-10, lib/semana-cobro.ts)
+export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento" | "mesa" | "semana" | "catering"; // mesa: la garantía de una reservación (C-11a, lib/mesa-garantia.ts) · semana: la comida de una semana (C-10, lib/semana-cobro.ts) · catering: el resto y la propina de un evento con comida (C-8a, lib/catering-cobro.ts)
 type Bi = { es: string; en: string };
 export type Intencion = {
   id: string; kind: TipoCobro; ref: string; para: string; op: string | null; negocio: string; ciudad: string | null; payer: string; monto: number; fee: number;
@@ -46,6 +46,7 @@ const QUE: Record<TipoCobro, Bi> = {
   patrocinio_negocio: { es: "la renovación del patrocinio", en: "the sponsorship renewal" }, patrocinio_evento: { es: "la renovación del patrocinio del evento", en: "the event sponsorship renewal" },
   mesa: { es: "la garantía de una mesa", en: "a table guarantee" },
   semana: { es: "la comida de una semana", en: "a week of meals" },
+  catering: { es: "un evento con comida", en: "a food event" },
 };
 
 export type Anotar = {
@@ -722,6 +723,7 @@ async function terminarIntencion(a: Intencion, lanzar = false): Promise<boolean>
     : a.kind === "renta" ? (await (await import("./rentas")).terminarCobroRenta(a, true)).ok
     : a.kind === "mesa" ? (await import("./mesa-garantia")).terminarCobroMesa(a)
     : a.kind === "semana" ? (await import("./semana-cobro")).terminarCobroSemana(a)
+    : a.kind === "catering" ? (await import("./catering-cobro")).terminarCobroCatering(a)
     : (await import("./patrocinio")).terminarRenovacionSuelta(a);
   if (lanzar) return f();
   return f().catch((e) => { console.error("[cobro-fuera]", a.kind, a.id, e instanceof Error ? e.message : e); return false; });
