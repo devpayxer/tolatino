@@ -1,0 +1,109 @@
+// C-8a y C-8b (MH) · Catering, chef y camión para un evento, lo que pasa de verdad (lib/catering*.ts sobre 1480 y 1481): pedir, proponer, aceptar y pagar el depósito, el cambio de invitados, el resto (solo, a mano, con la
+// tarjeta que no pasa), cancelar antes y después del plazo, el negocio que cancela, la propina, la comisión al centavo y quién lee la dirección y las alergias. Contra la base y el simulador de pagos.
+// Datos propios; corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (_fogon.cjs). Uso: node pruebas/e2e/catering-motor.cjs
+const X = require('./_fogon.cjs')();
+const { ok, db, q1, L } = X, J = JSON.stringify, crypto = require('crypto'), uuid = () => crypto.randomUUID();
+X.correr(async () => {
+  const FL = ['comida.catering', 'comida.chef', 'comida.barra', 'comida.camion_evento'], antes = (await db.query(`select key, enabled, scope, cities from feature_flags where key = any($1)`, [FL])).rows;
+  const flag = (e, s = 'all', c = []) => db.query(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = any($1)`, [FL, e, s, c]);
+  const C = L('catering'), P = L('catering-panel'), D = L('catering-cobro'), CF = L('cobro-fuera'), EVP = L('evento-privado');
+  // El reloj de la prueba se mueve como dueña y sin disparadores (en la app no se puede).
+  const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+  const como = (de, q, v = []) => L('acceso-db').txAcceso(de, async (c) => (await c.query(q, v)).rows);
+  const pista = (de, q, v = []) => como(de, q, v).then(() => '', (e) => e.hint ?? e.message);
+  const avisos = async (u, t) => (await q1(`select count(*)::int as n from notifications where user_id = $1::uuid and tpl = $2`, [u, t])).n;
+  const op = (n) => q1(`select o.*, o.id::text as id, e.resto, e.plazo_at, e.resto_avisado_at, e.resto_hasta, catering_pagado(o.id) as pagado from operations o join catering_eventos e on e.operation_id = o.id where o.number = $1`, [n]);
+  const pagos = async (n) => (await db.query(`select p.kind, p.status as st, p.amount_cents as c, p.fee_cents as fee, p.refunded_cents as dev from payments p join operations o on o.id = p.operation_id where o.number = $1 order by p.id`, [n])).rows;
+  const tarjeta = async (u, l4 = '4242') => { const pm = `pm_sim_visa_${l4}_${crypto.randomBytes(4).toString('hex')}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ($1::uuid, $2, 'visa', $3, '12/30', not exists (select 1 from payment_methods where user_id = $1::uuid and is_default), 'active', true)`, [u, pm, l4]); return pm; };
+  const dir = async (u, o = {}) => (await q1(`insert into user_addresses (user_id, label, street, apt, zip, instructions, geo, city_id, place, state) values ($1::uuid, 'casa', '45 Calle Secreta', '2B', '18201', 'Portón azul', st_setsrid(st_makepoint($2, 40.955), 4326)::geography, 'hzl', 'Hazleton', $3) returning id::text`, [u, o.lng ?? -75.975, o.estado ?? 'PA'])).id;
+  const negocio = async (sub, clase, o = {}) => { const { id, du } = await X.negocio({ nombre: o.nombre ?? 'Sazón', plan: o.plan }); await db.query(`update businesses set subcategory_ids = array[$2], geo = st_setsrid(st_makepoint(-75.98, 40.95), 4326)::geography where id = $1`, [id, sub]);
+    await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","23:45"]]'::jsonb from generate_series(0, 6) d`, [id]);
+    const plato = (await q1(`insert into items (business_id, module, name, price_cents, tax_pct, sell, status) values ($1, 'menu', '{"es":"Bandeja de pernil","en":"Roast pork tray"}', 9000, 6, true, 'live') returning id::text`, [id])).id;
+    if (o.ajustes !== false) { const g = await P.guardarAjustesCatering(id, du, clase, { ...AJ, ...o.aj, platos: [{ id: plato, ofrece: true, alcanza: 20 }] }); if (!g.ok) throw new Error(J(g)); }
+    return { id, du, plato, clase }; };
+  const AJ = { activo: true, minPersonas: 10, maxPersonas: 100, dias: 3, depositoPct: 25, plazoDias: 3, millas: 15, modos: ['bandeja', 'buffet'] };
+  const dia = async (n) => (await q1(`select ((now() at time zone 'America/New_York')::date + $1::int)::text as d`, [n])).d;
+  const pide = async (u, k, o = {}) => C.pedirCatering(u, k.id, { clase: k.clase, modo: k.clase === 'catering' ? 'bandeja' : null, fecha: await dia(o.dias ?? 20), m: 1080, dur: 180, personas: 50, direccion: o.dir ?? await dir(u, o), platos: [k.plato], alergenos: ['mani'], alergiaNota: 'Un niño', nota: 'Es un bautizo', clave: uuid(), ...o.f });
+  const LIN = (k, total = 60000) => [{ l: 'Menú por persona', q: 50, unit: total / 50, por: 'persona', item: k.plato }];
+  const propone = (k, n, o = {}) => P.proponerCatering(k.id, n, k.du, { tipo: 'quote', dur: 180, personas: 50, lineas: LIN(k, o.total), incluye: 'Comida, platos y montaje', ...o });
+  const acepta = async (u, n, o = {}) => { const v = (await C.verCatering(u, n)).propuesta; return C.aceptarCatering(u, n, { version: v.v, pm: o.pm ?? await tarjeta(u), visto: v.hoyPaga, autoriza: true, clave: uuid(), ...o }); };
+  const listo = async (u, k, o = {}) => { const r = await pide(u, k, o); if (!r.ok) throw new Error(J(r)); const p = await propone(k, r.numero, o); if (!p.ok) throw new Error(J(p)); const a = await acepta(u, r.numero, o.a); if (!a.ok) throw new Error(J(a)); return r.numero; };
+  // Lleva el plazo a hace un minuto, con su aviso dado hace más de un día; o a dentro de unas horas.
+  const plazoEn = (n, h, avisado = null) => quieta(`update catering_eventos e set plazo_at = now() + make_interval(mins => $2), resto_avisado_at = case when $3::int is null then null else now() - make_interval(hours => $3) end from operations o where o.id = e.operation_id and o.number = $1`, [n, Math.round(h * 60), avisado]);
+  const barre = (n) => D.barrerCatering(n);
+  try {
+    await flag(true);
+    const K = await negocio('NEG-FOOD-05', 'catering'), A = await X.persona('Ana'), Z = await X.persona('Zoe');
+    console.log('1 · Pedir');
+    await flag(false); ok(!(await C.ofertaCatering(K.id, 'catering')) && !(await pide(A, K)).ok, 'apagado, ni sale ni se pide'); await flag(true, 'city', ['sct']); ok(!(await pide(A, K)).ok, 'encendido solo en otra ciudad, tampoco'); await flag(true);
+    { const o = await C.ofertaCatering(K.id, 'catering'); ok(o && o.depositoPct === 25 && o.platos.length === 1 && o.platos[0].alcanza === 20, 'encendido, sale con sus platos y su depósito'); ok(!(await C.ofertaCatering(K.id, 'chef')), 'un catering no se ofrece como chef'); }
+    ok(!(await pide(A, K, { dias: 2 })).ok && !(await pide(A, K, { dias: 400 })).ok && !(await pide(A, K, { f: { personas: 5 } })).ok && !(await pide(A, K, { f: { personas: 101 } })).ok && !(await pide(A, K, { f: { modo: 'servicio' } })).ok, 'muy pronto, muy lejos, pocas personas, demasiadas o de otra forma: no');
+    ok(!(await pide(A, K, { lng: -74 })).ok && !(await pide(A, K, { estado: 'NJ' })).ok && !(await pide(A, K, { dir: await dir(Z) })).ok, 'fuera de sus millas, en otro estado o con la dirección de otra persona: no');
+    ok(!(await pide(A, K, { f: { nota: 'Llama al 570-555-0101' } })).ok, 'sin teléfonos en la nota');
+    const cl = uuid(), da = await dir(A), r1 = await pide(A, K, { dir: da, f: { clave: cl } }), r2 = await pide(A, K, { dir: da, f: { clave: cl } }); ok(r1.ok && r1.numero === r2.numero, `se pide, y el doble toque no pide dos (${J(r1)})`); const N = r1.numero;
+    ok((await pagos(N)).length === 0 && (await op(N)).status === 'pending' && await avisos(K.du, 'biz_cat_pide') === 1, 'gratis, y al negocio le llega');
+    { const p = await P.panelCatering(K.id, N, true), t = J((await db.query(`select * from notifications where user_id = $1::uuid`, [K.du])).rows); ok(p.lugar === null && p.s.zona === 'Hazleton, 18201' && p.s.millas < 15 && p.alergias.alergenos.join() === 'mani', 'el negocio ve la zona, las millas y la alergia, y no la dirección'); ok(!/Secreta|Un niño|mani/i.test(t), 'su aviso no lleva la dirección ni la alergia'); }
+    ok(!(await C.verCatering(Z, N)) && !(await P.panelCatering((await negocio('NEG-FOOD-05', 'catering')).id, N, true)), 'nadie más la ve: ni otra persona ni otro negocio');
+    { const e = async (q) => (await como({ equipo: K.du }, q)).length; ok(await e(`select 1 from catering_lugar`) === 0 && await e(`select 1 from catering_datos`) === 0 && await e(`select 1 from catering_eventos where business_id = '${K.id}'`) === 1, 'el equipo ve la solicitud, pero no la dirección ni la alergia'); }
+    ok(!(await EVP.evpVista(A, N)) && !(await EVP.evpPanel(K.id, N)), 'el evento en el local no la toma como suya');
+
+    console.log('2 · La propuesta');
+    ok(!(await propone(K, N, { lineas: [{ l: 'Barra con ron', q: 1, unit: 5000 }] })).ok && !(await propone(K, N, { lineas: [] })).ok && !(await propone(K, N, { lineas: [{ l: 'Comida', q: 0, unit: 5000 }] })).ok, 'con alcohol, sin líneas o con cantidad cero: no');
+    ok(await pista({ negocio: K.id }, `insert into catering_propuestas (operation_id, version, kind, starts_at, duration_min, party_size, lines, incluye) select id, 1, 'quote', scheduled_at, 180, 50, '[{"l":{"es":"Cerveza","en":"Beer"},"q":1,"unit":500}]', '{"es":"Todo","en":"All"}' from operations where number = $1`, [N]) === 'catering_alcohol', 'y la base tampoco la deja');
+    ok((await propone(K, N)).ok, 'manda su propuesta'); { const v = (await C.verCatering(A, N)).propuesta; ok(v.sub === 60000 && v.tax === 3600 && v.total === 63600 && v.dep === 15900 && v.hoyPaga === 15900, `la base calcula: $600 + $36 = $636, depósito $159 (${v.total}, ${v.dep})`); }
+    ok(await avisos(A, 'cat_propuesta') === 1, 'y la persona lo sabe'); ok(!(await C.aceptarCatering(Z, N, { version: 1, pm: await tarjeta(Z), visto: 15900, autoriza: true, clave: uuid() })).ok, 'otra persona no la acepta');
+    ok((await C.pedirCambioCatering(A, N, { nota: 'Que sea sin cebolla' })).ok && (await op(N)).status_detail === 'counter', 'pide un ajuste'); ok((await propone(K, N, { total: 55000 })).ok, 'y le mandan otra');
+    ok(!(await acepta(A, N, { version: 1 })).ok && !(await acepta(A, N, { visto: 100 })).ok && !(await acepta(A, N, { autoriza: false })).ok && !(await acepta(A, N, { pm: await tarjeta(A, '0002') })).ok && !(await acepta(A, N, { pm: await tarjeta(Z) })).ok, 'la vieja, otro monto, sin permiso, tarjeta rechazada o de otra persona: no');
+    ok((await pagos(N)).length === 0 && (await op(N)).status === 'change_proposed', 'y nada quedó cobrado');
+    ok(await pista({ usuario: A }, `update operations set status = 'confirmed' where number = $1`, [N]) !== '' && (await op(N)).status === 'change_proposed', 'sin pagar, la base no la confirma');
+    { const pm = await tarjeta(A), k = uuid(), R = await Promise.all([acepta(A, N, { pm, clave: k }), acepta(A, N, { pm, clave: k })]); ok(R.some((x) => x.ok) && (await pagos(N)).length === 1, 'dos toques a la vez: un solo depósito'); }
+    { const [d] = await pagos(N), o = await op(N); ok(o.status === 'confirmed' && o.resto === 'por_cobrar' && d.kind === 'deposit' && d.st === 'captured' && d.c === 14575 && d.fee === 1458, `depósito de $145.75 y comisión de $14.58 (${J(d)})`); }
+    ok(await avisos(A, 'cat_ok') === 1 && await avisos(K.du, 'biz_cat_ok') === 1, 'los dos reciben su aviso'); { const p = await P.panelCatering(K.id, N, false); ok(p.lugar.calle === '45 Calle Secreta' && p.cobro === null && !/\$/.test(J(p.historial)), 'pagado, el negocio ve la dirección; quien no lleva Cobros no ve el dinero'); }
+
+    console.log('3 · Cambian los invitados');
+    ok((await C.pedirCambioCatering(A, N, { nota: 'Somos 60', personas: 60 })).ok && (await op(N)).status_detail === 'change_req', 'pide el cambio'); ok(!(await propone(K, N)).ok, 'una propuesta normal ya no entra');
+    ok(!(await propone(K, N, { tipo: 'change', personas: 60, lineas: [{ l: 'Poco', q: 1, unit: 1000 }] })).ok, 'el total no baja del depósito'); ok((await propone(K, N, { tipo: 'change', personas: 60, total: 70000 })).ok, 'le mandan el cambio');
+    { const c = (await C.verCatering(A, N)).cambio; ok(!(await C.aceptarCambioCatering(A, N, c.v, 1)).ok && (await C.aceptarCambioCatering(A, N, c.v, c.total)).ok, 'lo acepta por el total que vio'); const o = await op(N); ok(o.total_cents === 74200 && o.party_size === 60 && o.deposit_cents === 14575 && o.resto === 'por_cobrar', 'cambia el total; el depósito, no'); }
+    ok((await C.pedirCambioCatering(A, N, { nota: 'Otra cosa' })).ok && (await P.noPuedoCatering(K.id, N, K.du, 'No tengo personal')).ok && (await op(N)).status === 'confirmed' && await avisos(A, 'cat_cambio_no') === 1, 'otro cambio que no puede: el evento sigue');
+
+    console.log('4 · El resto se cobra solo');
+    await barre(N); ok((await pagos(N)).length === 1 && await avisos(A, 'cat_resto_aviso') === 0, 'lejos del plazo no pasa nada');
+    await plazoEn(N, 20); await barre(N); ok(await avisos(A, 'cat_resto_aviso') === 1 && (await op(N)).resto_avisado_at && (await pagos(N)).length === 1, 'un día antes, el aviso; todavía no se cobra'); await barre(N); ok(await avisos(A, 'cat_resto_aviso') === 1, 'una sola vez');
+    await plazoEn(N, -0.02, 3); await barre(N); ok((await pagos(N)).length === 1, 'llegó el plazo y su aviso es de hace 3 horas: espera');
+    await plazoEn(N, -0.02, 25); await Promise.all([barre(N), barre(N)]); { const L2 = await pagos(N), b = L2.find((x) => x.kind === 'balance'); ok(L2.length === 2 && b.c === 74200 - 14575 && b.st === 'captured' && b.fee + 1458 === 7420, `dos barridos a la vez: un solo cobro, y la comisión suma el 10 % de $742 (${J(b)})`); }
+    ok((await op(N)).resto === 'pagado' && await avisos(A, 'cat_resto_ok') === 1 && await avisos(K.du, 'biz_cat_resto') === 1, 'queda pagado y los dos lo saben');
+    { const v = await C.alCancelar(A, N); ok(v.pierde === 14575 && v.vuelve === 59625, 'si cancela ahora pierde solo el depósito'); ok(!(await C.cancelarCatering(A, N, 0)).ok && (await op(N)).status === 'confirmed', 'si su pantalla decía otra cosa, no se cancela'); const r = await C.cancelarCatering(A, N, v.pierde); ok(r.ok, `cancela (${J(r)})`); }
+    { const L2 = await pagos(N); ok(L2.find((x) => x.kind === 'deposit').dev === 0 && L2.find((x) => x.kind === 'balance').dev === 59625 && (await op(N)).resto === 'cerrado', `el resto vuelve entero y el depósito se queda (${J(L2)})`); ok(await avisos(A, 'cat_cancelado') === 1 && await avisos(K.du, 'biz_cat_cx') === 1, 'y los dos lo saben'); }
+    ok((await P.panelCatering(K.id, N, true)).lugar === null, 'cancelado, la dirección se cierra');
+
+    console.log('5 · La tarjeta que no pasa');
+    const B = await X.persona('Beto'), N2 = await listo(B, K), mala = await tarjeta(B, '0002');
+    ok((await D.cambiarTarjetaCatering(B, N2, mala)).ok && !(await D.cambiarTarjetaCatering(A, N2, mala)).ok, 'cambia su tarjeta; otra persona no'); await plazoEn(N2, -0.02, 25); await barre(N2);
+    { const o = await op(N2); ok(o.resto === 'fallo' && o.resto_hasta > new Date() && o.status === 'confirmed' && await avisos(B, 'cat_resto_no') === 1 && await avisos(K.du, 'biz_cat_resto_no') === 1, 'no pasa: 24 horas para pagar con otra y avisos'); await barre(N2); ok((await op(N2)).resto === 'fallo' && await avisos(B, 'cat_resto_no') === 1, 'antes de esas horas no se toca'); }
+    { const f = 63600 - 15900; ok(!(await D.pagarResto(B, N2, mala, f)).ok && !(await D.pagarResto(A, N2, await tarjeta(A), f)).ok && !(await D.pagarResto(B, N2, await tarjeta(B), 1)).ok, 'con la misma, desde otra cuenta o por otro monto: no'); const r = await D.pagarResto(B, N2, await tarjeta(B), f); ok(r.ok && (await op(N2)).resto === 'pagado' && (await op(N2)).pagado === 63600, `con otra, queda pagado (${J(r)})`); ok((await D.pagarResto(B, N2, await tarjeta(B), f)).ok && (await pagos(N2)).length === 2, 'otra vez no cobra dos'); }
+    const E = await X.persona('Eva'), N3 = await listo(E, K); await D.cambiarTarjetaCatering(E, N3, await tarjeta(E, '0002')); await plazoEn(N3, -0.02, 25); await barre(N3); await quieta(`update catering_eventos e set resto_hasta = now() - interval '1 minute' from operations o where o.id = e.operation_id and o.number = $1`, [N3]); await barre(N3);
+    { const o = await op(N3), [d] = await pagos(N3); ok(o.status === 'cancelled' && o.cancel_reason === 'catering_sin_pagar' && d.dev === 0 && (await pagos(N3)).length === 1, 'pasan las horas y tampoco: se cancela y el depósito se queda'); ok(await avisos(E, 'cat_cancelado') === 1, 'y se lo dice'); }
+
+    console.log('6 · Cancelar');
+    const F = await X.persona('Flor'), N4 = await listo(F, K); { const r = await C.cancelarCatering(F, N4, 0), [d] = await pagos(N4); ok(r.ok && r.pierde === 0 && d.dev === 15900, 'antes del plazo vuelve todo'); }
+    const N5 = await listo(F, K); ok(!(await P.cancelarCateringNegocio(K.id, N5, K.du, '')).ok, 'el negocio no cancela sin motivo'); await plazoEn(N5, -1, 30); await barre(N5); { const r = await P.cancelarCateringNegocio(K.id, N5, K.du, 'Se dañó la cocina'), L2 = await pagos(N5); ok(r.ok && L2.length === 2 && L2.every((x) => x.dev === x.c), `si cancela el negocio vuelve todo, hasta lo de después del plazo (${J(L2)})`); ok(await avisos(F, 'cat_cancelado_negocio') === 1, 'con su motivo'); }
+    { const r = await pide(F, K); ok((await C.cancelarCatering(F, r.numero, 0)).ok && (await op(r.numero)).status === 'cancelled', 'retira una sin contestar'); const s = await pide(F, K); await P.noPuedoCatering(K.id, s.numero, K.du, 'Ese día no puedo'); ok((await op(s.numero)).status === 'declined' && await avisos(F, 'cat_no') === 1, 'y el negocio dice que no puede'); }
+    { const N6 = await listo(F, K); await plazoEn(N6, -1, 30); const s = await D.pagarResto(F, N6, await tarjeta(F), 47700); ok(s.ok, 'paga el resto a mano'); ok(!(await C.pedirCambioCatering(F, N6, { nota: 'Cambio tarde' })).ok, 'con todo pagado ya no se cambia');
+      await quieta(`update operations set scheduled_at = now() - interval '1 hour' where number = $1`, [N6]); ok(!(await C.cancelarCatering(F, N6, 99999)).ok, 'empezado, no se cancela'); ok(!(await D.propinaCatering(F, N6, 2000, await tarjeta(F))).ok, 'ni se deja propina todavía');
+      await quieta(`update operations set scheduled_at = now() - interval '20 hours' where number = $1`, [N6]); await barre(N6); ok((await op(N6)).status === 'done' && await avisos(F, 'cat_listo') === 1, 'al pasar, termina solo');
+      ok((await P.panelCatering(K.id, N6, true)).lugar === null, 'y la dirección se cierra'); const pm = await tarjeta(F), T = await Promise.all([D.propinaCatering(F, N6, 2000, pm), D.propinaCatering(F, N6, 2000, pm)]); const t = (await pagos(N6)).filter((x) => x.kind === 'tip'); ok(T.some((x) => x.ok) && t.length === 1 && t[0].c === 2000 && t[0].fee === 0, 'propina: una sola, entera para el negocio'); ok(!(await D.propinaCatering(F, N6, 2000, pm)).ok, 'y no otra'); }
+
+    console.log('7 · Cuando el plazo ya casi llega');
+    { const G = await X.persona('Gina'), r = await pide(G, K, { dias: 3 }); ok((await propone(K, r.numero)).ok, 'para dentro de 3 días'); const v = (await C.verCatering(G, r.numero)).propuesta; ok(v.hoyPaga === v.total, 'se paga todo al aceptar'); ok((await acepta(G, r.numero, { autoriza: false })).ok, 'y no pide permiso para otro cobro'); const o = await op(r.numero), [d] = await pagos(r.numero); ok(o.resto === 'pagado' && d.c === 63600 && d.fee === 6360, 'queda pagado, con su 10 %');
+      const a = await C.alCancelar(G, r.numero); ok(a.pierde === 15900 && (await C.cancelarCatering(G, r.numero, a.pierde)).ok && (await pagos(r.numero))[0].dev === 63600 - 15900, 'si cancela, pierde solo el depósito'); }
+
+    console.log('8 · Lo que vence y los topes');
+    { const H = await X.persona('Hugo'), a = await pide(H, K), b = await pide(H, K), c = await pide(H, K), d = await pide(H, K); ok(a.ok && b.ok && c.ok && !d.ok, `tres abiertas, no cuatro (${J([b, c, d])})`);
+      await quieta(`update operations set respond_by = now() - interval '1 minute' where number = $1`, [a.numero]); await EVP.vencerEvp({ numero: a.numero }); ok((await op(a.numero)).status === 'pending', 'el reloj del evento en el local no la toca'); await barre(a.numero); ok((await op(a.numero)).status === 'expired' && await avisos(H, 'cat_vence') === 1, 'sin respuesta, se cierra y se avisa');
+      await propone(K, b.numero); await quieta(`update catering_propuestas q set valid_until = now() - interval '1 minute' from operations o where o.id = q.operation_id and o.number = $1`, [b.numero]); ok(!(await C.aceptarCatering(H, b.numero, { version: 1, pm: await tarjeta(H), visto: 15900, autoriza: true, clave: uuid() })).ok, 'vencida, no se acepta'); await barre(b.numero); ok((await op(b.numero)).status === 'expired' && (await pagos(b.numero)).length === 0, 'y se cierra sin cobrar'); }
+    { const Q = await negocio('NEG-FOOD-05', 'catering', { plan: 'free' }), I = await X.persona('Iris'), r = await pide(I, Q); await propone(Q, r.numero); ok((await op(r.numero)).free_quota_month === null, 'plan gratis: preguntar no gasta'); await acepta(I, r.numero); ok((await op(r.numero)).free_quota_month !== null, 'pagar sí cuenta como un pedido del mes'); }
+
+    console.log('9 · Chef y camión');
+    for (const [sub, clase] of [['NEG-FOOD-04', 'chef'], ['NEG-FOOD-06', 'camion']]) { const k = await negocio(sub, clase), u = await X.persona('Luz'), n = await listo(u, k); const o = await op(n), [d] = await pagos(n); ok(o.status === 'confirmed' && d.c === 15900 && d.fee === 1590, `${clase}: el mismo camino, con su depósito y su 10 %`); }
+  } finally { for (const f of antes) await db.query(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = $1`, [f.key, f.enabled, f.scope, f.cities]); }
+});

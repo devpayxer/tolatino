@@ -82,8 +82,8 @@ begin
   if tg_op = 'DELETE' then raise exception 'catering: nada se borra'; end if;
   if tg_op = 'UPDATE' and new.business_id is distinct from old.business_id then raise exception 'catering: no cambia de negocio'; end if;
   select city_id into new.city_id from businesses where id = new.business_id;
-  if tg_table_name = 'catering_platos' and not exists (select 1 from items i where i.id = new.item_id and i.business_id = new.business_id
-       and (not new.ofrece or not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false))) then
+  if tg_table_name = 'catering_platos' and not exists (select 1 from items i where i.id = (to_jsonb(new)->>'item_id')::bigint and i.business_id = new.business_id
+       and (not (to_jsonb(new)->>'ofrece')::boolean or not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false))) then
     raise exception 'catering: ese plato no se puede ofrecer' using hint = 'catering_plato';
   end if;
   new.updated_at := now();

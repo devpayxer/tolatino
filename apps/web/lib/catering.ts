@@ -50,7 +50,7 @@ export async function ofertaCatering(negocio: string, clase: string): Promise<Of
   if (!a) return null;
   const P = (await db().query<OfertaCatering["platos"][number]>(
     `select i.id::text, i.name as nombre, i.price_cents as cents, i.unit as unidad, p.alcanza, i.photos[1] as foto from catering_platos p join items i on i.id = p.item_id
-      where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'active' and i.removed_at is null and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by p.sort, i.id limit 200`, [negocio, clase])).rows;
+      where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by p.sort, i.id limit 200`, [negocio, clase])).rows;
   const cfg = await valores("catering_dias_adelante");
   return { clase, negocio: { id: x.id, nombre: x.name, ciudad: a.ciudad }, minPersonas: a.min, maxPersonas: a.max, dias: a.dias, depositoPct: a.pct, plazoDias: a.plazo, millas: a.millas, modos: clase === "catering" ? a.modos : [], platos: P,
     desde: masDias(x.hoy, a.dias), hasta: masDias(x.hoy, cfg.catering_dias_adelante) };
@@ -99,7 +99,7 @@ export async function pedirCatering(userId: string, negocio: string, f: PedirIn)
       if (!d?.zip || !d.ciudad || !d.estado || d.millas === null) return no("A esa dirección le falta algo. Revísala en tus direcciones y vuelve a elegirla.", "That address is missing something. Check it in your addresses and choose it again.");
       if (d.millas > a.millas) return no(`${x.name} va hasta ${a.millas} millas y ese lugar queda a ${d.millas}.`, `${x.name} goes up to ${a.millas} miles and that place is ${d.millas} away.`);
       if ((await c.query<{ t: number | null }>(`select catering_tasa($1, $2, $3)::float as t`, [negocio, d.estado, d.ciudad])).rows[0]!.t === null) return no(`${x.name} todavía no puede ir a ese lugar.`, `${x.name} can’t go to that location yet.`);
-      const L = plat.length ? (await c.query<{ id: string; n: Bi }>(`select i.id::text, i.name as n from catering_platos p join items i on i.id = p.item_id where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'active' and i.removed_at is null and i.id = any($3::bigint[])`, [negocio, clase, plat])).rows : [];
+      const L = plat.length ? (await c.query<{ id: string; n: Bi }>(`select i.id::text, i.name as n from catering_platos p join items i on i.id = p.item_id where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and i.id = any($3::bigint[])`, [negocio, clase, plat])).rows : [];
       if (L.length !== plat.length) return no("Uno de esos platos ya no está. Revisa lo que elegiste.", "One of those dishes is gone. Check your choices.");
       const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "private_event");
       if (tope) return { ok: false, msg: tope };

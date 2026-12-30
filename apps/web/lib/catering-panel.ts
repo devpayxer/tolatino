@@ -30,7 +30,7 @@ export async function ajustesCatering(negocio: string): Promise<{ cuenta: boolea
   if (!A.length) return { cuenta: false, clases: [] };
   const P = (await db().query<AjustesCatering["platos"][number] & { clase: Clase }>(
     `select z.k as clase, i.id::text, i.name as nombre, i.price_cents as cents, coalesce(p.ofrece, false) as ofrece, p.alcanza from items i cross join unnest($2::text[]) z(k) left join catering_platos p on p.item_id = i.id and p.business_id = i.business_id and p.clase = z.k
-      where i.business_id = $1 and i.status = 'active' and i.removed_at is null and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by coalesce(p.ofrece, false) desc, p.sort nulls last, i.id limit 800`, [negocio, A.map((x) => x.clase)])).rows;
+      where i.business_id = $1 and i.status = 'live' and i.sell and i.removed_at is null and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by coalesce(p.ofrece, false) desc, p.sort nulls last, i.id limit 800`, [negocio, A.map((x) => x.clase)])).rows;
   return { cuenta: await cuentaActiva(negocio), clases: A.map((a) => ({ ...a, nombre: CLASE_NOMBRE[a.clase], platos: P.filter((p) => p.clase === a.clase).map(({ clase: _c, ...p }) => p) })) };
 }
 export type AjustesIn = { activo: boolean; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos?: string[]; platos?: { id: string; ofrece: boolean; alcanza?: number | null }[] };
