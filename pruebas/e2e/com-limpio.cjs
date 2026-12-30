@@ -33,6 +33,7 @@ const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = 
   sql(`update user_blocks set removed_at = now() where removed_at is null and user_id in ${DOS} and target_user_id in ${DOS}`);
   const ENTRE = `target_kind = 'user' and ended_at is null and follower_user_id in ${DOS} and target_id in ${DOS}`;
   const yaSeguian = sql(`select follower_user_id || ',' || target_id from follows where ${ENTRE}`).split('\n').filter(Boolean); sql(`delete from follows where ${ENTRE}`);
+  const yaLeEscribio = sql(`select count(*) from dm_messages m join dm_threads h on h.id = m.thread_id where m.sender_user_id = '${UA}' and '${UB}' in (h.a_user_id::text, h.b_user_id::text)`); // de otra corrida: los mensajes no se borran
   pon(true);
   const E = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, body, poll_options, poll_ends_at, publish_at, created_at) values ('hzl', 'user', '${UA}', 'encuesta', '¿Qué día prefieren el mercado? ${TAG}', array['Sábado','Domingo'], now() + interval '1 day', now() - interval '2 hours', now() - interval '2 hours') returning id`).split('\n')[0];
   const br = await chromium.launch(), fallos = [];
@@ -61,7 +62,7 @@ const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = 
     const fila = (p, t) => p.locator('[data-tl="FilaComentario"]').filter({ hasText: t }).first();
     ok(await espera(async () => !!(await vis(fila(a, 'Conozco a alguien muy bueno'))) || !!(await vis(a.locator('[data-screen-label="Publicación · comentarios nuevos"]'))), 20000), 'a quien preguntó le llega en vivo');
     await a.goto(`${B}/comunidad/p/${Q}`); await clic(fila(a, 'Conozco a alguien').getByRole('button', { name: 'Me gusta' })); ok(await espera(() => com('up_n', 'Conozco a alguien muy bueno') === '1'), 'Me gusta cuenta uno');
-    await clic(fila(a, 'Conozco a alguien').getByRole('button', { name: 'Responder' })); await comenta(a, 'Tu respuesta', 'Responder', 'Gracias, pásame el nombre'); ok(await espera(() => com('parent_id is not null', 'Gracias, pásame el nombre') === 't'), 'responder: va dentro de esa conversación');
+    await clic(fila(a, 'Conozco a alguien').getByRole('button', { name: 'Responder' })); await a.getByLabel('Tu respuesta', { exact: true }).press('End'); await a.getByLabel('Tu respuesta', { exact: true }).pressSequentially(`Gracias, pásame el nombre ${TAG}`); await clic(a.locator('[data-screen-label="Publicación · comentar"]').getByRole('button', { name: 'Responder', exact: true })); ok(await espera(() => com('parent_id is not null', 'Gracias, pásame el nombre') === 't'), 'responder: va dentro de esa conversación');
     ok(await espera(async () => !!(await vis(a.locator('[data-tl="FilaComentario"]').filter({ hasText: 'Gracias, pásame el nombre' }).last().getByText(/^@/)))), 'y se ve a quién le contestas, también en el teléfono');
     await clic(btn(a, 'Me sirvió')); ok(await espera(() => sql(`select (solved_at is not null)::text from com_posts where id = ${Q}`) === 'true') && await contiene(a, 'Resuelta'), '«Me sirvió»: queda resuelta');
     await b.goto(`${B}/comunidad/p/${Q}`); await clic(b.getByRole('button', { name: 'Votar a favor' })); ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === '1'), 'votar la publicación cuenta uno');
@@ -74,7 +75,7 @@ const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = 
     await b.goto(`${B}/comunidad/p/${E}`); await clic(b.locator('[data-screen-label="Publicación · encuesta"] button', { hasText: 'Domingo' })); ok(await espera(() => sql(`select coalesce(poll_counts[2], 0) from com_posts where id = ${E}`) === '1') && await contiene(b, '100%'), 'votar la encuesta: cuenta y se ve cómo va');
     await clic(btn(b, 'Opciones')); await clic(b.getByRole('dialog').getByText('Reportar', { exact: true })); ok(!!(await vis(b.locator('[role="dialog"] [data-screen-label*="eportar"], [role="dialog"]'))), 'reportar abre sus pasos'); await b.keyboard.press('Escape');
     // 5 · Perfil, seguir y escribirle
-    await b.goto(`${B}/comunidad/v/${UA}`); await nuevo(b); ok(await btn(b, 'Mensaje').isDisabled(), 'sin que te siga no le puedes escribir'); await clic(btn(b, 'Seguir'));
+    await b.goto(`${B}/comunidad/v/${UA}`); await nuevo(b); ok(await btn(b, 'Mensaje').isDisabled() === (yaLeEscribio === '0'), 'sin que te siga ni te haya escrito, no le puedes escribir'); await clic(btn(b, 'Seguir'));
     ok(await espera(() => SEG() === '1'), 'seguir queda en la base'); await a.goto(`${B}/comunidad/v/${UB}`); await nuevo(a); await clic(btn(a, 'Mensaje')); await a.waitForURL(/\/comunidad\/mensajes\//);
     await a.fill('input[aria-label="Tu mensaje"]', `Hola vecina ${TAG}`); await clic(btn(a, 'Enviar')); ok(await espera(() => sql(`select count(*) from dm_messages where body like '%Hola vecina ${TAG}%'`) === '1'), 'el mensaje se envía'); await nuevo(a);
     await b.goto(`${B}/comunidad/mensajes`); ok(await contiene(b, 'sin leer') && await contiene(b, 'Hola vecina') && await contiene(b, 'Nuevo'), 'a quien lo recibe le sale sin leer, con cuántos'); await nuevo(b);
