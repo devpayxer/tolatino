@@ -7,6 +7,7 @@
    el total con impuesto, cuándo se cobra, hasta cuándo contesta la tienda y hasta cuándo se cancela gratis (como el pago de Comida; todo lo decide el servidor). */
 import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ComponentType } from "react";
 import type { OpcionesApartar } from "@/lib/apartados";
@@ -33,7 +34,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 import { usd as dinero } from "@/lib/dinero-comun";
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
-const hL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
+export const hL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 
 /* «AAAA-MM-DD HH:MM» de un instante con el reloj del negocio (para comparar con las fechas del encargo y decirlo). */
 const pared = (ms: number, tz: string) => {
@@ -41,7 +42,9 @@ const pared = (ms: number, tz: string) => {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 };
 
-export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: OpcionesApartar; es: boolean; yo: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; dir?: { id: string; label: string; street: string } | null; tz: string }) {
+const ApartarL = dynamic(() => import("./ApartarL").then((m) => m.ApartarL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useApartar)
+export type PropsApartar = Parameters<typeof useApartar>[0];
+export function useApartar({ o, es, yo, pago = null, dir = null, tz }: { o: OpcionesApartar; es: boolean; yo: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; dir?: { id: string; label: string; street: string } | null; tz: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [carro, setCarro] = useState<Carrito | null>(null), [paso, setPaso] = useState(0), [nota, setNota] = useState(""), [sms, setSms] = useState(true);
   const [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
@@ -150,6 +153,39 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const nombreT = hayEnc ? E2("Tu encargo", "Your special order") : E2("Tu apartado", "Your hold");
   // En plan el abono va con tarjeta y sin impuesto en la app: no se dice que se paga en la caja.
   const LINE = conCobro || conPlan ? E2("Ves el total antes de pagar, sin cargo extra.", "You see the total before paying, no extra fee.") : E2("Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.", "Pay at the register. The store adds tax if the item is taxable.");
+  const planL = !cu ? [] : ([[E2("Abono hoy (se retiene)", "Down payment today (held)"), dinero(cu.abono)], ...cu.pagos.map((p, i) => [`${E2("Pago", "Payment")} ${i + 1} · ${E2(`día ${(i + 1) * o.plan!.cada}`, `day ${(i + 1) * o.plan!.cada}`)}`, dinero(p)]), [E2("Total · sin intereses", "Total · no interest"), dinero(sub)]] as [string, string][]);
+  const feeL = o.envio ? (o.envio.fee ? `${dinero(o.envio.fee)}${o.envio.free ? E2(` · gratis desde ${dinero(o.envio.free)}`, ` · free over ${dinero(o.envio.free)}`) : ""}` : E2("Gratis", "Free")) : "";
+  const dias = o.dias.map((d, k) => ({ id: `d${k}`, dow: d.k === "hoy" ? E2("HOY", "TODAY") : DOW(es)[new Date(`${d.f}T12:00:00Z`).getUTCDay()], num: String(new Date(`${d.f}T12:00:00Z`).getUTCDate()), off: !d.horas.length }));
+  const dias2 = fe?.ok ? fe.dias : [], llenos = dias2.filter((d) => d.lleno);
+  const filas: [string, string][] = hayEnc ? [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Por encargo · recoger en tienda", "Made to order · store pickup")], [E2("CUÁNDO", "WHEN"), paraT ?? "—"], [E2("PAGO", "PAYMENT"), `${E2("En línea, con tarjeta", "Online, by card")}${tarjeta ? ` · ${tarjetaL(tarjeta)}` : ""}`]] : conPlan && cu ? [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Plan de pagos · lo recoges al terminar", "Layaway · pick up when paid")], [E2("ABONO", "DOWN PAYMENT"), dinero(cu.abono)], [E2("PAGOS", "PAYMENTS"), `${o.plan!.n} × ${dinero(cu.pagos[0]!)} · ${E2(`cada ${o.plan!.cada} días`, `every ${o.plan!.cada} days`)}`]] : envio ? [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Envío a tu casa", "Ship to your home")], [E2("A DÓNDE", "WHERE TO"), dir ? `${dir.label} · ${dir.street}` : "—"], [E2("LLEGA", "ARRIVES"), E2(`${o.envio?.dias ?? ""} días después de enviarlo`, `${o.envio?.dias ?? ""} days after it ships`)]]
+    : [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Recoger en tienda", "Pick up in store")], [E2("CUÁNDO", "WHEN"), whenL], [E2("TE LO GUARDAN", "HELD UNTIL"), E2(`${H} horas`, `${H} hours`)], ...(o.pagoLinea && !!pago ? [[E2("PAGO", "PAYMENT"), ahora ? `${E2("Ahora, con tarjeta", "Now, by card")}${tarjeta ? ` · ${tarjetaL(tarjeta)}` : ""}` : E2("Al recoger, en la tienda", "At pickup, in store")] as [string, string]] : [])];
+  const condL = [[E2("Lo recoges", "Pickup"), paraT ?? E2("Elige el día y la hora", "Pick the day and time")],
+          [E2("Total con impuesto", "Total with tax"), totL],
+          [E2("Se cobra", "You’re charged"), E2("Todo, cuando la tienda confirma (no al recoger)", "In full, when the store confirms (not at pickup)")],
+          [E2("La tienda contesta antes del", "The store answers before"), contesta ? cuandoT(contesta) : "—"],
+          [E2("Cancelas gratis hasta el", "Free cancellation until"), cancela ? cuandoT(cancela) : "—"]] as const;
+  const pay = { screenLabel: "Apartado · pago", priceLabel: E2("PRECIO", "PRICE"), lines: L.map((l) => ({ label: concepto(l), value: dinero(l.a.precio * l.qty) })).concat(conCobro ? [{ label: E2("Impuesto", "Tax"), value: cuenta ? dinero(cuenta.imp) : "—" }] : []).concat(envio ? [{ label: E2("Envío", "Shipping"), value: fee ? dinero(fee) : E2("Gratis", "Free") }] : []), totalLabel: conCobro || conPlan ? E2("Total", "Total") : E2("En la caja", "At the register"), total: totL, howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
+    rows: hayEnc ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al confirmar la tienda", "When the store confirms"), sub: E2("Se cobra todo; al recoger no pagas nada.", "Charged in full; nothing to pay at pickup."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
+      : conPlan && cu ? [{ label: E2("Hoy se retiene el abono", "Down payment held today"), sub: E2("Se cobra cuando la tienda confirma que lo tiene.", "Charged when the store confirms it has it."), value: dinero(cu.abono), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2(`En ${o.plan!.n} pagos`, `In ${o.plan!.n} payments`), sub: E2("En la app o en la tienda; nada se cobra solo.", "In the app or at the store; nothing is charged automatically."), value: dinero(sub - cu.abono), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
+      : envio ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al enviarlo", "When it ships"), sub: E2("Se cobra lo que de verdad te envían.", "You pay for what actually ships."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
+      : ahora ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al recogerlo", "At pickup"), sub: E2("Se cobra cuando la tienda te lo entrega.", "Charged when the store hands it over."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
+      : [{ label: E2("Hoy", "Today"), sub: E2("Apartar no cobra nada.", "Holding costs nothing."), value: dinero(0), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("En la caja", "At the register"), sub: E2("La tienda suma el impuesto si el artículo lo lleva.", "The store adds tax if the item is taxable."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }], card: null };
+  const buenoL = hayEnc ? [LINE, E2("La tienda confirma o dice que no puede; si no contesta a tiempo, se suelta lo retenido y no se cobra nada.", "The store confirms or says it cannot; if it does not answer in time, the hold is released and nothing is charged."), E2("Se cobra todo cuando confirma y lo recoges el día que elegiste.", "You are charged in full when it confirms and you pick it up on the day you chose."), E2("Verás un código de 4 cifras: dilo al recogerlo, o muestra tu identificación.", "You get a 4-digit code: say it at pickup, or show your ID.")] : [LINE, envio ? E2("Si la tienda no lo tiene o no lo envía en 6 días, se libera lo retenido.", "If the store does not have it or does not ship it within 6 days, the hold is released.") : ahora ? E2(`Si no pasas en ${H} horas, vuelve al estante: se suelta lo retenido y no se cobra nada.`, `If you do not come within ${H} hours, it goes back on the shelf: the hold on your card is released and nothing is charged.`) : E2(`Si no pasas en ${H} horas, vuelve al estante y no se cobra nada.`, `If you do not come within ${H} hours, it goes back on the shelf and nothing is charged.`), E2("La tienda confirma que lo tiene; si falta algo, tú decides si sigues con lo demás.", "The store confirms it has it; if something is missing, you decide whether to keep the rest."), ...(ahora ? [E2("Al confirmar la tienda verás un código de 4 cifras: dilo al recogerlo, o muestra tu identificación.", "Once the store confirms you get a 4-digit code: say it at pickup, or show your ID."), E2("Si la tarjeta no pasa al entregarlo, pagas en la tienda.", "If the card does not go through at pickup, you pay in store.")] : [])];
+  const malo = corregir ?? (hayEnc ? sinDato?.item : null) ?? null;
+  const T = [nombreT, hayEnc ? E2("Para cuándo", "For when") : conPlan ? E2("El acuerdo y el abono", "Agreement and down payment") : envio ? E2("A dónde y cómo pagas", "Where and how you pay") : E2("Cuándo pasas", "When you come"), E2("Revisa y envía", "Review and send")];
+  const hoyL = conCobro || conPlan ? E2("SE RETIENE", "HELD TODAY") : E2("HOY PAGAS", "TODAY YOU PAY"), hoyV = conPlan && cu ? dinero(cu.abono) : conCobro ? totL : dinero(0);
+  const botonL = hayEnc ? E2("Enviar encargo", "Send order") : conPlan ? E2("Aceptar y apartar", "Accept and hold") : E2("Apartar", "Hold");
+  const yendo = hayEnc ? E2("Enviando…", "Sending…") : E2("Apartando…", "Holding…");
+  const barS = conPlan || hayEnc ? E2("SE COBRA AL CONFIRMAR", "CHARGED ON CONFIRMATION") : envio ? E2("SE COBRA AL ENVIARLO", "CHARGED WHEN IT SHIPS") : ahora ? E2("SE COBRA AL ENTREGAR", "CHARGED AT PICKUP") : `${E2("EN LA CAJA ", "AT THE REGISTER ")}${dinero(tot)}`;
+  const hojaN = hayEnc ? `${E2("Se retienen ", "Holding ")}${totL}. ${E2("Se cobra todo cuando la tienda confirma.", "Charged in full when the store confirms.")}` : conPlan && cu ? `${E2("Se retiene el abono de ", "Holding the down payment of ")}${dinero(cu.abono)}.` : `${E2("Se retienen ", "Holding ")}${totL}. ${ahora ? E2("Se cobra cuando te lo entregan.", "Charged when they hand it over.") : E2("Se cobra al enviarlo.", "Charged when it ships.")}`;
+  return { o, es, yo, pago, dir, tz, E2, router, nm, carro, paso, setPaso, nota, setNota, sms, setSms, i, setI, h, setH, ocupado, error, setError, setComo, acepto, setAcepto, tarjetas, setTarjetas, tarjeta, setTarjeta, hojaT, setHojaT, setPaga, llave, H, volver, TD, mal, n, sub, hayEnc, mezcla, conPlan, cu, acuerdo, envio, puedeEnviar, puedePagar, ahora, conCobro, fe, diaE, setDiaE, horaE, setHoraE, diaOk, horaOk, cuenta, quitar, dejar, talla, dicho, dia, miss, soloTarjeta, tarjetaL2, okPaso, V, enviar, sigue, arreglar, nombreT, LINE, planL, feeL, dias, dias2, llenos, filas, condL, pay, buenoL, malo, T, hoyL, hoyV, botonL, yendo, barS, hojaN };
+}
+
+export function Apartar({ limpio, ...p }: PropsApartar & { limpio?: boolean }) {
+  return limpio ? <ApartarL {...p} /> : <ApartarDeSiempre {...p} />;
+}
+function ApartarDeSiempre(p: PropsApartar) {
+  const { o, es, yo, pago, dir, tz, E2, router, nm, carro, paso, setPaso, nota, setNota, sms, setSms, i, setI, h, setH, ocupado, error, setError, setComo, acepto, setAcepto, tarjetas, setTarjetas, tarjeta, setTarjeta, hojaT, setHojaT, setPaga, llave, H, volver, TD, mal, n, sub, hayEnc, mezcla, conPlan, cu, acuerdo, envio, puedeEnviar, puedePagar, ahora, conCobro, fe, diaE, setDiaE, horaE, setHoraE, diaOk, horaOk, cuenta, quitar, dejar, talla, dicho, dia, miss, soloTarjeta, tarjetaL2, okPaso, V, enviar, sigue, arreglar, nombreT, LINE, planL, feeL, dias, dias2, llenos, filas, condL, pay, buenoL, malo, T, hoyL, hoyV, botonL, yendo, barS, hojaN } = useApartar(p);
   const tarjetaAp = (
     <div className={`flex items-center gap-3 p-4 ${caja}`}>
       <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name="bag" size={20} color="var(--tl-white)" /></span>
@@ -177,11 +213,10 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   );
   const radio = (on: boolean) => `box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`;
   const opcion = (on: boolean) => `flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`;
-  const feeL = o.envio ? (o.envio.fee ? `${dinero(o.envio.fee)}${o.envio.free ? E2(` · gratis desde ${dinero(o.envio.free)}`, ` · free over ${dinero(o.envio.free)}`) : ""}` : E2("Gratis", "Free")) : "";
   const planB = conPlan && cu ? (
     <div data-screen-label="Apartado · tu plan" className={`p-4 ${caja}`}>
       <div className={K}>{E2("TU PLAN", "YOUR PLAN")}</div>
-      <div className="mt-2.5 flex flex-col">{([[E2("Abono hoy (se retiene)", "Down payment today (held)"), dinero(cu.abono)], ...cu.pagos.map((p, i) => [`${E2("Pago", "Payment")} ${i + 1} · ${E2(`día ${(i + 1) * o.plan!.cada}`, `day ${(i + 1) * o.plan!.cada}`)}`, dinero(p)]), [E2("Total · sin intereses", "Total · no interest"), dinero(sub)]] as [string, string][]).map(([k, v2], z, arr) =>
+      <div className="mt-2.5 flex flex-col">{planL.map(([k, v2], z, arr) =>
         <div key={k} className={`flex justify-between gap-3 py-2 ${z ? "border-t border-ink/[.06]" : ""} ${z === arr.length - 1 ? "font-bold" : ""}`}><span className="text-[13px] font-semibold text-ink/70">{k}</span><span className="text-[13px] font-bold">{v2}</span></div>)}</div>
       <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Los días cuentan desde que la tienda confirma que lo tiene. Te lo entregan al terminar de pagar.", "Days count from when the store confirms it has it. You get it when fully paid.")}</div>
     </div>
@@ -225,7 +260,6 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
       </div>
     </div>
   );
-  const dias = o.dias.map((d, k) => ({ id: `d${k}`, dow: d.k === "hoy" ? E2("HOY", "TODAY") : DOW(es)[new Date(`${d.f}T12:00:00Z`).getUTCDay()], num: String(new Date(`${d.f}T12:00:00Z`).getUTCDate()), off: !d.horas.length }));
   const cuando = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0"><DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /></div></div>
@@ -235,7 +269,6 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
       <div className="flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="clock" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2(`Te lo guardan ${H} horas desde esa hora.`, `They keep it ${H} hours from that time.`)}</span></div>
     </div>
   );
-  const dias2 = fe?.ok ? fe.dias : [], llenos = dias2.filter((d) => d.lleno);
   const cardFila = (sub: string) => (
     <div className="mt-2 flex items-center gap-3"><span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-paper"><Icon name="card" size={16} /></span><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Agrega una tarjeta", "Add a card")}</span><span className="block text-[12px] font-medium text-ink/60">{sub}</span></span><button type="button" onClick={() => setHojaT(true)} className="inline-flex min-h-11 flex-none items-center text-[12.5px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</button></div>
   );
@@ -272,19 +305,13 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
     <div data-encargo-condiciones className={`p-4 ${caja}`}>
       <div className={K}>{E2("ANTES DE ENVIAR", "BEFORE YOU SEND")}</div>
       <div className="mt-1.5 flex flex-col">
-        {([[E2("Lo recoges", "Pickup"), paraT ?? E2("Elige el día y la hora", "Pick the day and time")],
-          [E2("Total con impuesto", "Total with tax"), totL],
-          [E2("Se cobra", "You’re charged"), E2("Todo, cuando la tienda confirma (no al recoger)", "In full, when the store confirms (not at pickup)")],
-          [E2("La tienda contesta antes del", "The store answers before"), contesta ? cuandoT(contesta) : "—"],
-          [E2("Cancelas gratis hasta el", "Free cancellation until"), cancela ? cuandoT(cancela) : "—"]] as const).map(([k, v2], z) => (
+        {condL.map(([k, v2], z) => (
           <div key={k} className={`flex items-baseline justify-between gap-3.5 py-2.5 ${z ? "border-t border-ink/[.07]" : ""}`}><span className="min-w-0 text-[12.5px] font-medium text-ink/60">{k}</span><span className="max-w-[58%] text-right text-[12.5px] font-bold leading-[1.4]">{v2}</span></div>
         ))}
       </div>
       <div className="mt-1 text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Después de esa hora solo lo puede cancelar la tienda, y te devuelve lo cobrado.", "After that only the store can cancel it, and you get back what was charged.")}</div>
     </div>
   );
-  const filas: [string, string][] = hayEnc ? [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Por encargo · recoger en tienda", "Made to order · store pickup")], [E2("CUÁNDO", "WHEN"), paraT ?? "—"], [E2("PAGO", "PAYMENT"), `${E2("En línea, con tarjeta", "Online, by card")}${tarjeta ? ` · ${tarjetaL(tarjeta)}` : ""}`]] : conPlan && cu ? [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Plan de pagos · lo recoges al terminar", "Layaway · pick up when paid")], [E2("ABONO", "DOWN PAYMENT"), dinero(cu.abono)], [E2("PAGOS", "PAYMENTS"), `${o.plan!.n} × ${dinero(cu.pagos[0]!)} · ${E2(`cada ${o.plan!.cada} días`, `every ${o.plan!.cada} days`)}`]] : envio ? [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Envío a tu casa", "Ship to your home")], [E2("A DÓNDE", "WHERE TO"), dir ? `${dir.label} · ${dir.street}` : "—"], [E2("LLEGA", "ARRIVES"), E2(`${o.envio?.dias ?? ""} días después de enviarlo`, `${o.envio?.dias ?? ""} days after it ships`)]]
-    : [[E2("ARTÍCULOS", "ITEMS"), String(n)], [E2("CÓMO", "HOW"), E2("Recoger en tienda", "Pick up in store")], [E2("CUÁNDO", "WHEN"), whenL], [E2("TE LO GUARDAN", "HELD UNTIL"), E2(`${H} horas`, `${H} hours`)], ...(o.pagoLinea && !!pago ? [[E2("PAGO", "PAYMENT"), ahora ? `${E2("Ahora, con tarjeta", "Now, by card")}${tarjeta ? ` · ${tarjetaL(tarjeta)}` : ""}` : E2("Al recoger, en la tienda", "At pickup, in store")] as [string, string]] : [])];
   const pagaB = puedePagar ? (
     <div data-screen-label="Apartado · cuándo pagas" className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className={K}>{E2("¿CUÁNDO PAGAS?", "WHEN DO YOU PAY?")}</div>
@@ -302,28 +329,17 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
       <div className="px-[15px] py-0.5">{filas.map(([k, v2], z) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${z ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v2}</span></div>)}</div>
     </div>
   );
-  const pay = { screenLabel: "Apartado · pago", priceLabel: E2("PRECIO", "PRICE"), lines: L.map((l) => ({ label: concepto(l), value: dinero(l.a.precio * l.qty) })).concat(conCobro ? [{ label: E2("Impuesto", "Tax"), value: cuenta ? dinero(cuenta.imp) : "—" }] : []).concat(envio ? [{ label: E2("Envío", "Shipping"), value: fee ? dinero(fee) : E2("Gratis", "Free") }] : []), totalLabel: conCobro || conPlan ? E2("Total", "Total") : E2("En la caja", "At the register"), total: totL, howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
-    rows: hayEnc ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al confirmar la tienda", "When the store confirms"), sub: E2("Se cobra todo; al recoger no pagas nada.", "Charged in full; nothing to pay at pickup."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
-      : conPlan && cu ? [{ label: E2("Hoy se retiene el abono", "Down payment held today"), sub: E2("Se cobra cuando la tienda confirma que lo tiene.", "Charged when the store confirms it has it."), value: dinero(cu.abono), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2(`En ${o.plan!.n} pagos`, `In ${o.plan!.n} payments`), sub: E2("En la app o en la tienda; nada se cobra solo.", "In the app or at the store; nothing is charged automatically."), value: dinero(sub - cu.abono), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
-      : envio ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al enviarlo", "When it ships"), sub: E2("Se cobra lo que de verdad te envían.", "You pay for what actually ships."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
-      : ahora ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al recogerlo", "At pickup"), sub: E2("Se cobra cuando la tienda te lo entrega.", "Charged when the store hands it over."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
-      : [{ label: E2("Hoy", "Today"), sub: E2("Apartar no cobra nada.", "Holding costs nothing."), value: dinero(0), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("En la caja", "At the register"), sub: E2("La tienda suma el impuesto si el artículo lo lleva.", "The store adds tax if the item is taxable."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }], card: null };
   const bueno = (
     <div className={`p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      <div className="mt-3 flex flex-col gap-2.5">{(hayEnc ? [LINE, E2("La tienda confirma o dice que no puede; si no contesta a tiempo, se suelta lo retenido y no se cobra nada.", "The store confirms or says it cannot; if it does not answer in time, the hold is released and nothing is charged."), E2("Se cobra todo cuando confirma y lo recoges el día que elegiste.", "You are charged in full when it confirms and you pick it up on the day you chose."), E2("Verás un código de 4 cifras: dilo al recogerlo, o muestra tu identificación.", "You get a 4-digit code: say it at pickup, or show your ID.")] : [LINE, envio ? E2("Si la tienda no lo tiene o no lo envía en 6 días, se libera lo retenido.", "If the store does not have it or does not ship it within 6 days, the hold is released.") : ahora ? E2(`Si no pasas en ${H} horas, vuelve al estante: se suelta lo retenido y no se cobra nada.`, `If you do not come within ${H} hours, it goes back on the shelf: the hold on your card is released and nothing is charged.`) : E2(`Si no pasas en ${H} horas, vuelve al estante y no se cobra nada.`, `If you do not come within ${H} hours, it goes back on the shelf and nothing is charged.`), E2("La tienda confirma que lo tiene; si falta algo, tú decides si sigues con lo demás.", "The store confirms it has it; if something is missing, you decide whether to keep the rest."), ...(ahora ? [E2("Al confirmar la tienda verás un código de 4 cifras: dilo al recogerlo, o muestra tu identificación.", "Once the store confirms you get a 4-digit code: say it at pickup, or show your ID."), E2("Si la tarjeta no pasa al entregarlo, pagas en la tienda.", "If the card does not go through at pickup, you pay in store.")] : [])]).map((t, z) => <div key={z} className="flex items-start gap-2.5"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
+      <div className="mt-3 flex flex-col gap-2.5">{buenoL.map((t, z) => <div key={z} className="flex items-start gap-2.5"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
     </div>
   );
-  const malo = corregir ?? (hayEnc ? sinDato?.item : null) ?? null;
   const errorBox = (error || malo) ? <div className="flex flex-col gap-2">
     {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     {malo && <div className="flex"><Button variant="secondary" size="md" onClick={() => arreglar(malo)}>{E2("Corregir", "Fix it")}</Button></div>}
   </div> : null;
-  const T = [nombreT, hayEnc ? E2("Para cuándo", "For when") : conPlan ? E2("El acuerdo y el abono", "Agreement and down payment") : envio ? E2("A dónde y cómo pagas", "Where and how you pay") : E2("Cuándo pasas", "When you come"), E2("Revisa y envía", "Review and send")];
   const paso2 = hayEnc ? paraCuando : conPlan ? acuerdoB : envio ? adonde : <>{cuando}{pagaB}</>;
-  const hoyL = conCobro || conPlan ? E2("SE RETIENE", "HELD TODAY") : E2("HOY PAGAS", "TODAY YOU PAY"), hoyV = conPlan && cu ? dinero(cu.abono) : conCobro ? totL : dinero(0);
-  const botonL = hayEnc ? E2("Enviar encargo", "Send order") : conPlan ? E2("Aceptar y apartar", "Accept and hold") : E2("Apartar", "Hold");
-  const yendo = hayEnc ? E2("Enviando…", "Sending…") : E2("Apartando…", "Holding…");
   return (
     <div className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-NEG-TIENDA-APARTADO · móvil" className="pb-[150px] lg:hidden">
@@ -337,7 +353,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
         <div data-screen-label="Apartado · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{hoyL}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{hoyV}</div>
-              <div className="mt-1 font-mono text-[8.5px] font-semibold tracking-[0.08em] text-ink/60">{conPlan || hayEnc ? E2("SE COBRA AL CONFIRMAR", "CHARGED ON CONFIRMATION") : envio ? E2("SE COBRA AL ENVIARLO", "CHARGED WHEN IT SHIPS") : ahora ? E2("SE COBRA AL ENTREGAR", "CHARGED AT PICKUP") : `${E2("EN LA CAJA ", "AT THE REGISTER ")}${dinero(tot)}`}</div></div>
+              <div className="mt-1 font-mono text-[8.5px] font-semibold tracking-[0.08em] text-ink/60">{barS}</div></div>
             <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHojaT(true) : sigue}>{paso === 2 ? (ocupado ? yendo : soloTarjeta ? tarjetaL2 : botonL) : E2("Continuar", "Continue")}</Button></div>
           </div>
           {!okPaso && miss[0] && !(paso === 2 && soloTarjeta) && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{(paso === 0 ? miss[0] : miss[miss.length - 1]!).toUpperCase()}</div>}
@@ -368,7 +384,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
       {V.hoja}
       {llave.hoja}
       {hojaT && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={hayEnc ? `${E2("Se retienen ", "Holding ")}${totL}. ${E2("Se cobra todo cuando la tienda confirma.", "Charged in full when the store confirms.")}` : conPlan && cu ? `${E2("Se retiene el abono de ", "Holding the down payment of ")}${dinero(cu.abono)}.` : `${E2("Se retienen ", "Holding ")}${totL}. ${ahora ? E2("Se cobra cuando te lo entregan.", "Charged when they hand it over.") : E2("Se cobra al enviarlo.", "Charged when it ships.")}`}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={hojaN}
           onClose={() => setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((Z) => [nueva, ...Z]); setTarjeta(t); setHojaT(false); }} />)}
     </div>
   );
