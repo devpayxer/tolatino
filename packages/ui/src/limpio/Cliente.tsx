@@ -73,3 +73,7 @@ export function useAvisoCorto() {
 /* El salto corto del corazón; nada si la persona pidió menos movimiento. */
 export const salta = (el: Element | null) => { if (el?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.3)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" }); };
 export { Tesela } from "./Tesela";
+/* Sin foto: fondo claro de la marca con la ilustración de su categoría (la pinta el servidor con IconoCliente y llega como `dibujo`) o, si no hay, un trazo. Va dentro de una caja con position:relative. */
+export const SinFoto = ({ dibujo, n = "tienda", s = 46 }: { dibujo?: ReactNode; n?: TrazoLc; s?: number }) => <span className="lc-sinf" aria-hidden="true">{dibujo ?? <Ic n={n} s={s} />}</span>;
+/* La etiqueta de una oferta sobre la foto: si no cabe se corta el nombre, nunca el precio. */
+export const Etiqueta = ({ t }: { t: string }) => { const m = /\$\d[\d,.]*\d|\$\d/.exec(t); return m ? <span className="lc-eti"><span>{t.slice(0, m.index)}</span><b>{m[0]}</b><span>{t.slice(m.index + m[0].length)}</span></span> : <>{t}</>; };

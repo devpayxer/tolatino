@@ -24,6 +24,9 @@ export function normalizarBloques(guardado: unknown): { key: BloqueHome; on: boo
   for (const k of BLOQUES) if (!vistos.has(k)) out.push({ key: k, on: true });
   return out;
 }
+/* 30 dic (MF) · El orden de fábrica con la app nueva del cliente (el del dibujo aprobado). Vale mientras la ciudad no guarde el suyo; el Inicio y el Super Admin leen este mismo. */
+const ORDEN_NUEVO: readonly BloqueHome[] = ["categorias", "abierto", "hoy", "semana", "comunidad", "publica"];
+export const enOrdenNuevo = (b: HomeCfg["bloques"]): HomeCfg["bloques"] => ORDEN_NUEVO.flatMap((k) => b.find((x) => x.key === k) ?? []);
 export const porDefecto = (): HomeCfg => ({ aviso: null, bloques: normalizarBloques([]) });
 
 const TTL_MS = 15_000;

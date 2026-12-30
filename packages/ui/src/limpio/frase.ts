@@ -11,5 +11,10 @@ export const enFrase = (s: string | null | undefined): string => mayu(bajito(s ?
 export const recoger = (s: string, es: boolean): string => (es ? s.replace(/\bpick-?up\b/gi, (m) => (m.charAt(0) === "P" ? "Recoger" : "recoger")) : s);
 /* Un nombre dentro de una frase («a 0.4 mi, barbería»): en español baja su primera letra; en inglés no («Dominican»), y las siglas tampoco. */
 export const seguido = (s: string, es: boolean): string => (es && /^\p{Lu}(\p{Ll}| )/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/* La última línea de una tarjeta: uno o dos datos enteros que quepan; lo demás está en su página. */
+export function dosDatos(datos: readonly string[], cabe = 38): string {
+  const L = datos.filter(Boolean), uno = L[0] ?? "", dos = L.slice(1).find((x) => uno.length + 2 + x.length <= cabe);
+  return dos ? `${uno}, ${dos}` : uno;
+}
 /* «0.4 mi» dentro de una frase en español: «a 0.4 mi». */
 export const aMillas = (s: string, es: boolean): string => (es ? s.replace(/^(?=\d[\d.,]*\+? mi\b)/, "a ") : s);

@@ -289,7 +289,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
 
   // 30 dic (MF) · Lo mismo, para la app nueva del cliente (cliente.limpio): el aviso, la fecha y el viaje, como datos.
   const limpio: ExtraLista | undefined = limpia ? {
-    tarjetas: deLista(tarjetas, cards, res.items.map((b) => tradeNombres.get(b.subs[0] ?? "") ?? ""), es), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
+    tarjetas: deLista(tarjetas, cards, res.items.map((b) => tradeNombres.get(b.subs[0] ?? "") ?? ""), es, cat), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
     aviso: cfg.emergencia && gCuando && (nEm > 0 || emOn) ? { k: "emergencia", on: emOn, href: tog(gCuando, "h24"), cta: emOn ? L("Quitar", "Remove") : L("Ver ahora", "See now"), t: emOn ? L("Mostrando emergencias 24/7", "Showing 24/7 emergencies") : L("¿Emergencia en casa?", "Emergency at home?"), s: nEm === 1 ? L("1 negocio atiende 24/7", "1 business is on call 24/7") : L(`${nEm} negocios atienden 24/7`, `${nEm} businesses are on call 24/7`) }
       : P.band?.sub_key && !cfg.emergencia ? { k: "banda", on: false, href: href({ sub: P.band.sub_key }), cta: P.band.cta[lang], t: P.band.title[lang], s: P.band.sub[lang] } : null,
     fecha: tuFecha ? { l: nombreSub("tufecha"), on: sub === "tufecha", href: href({ sub: sub === "tufecha" ? null : "tufecha" }) } : null, viaje: datosViaje,

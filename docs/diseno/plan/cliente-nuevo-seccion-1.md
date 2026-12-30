@@ -5,6 +5,21 @@ forma; se dice cuál. `[ ]` = quitada o pendiente; lo decide el fundador. Todo v
 Comparado (BU): DoorDash (barra con la ciudad dentro del buscador, tarjetas grandes con foto, hoja de filtros), Yelp (columna de filtros en la
 computadora, lista con mapa al lado) y Google Maps (pines con la nota, tarjeta del elegido abajo, botón que cambia entre lista y mapa).
 
+## Piezas comunes (la base de las otras secciones)
+Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor con `data-lc=""` y las clases `lc-` de `packages/ui/src/limpio/cliente.css`.
+- **Interruptor:** `clienteLimpio()` en `apps/web/lib/cliente-limpio.ts` (servidor, `cliente.limpio`, migración 1471). La página elige: `limpio ? <Nueva/> : <DeHoy/>`.
+- **Carga aparte:** la pantalla nueva se importa con `dynamic(() => import())` desde una puerta de cliente, como `apps/web/app/(app)/limpio/Puerta.tsx`; su hoja CSS se importa dentro del componente. Así, apagado no se baja.
+- **Marco:** `AppShell.tsx` pone solo la cabecera, la barra y el pie nuevos (`limpio/Marco.tsx`, `limpio/Pie.tsx`): `Cabecera`, `Barra`, `EsqueletoNuevo`. Una pantalla nueva no los pinta. Si trae su propio esqueleto, se añade su ruta a `esNueva` en `app/Pendiente.tsx`.
+- **`@tolatino/ui/limpio-cliente`** (`packages/ui/src/limpio/Cliente.tsx`): `Ic` (trazos), `Estrella`, `Verificado`, `Nota` (4.8 y cuántas), `Seccion` (título con «Ver todo»), `Riel` (fila que corre, con flechas en la computadora), `Hoja` (sube en el teléfono, ventana en la computadora; Escape y foco), `useAvisoCorto`, `salta` (el corazón), `Tesela`, `SinFoto` y `Etiqueta`.
+- **`SinFoto`:** toda tarjeta sin foto. `<SinFoto dibujo={…} />` con la ilustración que pinta el servidor (`IconoCliente`), o `<SinFoto n="cal" />` con un trazo. Llena su caja (position:relative).
+- **`Etiqueta`:** la oferta sobre la foto; se corta el nombre, nunca el precio.
+- **`@tolatino/ui/limpio-iconos`** (solo servidor): `IconoCliente k n` e `ICONO_DE_CATEGORIA`. Al cliente llega el dibujo hecho, no el catálogo.
+- **`@tolatino/ui/limpio-frase`** (servidor y cliente): `enFrase`, `bajito`, `mayu`, `recoger`, `seguido`, `aMillas` y `dosDatos` (uno o dos datos que quepan).
+- **Tarjeta de negocio:** `TarjetaLimpia` (`apps/web/app/(app)/limpio/Tarjeta.tsx`) con `tarjetasLimpias()` (`apps/web/lib/tarjetas-limpias.ts`).
+- **Clases:** `lc-pag` (página), `lc-sec`, `lc-st`, `lc-b1` y `lc-b2` (botones), `lc-gde` (botón de ancho completo), `lc-lnk`, `lc-red` (redondo), `lc-chip`, `lc-chips`, `lc-gris`, `lc-abi`, `lc-cer`, `lc-nada` (vacío, en `lista.css`).
+- **Cortes:** teléfono hasta 699, tableta 700 a 1023, computadora desde 1024.
+- **Foco de una caja de escribir:** el `input` lleva `data-foco="caja"` y el borde lo pinta su caja con `:focus-within`.
+
 ## Marco (`AppShell`, `limpio/Marco.tsx`, `limpio/Pie.tsx`)
 - [x] Logo al Inicio; Negocios, Comunidad y Eventos; pestaña donde estás marcada.
 - [x] Buscador con la ciudad y el radio; en una categoría dice «Buscar en …» y busca ahí.
@@ -126,7 +141,8 @@ La lógica es la misma: useSelectorCiudad (CiudadSelector.tsx) y usePronto (Ciud
 - "Lo que más buscan": la lista llega vacía hoy y no se pinta
 
 ## Lo que trae el dibujo y no va en esta sección
-- «Fogones, para otro día», «Comida por semana» y los accesos «Pedir presupuesto» y «¿Qué carro tienes?»: secciones 2 y 6.
+- **Sección 6** (aprobado en MC, no quitado): «Fogones, para otro día» y los accesos a camiones, pasteles y comida por semana. Su sitio en la lista de Comida es debajo de los tipos y encima de «Todos en …».
+- «Pedir presupuesto» y «¿Qué carro tienes?»: secciones 2 y 6.
 - «Sin cita» en Negocios: hoy no existe ese filtro para toda la ciudad.
 - «Cómo llegar» en un negocio sin reclamar: solo tenemos su dirección escrita.
 - Tu pedido en marcha en el Inicio: sección 3.
