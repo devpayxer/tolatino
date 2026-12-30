@@ -65,8 +65,6 @@ const clonar = async (tabla, donde, cambios) => {
   const cols = (await q(`select column_name as c from information_schema.columns where table_schema = 'public' and table_name = $1 and is_generated = 'NEVER' and not (is_identity = 'YES')`, [tabla])).map((x) => `"${x.c}"`).join(', ');
   return (await q1(`insert into ${tabla} (${cols}) select ${cols} from jsonb_populate_record(null::${tabla}, (select to_jsonb(t) from ${tabla} t where ${donde} limit 1) || $1::jsonb) returning id::text`, [JSON.stringify(cambios)])).id;
 };
-/* El negocio de la prueba no es organizador verificado: sin una persona que lo aprobara, la base no deja publicar la copia. */
-const EVENTO_VIVO = `status = 'live' and approved_by is not null`;
 const staffDe = (id, permisos, cities = []) => ({ id, role: 'x', roleName: 'x', cities, ciudadesRol: cities, ciudadVista: null, colas: [], puede: (s, a) => permisos.includes(`${s}:${a}`) });
 const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test, photo_url) values ($1, now(), $2, 'Neutra', 'hzl', 'es', true, $3) returning id::text`, [`+1${telLibre()}`, nombre, o.foto ?? null])).id;
 
@@ -97,7 +95,7 @@ const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, ph
     await probar('persona del equipo', fM, ...est('business_members', M, 'hidden_by_admin', 'now()', 'null'));
     const R = await clonar('reviews', `status = 'visible'`, { business_id: B, operation_id: null, user_id: otra }), fR = await foto('review', R); await probar('reseña', fR, ...est('reviews', R, 'status', `'hidden'`, `'visible'`));
     const P = await clonar('business_posts', `status = 'live' and link_kind = 'none'`, { business_id: B, pinned: false, coupon_code: null, item_id: null }), fP = await foto('post', P); await probar('novedad', fP, ...est('business_posts', P, 'hidden_at', 'now()', 'null'));
-    const E = await clonar('events', EVENTO_VIVO, { business_id: B, slug: `s84-${suf}`, number: null }), fE = await foto('event', E); await probar('evento', fE, () => q(`update events set hidden_at = now(), hidden_reason = 'prueba' where id::text = $1`, [E]), () => q(`update events set hidden_at = null, hidden_reason = null where id::text = $1`, [E]));
+    const E = await clonar('events', `status = 'live'`, { business_id: B, slug: `s84-${suf}`, number: null }), fE = await foto('event', E); await probar('evento', fE, () => q(`update events set hidden_at = now(), hidden_reason = 'prueba' where id::text = $1`, [E]), () => q(`update events set hidden_at = null, hidden_reason = null where id::text = $1`, [E]));
     const C = await clonar('com_posts', `status = 'visible' and author_kind = 'user'`, { author_user_id: otra }), fC = await foto('com_post', C, { subio: otra }); await probar('publicación', fC, () => q(`update com_posts set status = 'hidden', hidden_by = 'admin', hidden_reason = 'prueba', hidden_at = now() where id::text = $1`, [C]), () => q(`update com_posts set status = 'visible', hidden_by = null, hidden_reason = null, hidden_at = null where id::text = $1`, [C]));
     const fU = await foto('user', otra, { subio: otra }); await q(`update users set photo_url = $2 where id = $1`, [otra, fU.url]); await probar('foto de la cuenta', fU, ...est('users', otra, 'status', `'banned'`, `'active'`));
     const fQ = await foto('business', B); await q(`update media set status = 'removed', removed_reason = 'autor', removed_at = now() where id = $1`, [fQ.id]); await barrer(); ok(await fuera(fQ), 'una foto quitada por su dueño: sale, con su copia');
@@ -180,7 +178,7 @@ const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, ph
     console.log('9 · Quien la lee');
     const FV = cargar('apps/web/lib/foto-se-ve.ts'), B9 = await negocio(), g9 = await foto('user', duena), l9 = await foto('user', duena), n9 = await foto('business', B9), I9 = await articulo(B9, [g9.url]), u9 = await cuenta('Lee'), a9 = await foto('user', u9, { subio: u9 });
     await q(`update businesses set logo_url = $2 where id = $1`, [B9, l9.url]); await q(`update users set photo_url = $2 where id = $1`, [u9, a9.url]);
-    const E9 = await clonar('events', EVENTO_VIVO, { business_id: B9, slug: `s84-9-${suf}`, number: null }), e9 = await foto('event', E9);
+    const E9 = await clonar('events', `status = 'live'`, { business_id: B9, slug: `s84-9-${suf}`, number: null }), e9 = await foto('event', E9);
     const m9 = (await q1(`insert into business_members (business_id, kind, display_name, status, photo_url, show_on_page) values ($1, 'staff', 'Neutra', 'active', $2, true) returning id::text`, [B9, l9.url])).id;
     const lee = async () => q1(`select (select ${FV.FOTO_ITEM('i')} from items i where i.id = $1::bigint) as item, ${FV.LOGO_NEG('b')} as logo, ${FV.FOTO_NEG('b')} as neg, ${FV.CARA_NEG('b')} as cara, (select ${FV.FOTO_CUENTA('u')} from users u where u.id = $3::uuid) as cuenta, (select ${FV.FOTO_EVENTO('e')} from events e where e.id = $4::bigint) as ev, (select ${FV.FOTO_PERSONA('m')} from business_members m where m.id = $5::uuid) as per from businesses b where b.id = $2`, [I9, B9, u9, E9, m9]);
     let v9 = await lee(); ok(v9.item === g9.url && v9.logo === l9.url && v9.neg === n9.url && v9.cara === l9.url && v9.cuenta === a9.url && v9.ev === e9.url && v9.per === l9.url, 'lo que se ve trae su foto');

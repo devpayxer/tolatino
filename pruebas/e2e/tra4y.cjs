@@ -48,8 +48,6 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   const runDe = (ymd, h) => sql(`select id from trip_runs where item_id = ${SVC} and (run_at at time zone 'America/New_York')::date = '${ymd}' and extract(hour from run_at at time zone 'America/New_York') = ${h}`);
   const R1 = runDe(d2, 13), R2 = runDe(d2, 19), R3 = runDe(d3, 13);
   ok(R1 && R2 && R3, `salidas de la ruta: ${d2} 1 PM (${R1}), 7 PM (${R2}) y ${d3} 1 PM (${R3})`);
-  // «Otra salida» de ese día y no de otro: el 1 de enero también estaba dentro de «31/12» (30 dic).
-  const alas1 = (ymd) => new RegExp(`(^|\\D)${Number(ymd.slice(8))}/${Number(ymd.slice(5, 7))}(?!\\d).* · 1:00 PM`);
   const lbl = (ymd) => `${DOW[new Date(ymd + 'T12:00:00Z').getUTCDay()]} ${Number(ymd.slice(8))}`;
   const reservar = async (p, ymd, hora, adultos, shot) => {
     await p.goto(B + `/n/${V}/viaje?s=${SVC}`); await p.getByText('Tu viaje').first().waitFor();
@@ -157,7 +155,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // ── 6. Otra salida → «No me sirve» (se libera) ──
   await reservar(m, d2, '7:00 PM', 2, false); const V3 = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V3}`); await clic(detalle(w).getByRole('button', { name: 'Otra salida' }));
-  await clic(detalle(w).getByRole('button', { name: alas1(d3) })); await w.getByText(/Propusiste/).first().waitFor();
+  await clic(detalle(w).getByRole('button', { name: new RegExp(`${Number(d3.slice(8))}/.* · 1:00 PM`) })); await w.getByText(/Propusiste/).first().waitFor();
   await m.goto(B + `/viaje/${V3}`); ok(await espera(m.getByText('OTRA SALIDA PROPUESTA')), `${V3}: OTRA SALIDA PROPUESTA`);
   await m.screenshot({ path: OUT + 'y8-otra-salida-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'No me sirve' })); await m.getByText(/liberamos lo retenido/).first().waitFor();
@@ -167,7 +165,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // ── 7. Otra salida → aceptar: se mueve de salida y se cobra ──
   await reservar(m, d2, '7:00 PM', 2, false); const V4 = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V4}`); await clic(detalle(w).getByRole('button', { name: 'Otra salida' }));
-  await clic(detalle(w).getByRole('button', { name: alas1(d3) })); await w.getByText(/Propusiste/).first().waitFor();
+  await clic(detalle(w).getByRole('button', { name: new RegExp(`${Number(d3.slice(8))}/.* · 1:00 PM`) })); await w.getByText(/Propusiste/).first().waitFor();
   await m.goto(B + `/viaje/${V4}`); await clic(m.getByRole('button', { name: 'Aceptar esta salida' })); await m.getByText('CONFIRMADO').first().waitFor();
   ok(await esperaV(() => pay(V4), 'confirmed|captured|9000|0') === 'confirmed|captured|9000|0', 'acepta la otra salida: confirmado y cobrado');
   ok(run(R2) === '0|scheduled' && run(R3) === '2|scheduled', 'los 2 asientos pasan de la 7 PM a la salida nueva');

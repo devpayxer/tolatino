@@ -40,16 +40,14 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id`, [yo])).id;
     await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [yo, dir]);
     const PL = L('planes'), CB = L('cobros'), ESTADO = (s) => q(`update businesses set status = $2 where id = $1`, [b, s]);
-    // Un plan con su visita dentro de dos días y el cobro del mes para hoy, todavía sin hacer. El último o penúltimo día del mes, la visita es el último a las 23:59: la app cobra cada visita en su
-    // mismo mes (las visitas van del 1 al 28 y se cobran en su día); un cobro de diciembre con la suya en enero no existe (30 dic).
-    const EN2 = `least(now() + interval '2 days', (date_trunc('month', now() at time zone 'America/New_York') + interval '1 month' - interval '1 minute') at time zone 'America/New_York')`;
+    // Un plan con su visita dentro de dos días y el cobro del mes para hoy, todavía sin hacer.
     const plan = async (filas = false) => {
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
       // Vendido antes de que hubiera registro por mes, o con él.
       if (!filas) await require('../lib/plan-sin-meses.cjs')(q, r.numero);
-      const cita = (await v1(`update operations set scheduled_at = ${EN2} where kind = 'appointment' and details->>'plan' = $1 returning number`, [r.numero])).number;
-      const s = await v1(`update plan_subscriptions s set next_visit_on = x.d, next_charge_on = x.hoy, charge_day = least(28, extract(day from x.hoy))::int from operations o, (select (${EN2} at time zone 'America/New_York')::date as d, (now() at time zone 'America/New_York')::date as hoy) x where o.id = s.operation_id and o.number = $1 returning s.id::text, s.operation_id::text as op`, [r.numero]);
+      const cita = (await v1(`update operations set scheduled_at = now() + interval '2 days' where kind = 'appointment' and details->>'plan' = $1 returning number`, [r.numero])).number;
+      const s = await v1(`update plan_subscriptions s set next_visit_on = x.d, next_charge_on = x.hoy, charge_day = least(28, extract(day from x.hoy))::int from operations o, (select ((now() + interval '2 days') at time zone 'America/New_York')::date as d, (now() at time zone 'America/New_York')::date as hoy) x where o.id = s.operation_id and o.number = $1 returning s.id::text, s.operation_id::text as op`, [r.numero]);
       return { num: r.numero, cita, sub: s.id, op: s.op };
     };
     const como = async (p) => ({
@@ -130,12 +128,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const seg = async (y) => { avisados.length = 0; await q(`update businesses set status = 'suspended', hidden_cause = 'seguridad' where id = $1`, [b]); await PL.cancelarPlanSeguridad(y.sub); await q(`update businesses set status = 'active', hidden_cause = null where id = $1`, [b]); return avisados.find((z) => z[1] === 'seg_cx')?.[2]?.dinero; };
     const ella = async (y) => { avisados.length = 0; await ESTADO('suspended'); const z = await cancela(y); await ESTADO('active'); return z.ok && avisados.find((w) => w[1] === 'plan_cancelado_dev')?.[2]?.dinero; };
     // Con el mes en curso cobrado y además el anterior, con su visita: hecha, o quitada y repuesta para más adelante.
-    // El del mes anterior se cobró el día de su visita, como hace la app: con 33 y 31 días, el 1 y el 2 de enero el cobro caía en noviembre y su visita en diciembre.
     const dosMeses = async (antes, ahora) => { const y = await plan(); await cobra(y); const o = await v1(`select id::text, details from operations where number = $1`, [y.cita]), num = (k) => `C-7${k}${randomBytes(3).readUIntBE(0, 3)}`, n1 = num(1), n2 = num(2);
       const copia = (n, t, st, det) => q(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) select $1, kind, city_id, business_id, user_id, member_id, $3, now() + $4::interval, duration_min, details || $5::jsonb, 0, 0, 'app', gen_random_uuid(), true from operations where id = $2::bigint`, [n, o.id, st, t, JSON.stringify(det)]);
       await q(`update payments set seq = 2 where operation_id = $1::bigint and kind = 'plan'`, [y.op]);
       const cols = (await q(`select column_name as c from information_schema.columns where table_name = 'payments' and is_generated = 'NEVER' and column_name not in ('id', 'seq', 'stripe_payment_intent', 'captured_at', 'created_at')`)).rows.map((z) => z.c).join(', ');
-      await q(`insert into payments (seq, stripe_payment_intent, captured_at, created_at, ${cols}) select 1, stripe_payment_intent || '_a', now() - interval '31 days', now() - interval '31 days', ${cols} from payments where operation_id = $1::bigint and kind = 'plan'`, [y.op]);
+      await q(`insert into payments (seq, stripe_payment_intent, captured_at, created_at, ${cols}) select 1, stripe_payment_intent || '_a', now() - interval '33 days', now() - interval '33 days', ${cols} from payments where operation_id = $1::bigint and kind = 'plan'`, [y.op]);
       if (antes === 'hecha') await copia(n1, '-31 days', 'done', {});
       else { await copia(n1, '-31 days', 'cancelled', { repuestaPor: n2 }); await copia(n2, '4 days', 'confirmed', { repone: n1, reponeDe: (await v1(`select (now() at time zone 'America/New_York' - interval '31 days')::date::text as d`)).d }); }
       if (ahora === 'hecha') await cita(y.cita, `status = 'done', status_detail = 'done'`);
