@@ -38,7 +38,7 @@ export function TarjetaLimpia({ b, origen, es, urgente = false, acciones = false
   useGuardarAlVolver("negocio", b.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setSi(!!r.on); });
   /* «Abierto · hasta 8 PM» se dice corto: «Hasta 8 PM». */
   const dato = linea ?? recoger([...(b.open ? [enFrase(b.status.replace(/^(Abierto|Open) · /, ""))] : []), ...b.chips.map((c) => c.label.replace(/ · /g, ", "))].join(", "), es);
-  const donde = b.donde ? aMillas(bajito(b.donde).replace(/ · /g, ", "), es) : "";
+  const donde = b.donde ? seguido(aMillas(bajito(b.donde).replace(/ · /g, ", "), es), es) : "";
   return (
     <article className="lc-tarj" data-negocio={b.id} data-plan={b.plan} data-patrocinada={patrocinada} data-tl={linea == null ? undefined : "TarjetaCategoria"} data-pro={b.plan === "pro" ? "1" : undefined}>
       <button type="button" className="lc-tb" onClick={() => hacer("ficha")}>

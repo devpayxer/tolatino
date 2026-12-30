@@ -2,9 +2,11 @@
 /* 30 dic (LV, MF) · La ciudad que todavía no abre, en la app nueva (interruptor cliente.limpio). Solo pinta: las cifras, los textos y lo que hace cada botón salen de
    usePronto (../CiudadPronto.tsx), lo mismo que la pantalla de siempre. */
 import "@tolatino/ui/limpio-ciudad.css";
-import { Ic } from "@tolatino/ui/limpio-cliente";
+import { Ic, Tesela } from "@tolatino/ui/limpio-cliente";
 import type { ReactNode } from "react";
 import { usePronto, type PropsPronto } from "../CiudadPronto";
+
+/* Una tesela que falló antes de hidratar ya no avisa: se mira al montar. */
 
 export function ProntoNuevo({ arte, ...props }: PropsPronto & { arte?: ReactNode }) {
   const { soon, toast } = usePronto(props), f = soon.frase, lado = 256 * soon.map.scale;
@@ -20,8 +22,7 @@ export function ProntoNuevo({ arte, ...props }: PropsPronto & { arte?: ReactNode
       <div className="lc-prdat">
         <div className="lc-mapar" style={{ height: soon.mapHeight }} role="img" aria-label={f.mapa}>
           {soon.map.tiles.map((t) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={t.src} src={t.src} alt="" width={lado} height={lado} decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} style={{ left: `calc(50% + ${t.left}px)`, top: `calc(50% + ${t.top}px)`, width: lado, height: lado }} />))}
+            <Tesela key={t.src} src={t.src} lado={lado} style={{ left: `calc(50% + ${t.left}px)`, top: `calc(50% + ${t.top}px)` }} />))}
           <i className="lc-aro" style={{ width: soon.map.circle, height: soon.map.circle }} />
           <i className="lc-yo" />
         </div>

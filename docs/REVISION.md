@@ -7,6 +7,11 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 30 dic · Cliente nuevo, sección 1 (sin servir todavía, detrás de `cliente.limpio`, apagado)
+- **Qué trae:** la cabecera, la barra y el pie, Inicio, Negocios, la lista de categoría, Buscar, el mapa y la ciudad, con el dibujo aprobado. La lista de todo lo que hace hoy, marcada, está en `docs/diseno/plan/cliente-nuevo-seccion-1.md`.
+- **Por confirmar:** el orden de los bloques del Inicio es el que guardaste en Super Admin; si una ciudad no lo ha tocado, es el del dibujo.
+- **Qué mirar:** Super Admin › Sistema, «App nueva del cliente», encender en el sandbox; y luego Inicio, Comida con un filtro, el mapa, buscar «barbería abierta ahora» y cambiar de ciudad.
+
 ## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
 - **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
 

@@ -128,7 +128,9 @@ export function useMapa(v: VistaMapa, medida?: { W: number; H: number }) {
     for (const p of pins) { const k = Math.hypot(p.x - x, p.y - y); if (k < mejor || (k === mejor && p.id === suyo)) { mejor = k; id = p.id; } }
     return id;
   };
-  return { es, E2, dw, desk, wide, n, setN, arrastrando, caja, W, H, L, tiles, z, sc, rc, rd, rad, d, setDz, setCen, setSel, setHov, hot, seleccion, conPin, pins, fila, abrir, comoLlegar, ir, chips, hayFiltros, atras, cambiarRadio, abajo, mover, arriba, clicMapa, parar, cercano, movio };
+  // Los mismos gestos para los dos mapas: el dedo que empezó, y se suelta si se pierde la captura.
+  const gestos = { onPointerDown: abajo, onPointerMove: mover, onPointerUp: arriba, onPointerCancel: arriba, onPointerLeave: arriba, onLostPointerCapture: arriba };
+  return { gestos, es, E2, dw, desk, wide, n, setN, arrastrando, caja, W, H, L, tiles, z, sc, rc, rd, rad, d, setDz, setCen, setSel, setHov, hot, seleccion, conPin, pins, fila, abrir, comoLlegar, ir, chips, hayFiltros, atras, cambiarRadio, abajo, mover, arriba, clicMapa, parar, cercano, movio };
 }
 
 export function Mapa({ v }: { v: VistaMapa }) {

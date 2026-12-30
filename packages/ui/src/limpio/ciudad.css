@@ -41,3 +41,5 @@
   .lc-pr{max-width:1180px;padding:36px 32px 56px;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;align-items:start}
   .lc-prcab{text-align:left;justify-items:start}[data-lc] .lc-prcab h1{font-size:40px}.lc-prdat{grid-column:2;grid-row:1/3}.lc-pracc{grid-column:1}
 }
+/* El campo va dentro de una caja que ya marca el foco. */
+[data-lc] .lc-cib input:focus-visible,[data-lc] .lc-tel input:focus-visible{outline:0}

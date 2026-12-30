@@ -2,7 +2,7 @@
 /* 30 dic (LV, MF) · «¿Dónde buscas?» de la app nueva (interruptor cliente.limpio). Solo pinta: lo que se elige, se mide y se guarda lo hace useSelectorCiudad (CiudadSelector.tsx),
    el mismo de la ventana de siempre. En el teléfono y la tableta es una hoja; en la computadora, la ventana centrada. */
 import "@tolatino/ui/limpio-ciudad.css";
-import { Hoja, Ic } from "@tolatino/ui/limpio-cliente";
+import { Hoja, Ic, Tesela } from "@tolatino/ui/limpio-cliente";
 import { useState } from "react";
 import { useSelectorCiudad, type PropsSelector } from "../CiudadSelector";
 
@@ -15,7 +15,7 @@ export function CiudadNueva(props: PropsSelector) {
   const { modo, onClose } = props;
   const [ancho] = useState(() => (typeof window === "undefined" ? 353 : Math.min(window.innerWidth - 40, window.innerWidth >= 1024 ? 480 : 560)));
   const s = useSelectorCiudad({ ...props, ancho });
-  if (!s.cargado) return <div data-lc="" className="lc-velo" onClick={onClose} />;
+  if (!s.cargado) return <div data-lc="" className="lc-velo" role="presentation" onClick={onClose} />;
   const { hoja, es, E2, d, dr, set, city, on, nombreZ, L, head, q, setQ, qRows, gps, gpsV, pedirGps, misDirs, base, cities, foot, view, setView,
     askV, setAskV, askPh, setAskPh, askDone, setAskDone, ask, askSug, askDis, enviar, quitar, widen, mios, error, my, irMiCiudad, entrarDirs } = s;
   const preguntar = view === "ask", volver = () => { setView("main"); setAskDone(null); };
@@ -37,7 +37,7 @@ export function CiudadNueva(props: PropsSelector) {
       <Hoja t={head.t} cerrarL={E2("Cerrar", "Close")} onCerrar={onClose} atras={preguntar ? volver : undefined} atrasL={L.back} pie={pie} data-screen-label={modo === "pop" ? "APP-CIUDAD · desktop" : "APP-CIUDAD · móvil"} data-ciudad="">
         {!preguntar ? (<>
           <p className="lc-gris lc-sub">{head.s}</p>
-          <div className="lc-cib"><Ic n="lupa" s={20} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.qPh} autoComplete="off" aria-label={L.qPh} />
+          <div className="lc-cib"><Ic n="lupa" s={20} /><input data-foco="caja" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.qPh} autoComplete="off" aria-label={L.qPh} />
             {q ? <button type="button" className="lc-red" aria-label={E2("Borrar", "Clear")} onClick={() => setQ("")}><Ic n="x" s={18} /></button> : null}</div>
           {q ? <div data-resultados="">{qRows.map((r, i) => (
             <button key={i} type="button" className="lc-fila" onClick={r.onClick}><span className="lc-cir"><Ic n={r.icon === "plus" ? "mas" : r.icon === "building" ? "tienda" : "pin"} /></span><span><b>{r.t}</b><small>{r.mf}</small></span><Ic n="sig" s={20} /></button>))}</div> : (<>
@@ -57,8 +57,7 @@ export function CiudadNueva(props: PropsSelector) {
               <p className="lc-gris lc-baj" aria-live="polite" data-conteo="">{base.count ? `${comas(base.count)}. ` : ""}{base.towns}{base.note ? ` ${base.note}` : ""}</p>
               <div className="lc-mapar" role="img" aria-label={E2(`Mapa de ${base.radius} alrededor de ${s.ctrName(dr.z)}`, `Map of ${base.radius} around ${s.ctrName(dr.z)}`)}>
                 {base.tiles.map((t) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={t.src} src={t.src} alt="" width={lado} height={lado} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} style={{ left: `calc(50% + ${t.left}px)`, top: `calc(50% + ${t.top}px)`, width: lado, height: lado }} />))}
+                  <Tesela key={t.src} src={t.src} lado={lado} style={{ left: `calc(50% + ${t.left}px)`, top: `calc(50% + ${t.top}px)` }} />))}
                 <i className="lc-aro" style={{ width: base.circle, height: base.circle }} />
                 {base.dots.map((p, i) => <i key={i} className="lc-dot" style={{ left: `calc(50% + ${p.x}px)`, top: `calc(50% + ${p.y}px)`, background: p.color }} />)}
                 <i className="lc-yo" />
@@ -77,7 +76,7 @@ export function CiudadNueva(props: PropsSelector) {
               <label><b>{L.dondeEstas}</b><input className="lc-campo" value={askV} onChange={(e) => setAskV(e.target.value)} placeholder={L.askPh} autoComplete="off" aria-label={L.dondeEstas} maxLength={60} /></label>
               {ask.hasSug ? <div className="lc-opps">{askSug.map((x) => <button key={x} type="button" className="lc-opp" onClick={() => setAskV(x)}>{x}</button>)}</div> : null}
               {ask.near ? <div className="lc-cerca"><p>{ask.nearT}</p><button type="button" className="lc-b2" onClick={widen}>{E2(`Ampliar a ${ask.widen} mi`, `Widen to ${ask.widen} mi`)}</button></div> : null}
-              {!d.sesion ? <label><b>{L.askPhone2}</b><span className="lc-tel"><span>+1</span><input value={askPh} onChange={(e) => setAskPh(e.target.value)} placeholder="(570) 555-0142" inputMode="tel" autoComplete="tel" aria-label={L.askPhone2} maxLength={20} /></span></label>
+              {!d.sesion ? <label><b>{L.askPhone2}</b><span className="lc-tel"><span>+1</span><input data-foco="caja" value={askPh} onChange={(e) => setAskPh(e.target.value)} placeholder="(570) 555-0142" inputMode="tel" autoComplete="tel" aria-label={L.askPhone2} maxLength={20} /></span></label>
                 : <p>{ask.userT}</p>}
               {error ? <p role="alert" className="lc-mal">{error}</p> : null}
               <p className="lc-gris">{L.askWhy}</p>

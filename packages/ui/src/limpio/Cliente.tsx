@@ -72,3 +72,4 @@ export function useAvisoCorto() {
 }
 /* El salto corto del corazón; nada si la persona pidió menos movimiento. */
 export const salta = (el: Element | null) => { if (el?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.3)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" }); };
+export { Tesela } from "./Tesela";

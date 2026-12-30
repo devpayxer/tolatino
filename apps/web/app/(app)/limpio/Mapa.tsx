@@ -1,7 +1,7 @@
 "use client";
 /* 30 dic (LV, MF) · El mapa en la app nueva del cliente, del dibujo aprobado: en el teléfono ocupa la pantalla y «Lista» lo cambia por la lista; en la computadora van los dos juntos. Lo que hace es lo
    de mapa/Mapa.tsx (useMapa): mismos pines, filtros, radio, arrastre y teselas propias. */
-import { Foto } from "@tolatino/ui";
+import { Foto, fotoFondo } from "@tolatino/ui";
 import { enFrase, Ic, Nota, recoger, seguido, Verificado } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import { useEffect, useMemo, useState } from "react";
@@ -35,9 +35,9 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
       <div className="lc-chips">{m.chips.map((c) => <button key={c.key} type="button" className="lc-chip" data-si={c.v === "selected" ? "" : undefined} aria-pressed={c.v === "selected"} onClick={c.onClick}>{c.l}</button>)}</div>
       <div className="lc-mapg">
         <div className="lc-mapd">
-          <div ref={caja} className="lc-mapa" data-screen-label="Mapa · pines" data-va={m.arrastrando ? "" : undefined} onPointerDown={m.abajo} onPointerMove={m.mover} onPointerUp={m.arriba} onPointerCancel={m.arriba} onPointerLeave={m.arriba} onLostPointerCapture={m.arriba} onClick={m.clicMapa}>
+          <div ref={caja} className="lc-mapa" data-screen-label="Mapa · pines" data-va={m.arrastrando ? "" : undefined} {...m.gestos} onClick={m.clicMapa}>
             {med.W ? <>
-              <div className="lc-tes" style={{ transform: `scale(${m.sc})` }}>{m.tiles.map((t) => <span key={t.src} style={{ left: t.left, top: t.top, backgroundImage: `url(${t.src})` }} />)}</div>
+              <div className="lc-tes" style={{ transform: `scale(${m.sc})` }}>{m.tiles.map((t) => <span key={t.src} style={{ left: t.left, top: t.top, backgroundImage: fotoFondo(t.src) }} />)}</div>
               <div className="lc-rad" style={{ left: `calc(50% + ${Math.round(m.rc[0])}px)`, top: `calc(50% + ${Math.round(m.rc[1])}px)`, width: m.rd, height: m.rd }} />
               <span className="lc-yo" aria-hidden="true" style={{ left: `calc(50% + ${Math.round(m.rc[0])}px)`, top: `calc(50% + ${Math.round(m.rc[1])}px)`, pointerEvents: "none" }} />
               {m.pins.map((p) => { const b = por.get(p.id)!, l = nota(b), mudo = !p.on && (!l || !grandes.has(p.id)); return (

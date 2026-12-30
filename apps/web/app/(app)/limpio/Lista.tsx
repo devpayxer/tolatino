@@ -65,7 +65,7 @@ export function ListaNueva(p: ListaNuevaProps) {
         {movil ? null : <aside className="lc-filc" data-tl="ColumnaFiltros" aria-label={txt.filters}><div className="lc-st"><h2>{txt.filters}</h2>{limpio ? null : <EnlaceCat className="lc-lnk" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat>}</div><Filtros p={p} /></aside>}
         <div className="lc-lisc" style={{ minWidth: 0 }}>
           <div className="lc-lcab"><p className="lc-gris" data-cifras="">{bajito(p.cifras).split(" · ").slice(0, -1).join(", ")}</p>
-            <form className="lc-bmen" action="/buscar" role="search"><Ic n="lupa" s={20} /><input type="hidden" name="cat" value={p.buscar.slug} /><input name="q" type="search" enterKeyHint="search" autoComplete="off" placeholder={p.buscar.ph} aria-label={p.buscar.ph} /></form></div>
+            <form className="lc-bmen" action="/buscar" role="search"><Ic n="lupa" s={20} /><input type="hidden" name="cat" value={p.buscar.slug} /><input data-foco="caja" name="q" type="search" enterKeyHint="search" autoComplete="off" placeholder={p.buscar.ph} aria-label={p.buscar.ph} /></form></div>
           {x.accesos?.length ? <div className="lc-riel lc-acr">{x.accesos.map((a) => <EnlacePagina key={a.l} href={a.href} data-ro={a.rojo ? "" : undefined}>{a.icono}{a.l}</EnlacePagina>)}</div> : null}
           {x.viaje ? <Viaje v={x.viaje} /> : null}
           {x.aviso ? <EnlaceCat className="lc-emer" data-aviso={x.aviso.k} data-on={x.aviso.on ? "" : undefined} href={x.aviso.href}><Ic n="ale" s={26} /><span><b>{x.aviso.t}</b><small>{x.aviso.s}</small></span><em>{x.aviso.cta}</em></EnlaceCat> : null}

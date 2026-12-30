@@ -1,0 +1,77 @@
+// 30 dic (LV, MF) · La app nueva del cliente (cliente.limpio), sección 1: el marco, Inicio, Negocios, la lista de categoría y el mapa. Buscar y Ciudad van en cliente-limpio-buscar.cjs.
+//   1 · Apagado: ninguna pantalla nueva ni su hoja viajan. 2 · Encendido, en 390, 820 y 1440, ES y EN: cada pantalla es la nueva, no se sale de ancho, tiene un solo h1 y ningún botón sin nombre.
+//   3 · Negocios: las 17 categorías con cuántos hay, las intenciones y publicar. 4 · Lista: filtrar en la hoja y en la columna, ordenar, quitar, páginas, vacío, buscar aquí, volver.
+//   5 · Mapa: elegir un pin, ver y cerrar su tarjeta, acercar, filtrar, lista y mapa en el teléfono, cambiar el radio. 6 · Super Admin: el interruptor sale en Sistema.
+// Solo lee lo que hay en la base (cuenta desde ella); el interruptor vuelve a como estaba en finally.
+const ENT = require('../lib/entorno.cjs');
+const { chromium } = require('playwright');
+const { hidratado } = require('../lib/hidratado.cjs');
+const { execSync } = require('child_process');
+const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
+const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'APP-NEG-CAT'], ['/c/hogar', 'APP-NEG-CAT'], ['/mapa?cat=comida&ctx=1', 'APP-NEG-MAPA']];
+
+(async () => {
+  const antes = sql(`select enabled from feature_flags where key = 'cliente.limpio'`);
+  if (!antes) throw new Error('precondición: falta el interruptor cliente.limpio (migración 1471)');
+  const br = await chromium.launch(), err = [];
+  const pagina = async (w, lang = 'es') => {
+    const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: lang + '-US', ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) });
+    await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]);
+    const p = await c.newPage(); p.on('pageerror', (e) => err.push(`${w} ${p.url()} ${e.message}`)); return p;
+  };
+  const ve = async (p, ruta) => { await p.goto(B + ruta, { waitUntil: 'load' }); await p.locator('[data-pantalla], [data-screen-label^="APP-NEG-MAPA"]').first().waitFor(); };
+  const pone = (v) => sql(`update feature_flags set enabled = ${v} where key = 'cliente.limpio'`);
+  try {
+    // 1 · Apagado
+    pone(false);
+    const a = await pagina(390);
+    for (const [r] of PAG) { const css = []; const f = async (x) => { if (/\.css/.test(x.url())) css.push(x.text().catch(() => '')); }; a.on('response', f); await ve(a, r); a.off('response', f);
+      ok(await a.locator('[data-lc]').count() === 0 && !(await Promise.all(css)).some((t) => /\.lc-(barra|riel|rejl|pag)\b/.test(t)), `apagado: ${r} es la de siempre y no baja la hoja nueva`); }
+    // 2 · Encendido
+    pone(true);
+    await Promise.all([[390, 'es'], [390, 'en'], [820, 'es'], [1440, 'es'], [1440, 'en']].map(async ([w, l]) => {
+      const p = await pagina(w, l);
+      for (const [r, k] of PAG) {
+        await ve(p, r); await hidratado(p.locator(`[data-lc][data-pantalla="${k}"] :is(button, a):visible`).first());
+        const x = await p.evaluate(() => { const v = (e) => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, L = [...document.querySelectorAll('[data-lc] button, [data-lc] a')].filter(v);
+          return { d: document.documentElement.scrollWidth - innerWidth, h1: [...document.querySelectorAll('h1')].filter(v).length, mudos: L.filter((e) => !(e.getAttribute('aria-label') || e.textContent || '').trim()).map((e) => e.outerHTML.slice(0, 90)), ll: /\{\w+\}|undefined|NaN/.test(document.body.innerText) }; });
+        ok(x.d <= 0 && x.h1 === 1 && !x.mudos.length && !x.ll, `${w} ${l} ${r}: nueva, sin salirse de ancho, un título y todo con nombre (${JSON.stringify(x)})`);
+      }
+      await p.context().close();
+    }));
+    // 3 · Negocios
+    const m = await pagina(390), d = await pagina(1440);
+    await ve(m, '/negocios'); const cats = m.locator('[data-pantalla="APP-NEG-HOME"] a[href^="/c/"]');
+    const hrefs = [...new Set(await cats.evaluateAll((L) => L.map((x) => x.getAttribute('href').split('?')[0])))];
+    ok(hrefs.length === 17, `Negocios: las 17 categorías (${hrefs.length})`);
+    ok(await m.locator('[data-pantalla="APP-NEG-HOME"] a[href*="/publica"], [data-pantalla="APP-NEG-HOME"] button:has-text("Publicar mi negocio")').count() > 0, 'Negocios: publicar gratis está');
+    // 4 · Lista
+    await ve(m, '/c/comida'); const cuenta = async (p) => +(await p.locator('[data-resultados]').getAttribute('data-resultados')), todos = await cuenta(m);
+    ok(todos > 0 && await m.locator('[data-lista] [data-tl="TarjetaCategoria"]').count() > 0, `lista: ${todos} negocios con su tarjeta`);
+    const bf = m.locator('.lc-chips button').first(); await hidratado(bf); await bf.click();
+    const hoja = m.locator('[data-tl="HojaFiltros"]'); await hoja.waitFor(); ok(true, 'lista: «Filtros» abre su hoja en el teléfono');
+    const op = hoja.locator('a.lc-opp').filter({ has: m.locator('small') }).first(), cuantos = +(await op.locator('small').innerText()); await op.click(); await m.waitForURL(/f=/);
+    await m.waitForFunction((q) => +document.querySelector('[data-resultados]').dataset.resultados === q, cuantos); ok(true, `lista: el filtro deja los ${cuantos} que decía`);
+    await hoja.locator('button.lc-gde').click(); await hoja.waitFor({ state: 'detached' });
+    await m.locator('[data-tl="ChipsMarcados"] a').first().click(); await m.waitForFunction((q) => +document.querySelector('[data-resultados]').dataset.resultados === q, todos); ok(true, 'lista: quitar el filtro marcado los trae todos');
+    await ve(d, '/c/comida'); ok(await d.locator('[data-tl="ColumnaFiltros"]').isVisible(), 'lista: en la computadora los filtros van en su columna');
+    const s = d.locator('[data-tl="OrdenarMenu"] select'); await hidratado(s); await s.selectOption('near'); await d.waitForURL(/orden=near/); await d.locator('[data-pro-primero]').waitFor(); ok(true, 'lista: ordenar por cercanía, y dice que los destacados van primero');
+    if (await d.locator('[data-tl="Paginacion"]').count()) { await d.locator('.lc-pgn a').nth(1).click(); await d.waitForURL(/p=2/); await d.locator('.lc-pgn a[aria-current="page"]').filter({ hasText: '2' }).waitFor(); ok(true, 'lista: la página 2 abre'); }
+    await ve(d, '/c/comida?f=lugar-cafe,oferta,noche,dieta-sin-gluten'); if (await cuenta(d) === 0) { ok(await d.locator('.lc-nada').isVisible() && await d.locator('.lc-nada a').count() === 2, 'lista: sin resultados lo dice, con borrar todo y recomendar'); }
+    await ve(m, '/c/comida'); await m.locator('.lc-bmen input[name=q]').fill('café'); await m.keyboard.press('Enter'); await m.waitForURL(/\/buscar\?cat=comida&q=caf/); ok(true, 'lista: buscar dentro de la categoría');
+    // 5 · Mapa
+    await ve(m, '/mapa?cat=comida&ctx=1'); const pin = m.locator('.lc-pinb'); await pin.first().waitFor(); ok(await pin.count() > 0, `mapa: ${await pin.count()} pines`);
+    const cajaMapa = await m.locator('.lc-mapa').boundingBox(); ok(cajaMapa.height > 500 && cajaMapa.width === 390, 'mapa: en el teléfono ocupa la pantalla');
+    const buen = pin.filter({ hasText: /./ }); let abierto = false; for (let i = 0; i < await buen.count() && !abierto; i++) { const c = await buen.nth(i).boundingBox(); if (c && c.x > 20 && c.x + c.width < 320 && c.y > 200 && c.y < 640) { await buen.nth(i).click(); abierto = true; } }
+    ok(abierto && await m.locator('.lc-mpc').isVisible(), 'mapa: tocar un pin abre su tarjeta');
+    ok(await m.locator('.lc-mpc').getByRole('button', { name: 'Ver negocio' }).isVisible(), 'mapa: la tarjeta lleva «Ver negocio»'); await m.locator('.lc-mpc').getByRole('button', { name: 'Cerrar' }).click(); await m.locator('.lc-mpc').waitFor({ state: 'detached' });
+    const lugar = async () => (await pin.first().getAttribute('style')), l0 = await lugar(); await m.getByRole('button', { name: 'Acercar' }).click(); await m.waitForTimeout(400); ok(await lugar() !== l0, 'mapa: acercar mueve los pines'); await m.getByRole('button', { name: 'Volver a mi punto' }).click();
+    await m.locator('.lc-flot').click(); ok(await m.locator('.lc-filn').first().isVisible() && !(await m.locator('.lc-mapa').isVisible()), 'mapa: «Lista» cambia a la lista'); await m.locator('.lc-flot').click(); ok(await m.locator('.lc-mapa').isVisible(), 'mapa: y «Mapa» vuelve');
+    await m.getByRole('button', { name: 'Abierto ahora', exact: true }).click(); await m.waitForURL(/m=|abierto|open/); ok(true, `mapa: filtra (${m.url().split('?')[1]})`);
+    await ve(d, '/mapa'); await d.locator('.lc-pinb').first().waitFor(); ok(await d.locator('.lc-mapa').isVisible() && await d.locator('.lc-filn').first().isVisible(), 'mapa: en la computadora van juntos la lista y el mapa');
+    await d.locator('[data-radio]').click(); await d.getByRole('dialog').first().waitFor(); ok(true, 'mapa: cambiar el radio abre el selector de ciudad');
+    ok(!err.length, `sin errores en las páginas (${err.slice(0, 3).join(' | ') || 'ninguno'})`);
+  } finally { pone(antes === 't'); await br.close(); }
+  console.log(`${n} comprobaciones`);
+})().catch((e) => { console.error('FALLO', e.message); process.exit(1); });

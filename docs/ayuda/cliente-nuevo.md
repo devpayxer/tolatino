@@ -1,0 +1,61 @@
+# La app nueva: Inicio, Negocios, categorías, buscar y mapa · The new app: Home, Businesses, categories, search and map
+
+_Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`, `/negocios`, `/c/{categoría}`, `/buscar`, `/mapa` y el selector de ciudad), en teléfono, tableta y computadora. Versión: 30 dic 2026. Audiencia: vecino. Tema: explorar._
+
+## Qué hace
+- Es otra forma de ver To'Latino: más limpia, con fotos grandes, y con las mismas funciones de siempre.
+- **La enciende To'Latino para todos a la vez.** Mientras no esté encendida, ves la app de siempre y este artículo no aplica.
+
+## Cómo se usa
+1. **Arriba** está el buscador. A su derecha va tu ciudad: tócala para cambiar el lugar o la distancia.
+2. **En Inicio** ves las categorías, lo de hoy, lo que está abierto, los eventos y lo que habla el barrio.
+3. **En Negocios** están todas las categorías, con cuántos negocios tiene cada una.
+4. **En una categoría**, toca **Filtros**. En la computadora los filtros van a la izquierda. Cada uno dice cuántos negocios deja.
+5. **Mapa** abre los mismos resultados en el mapa. En el teléfono, **Lista** y **Mapa** cambian de uno a otro.
+6. **El corazón** guarda un negocio. Si no has entrado, te pide entrar y lo guarda al volver.
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| Un filtro sale apagado | Con lo que ya marcaste no queda ningún negocio ahí. Quita otro filtro. |
+| No hay negocios con esos filtros | Toca **Borrar todo**, o recomienda un negocio que conozcas. |
+| Un negocio dice **Nuevo** | Todavía no tiene suficientes reseñas para enseñar su calificación. |
+| Un negocio sale en «Sin reclamar» | Su dueño todavía no está en To'Latino. Tócalo para llamar o para reclamarlo si es tuyo. |
+| La foto sale oscura con «Cerrado» | Está cerrado ahora, y dice cuándo abre. |
+
+## Preguntas frecuentes
+**¿Se pierde algo de lo que ya tenía?** No. Tu cuenta, tus guardados, tus pedidos y tus direcciones son los mismos.
+
+**¿Dónde están los filtros en el teléfono?** En el botón **Filtros**, debajo de los iconos de la categoría.
+
+**¿Cómo cambio de idioma?** Toca **ES** o **EN**, arriba.
+
+## English
+
+### What it does
+- It is another way to see To'Latino: cleaner, with large photos, and with the same features as always.
+- **To'Latino turns it on for everyone at once.** Until then you see the usual app and this article does not apply.
+
+### How to use it
+1. **At the top** is the search box. Your city is on its right: tap it to change the place or the distance.
+2. **Home** shows the categories, what is on today, what is open, events and what the neighborhood is talking about.
+3. **Businesses** lists every category, with how many businesses each one has.
+4. **In a category**, tap **Filters**. On a computer the filters are on the left. Each one says how many businesses it leaves.
+5. **Map** opens the same results on the map. On a phone, **List** and **Map** switch between them.
+6. **The heart** saves a business. If you are not signed in, it asks you to sign in and saves it when you come back.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| A filter is grayed out | With what you already picked, no business is left there. Remove another filter. |
+| No businesses match those filters | Tap **Clear all**, or recommend a business you know. |
+| A business says **New** | It does not have enough reviews yet to show its rating. |
+| A business is listed as unclaimed | Its owner is not on To'Latino yet. Tap it to call, or to claim it if it is yours. |
+| The photo is dark and says “Closed” | It is closed now, and it says when it opens. |
+
+### FAQ
+**Do I lose anything I had?** No. Your account, saved businesses, orders and addresses are the same.
+
+**Where are the filters on a phone?** In the **Filters** button, below the category icons.
+
+**How do I change the language?** Tap **ES** or **EN** at the top.

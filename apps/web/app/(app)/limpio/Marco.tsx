@@ -39,3 +39,9 @@ export function Barra({ es, items, activo, onIr }: { es: boolean; items: readonl
       {items.map((l, i) => { const id = NAV[i]!; return <button key={id} type="button" aria-current={activo === id ? "page" : undefined} onClick={() => onIr(id)}><Ic n={ICONOS[i]!} />{frase(l)}</button>; })}
     </nav></div>);
 }
+
+/* Mientras llega la pantalla: la misma forma (título, botones y tarjetas con foto), en gris. */
+export function EsqueletoNuevo() {
+  return <div data-lc="" className="lc-pag lc-esqz" role="status" aria-busy="true"><i style={{ width: "46%", height: 30 }} /><div className="lc-chips">{[104, 92, 120, 88].map((w) => <i key={w} style={{ width: w, height: 44, borderRadius: 22, flex: "none" }} />)}</div>
+    <div className="lc-esqg">{[1, 2, 3, 4, 5, 6].map((k) => <span key={k}><i style={{ aspectRatio: "12/7", borderRadius: 18 }} /><i style={{ width: "62%", height: 17 }} /><i style={{ width: "84%", height: 14 }} /></span>)}</div></div>;
+}

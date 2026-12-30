@@ -99,15 +99,15 @@ export function DesplegableNuevo({ lang, ancla, ciudad, lugar, ph, phTodo, cat, 
   const left = ancla?.left ?? 16, top = ancla?.top ?? 12, width = Math.max(ancla?.width ?? 0, 780);
   return (
     <div data-lc="" data-screen-label="APP-BUSCAR · desplegable desktop" className="lc-bq-dd">
-      <div className="lc-bq-velo" onClick={onClose} />
+      <div className="lc-bq-velo" role="presentation" onClick={onClose} />
       <div ref={caja} role="dialog" aria-modal="true" aria-label={E2("Buscar", "Search")} data-escape="propio" className="lc-bq-ddc" style={{ left, top, width: `min(${width}px, calc(100vw - ${left + 16}px))` }} onKeyDown={tab}>
         <div className="lc-bq-caja">
           <Ic n="lupa" s={20} />
           {alcance ? <button type="button" className="lc-bq-alc" aria-label={`${E2("Quitar", "Remove")} ${alcance.label}`} onClick={() => setAlcance(null)}>{alcance.label}<Ic n="x" s={15} /></button> : null}
-          <input ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onKeyDown={tecla} autoComplete="off" enterKeyHint="search" aria-label={E2("Buscar", "Search")} placeholder={alcance ? ph : phTodo} />
+          <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onKeyDown={tecla} autoComplete="off" enterKeyHint="search" aria-label={E2("Buscar", "Search")} placeholder={alcance ? ph : phTodo} />
           {q ? <button type="button" aria-label={E2("Borrar", "Clear")} onClick={() => { setQ(""); inRef.current?.focus(); }}><Ic n="x" s={18} /></button> : null}
           {vz && V.mic ? <button type="button" data-mic="1" aria-label={E2("Buscar con la voz", "Search by voice")} onClick={V.hablar}><Ic n="mic" s={20} /></button> : null}
-          <button type="button" data-ciudad="1" className="lc-bq-lugar" aria-label={E2(`Ciudad que estás viendo: ${lugar}`, `City you are viewing: ${lugar}`)} onClick={(e) => onCiudad(e.currentTarget.getBoundingClientRect())}><Ic n="pin" s={17} /><b>{lugar}</b></button>
+          <button type="button" data-ciudad="1" className="lc-bq-lugar" aria-label={E2(`Ciudad que estás viendo: ${lugar}`, `City you are viewing: ${lugar}`)} onClick={(e) => onCiudad(e.currentTarget.getBoundingClientRect())}><Ic n="pin" s={17} /><b>{lugar.replace(" · ", ", ")}</b></button>
         </div>
         <div className="lc-bq-ddp">
           <div className="lc-bq-ddm">{V.voz !== "no" && vz ? vozPanel : q.trim() && sugerencias ? sugerencias : explorar}</div>

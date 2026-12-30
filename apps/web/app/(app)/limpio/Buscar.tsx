@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (LV, MF) · Buscar nuevo del cliente, del dibujo aprobado: la barra con volver, explorar, las sugerencias, los resultados y la voz. La lógica es la de Buscar.tsx (../buscar/usar-buscar.ts). */
+import { fotoFondo } from "@tolatino/ui";
 import "@tolatino/ui/limpio-lista.css";
 import "@tolatino/ui/limpio-buscar.css";
 import { bajito, enFrase, Hoja, Ic } from "@tolatino/ui/limpio-cliente";
@@ -33,7 +34,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
         <button type="button" className="lc-red" aria-label={E2("Volver", "Back")} onClick={() => router.back()}><Ic n="atras" /></button>
         <form className="lc-bq-caja" role="search" onSubmit={(e) => { e.preventDefault(); buscar(q); }}>
           <Ic n="lupa" s={20} />
-          <input ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 150)}
+          <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 150)}
             onKeyDown={(e) => { if (e.key === "Escape") { setQ(v.q); inRef.current?.blur(); } }} placeholder={placeholder} enterKeyHint="search" autoComplete="off" aria-label={t.search} />
           {q ? <button type="button" aria-label={t.clear} onClick={() => { setQ(""); inRef.current?.focus(); }}><Ic n="x" s={18} /></button>
             : mic ? <button type="button" aria-label={E2("Buscar con la voz", "Search by voice")} onClick={hablar}><Ic n="mic" s={20} /></button> : null}
@@ -53,7 +54,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
               <section key={s}><h2 className="lc-bq-h2">{llano(s)}</h2>
                 {sug.filas.filter((x) => x.seccion === s).map((x, i) => (
                   <button key={i} type="button" className="lc-bq-fp" onClick={() => ir(x.href)}>
-                    {x.image ? <span className="lc-bq-foto" style={{ backgroundImage: `url("${x.image}")` }} /> : <span className="lc-bq-foto" data-ic=""><Ic n="lupa" /></span>}
+                    {x.image ? <span className="lc-bq-foto" style={{ backgroundImage: fotoFondo(x.image, 96) }} /> : <span className="lc-bq-foto" data-ic=""><Ic n="lupa" /></span>}
                     <span><span className="lc-bq-tit"><Partes p={x.parts} /></span><small>{metaSug(x.kind, x.meta)}</small></span>
                     {x.right ? <b style={{ color: x.rightColor ?? undefined }}>{enFrase(x.right)}</b> : <Ic n="sig" s={20} />}
                   </button>))}

@@ -1,3 +1,4 @@
+"use client";
 /* La lógica de la página de Buscar (estado, sugerencias, recientes, avisos, voz), una sola para el diseño de siempre (Buscar.tsx) y el nuevo (limpio/Buscar.tsx). */
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type RefObject } from "react";
