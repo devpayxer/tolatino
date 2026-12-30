@@ -56,7 +56,8 @@ export function PedidoNuevo(d: DatosPedido) {
     : cerrado ? "" : n.direccion ? fin ? E2(`Recogido en ${n.direccion}`, `Picked up at ${n.direccion}`) : E2(`Recoges en ${n.direccion}`, `Pick up at ${n.direccion}`) : n.alConfirmar ? (d.apertura ? E2(`Zona de ${n.zona}. La dirección se ve cuando el negocio acepte`, `${n.zona} area. The address shows once the business accepts`) : E2("La dirección se ve al confirmar", "The address shows once confirmed")) : E2(`Recoges en ${n.nombre}`, `Pick up at ${n.nombre}`);
   const quienD = DD ? E2("Lo lleva DoorDash", "DoorDash has it") : E2(`Repartidor de ${n.nombre}`, `${n.nombre}’s driver`), llegar = !dl && !cerrado && !fin && n.direccion && n.lat != null && n.lng != null ? () => abrirComoLlegar({ lat: n.lat!, lng: n.lng! }) : null;
   const viene = !!p.repartidor && dl && p.status === "confirmed" && p.stage === "on_the_way" && !DD;
-  const pasos = d.pasos ? <PasosLf l={E2("Cómo va", "Progress")} pasos={d.pasos.map((x) => x.t)} horas={d.pasos.map((x) => x.hora)} ya={d.ya} avance={d.avance} /> : null;
+  const linea = d.pasos ? <PasosLf l={E2("Cómo va", "Progress")} pasos={d.pasos.map((x) => x.t)} horas={d.pasos.map((x) => x.hora)} ya={d.ya} avance={d.avance} /> : null;
+  const pasos = linea && d.alcSin ? <div data-alcohol-pasos>{linea}</div> : linea;
   const lado = (
     <aside className="lf-lado"><h2>{n.nombre}</h2>
       {donde ? <p className="lc-gris" {...(dl ? {} : { "data-recoges": "" })}>{donde}</p> : null}{!dl && !cerrado && !fin && p.pickupNote ? <p className="lc-gris">{p.pickupNote}</p> : null}{p.nota ? <p className="lc-gris">{E2("Tu nota: ", "Your note: ")}«{p.nota}»</p> : null}
