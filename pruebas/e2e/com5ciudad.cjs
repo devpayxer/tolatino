@@ -22,7 +22,8 @@ const TAG = '[c5ciu]';
 const Y = '5705550433', BB = '5705550288';
 const acciones = [];
 const espiar = (p) => p.on('request', (r) => { const a = r.headers()['next-action']; if (a && r.method() === 'POST') acciones.push({ url: r.url(), a, body: r.postData() || '' }); });
-const accion = (re) => [...acciones].reverse().find((x) => re.test(x.body));
+// La base se consulta sin soltar el hilo: la fila puede verse antes de que llegue el aviso de la llamada. Se espera a ese aviso; si no llega, falta de verdad.
+const accion = async (re) => { let x; const llego = await espera(() => (x = [...acciones].reverse().find((y) => re.test(y.body)))); return llego ? x : null; };
 const MSG_ES = 'Solo comentas y votas en la Comunidad de tu ciudad', MSG_EN = 'You only comment and vote in your own city';
 
 (async () => {
@@ -57,22 +58,22 @@ const MSG_ES = 'Solo comentas y votas en la Comunidad de tu ciudad', MSG_EN = 'Y
     await d.getByLabel('Tu comentario').first().fill(`Pregunta en la ferretería de la Broad ${TAG}`);
     await d.getByRole('button', { name: 'Comentar', exact: true }).click();
     ok(await espera(() => sql(`select count(*) from com_comments where post_id = ${H} and author_user_id = '${RY}' and status = 'visible'`) === '1'), 'Hazleton: comenta');
-    const capCm = accion(new RegExp(`^\\["${H}",\\{"body"`));
+    const capCm = await accion(new RegExp(`^\\["${H}",\\{"body"`));
     const card = d.locator('[data-screen-label="APP-COM-POST · publicación"]');
     await card.getByRole('button', { name: 'Votar a favor' }).click();
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'post' and target_id = ${H}`) === '1'), 'Hazleton: vota la publicación');
-    const capVoto = accion(new RegExp(`^\\["${H}",1\\]$`));
+    const capVoto = await accion(new RegExp(`^\\["${H}",1\\]$`));
     await card.getByRole('button', { name: 'Votar a favor' }).click(); // el mismo toque lo quita
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'post' and target_id = ${H}`) === '0'), 'Hazleton: el mismo toque quita el voto');
     await d.locator(`#c${HC}`).getByRole('button', { name: 'Me gusta', exact: true }).first().click();
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'comment' and target_id = ${HC}`) === '1'), 'Hazleton: vota un comentario');
-    const capVotoCm = accion(new RegExp(`^\\["${HC}",1\\]$`));
+    const capVotoCm = await accion(new RegExp(`^\\["${HC}",1\\]$`));
     await d.locator(`#c${HC}`).getByRole('button', { name: 'Me gusta', exact: true }).first().click();
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'comment' and target_id = ${HC}`) === '0'), 'Hazleton: y lo quita');
     await d.goto(B + `/comunidad/p/${HE}`);
     await d.getByRole('button', { name: 'Pagoda Park' }).click();
     ok(await espera(() => sql(`select count(*) from com_poll_votes where post_id = ${HE} and user_id = '${RY}'`) === '1'), 'Hazleton: vota en la encuesta');
-    const capEnc = accion(new RegExp(`^\\["${HE}",0\\]$`));
+    const capEnc = await accion(new RegExp(`^\\["${HE}",0\\]$`));
     ok(!!capCm && !!capVoto && !!capVotoCm && !!capEnc, 'las llamadas de comentar, votar y la encuesta quedaron capturadas');
 
     // ── 2 · El servidor: las mismas llamadas contra Reading ──
