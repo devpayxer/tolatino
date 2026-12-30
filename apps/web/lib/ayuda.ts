@@ -200,8 +200,8 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
   if (x.por === "business" ? h.status !== "open" : !["open", "answered", "escalated"].includes(h.status)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.") as NoA;
   if (!POR_PLATO.has(h.reason) && h.reason !== "nollego") return no("Eso no se repone: contesta con un mensaje.", "That is not replaced: reply with a message.") as NoA;
   // Los platos: los de la solicitud (hasta lo que se pidió) o, si no le llegó, todo el pedido. El precio, $0.
-  const L = (await c.query<{ item: string | null; name: Bi; qty: number; options: unknown; nota: string | null }>(
-    `select item_id::text as item, name, qty, options, instructions as nota from operation_lines where operation_id = $1::bigint order by id`, [h.op])).rows;
+  const L = (await c.query<{ item: string | null; name: Bi; qty: number; options: unknown; nota: string | null; lb: number | null }>(
+    `select item_id::text as item, name, qty, options, instructions as nota, lb::float as lb from operation_lines where operation_id = $1::bigint order by id`, [h.op])).rows;
   const sel = h.reason === "nollego" || !h.items?.length ? L.map((l) => ({ l, q: l.qty }))
     : h.items.map((i) => { const l = L.find((y) => (y.name?.es ?? "") === i.n); return l ? { l, q: Math.max(1, Math.min(l.qty, Math.round(Number(i.q) || 1))) } : null; }).filter((z): z is { l: (typeof L)[number]; q: number } => !!z);
   if (!sel.length) return no("No encontramos esos platos en el pedido.", "We could not find those dishes in the order.") as NoA;
@@ -215,8 +215,8 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
      returning id::text`,
     [num, h.city, h.biz, h.uid, delivery ? "delivery" : "pickup", h.prep, `Reposición sin costo del pedido #${x.numero}`, h.test, JSON.stringify(det)])
     .catch((e: unknown) => { const m = textoParteFuera(e, "negocio"); throw m ? new NoReponerTarde(m) : e; })).rows[0]!.id; // Decisión DE
-  for (const z of sel) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, instructions) values ($1::bigint, $2, $3::jsonb, $4, 0, 0, 0, $5::jsonb, $6)`,
-    [nuevo, z.l.item, JSON.stringify(z.l.name), z.q, JSON.stringify(z.l.options ?? []), z.l.nota]);
+  for (const z of sel) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, instructions, lb) values ($1::bigint, $2, $3::jsonb, $4, 0, 0, 0, $5::jsonb, $6, $7::numeric)`,
+    [nuevo, z.l.item, JSON.stringify(z.l.name), z.q, JSON.stringify(z.l.options ?? []), z.l.nota, z.l.lb]);
   const ev = (op: string, kind: string, note: Bi) => c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, x.por === "admin" ? "admin" : "member", x.actorId, JSON.stringify(note)]);
   await ev(nuevo, "accepted", { es: `Reposición sin costo del pedido #${x.numero}`, en: `Free replacement of order #${x.numero}` });
   await ev(h.op, "replaced", { es: `Se repone sin costo: pedido #${num}`, en: `Replaced at no cost: order #${num}` });
