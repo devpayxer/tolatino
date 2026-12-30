@@ -88,7 +88,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
   // 24 dic · Donde El Compa no contesta solo (Doctores, abogados y Profesionales): la línea fija, siempre y sin leer nada. Se queda pegada bajo el
   // encabezado, porque la conversación se abre en lo último.
   if (c.emergencia) B.unshift({ type: "pieza", el: (
-    <div role="note" data-screen-label="Chat · emergencia" className={limpio ? "sticky top-[56px] z-[14] bg-white py-2 lg:top-[74px]" : "sticky top-[116px] z-[15] -my-2 bg-paper py-2 lg:top-[136px]"}>
+    <div role="note" data-screen-label="Chat · emergencia" className="sticky top-[116px] z-[15] -my-2 bg-paper py-2 lg:top-[136px]">
       <AdminNote tone="bad" icon="emergency">{E2("Emergencia: 911. Crisis emocional: 988.", "Emergency: 911. Emotional crisis: 988.")}</AdminNote>
     </div>) });
   B.push({

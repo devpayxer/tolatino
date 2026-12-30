@@ -17,3 +17,5 @@
 @media(min-width:1024px){[data-lc].pd-raiz .lf-pag{padding-bottom:80px}}
 [data-lc].pd-raiz [role=group]>h3{margin:20px 0 10px}
 [data-lc].pd-raiz .lcf-fts{margin-top:12px}
+/* En el teléfono la barra enseña dos renglones de lo que falta (el texto entero sigue ahí para el lector de pantalla); la tira de días no pasa del borde. */
+@media(max-width:1023px){[data-lc].lf-raiz .pd-falta{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}[data-lc].pd-raiz .lf-dias{margin:0 -16px;padding:3px 16px}}

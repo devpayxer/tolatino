@@ -48,6 +48,10 @@ export function CampoLf({ l, error, ayuda, oculta, area, antes, ...p }: CampoBas
     {area ? <textarea rows={3} {...(p as TextareaHTMLAttributes<HTMLTextAreaElement>)} {...c} /> : antes ? <span className="lf-antes"><span aria-hidden="true">{antes}</span><input {...(p as InputHTMLAttributes<HTMLInputElement>)} {...c} /></span> : <input {...(p as InputHTMLAttributes<HTMLInputElement>)} {...c} />}
     {ayuda ? <small id={`${id}-a`}>{ayuda}</small> : null}{error ? <p id={`${id}-e`} role="alert" className="lf-err">{error}</p> : null}</div>;
 }
+/* Una caja de dinero: lo que arma cajaDinero (lib/dinero-comun.ts) con su mismo lector; debajo, lo leído o qué corregir. */
+export function CampoDineroLf({ k, val, onChange, ph = "0", leido, ayuda, max }: { k: string; val: string; onChange: (v: string) => void; ph?: string; leido: { ok: boolean; t: string } | null; ayuda?: ReactNode; max?: number }) {
+  return <CampoLf oculta antes="$" l={k} inputMode="decimal" autoComplete="off" value={val} maxLength={max} placeholder={ph} onChange={(e) => onChange(e.target.value)} error={leido && !leido.ok ? leido.t : undefined} ayuda={ayuda} />;
+}
 export function CantidadLf({ q, menosL, masL, onMenos, onMas, offMas, offMenos }: { q: ReactNode; menosL: string; masL: string; onMenos: () => void; onMas: () => void; offMas?: boolean; offMenos?: boolean }) {
   return <div className="lf-cant"><button type="button" aria-label={menosL} disabled={offMenos} onClick={onMenos}><Ico n="menos" s={18} /></button><b>{q}</b><button type="button" aria-label={masL} disabled={offMas} onClick={onMas}><Ico n="mas" s={18} /></button></div>;
 }

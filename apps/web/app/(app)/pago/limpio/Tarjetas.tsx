@@ -28,6 +28,7 @@ export function TarjetasLimpias(v: VistaTarjetas) {
           d={v.declinada === x.pm ? <span className="lf-err">{E2("Tu banco la rechazó hace un momento", "Your bank declined it a moment ago")}</span> : `${E2("Vence ", "Expires ")}${x.vence}${x.def ? E2(", predeterminada", ", default") : ""}${x.unaVez ? E2(". Solo para este pago", ". This payment only") : ""}`} />)}
         {v.efectivo ? <OpcionLf tipo="radio" nombre="tarjeta" icono="efec" data-pago="cash" on={ef} onCambio={() => setEf(true)} t={v.efectivo.t} d={v.efectivo.d} /> : null}</div>
       <button type="button" className="lc-lnk lf-agr" onClick={() => v.irA("add")}><Ic n="mas" s={18} />{E2("Agregar tarjeta de crédito o débito", "Add a credit or debit card")}</button>
+      {v.nota && !ef ? <p data-nota className="lc-gris">{v.nota}</p> : null}
       {t ? <p className="lc-gris">{E2(`Si hay un reembolso, vuelve a tu ${tarjetaL(t)} en 3 a 5 días hábiles.`, `If there is a refund, it goes back to your ${tarjetaL(t)} in 3 to 5 business days.`)}</p> : null}
     </Hoja>);
   const seguro = (l: string, r: RefObject<HTMLDivElement | null>, k: string) => <div className="lf-campo"><b>{l}</b><div className="lf-seguro" data-mal={v.errBloque ? "" : undefined}><div ref={r} aria-label={l} data-stripe={k} /></div></div>;

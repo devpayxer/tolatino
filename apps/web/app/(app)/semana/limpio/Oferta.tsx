@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Escoger, apuntarse, llena y «no se ofrece», con el dibujo aprobado (interruptor cliente.limpio). Solo pinta: todo lo calculado y las acciones llegan de [id]/Oferta.tsx. */
+import { Foto } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, FilaLf, DiceLf, Kv } from "@tolatino/ui/limpio-formas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -16,7 +17,7 @@ type Plato = { id: string; nombre: Bi; descr: Bi; foto: string | null; alergenos
 export function Llena({ es, pantalla, nombre, pil, t, s, boton, volver, atras, foto, aviso }: { es: boolean; pantalla: string; nombre: string; pil: string; t: string; s: string; boton: { t: string; off: boolean; on: () => void }; volver: () => void; atras: string; foto: string; aviso: string | null }) {
   return (
     <Raiz es={es} pantalla={pantalla} titulo={nombre} volver={volver} atras={atras} aviso={aviso}>
-      <div className="sm-llena"><img src={foto} alt="" /><div><span className="lf-est">{pil}</span><h2>{t}</h2><p>{s}</p><button type="button" className="lc-gde" disabled={boton.off} onClick={boton.on}>{boton.t}</button></div></div>
+      <div className="sm-llena"><Foto src={foto} alt="" sizes="(min-width: 1024px) 700px, 100vw" /><div><span className="lf-est">{pil}</span><h2>{t}</h2><p>{s}</p><button type="button" className="lc-gde" disabled={boton.off} onClick={boton.on}>{boton.t}</button></div></div>
     </Raiz>);
 }
 

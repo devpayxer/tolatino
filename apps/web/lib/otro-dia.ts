@@ -3,7 +3,6 @@ import { db } from "./db";
 import { diaLargo } from "./encargos-comun";
 import { puedeVender } from "./fogon";
 import { semanaEnFicha } from "./semana";
-import { llegoSql } from "./reparto-comun";
 
 /* 30 dic (MC, MG) · Lo que se pide hoy para otro día en una ciudad, y el pedido que sigue en marcha: solo lectura, para la lista de Comida y el Inicio nuevos (cliente.limpio).
    Quién puede vender lo dicen las mismas reglas de su página (puedeVender): aquí no sale nada que al abrirlo no se pueda pedir. */
@@ -34,15 +33,15 @@ export async function cocinasDeSemana(ciudad: string): Promise<CocinaSemana[]> {
 /* Su pedido de comida que sigue en marcha HOY (el último que aceptaron; si no, el último que mandó). Uno para otro día no sale hasta que llega su día. Solo el suyo. */
 export type EnMarchaV = { numero: string; negocio: string; t: Bi };
 export async function pedidoEnMarcha(userId: string): Promise<EnMarchaV | null> {
-  const o = (await db().query<{ numero: string; negocio: string; st: string; stage: string | null; lleva: boolean; llego: boolean }>(
-    `select o.number as numero, b.name as negocio, o.status as st, o.stage, coalesce(o.mode, 'pickup') = 'delivery' as lleva, ${llegoSql("o", "(select d.user_id from delivery_drivers d where d.id = o.driver_id)")} as llego
+  const o = (await db().query<{ numero: string; negocio: string; st: string; stage: string | null; lleva: boolean }>(
+    `select o.number as numero, b.name as negocio, o.status as st, o.stage, coalesce(o.mode, 'pickup') = 'delivery' as lleva
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
       where o.user_id = $1 and o.kind = 'order' and coalesce(o.stage, '') not in ('delivered', 'picked_up') and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now())
         and not exists (select 1 from operation_encargos e where e.operation_id = o.id and e.fecha <> (now() at time zone c.timezone)::date)
         and coalesce(o.scheduled_at, o.sent_at) > now() - interval '1 day'
       order by (o.status = 'confirmed') desc, o.id desc limit 1`, [userId])).rows[0];
   if (!o) return null;
-  const t: Bi = o.st === "pending" ? { es: "Esperando que el negocio acepte", en: "Waiting for the business to accept" } : o.lleva && o.stage === "on_the_way" ? (o.llego ? { es: "Tu pedido llegó", en: "Your order is here" } : { es: "Va en camino", en: "On the way" })
+  const t: Bi = o.st === "pending" ? { es: "Esperando que el negocio acepte", en: "Waiting for the business to accept" } : o.lleva && o.stage === "on_the_way" ? { es: "Va en camino", en: "On the way" }
     : !o.lleva && o.stage === "ready" ? { es: "Tu pedido está listo", en: "Your order is ready" } : { es: "Están preparando tu comida", en: "Your food is being prepared" };
   return { numero: o.numero, negocio: o.negocio, t };
 }

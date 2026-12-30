@@ -38,7 +38,7 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
   }
   const fila = (x: Item) => {
     // AO · Una voz de la casa: su marca en lugar del rango.
-    const rk = rango(x.rango), anf = marcaAnfitrion(x.anfitrion, es), sub = [anf ? u(anf) : `${x.rango} · ${u((es ? rk.es : rk.en))}`, u(x.lugar)].filter(Boolean).join(" · ");
+    const rk = rango(x.rango), anf = marcaAnfitrion(x.anfitrion, es), sub = [anf ? anf.toUpperCase() : `${x.rango} · ${u((es ? rk.es : rk.en))}`, u(x.lugar)].filter(Boolean).join(" · ");
     const n = primero(x.nombre);
     let acts: [string, string, () => void][] = [], tag: [string, string] | null = null;
     if (l === "siguiendo") acts = x.yoSigo

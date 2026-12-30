@@ -10,7 +10,7 @@ import { diaLargo, horaPared } from "@/lib/encargos-comun";
 import type { PedidoVista } from "@/lib/pedir";
 import { verAviso } from "@/lib/ver-aviso";
 import { CuentaPedido } from "./Cuenta";
-import { dichoDelPago } from "./pago";
+import { dichoDelPago } from "@/lib/como-se-pago";
 import "./pedido.css";
 
 export type DatosFecha = {

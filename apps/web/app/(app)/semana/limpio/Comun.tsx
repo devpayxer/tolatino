@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Lo que comparten las pantallas de la comida por semana con el dibujo aprobado. Solo pinta: los platos, las cuentas y los permisos llegan hechos. */
+import { Foto } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { BarraLf, CampoLf, FilaLf, Ico, PildoraLf } from "@tolatino/ui/limpio-formas";
 import { useState, type ReactNode } from "react";
@@ -13,7 +14,7 @@ import "./semana.css";
 type Bi = { es: string; en: string };
 type Plato = { id: string; nombre: Bi; descr: Bi; foto: string | null; alergenos: string[] };
 const tx = (b: Bi, es: boolean) => (es ? b.es : b.en);
-export const Foto = ({ src }: { src: string | null }) => (src ? <img src={src} alt="" loading="lazy" /> : <span className="lf-sinf"><Ic n="img" /></span>);
+export const FotoPlato = ({ src }: { src: string | null }) => (src ? <Foto src={src} alt="" ancho={64} /> : <span className="lf-sinf"><Ic n="img" /></span>);
 
 export function Raiz({ es, pantalla, titulo, volver, atras, children, lado, barra, aviso, hojas }: { es: boolean; pantalla: string; titulo: string; volver: () => void; atras: string; children: ReactNode; lado?: ReactNode; barra?: ReactNode; aviso: string | null; hojas?: ReactNode }) {
   return (
@@ -36,7 +37,7 @@ export function Escoger({ es, platos, dias, cuantos, alergenos, onCambio, onLlen
     <div className="sm-pls">{platos.map((p) => {
       const lleva = p.alergenos.flatMap((k) => { const n = NOMBRES[k as Clave]?.n; return n ? [tx(n, es)] : []; }), cer = p.alergenos.some((k) => alergenos.includes(k)), q = cuantos[p.id] ?? 0;
       return (
-        <div key={p.id} className="lf-ren"><Foto src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b>{tx(p.descr, es) ? <small>{tx(p.descr, es)}</small> : null}
+        <div key={p.id} className="lf-ren"><FotoPlato src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b>{tx(p.descr, es) ? <small>{tx(p.descr, es)}</small> : null}
           <small className={cer ? "sm-cer" : undefined}>{E2("Incluido", "Included")}{lleva.length ? `. ${cer ? E2("Lleva algo de tu alergia: ", "Has something you’re allergic to: ") : E2("Lleva ", "Contains ")}${lleva.join(", ").toLowerCase()}` : ""}</small></div>
           <div className="lf-cant" data-toque="agregar"><button type="button" role="button" aria-label={E2("Uno menos", "One less")} disabled={!q} onClick={() => poner(p.id, -1)}><Ico n="menos" s={18} /></button><b>{q}</b><button type="button" role="button" aria-label={`${E2("Agregar", "Add")}: ${tx(p.nombre, es)}`} onClick={() => poner(p.id, 1)}><Ico n="mas" s={18} /></button></div></div>);
     })}</div>);
@@ -44,7 +45,7 @@ export function Escoger({ es, platos, dias, cuantos, alergenos, onCambio, onLlen
 
 /* Los platos que lleva una semana. */
 export function Lista({ es, platos }: { es: boolean; platos: { nombre: Bi; foto: string | null; n: number }[] }) {
-  return <>{platos.map((p, i) => <div className="lf-ren" key={i}><Foto src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b><small>{p.n === 1 ? dosIdiomas(es, "1 plato", "1 meal") : dosIdiomas(es, `${p.n} platos`, `${p.n} meals`)}</small></div></div>)}</>;
+  return <>{platos.map((p, i) => <div className="lf-ren" key={i}><FotoPlato src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b><small>{p.n === 1 ? dosIdiomas(es, "1 plato", "1 meal") : dosIdiomas(es, `${p.n} platos`, `${p.n} meals`)}</small></div></div>)}</>;
 }
 
 const DE_FRENTE = ["leche", "huevo", "nueces", "trigo"] as const;

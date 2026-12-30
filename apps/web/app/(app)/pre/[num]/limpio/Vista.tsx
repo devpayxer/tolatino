@@ -32,10 +32,12 @@ const clara = (k: string) => (k !== "VIN" && k === k.toUpperCase() ? enFrase(k).
 const Quien = ({ r }: { r: Pick<RespuestaL, "nombre" | "foto" | "d"> }) => <div className="sl-n"><i style={r.foto ? { backgroundImage: fotoFondo(r.foto, 48) } : undefined}>{r.foto ? null : <Ic n="tienda" s={20} />}</i><span><b>{r.nombre}</b>{r.d ? <small>{r.d}</small> : null}</span></div>;
 const Varias = ({ L }: { L: readonly string[] }) => <>{L.map((x) => <span key={x}>{x}</span>)}</>;
 
+/* A cuántas millas está, también en quien no ha contestado o ya no puede. */
+const conMillas = (r: RespuestaL, dice?: string) => [r.d, dice].filter(Boolean).join(". ");
 function Respuesta({ r, es }: { r: RespuestaL; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (r.estado === "espera") return <div className="sl-e"><Quien r={{ ...r, d: r.dice }} /><i className="sl-gira" aria-hidden="true" /></div>;
-  if (r.estado === "no") return <div className="sl-e"><Quien r={{ ...r, d: [r.dice, r.nota].filter(Boolean).join(". ") }} /></div>;
+  if (r.estado === "espera") return <div className="sl-e"><Quien r={{ ...r, d: conMillas(r, r.dice) }} /><i className="sl-gira" aria-hidden="true" /></div>;
+  if (r.estado === "no") return <div className="sl-e"><Quien r={{ ...r, d: conMillas(r, [r.dice, r.nota].filter(Boolean).join(". ")) }} /></div>;
   const filas: [string, ReactNode, string?][] = [...(r.datos ?? []), ...(r.inc?.length ? [[E2("Incluye", "Includes"), <Varias key="i" L={r.inc} />, "cot-inc"] as [string, ReactNode, string]] : []), ...(r.chg?.length ? [[E2("Puede cambiarlo", "Can change it"), <Varias key="c" L={r.chg} />, "cot-chg"] as [string, ReactNode, string]] : [])];
   return <article className="sl-t" data-si={r.elegido ? "" : undefined}>{r.elegido ? <EstadoLf tono="ok">{E2("Elegido", "Chosen")}</EstadoLf> : r.bajo ? <EstadoLf tono="vi">{E2("El más bajo", "Lowest")}</EstadoLf> : null}
     <Quien r={r} />{r.precio ? <b className="sl-p">{r.precio}{r.por ? <small data-por-llanta="">{r.por}</small> : null}</b> : null}{r.total ? <p data-total-llantas="">{r.total}</p> : null}{r.aclara ? <p>{r.aclara}</p> : null}{r.nota ? <p>{r.nota}</p> : null}

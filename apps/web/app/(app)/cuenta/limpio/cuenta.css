@@ -75,3 +75,5 @@
 }
 /* La portada en el teléfono va sin el buscador bajo la cabecera, como el dibujo (la cabecera es del marco del cliente: aquí solo se esconde en esta pantalla). */
 @media(max-width:1023px){body:has([data-pantalla="USR-HOME"]) [data-cabecera-nueva] .lc-busq{display:none}}
+[data-lc] [data-screen-label="Chat · emergencia"]{top:56px;z-index:14;margin:0;background:var(--b)}
+@media(min-width:1024px){[data-lc] [data-screen-label="Chat · emergencia"]{top:74px}}

@@ -203,16 +203,16 @@ export function HojaLimpia({ h, es, cerrar }: { h: NonNullable<HojaDe>; es: bool
 }
 
 /* El menú de la computadora, en el orden del dibujo y con todo lo de hoy. */
-const MENU: [string, string, string, string, string][] = [
-  ["USR-HOME", "Mi cuenta", "My account", "me", "/cuenta"], ["USR-PEDIDOS", "Pedidos", "Orders", "bag", "/cuenta/pedidos"], ["USR-CITAS", "Citas y reservas", "Bookings", "calendar", "/cuenta/citas"],
-  ["USR-BOLETOS", "Boletos", "Tickets", "ticket", "/cuenta/boletos"], ["USR-FAVORITOS", "Guardados", "Saved", "heart", "/cuenta/guardados"], ["USR-RESENAS", "Reseñas", "Reviews", "star", "/cuenta/resenas"],
-  ["USR-MENSAJES", "Mensajes", "Messages", "chat", "/cuenta/mensajes"], ["USR-EMPLEOS", "Empleos", "Jobs", "brief", "/cuenta/empleos"], ["USR-COTIZACIONES", "Mis cotizaciones", "My quotes", "dollar", "/cuenta/cotizaciones"],
-  ["USR-PAGOS", "Pagos", "Payments", "card", "/cuenta/pagos"], ["USR-PERFIL", "Perfil", "Profile", "me", "/cuenta/perfil"], ["USR-DIRECCIONES", "Direcciones", "Addresses", "pin", "/cuenta/direcciones"],
-  ["USR-CASAS", "Mi casa", "My home", "home", "/cuenta/casas"], ["USR-VEHICULOS", "Mis vehículos", "My vehicles", "car", "/cuenta/vehiculos"], ["USR-SEGUROS", "Mis seguros", "My insurance", "insurance", "/cuenta/seguros"],
-  ["USR-TURNOS", "Mis turnos", "My turns", "clock", "/cuenta/turnos"], ["USR-VECINOS", "Vecinos", "Neighbors", "smile", "/cuenta/vecinos"], ["USR-AVISOS", "Avisos", "Notifications", "bell", "/cuenta/avisos"],
-  ["USR-AJUSTES", "Ajustes", "Settings", "sliders", "/cuenta/ajustes"], ["USR-INVITAR", "Invita vecinos", "Invite neighbors", "share", "/cuenta/invitar"], ["USR-AYUDA", "Ayuda", "Help", "help", "/ayuda"],
-  ["APP-SOPORTE", "Ayuda y soporte", "Help and support", "chat", "/soporte"],
-];
+const MENU = (es: unknown): [string, string, string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [
+  ["USR-HOME", E2("Mi cuenta", "My account"), "me", "/cuenta"], ["USR-PEDIDOS", E2("Pedidos", "Orders"), "bag", "/cuenta/pedidos"], ["USR-CITAS", E2("Citas y reservas", "Bookings"), "calendar", "/cuenta/citas"],
+  ["USR-BOLETOS", E2("Boletos", "Tickets"), "ticket", "/cuenta/boletos"], ["USR-FAVORITOS", E2("Guardados", "Saved"), "heart", "/cuenta/guardados"], ["USR-RESENAS", E2("Reseñas", "Reviews"), "star", "/cuenta/resenas"],
+  ["USR-MENSAJES", E2("Mensajes", "Messages"), "chat", "/cuenta/mensajes"], ["USR-EMPLEOS", E2("Empleos", "Jobs"), "brief", "/cuenta/empleos"], ["USR-COTIZACIONES", E2("Mis cotizaciones", "My quotes"), "dollar", "/cuenta/cotizaciones"],
+  ["USR-PAGOS", E2("Pagos", "Payments"), "card", "/cuenta/pagos"], ["USR-PERFIL", E2("Perfil", "Profile"), "me", "/cuenta/perfil"], ["USR-DIRECCIONES", E2("Direcciones", "Addresses"), "pin", "/cuenta/direcciones"],
+  ["USR-CASAS", E2("Mi casa", "My home"), "home", "/cuenta/casas"], ["USR-VEHICULOS", E2("Mis vehículos", "My vehicles"), "car", "/cuenta/vehiculos"], ["USR-SEGUROS", E2("Mis seguros", "My insurance"), "insurance", "/cuenta/seguros"],
+  ["USR-TURNOS", E2("Mis turnos", "My turns"), "clock", "/cuenta/turnos"], ["USR-VECINOS", E2("Vecinos", "Neighbors"), "smile", "/cuenta/vecinos"], ["USR-AVISOS", E2("Avisos", "Notifications"), "bell", "/cuenta/avisos"],
+  ["USR-AJUSTES", E2("Ajustes", "Settings"), "sliders", "/cuenta/ajustes"], ["USR-INVITAR", E2("Invita vecinos", "Invite neighbors"), "share", "/cuenta/invitar"], ["USR-AYUDA", E2("Ayuda", "Help"), "help", "/ayuda"],
+  ["APP-SOPORTE", E2("Ayuda y soporte", "Help and support"), "chat", "/soporte"],
+]; };
 
 export function MarcoLimpio({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false, solo = false, salir }: {
   es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];
@@ -235,7 +235,7 @@ export function MarcoLimpio({ es, code, t, s, back, act, blocks, rcards = [], ba
           {D && !solo ? (
             <nav data-screen-label="Mi cuenta · navegación" aria-label={E2("Mi cuenta", "My account")} className="cl-menu">
               <button type="button" className="cl-quien" onClick={() => ir("/cuenta")}><span>{yo.ini}</span><span><b>{yo.nombre}</b><small>{insignia(yo.badge)}</small></span></button>
-              {MENU.map(([c, a, en, ic, href]) => <div key={c} role="link" aria-current={code === c ? "page" : undefined} onClick={() => ir(href)} {...tec(() => ir(href))}><Ik n={ic} s={21} />{es ? a : en}</div>)}
+              {MENU(es).map(([c, a, ic, href]) => <div key={c} role="link" aria-current={code === c ? "page" : undefined} onClick={() => ir(href)} {...tec(() => ir(href))}><Ik n={ic} s={21} />{a}</div>)}
               <button type="button" onClick={cerrarSesion}><Ico n="x" s={21} />{E2("Cerrar sesión", "Sign out")}</button>
             </nav>) : null}
           <div className="cl-cuc">

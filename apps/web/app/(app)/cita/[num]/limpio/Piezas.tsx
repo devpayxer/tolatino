@@ -17,7 +17,7 @@ export function ReciboLimpio({ es, r, como, negocio, mas = "", nota = true, reba
   return (
     <div data-screen-label="Cita · lo que pagaste">
       {rebaja > 0 && <Kv k={E2("Rebaja acordada", "Agreed discount")} v={`−${plata(rebaja)}`} />}
-      <Kv total k={E2("Pagaste en total", "You paid in total")} v={plata(r.pagado)} />
+      <Kv total k={E2("Total pagado", "Total paid")} v={plata(r.pagado)} />
       {!!r.porPagar && <Kv k={E2("Por pagar", "Left to pay")} v={plata(r.porPagar)} />}
       {nota && <p className="ci-nota">{`${reciboCitaTxt(es, r, como, negocio)}${mas}`}</p>}
     </div>);

@@ -1,6 +1,8 @@
 "use client";
 /* 30 dic (LV, MG) · Pagar algo para otro día, con el dibujo aprobado (interruptor cliente.limpio): la venta con fecha (Fogón) y el pastel a la medida. Solo pinta: la cuenta, los plazos,
    el reloj y lo que se cobra llegan hechos de PagarFogon.tsx y PagarPastel.tsx, los mismos que pintan la pantalla de hoy. */
+import { OtraPropina } from "../../limpio/OtraPropina";
+import { Foto } from "@tolatino/ui";
 import { Hoja, Ic } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, BarraLf, CampoLf, DiasLf, DiceLf, FilaLf, HorasLf, Ico, Kv, OpcionLf, UnaDeLf } from "@tolatino/ui/limpio-formas";
 import { useState, type ReactNode } from "react";
@@ -13,7 +15,7 @@ import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../MetodoP
 import { TarjetasLimpias } from "./Tarjetas";
 import "./fecha.css";
 
-const DOW = { es: ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 export type HoraFecha = { id: string; fecha: string; hora: string; llena: boolean };
 export type DatosPagoFecha = {
   es: boolean; pantalla: string; paso: { n: 1 | 2; titulo: string } | null; que: string; de: string; volver: () => void; reloj: string | null;
@@ -26,19 +28,13 @@ export type DatosPagoFecha = {
   avisame: { on: boolean; cambia: () => void } | null; cargos: [string, string][]; total: string | null; cancela: string | null; acepta: boolean; errores: (string | null)[]; aviso: string | null;
   boton: { t: string; m: string | null; off: boolean; onClick: () => void }; hojas: ReactNode;
 };
-type E2T = (a: string, b: string) => string;
 export const RelojPago = ({ txt, l }: { txt: string; l: string }) => <div role="timer" className="pf-reloj" data-poco={/^[01]:\d\d$/.test(txt) ? "" : undefined}><Ico n="hora" s={20} /><span>{l}</span><b>{txt}</b></div>;
 export const AvisoArriba = ({ children }: { children: ReactNode }) => <div role="status" className="pf-toast">{children}</div>;
 export function CuentaFecha({ cargos, total }: { cargos: [string, string][]; total: string | null /* null: todavía no se sabe, no se pinta */ }) {
   return <>{cargos.map(([k, v]) => <Kv key={k} k={k} v={conCentavos(v)} />)}{total == null ? null : <Kv total k="Total" v={conCentavos(total)} />}</>;
 }
 export function LineasFecha({ l }: { l: DatosPagoFecha["lineas"] }) {
-  return <>{l.map((x, i) => <div className="lf-ren" key={i}>{x.foto ? <img src={x.foto} alt="" loading="lazy" /> : <span className="lf-sinf"><Ic n="img" /></span>}<div><b>{x.n}</b>{x.sum ? <small>{x.sum}</small> : null}<small>{conCentavos(x.p)}</small></div><b>{x.q}×</b></div>)}</>;
-}
-function OtraPropina({ P, cierra, E2 }: { P: NonNullable<DatosPagoFecha["propina"]>; cierra: () => void; E2: E2T }) {
-  const [v, setV] = useState(P.k === "otro" ? P.otra : ""), mal = v ? malEscrito(E2, v, (t) => leerDinero(t, LIM_NUM.propina)) ?? null : null;
-  return <Hoja t={E2("Otra propina", "Another tip")} cerrarL={E2("Cerrar", "Close")} onCerrar={cierra} pie={<button type="button" className="lc-gde" disabled={!v || !!mal} onClick={() => { P.ponerOtra(v); cierra(); }}>{v && !mal ? E2("Dejar esta propina", "Leave this tip") : E2("Escribe cuánto", "Enter an amount")}</button>}>
-    <div data-propina-otra><CampoLf oculta antes="$" l={E2("Monto de la propina", "Tip amount")} inputMode="decimal" autoComplete="off" value={v} maxLength={8} placeholder="0" onChange={(e) => setV(e.target.value)} error={mal} ayuda={E2("Hasta $100. Con 0 no dejas propina.", "Up to $100. With 0 you leave no tip.")} /></div></Hoja>;
+  return <>{l.map((x, i) => <div className="lf-ren" key={i}>{x.foto ? <Foto src={x.foto} alt="" ancho={64} /> : <span className="lf-sinf"><Ic n="img" /></span>}<div><b>{x.n}</b>{x.sum ? <small>{x.sum}</small> : null}<small>{conCentavos(x.p)}</small></div><b>{x.q}×</b></div>)}</>;
 }
 
 export function PagoConFecha(p: DatosPagoFecha) {
@@ -51,8 +47,8 @@ export function PagoConFecha(p: DatosPagoFecha) {
         <h2 className="lf-pn">{p.que}</h2><p className="lc-gris">{p.de}</p>
         {p.reloj ? <RelojPago txt={p.reloj} l={E2("Te lo guardamos", "We’re holding it")} /> : null}
         {p.modo ? <UnaDeLf ancho l={E2("Cómo lo quieres", "How you want it")} ops={([["pickup", E2("Recoger", "Pickup")], ["delivery", "Delivery"]] as const).map(([k, t]) => ({ k, t, on: p.modo!.k === k, onClick: () => p.modo!.elegir(k) }))} /> : null}
-        {C ? <section><h2>{p.modo?.k === "delivery" ? E2("¿Cuándo te lo llevan?", "When should we deliver?") : E2("¿Cuándo recoges?", "When do you pick up?")}</h2>
-          {fechas.length > 1 ? <DiasLf l={E2("Qué día", "Which day")} sel={C.dia} onSel={C.onDia} dias={fechas.map((f) => { const d = new Date(`${f}T12:00:00Z`), off = C.horas.filter((h) => h.fecha === f).every((h) => h.llena); return { id: f, dow: DOW[es ? "es" : "en"][d.getUTCDay()]!, num: String(d.getUTCDate()), off, nota: lleno, l: `${es ? diaLargo(f).es : diaLargo(f).en}${off ? E2(", lleno", ", full") : ""}` }; })} /> : null}
+        {C ? <section><h2>{dl ? E2("¿Cuándo te lo llevan?", "When should we deliver?") : E2("¿Cuándo recoges?", "When do you pick up?")}</h2>
+          {fechas.length > 1 ? <DiasLf l={E2("Qué día", "Which day")} sel={C.dia} onSel={C.onDia} dias={fechas.map((f) => { const d = new Date(`${f}T12:00:00Z`), off = C.horas.filter((h) => h.fecha === f).every((h) => h.llena); return { id: f, dow: DOW(es)[d.getUTCDay()]!, num: String(d.getUTCDate()), off, nota: lleno, l: `${es ? diaLargo(f).es : diaLargo(f).en}${off ? E2(", lleno", ", full") : ""}` }; })} /> : null}
           {C.dia ? <p data-dia-elegido className="lf-leg">{(es ? diaLargo(C.dia).es : diaLargo(C.dia).en).replace(/^./, (x) => x.toUpperCase())}</p> : null}
           <HorasLf l={E2("A qué hora", "What time")} sel={C.sel} onSel={C.onSel} horas={C.horas.filter((h) => h.fecha === C.dia).map((h) => ({ id: h.id, t: horaPared(h.hora), off: h.llena, ...(h.llena ? { nota: lleno } : {}) }))} /></section> : null}
         <div className="lf-gru">
@@ -73,7 +69,7 @@ export function PagoConFecha(p: DatosPagoFecha) {
         {p.acepta ? <p data-acepta-pedido className="lf-leg">{E2("Al enviar el pedido aceptas los ", "By placing the order you accept To'Latino's ")}<a href="/terminos" target="_blank" rel="noopener">{E2("Términos", "Terms")}</a>{E2(" y la ", " and ")}<a href="/privacidad" target="_blank" rel="noopener">{E2("Privacidad", "Privacy policy")}</a>{E2(" de To'Latino.", ".")}</p> : null}
         <div className="lf-solo-c">{boton}</div></aside></div></div>
       <div className="lf-barra">{boton}</div>
-      {otra && P ? <OtraPropina P={P} cierra={() => setOtra(false)} E2={E2} /> : null}
+      {otra && P ? <OtraPropina es={es} de={P.k === "otro" ? P.otra : ""} poner={P.ponerOtra} cierra={() => setOtra(false)} /> : null}
       {p.hojas}
       {T?.abierta && T.modo ? <MetodoPago es={es} tarjetas={T.tarjetas} sel={T.tarjeta?.pm ?? null} declinada={T.declinada} modo={T.modo} pk={T.pk} nota={T.nota} onClose={T.cerrar} onUsar={T.usar} Vista={TarjetasLimpias} /> : null}
       {p.aviso ? <AvisoArriba>{p.aviso}</AvisoArriba> : null}
@@ -93,7 +89,7 @@ export function VencidoLimpio(d: DatosVencido) {
       <div className="lf-dosc"><div className="lf-izq">
         <div className="pf-cab"><span>{d.dib}</span><div><small className="lc-gris">{d.venta}</small><h2 className="lf-gran">{E2("Soltamos lo que tenías", "We released your items")}</h2><p className="lc-gris">{d.dice}</p></div></div>
         <h2>{E2("Lo que tenías", "What you had")}</h2>
-        {d.lineas.map((l, i) => <div key={i} data-tenia={l.p} className="lf-ren pf-ren">{l.foto ? <img src={l.foto} alt="" loading="lazy" /> : <span className="lf-sinf"><Ic n="img" /></span>}<div><b>{l.q} × {l.n}</b><small className={l.hay ? "lc-abi" : "lc-cer"}>{l.hay ?? E2("Se agotó", "Sold out")}</small></div>
+        {d.lineas.map((l, i) => <div key={i} data-tenia={l.p} className="lf-ren pf-ren">{l.foto ? <Foto src={l.foto} alt="" ancho={64} /> : <span className="lf-sinf"><Ic n="img" /></span>}<div><b>{l.q} × {l.n}</b><small className={l.hay ? "lc-abi" : "lc-cer"}>{l.hay ?? E2("Se agotó", "Sold out")}</small></div>
           {l.hay ? null : <button type="button" className="lc-b2" aria-pressed={l.anotada} aria-label={l.anotada ? undefined : E2("Anotarme en la lista de espera", "Join the waitlist")} onClick={l.anotar}>{l.anotada ? E2("Te avisamos", "We’ll tell you") : E2("Avísame", "Notify me")}</button>}</div>)}
       </div>
       <aside className="lf-lado">{d.caben.length ? <><h2>{E2("Lo que queda", "What’s left")}</h2>{d.caben.map((l, i) => <Kv key={i} k={`${l.q} × ${l.n}${l.sum ? `. ${l.sum}` : ""}`} v={conCentavos(l.p)} />)}<CuentaFecha cargos={d.cargos} total={d.total} /></> : null}<div className="lf-solo-c">{botones}</div></aside></div></div>

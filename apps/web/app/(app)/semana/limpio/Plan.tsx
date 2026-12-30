@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · El plan de quien se apuntó, con el dibujo aprobado (interruptor cliente.limpio). Solo pinta: los estados, los montos y lo que se puede hacer llegan de p/[id]/MiPlan.tsx. */
+import { Foto } from "@tolatino/ui";
 import { Hoja } from "@tolatino/ui/limpio-cliente";
 import { CantidadLf, DiceLf, EstadoLf, FilaLf, Kv } from "@tolatino/ui/limpio-formas";
 import type { ReactNode } from "react";
@@ -7,14 +8,14 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { MetodoPago, type Tarjeta } from "../../pago/MetodoPago";
 import { TarjetasLimpias } from "../../pago/limpio/Tarjetas";
 import type { Pago } from "../piezas";
-import { Foto, Lista, Raiz } from "./Comun";
+import { Lista, Raiz } from "./Comun";
 
 type Bi = { es: string; en: string };
 type Platos = { nombre: Bi; foto: string | null; n: number }[];
 
 /* La cabecera de un estado: la misma firma que la de hoy (k, t, s y sus botones). La primera lleva la foto; las que sigan se ven como avisos (semana.css). */
 export function CabPlan({ k, t, s, de, foto, children }: { k: string; t: string; s: string; de?: string; foto?: string; children?: ReactNode }) {
-  return <div className="sm-cab"><div className="sm-cabf">{foto ? <img src={foto} alt="" /> : null}<div>{de ? <small className="sm-de">{de}</small> : null}<span className="lf-est sm-k">{k}</span><h2>{t}</h2><p>{s}</p></div></div>{children}</div>;
+  return <div className="sm-cab"><div className="sm-cabf">{foto ? <Foto src={foto} alt="" sizes="(min-width: 1024px) 700px, 100vw" /> : null}<div>{de ? <small className="sm-de">{de}</small> : null}<span className="lf-est sm-k">{k}</span><h2>{t}</h2><p>{s}</p></div></div>{children}</div>;
 }
 
 export type FilaSemana = { id: string; etiqueta: string; dia: string; t: string; s: string; tag?: [string, string]; der?: [string, () => void]; boton: boolean };
@@ -44,7 +45,7 @@ export function PlanLimpio(d: DatosPlan) {
       lado={d.lado ? <><h2>{d.lado.t}</h2>{d.lado.kv.map(([k, v]) => <Kv key={k} k={k} v={v} />)}{d.lado.total ? <Kv total k={d.lado.total[0]} v={d.lado.total[1]} /> : null}{d.lado.notas.map((x) => <p key={x} className="lf-leg">{x}</p>)}</> : undefined}>
       {d.cabs}
       {d.deci ? <div className="sm-deci">{d.deci}</div> : null}
-      {d.cobrando ? <div className="sm-cob"><img src={d.cobrando.foto} alt="" /><span><b>{d.cobrando.m}</b><small>{d.cobrando.d}</small></span></div> : null}
+      {d.cobrando ? <div className="sm-cob"><Foto src={d.cobrando.foto} alt="" ancho={64} /><span><b>{d.cobrando.m}</b><small>{d.cobrando.d}</small></span></div> : null}
       {d.listas.map((l) => (l.platos.length ? <section key={l.key}><h2>{l.t}</h2><Lista es={d.es} platos={l.platos} />{l.ver ? <button type="button" className="lc-b2 sm-gr2" disabled={d.ocupado} onClick={l.ver}>{E2("Ver el pedido", "See the order")}</button> : null}</section> : null))}
       {d.semanas.length ? <section><h2>{E2("Las que siguen", "Coming up")}</h2>{d.semanas.map((x) => (
         <div key={x.id} className="sm-sem" aria-label={x.etiqueta} role="group"><div><b>{x.dia}</b><small>{x.t.replace(/\.$/, "")}. {x.s}</small>{x.der && !x.boton ? <button type="button" className="lc-lnk" disabled={d.ocupado} onClick={x.der[1]}>{x.der[0]}</button> : null}</div>
@@ -65,4 +66,3 @@ export function Confirmar({ es, extra, ocupado, si, no }: { es: boolean; extra: 
     <div role="alertdialog" aria-label={E2("Terminar mi plan", "End my plan")} className="sm-dialogo"><p>{E2("No se te cobra más.", "You won’t be charged again.")}{extra}</p>
       <div className="sm-deci"><button type="button" className="lc-gde" disabled={ocupado} onClick={si}>{E2("Sí, terminar", "Yes, end it")}</button><button type="button" className="lc-b2" onClick={no}>{E2("Dejarlo", "Keep it")}</button></div></div></Hoja>;
 }
-export { Foto };
