@@ -4,7 +4,7 @@ _Para la sesión nueva que organiza. El repo es público: aquí no hay datos pri
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, respuestas cortas, una pregunta a la vez), repartes, revisas, dibujas lo que falta y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Trabaja en `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Lee: `CLAUDE.md`, las filas LP a MJ de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
+Lee: `CLAUDE.md`, las filas LP a MK de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
 
 ## Quién construye qué
 | Carril | Rama | Qué lleva |
@@ -24,7 +24,7 @@ Lee: `CLAUDE.md`, las filas LP a MJ de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` y `panel.limpio` siguen apagados hasta que el fundador los vea en el sandbox y dé su OK.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
-- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MK, número S-153. Los da esta sesión.
+- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila ML, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue

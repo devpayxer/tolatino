@@ -20,10 +20,11 @@ todo (salvo El Patio).
 3. `docs/diseno/plan/` — producto: reglas maestras, taxonomía, onboarding, admin.
 4. `docs/diseno/entrega/modelo-datos.md` — la base (130 entidades);
    `solo-prototipo.md` — lo que NO se construye.
-5. `docs/diseno/design-system/` — tokens, README y los 132 componentes fuente
-   (`components-web/`). **El código (`packages/ui`) es la fuente de verdad del
-   sistema de diseño**; el proyecto de Claude Design es referencia congelada.
-6. El prototipo navegable (artifact `tolatino-master+`) manda en el comportamiento
+5. **Sistema de diseño (MK): el modelo interactivo aprobado, estilo «Limpio».** Cliente: «Lo que ve el cliente»
+   (fuente en `docs/diseno/entrega/cliente-limpio/`). Negocio: «Panel del negocio» (LS y LT). Manda en aspecto, orden, textos y
+   navegación, y se copia tal cual (MJ). Sus piezas en código viven UNA vez en `packages/ui` y todas las pantallas las usan.
+   Lo de antes (`docs/diseno/design-system/` y sus componentes) vale solo donde «Limpio» todavía no llega, como el Super Admin.
+6. El prototipo de antes (artifact `tolatino-master+`) queda solo para lo que el modelo aprobado no dibuja: manda en el comportamiento
    de cada pantalla. `docs/diseno/referencia/memoria-del-diseno.md` (342 KB): grep,
    nunca leerlo entero.
 
