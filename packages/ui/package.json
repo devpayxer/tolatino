@@ -16,7 +16,11 @@
     "./limpio-frase": "./src/limpio/frase.ts",
     "./limpio-mas": "./src/limpio/Mas.tsx",
     "./limpio-comunidad.css": "./src/limpio/comunidad.css",
-    "./limpio-eventos.css": "./src/limpio/eventos.css"
+    "./limpio-eventos.css": "./src/limpio/eventos.css",
+    "./limpio-hilo.css": "./src/limpio/hilo.css",
+    "./limpio-vecino.css": "./src/limpio/vecino.css",
+    "./limpio-boletos.css": "./src/limpio/boletos.css",
+    "./limpio-evento.css": "./src/limpio/evento.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
