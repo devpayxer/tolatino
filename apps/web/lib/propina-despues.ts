@@ -2,11 +2,14 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { soloCobros } from "./aviso-dinero";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { CAPTURA_TERMINAL, devolverPago, tarjetaDe, tarjetaRechazada, vendedorDeOperacion, type Retenida } from "./cobros";
+import { YA_NO_SE_COBRA } from "./cobro-freno";
+import { alertarNoSeCobra, CAPTURA_TERMINAL, devolverPago, tarjetaDe, tarjetaRechazada, vendedorDeOperacion, type Retenida } from "./cobros";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import { usd } from "./dinero-comun";
+import { alertarOtroMontoPago } from "./dinero-alertas";
 import { guardia } from "./guardia-retencion";
+import { montoVisto } from "./monto-visto";
 import { pasarela, type Verificar } from "./pagos/pasarela";
 import { dePorcentaje, PORCENTAJES, PROPINA_DESPUES, propinaElegida, type PropinaIn } from "./propina-comun";
 import { noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
@@ -63,18 +66,19 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
     if (!e.ok) return await sale({ ok: false, msg: e.msg });
     centavos = e.v;
     if (centavos < PROPINA_DESPUES.min || centavos > PROPINA_DESPUES.max) return await sale(no(`La propina va de ${usd(PROPINA_DESPUES.min)} a ${usd(PROPINA_DESPUES.max)}.`, `Tips go from ${usd(PROPINA_DESPUES.min)} to ${usd(PROPINA_DESPUES.max)}.`));
-    if (centavos !== x.visto) return await sale(no(`La propina es de ${usd(centavos)}. Revísala y toca otra vez.`, `The tip is ${usd(centavos)}. Check it and tap again.`));
+    const vio = montoVisto({ total: x.visto }, { total: centavos }, { total: { es: "la propina es", en: "the tip is" } });
+    if (!vio.vale) return await sale(no(vio.msg.es, vio.msg.en));
     const T = await tarjetaDe(f.negocio);
     if (!T.on || !T.cuenta) return await sale(no("Este negocio no está cobrando con tarjeta ahora.", "This business is not taking cards right now."));
-    const obo = await vendedorDeOperacion(c, f.id), idem = `prop-${x.clave}-${x.pm.slice(-24)}`;
+    const obo = await vendedorDeOperacion(c, f.id);
     const cliente = await pasarela.cliente(userId, x.pm).catch(() => null);
-    const r = await pasarela.retener({ centavos, comision: 0, destino: T.cuenta, pm: x.pm, cliente, idem, meta: { order: x.numero, business_id: f.negocio, tipo: "propina" }, ...(obo ? { aNombreDe: obo } : {}), usuario: { id: userId, negocio: f.negocio } });
+    const r = await pasarela.retener({ centavos, comision: 0, destino: T.cuenta, pm: x.pm, cliente, idem: `prop-${x.clave}-${x.pm.slice(-24)}`, meta: { order: x.numero, business_id: f.negocio, tipo: "propina" }, ...(obo ? { aNombreDe: obo } : {}), usuario: { id: userId, negocio: f.negocio } });
     if (!r.ok) {
       const s = await sale({ ok: false, msg: r.mensaje, ...(noEstaGuardada(r.codigo) ? {} : { tarjeta: true as const }) });
       if ("definitivo" in r && r.definitivo) await tarjetaRechazada(userId, x.pm);
       return s;
     }
-    const retenido: Retenida = { pi: r.pi, que: { es: "Una propina que no se guardó", en: "A tip that was not saved" }, monto: centavos, persona: userId, negocio: f.negocio, ciudad: f.city, llave: idem };
+    const retenido: Retenida = { pi: r.pi, que: { es: "Una propina que no se guardó", en: "A tip that was not saved" }, monto: centavos, persona: userId, negocio: f.negocio, ciudad: f.city, llave: `prop-${x.clave}-${x.pm.slice(-24)}` };
     if (r.estado === "accion") {
       const v = (await import("./pagos/verificacion")).pideVerificar(r);
       if (v) { await c.query("rollback"); return no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...v }); }
@@ -83,8 +87,8 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
     }
     await dinero.tomar(retenido);
     pago = (await c.query<{ id: string }>(
-      `insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, service_cents, status, card_brand, card_last4, held_at, simulated, payment_method, stripe_on_behalf_of)
-       values ($1::bigint, $2::uuid, $3, $4, 'tip', 1 + (select count(*) from payments z where z.operation_id = $1::bigint and z.kind = 'tip'), 'card', $5, $6, $6, 0, 0, 'held', $7, $8, now(), $9, $10, $11) returning id::text`,
+      `insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, stripe_on_behalf_of)
+       values ($1::bigint, $2::uuid, $3, $4, 'tip', 1 + (select count(*) from payments z where z.operation_id = $1::bigint and z.kind = 'tip'), 'card', $5, $6, $6, 0, 'held', $7, $8, now(), $9, $10, $11) returning id::text`,
       [f.id, userId, f.negocio, f.city, r.pi, centavos, r.marca, r.ultimos4, r.pi.startsWith("pi_sim_"), x.pm, r.aNombreDe ?? null])).rows[0]!.id;
     await dinero.guardar();
   } catch (e) {
@@ -99,8 +103,8 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
 
 /* Cobra una propina retenida. «espera»: la pasarela no contestó; la termina el barrido. «no»: ese intento ya no se deja cobrar y queda libre para otro. */
 export async function cobrarPropina(pago: string): Promise<"cobrada" | "espera" | "no"> {
-  const p = (await qAcceso<{ pi: string; n: number; op: string; num: string; uid: string; negocio: string; nombre: string; cliente: string; drv: string | null; rep: string | null }>({ sistema: "cobros" },
-    `select p.stripe_payment_intent as pi, p.amount_cents as n, o.id::text as op, o.number as num, o.user_id::text as uid, o.business_id as negocio, b.name as nombre, coalesce(nullif(btrim(u.first_name), ''), 'Cliente') as cliente, d.user_id::text as drv, d.display_name as rep
+  const p = (await qAcceso<{ pi: string; n: number; op: string; num: string; uid: string; negocio: string; nombre: string; cliente: string | null; drv: string | null; rep: string | null }>({ sistema: "cobros" },
+    `select p.stripe_payment_intent as pi, p.amount_cents as n, o.id::text as op, o.number as num, o.user_id::text as uid, o.business_id as negocio, b.name as nombre, nullif(btrim(u.first_name), '') as cliente, d.user_id::text as drv, d.display_name as rep
        from payments p join operations o on o.id = p.operation_id join businesses b on b.id = o.business_id join users u on u.id = o.user_id left join delivery_drivers d on d.id = o.driver_id where p.id = $1::bigint and p.kind = 'tip' and p.status = 'held'`, [pago])).rows[0];
   if (!p) return "cobrada";
   const r = await pasarela.cobrar(p.pi, p.n, 0);
@@ -108,6 +112,7 @@ export async function cobrarPropina(pago: string): Promise<"cobrada" | "espera" 
   if (!r.ok) {
     const fin = CAPTURA_TERMINAL.has(r.codigo ?? "");
     const u = await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, status = case when $3::boolean then 'failed' else status end, updated_at = now() where id = $1::bigint and status = 'held'`, [pago, r.codigo ?? "error", fin]);
+    if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(p.op, pago, p.n, r.codigo ?? "error");
     if (fin && u.rowCount) await avisar(p.uid, "propina_no", { negocio: p.nombre, monto: usd(p.n) }, { href: `/pedido/${p.num}`, ref: ["order", p.num], unaVez: `propina_no:${pago}` }).catch(() => undefined);
     return fin ? "no" : "espera";
   }
@@ -117,14 +122,15 @@ export async function cobrarPropina(pago: string): Promise<"cobrada" | "espera" 
     return !!u.rowCount;
   });
   if (!hecha) return "cobrada";
-  await avisarNegocio(p.negocio, "biz_propina", { cliente: p.cliente, num: p.num, monto: soloCobros(usd(p.n), { es: "una propina", en: "a tip" }), rep: p.rep ? { es: ` Es de ${p.rep}, que lo llevó.`, en: ` It belongs to ${p.rep}, who delivered it.` } : "" }, { href: `/panel/${p.negocio}/hoy?det=ped:${p.num}`, ref: ["order", p.num], unaVez: `propina:${pago}` }).catch(() => undefined);
+  await alertarOtroMontoPago(pago, p.n, r.cobrado);
+  await avisarNegocio(p.negocio, "biz_propina", { cliente: p.cliente ?? { es: "Cliente", en: "Customer" }, num: p.num, monto: soloCobros(usd(p.n), { es: "una propina", en: "a tip" }), rep: p.rep ? { es: ` Es de ${p.rep}, que lo llevó.`, en: ` It belongs to ${p.rep}, who delivered it.` } : "" }, { href: `/panel/${p.negocio}/hoy?det=ped:${p.num}`, ref: ["order", p.num], unaVez: `propina:${pago}` }).catch(() => undefined);
   if (p.drv) await avisar(p.drv, "rep_propina", { monto: usd(p.n), num: p.num, negocio: p.nombre }, { href: "/repartidor", ref: ["order", p.num], unaVez: `propina_rep:${pago}` }).catch(() => undefined);
   return "cobrada";
 }
 
 /* El barrido: cobra las que quedaron retenidas y devuelve la de un pedido devuelto entero (P5), con la misma llave siempre. */
 export async function barrerPropinas(): Promise<number> {
-  const L = (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select id::text from payments where kind = 'tip' and status = 'held' and held_at < now() - interval '1 minute' order by held_at limit 50`)).rows;
+  const L = (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select p.id::text from payments p where p.kind = 'tip' and p.status = 'held' and p.held_at < now() - interval '1 minute' and not (p.status = 'held' and ${YA_NO_SE_COBRA}) order by p.held_at limit 50`)).rows;
   for (const x of L) await cobrarPropina(x.id).catch((e) => console.error(`[propina] cobro ${x.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   const D = (await qAcceso<{ id: string; n: number }>({ sistema: "cobros" },
     `select p.id::text, cobro_queda(p.id) as n from payments p where p.kind = 'tip' and p.status in ('captured', 'partially_refunded') and cobro_queda(p.id) > 0 and not cobro_en_disputa(p.id)

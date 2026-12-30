@@ -17,6 +17,7 @@ const MOTORES = {
   "rentas.ts": [["renta", "NEG-FIESTA"], ["renta", "NEG-TRANS"]], "fiestas-reservas.ts": [["citas", "NEG-FIESTA"]], "noche-reservas.ts": [["rsv", "NEG-NOCHE"]],
   "inscripciones.ts": [["svc", "NEG-EDU"], ["svc", "NEG-NINOS"], ["svc", "NEG-DEPORTE"]], "viajes.ts": [["citas", "NEG-TRANS"]], "envios.ts": [["citas", "NEG-TRANS"]],
   "evento-privado.ts": [["rsv", "NEG-FOOD"]], "boletos.ts": [["eventos", "NEG-FOOD"], ["eventos", "NEG-FE"]],
+  "propina-despues.ts": [["pedidos", "NEG-FOOD"]], // C-7a · la propina de un pedido ya hecho
   "otra-tarjeta.ts": [["pedidos", "NEG-MERC"], ["shop", "NEG-TIENDA"]], // el mismo cobro, en otra tarjeta
   "renovar-retencion.ts": P, "suscripcion.ts": P, "patrocinio.ts": P, "repartidor-dinero.ts": P, // renueva lo que otro motor retuvo · Pro · patrocinio · repartidores
 };

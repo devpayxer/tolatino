@@ -123,6 +123,8 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
     vehicle_id: SUYO } },
   // C-6 (0855) · La petición de alergia es de su pedido, que también se mueve; la contestó alguien del negocio (o quien pidió, si aprobó un ajuste: su cuenta de entonces queda en el registro).
   "operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },
+  // C-7a (1502) · Quién recibe un pedido para otra persona va con su pedido.
+  "operation_recibe.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
   "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, said_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },

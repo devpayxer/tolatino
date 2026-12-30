@@ -111,7 +111,7 @@ const FL = ['menu_completo', 'comida.cobro_completo'];
     await db.query(`update items set sold_out = true, sold_out_at = now(), sold_out_until = 'manual' where id = $1::bigint`, [RES]);
     m = await PEDIR.menuPublico(B, 'es', null); ok(m.items[COMBO].ago, 'sin ninguna carne, el combo está agotado');
     await niega([{ item: COMBO, ch: conPollo }], /no está disponible/, 'y no se pide');
-    await db.query(`update items set sold_out = false where id = $1::bigint`, [RES]); await db.query(`update items set stock_left = 50 where id = $1::bigint`, [POLLO]);
+    await db.query(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where id = $1::bigint`, [RES]); await db.query(`update items set stock_left = 50 where id = $1::bigint`, [POLLO]);
     await plan('free'); await niega([{ item: COMBO, ch: conPollo }], /no se puede pedir ahora|ya no está en el menú/, 'si el negocio deja Pro, no se vende'); await plan('pro');
     await db.query(`update items set channels = '{dlv}' where id = $1::bigint`, [POLLO]);
     await niega([{ item: COMBO, ch: conPollo }], /«Pollo» se agotó/, 'una parte solo a domicilio no va para recoger');

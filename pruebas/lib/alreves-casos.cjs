@@ -1,5 +1,6 @@
 // 30 dic · Un «al revés» por casos: en cada uno se pone un defecto en un archivo, el guardián tiene que decir SU mensaje, y se restaura. La misma forma de alrevesLineaMenu, en un sitio.
-// Uso: require('../lib/alreves-casos.cjs')('nombreDelGuardian', [[archivo, texto, defecto, 'lo que dice'], …])
+// Devuelve si se cazaron todos y quedó limpio; quien la usa sale con 1 si no.
+// Uso: const bien = require('../lib/alreves-casos.cjs')('nombreDelGuardian', [[archivo, texto, defecto, 'lo que dice'], …])
 const ENT = require('./entorno.cjs'), fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 module.exports = function casos(G, L) {
   const R = ENT.RAIZ; let bien = 0;
@@ -16,5 +17,5 @@ module.exports = function casos(G, L) {
   }
   const limpio = require('./alreves-fin.cjs')(R, { mostrar: true });
   console.log(`\n${bien}/${L.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
-  if (bien !== L.length || !limpio) process.exit(1);
+  return bien === L.length && !!limpio;
 };

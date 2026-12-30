@@ -1,14 +1,12 @@
 -- 1501 · 30 dic 2026 · C-7a (docs/diseno/plan/comida-parte-4.md, reglas P1 a P5). La propina al recoger y la de después.
 --   · comida.propina_recoger: al pedir para recoger, con tarjeta, se puede dejar propina (los mismos porcentajes; nada marcado). Es del negocio y va en operations.tip_cents, como la de siempre.
 --   · comida.propina_despues: una por pedido, ya entregado o recogido y pagado con tarjeta en la app. Es otro cobro del mismo pedido (payments.kind 'tip', que existe desde 0034): sin comisión ni cargo.
---     La base exige lo que no puede fallar: el pedido es suyo, está hecho, se pagó en la app, no pasó el plazo, el monto cabe y no hay otra viva. Con DoorDash ya lo prohíbe 0423.
--- compatible: dos interruptores apagados, dos números de Configuración, un índice y un disparador sobre una clase de cobro que hoy nadie escribe.
+--     La base exige lo que no puede fallar: el pedido es suyo, está hecho, se pagó en la app, no pasó el plazo, el monto cabe y no hay otra viva. Una sola viva: el índice de 1503. Con DoorDash ya lo prohíbe 0423.
+-- compatible: dos interruptores apagados, un número de Configuración y un disparador sobre una clase de cobro que hoy nadie escribe.
 -- Vuelta atrás: apagar los interruptores. Las propinas ya cobradas siguen como cualquier cobro. Nada se borra. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
-
-create unique index if not exists payments_una_propina on payments (operation_id) where kind = 'tip' and status not in ('released', 'failed');
 
 create or replace function payments_propina_despues() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare o operations;
@@ -29,6 +27,7 @@ begin
 end $$;
 drop trigger if exists payments_propina_despues on payments;
 create trigger payments_propina_despues before insert or update of kind, operation_id on payments for each row when (new.kind = 'tip') execute function payments_propina_despues();
+revoke execute on function payments_propina_despues() from public;
 
 insert into feature_flags (key, enabled, scopable, note) values
   ('comida.propina_recoger', false, true, 'C-7a · Propina con tarjeta al pedir para recoger, sin nada marcado. Es del negocio, sin comisión. Por ciudad.'),
@@ -40,12 +39,12 @@ insert into config_keys (key, min, max, def, unit, section, label, help, sort) v
 on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
-select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
+select v.key, v.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
   from (values
-    ('biz_propina', 'biz_enc_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{cliente} dejó {monto} por el pedido #{num}.{rep}","en":"{cliente} left {monto} for order #{num}.{rep}"}'),
-    ('rep_propina', 'enc_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{monto} por el pedido #{num} de {negocio}. Es tuya: te la paga el negocio.","en":"{monto} for order #{num} from {negocio}. It’s yours: the business pays you."}'),
-    ('propina_no', 'enc_cx', '{"es":"Tu propina no se cobró","en":"Your tip was not charged"}', '{"es":"El banco no dejó cobrar los {monto} para {negocio}. No se te cobró nada.","en":"The bank did not allow the {monto} for {negocio}. You weren’t charged."}')
-  ) v (key, base, title, body) join notif_templates t on t.key = v.base
+    ('biz_propina', 'biz', 'biz_enc_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{cliente} dejó {monto} por el pedido #{num}.{rep}","en":"{cliente} left {monto} for order #{num}.{rep}"}'),
+    ('rep_propina', 'tx', 'enc_cx', '{"es":"Te dejaron propina","en":"You got a tip"}', '{"es":"{monto} por el pedido #{num} de {negocio}. Es tuya: te la paga el negocio.","en":"{monto} for order #{num} from {negocio}. It’s yours: the business pays you."}'),
+    ('propina_no', 'tx', 'enc_cx', '{"es":"Tu propina no se cobró","en":"Your tip was not charged"}', '{"es":"El banco no dejó cobrar los {monto} para {negocio}. No se te cobró nada.","en":"The bank did not allow the {monto} for {negocio}. You weren’t charged."}')
+  ) v (key, grp, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 
 select tolatino_privilegios();

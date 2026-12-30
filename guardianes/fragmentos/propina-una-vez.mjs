@@ -9,10 +9,10 @@ export function propinaUnaVez({ existsSync, falla, sinComent, ultimaFn }) {
   if (!pe.includes(`(modo === "delivery" ? D?.tip : b.tip_pick && conTarjeta)`)) no(PE, "al recoger, la propina solo va con tarjeta y donde el negocio y la ciudad la tienen encendida");
   if (!pe.includes(`flag_en_ciudad('comida.propina_recoger', b.city_id) as tip_pick`)) no(PE, "la propina al recoger ya no mira el interruptor de SU ciudad");
   const deja = pd.slice(pd.indexOf("export async function dejarPropina"), pd.indexOf("export async function cobrarPropina"));
-  const orden = ["pg_advisory_xact_lock(hashtextextended('propina:'", "f.monto != null", "!f.puede", "centavos !== x.visto", "pasarela.retener(", "insert into payments", "dinero.guardar()"].map((t) => deja.indexOf(t));
+  const orden = ["pg_advisory_xact_lock(hashtextextended('propina:'", "f.monto != null", "!f.puede", "if (!vio.vale)", "pasarela.retener(", "insert into payments", "dinero.guardar()"].map((t) => deja.indexOf(t));
   if (orden.some((n, i) => n < 0 || (i && n < orden[i - 1]))) no(PD, "antes de retener van, en orden: el candado del pedido, si ya dejó, si se puede y el monto que vio");
   if (!/comision: 0,/.test(deja) || !/pasarela\.cobrar\(p\.pi, p\.n, 0\)/.test(pd)) no(PD, "la propina va sin comisión, al retener y al cobrar");
-  if (!deja.includes("idem = `prop-${x.clave}-")) no(PD, "la llave del cobro sale del toque: con otra, repetirlo cobra dos veces");
+  if (!deja.includes("idem: `prop-${x.clave}-${x.pm.slice(-24)}`")) no(PD, "la llave del cobro sale del toque: con otra, repetirlo cobra dos veces");
   if (!/where o\.user_id = \$1::uuid and o\.number = \$2 and o\.kind = 'order'`/.test(pd)) no(PD, "solo se ve y se deja en un pedido suyo");
   if (!pd.includes("idem: `prd-${x.id}`")) no(PD, "lo que vuelve con el pedido devuelto entero va con una sola llave por propina");
   if (!sinComent(BA).includes(`["propinas",`)) no(BA, "el barrido ya no termina las propinas que quedaron retenidas");

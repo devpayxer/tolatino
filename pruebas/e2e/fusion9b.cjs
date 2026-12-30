@@ -154,6 +154,16 @@ const CASOS = {
     await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
     return [{ donde: `operation_id = ${o}` }];
   },
+  // C-7a (1502) · Quién recibe un pedido para otra persona: la escribe quien pide, con el interruptor de la ciudad (se deshace con la prueba).
+  'operation_recibe.user_id': async (x) => {
+    const o = (await x.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, client_key, is_test) values ($1, 'order', 'hzl', $2, $3, 'pending', 'pickup', 'entrega', 1000, 1000, gen_random_uuid(), true) returning id`, [String(9e8 + crypto.randomInt(9e7)), x.biz, x.D])).id;
+    const antes = await x.q1(`select current_setting('tolatino.acceso', true) as a, current_setting('tolatino.acceso_firma', true) as f`);
+    await x.q(`update feature_flags set enabled = true, scope = 'all' where key = 'comida.otra_persona'`);
+    await ACC.ponerAcceso({ query: x.q }, { usuario: x.D });
+    await x.q(`insert into operation_recibe (operation_id, city_id, business_id, user_id, nombre) select id, city_id, business_id, user_id, 'Rosa' from operations where id = $1`, [o]);
+    await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
+    return [{ donde: `operation_id = ${o}` }];
+  },
   // P-3 (0558) · Lo apartado en un mercado de agricultores (no cobra nada) se mueve, también en el puesto que lleva la cuenta que queda.
   'puesto_apartados.user_id': async (x) => {
     const aparta = async (nombre) => { const p = (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre) values ('mercado-agricultores-hzl', 'hzl', $1) returning id`, [nombre])).id;
@@ -1099,8 +1109,8 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     await q(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [x.D, x.H]);
     const st2 = {};
     for (const u of ['D', 'H']) st2[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
-    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 3 && st.H.reportes === 1 && st.D.pedidos === 0,
-      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 3 pedidos (uno, el de la petición de alergia) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
+    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 4 && st.H.reportes === 1 && st.D.pedidos === 0,
+      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 4 pedidos (uno, el de la petición de alergia; otro, para otra persona) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
     if (parar('3')) throw PARAR;
 
     // ── 4 · La base tampoco lo deja ──

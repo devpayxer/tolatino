@@ -25,6 +25,7 @@ begin
    where i.id = l.item_id and i.business_id = new.business_id and (i.stock_mode = 'qty' or i.stock_mode = 'day' and i.stock_day = (new.sent_at at time zone zona_ciudad(new.city_id) - interval '6 hours')::date);
   return null;
 end $$;
+revoke execute on function camion_inventario_vuelve() from public;
 
 insert into feature_flags (key, enabled, scopable, note) values
   ('comida.cobro_completo', false, true, 'C-6 · Pedir y pagar combos, opciones en dos pasos, cantidad por opción y medias libras. Por ciudad; pide además menu_completo. Apagarlo solo deja de venderlos: los pedidos hechos siguen su curso.')
