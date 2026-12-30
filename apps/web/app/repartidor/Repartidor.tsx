@@ -34,7 +34,7 @@ import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarParado, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
-import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
+import { compartirRuta, dejarDeCompartir, esTelefono, estadoRuta, guardarPrevia, puedeCompartir, rutaPrevia, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
 import { vibrar } from "@/lib/nativo/haptica";
 import { horaCorta } from "@/lib/mapa-ruta";
@@ -148,24 +148,42 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
   // del permiso sale antes de que el sistema pregunte. Mientras hay entrega activa, la pantalla se queda encendida.
-  const { hoja: hojaPermiso, conPermiso } = usePermiso(es), [ruta, setRuta] = useState<EstadoRuta | null>(null), [sinUbic, setSinUbic] = useState<"negado" | "sin_gps" | "no" | null>(null);
+  const { hoja: hojaPermiso, conPermiso } = usePermiso(es), [ruta, setRuta] = useState<EstadoRuta | null>(null), [sinUbic, setSinUbic] = useState<"negado" | "sin_gps" | "no" | "pc" | null>(null);
+  // 26 dic · `enOtra`: otra sesión suya comparte esta entrega; se dice en la banda, con «Compartir» para traerla aquí.
+  const [enOtra, setEnOtra] = useState(false), sinUbicR = useRef(sinUbic); useEffect(() => { sinUbicR.current = sinUbic; }, [sinUbic]);
+  const empezando = useRef(false); // con la hoja del permiso abierta no se pide otro token
   const iniciar = useCallback((tk: TokenRuta) => {
-    void conPermiso("ubicacion",
-      () => { void compartirRuta(tk, es).then((r) => { setSinUbic(r === "ok" ? null : r); void estadoRuta().then(setRuta); }); },
-      () => setSinUbic("no"));
+    setEnOtra(false); empezando.current = true;
+    void guardarPrevia(tk).then(() => conPermiso("ubicacion",
+      () => { void compartirRuta(tk, es).then((r) => { setSinUbic(r === "ok" ? null : r); void estadoRuta().then(setRuta); }).finally(() => { empezando.current = false; }); },
+      () => { empezando.current = false; setSinUbic("no"); }));
   }, [conPermiso, es]);
   const abierta = rutas[0]?.numero ?? null;
   useEffect(() => {
-    if (!abierta) { void dejarDeCompartir(); void mantenerEncendida(false); setRuta(null); return; }
+    if (!abierta) { void dejarDeCompartir(); void mantenerEncendida(false); setRuta(null); setEnOtra(false); return; }
     void mantenerEncendida(true);
-    let vivo = true;
+    let vivo = true, pidiendo = false, vuelta = 0;
+    // Sola: el servidor no se la quita a otra sesión que esté compartiendo (dice `enOtra`); cuando esa lleve un rato callada, sí la da.
+    // Quien no puede compartir (sin permiso, sin GPS, o dijo «Ahora no») pregunta para decir la verdad en la banda, sin llevarse el token.
+    const pedir = async () => {
+      if (pidiendo || empezando.current) return;
+      pidiendo = true;
+      const puede = sinUbicR.current === "no" ? "no" : await puedeCompartir().catch(() => "sin_gps" as const);
+      const tk = vivo && !empezando.current ? await repRutaReanudar(abierta, false, rutaPrevia(abierta), puede === true, esTelefono()).catch(() => undefined) : undefined;
+      pidiendo = false;
+      if (tk && "token" in tk) { if (vivo) iniciar(tk); else await guardarPrevia(tk); return; }
+      if (!vivo || tk === undefined) return;
+      setEnOtra(!!tk); if (!tk && puede !== true) setSinUbic(puede); else if (!tk && !esTelefono()) setSinUbic("pc"); // una computadora no la toma sola: solo con «Compartir»
+    };
     void estadoRuta().then(async (e) => {
       if (!vivo) return;
       setRuta(e);
       // La app se volvió a abrir con la entrega en curso y el teléfono no comparte: token nuevo (solo si la ruta sigue abierta para ti).
-      if (!e.activo || e.entrega !== abierta) { const tk = await repRutaReanudar(abierta).catch(() => null); if (vivo && tk) iniciar(tk); }
+      if (!e.activo || e.entrega !== abierta) await pedir();
     });
-    const i = setInterval(() => { void estadoRuta().then((e) => { if (vivo) setRuta(e); }); }, 5000);
+    // Si este teléfono deja de compartir (otra sesión la tomó) o espera a que la otra calle, lo vuelve a preguntar cada 15 s: nunca se queda la entrega sin nadie.
+    const i = setInterval(() => { void estadoRuta().then((e) => { if (!vivo) return; setRuta(e); if (e.activo) { setEnOtra(false); return; }
+      if (++vuelta % 3 === 0 && !sinRed()) void pedir(); }); }, 5000);
     return () => { vivo = false; clearInterval(i); };
   }, [abierta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void mantenerEncendida(false); }, []);
@@ -492,7 +510,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   for (const x of colaRechazados.filter((y) => !(viaje && viaje.id === y.numero))) { B.push({ type: "note", tone: "warn", icon: "warning", t: x.no ? (es ? x.no.es : x.no.en) : "" }); B.push({ type: "acts", items: [{ l: E2("Ver el viaje y reintentar", "See the trip and retry"), v: "secondary", icon: "pin", off: pend, onClick: () => reintentarCola(x.numero) }] }); }
   const TAG: Record<string, [string, string]> = { accepted: [E2("POR RECOGER", "TO PICK UP"), "neutral"], preparing: [E2("EN COCINA", "COOKING"), "neutral"], ready: [E2("LISTO PARA RECOGER", "READY"), "action"], on_the_way: [E2("EN CAMINO", "ON THE WAY"), "action"], delivered: [E2("ENTREGADO", "DELIVERED"), "signal"] };
   const fila = (x: EntregaRep): Fila => ({ key: x.numero, icon: x.status === "done" ? "check" : "truck", t: `${numVisible(x.numero)} · ${x.calle ?? E2("Sin dirección", "No address")}`,
-    s: `${x.encargo ? `${E2("Encargo", "Special order")} · ${E2(franjaRepTexto(x.encargo).es, franjaRepTexto(x.encargo).en)} · ` : ""}${x.negocio.nombre} · ${x.cliente}${x.cobroPorAclarar ? ` · ${E2("no cobres", "do not collect")}` : x.efectivo != null ? ` · ${x.status === "done" ? `${E2("cobraste", "you collected")} ${money(x.cobrado ?? x.efectivo)}` : `${E2("cobrar", "collect")} ${money(x.efectivo)}`}` : x.sinCobrar ? E2(" · con tarjeta", " · by card") : x.pagado ? E2(" · pagado", " · paid") : ""}`,
+    s: `${x.encargo ? `${x.encargo.pedido ? E2("Pedido", "Order") : E2("Encargo", "Special order")} · ${E2(franjaRepTexto(x.encargo).es, franjaRepTexto(x.encargo).en)} · ` : ""}${x.negocio.nombre} · ${x.cliente}${x.cobroPorAclarar ? ` · ${E2("no cobres", "do not collect")}` : x.efectivo != null ? ` · ${x.status === "done" ? `${E2("cobraste", "you collected")} ${money(x.cobrado ?? x.efectivo)}` : `${E2("cobrar", "collect")} ${money(x.efectivo)}`}` : x.sinCobrar ? E2(" · con tarjeta", " · by card") : x.pagado ? E2(" · pagado", " · paid") : ""}`,
     tag: (TAG[x.status === "done" ? "delivered" : x.stage] ?? TAG.accepted!)[0], tone: (TAG[x.status === "done" ? "delivered" : x.stage] ?? TAG.accepted!)[1], chev: true, onClick: () => ir(`?p=${x.numero}`),
     bd: x.status === "confirmed" ? "1.5px solid var(--tl-ink)" : undefined });
 
@@ -612,7 +630,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   } else if (det) {
     // DLV-PEDIDOS · detalle con el paso que sigue (botón grande).
     const x = det, cash = x.efectivo != null, vivo = x.status === "confirmed";
-    B.push({ type: "head", eye: `${x.negocio.nombre.toUpperCase()} · ${x.mercado ? E2("PEDIDO DEL MERCADO", "MARKET ORDER") : x.encargo ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} ${numVisible(x.numero)}`, t: x.calle ?? E2("Entrega", "Delivery"), s: [x.apto, x.zip, x.mi != null ? `${x.mi} mi` : null].filter(Boolean).join(" · "), onBack: () => ir(t === "inicio" ? "" : `?t=${t}`) });
+    B.push({ type: "head", eye: `${x.negocio.nombre.toUpperCase()} · ${x.mercado ? E2("PEDIDO DEL MERCADO", "MARKET ORDER") : x.encargo && !x.encargo.pedido ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} ${numVisible(x.numero)}`, t: x.calle ?? E2("Entrega", "Delivery"), s: [x.apto, x.zip, x.mi != null ? `${x.mi} mi` : null].filter(Boolean).join(" · "), onBack: () => ir(t === "inicio" ? "" : `?t=${t}`) });
     B.push({ type: "kv", items: [{ k: E2("CLIENTE", "CUSTOMER"), v: x.cliente }, { k: E2("LLEGA", "ARRIVES"), v: x.encargo ? E2(franjaRepTexto(x.encargo).es, franjaRepTexto(x.encargo).en) : x.llega ?? x.listo ?? "—" },
       { k: E2("COBRO", "PAYMENT"), v: x.cobroPorAclarar ? E2("No cobres: se está aclarando", "Do not collect: being sorted out") : cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.cobrado ?? x.efectivo!)} en efectivo`, `${money(x.cobrado ?? x.efectivo!)} cash collected`)) : x.espera ? E2("El pago todavía no está confirmado", "The payment is not confirmed yet") : x.sinCobrar ? E2("Con tarjeta: el cobro sigue pendiente. No le cobres tú: lo ve el negocio.", "By card: the charge is still pending. Do not collect it: the business handles it.") : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
       { k: E2("PROPINA", "TIP"), v: cash && x.cobrado != null ? money(repartirEfectivo(x.cobrado, x.efectivo!, x.propina).propina) : x.propina ? cash && vivo ? E2(`${money(x.propina)} · te la quedas`, `${money(x.propina)} · you keep it`) : money(x.propina) : "—" }] });
@@ -628,7 +646,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
           { l: E2("Volver", "Back"), v: "secondary", onClick: () => setYaCobre(null) }] });
       }
     }
-    if (x.encargo && vivo) B.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Encargo: se entrega ${x.encargo.dia ? "el " : "hoy, "}${franjaRepTexto(x.encargo).es}, en la mano.`, `Special order: deliver ${x.encargo.dia ? "on " : "today, "}${franjaRepTexto(x.encargo).en}, handed over in person.`) });
+    if (x.encargo && vivo) B.push({ type: "note", tone: "info", icon: "calendar", t: x.encargo.pedido ? E2(`Pedido para otro día: se entrega ${x.encargo.dia ? "el " : "hoy, "}${franjaRepTexto(x.encargo).es}, en la mano.`, `Order for a set day: deliver ${x.encargo.dia ? "on " : "today, "}${franjaRepTexto(x.encargo).en}, handed over in person.`) : E2(`Encargo: se entrega ${x.encargo.dia ? "el " : "hoy, "}${franjaRepTexto(x.encargo).es}, en la mano.`, `Special order: deliver ${x.encargo.dia ? "on " : "today, "}${franjaRepTexto(x.encargo).en}, handed over in person.`) });
     // 9n · El envío del mercado: ya está pesado y pagado con tarjeta (no se cobra nada al entregar) y siempre lleva prueba.
     if (x.mercado && vivo) B.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedido del mercado: ya está pesado y pagado con tarjeta, no cobras nada. Al entregar, toma la foto o escribe el código que te dice el cliente: es obligatorio.", "Market order: it is already weighed and paid by card, you collect nothing. On delivery, take the photo or type the code the customer tells you: it is required.") });
     // 9n · Sin el teléfono del cliente (§6 #20): «Escribir» le manda un mensaje dentro de la app; para hablar, «Llamar al cliente» (9w-12p1: número oculto) o al negocio.
@@ -822,14 +840,21 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, avisoPanel(err)); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la
   // ruta abierta. Verde con la hora de la última posición que llegó al servidor; sin señal, cuántas esperan; si el teléfono no comparte, por qué.
+  // Lo toca la persona: sí la toma, si esta página puede compartir (primero el permiso, después el token).
+  const compartirAqui = () => { if (abierta) void conPermiso("ubicacion", () => { void puedeCompartir().then(async (puede) => {
+    if (puede !== true) { setSinUbic(puede); return; }
+    const tk = await repRutaReanudar(abierta, true); if (tk && "token" in tk) iniciar(tk); }).catch(() => undefined); }, () => setSinUbic("no")); };
   const band: Bloque | null = !abierta ? null
+    : enOtra && !ruta?.activo ? { type: "note", tone: "warn", icon: "pin", t: E2(`Entrega #${abierta}: tu ubicación se comparte desde otro teléfono o pestaña. Toca «Compartir» para hacerlo desde aquí.`, `Delivery #${abierta}: your location is being shared from another phone or tab. Tap “Share” to do it from here.`),
+        cta: E2("Compartir", "Share"), onCta: compartirAqui }
     : sinUbic ? { type: "note", tone: "danger", icon: "pin", t: sinUbic === "sin_gps" ? E2(`Entrega #${abierta}: este navegador no da tu ubicación. Usa la app To’Latino Repartidor para que el negocio y el cliente vean por dónde vas.`, `Delivery #${abierta}: this browser can’t give your location. Use the To’Latino Repartidor app so the business and the customer can see where you are.`)
         : E2(`Entrega #${abierta}: no estás compartiendo tu ubicación. El negocio y el cliente no ven por dónde vas.`, `Delivery #${abierta}: you are not sharing your location. The business and the customer can’t see where you are.`),
-        cta: E2("Compartir", "Share"), onCta: () => { void repRutaReanudar(abierta).then((tk) => { if (tk) iniciar(tk); }); } }
-    : ruta?.activo && ruta.sinSenal ? { type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal · se envía al volver${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "posición espera" : "posiciones esperan"}` : ""}`, `No signal · it sends when it’s back${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "position waiting" : "positions waiting"}` : ""}`) }
-    : { type: "note", tone: "ok", icon: "pin", t: (() => { const u = ruta?.ultima ? new Date(ruta.ultima).toISOString() : rutas[0]?.ultima ?? null;
-        return E2(`Compartiendo tu ubicación · Entrega #${abierta}${u ? ` · última ${horaCorta(u, true)}` : " · esperando la primera posición"}. Al marcar «Entregado» deja de compartirse.`,
-          `Sharing your location · Delivery #${abierta}${u ? ` · last sent ${horaCorta(u, false)}` : " · waiting for the first position"}. It stops when you mark “Delivered”.`); })() };
+        cta: E2("Compartir", "Share"), onCta: compartirAqui }
+    : !ruta?.activo ? { type: "note", tone: "ink", icon: "pin", t: E2(`Entrega #${abierta}: tu ubicación todavía no se comparte.`, `Delivery #${abierta}: your location isn’t being shared yet.`) }
+    : ruta.sinSenal ? { type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal · se envía al volver${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "posición espera" : "posiciones esperan"}` : ""}`, `No signal · it sends when it’s back${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "position waiting" : "positions waiting"}` : ""}`) }
+    : { type: "note", tone: "ok", icon: "pin", t: (() => { const n = ruta.entrega ?? abierta, u = ruta.ultima ? new Date(ruta.ultima).toISOString() : rutas.find((x) => x.numero === n)?.ultima ?? null;
+        return E2(`Compartiendo tu ubicación · Entrega #${n}${u ? ` · última ${horaCorta(u, true)}` : " · esperando la primera posición"}. Al marcar «Entregado» deja de compartirse.`,
+          `Sharing your location · Delivery #${n}${u ? ` · last sent ${horaCorta(u, false)}` : " · waiting for the first position"}. It stops when you mark “Delivered”.`); })() };
   return (
     <div className="min-h-dvh bg-paper pb-[110px]">
       {band ? <div data-banda="ubicacion" className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top))] backdrop-blur-[14px]"><div className="mx-auto max-w-[560px]"><PanelBloques bloques={[band]} /></div></div> : null}

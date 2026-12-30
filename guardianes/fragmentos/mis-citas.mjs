@@ -1,6 +1,7 @@
 // 24 dic (E-6 · 1250, docs/diseno/plan/carril-equipo.md) · Guardián misCitasSoloLoMio. Quien solo tiene «Mis citas» (own) ve y mueve las citas que atiende, y nada más:
 //   (1) una regla (quienCita), y citaPaso la pregunta dentro de su transacción, con la cita ya leída y bloqueada; cerrar, que cobra antes, se corta antes;
 //   (2) un lector (lib/citas-quien.ts), con su lista de llaves: sin dinero, sin historial, sin lo privado, y la dirección y el teléfono solo con la cita viva;
+//   (2b) HGR-64: del trabajo que el cliente aprobó sale solo el nombre, y solo con la cita viva: su lector (lib/trabajo-aprobado.ts) no lee ninguna columna de dinero;
 //   (3) la acción pide «own» y deja su auditoría; «Mis citas» y «Hoy y pedidos» no se guardan juntas (juntas saltaban la espera de los clientes reservados);
 //   (3b) si el cliente avisó que no estaría, desde aquí se llama, se dice por qué y se manda la foto; «Llamar» solo da el teléfono de la cita que lleva;
 //   (4) los avisos salen de la base (un disparador), no llevan al cliente, y no van a quien ya recibe los del negocio.
@@ -24,6 +25,11 @@ export function misCitasSoloLoMio({ falla, sinComent, ultimaFn, readFileSync }) 
   pide(L, l, /casa = r\.viva && r\.dom \? await direccionCita\([^;]*carro = r\.viva && r\.dom && r\.rubro === "auto" \? await lugarCita\(/, "la dirección sale solo con la cita viva y a domicilio");
   pide(L, l, /pide: reservado \? \[\] : .*?nota: reservado \? null : r\.nota/, "en Doctores, abogados y Niños sale lo que el cliente escribió");
   pide(L, l, /o\.done_at > now\(\) - interval '\$\{DIAS_TERMINADA\} days'/, "las terminadas se quedan para siempre en su agenda");
+  // (2b)
+  const TA = "apps/web/lib/trabajo-aprobado.ts", ta = lee(TA);
+  if (/_cents|parts|labor|hours|final|\bwhy\b|payments|operations|l\.\*|select \*/.test(ta) || !/select l\.title->>'es' as es, coalesce\(nullif\(l\.title->>'en', ''\), l\.title->>'es'\) as en from estimate_lines l join/.test(ta)) falla(G, TA, 0, "del trabajo aprobado sale algo más que su nombre");
+  pide(TA, ta, /where l\.operation_id = \$1::bigint and l\.decision = 'ok' and/, "a quien atiende le sale trabajo que el cliente no aprobó");
+  pide(L, l, /aprobado: r\.viva && !reservado \? await trabajoAprobado\(r\.id\) : \[\]/, "el trabajo aprobado sale solo con la cita viva, y nunca en Doctores, abogados y Niños");
   // (3)
   // Cada acción de «Mis citas», por separado: pide su parte y deja su auditoría.
   const acc = a.split("export async function ").slice(1); if (acc.length < 2) falla(G, A, 0, "faltan las acciones de «Mis citas»: marcar y llamar");

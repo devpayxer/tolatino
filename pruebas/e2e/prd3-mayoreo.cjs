@@ -486,6 +486,9 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     if (bpAntes) await q(`delete from fee_rules where id = $1::bigint`, [bpAntes]).catch(() => undefined);
+    // 27 dic · Su sugerido se borra: suelto, plantilla-producto cuenta uno de más.
+    try { const T = `(select id from service_templates where key = $1)`, K = [`prd3_${RUN}`]; await q(`update items set template_id = null where template_id in ${T}`, K); for (const t of ['item_text_reviews', 'catalogo_frases']) await q(`delete from ${t} where template_id in ${T}`, K); await q(`delete from service_templates where key = $1`, K); }
+    catch (e) { fallas++; console.log('  ✗ su sugerido no se quitó:', String(e.message).slice(0, 200)); }
     await q(`update businesses set status = 'suspended' where id = any($1)`, [[B, OTRO, TIENDA]]).catch(() => undefined); await db.end().catch(() => undefined);
   }
   console.log(`\n${fallas ? '✗' : '✓'} prd3-mayoreo: ${checks - fallas}/${checks}`);

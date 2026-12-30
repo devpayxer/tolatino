@@ -4,7 +4,7 @@ _Pantallas: ADM-NEG › pestaña **Dinero** (`/admin/negocios/{id}?tab=din`), te
 copiloto del equipo). Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cifras de 90 días:** cobrado con tarjeta, retenido ahora (apartado en la tarjeta y sin cobrar: pedidos que el negocio todavía no acepta y, por ejemplo, pedidos del mercado aceptados que aún no se entregan), devuelto y lo que se quedó To'Latino de lo cobrado, sin lo devuelto (la comisión del negocio más, en pedidos con tarjeta, el cargo de servicio y el de pedido pequeño que pagó el cliente).
+- **Cifras de 90 días:** cobrado con tarjeta, retenido ahora (apartado en la tarjeta y sin cobrar: pedidos que el negocio todavía no acepta y, por ejemplo, pedidos del mercado aceptados que aún no se entregan), devuelto y **COMISIÓN TO'LATINO**: la que queda después de lo devuelto. Lo que pagó el cliente en cargos (el de servicio y el de pedido pequeño) se dice aparte, debajo.
 - **Stripe:** estado de la cuenta de cobro (habilitada, falta verificar, restringida o sin conectar), los últimos 4 del
   banco y cómo salen los pagos (cada semana, los martes). Lista de los pagos al banco de las últimas semanas con su estado:
   ENVIADO, PRÓXIMO o EN PAUSA.
@@ -13,7 +13,10 @@ copiloto del equipo). Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
 - **Plan y facturas:** plan, estado (prueba, Pro, cobro fallido, cortesía, Free), próximo cobro y desde cuándo; los cobros de
   Pro, los fallidos y lo que hizo el equipo. Acciones: **Pro de cortesía** (30, 60 o 90 días), **Quitar cortesía**,
   **Extender prueba** (7, 14 o 30 días), **Reintentar cobro** y **Anular suscripción**.
-- **Cobros con tarjeta:** los últimos 12 (número, cliente, tarjeta, comisión, devuelto) y «Ver en Transacciones».
+- **Cobros con tarjeta:** los últimos 12 (número, cliente, tarjeta, comisión, devuelto) y «Ver en Transacciones». Si se devolvió una parte, la comisión que sale es la que queda, aquí y en Transacciones.
+- **La comisión que queda** es la misma cifra en esta ficha, en Transacciones, en Ingresos, en la orden de boletos y en el panel del negocio: en un cobro normal baja en la misma proporción que lo devuelto; en un boleto, si cancela el comprador
+  pierde su cargo de servicio y To'Latino se lo queda entero ($3 de un boleto de $40), si devuelve el organizador o se cancela el evento no queda, y si el banco le da la razón al comprador en una disputa tampoco; en una venta con fecha
+  del Fogón, la de su liquidación.
 
 ## Quién puede
 | Acción | Permiso |
@@ -56,7 +59,7 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 ## English
 
 ### What it does
-- **90-day numbers:** charged by card, held now (held on the card and not charged yet: orders the business has not accepted and, for example, accepted market orders not delivered yet), refunded, and what To'Latino kept from what was charged, minus refunds (the business commission plus, on card orders, the service fee and small order fee the customer paid).
+- **90-day numbers:** charged by card, held now (held on the card and not charged yet: orders the business has not accepted and, for example, accepted market orders not delivered yet), refunded, and **TO'LATINO FEE**: what remains after refunds. The charges the customer paid (service fee and small order fee) are shown separately, below it.
 - **Stripe:** status of the payout account (enabled, needs verification, restricted or not connected), the bank's last 4 digits and how payouts
   go out (every week, on Tuesdays). A list of the bank payouts of the last weeks with their status: SENT, NEXT or PAUSED.
 - **Pause payouts / Resume payouts** (with a reason): the business keeps charging, but nothing goes out to the bank until you resume. For
@@ -64,7 +67,10 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 - **Plan and invoices:** plan, status (trial, Pro, failed charge, courtesy, Free), next charge and since when; Pro charges, failed ones and what
   the team did. Actions: **Courtesy Pro** (30, 60 or 90 days), **Remove courtesy**, **Extend trial** (7, 14 or 30 days), **Retry charge** and
   **Cancel subscription**.
-- **Card charges:** the last 12 (number, customer, card, fee, refunded) and «See in Transactions».
+- **Card charges:** the last 12 (number, customer, card, fee, refunded) and «See in Transactions». If part was refunded, the fee shown is what remains, here and in Transactions.
+- **The fee that remains** is the same number on this page, in Transactions, in Revenue, on the ticket order and in the business panel: on a regular charge it goes down in the same proportion as the refund; on a ticket, if the buyer cancels
+  they lose their service fee and To'Latino keeps all of it ($3 of a $40 ticket), if the organizer refunds or the event is canceled nothing remains, and neither does it if the bank sides with the buyer in a dispute; on a Fogón dated sale,
+  the one in its payout.
 
 ### Who can
 | Action | Permission |

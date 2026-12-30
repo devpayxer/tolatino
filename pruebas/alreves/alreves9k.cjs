@@ -95,6 +95,9 @@ const casos = [
   ['devolverDiceLoQueQueda', DEQ, ' and not cobro_en_disputa(p.id) then cobro_tope_equipo(p.id) else 0 end`;', ' then cobro_tope_equipo(p.id) else 0 end`;'],
   ['devolverDiceLoQueQueda', DEQ, 'then cobro_tope_equipo(p.id) else 0 end`;', 'then p.amount_cents - p.refunded_cents else 0 end`;'],
   ['devolverDiceLoQueQueda', ATX, 'sum(${QUEDA_COBRO})', 'sum(p.amount_cents)'],
+  ['devolverDiceLoQueQueda', ATX, 'coalesce(sum(kq.com), 0)::int as comision', 'coalesce(sum(p.fee_cents), 0)::int as comision'], // HGR-63
+  ['devolverDiceLoQueQueda', 'apps/web/lib/admin-dinero.ts', 'k.com as comision, p.refunded_cents', 'p.fee_cents as comision, p.refunded_cents'],
+  ['devolverDiceLoQueQueda', CB, 'p.amount_cents as monto, kq.com as comision', 'p.amount_cents as monto, p.fee_cents as comision'],
   ['devolverDiceLoQueQueda', ATX, '($2::jsonb -> o.kind) ? p.kind and', "p.kind = 'deposit' and"],
   ['devolverDiceLoQueQueda', TX, 'kinds: KINDS[o.kind]!', 'kinds: ["deposit"]'],
   ['devolverDiceLoQueQueda', ATX, 'p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena', "p2.operation_id = o.id and p2.kind = 'deposit' and cobro_en_disputa(p2.id)) as frena"],

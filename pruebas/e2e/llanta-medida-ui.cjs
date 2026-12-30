@@ -12,6 +12,7 @@
 // Uso: PRUEBAS_URL=http://localhost:3130 PRUEBAS_DB_CONT=tlc1-db PRUEBAS_DB_PUERTO=5434 PRUEBAS_SALIDA=/tmp/tl-c1 PRUEBAS_CAP_LLANTA=docs/capturas/c2b2 node pruebas/e2e/llanta-medida-ui.cjs
 const path = require('path');
 const ENT = require('../lib/entorno.cjs');
+const { hidratado } = require('../lib/hidratado.cjs');
 const tel = require('../lib/telefono-libre.cjs');
 const { chromium } = require('playwright');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
@@ -153,7 +154,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
       ok(await boton.isVisible(), `${V.k}: el botón de la fila dice «Preguntar precio»`);
       await fila.evaluate((x) => x.scrollIntoView({ block: 'center' }));
       await foto(pg, 'ficha-preguntar-precio', V);
-      await nombre.click();
+      await (await hidratado(nombre)).click(); // 25 dic · antes de hidratar, el toque cae en el HTML del servidor y la hoja no abre
       await pg.locator('[role="dialog"] [data-pm]').first().waitFor({ timeout: 60000 });
       const hoja = pg.locator('[role="dialog"]').first();
       await foto(pg, 'ficha-hoja-preguntar-precio', V);

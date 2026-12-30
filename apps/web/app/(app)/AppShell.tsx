@@ -4,6 +4,7 @@ import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Pendiente } from "@/app/Pendiente";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
@@ -14,11 +15,16 @@ import { Desplegable, type AnclaBuscar } from "./buscar/Desplegable";
 import { abrirTeclado } from "./buscar/teclado";
 import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 import { useAvisoFallo } from "./AvisoFallo";
+import type { NegocioMenu } from "@/lib/panel";
+
+// 27 dic · El menú del avatar (tus negocios, Mi cuenta y Cerrar sesión) solo se baja cuando quien tiene negocio lo toca.
+const MenuCuenta = dynamic(() => import("./MenuCuenta").then((m) => m.MenuCuenta));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { SiteHeader, BottomNav } = UI as unknown as Record<"SiteHeader" | "BottomNav", ComponentType<any>>;
 
 export type TextosShell = { searchIn: string; searchDesk: string; nav: readonly string[]; tabs: readonly string[]; login: string; publish: string };
+export type YoShell = { iniciales: string; avisos?: number; negocios?: NegocioMenu[] };
 export type CiudadShell = { nombre: string; corto: string; abierta: boolean; radio: string; radioMovil: string };
 // Pantallas que muestran «Pronto» cuando la ciudad que estás viendo todavía no abre (prototipo isPronto).
 const CON_CIUDAD = /^\/($|negocios|c\/|buscar|abierto|mapa|eventos)/;
@@ -31,12 +37,12 @@ function useDesk() {
 const RUTAS: Record<string, string> = { home: "/", neg: "/negocios", com: "/comunidad", evt: "/eventos", me: "/cuenta" };
 const ICONOS = ["home", "store", "users", "ticket", "wallet"]; // prototipo navIcons
 
-export function AppShell(p: { lang: "es" | "en"; t: TextosShell; yo: { iniciales: string; avisos?: number } | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean }) {
+export function AppShell(p: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean }) {
   // C-002 · Una página puede poner su propio buscador en el header (la categoría: «Buscar en Comida y Bebidas»).
   return <ProveedorBuscador>{(bp) => <Marco {...p} bp={bp} />}</ProveedorBuscador>;
 }
 
-function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, bp }: { lang: "es" | "en"; t: TextosShell; yo: { iniciales: string; avisos?: number } | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; bp: BuscadorPagina }) {
+function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, bp }: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; bp: BuscadorPagina }) {
   const desk = useDesk();
   const router = useRouter();
   const ruta = usePathname();
@@ -66,18 +72,22 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
     setSel({ pedir: false });
   };
   const cerrar = useCallback(() => setSel(null), []);
+  // 27 dic · Quien tiene negocio entra a su panel desde arriba: el botón «Mi negocio» (computadora) y el avatar (teléfono y computadora), que abre su menú.
+  const negocios = yo?.negocios ?? [], mio = negocios.find((n) => n.dueno), [menu, setMenu] = useState(false);
+  const cerrarMenu = useCallback(() => setMenu(false), []);
+  useEffect(() => { setMenu(false); }, [ruta]);
   const aplicada = (abierta: boolean) => {
     setSel(null);
     if (!abierta && !CON_CIUDAD.test(ruta)) router.push("/");
     else refrescar(router);
   };
-  const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
+  const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/camiones") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
   // Buscar en el teléfono es pantalla completa: sin encabezado ni barra inferior (prototipo showMHeader / showNav).
   const pantallaCompleta = !desk && (ruta.startsWith("/buscar") || /^\/n\/[^/]+\/licencia/.test(ruta)); // Licencia: su propia barra (showMHeader false)
   // Pantallas de detalle (prototipo showMBrand): encabezado compacto y sin barra inferior en el teléfono.
   // C-002 · En el teléfono, la página de categoría lleva su buscador sobre la portada: el header va sin buscador (sigue la barra de abajo).
   const sinBuscador = !desk && ruta.startsWith("/c/");
-  const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/)/.test(ruta);
+  const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|pastel\/|semana\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/|venta\/|camiones)/.test(ruta);
   const ir = (id: string) => router.push(id === "me" && !yo ? "/entrar" : RUTAS[id] ?? "/");
   // 9h · Con el interruptor growth.landing (producción en acceso anticipado, 9t), «/» es la landing: trae su propio encabezado y su pie.
   if (landing && ruta === "/") return <>{children}</>;
@@ -99,7 +109,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           initials={yo?.iniciales}
           searchPlaceholder={desk ? bp?.ph ?? t.searchDesk : t.searchIn}
           loginLabel={t.login}
-          publishLabel={t.publish}
+          publishLabel={mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish}
           // 15 dic · Cada sección con su ícono ilustrado (IconoSeccion: Creattie estilo W con los colores de To'Latino).
           tabs={t.tabs.map((label, i) => { const id = (["home", "neg", "com", "evt"] as const)[i] ?? "home"; return { id, label, art: <UI.IconoSeccion id={id} size={30} /> }; })}
           activeTab={activo}
@@ -113,10 +123,10 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           onCity={abrir}
           onLang={() => pasar(async () => { const r = await conRed(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); return { ok: true as const }; }); if (esFallo(r)) decir(r.msg[lang]); else refrescar(router); })}
           onLogin={() => router.push("/entrar")}
-          onAvatar={() => router.push("/cuenta")}
+          onAvatar={() => (negocios.length ? setMenu(true) : router.push("/cuenta"))}
           unread={yo && ruta !== "/avisos" ? avisos : 0}
           onBell={() => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos")}
-          onPublish={() => router.push("/publica")}
+          onPublish={() => (mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"))}
           assetBase="/assets/"
         />
       </div>
@@ -124,6 +134,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
       {drop !== false && desk ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
         onCiudad={(r) => { setDrop(false); setAncla({ left: Math.max(16, Math.min(r.left - 1, window.innerWidth - 780 - 16)), top: r.bottom + 8 }); setSel({ pedir: false }); }} /> : null}
       {sel ? <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> : null}
+      {menu && negocios.length ? <MenuCuenta es={lang === "es"} desk={desk} negocios={negocios} onClose={cerrarMenu} /> : null}
       {fallo}
       {!desk && !pantallaCompleta && !compacto && (
         <div className="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]">

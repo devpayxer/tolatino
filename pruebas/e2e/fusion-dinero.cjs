@@ -58,7 +58,7 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     // 24 dic (S-113) · Un patrocinio por quien lo paga, sea o no del equipo del negocio: el que se renueva con su tarjeta, su cobro en camino y lo que se le devuelve.
     ['Un patrocinio que se renueva con su tarjeta', `insert into sponsorships (id, business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) overriding system value values (${NUM + 6}, '${NEG}', (select id from categories order by id limit 1), 'hzl', now(), now() + interval '20 days', 'month', 'activo', 900, '${U}', 'pm_fusd', true)`, `delete from sponsorships where id = ${NUM + 6}`],
     ['Un patrocinio que se renueva con su tarjeta', `insert into event_sponsorships (id, event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) overriding system value values (${NUM + 7}, (select id from events order by id limit 1), '${NEG}', 'hzl', now() + interval '2 days', now() + interval '9 days', 'week', 'reservado', 900, '${U}', 'pm_fusd', true)`, `delete from event_sponsorships where id = ${NUM + 7}`],
-    ['Un cobro de una renta, de un plan o de un patrocinio en camino', cobroSolo(NUM + 8).replace("'renta'", "'patrocinio_negocio'").replace("'done'", "'pending'"), `delete from offsession_charges where id = ${NUM + 8}`],
+    ['Un cobro de una renta, de un plan, de un patrocinio o de una comida por semana en camino', cobroSolo(NUM + 8).replace("'renta'", "'patrocinio_negocio'").replace("'done'", "'pending'"), `delete from offsession_charges where id = ${NUM + 8}`],
     ['Una devolución sin terminar', patDev(NUM + 9, 'pending'), quitaPat(NUM + 9)],
     ['Una devolución sin terminar', `${patDev(NUM + 10, 'failed')}; insert into money_alerts (kind, subject_id) values ('refund_stuck', 'sponsorship_refunds:${NUM + 10}')`, quitaPat(NUM + 10)],
     // 24 dic (S-82) · Un cobro que el equipo tiene que decidir y que solo quedó en su alerta (cerrada deja de contar: purga-devolucion).
@@ -67,6 +67,9 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     [PLAN, plan(NUM + 12), quitaPlan(NUM + 12)],
     [PLAN, plan(NUM + 13, { st: 'paused', hasta: 'current_date + 20' }), quitaPlan(NUM + 13)],
     [PLAN, plan(NUM + 14, { st: 'paused', razon: "'servicio'" }), quitaPlan(NUM + 14)],
+    // 28 dic · La comida por semana sin terminar (al día, en pausa o detenida), y su cobro en camino aunque el plan ya terminó.
+    ...['activo', 'pausa', 'detenido'].map((st, i) => ['Un plan de comida por semana sin terminar', `insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm, estado, pausa_hasta) values (${NUM + 18 + i}, '${NEG}', 'hzl', '${U}', 5, 'pm_fusd', '${st}', ${st === 'pausa' ? 'current_date + 20' : 'null'})`, `delete from semana_clientes where plan_id = ${NUM + 18 + i} and user_id = '${U}'`]),
+    ['Un cobro de una renta, de un plan, de un patrocinio o de una comida por semana en camino', cobroSolo(NUM + 21).replace("'renta'", "'semana'").replace("'done'", "'pending'"), `delete from offsession_charges where id = ${NUM + 21}`],
     [RENTA, renta(NUM + 15, 'held'), quitaRenta(NUM + 15)], [RENTA, renta(NUM + 16, 'out'), quitaRenta(NUM + 16)], [RENTA, renta(NUM + 17, 'back', "'accepted'"), quitaRenta(NUM + 17)],
   ];
   const limpiar = () => { for (const [, , q] of C) try { sinDisp(q); } catch (e) { console.log('  (limpiar)', String(e.stderr ?? e).slice(0, 160)); } };

@@ -2,6 +2,9 @@
 // La comisión, lo devuelto, los pagos de cada fecha, lo que llega y lo que costaron los independientes son de «Cobros». Teléfono y computadora, ES y EN.
 // Uso: node pruebas/e2e/recorte-de-eventos.cjs (la app y la base de pruebas arriba). Cada comprobación escribe «✓ …» o «✗ …». Capturas solo con PRUEBAS_CAPTURAS=<carpeta>.
 const { chromium } = require('playwright'), path = require('path');
+const { sinAzar: azar } = require('../lib/sin-azar.cjs');
+// 27 dic · Una hora con sus fracciones («12:14:43.211324») casa con el monto buscado ($43.21) sin que viaje nada: se quita la fracción de segundo, y nada más.
+const sinAzar = (h) => azar(h).replace(/(\d{2}:\d{2}:\d{2})\.\d{1,9}/g, '$1');
 const ENT = require('../lib/entorno.cjs'), { arnes } = require('../lib/sq2-comun.cjs'), CAP = process.env.PRUEBAS_CAPTURAS || '';
 
 // 25 dic · La etiqueta de una orden de boletos sale de lo que de verdad pasó (usada, devuelta entera, devuelta en parte o anulada), y dice lo mismo en
@@ -53,7 +56,7 @@ async function etiquetas(H, b) {
     await s.goto(`${ENT.B}/panel/${B}/eventos?det=evt:${E}`); await s.getByText(lang === 'es' ? 'COMPRADORES · 7' : 'BUYERS · 7').first().waitFor();
     { const L = []; for (const c of CASOS) L.push(et(await bloque(s, c.num))); const sin = ['SIN BOLETOS POR USAR', 'NO TICKETS LEFT TO USE'][i];
       ok(J(L) === J(CASOS.map((c) => (c.b.includes('valid') ? null : sin))), `panel sin Cobros (${que}): ninguna orden dice si se devolvió ${J(L)}`);
-      const html = (await (await s.request.get(`${ENT.B}/panel/${B}/eventos?det=evt:${E}`)).text()).replace(/\\/g, ''); ok(!/"estado":"(devuelta|parte|usada|anulada)"/.test(html), `panel sin Cobros (${que}): tampoco viaja`); }
+      const html = sinAzar((await (await s.request.get(`${ENT.B}/panel/${B}/eventos?det=evt:${E}`)).text()).replace(/\\/g, '')); ok(!/"estado":"(devuelta|parte|usada|anulada)"/.test(html), `panel sin Cobros (${que}): tampoco viaja`); }
     for (const f of ['proximos', 'pasados']) {
       await m.goto(`${ENT.B}/cuenta/boletos${f === 'pasados' ? '?f=pasados' : ''}`); const suyos = CASOS.filter((c) => c.b.some((x) => x === 'valid' || x === 'used') === (f === 'proximos')); await m.getByText(suyos[0].num).first().waitFor(); await foto(m, `etq-mis-${f}-${lang}`);
       for (const c of suyos) { const t = await bloque(m, c.num), v = et(t), x = /1 (devuelto|refunded)/i.test(t); ok(v === c.mio[i] && x === !!c.x, `Mis boletos (${que}) · ${c.k}: ${c.mio[i]}${c.x ? ' y cuántos se devolvieron' : ''}${v === c.mio[i] && x === !!c.x ? '' : ` (salió ${v} en «${t.replace(/\s+/g, ' ')}»)`}`); }
@@ -70,7 +73,7 @@ async function etiquetas(H, b) {
     const B = (await H.negocio('NEG-NOCHE', dueno, null, 'pro')).id; await db.query(`update businesses set modules_on = '{eventos}' where id = $1`, [B]);
     for (const [u, p] of [[eventos, ['evt']], [ambos, ['evt', 'pay']], [entrega, ['dlv']], [entregaCob, ['dlv', 'pay']]]) await P.equipoCon(B, u, p, 'Prueba');
     const como = async (u, lang, w = 390) => { const c = await b.newContext({ viewport: { width: w, height: 844 } }); await c.addCookies([{ name: 'tl_s', value: await P.sesion(u), url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]); const p = await c.newPage(); p.setDefaultTimeout(15000); return p; };
-    const lee = async (p, ruta, espera) => { const url = `${ENT.B}/panel/${B}/${ruta}`, html = (await (await p.request.get(url)).text()).replace(/\\/g, '').replace(/"\d+","static\/chunks|chunks\/[\w.-]*/g, ''); await p.goto(url); await p.getByText(espera).filter({ visible: true }).first().waitFor().catch(async (e) => { throw new Error(`${ruta}: no salió «${espera}» · ${(await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 2500)}`); }); return { html, ve: (await p.locator('body').innerText()).replace(/\s+/g, ' ') }; };
+    const lee = async (p, ruta, espera) => { const url = `${ENT.B}/panel/${B}/${ruta}`, html = sinAzar((await (await p.request.get(url)).text()).replace(/\\/g, '')).replace(/"\d+","static\/chunks|chunks\/[\w.-]*/g, ''); await p.goto(url); await p.getByText(espera).filter({ visible: true }).first().waitFor().catch(async (e) => { throw new Error(`${ruta}: no salió «${espera}» · ${(await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 2500)}`); }); return { html, ve: (await p.locator('body').innerText()).replace(/\s+/g, ' ') }; };
     const foto = async (p, n) => { if (!CAP) return; await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${n}.png`), fullPage: true }); };
 
     // Un evento con boletos a $15.00: tres órdenes (una entera, una devuelta en parte y una devuelta del todo). Montos que no se repiten en nada más.

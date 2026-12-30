@@ -2,7 +2,7 @@
 // En la pantalla real, teléfono (español) y computadora (inglés). Negocio, dueña, clienta, repartidor y pedidos propios de esta corrida. Uso: node pruebas/e2e/cobro-tardio-panel-ui.cjs
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'), crypto = require('crypto');
-const { cargarApp } = require('../lib/ts-servidor.cjs'); const { medios } = require('../lib/negocio-nuevo.cjs'); const { telNuevo } = require('../lib/telefono-libre.cjs');
+const { cargarApp } = require('../lib/ts-servidor.cjs'); const { medios } = require('../lib/negocio-nuevo.cjs'); const { telNuevo } = require('../lib/telefono-libre.cjs'); const { hidratado } = require('../lib/hidratado.cjs'); // un clic antes de que React conecte la página se pierde (WebKit, 27 dic)
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 const URL_ = ENT.B, OUT = ENT.S + '/cap/', N = `cobui-${crypto.randomBytes(4).toString('hex')}`, D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
@@ -34,12 +34,17 @@ const op = (x) => q1(`select status, stage, driver_id::text as drv, (select coun
       await entrar(p, DUE.tel); if (k === 'pc') await cx.addCookies([{ name: 'tl_lang', value: 'en', url: URL_ }]);
       const V = (l) => l.filter({ visible: true }).first(), antes = await op(x);
       await p.goto(`${URL_}/panel/${N}/hoy?det=ped:${x}`); const B = V(p.getByRole('button', { name: boton, exact: true })); await B.waitFor();
-      await B.click(); const T = V(p.getByText(aviso, { exact: false })); await T.waitFor({ timeout: 10000 }); await p.waitForTimeout(500); const c = await T.boundingBox(); await p.screenshot({ path: `${OUT}cobro-tardio-panel-${k}.png` });
+      // El recuadro del cobro llega con el pedido: desde que se ve el botón no se mueve nada (si llega después, un toque cae en otro).
+      const caja = V(p.getByText(k === 'pc' ? /cash payment to decide/i : /cobro en efectivo por decidir/i)), ya = await caja.isVisible(), donde = async () => { const z = await B.evaluate((e) => { let y = 0, n = e; while (n) { y += n.offsetTop; n = n.offsetParent; } return y; }); return Math.round(z); }, y0 = await donde(), ys = [];
+      if (k === 'pc') { const h = await (await cx.request.get(p.url())).text(); ok(/CASH PAYMENTS TO DECIDE/.test(h), 'la lista de «Hoy», al lado, también viene en la página'); }
+      for (let i = 0; i < 30; i++) { ys.push(await donde()); await p.waitForTimeout(100); }
+      ok(ya && ys.every((y) => y === y0), `el recuadro del cobro sale con el pedido y los botones no se mueven (${k})`, { ya, y0, ys: [...new Set(ys)] });
+      await (await hidratado(B)).click(); const T = V(p.getByText(aviso, { exact: false })); await T.waitFor({ timeout: 10000 }); await p.waitForTimeout(500); const c = await T.boundingBox(); await p.screenshot({ path: `${OUT}cobro-tardio-panel-${k}.png` });
       ok(JSON.stringify(await op(x)) === JSON.stringify(antes) && antes.status === 'confirmed' && antes.rastro === 0, `«${boton}»: el panel dice por qué no y el pedido queda igual (${k})`, await op(x));
-      ok(!!c && c.x >= 0 && c.x + c.width <= o.viewport.width, `el aviso se lee entero (${k})`, c);
+      ok(!!c && c.x >= 0 && c.x + c.width <= await p.evaluate(() => innerWidth), /* el de verdad: en la tableta del CI no es el que se pidió */ `el aviso se lee entero (${k})`, c);
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no se desborda (${k})`);
       const d = await decide(x); if (!d.ok) throw new Error('no se decidió: ' + JSON.stringify(d));
-      await p.reload(); await B.waitFor(); await B.click(); let f; for (let i = 0; i < 40; i++) { f = await op(x); if (f.status === 'done' || f.rastro) break; await p.waitForTimeout(250); }
+      await p.reload(); await V(p.getByText(/COBRO DECIDIDO|PAYMENT DECIDED/)).waitFor({ timeout: 15000 }); await (await hidratado(B)).click(); let f; for (let i = 0; i < 40; i++) { f = await op(x); if (f.status === 'done' || f.rastro) break; await p.waitForTimeout(250); }
       ok(f.rastro === 1 && f.stage !== 'on_the_way', `decidido el cobro, el mismo botón lo entrega una vez (${k})`, f); ok(!err.length, `sin errores en la página (${k})`, err); await cx.close();
     }
     console.log(`✓ cobro-tardio-panel-ui: ${n}/${n}`);

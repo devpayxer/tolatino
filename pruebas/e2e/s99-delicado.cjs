@@ -7,7 +7,10 @@ const { sql, telLibre } = require('../lib/negocio-nuevo.cjs');
 process.env.DATABASE_URL = ENT.DBURL; process.env.AUTH_SECRET = process.env.AUTH_SECRET || ENT.AUTH_SECRET || 'solo-pruebas-solo-pruebas-solo-pruebas';
 let n = 0, malos = 0; const ok = (c, m) => { n++; console.log(`  ${c ? '✓' : '✗'}`, m); if (!c) malos++; };
 const uno = (q) => sql(q).split('\n')[0], S = Date.now().toString(36).slice(-6), J = (o) => `'${JSON.stringify(o)}'::jsonb`;
-const IDI = { idioma: async () => 'es' }, app = (rel) => cargarApp(rel, { 'apps/web/lib/idioma.ts': IDI, 'apps/web/lib/compa/ayuda-indice.ts': { titulosVisibles: async () => ({}) } });
+// 26 dic · Una sola conexión a la base para todas las cargas de abajo (como el servidor): cada cargarApp trae la suya, de hasta 10, y con más de veinte seguidas en una máquina rápida
+// se llenaban las 100 de la base y el inicio de sesión del equipo fallaba.
+const BASE = cargarApp('apps/web/lib/db.ts'), ANALISIS = cargarApp('apps/web/lib/db-analisis.ts', { 'apps/web/lib/db.ts': BASE });
+const IDI = { idioma: async () => 'es' }, app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': BASE, 'apps/web/lib/db-analisis.ts': ANALISIS, 'apps/web/lib/idioma.ts': IDI, 'apps/web/lib/compa/ayuda-indice.ts': { titulosVisibles: async () => ({}) } });
 const persona = (nom, tel = telLibre()) => uno(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${tel}', now(), '${nom}', 'Zz${S}', 'hzl', true) returning id`);
 const T1 = telLibre(), T2 = telLibre(), E = persona('Equipo', T1), E2 = persona('Otra', T2), MIRA = persona('Mira'), D = persona('Dueña');
 for (const x of [E, E2]) sql(`insert into staff_members (user_id, role, cities, status, added_by) values ('${x}', 'admin', '{}', 'active', '${x}')`);

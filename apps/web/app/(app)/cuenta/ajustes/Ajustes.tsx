@@ -2,6 +2,8 @@
 /* USR-AJUSTES (diseño «To'Latino Mi cuenta» · setV): idioma (la pantalla y la cuenta) y «Letra más grande» (9t: por persona en el servidor,
    users.big_text; el marco de la app la aplica en cada página), mi ciudad, avisos, privacidad y seguridad, tu negocio (o publícalo), cerrar
    sesión y borrar mi cuenta. */
+import type { NegocioMenu } from "@/lib/panel";
+import { filaNegocio } from "../filaNegocio";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,7 +12,7 @@ import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { useSalir } from "../useSalir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: { pasar?: { id: string; name: string }[]; es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
+export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: { pasar?: { id: string; name: string }[]; es: boolean; yo: Yo; ciudad: string | null; negocio: NegocioMenu | null; letra?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); else ui.toast(r ? E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
@@ -36,7 +38,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: 
       { ic: "lock", t: E2("Privacidad y seguridad", "Privacy and security"), s: E2("QUIÉN TE VE · SESIONES", "WHO SEES YOU · SESSIONS"), chev: true, on: () => ir("/cuenta/ajustes/privacidad") },
       // 9k · Tus tarjetas guardadas (USR-PAGOS): quitar una.
       { ic: "card", t: E2("Pagos", "Payments"), s: E2("TUS TARJETAS GUARDADAS", "YOUR SAVED CARDS"), chev: true, on: () => ir("/cuenta/pagos") },
-      negocio ? { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: negocio.name, s: E2("TU NEGOCIO · ABRIR MI PANEL", "YOUR BUSINESS · OPEN MY DASHBOARD"), chev: true, on: () => ir(`/panel/${negocio.id}/hoy`) }
+      negocio ? filaNegocio(es, negocio, ir)
         : { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("¿Tienes negocio?", "Have a business?"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") },
       // CTA-2 · Pasar un negocio suyo a otra persona (y ver o cancelar el que está en curso: aquí llevan sus avisos).
       ...pasar.map((n) => ({ key: `pasar-${n.id}`, ic: "users", t: E2("Pasar mi negocio", "Hand over my business"), s: `${pasar.length > 1 ? `${n.name.toUpperCase()} · ` : ""}${E2("A OTRA PERSONA", "TO SOMEONE ELSE")}`, chev: true, on: () => ir(`/cuenta/ajustes/negocio/${n.id}/pasar`) })),

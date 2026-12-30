@@ -368,7 +368,9 @@ const TACTIL = {
     // En el teléfono, con todo a 44, la ciudad no cabía junto al logo y los tres botones (a 390 «Ciudad…» quedaba en 43 px y a 320 en 20):
     // la barra se envuelve y la ciudad va en su propia fila, a lo ancho, con las opciones repartidas.
     ["      padding: desk ? '10px 24px' : '10px 14px',\n      display: 'flex',\n      alignItems: 'center',\n      gap: 10\n    }", "      padding: desk ? '10px 24px' : '10px 14px',\n      display: 'flex',\n      flexWrap: desk ? undefined : 'wrap',\n      alignItems: 'center',\n      gap: 10,\n      rowGap: 8\n    }"],
-    ["      flex: desk ? 'none' : '0 1 auto',\n      minWidth: 0\n    }\n  }, cities.map(", "      flex: desk ? 'none' : '1 0 100%',\n      order: desk ? undefined : 1,\n      minWidth: 0\n    }\n  }, cities.map("],
+    ["      flex: desk ? 'none' : '0 1 auto',\n      minWidth: 0\n    }\n  }, cities.map(", "      flex: desk ? '0 1 auto' : '1 0 100%',\n      overflowX: desk ? 'auto' : undefined,\n      scrollbarWidth: 'none',\n      order: desk ? undefined : 1,\n      minWidth: 0\n    }\n  }, cities.map("],
+    // 27 dic · En escritorio, con más ciudades que ancho, la barra se comía el buscador y se salía de la pantalla (8 ciudades a 1024): las ciudades se deslizan y el buscador guarda su sitio.
+    ["    style: {\n      flex: 1,\n      minWidth: 0,\n      display: 'flex',\n      alignItems: 'center'\n    }\n  }, desk ? ", "    style: {\n      flex: 1,\n      minWidth: desk ? 120 : 0,\n      display: 'flex',\n      alignItems: 'center'\n    }\n  }, desk ? "],
     ["      flex: desk || i < cities.length - 1 ? 'none' : '0 1 auto'\n", "      flex: desk ? 'none' : '1 1 0'\n"],
     ["      display: 'flex',\n      alignItems: 'center',\n      gap: 8,\n      cursor: onHome ? 'pointer' : 'default',\n      flex: 'none'", `      display: 'flex',\n      alignItems: 'center',\n      gap: 8,\n      minHeight: ${T44},\n      cursor: onHome ? 'pointer' : 'default',\n      flex: 'none'`],
     ["      display: 'flex',\n      gap: 3,\n      padding: 3,\n      borderRadius: 10,", "      display: 'flex',\n      gap: 2,\n      padding: 0,\n      borderRadius: 10,"],

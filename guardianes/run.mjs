@@ -1477,6 +1477,10 @@ const guardianes = {
       // 23 dic (C-6, pieza 7; sí directo del fundador: «la alergia solo en el pedido») · Única excepción: la petición de alergia de un pedido (operation_allergies) y
       // el sí o no del negocio (menu_settings.alergias), en la 0855 y con estos textos exactos. Lo demás, también en ese archivo, sigue prohibido.
       if (f === `${dir}/0855_peticion_alergia.sql`) sinTexto = sinTexto.replace(DEL_PEDIDO, "");
+      // 27 dic (C-7c) · Un pastel a la medida lleva la misma petición de un pedido: el motivo «por la alergia» con que el negocio dice que no puede, y los dos mensajes de la 0855 que se repiten.
+      if (f === `${dir}/1431_pastel_a_la_medida.sql`) sinTexto = sinTexto.replace(/check \(motivo in \('dia', 'diseno', 'pronto', 'alergia'\)\)|raise exception 'alergia: (?:un pedido con petición no nace aceptado|la petición no tiene su forma)'/g, "");
+      // 27 dic (C-10) · La comida por semana lleva la misma petición de un pedido: por qué tiene que escoger («su alergia») y el mensaje de la 0855 que se repite.
+      if (f === `${dir}/1432_comida_por_semana.sql`) sinTexto = sinTexto.replace(/y\.alergenos && d\.alergenos\) then 'alergia'|raise exception 'alergia: la petición no tiene su forma'/g, "");
       const m = MAL.exec(sinTexto); if (m) falla("ninosSinDatosSensibles", f, i + 1, `«${m[0]}»: la app no guarda datos médicos ni de identidad de un niño`);
     });
   },
@@ -4152,7 +4156,7 @@ const guardianes = {
       "apps/web/lib/admin-colas.ts": null, "apps/web/lib/admin-negocios.ts": null, "apps/web/lib/admin-negocios-dup.ts": null, "apps/web/lib/disputas.ts": null, // el equipo
       "apps/web/lib/compa/contexto-negocio.ts": null, "apps/web/lib/direccion-negocio.ts": null, "apps/web/app/(app)/eventos/publicar/page.tsx": null, "apps/web/lib/visitas-inm.ts": "select case when works_from_home then null else address end as d from businesses", // el propio negocio (y lo que sale al cliente, con guarda)
       "apps/web/lib/repartidor.ts": null, "apps/web/lib/repartidor-ofertas.ts": null, "apps/web/lib/reparto-envios.ts": null, "apps/web/lib/drive-despacho.ts": null, // la recogida de un pedido aceptado y el despacho
-      "apps/web/lib/pedir.ts": "direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address,", "apps/web/lib/fiestas-publico.ts": "direccion: b.casa ? null : b.address", "apps/web/lib/trans-publico.ts": "direccion: b.casa ? null : b.address", // el servidor la lee; a la pantalla va con su guarda
+      "apps/web/lib/medida.ts": "dirLocal: pv.b.alConfirmar ? null : pv.b.address", "apps/web/lib/pedir.ts": "direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address,", "apps/web/lib/fiestas-publico.ts": "direccion: b.casa ? null : b.address", "apps/web/lib/trans-publico.ts": "direccion: b.casa ? null : b.address", // el servidor la lee; a la pantalla va con su guarda
       "apps/web/app/(app)/publica/acciones.ts": "and b.geo is not null and not b.works_from_home", // la lista no incluye casas
     };
     for (const f of app) {
@@ -5872,7 +5876,9 @@ const guardianes = {
     // (no son boletos; patrocinioDelServidor vigila que capture exactamente el precio del servidor y que suelte lo retenido si algo falla).
     // 9w-2 · lib/repartidor-dinero.ts también: el cargo separado de cada tramo de un repartidor independiente (retenerTramo / cobrarTramo; sus guardianes
     // sinRepartidorSinCobro y propinaIntegra miran que solo se cobra con repartidor y que la base pone el monto).
-    for (const x of codigo) if (/^apps\/web\/.*\.tsx?$/.test(x) && x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/patrocinio.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && /capturarPlataforma\(|retenerPlataforma\(/.test(sinComent(x))) falla(G, x, 0, "solo lib/boletos.ts cobra boletos");
+    // F-2 · En cobros.ts se exime UNA vez la frase exacta de cobrarOperacion (mira p.plataforma); cualquier otra captura de la plataforma en ese archivo sigue siendo un fallo.
+    const DE_PLATAFORMA = "const r = p.plataforma ? await pasarela.capturarPlataforma(p.pi, p.amount) : await pasarela.cobrar(p.pi, p.amount, p.fee);";
+    for (const x of codigo) if (/^apps\/web\/.*\.tsx?$/.test(x) && x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/patrocinio.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && x !== "apps/web/lib/fogon.ts" /* F-2: las ventas con fecha cobran en la plataforma; fogonSinSobreventa cuenta sus llamadas */ && /capturarPlataforma\(|retenerPlataforma\(/.test(x === "apps/web/lib/cobros.ts" ? sinComent(x).replace(DE_PLATAFORMA, "") : sinComent(x))) falla(G, x, 0, "solo lib/boletos.ts cobra boletos");
     // 9t9 · Con su orden antes del tope (barridoUnoPorUno).
     if (!/o\.kind not in \('market_order', 'hold', 'tickets'\)\s+order by p\.held_at nulls first, p\.id limit 20/.test(readFileSync("apps/web/lib/cobros.ts", "utf8"))) falla(G, "apps/web/lib/cobros.ts", 0, "repararPagos no toca boletos (los repara repararBoletos, que captura sin comisión de destino)");
   },
@@ -6211,7 +6217,7 @@ const guardianes = {
       // 9w-2 · lib/repartidor-dinero.ts transfiere a la cuenta de un REPARTIDOR (su pago, uno por semana: pagoRepartidorUnaVez) y revierte la de un pago
       // fallido (con su intención: devolucionPreguntaALaPasarela); nunca a un organizador.
       // 9dd-2 · lib/drive-dinero.ts devuelve al NEGOCIO lo que DoorDash acreditó (su único camino; guardián driveRecobroUnCamino): no es un organizador.
-      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && x !== "apps/web/lib/drive-dinero.ts" && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
+      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && x !== "apps/web/lib/drive-dinero.ts" && x !== "apps/web/lib/fogon-liquidacion.ts" /* F-2: al negocio de una venta con fecha (fogonSinSobreventa) */ && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
       for (const q of tx.match(/`[^`]*`/g) ?? []) if (/update event_settlements set[^`]*\b(gross_cents|fee_cents|refunded_cents|disputed_cents|base_cents|carry_cents|net_cents|destination)\s*=/.test(q)) falla(G, x, 0, "los montos de una liquidación los pone la base, nunca la app");
     }
     if (existsSync(R) && !/liq\.liquidar\(\)/.test(readFileSync(R, "utf8"))) falla(G, R, 0, "la liquidación del martes corre en el barrido");
@@ -6253,7 +6259,7 @@ const guardianes = {
     const G = "dineroSinDesbordar";
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
-      for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) for (const m of q.matchAll(/\b[\w.]*_cents(::\w+)?\s*\*\s*\(?\s*[\w.]*_cents/g)) if (!/::(bigint|numeric|int8|float8)/.test(m[0])) falla(G, x, 0, `«${m[0].slice(0, 60)}»: centavos × centavos en integer se desborda; multiplica en bigint`);
+      for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) for (const m of q.matchAll(/\b[\w.]*_cents(?:,\s*0\))?(::\w+)?\s*\*\s*\(?\s*(?:\$\{\w+\}\.)?[\w.]*_cents/g)) if (!/::(bigint|numeric|int8|float8)/.test(m[0])) falla(G, x, 0, `«${m[0].slice(0, 60)}»: centavos × centavos en integer se desborda; multiplica en bigint`);
     }
   },
 
@@ -10056,6 +10062,23 @@ const guardianes = {
     else falla(G, RT, 0, "falta el POST de posiciones");
     const W = existsSync("apps/web/lib/nativo/ruta.ts") ? sinComent("apps/web/lib/nativo/ruta.ts") : "";
     if (!/r\.status === 401 \|\| r\.status === 410 \|\| j\.activa === false\) \{ pararWeb\(\)/.test(W)) falla(G, "apps/web/lib/nativo/ruta.ts", 0, "la web deja de compartir cuando el servidor dice que la entrega terminó");
+    // 26 dic · Un token nuevo anula el anterior: una página que lo pide sola no se lo quita a otra sesión que está compartiendo (la otra pestaña dejaba al teléfono sin compartir, callado).
+    // Lo decide reanudar() antes de escribir; solo «Compartir» pasa `true`; la página lo dice y sigue preguntando, para que la entrega no se quede sin nadie. Prueba: ruta-dos-sesiones.
+    const re = cuerpoFn(l, "reanudar"), iOtra = re.indexOf("if (otra?.viva) return { enOtra: true };"), iPone = re.search(/update delivery_tracks set token_hash/);
+    if (!re.includes("if (o.pide !== true && t.hash && t.hash !== o.previo) {") || iOtra < 0 || iPone < 0 || iOtra > iPone || !/for update of t/.test(re) || !(re.indexOf("if (o.puede === false) return null;") > iOtra && re.indexOf("if (o.puede === false) return null;") < iPone)) falla(G, L, 0, "reanudar mira si otra sesión comparte, y si esta página puede, ANTES de dar otro token");
+    if (!/select t\.token_at > now\(\) - make_interval\(secs => \$2::int\) or exists \(select 1 from delivery_positions p where p\.operation_id = t\.operation_id and p\.received_at > now\(\) - make_interval\(secs => \$2::int\)\) as viva/.test(re)) falla(G, L, 0, "«otra comparte» sale del token recién dado o de la última posición RECIBIDA");
+    if (!re.includes("[t.id, Math.max(RATO_S, 5 * (await ritmo()).cadaS)]")) falla(G, L, 0, "el rato de espera crece con ubic_cada_s (un navegador parado tarda 4 intervalos)");
+    if (!re.includes("if (o.pide !== true && o.telefono !== true && t.hash !== o.previo) return null;") || !/telefono: telefono === true \}/.test(sinComent("apps/web/app/repartidor/acciones.ts"))) falla(G, L, 0, "una computadora no toma la entrega sola (y lo que no se sabe qué es cuenta como computadora)");
+    const rato = Number(/const RATO_S = (\d+);/.exec(l)?.[1] ?? 0); if (rato < 90 || rato > 600) falla(G, L, 0, "el rato de espera de la otra sesión: entre 90 s (una lectura cada 60 s como mucho) y 10 min (nunca sin nadie)");
+    if ((l.match(/set token_hash = \$2/g) ?? []).length !== 2) falla(G, L, 0, "solo empezar() y reanudar() cambian el token de una ruta");
+    const AC = "apps/web/app/repartidor/acciones.ts", UI = "apps/web/app/repartidor/Repartidor.tsx", ac = sinComent(AC), ui = sinComent(UI);
+    if (!/return reanudar\(u\.id, String\(numero \?\? ""\), \{ pide: pide === true, previo: /.test(cuerpoFn(ac, "repRutaReanudar"))) falla(G, AC, 0, "la acción pasa si la persona lo tocó y la huella de su página");
+    if ((ui.match(/repRutaReanudar\(/g) ?? []).length !== 2 || !ui.includes("repRutaReanudar(abierta, false, rutaPrevia(abierta), puede === true, esTelefono())") || !/const compartirAqui = \(\) => \{ if \(abierta\) void conPermiso\("ubicacion", \(\) => \{ void puedeCompartir\(\)\.then\(async \(puede\) => \{\s*if \(puede !== true\) \{ setSinUbic\(puede\); return; \}\s*const tk = await repRutaReanudar\(abierta, true\);/.test(ui) || (ui.match(/compartirAqui\b/g) ?? []).length !== 3 || (ui.match(/onCta: compartirAqui/g) ?? []).length !== 2)
+      falla(G, UI, 0, "solo el botón «Compartir» toma la entrega a la fuerza; sola, la página pregunta con su huella");
+    if (!/: enOtra && !ruta\?\.activo \? \{ type: "note"[\s\S]*?: !ruta\?\.activo \? \{ type: "note", tone: "ink"[\s\S]*?tone: "ok"/.test(ui) || !/\+\+vuelta % 3 === 0 && !sinRed\(\)\) void pedir\(\)/.test(ui)) falla(G, UI, 0, "la página dice que se comparte desde otra sesión, no dice «Compartiendo» sin hacerlo y vuelve a preguntar sola");
+    if (!/\(e\) => \{ if \(e\.code === 1 && web === w\) pararWeb\(\); \}/.test(W)) falla(G, "apps/web/lib/nativo/ruta.ts", 0, "sin permiso de ubicación, la web deja de decir que comparte");
+    if (!/setEnOtra\(false\); empezando\.current = true;\s*void guardarPrevia\(tk\)\.then\(\(\) => conPermiso\(/.test(ui)) falla(G, UI, 0, "la huella se guarda nada más recibir el token, antes de la hoja del permiso");
+    if (!/setItem\(LLAVE_PREVIA, JSON\.stringify\(\[\.\.\.previas\(\)\.filter\(\(x\) => x\[0\] !== t\.numero\), \[t\.numero, h\]\]/.test(W) || /setItem\([^)]*token/.test(W)) falla(G, "apps/web/lib/nativo/ruta.ts", 0, "la página guarda la huella del token, nunca el token");
     const J = "apps/mobile/plugins/tl-ruta/android/com/tolatino/plugins/TLRutaServicio.java", S = "apps/mobile/plugins/tl-ruta/ios/TLRutaPlugin.swift";
     if (!existsSync(J) || !/if \(st == 401 \|\| st == 410 \|\| !activa\) \{[^}]*terminar\(\)/.test(readFileSync(J, "utf8"))) falla(G, J, 0, "Android deja de compartir con 401/410 o «activa: false»");
     if (!existsSync(S) || !/if h\.statusCode == 401 \|\| h\.statusCode == 410 \|\| !activa \{ self\.limpiar\(\)/.test(readFileSync(S, "utf8"))) falla(G, S, 0, "iOS deja de compartir con 401/410 o «activa: false»");
@@ -18750,7 +18773,7 @@ const guardianes = {
       if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/")) continue;
       const t = sinComent(f);
       if (f !== PC && /insert into order_business_cancellations\b/i.test(t)) falla(G, f, 0, "solo lib/pedido-cancelar.ts escribe order_business_cancellations (la fila es el candado de «una vez»)");
-      if (f !== PC && f !== AP && f !== MK && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar y mercCancelarNegocio: permiso y sesión)");
+      if (f !== PC && f !== AP && f !== MK && f !== "apps/web/lib/fogon-panel.ts" /* F-2: cancelar una venta entera, pedido por pedido, tras marcarla (fogonSinSobreventa) */ && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar y mercCancelarNegocio: permiso y sesión)");
       if (![PC, AQ, AV].includes(f) && /\bcancelarAceptadoEquipo\b/.test(t)) falla(G, f, 0, "cancelarAceptadoEquipo solo se llama desde las acciones del Super Admin (acciones-pedidos-equipo y «Cancelar en DoorDash y el pedido»)");
     }
     // (4) La base: única y solo inserción; nada después lo quita.
@@ -21150,6 +21173,12 @@ const guardianes = {
       [AN, "hacer", N, String.raw`c, e\.s\.id, b\.id`, /return fn\(c, e\.s, b, e\.m\)/], [AN, "pedirFusion", N, String.raw`c, s\.id, o\.id`, /encolarCambio\(/],
       [AN, "noEsDuplicado", N, String.raw`c, s\.id, b`, /insert into business_dup_decisions/], [AN, "resenaOcultar", P, String.raw`c, s\.id, r\.autor`, /update reviews/],
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
+      // F-3 · Cancelar una venta con fecha devuelve a todos: ni la de un negocio suyo ni una con un pedido suyo.
+      ["apps/web/lib/fogon-equipo.ts", "cancelarVentaEquipo", N, String.raw`c, s\.id, f\.biz`, /update fogones set/], ["apps/web/lib/fogon-equipo.ts", "cancelarVentaEquipo", P, String.raw`c, s\.id, \.\.\.U`, /update fogones set/],
+      ["apps/web/lib/medida-equipo.ts", "cerrarMedida", N, String.raw`c, s\.id, v\.biz`, /update medidas set/], ["apps/web/lib/medida-equipo.ts", "cerrarMedida", P, String.raw`c, s\.id, v\.uid`, /update medidas set/], // C-7c
+      ["apps/web/lib/semana-equipo.ts", "tomado", N, String.raw`c, s\.id, k\.biz`, /return \{ ok: true, k \}/], ["apps/web/lib/semana-equipo.ts", "tomado", P, String.raw`c, s\.id, k\.uid`, /return \{ ok: true, k \}/], // C-10 · las tres que tocan un plan lo toman aquí
+      ["apps/web/lib/camion-equipo.ts", "cancelarParadaEquipo", N, String.raw`c, s\.id, p\.biz`, /update camion_paradas set/], ["apps/web/lib/camion-equipo.ts", "cancelarParadaEquipo", P, String.raw`c, s\.id, \.\.\.U`, /update camion_paradas set/], // C-9
+      ["apps/web/lib/semana-equipo.ts", "devolverSemanaEquipo", N, String.raw`c, s\.id, w\.biz`, /update semanas set/],
       [AN, "paradaLlamada", N, String.raw`c, s\.id, q\.biz`, /marcarLlamada\(c, /], // Doctores · avisar por teléfono de una cita de un consultorio suspendido
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [AD, "pausaTraspasoQuitar", N, String.raw`db\(\), s\.id, id`, /F\.quitarPausa\(|update payout_holds|aplicarPausaEnStripe\(/],
@@ -21365,9 +21394,11 @@ const guardianes = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "selloRevisar", "selloQuitar", "editarCampo", "especialidadesCambiar", "cocinaCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
         "resenaOcultar", "novedadOcultar", "videoOcultar", "videoRetener", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "tipoServicioRevisado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo", "suspenderSalud", "paradaLlamada"].map((x) => [x, x === "paradaLlamada" ? [] : ["hacer"]])),
-      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] },
+      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] }, [A + "acciones-fogon.ts"]: { ventaCancelar: ["cancelarVentaEquipo"] }, [A + "acciones-medida.ts"]: { medidaCerrar: ["cerrarMedida"] },
+      [A + "acciones-camion.ts"]: { camionCancelarEquipo: ["cancelarParadaEquipo"] }, // C-9
+      [A + "acciones-semana.ts"]: { semanaSaltarPlan: ["saltarProxima"], semanaTerminarPlan: ["terminarPlanEquipo"], semanaDevolverPersona: ["devolverUna"], semanaDevolverTodo: ["devolverSemanaEquipo"] }, // C-10
       [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
-      [AD]: { pagosPausar: [], pagosPausarAnterior: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [A + "acciones-viajes-equipo.ts"]: { viajeEquipoAccion: ["viajeEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
+      [AD]: { pagosPausar: [], pagosPausarAnterior: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"], pedidoCerrarEquipo: ["cerrarPedidoEquipo"] }, [A + "acciones-viajes-equipo.ts"]: { viajeEquipoAccion: ["viajeEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], deshacerRentaTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"], decidirGarantiaTx: ["decidirGarantia"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
@@ -21398,10 +21429,12 @@ const guardianes = {
         driveCulpaPrevia: ["previaCulpaStaff"], driveResolver: ["cerrarDriveStaff"], driveDevolver: ["devolverCulpaDoorDashStaff"], driveCredito: ["creditoDoorDashStaff"] },
     };
     const SIN_NEGOCIO = [
+      [A + "acciones-semana.ts", ["semanaPlanVer"], "C-10 · un plan de comida por semana sin nombres, platos ni alergias (lectura): no cambia nada"],
       [ACF, ["decidirNumero"], "KR · si un número reconocido puede abrir cuenta: es de una persona, no de un negocio (la base no deja decidir a quien puso el baneo ni a la persona de la cuenta: guardián huellaDeBaneo)"],
       ["apps/web/app/admin/acciones-repartidores.ts", ["dlvCobros", "dlvCobrosDevolver"], "0829: las listas de cobros por aclarar y por devolver (lectura): no cambian nada; quién puede decidir cada uno lo dice puedeDecidir"],
       ["apps/web/app/admin/acciones-retirar.ts", ["retirarCambio"], "ADM-20 · quien pidió un cambio sensible retira SU pedido (cuenta_que_queda de quien lo pidió): no aplica, decide ni cambia nada del negocio (guardián deshacerAntesDeQuePase)"],
       [A + "acciones-derechos.ts", ["altaDerechos"], "anota en la cola un aviso de derechos de autor que llegó por carta o correo: no oculta ni decide nada (lo decide decidirDmca, que pregunta de quién es)"],
+      ["apps/web/app/admin/acciones-fogon.ts", ["impuestoQuienCambiar"], "F-3 (1415): quién le paga al estado el impuesto de lo vendido, por estado entero: no recibe ni cambia un negocio"],
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
       [AN, ["vivasDeCambio"], "solo cuenta cuántas reservas vivas dejaría sin resolver un cambio, sin nombres: no cambia nada (el cambio pasa por hacer)"],
       [AN, ["previoFrenar"], "solo lee cuántas personas y cuánto dinero se devolvería al frenar un negocio: no cambia nada"],
@@ -22058,6 +22091,7 @@ const guardianes = {
       "apps/web/lib/fotos-revision.ts": "oculta a la vez TODAS las filas que comparten el archivo (la de su nombre y sus copias, bajo candado): la copia se oculta con ella; y quitarDeLoPublico saca lo público solo si todas siguen ocultas",
       "apps/web/lib/fotos-variantes.ts": "solo las variantes que guardó en ese mismo pedido, cuando la maestra ya no está",
       "apps/web/lib/archivo-publico.ts": "conciliar (Seguridad · S-84): con TODAS las filas de esa dirección tomadas, archivo_en_uso mira también las copias; sale solo si nada visible la usa, y con su copia privada comprobada",
+      "apps/web/lib/medida.ts": "C-7c · las de la idea de un pastel: privadas, de una sola persona y sin copias; antes toma la foto y mira que nada la retenga (conFotoLibre)",
       "apps/web/lib/fotos-privadas.ts": "fotos privadas: nunca tienen copias por url (las copias son de la galería y de los eventos, públicas)",
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
@@ -23628,6 +23662,7 @@ const guardianes = {
       ["contratos", "run: bash scripts/contrato-wallet/correr.sh\n", 1],
       ["contratos", "run: node scripts/prueba-firma-ses/prueba.mjs\n", 1],
       ["imagenes", "run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .\n", 1],
+      ["imagenes", "          node scripts/ci/pico-memoria.mjs \"$RUNNER_TEMP/pico-memoria\"\n", 1],
       ["imagenes", "sudo apt-get install -y -q shellcheck pgbackrest postgresql-16 >/dev/null\n", 1],
       ["imagenes", "          bash scripts/ci/instalar-age.sh\n", 1],
       ["imagenes", 'sudo -E env "PATH=$PATH" CI=true bash pruebas/infra/correr.sh\n', 1],
@@ -26044,10 +26079,10 @@ const guardianes = {
     // desde que nació (su llave no rota y retenerTramo no la manda pasada la llave). Cualquier otra forma de «no llegó» es roja.
     if (!/const noLlego = tabla === "leg_charges" \? "\(g\.result = 'no_hallado' and g\.at >= z\.created_at \+ make_interval\(hours => \$3::int\)\)"\s*: `\(g\.result = 'no_hallado' and z\.gateway_ref is not null and z\.sent_at is not null and g\.at >= \$\{desde\} \+ make_interval\(hours => \$3::int\)\)`;/.test(ve)
       || !/\$\{noLlego\} as "noLlego"/.test(ve) || !/\[tabla, id, HORAS_LLAVE \+ MARGEN_NO_LLEGO_H\]/.test(ve)
-      || !(Number(/export const MARGEN_NO_LLEGO_H = (\d+);/.exec(k)?.[1] ?? 0) >= 1) || !/const desde = tabla === "event_settlements" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.paying_at\)\)"\s*: tabla === "refunds" \|\| tabla === "event_settlement_reversals" \|\| tabla === "sponsorship_refunds" \|\| tabla === "leg_charge_refunds" \|\| tabla === "driver_payout_reversals" \|\| tabla === "driver_payouts"\s*\|\| tabla === "driver_payout_extra_reversals" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.sent_at\)\)" : "z\.sent_at";/.test(ve)
+      || !(Number(/export const MARGEN_NO_LLEGO_H = (\d+);/.exec(k)?.[1] ?? 0) >= 1) || !/const desde = tabla === "event_settlements" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.paying_at\)\)"\s*: tabla === "refunds" \|\| tabla === "event_settlement_reversals" \|\| tabla === "sponsorship_refunds" \|\| tabla === "leg_charge_refunds" \|\| tabla === "driver_payout_reversals" \|\| tabla === "driver_payouts"\s*\|\| tabla === "driver_payout_extra_reversals" \|\| tabla === "fogon_liquidaciones" \|\| tabla === "fogon_reversas" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.sent_at\)\)" : "z\.sent_at";/.test(ve)
       // La tabla de la consulta sale de una lista cerrada escrita en el código, no del parámetro tal cual (Semgrep, CI 44889132454).
       // 9t6 · La lista crece (hold_renewals, gateway_refunds), pero cada opción se devuelve a sí misma, escrita aquí, y lo demás es null.
-      || !/const tabla = t === "subscription_charges" \? "subscription_charges" : t === "offsession_charges" \? "offsession_charges" : t === "event_settlements" \? "event_settlements" : t === "hold_renewals" \? "hold_renewals" : t === "gateway_refunds" \? "gateway_refunds"\s*: t === "refunds" \? "refunds" : t === "event_settlement_reversals" \? "event_settlement_reversals" : t === "sponsorship_refunds" \? "sponsorship_refunds"\s*: t === "leg_charge_refunds" \? "leg_charge_refunds" : t === "driver_payout_reversals" \? "driver_payout_reversals" : t === "driver_payouts" \? "driver_payouts" : t === "leg_charges" \? "leg_charges"\s*: t === "driver_payout_extra_reversals" \? "driver_payout_extra_reversals" : null;\s*if \(!tabla\) throw/.test(ve) || /join \$\{t\} /.test(ve) || !/join \$\{tabla\} z/.test(ve))
+      || !/const tabla = t === "subscription_charges" \? "subscription_charges" : t === "offsession_charges" \? "offsession_charges" : t === "event_settlements" \? "event_settlements" : t === "hold_renewals" \? "hold_renewals" : t === "gateway_refunds" \? "gateway_refunds"\s*: t === "refunds" \? "refunds" : t === "event_settlement_reversals" \? "event_settlement_reversals" : t === "sponsorship_refunds" \? "sponsorship_refunds"\s*: t === "leg_charge_refunds" \? "leg_charge_refunds" : t === "driver_payout_reversals" \? "driver_payout_reversals" : t === "driver_payouts" \? "driver_payouts" : t === "leg_charges" \? "leg_charges"\s*: t === "driver_payout_extra_reversals" \? "driver_payout_extra_reversals" : t === "fogon_liquidaciones" \? "fogon_liquidaciones" : t === "fogon_reversas" \? "fogon_reversas" : null;\s*if \(!tabla\) throw/.test(ve) || /join \$\{t\} /.test(ve) || !/join \$\{tabla\} z/.test(ve))
       falla(G, K, 0, "veredicto: «no llegó» solo con el dato buscable (gateway_ref) y pasadas HORAS_LLAVE + MARGEN_NO_LLEGO_H (≥ 1 h) desde que se mandó");
     for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x))) {
       const t = sinComent(f);
@@ -26270,7 +26305,8 @@ const guardianes = {
       [PA]: { ejecutarDevolucionPat: "sponsorship_refunds" },
       // 9w-2 · La devolución de un cargo de tramo y la reversión del pago fallido a un repartidor: la parte (1) (marca y dato); la consulta pasada la llave
       // y «Resolver a mano» de estas dos son de 9w-12 (LAUNCH): hasta entonces, pasada la llave alertan y no se vuelven a mandar.
-      "apps/web/lib/repartidor-dinero.ts": { ejecutarDevolucionTramo: "leg_charge_refunds", ejecutarReversionRepartidor: "driver_payout_reversals" } };
+      "apps/web/lib/repartidor-dinero.ts": { ejecutarDevolucionTramo: "leg_charge_refunds", ejecutarReversionRepartidor: "driver_payout_reversals" },
+      "apps/web/lib/fogon-liquidacion.ts": { revertir: "fogon_reversas" } }; // F-2 · lo pagado a un negocio por su venta con fecha
     const PENDIENTE = {};
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) || f.startsWith("apps/web/lib/pagos/")) continue;
@@ -27172,12 +27208,12 @@ const guardianes = {
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/emergencia/EmergenciaAuto.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
       "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
-      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/panel/Urgencias.tsx" /* la foto del lugar en «no había nadie»: la ven el negocio y el equipo */, "apps/web/app/panel/Citas.tsx" /* la del lugar cuando no se pudo entrar: la ven las dos partes y el equipo */, "apps/web/app/(app)/mandao/Mandao.tsx",
+      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/pastel/[id]/Pedir.tsx" /* C-7c · las fotos de la idea */, "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/panel/Urgencias.tsx" /* la foto del lugar en «no había nadie»: la ven el negocio y el equipo */, "apps/web/app/panel/Citas.tsx" /* la del lugar cuando no se pudo entrar: la ven las dos partes y el equipo */, "apps/web/app/(app)/mandao/Mandao.tsx",
       "apps/web/app/panel/Velorios.tsx" /* Ig-7 · la foto de un aviso de velorio: privada; solo sale por /api/aviso/foto cuando una persona del equipo la aprobó */];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",
-      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx",
+      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx", "apps/web/app/panel/Pasteles.tsx" /* C-7c · el pastel que ofrece */, "apps/web/app/panel/Semana.tsx" /* C-10 · los platos del menú de la semana */, "apps/web/app/panel/FogonNuevo.tsx", /* F-3 · la portada de la venta */
       "apps/web/app/admin/Catalogo.tsx"]; // 23 nov · la portada de una categoría: foto pública (Super Admin › Catálogo)
     for (const x of codigo) {
       if (!/^apps\/web\/app\/.*\.tsx$/.test(x)) continue;
@@ -27214,7 +27250,7 @@ const guardianes = {
     // 'user') por un id o una dirección que llega de afuera, exige not private y not rev_sin_c2 en esa misma consulta. Un dueño nuevo cuenta como
     // público (falla cerrado) hasta que se agregue a DESTINO_PRIVADO; una consulta que exige private (soporte, repartidor) es de un destino privado.
     const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim",
-      "wake" /* Ig-7 · se queda en privado/o/ y su consulta exige private; al público la entrega /api/aviso/foto solo si la aprobó una persona (guardián velorioEscondido) */]);
+      "medida" /* C-7c · las de la idea de un pastel: la persona y su negocio (guardián pastelSoloConSuPrecio) */, "wake" /* Ig-7 · se queda en privado/o/ y su consulta exige private; al público la entrega /api/aviso/foto solo si la aprobó una persona (guardián velorioEscondido) */]);
     // (b) que toman la foto de la persona para un destino PRIVADO sin exigir private: el daño de una renta (su permiso sale de la renta).
     // 24 dic · Las fotos de una cita (fotosListas, lib/deposito-comun.ts): solo las mira y las bloquea antes de retener el depósito; van a la cita, que es privada.
     const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts", "apps/web/lib/deposito-comun.ts", "apps/web/lib/foto-nueva.ts" /* la balanza y el daño de una renta: los ven el cliente y el negocio de ESE pedido */]);
@@ -27812,7 +27848,7 @@ const guardianes = {
         falla(G, f, s0.slice(0, x.index).split("\n").length, `${x[1]}: el último envío se anota sin greatest(last_sent_at, now()): dos envíos a la vez lo llevan hacia atrás y la base lo rechaza`);
       envios += (s0.match(/last_sent_at = greatest\(last_sent_at, now\(\)\)/g) ?? []).length;
     }
-    if (envios !== 8) falla(G, "apps/web/lib", 0, `${envios} envíos anotan el último con greatest (son 8): si hay uno nuevo, súmalo aquí`);
+    if (envios !== 9) falla(G, "apps/web/lib", 0, `${envios} envíos anotan el último con greatest (son 9): si hay uno nuevo, súmalo aquí`);
     const ad = cuerpoFn(sinComent(DA), "alertasDinero");
     const pant = [...ad.matchAll(/z\.last_sent_at > now\(\) - interval '(\d+) minutes'/g)].map((x) => Number(x[1]));
     // 9w-12 · Seis: también la devolución de un tramo y la reversión de un pago fallido de un repartidor (con su regla de la base: driver_dinero_a_mano, los
@@ -27964,7 +28000,7 @@ const guardianes = {
       const t = sinComent(f);
       if (/update\s+event_settlements\b[^`]*?\bstatus\s*=\s*'paying'\s*(?:,|where)/.test(t)) falla(G, f, 0, "pasa una liquidación a 'paying' fuera de liquidar (que mira las devoluciones fallidas)");
       // 9w-2 · El pago de un repartidor (lib/repartidor-dinero.ts › ejecutarPago) no es de un organizador: lo vigila pagoRepartidorUnaVez.
-      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts" && f !== "apps/web/lib/drive-dinero.ts" /* 9dd-2: al negocio, no a un organizador (driveRecobroUnCamino) */) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
+      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts" && f !== "apps/web/lib/drive-dinero.ts" /* 9dd-2: al negocio, no a un organizador (driveRecobroUnCamino) */ && f !== "apps/web/lib/fogon-liquidacion.ts" /* F-2: lo mismo (fogonSinSobreventa) */) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
     }
     // (D) La carrera: la base frena 'paying' dentro de la transacción; liquidar lo retiene (no tumba la tarea). «Soltar» no suelta una 'devolucion'.
     if (!/\} catch \(e\) \{\s*if \(!\/evt_liq_fallida:\/\.test\(String\(\(e as Error\)\?\.message \?\? ""\)\)\) throw e;\s*await retenerAuto\(s\.id, "devolucion"\)/.test(li)) falla(G, LQ, 0, "liquidar: si la base frena 'paying' (evt_liq_fallida, una carrera), se retiene por 'devolucion' y la tarea no sale fallida");
@@ -30566,7 +30602,7 @@ const guardianes = {
     if (!/if \(cobrado == null \|\| cobrado === pedido\) return;/.test(aom) || !/alertar\("gateway_review", `capturado:\$\{tabla\}:\$\{id\}`/.test(aom)) falla(G, DA, 0, "alertarOtroMonto no alerta (gateway_review capturado:<tabla>:<id>) cuando Stripe capturó otro monto que el pedido");
     for (const f of archivos.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && x !== PA)) {
       const t = sinComent(f);
-      for (const m of t.matchAll(/const (\w+) = await pasarela\.(?:cobrar|capturarPlataforma)\(/g)) {
+      for (const m of t.matchAll(/const (\w+) = (?:[^;\n]*? )?await pasarela\.(?:cobrar|capturarPlataforma)\(/g)) { // 27 dic · también «const r = cond ? await … : await …» (cobrarOperacion con el Fogón dejó de verse)
         const ini = Math.max(t.lastIndexOf("\nasync function", m.index), t.lastIndexOf("\nexport async function", m.index)), fin = t.indexOf("\n}", m.index), cu = t.slice(ini, fin < 0 ? undefined : fin);
         if (new RegExp(`return ${m[1]}\\.cobrado \\?\\? `).test(cu)) continue; // patrocinio › capturarCobro: lo alerta quien la llama (abajo)
         if (!/alertarOtroMonto(?:Pago)?\(/.test(cu) && !new RegExp(`marcarCobrado\\([^)]*${m[1]}\\.cobrado, `).test(cu))
@@ -34929,12 +34965,15 @@ const guardianes = {
     const G = "driveTeLlegaConserva", C = "apps/web/lib/cobros.ts", P = "apps/web/lib/pagos/pasarela.ts", PC = "apps/web/app/panel/Cobros.tsx";
     for (const f of [C, P, PC]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «Te llega» con DoorDash");
     const c = sinComent(C), p = sinComent(P);
-    const KT = "cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt";
+    // HGR-65 (27 dic) · La cuenta es una (cobros.ts › QUEDA): lo devuelto que cuenta y la comisión en proporción salen de ahí, y ahí se mira que lo de To'Latino no cuente.
+    const KT = 'cross join ${QUEDA("p")} kt';
+    if (!c.includes("(${p}.refunded_cents - least(${p}.refunded_cents, coalesce((select sum(kt.amount_cents) from refunds kt where kt.payment_id = ${p}.id and kt.keep_transfer and kt.status = 'done'), 0)))") || !c.includes("${p}.fee_cents::bigint * (${p}.amount_cents - d.dev) / nullif(${p}.amount_cents, 0) end as tot") || !c.includes("(select ${DEV_NEGOCIO(p)}::bigint as dev) d"))
+      falla(G, C, 0, "lo devuelto que cuenta es refunded_cents menos lo hecho con keep_transfer, y la comisión baja en proporción con eso mismo");
     for (const [fn, n] of [["cobrosPanel", 2], ["arrastreDeViajes", 1]]) {
       const b = cuerpoFn(c, fn);
       if (!b.includes(`from payments p ${KT}, c, `)) falla(G, C, 0, `${fn}: lo devuelto que cuenta es refunded_cents menos lo hecho con keep_transfer (lo paga To'Latino, no sale de la transferencia)`);
       if (/\(p\.amount_cents - p\.refunded_cents\)|sum\(p\.refunded_cents\)/.test(b)) falla(G, C, 0, `${fn}: ni lo devuelto ni la comisión en proporción usan refunded_cents entero (incluye lo que pagó To'Latino)`);
-      if ((b.match(/\* \(p\.amount_cents - kt\.dev\) \/ p\.amount_cents\)/g) ?? []).length !== n || !/sum\(kt\.dev\)/.test(b)) falla(G, C, 0, `${fn}: la comisión (y el servicio) en proporción y lo devuelto salen de kt.dev`);
+      if ((b.match(/sum\(kt\.com \+ kt\.serv\)|sum\(kt\.serv\)/g) ?? []).length !== n || !/sum\(kt\.dev\)/.test(b)) falla(G, C, 0, `${fn}: la comisión (y el servicio) en proporción y lo devuelto salen de kt.dev`);
     }
     if (!/and \(\$3::boolean or transfer_reversed_cents \+ \(\(refunded_cents - platform_refunded_cents \+ \$2\)::bigint \* \(captured_cents - fee_cents\) \/ captured_cents\) <= captured_cents - fee_cents\)`, \[pi, centavos, !!o\.plataforma\]\);/.test(p))
       falla(G, P, 0, "el simulador topa la devolución estándar como Stripe: no revierte de la transferencia más de lo que le queda tras un recobro");
@@ -38644,21 +38683,24 @@ const guardianes = {
     }
     // 14 dic (9al, decisión BQ) · Lo mismo para /diseno-alcohol, las pantallas compuestas del alcohol: 404 en producción antes de leer nada; ningún archivo de la
     // carpeta lee la cuenta, el negocio ni la base, llama al servidor ni importa de lib/ más que el entorno, los dos idiomas y el formato del dinero; nada fuera la importa.
-    const DA = "apps/web/app/diseno-alcohol", PA = `${DA}/page.tsx`;
-    if (!existsSync(PA)) return falla(G, PA, 0, "falta la ruta de la maqueta del alcohol");
+    // 26 dic (Fogón, KZ) · Y para /diseno-fogon, las pantallas compuestas del Fogón: la misma regla, sin quitar nada.
+    for (const [DA, QUE] of [["apps/web/app/diseno-alcohol", "del alcohol"], ["apps/web/app/diseno-fogon", "del Fogón"]]) {
+    const PA = `${DA}/page.tsx`, RUTA = DA.split("/").pop();
+    if (!existsSync(PA)) return falla(G, PA, 0, `falta la ruta de la maqueta ${QUE}`);
     const pa = sinComent(PA);
     const kE = pa.search(/if \(ENTORNO === "produccion"\) notFound\(\);/), kL = pa.search(/await searchParams/);
-    if (kE < 0) falla(G, PA, 0, "la maqueta del alcohol no responde 404 en producción (if (ENTORNO === \"produccion\") notFound();)");
-    else if (kL >= 0 && kL < kE) falla(G, PA, 0, "la maqueta del alcohol lee algo antes de comprobar que no es producción");
+    if (kE < 0) falla(G, PA, 0, `la maqueta ${QUE} no responde 404 en producción (if (ENTORNO === "produccion") notFound();)`);
+    else if (kL >= 0 && kL < kE) falla(G, PA, 0, `la maqueta ${QUE} lee algo antes de comprobar que no es producción`);
     for (const f of codigo.filter((y) => y.startsWith(`${DA}/`) && /\.tsx?$/.test(y))) {
       sinComent(f).split("\n").forEach((x, i) => {
         const m = /^import (?!type\b)[^;]*from "(@\/lib\/[^"]+)"/.exec(x);
-        if (m && !/^@\/lib\/(?:entorno|dos-idiomas|dinero-comun)$/.test(m[1])) falla(G, f, i + 1, `la maqueta del alcohol importa ${m[1]}: solo datos de ejemplo (el entorno, los dos idiomas y el formato del dinero)`);
-        if (/\bfetch\(|"use server"|\bdb\(\)|\bprocess\.env\b|\b(?:yo|sesionActual|usuarioActual|staff)\s*\(/.test(x)) falla(G, f, i + 1, "la maqueta del alcohol lee una cuenta, un negocio o la base, o llama al servidor: solo datos de ejemplo");
+        if (m && !/^@\/lib\/(?:entorno|dos-idiomas|dinero-comun)$/.test(m[1])) falla(G, f, i + 1, `la maqueta ${QUE} importa ${m[1]}: solo datos de ejemplo (el entorno, los dos idiomas y el formato del dinero)`);
+        if (/\bfetch\(|"use server"|\bdb\(\)|\bprocess\.env\b|\b(?:yo|sesionActual|usuarioActual|staff)\s*\(/.test(x)) falla(G, f, i + 1, `la maqueta ${QUE} lee una cuenta, un negocio o la base, o llama al servidor: solo datos de ejemplo`);
       });
     }
     for (const f of codigo.filter((y) => /^apps\/web\/.+\.tsx?$/.test(y) && !y.startsWith(`${DA}/`))) {
-      sinComent(f).split("\n").forEach((x, i) => { if (/from "[^"]*diseno-alcohol[^"]*"/.test(x)) falla(G, f, i + 1, "algo fuera de la maqueta importa de /diseno-alcohol: la maqueta no es parte de la app"); });
+      sinComent(f).split("\n").forEach((x, i) => { if (new RegExp(`from "[^"]*${RUTA}[^"]*"`).test(x)) falla(G, f, i + 1, `algo fuera de la maqueta importa de /${RUTA}: la maqueta no es parte de la app`); });
+    }
     }
   },
 

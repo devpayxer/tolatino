@@ -101,8 +101,8 @@ export const rentasSinCobros = <F extends { st: string; banco: boolean; cardFail
 
 /* Un evento privado: lo acordado (total, precio del depósito y lo que paga en el local) sí; qué pasó con el cobro, la comisión y lo que le llega al negocio, no. */
 type PasoE = { kind: string; note: Bi | null };
-export function evpSinCobros<T extends { st: string; dicho: string | null; pago: { st: string | null; monto: number; devuelto: number; comision: number }; devolucion: { camino: number; fallida: number }; perdio: boolean; eventos: PasoE[] }>(x: T): T & { pideCobros: boolean } {
-  return { ...x, pideCobros: hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }), dicho: null, pago: { st: null, monto: 0, devuelto: 0, comision: 0 }, devolucion: { camino: 0, fallida: 0 }, perdio: false, eventos: historialSinCobros(x.eventos) };
+export function evpSinCobros<T extends { st: string; dicho: string | null; pago: { st: string | null; monto: number; devuelto: number; neto: number }; devolucion: { camino: number; fallida: number }; perdio: boolean; eventos: PasoE[] }>(x: T): T & { pideCobros: boolean } {
+  return { ...x, pideCobros: hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }), dicho: null, pago: { st: null, monto: 0, devuelto: 0, neto: 0 }, devolucion: { camino: 0, fallida: 0 }, perdio: false, eventos: historialSinCobros(x.eventos) };
 }
 /* Una fecha de fiesta y un viaje: el mismo recorte. */
 export function reservaSinCobros<T extends { st: string; dicho: string | null; pay: string | null; eventos: PasoE[] }>(x: T): T & { pideCobros: boolean } {
@@ -159,3 +159,7 @@ export function respuestaSegunCobros<R extends { ok: boolean }>(a: { kind: strin
   const { soltada: _s, cobro: _c, monto: _i, devolucion: _d, dinero: _n, dicho: _h, mensaje: _m, ...x } = r as R & { soltada?: unknown; cobro?: unknown; monto?: unknown; dicho?: unknown; devolucion?: unknown; dinero?: unknown; mensaje?: unknown };
   return { ...x, ...(neutro ? { mensaje: neutro } : {}) } as unknown as R;
 }
+
+/* C-10 · La comida por semana: sin decir qué pagos faltan. */
+export const semanaSinCobros = <T extends { porCobrar: number }>(x: T): T => ({ ...x, porCobrar: 0 });
+export const semanasSinCobros = <T extends { semanas: { porCobrar: number }[] }>(x: T): T => ({ ...x, semanas: x.semanas.map(semanaSinCobros) });

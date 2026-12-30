@@ -57,8 +57,8 @@ const casos = [
   // devolverCoincide (ampliado: cancelar con devolución pide la parte de Cobros)
   ['devolverCoincide', AE, '  if (!(await accesoPanel(a.negocio.id, "pay"))) return no("Solo quien maneja Cobros puede cancelar con devolución.",', '  if (false) return no("Solo quien maneja Cobros puede cancelar con devolución.",'],
   // dineroSinDesbordar (centavos × centavos en bigint: la página de Transacciones se caía con un cobro de $2,250)
-  ['dineroSinDesbordar', TX, "fee_cents::bigint * (amount_cents", "fee_cents * (amount_cents"],
-  ['dineroSinDesbordar', 'apps/web/lib/cobros.ts', "p.fee_cents::bigint * (p.amount_cents", "p.fee_cents * (p.amount_cents"],
+  ['dineroSinDesbordar', 'apps/web/lib/cobros.ts', "service_cents, 0)::bigint * (", "service_cents, 0) * ("],
+  ['dineroSinDesbordar', 'apps/web/lib/cobros.ts', "fee_cents::bigint * (", "fee_cents * ("],
   // revisionAntesDePublicar (ampliado: reanudar solo un evento pausado y aprobado)
   ['revisionAntesDePublicar', C, "`update events set status = 'live' where id = $1::bigint and status = 'paused' and approved_at is not null`", "`update events set status = 'live' where id = $1::bigint`"],
 ];

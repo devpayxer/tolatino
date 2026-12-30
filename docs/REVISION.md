@@ -7,6 +7,13 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
+- **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.
+- **El avatar:** quien tiene negocio ve un menú con sus negocios, Mi cuenta y Cerrar sesión. En computadora, además, la barra dice «Mi negocio» donde decía «Publicar mi negocio».
+- **Mi cuenta:** el negocio sale justo debajo de la tarjeta de vecino, en teléfono y computadora (antes, casi al final y solo en el teléfono).
+- **De vuelta:** en el panel, toca el nombre del negocio y «Usar To'Latino como vecino».
+- Comparado con (BU): Airbnb (la misma cuenta cambia de viajero a anfitrión) y Eventbrite (el lado del organizador en el menú de la cuenta).
+
 ## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
 - **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
 - **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
@@ -14,6 +21,32 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Cocina en casa sin permiso:** su página dice «Todavía no recibe pedidos» y no invita a ir a su casa.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
+
+## 27 dic · Paquete 14: la comisión que queda, el cierre del Fogón y el pastel a la medida (sin servir todavía)
+- **La comisión que enseña el equipo es la que queda de verdad (HGR-65).** Un boleto de $40 que cancela el comprador deja $3.00 a To'Latino, y Super Admin decía $0.22. Ahora el panel del negocio y Super Admin usan la misma regla. No mueve dinero.
+- **«Te llega» de un evento privado con el depósito soltado** decía el depósito entero: ahora $0.
+- **Fogón, cierre:** sus pedidos salen en Hoy, se puede compartir una venta programada, el panel dice qué falta para prenderlo, y el precio del envío se dice en el primer paso.
+- **«Próxima apertura»** dice que se ofrece al cerrar, en vez de culpar al horario.
+- **Pastel a la medida:** la persona cuenta su idea y pide precio, el negocio lo pone, y la persona lo paga en la app. En producción nace apagado, con interruptor por ciudad; en el sandbox está **encendido** y con un pastel de ejemplo en Sabor Dominicano.
+- **La app se construye con menos memoria:** no cambia nada de lo que se ve. Un despliegue puede tardar cerca de un minuto más.
+- **Qué mirar:** Super Admin, Transacciones, Boletos, uno cancelado por el comprador; la ficha de un negocio con Fogón, Dinero, con la comisión y los cargos por separado; y el panel de ese negocio en Hoy.
+
+## 27 dic · Paquete 13 (con la tanda 14 dentro): el Fogón, los textos del Hogar y la barra del Super Admin
+- **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos. En el sandbox están **encendidos en las cinco ciudades**, igual que «pedir para la próxima apertura»; en producción nacen apagados y se encienden por ciudad.
+- **Fogón, lo que quedó sin marcar.** Si nadie marca un pedido en su día, avisamos al negocio; en **Quién recoge** o en **Hoy** toca **Qué pasó**: Se lo entregué, No lo recogió o Devolver. El equipo también puede cerrarlo. El cliente recibe el aviso y tiene 7 días para pedir ayuda.
+- **Cancelar una venta de varios días** pregunta primero por los días que ya pasaron: esos no se devuelven solos.
+- **Un cobro en efectivo por decidir** sale a la vez que el pedido; antes llegaba tarde y movía los botones al ir a tocarlos.
+- **Visitas de un plan del Hogar.** Cada final (no había nadie, no pudieron entrar, sin marcar) dice qué pasó con el dinero de ese mes. Al terminar, «La cubre tu plan. No le pagas nada al negocio», con su aviso. Si toda la devolución va en camino, la visita dice solo eso, sin «Lo pagaste con tu plan» al lado.
+- **Cuando el cliente no paga nada** (plan, garantía o gratis), «Listo» ya no dice «antes de pagar» ni «$0».
+- **«En el taller» y «Pasa por él»** salen solo si el carro está en el local; a domicilio, «En curso» y «Terminado · revísalo».
+- **Mis citas** enseña «Trabajo aprobado»: los nombres, sin precios. En **Transacciones** y en **Negocios › Dinero**, la comisión baja con lo devuelto.
+- **Super Admin en computadora:** con muchas ciudades, la barra de arriba ya no tapa el buscador ni se sale; las ciudades se deslizan. El teléfono no cambia.
+- **Qué mirar:** (1) una visita de plan terminada, en Mi cuenta › Citas; (2) una cita de Auto a domicilio, ahí mismo; (3) la barra del Super Admin en una ventana estrecha.
+
+## 26 dic · Paquete 11: planes del Hogar y la ubicación del repartidor (sin servir todavía)
+- **El Repartidor abierto en dos sitios.** Una pestaña olvidada le quitaba la entrega al teléfono, que dejaba de compartir su ubicación sin decirlo, y el cliente dejaba de verlo. Ahora comparte uno solo y el otro lo dice, con **Compartir** para pasarla ahí. Si el que comparte lleva 3 minutos callado, el que esté abierto la toma solo. Al recargar o reabrir la app vuelve al momento. Una computadora nunca la toma sola: solo con el botón.
+- **Elegido mientras tanto (se puede cambiar): 3 minutos** de espera, para que un túnel no cambie de teléfono.
+- **Qué mirar:** con una entrega en curso, abre el Repartidor en el teléfono y en la computadora con la misma cuenta; la segunda dice «se comparte desde otro teléfono o pestaña».
 
 ## 26 dic · Paquete 10: eventos, dinero que falla tarde, planes parados y avisos del equipo (sin servir todavía)
 - **Plan del Hogar parado y visita sin marcar** (regla de la sesión organizadora, sale de JP: «si el negocio no va, no se cobra»). Si el servicio o el negocio dejó de estar y la visita de ese mes pasó sin que nadie la marcara, al volver el plan no cobra ese mes solo. Se cobra una vez si el negocio la marca, o si el cliente dice que sí y el negocio calla; si nadie contesta, se cierra sin cobro y sin otra visita. La pregunta dice antes qué se cobra. Sin migración. Guardián `planUnMesUnPago` (11) con su «al revés».

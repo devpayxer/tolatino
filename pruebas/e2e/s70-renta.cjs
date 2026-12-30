@@ -210,7 +210,10 @@ const ZONA = 's70z';
         const abrir = async (id, ruta) => { const c = await nav.newContext(ctx); await c.addCookies([{ name: 'tl_s', value: await P.sesion(id), url: B }]); const g = await c.newPage(); g.on('pageerror', (z) => errores.push(z.message)); await g.goto(B + ruta); return g; };
         const visible = async (l, seg = 12) => { for (let i = 0; i < seg * 5; i++) { const n = await l.count(); for (let k = 0; k < n; k++) if (await l.nth(k).isVisible()) return l.nth(k); await dormir(200); } return null; };
         const toca = async (g, re) => { const b = await visible(g.getByRole('button', { name: re })); if (!b) throw new Error(`no está ${re} en ${g.url()}: ${(await g.locator('body').innerText()).slice(0, 600)}`); for (let i = 0; i < 40 && await b.isDisabled(); i++) await dormir(200); await b.click(); };
-        const foto = async (g, n, re) => { const b = await visible(re); if (b) await b.scrollIntoViewIfNeeded(); await g.screenshot({ path: `${CAP}/${n}-${tam}.png` }); return !!b; };
+        const foto = async (g, n, re) => { let b = await visible(re);
+          // Si la pantalla rehace ese trozo mientras tanto, se busca otra vez el que quedó; cualquier otro error sale igual.
+          for (let k = 0; b; k++) { try { await b.scrollIntoViewIfNeeded(); break; } catch (e) { if (k === 2 || !/not attached/.test(e.message)) throw e; b = await visible(re); } }
+          await g.screenshot({ path: `${CAP}/${n}-${tam}.png` }); return !!b; };
         x = await nueva('Paola'); const g = await abrir(duena, `/panel/${H}/hoy?det=renta:${x.num}`);
         ok(await foto(g, 'panel-antes', g.getByRole('button', { name: 'Proponer entregarla hoy' })) && !(await visible(g.getByRole('button', { name: 'La recogió' }), 1)), `${tam} · panel: antes de su día ofrece proponerlo, sin «La recogió»`);
         await toca(g, 'Proponer entregarla hoy'); ok(await foto(g, 'panel-propuesta', g.getByText(/Le pediste a Paola entregarla antes/)), `${tam} · panel: espera su respuesta`);

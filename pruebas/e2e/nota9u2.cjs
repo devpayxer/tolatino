@@ -108,7 +108,7 @@ const ADM = '5705550199';
   if (process.env.NOTA9U2_SOLO_BASE) { console.log(`\nnota9u2 (solo la base): ${n} ✓`); return; }
 
   const b = await chromium.launch();
-  const restaurar = [];
+  const restaurar = []; let LEG = null;
   try {
     // ── 1 · Una cuenta con una nota única en cada columna ──
     const A = telLibre();
@@ -169,7 +169,7 @@ const ADM = '5705550199';
     // 24 dic (CTA-2, Productos) · Por qué terminó el traspaso de un negocio y por qué se pausaron sus envíos al banco: los dos de su negocio, ya cerrados.
     pon('negocio_traspasos.end_reason', (x) => `insert into negocio_traspasos (business_id, city_id, from_user, status, ended_at, end_reason) values ('${NEG.id}', 'hzl', '${UA}', 'canceled', now(), '${x}')`);
     pon('payout_holds.reason', (x) => `insert into payout_holds (business_id, cause, reason, released_at) values ('${NEG.id}', 'equipo', '${x}', now())`);
-    const LEG = sql(`select (extract(epoch from now()) * 1000)::bigint`);
+    LEG = sql(`select (extract(epoch from now()) * 1000)::bigint`);
     pon('leg_charge_refunds.reason', (x) => `with c as (insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, driver_user, pi, transfer_group, status, refunded_cents, idem_key, simulated, captured_at)
         values (${LEG}, 'tip', 'hzl', '${UA}', 300, 300, 0, '${UA}', 'pi_sim_n9u2-${RUN}', 'leg-${LEG}', 'refunded', 300, 'tramo:n9u2-${RUN}', true, now()) returning id)
       insert into leg_charge_refunds (charge_id, city_id, amount_cents, status, reason, idem_key, stripe_refund_id, done_at) select id, 'hzl', 300, 'done', '${x}', 'dev-n9u2-${RUN}', 're_sim_n9u2-${RUN}', now() from c`);
@@ -209,6 +209,8 @@ const ADM = '5705550199';
     // C-11a (1281) · La garantía de una mesa suya (suelta), con sus columnas internas llenas (la tarjeta de Stripe y la cola del aviso): garantias_de_mesa.json.
     R(`insert into reservation_guarantees (operation_id, city_id, business_id, user_id, per_person_cents, party_size, amount_cents, cancel_free_h, free_until, pm, terms, status, reason, notice_owed, notice_from)
       values (${LEG}, 'hzl', '${NEG.id}', '${UA}', 1000, 6, 6000, 2, now(), 'pm_sim_n9u2_${RUN}', '{}'::jsonb, 'released', 'prueba', 'released', 'active')`);
+    // C-10 (1432) · Un plan suyo de comida por semana (terminado), con sus dos columnas internas llenas (preguntado_at, fallos): comida_por_semana.json.
+    R(`insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm, estado, terminado_por, terminado_at, preguntado_at, fallos) select p.id, p.business_id, p.city_id, '${UA}', 5, 'pm_sim_n9u2_${RUN}', 'terminado', 'persona', now(), now(), 1 from semana_planes p order by p.id limit 1`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);
@@ -413,6 +415,9 @@ const ADM = '5705550199';
     await anon.close(); await ca.close(); await cadm.close();
     console.log(`\nnota9u2: ${n} ✓`);
   } finally {
+    // 27 dic · Las filas que esta prueba pone sin su operación (LEG, con las llaves apagadas) se van con ella: un plan sin operación cortaba la lista de plan-meses-colas en 200 de 214.
+    if (LEG) R(`delete from leg_charge_refunds where charge_id in (select id from leg_charges where leg_id = ${LEG}); delete from leg_charges where leg_id = ${LEG}; delete from mandao_recurrences where source_operation_id = ${LEG};
+      delete from mandao_orders where operation_id = ${LEG}; delete from reservation_guarantees where operation_id = ${LEG}; delete from plan_subscriptions where operation_id = ${LEG}; delete from driver_background_checks where invitation_ref = 'inv_sim_n9u2${RUN}'`);
     for (const f of restaurar) { try { f(); } catch (e) { console.error('no pude devolver', e.message); } }
     await b.close();
   }
