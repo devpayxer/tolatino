@@ -2,7 +2,7 @@
 /* 30 dic (LV, MF) · El mapa en la app nueva del cliente, del dibujo aprobado: en el teléfono ocupa la pantalla y «Lista» lo cambia por la lista; en la computadora van los dos juntos. Lo que hace es lo
    de mapa/Mapa.tsx (useMapa): mismos pines, filtros, radio, arrastre y teselas propias. */
 import { Foto, fotoFondo } from "@tolatino/ui";
-import { enFrase, Ic, Nota, recoger, seguido, Verificado } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Ic, Nota, recoger, seguido, Verificado, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import { useEffect, useMemo, useState } from "react";
 import type { Pin } from "@/lib/mapa";
@@ -24,7 +24,7 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
   const nota = (b: Pin) => (b.reviews >= 5 && b.rating ? b.rating.toFixed(1) : b.reviews ? "" : E2("Nuevo", "New"));
   const donde = (b: Pin) => (conPin(b) ? (b.mi == null ? "" : E2(`a ${b.mi} mi`, `${b.mi} mi`)) : b.domicilio ? E2("va a tu casa", "comes to you") : E2("sin local", "no venue"));
   const Fila = ({ b, on, alTocar }: { b: Pin; on?: boolean; alTocar: () => void }) => (
-    <button type="button" className="lc-filn" data-negocio={b.id} data-on={on ? "" : undefined} onClick={alTocar}><span className="lc-rf0">{b.photo ? <Foto src={b.photo} alt="" ancho={192} /> : <Ic n="tienda" s={30} />}</span>
+    <button type="button" className="lc-filn" data-negocio={b.id} data-on={on ? "" : undefined} onClick={alTocar}><span className="lc-rf0"><SinFoto s={30} />{b.photo ? <Foto src={b.photo} alt="" ancho={192} /> : null}</span>
       <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{b.reviews >= 5 && b.rating ? <><Nota r={b.rating.toFixed(1)} n={b.reviews} />, </> : null}{[donde(b), seguido(b.sub ?? "", v.lang === "es")].filter(Boolean).join(", ")}</small>{b.eta ? <small>{recoger(enFrase(b.eta), v.lang === "es")}</small> : null}{b.pro ? <small className="lc-abi">{E2("Destacado", "Featured")}</small> : null}</span></button>);
   const mas = Math.min(20, v.pins.length - m.n), sinFiltros = () => m.ir({ m: null, ...(v.ctx ? {} : { cat: null }) });
   const desk = m.desk;

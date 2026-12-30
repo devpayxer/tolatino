@@ -26,6 +26,8 @@ export function normalizarBloques(guardado: unknown): { key: BloqueHome; on: boo
 }
 /* 30 dic (MF) · El orden de fábrica con la app nueva del cliente (el del dibujo aprobado). Vale mientras la ciudad no guarde el suyo; el Inicio y el Super Admin leen este mismo. */
 const ORDEN_NUEVO: readonly BloqueHome[] = ["categorias", "abierto", "hoy", "semana", "comunidad", "publica"];
+/* Una fila con solo el aviso (bloques vacíos) no es un orden guardado. */
+export const conOrden = (guardado: unknown): boolean => Array.isArray(guardado) && guardado.length > 0;
 export const enOrdenNuevo = (b: HomeCfg["bloques"]): HomeCfg["bloques"] => ORDEN_NUEVO.flatMap((k) => b.find((x) => x.key === k) ?? []);
 export const porDefecto = (): HomeCfg => ({ aviso: null, bloques: normalizarBloques([]) });
 
@@ -34,7 +36,7 @@ const TTL_MS = 15_000;
 const HOME = cacheConAviso({ ttlMs: TTL_MS, clave: (ciudad: string) => ciudad, siFalla: () => porDefecto(),
   cargar: async (ciudad: string): Promise<HomeCfg> => {
     const r = await db().query<{ notice: Par | null; blocks: unknown }>(`select notice, blocks from city_home_config where city_id = $1`, [ciudad]);
-    return r.rows[0] ? { propio: true, aviso: r.rows[0].notice, bloques: normalizarBloques(r.rows[0].blocks) } : porDefecto();
+    return r.rows[0] ? { propio: conOrden(r.rows[0].blocks), aviso: r.rows[0].notice, bloques: normalizarBloques(r.rows[0].blocks) } : porDefecto();
   } });
 export const homeConfig = (ciudad: string): Promise<HomeCfg> => HOME.leer(ciudad);
 

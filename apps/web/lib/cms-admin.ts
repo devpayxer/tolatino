@@ -2,7 +2,7 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { cacheConAviso } from "./cache-aviso";
 import { clienteLimpio } from "./cliente-limpio";
-import { BLOQUES, enOrdenNuevo, normalizarBloques, type BloqueHome } from "./cms-home";
+import { BLOQUES, conOrden, enOrdenNuevo, normalizarBloques, type BloqueHome } from "./cms-home";
 import { db, tx } from "./db";
 import { olvidarCadenas } from "./cms";
 import { fechaHoraReal, NO_EXISTE } from "./fecha-real";
@@ -222,7 +222,7 @@ export async function homeAdmin(ciudad: string | null): Promise<DatosHome> {
   const cs = await db().query<{ id: string; name: string; state: string; status: string; timezone: string; notice: Par | null; blocks: unknown; has: boolean; updated_at: string | null; quien: string | null }>(
     `select c.id, c.name, c.state, c.status, c.timezone, h.notice, h.blocks, h.city_id is not null as has, h.updated_at, nullif(trim(concat(u.first_name, ' ', u.last_name)), '') as quien
        from cities c left join city_home_config h on h.city_id = c.id left join users u on u.id = h.updated_by order by (c.status = 'on') desc, c.name`);
-  const ciudades = cs.rows.map((c) => ({ id: c.id, name: c.name, state: c.state, status: c.status, timezone: c.timezone, aviso: c.notice, bloques: nuevo && !c.has ? enOrdenNuevo(normalizarBloques(null)) : normalizarBloques(c.blocks), editada: c.has, actualizado: c.updated_at, quien: c.quien }));
+  const ciudades = cs.rows.map((c) => ({ id: c.id, name: c.name, state: c.state, status: c.status, timezone: c.timezone, aviso: c.notice, bloques: nuevo && !conOrden(c.blocks) ? enOrdenNuevo(normalizarBloques(null)) : normalizarBloques(c.blocks), editada: c.has, actualizado: c.updated_at, quien: c.quien }));
   const ok = ciudad && ciudades.some((c) => c.id === ciudad) ? ciudad : null;
   const an = await db().query<{ id: string; audience: string; text: Par; from_at: string; to_at: string; retired_at: string | null; retired_reason: string | null; quien: string | null; vivo: boolean; proximo: boolean }>(
     `select a.id::text, a.audience, a.text, a.from_at, a.to_at, a.retired_at, a.retired_reason, nullif(trim(concat(u.first_name, ' ', u.last_name)), '') as quien,

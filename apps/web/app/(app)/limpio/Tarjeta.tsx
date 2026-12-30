@@ -2,7 +2,7 @@
 /* 30 dic (MF) · La tarjeta de un negocio del dibujo aprobado (foto con corazón, etiqueta blanca, nombre, nota, dónde queda y tipo). Lo que pasa al tocar es lo de TarjetaNegocio.tsx:
    abrir, llamar, el botón que decide el servidor, el corazón (sin cuenta: entrar y volver), las fotos y «Hoy en el barrio». */
 import { Foto } from "@tolatino/ui";
-import { aMillas, bajito, dosDatos, enFrase, Etiqueta, Ic, Nota, recoger, salta, seguido, SinFoto, Verificado } from "@tolatino/ui/limpio-cliente";
+import { aMillas, bajito, dosDatos, enFrase, enLinea, Etiqueta, Ic, Nota, recoger, salta, seguido, SinFoto, Verificado } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -37,13 +37,13 @@ export function TarjetaLimpia({ b, origen, es, urgente = false, acciones = false
   };
   useGuardarAlVolver("negocio", b.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setSi(!!r.on); });
   /* «Abierto · hasta 8 PM» se dice corto: «Hasta 8 PM». */
-  const dato = linea ?? recoger(dosDatos([...(b.open ? [enFrase(b.status.replace(/^(Abierto|Open) · /, ""))] : []), ...b.chips.map((c) => c.label.replace(/ · /g, ", "))]), es);
+  const dato = linea ?? recoger(dosDatos([...(b.open ? [enFrase(b.status.replace(/^(Abierto|Open) · /, ""))] : []), ...b.chips.map((c) => enLinea(c.label))]), es);
   const donde = b.donde ? seguido(aMillas(bajito(b.donde).replace(/ · /g, ", "), es), es) : "";
   return (
     <article className="lc-tarj" data-negocio={b.id} data-plan={b.plan} data-patrocinada={patrocinada} data-tl={linea == null ? undefined : "TarjetaCategoria"} data-pro={b.plan === "pro" ? "1" : undefined}>
       <button type="button" className="lc-tb" onClick={() => hacer("ficha")}>
         <span className="lc-tf">
-          {b.video ? <VideoTarjeta src={b.video.src} poster={b.video.poster} nombre={b.name} es={es} solo /> : b.photo ? <Foto src={b.photo} alt="" ancho={400} urgente={urgente} /> : <SinFoto dibujo={b.dibujo} />}
+          {b.video ? <VideoTarjeta src={b.video.src} poster={b.video.poster} nombre={b.name} es={es} solo /> : <><SinFoto dibujo={b.dibujo} />{b.photo ? <Foto src={b.photo} alt="" ancho={400} urgente={urgente} /> : null}</>}
           {oferta && !h ? <i><Etiqueta t={oferta} /></i> : null}{b.open ? null : <em>{enFrase(b.status)}</em>}
         </span>
         <span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span>

@@ -1,7 +1,7 @@
 "use client";
 /* 30 dic (LV, MF) · La lista de una categoría en la app nueva del cliente, del dibujo aprobado. Recibe LO MISMO que la carcasa de hoy (c/[slug]/Armazon.tsx): el servidor decide filtros, cuentas,
    orden, patrocinados y páginas; aquí todo sigue siendo enlaces. Una sola copia por aparato: la columna de filtros en la computadora, la hoja «Filtros» en el teléfono. */
-import { bajito, enFrase, Hoja, Ic, Riel, Seccion, type TrazoLc } from "@tolatino/ui/limpio-cliente";
+import { bajito, enFrase, Hoja, Ic, Riel, Seccion, type TrazoLc, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import { Foto } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -76,7 +76,7 @@ export function ListaNueva(p: ListaNuevaProps) {
             {x.fecha ? <EnlaceCat className="lc-chip" data-chip="tufecha" data-si={x.fecha.on ? "" : undefined} aria-current={x.fecha.on ? "true" : undefined} href={x.fecha.href}><Ic n="cal" s={18} />{enFrase(x.fecha.l)}</EnlaceCat> : null}
             {p.atajos.map((a) => <EnlaceCat key={a.id} className="lc-chip" data-si={a.on ? "" : undefined} aria-current={a.on ? "true" : undefined} href={a.href}>{a.label}</EnlaceCat>)}</div> : null}
           {x.camiones?.length ? <Seccion t={E2("Camiones hoy", "Food trucks today")} ver={E2("Ver mapa", "See map")} onVer={() => router.push("/camiones")} data-camiones-hoy=""><Riel antes={antes} despues={despues}>{x.camiones.map((c) => (
-            <EnlacePagina key={c.id} className="lc-camh" href={`/n/${c.id}`}><span className="lc-rf0">{c.foto ? <Foto src={c.foto} alt="" ancho={172} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Ic n="tienda" s={28} />}</span><span><b>{c.nombre}</b><small>{c.lugar}</small><small className={c.aqui ? "lc-abi" : ""}>{c.cuando}</small></span></EnlacePagina>))}</Riel></Seccion> : null}
+            <EnlacePagina key={c.id} className="lc-camh" href={`/n/${c.id}`}><span className="lc-rf0"><SinFoto s={28} />{c.foto ? <Foto src={c.foto} alt="" ancho={172} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}</span><span><b>{c.nombre}</b><small>{c.lugar}</small><small className={c.aqui ? "lc-abi" : ""}>{c.cuando}</small></span></EnlacePagina>))}</Riel></Seccion> : null}
           {x.patrocinados.L.length ? <Seccion t={x.patrocinados.titulo} data-patrocinados={String(x.patrocinados.L.length)}><Riel antes={antes} despues={despues}>{x.patrocinados.L.map((q) => <TarjetaLimpia key={q.sid} b={q.t} es={es} origen="patrocinados" acciones patrocinada={q.sid} alEntrar={() => contarEntradaPatrocinio("negocio", q.sid)} />)}</Riel></Seccion> : null}
 
           <div id="resultados" style={{ scrollMarginTop: 90 }}>

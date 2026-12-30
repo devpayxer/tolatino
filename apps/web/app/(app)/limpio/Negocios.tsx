@@ -2,7 +2,7 @@
 /* 30 dic (LV, MF) · «Negocios» en la app nueva del cliente, del dibujo aprobado. Lo mismo que negocios/Negocios.tsx: los seis accesos, las 17 categorías con su línea y su número, Destacados, Hoy en el
    barrio, los recomendados por vecinos (el orden lo ponen sus votos), los nuevos y «Publica tu negocio». Una sección sin datos no sale. */
 import { Foto } from "@tolatino/ui";
-import { aMillas, bajito, enFrase, Ic, Riel, Seccion, seguido, Verificado, type TrazoLc } from "@tolatino/ui/limpio-cliente";
+import { aMillas, bajito, enFrase, Ic, Riel, Seccion, seguido, Verificado, type TrazoLc, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,7 +32,7 @@ export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevo
       {hoy.length ? <Seccion t={E2("Hoy en el barrio", "Today nearby")} ver={t.seeAll} onVer={() => router.push("/comunidad/hoy")} data-bloque="hoy"><HoyLimpio L={hoy} es={es} /></Seccion> : null}
       {recs.length ? <Seccion t={E2("Recomendados por vecinos", "Recommended by neighbors")} data-screen-label="APP-NEG-HOME · Recomendados por vecinos">
         <p className="lc-gris">{E2("Aquí nada se compra: el orden lo ponen los votos de los vecinos.", "Nothing here is bought: neighbors’ votes set the order.")}</p>
-        <ol className="lc-reco">{recs.map((x, i) => <li key={x.id}><button type="button" onClick={() => router.push(`/n/${x.id}`)}><i>{i + 1}</i><span className="lc-rf0">{x.foto ? <Foto src={x.foto} alt="" ancho={160} /> : <Ic n="tienda" s={28} />}</span>
+        <ol className="lc-reco">{recs.map((x, i) => <li key={x.id}><button type="button" onClick={() => router.push(`/n/${x.id}`)}><i>{i + 1}</i><span className="lc-rf0"><SinFoto s={28} />{x.foto ? <Foto src={x.foto} alt="" ancho={160} /> : null}</span>
           <span><span className="lc-tn"><b>{x.nombre}</b>{x.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}{x.destacada ? <span className="lc-sello">{E2("Destacada", "Featured")}</span> : null}</span>
             <small>{[x.rating && x.resenas ? `${x.rating.toFixed(1)} (${x.resenas})` : "", x.que, aMillas(bajito(x.donde), es)].filter(Boolean).join(", ")}</small>
             <small className="lc-vot">{x.vecinos} {x.vecinos === 1 ? E2("vecino lo recomienda", "neighbor recommends it") : E2("vecinos lo recomiendan", "neighbors recommend it")}</small></span></button></li>)}</ol></Seccion> : null}

@@ -45,19 +45,19 @@ export function SemanaLimpia({ d, h, es, avisar }: { d: SemanaDatos; h: Record<s
   return (<>
     <div className="lc-semn" data-sin={hoy ? undefined : ""}>
       {hoy ? <button type="button" className="lc-hoyn" data-evento={hoy.id} data-semana="noche" data-lisa={hoy.img ? undefined : ""} aria-haspopup="dialog" onClick={() => abrir(0)}>
-        {hoy.img ? <Foto src={hoy.img} alt="" ancho={640} style={LLENO} /> : <SinFoto n="cal" s={56} />}
+        <SinFoto n="cal" s={56} />{hoy.img ? <Foto src={hoy.img} alt="" ancho={640} style={LLENO} /> : null}
         <span className="lc-hnt"><em className="lc-queda" data-cl="">{enFrase(h.semanaNoche)}</em></span>
         <span className="lc-hnb"><b>{hoy.title}</b><span>{hoy.venue}, {hora(hoy.h0)}{hoy.mi != null ? `, ${bajito(pon(h.semanaMi, { n: String(hoy.mi) }))}` : ""}</span>{esps(hoy, 3)}</span></button> : null}
       {d.items.length > base ? <Riel className="lc-afis" antes={h.semanaAnterior ?? ""} despues={h.semanaSiguiente ?? ""}>{d.items.slice(base).map((v, k) => { const e = v.esp[0], q = e ? queda(e, v) : null; return (
         <button key={v.fecha} type="button" className="lc-afi" data-evento={v.id} aria-haspopup="dialog" onClick={() => abrir(base + k)}>
-          <span className="lc-afo">{v.img ? <Foto src={v.img} alt="" ancho={240} style={LLENO} /> : <SinFoto n="cal" s={56} />}<em>{dia(v)}</em>{g.on[v.id] ? <Ic n="cor" s={20} lleno /> : null}</span>
+          <span className="lc-afo"><SinFoto n="cal" s={56} />{v.img ? <Foto src={v.img} alt="" ancho={240} style={LLENO} /> : null}<em>{dia(v)}</em>{g.on[v.id] ? <Ic n="cor" s={20} lleno /> : null}</span>
           <b>{v.title}</b><span>{v.venue}, {hora(v.h0)}</span>{e && !q?.off ? <span>{es ? e.t.es : e.t.en}{q?.t ? `. ${q.t}` : ""}</span> : null}
         </button>); })}</Riel> : null}
     </div>
     {x && i != null ? <div className="lc-visor" role="dialog" aria-modal="true" aria-label={x.title} data-visor-semana={x.id}><div className="lc-vic">
       <div className="lc-vib">{d.items.map((v, k) => <i key={v.fecha} data-si={k <= i ? "" : undefined} />)}</div>
       <button ref={cerrar} type="button" className="lc-red lc-vix" aria-label={h.semanaCerrar} onClick={() => setI(null)}><Ic n="x" /></button>
-      <div className="lc-vifo" key={x.fecha}>{x.img ? <Foto src={x.img} alt="" ancho={640} urgente /> : <SinFoto n="cal" s={96} />}</div>
+      <div className="lc-vifo" key={x.fecha}><SinFoto n="cal" s={96} />{x.img ? <Foto src={x.img} alt="" ancho={640} urgente /> : null}</div>
       <button type="button" className="lc-vz" data-iz="" aria-label={h.semanaAnterior} disabled={!i} onClick={() => mover(-1)} /><button type="button" className="lc-vz" data-de="" aria-label={h.semanaSiguiente} onClick={() => mover(1)} />
       <div className="lc-vip"><div className="lc-hnt"><em className="lc-queda" data-cl="">{dia(x)}</em>{x.rep ? <em className="lc-queda">{enFrase(x.rep)}</em> : null}</div>
         <h2>{x.title}</h2><p>{x.venue}, {hora(x.h0)} – {hora(x.h1)}</p>

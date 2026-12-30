@@ -1,7 +1,7 @@
 "use client";
 /* 30 dic (MF) · «Cerca de ti» del Inicio nuevo: el mapa propio (teselas nuestras) con tu punto y los negocios de cerca, y al lado los tres más cercanos con su estado. */
 import { Foto } from "@tolatino/ui";
-import { Tesela } from "@tolatino/ui/limpio-cliente";
+import { Tesela, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { agrupar } from "@/app/_dir/MapaCercano";
@@ -27,6 +27,6 @@ export function CercaMapa({ es, m }: { es: boolean; m: MapaDatos }) {
 export function CercaLista({ es, l }: { es: boolean; l: Cercano[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   return <ul className="lc-cerl" data-lista="cercanos">{l.map((c) => (
-    <li key={c.id}><button type="button" data-negocio={c.id} onClick={() => router.push(`/n/${c.id}`)}><span className="lc-mini">{c.photo ? <Foto src={c.photo} alt="" ancho={64} /> : null}</span>
+    <li key={c.id}><button type="button" data-negocio={c.id} onClick={() => router.push(`/n/${c.id}`)}><span className="lc-mini"><SinFoto s={22} />{c.photo ? <Foto src={c.photo} alt="" ancho={64} /> : null}</span>
       <span><b>{c.name}</b><small><i className={c.open ? "lc-abi" : "lc-cer"} data-estado={c.open ? "abierto" : "cerrado"}>{c.open ? E2("Abierto", "Open") : E2("Cerrado", "Closed")}</i>{c.mi != null ? `, ${E2("a ", "")}${c.mi} mi` : ""}, {c.cat}</small></span></button></li>))}</ul>;
 }

@@ -5,6 +5,7 @@
 // Solo lee lo que hay en la base (cuenta desde ella); el interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
+const { entrarComo } = require('../lib/negocio-nuevo.cjs');
 const { hidratado } = require('../lib/hidratado.cjs');
 const { execSync } = require('child_process');
 const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
@@ -40,6 +41,17 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
       }
       await p.context().close();
     }));
+    // 2b · Sin foto no hay cuadro vacío; el precio de una oferta se ve entero; la última línea lleva uno o dos datos.
+    for (const w of [390, 1440]) { const p = await pagina(w); await ve(p, '/'); const r = await p.evaluate(() => { const L = (q) => [...document.querySelectorAll('[data-pantalla="APP-HOME"] ' + q)];
+      return { vacias: L('.lc-tf, .lc-afo').filter((e) => !e.querySelector('video, .lc-sinf')).length, cajas: L('.lc-tf, .lc-afo').length, precios: L('.lc-eti > b').length,
+        cortados: L('.lc-eti > b').filter((b) => { const c = b.closest('.lc-eti').parentElement.getBoundingClientRect(), x = b.getBoundingClientRect(); return x.right > c.right + 1 || x.left < c.left; }).map((b) => b.textContent) }; });
+      ok(r.cajas > 0 && !r.vacias && !r.cortados.length, `${w}: toda caja lleva foto o ilustración y ningún precio se corta (${JSON.stringify(r)})`); await p.context().close(); }
+    // 2c · Super Admin: sin orden guardado enseña el orden que sale en el Inicio (la fila de la ciudad vuelve a como estaba).
+    { const fila = sql(`select coalesce(blocks::text, '') from city_home_config where city_id = 'hzl'`); sql(`update city_home_config set blocks = '[]' where city_id = 'hzl'`);
+      try { const c = await br.newContext({ viewport: { width: 1360, height: 900 } }), p = await c.newPage(); await entrarComo(p, '5705550199'); await p.goto(B + '/admin/textos/home?c=hzl'); await p.locator('[data-home-ciudad="hzl"]').waitFor();
+        const t = await p.locator('body').innerText(), i = t.indexOf('BLOQUES DEL INICIO'), L = ['Categorías', 'Abierto ahora', 'Hoy en el barrio', 'Esta semana', 'El barrio está hablando', 'Publica'].map((x) => t.indexOf(x, i));
+        ok(i >= 0 && L.every((x, k) => x > 0 && (!k || x > L[k - 1])), `Super Admin: el orden que enseña es el que sale (${L.join(', ')})`); await c.close();
+      } finally { if (fila) sql(`update city_home_config set blocks = '${fila.replace(/'/g, "''")}'::jsonb where city_id = 'hzl'`); } }
     // 3 · Negocios
     const m = await pagina(390), d = await pagina(1440);
     await ve(m, '/negocios'); const cats = m.locator('[data-pantalla="APP-NEG-HOME"] a[href^="/c/"]');
