@@ -41,6 +41,8 @@ import { aprL, dinero, useSvc } from "../Servicios";
 import { desdeTienda } from "../Tienda";
 import { useViaje } from "../Viaje";
 import { HojaCita, nuevaBk, type Bk } from "./Cita";
+import { FilaLf } from "@tolatino/ui/limpio-formas";
+import type { SillaFicha } from "../Ficha";
 import { BarraAbajo, Bloque, Cara, FilaServicio, Lado, Notas, type BarraD, type Dato, enFrase } from "./Comun";
 import { Confianza } from "./Confianza";
 import { celdasDe, Fotos } from "./Fotos";
@@ -70,7 +72,7 @@ import { ViHojaL, ViTabL } from "./ServViaje";
 
 /* «Hoy 5:00 PM» → «Hoy, 5:00 PM». */
 const hora = (x: string) => x.replace(/^(Hoy|Mañana|Today|Tomorrow|\p{Lu}\p{Ll}{2} \d{1,2}) (?=\d{1,2}:)/u, "$1, ");
-type Props = ComponentProps<typeof FichaNueva> & { secciones?: SeccionTienda[] };
+type Props = ComponentProps<typeof FichaNueva> & { secciones?: SeccionTienda[]; silla?: SillaFicha | null };
 type Item = { id: string; name: string; meta?: string; price?: string; k?: string };
 type Sec = { title: string; items: Item[] };
 /* Lo que cada categoría pone en la página: su pestaña, sus hojas, lo primero del Resumen, los datos de «Hoy», la barra y la tarjeta de la derecha. */
@@ -78,7 +80,7 @@ type Vende = { tabL?: string; tab: (desk: boolean) => ReactNode; capas: ReactNod
 const ICO: Record<string, TrazoLc> = { "NEG-FOOD": "menu", "NEG-BELL": "tij", "NEG-MERC": "bolsa", "NEG-TIENDA": "bolsa", "NEG-DEALER": "carro", "NEG-TRANS": "carro", "NEG-INMUEBLE": "casa", "NEG-FE": "cal", "NEG-NOCHE": "bol" };
 const TIT: Record<string, [string, string]> = { hor: ["Horario y cómo llegar", "Hours and directions"], rsv: ["Reservar mesa", "Reserve a table"] };
 
-export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, secciones = [] }: Props) {
+export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, secciones = [], silla = null }: Props) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), pro = f0.pro;
   let f = f0;
   const conCitaTienda = f.cat === "NEG-TIENDA" && !!svc, cfg = conCitaTienda ? CFG_TIENDA_CITA : CFG_FICHA[f.cat] ?? CFG_TIENDA_CITA, L = (x: [string, string]) => (es ? x[0] : x[1]);
@@ -87,7 +89,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
   const [entrar, setEntrar] = useState(false), pagar = () => { if (sesion) router.push(`/n/${f.id}/pagar`); else setEntrar(true); };
   const llamarR = useRef<() => void>(() => undefined), escribirR = useRef<(s?: string) => void>(() => undefined), llegarR = useRef<() => void>(() => undefined), irR = useRef<(x: string) => void>(() => undefined);
   const irCat = () => irR.current("cat"), acc = { llamar: () => llamarR.current(), escribir: (s?: string) => escribirR.current(s), llegar: () => llegarR.current() }, acc4 = { ...acc, irTab: irCat, pedir: (href: string) => router.push(href) };
-  const sv = useSvc(svc, es, null, f.mensajes, tope), mn = useMenu(menu && !menu.vacio ? menu : null, es, { onPay: pagar, sesion }), rv = useRsv(rsv ?? null, es, sesion, rsvInicial?.editar ?? null, rsvInicial ?? {});
+  const sv = useSvc(svc, es, silla?.miembro ?? null, f.mensajes, tope), mn = useMenu(menu && !menu.vacio ? menu : null, es, { onPay: pagar, sesion }), rv = useRsv(rsv ?? null, es, sesion, rsvInicial?.editar ?? null, rsvInicial ?? {});
   const ov = useOficio(ofi ?? null, es, sesion, tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length || tienda.V.length) ? () => irR.current("shop") : undefined, !!tienda?.V.some((x) => x.size), tope);
   const sa = useSalud(salud ?? null, es, undefined, tope), pr = usePro(prof ?? null, es, tope), fi = useFiesta(fiesta ?? null, es, pro, tope), vi = useViaje(trans ?? null, es, pro, tope);
   const no = useNoche(noche ?? null, es, pro, { ...acc, reservar: (s, p) => router.push(`/n/${f.id}/noche?s=${s}&p=${p}`), ir: (href) => router.push(href) }, tope), ins = useInsc(insc ?? null, es, pro, acc, tope);
@@ -112,7 +114,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
   const gente: Persona[] = sv ? sv.cp.gente.map((p) => { const nx = sv.prx(p.id), que = `${mayu(sv.w.uno)}${p.silla ? `, ${sv.w.silla.toLowerCase()} ${p.silla}` : ""}`;
     return { id: p.id, name: p.nombre, short: p.corto, foto: p.foto, owner: p.kind === "owner", silla: p.silla, role: p.kind === "owner" ? E2("Dueño", "Owner") : conCitaTienda ? E2("Equipo", "Team") : que, prox: nx ? `${E2("Próxima hora", "Next opening")}: ${bajito(sv.nxL(nx)).replace(/^\p{L}/u, (c) => c.toLowerCase())}` : "", como: sv.cp.can ? enFrase(aprL(p, es, sv.cp.abierto)) : "" }; })
     : f.equipo.map((p) => ({ id: p.id, name: p.name, short: primerNombre(p.name), role: p.role, prox: "", como: "", foto: p.foto, owner: p.owner, silla: null }));
-  const equipo = f.equipoOff ? [] : gente, eligePersona = !!sv && sv.cp.can && (sv.silla || (sv.cp.pol.pick && gente.length > 1)), [bk, setBk] = useState<Bk | null>(null);
+  const equipo = f.equipoOff || silla ? [] : gente, eligePersona = !!sv && sv.cp.can && (sv.silla || (sv.cp.pol.pick && gente.length > 1)), [bk, setBk] = useState<Bk | null>(null);
   const cita = (o: Partial<Bk> = {}) => { if (sv?.cp.can) setBk({ ...nuevaBk(sv), ...o, step: o.svc ? 2 : 1 }); };
   const primera = useMemo(() => { if (!sv) return null; let m: { i: number; m: number; who: string } | null = null; for (const p of sv.cp.gente) { const x = sv.prx(p.id); if (x && (!m || x.i < m.i || (x.i === m.i && x.m < m.m))) m = { ...x, who: p.corto }; } return m; }, [sv]);
 
@@ -297,6 +299,8 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
         <div className="lcn-acc"><button type="button" className="lc-b2 lcn-d" aria-pressed={guardado} onClick={(e) => void guardar(e.currentTarget)}><Ic n="cor" s={19} lleno={guardado} />{guardado ? E2("Guardado", "Saved") : E2("Guardar", "Save")}</button><button type="button" className="lc-b2 lcn-d" onClick={() => void compartir()}><Ic n="comp" s={19} />{E2("Compartir", "Share")}</button>
           {contactos.length ? <button type="button" className="lc-b2" data-pieza="contactar-ficha" aria-haspopup="dialog" aria-expanded={contacto} onClick={() => setContacto(true)}>{E2("Contactar", "Contact")}<Ic n="abajo" s={18} /></button> : null}</div></div>
       <div className="lcn-peg" data-si={peg ? "" : undefined} data-pieza="nombre-pegado" data-visible={peg ? "si" : "no"} aria-hidden={!peg}><div><button type="button" className="lc-red" data-pieza="volver-arriba" tabIndex={peg ? 0 : -1} aria-label={E2("Volver arriba", "Back to the top")} onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}><Ic n="atras" /></button><b>{f.nombre}</b>{peg ? sello : null}{desk ? est : null}</div></div>
+      {/* La página de una silla rentada: el local donde renta, con su enlace. */}
+      {silla ? <div className="lcn-silla" data-screen-label="Ficha · renta su silla en"><FilaLf foto={silla.logo} i="tienda" t={silla.name} d={[enFrase(silla.k), silla.meta].filter(Boolean).join(", ")} onClick={() => router.push(silla.href)} der={<span className="lc-b2">{E2("Ver el local", "See the shop")}</span>} /></div> : null}
       <div ref={marca} /><div className="lcn-tabs" ref={barraR} role="tablist" data-pieza="pestanas-ficha" aria-label={`${E2("Opciones de", "Options for")} ${f.nombre}`} onKeyDown={flecha}>{tabs.map((x) => <button key={x.id} id={`tab-${x.id}`} type="button" role="tab" data-tab={x.id} aria-selected={tab === x.id} aria-controls={desk ? `sec-${x.id}` : "sec-tab"} tabIndex={tab === x.id ? 0 : -1} onClick={() => ir(x.id)}><Ic n={x.tz} s={20} />{x.t}</button>)}</div>
       <div className="lcn-dos">{desk ? <div>{tabs.map((x) => <section key={x.id} id={`sec-${x.id}`} className="lcn-sec" aria-labelledby={`tab-${x.id}`}>{x.id === "res" ? null : <h2 className="lcn-t">{x.id === "hor" && !f.direccion ? x.t : TIT[x.id] ? L(TIT[x.id]!) : x.t}</h2>}{cuerpo(x.id)}</section>)}</div> : <div className="lcn-cu" id="sec-tab" role="tabpanel" aria-labelledby={`tab-${tab}`} key={tab}>{cuerpo(tab)}</div>}
         {desk ? <aside className="lcn-aside">{columna}</aside> : null}</div>
