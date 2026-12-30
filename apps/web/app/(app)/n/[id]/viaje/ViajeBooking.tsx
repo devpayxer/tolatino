@@ -9,6 +9,7 @@
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -22,7 +23,11 @@ import { reservarViajeAccion } from "./acciones";
 import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { enFrase } from "@tolatino/ui/limpio-frase";
 
+// La vista con el estilo nuevo (cliente.limpio): se pide solo con el interruptor encendido.
+const ReservarViajeL = dynamic(() => import("./limpio/Vista").then((m) => m.ReservarViajeL), { loading: () => null });
+const TarjetasLimpias = dynamic(() => import("../../../pago/limpio/Tarjetas").then((m) => m.TarjetasLimpias), { loading: () => null });
 type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots" | "QtyStepper";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, StepHeader, DateStrip, TimeSlots, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
@@ -34,7 +39,7 @@ const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => do
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean }) {
+export function ViajeBooking({ b, es, pago, yo, limpio = false }: { limpio?: boolean; b: BookingViaje; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean }) {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
   const s = b.svc, asiento = s.k === "asiento", esCaja = s.k === "caja", cot = s.k === "cotiza", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(lineaTrans([s.k]));
@@ -64,7 +69,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     try { sessionStorage.setItem(BORRADOR, JSON.stringify({ boxes, dest, prohibido, drop, fotos, adults, nota })); } catch { /* sin espacio: se va igual */ }
     router.push(`/cuenta/direcciones?volver=${encodeURIComponent(`${location.pathname}?s=${s.id}`)}`);
   };
-  const V = useVerificacion(es, pago?.modo, pago?.pk);
+  const V = useVerificacion(es, pago?.modo, pago?.pk, limpio);
 
   const seats = adults + kids, child = s.child ?? s.cents;
   const bagsX = b.aj.extra == null || s.gratis ? 0 : extra;
@@ -245,6 +250,31 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const payK = cot ? E2("HOY", "TODAY") : enApp ? E2("SE RETIENE", "HELD") : "TOTAL";
   const cta = esCaja ? E2("Enviar", "Send") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
+  const hojaTarjeta = hoja && pago ? (
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} {...(limpio ? { Vista: TarjetasLimpias } : {})}
+          nota={`${E2("Para tu viaje de ", "For your trip of ")}${dinero(tot)}. ${E2("Se retiene al reservar y se cobra al confirmar.", "Held when booking and charged on confirmation.")}`}
+          onClose={() => setHoja(false)}
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
+  ) : null;
+  if (limpio) {
+    const mas = (n: number, min: number, max: number, f: (x: number) => void) => ({ n, menos: () => f(Math.max(min, n - 1)), mas: () => f(Math.min(max, n + 1)) }), cada = (c: number) => (s.gratis ? dinero(0) : `${dinero(c)} ${E2("cada uno", "each")}`);
+    const c1 = (k: keyof typeof dest, l: string, ph: string, max: number, tipo = "text") => ({ k, l, ph, max, tipo, v: dest[k], pon: (x: string) => setDest({ ...dest, [k]: x.slice(0, max) }) });
+    return <ReservarViajeL es={es} t={TT[0]!} volver={volver} linea={linea} svc={{ t: nm(s.name), foto: s.foto ?? null, d: `${b.negocio.nombre}, ${s.gratis ? E2("gratis", "free") : esCaja ? `${dinero(s.cents)} ${E2("por caja", "per box")}` : cot ? `${E2("desde ", "from ")}${dinero(s.cents)}` : asiento ? `${dinero(s.cents)} ${E2("por persona", "per person")}` : dinero(s.cents)}` }}
+      cuantosL={cot ? null : esCaja ? E2("¿Cuántas cajas?", "How many boxes?") : E2("¿Cuántos viajan?", "How many are traveling?")}
+      cuantos={asiento ? [{ t: E2("Adultos", "Adults"), d: cada(s.cents), ...mas(adults, 1, 14 - kids, setAdults) }, { t: E2("Niños", "Children"), d: cada(child), ...mas(kids, 0, 14 - adults, setKids) }]
+        : esCaja ? [{ t: E2("Cajas", "Boxes"), d: s.gratis ? E2("Gratis, hasta 4", "Free, up to 4") : `${dinero(s.cents)} ${E2("cada una, hasta 4", "each, up to 4")}`, ...mas(boxes, 1, 4, setBoxes) }] : cot ? [] : [{ t: E2("Personas", "People"), d: s.pax ? E2(`Caben hasta ${s.pax}`, `Fits up to ${s.pax}`) : "", ...mas(adults, 1, s.pax ?? 56, setAdults) }]}
+      nino={asiento && b.aj.nino && kids > 0 ? { on: ninoSeat, cambia: () => setNinoSeat(!ninoSeat) } : null}
+      maletas={asiento ? { d: b.aj.bags ? E2(`${b.aj.bags} incluidas por persona.`, `${b.aj.bags} included per person.`) : E2("No incluye maletas.", "No bags included."), extra: b.aj.extra != null && !s.gratis ? { t: E2("Maletas extra", "Extra bags"), d: `${dinero(b.aj.extra)} ${E2("cada una, se pagan ahora", "each, paid now")}`, ...mas(extra, 0, 6, setExtra) } : null } : null}
+      fotos={cot ? { L: fotos, subiendo, subir: (f) => void subir(f), quitar: (id) => setFotos((L) => L.filter((z) => z.id !== id)) } : null}
+      lugar={asiento ? null : { l: esCaja ? E2("¿Dónde recogen la caja?", "Where do they pick up the box?") : cot ? E2("¿De dónde sale la mudanza?", "Where does the move start?") : E2("¿Dónde te recogen?", "Where do they pick you up?"), dirs: b.dirs.map((d) => ({ id: d.id, t: d.t, d: d.enZona ? E2("Tu dirección", "Your address") : E2("Fuera de su zona", "Outside their area"), on: pickup === d.id, off: !d.enZona, al: () => setPickup(d.id) })),
+        otraL: yo ? E2("Agregar otra dirección", "Add another address") : E2("Entra para elegir tu dirección", "Sign in to pick your address"), otra: otraDireccion }}
+      dest={esCaja ? [c1("nombre", E2("NOMBRE", "NAME"), E2("Ej.: Ana Rodríguez", "E.g. Ana Rodríguez"), 80), c1("tel", E2("TELÉFONO", "PHONE"), "+1 809 555 0101", 24, "tel"), c1("prov", E2("PROVINCIA O CIUDAD", "PROVINCE OR CITY"), E2("Ej.: Santiago", "E.g. Santiago"), 60), c1("dir", E2("DIRECCIÓN", "ADDRESS"), E2("Calle, número, sector", "Street, number, area"), 200), c1("ref", E2("Referencia (si quieres)", "Landmark (optional)"), E2("Ej.: frente al colmado", "E.g. across from the corner store"), 120)] : null}
+      prohibido={esCaja ? { on: prohibido, cambia: () => setProhibido(!prohibido) } : null} drop={cot ? { k: "drop", l: E2("¿A dónde va?", "Where is it going?"), ph: E2(`Ej.: 120 Main St, ${b.negocio.ciudad}, ${b.negocio.estado}, 2.º piso`, `E.g. 120 Main St, ${b.negocio.ciudad}, ${b.negocio.estado}, 2nd floor`), max: 200, tipo: "text", v: drop, pon: (x) => setDrop(x.slice(0, 200)) } : null}
+      dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow) }))} dia={`d${i}`} onDia={(id) => { setI(Number(id.slice(1))); setSel(null); }} horaL={asiento ? E2("¿En qué salida?", "Which departure?") : E2("¿A qué hora recogen?", "What pickup time?")} horas={slots.map((z) => ({ id: z.t, t: z.t, off: z.taken }))} hora={sel ? horaL(sel.m) : null} onHora={(t) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setSel({ run: x.run, m: x.m }); }}
+      quedan={asiento && sel ? `${E2(`Quedan ${quedanSel} asientos`, `${quedanSel} seats left`)}${s.from ? E2(` · sale de ${nm(s.from)}`, ` · leaves from ${nm(s.from)}`) : ""}` : null} sinHoras={asiento ? E2("No hay salidas con asientos ese día. Elige otro.", "No departures with seats that day. Pick another.") : E2("No quedan horas ese día. Elige otro.", "No times left that day. Pick another.")}
+      nota={nota} onNota={(x) => setNota(x.slice(0, 200))} filas={filas} lineas={pay.lines} totalL={pay.totalLabel} total={pay.total} pagos={pay.rows} tarjeta={pay.card ? { t: pay.card.label, d: pay.card.sub, dice: pay.card.change, abrir: pay.card.onClick } : null}
+      casos={salidas ? { t: salidas.title, L: salidas.rows.map((x) => [String(x.label), String(x.value)]), pie: salidas.foot } : null} falta={listo || soloTarjeta ? "" : falta} error={error} boton={soloTarjeta ? tarjetaL2 : cta} ocupado={ocupado} enviar={() => (soloTarjeta ? setHoja(true) : void enviar())} capas={<>{V.hoja}{llave.hoja}{hojaTarjeta}</>} />;
+  }
   return (
     <div className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-NEG-TRANS-RESERVA · móvil" className="pb-[150px] lg:hidden">
@@ -287,12 +317,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       </div>
       {V.hoja}
       {llave.hoja}
-      {hoja && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("Para tu viaje de ", "For your trip of ")}${dinero(tot)}. ${E2("Se retiene al reservar y se cobra al confirmar.", "Held when booking and charged on confirmation.")}`}
-          onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
-      )}
+      {hojaTarjeta}
     </div>
   );
 }

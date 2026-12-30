@@ -1,3 +1,4 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { notFound, redirect } from "next/navigation";
 import { valor } from "@/lib/config";
 import { yo } from "@/lib/cuenta";
@@ -21,5 +22,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const s = op.servicios.find((x) => x.id === sp.s);
   if (!op.can || op.cotOff || op.rubro !== "auto" || !s || !(admitePz({ cta: s.cta }) || admiteLlanta(s.a))) redirect(`/n/${id}?tab=svc`);
   const [cands, pide, maxN, plazoH, valeH] = await Promise.all([op.solOff.pz ? Promise.resolve([]) : candidatosPz(u?.id ?? null, id, s.id), askServicio(id, s.id), valor("sol_pq_n"), valor("sol_pz_h"), valor("sol_pz_vale_h")]);
-  return <Pieza op={op} svcId={s.id} cands={cands} es={lang === "es"} yo={!!u} maxN={Math.max(1, Math.min(3, maxN))} pide={pide} plazoH={plazoH} valeH={valeH} apagado={op.solOff.pz} />;
+  return <Pieza op={op} svcId={s.id} cands={cands} es={lang === "es"} yo={!!u} maxN={Math.max(1, Math.min(3, maxN))} pide={pide} plazoH={plazoH} valeH={valeH} apagado={op.solOff.pz} limpio={await clienteLimpio()} />;
 }

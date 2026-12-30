@@ -38,7 +38,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Prop
   const [avisame, setAvisame] = useState(pago0.avisame);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(T?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(T?.tarjetas.find((t) => t.def) ?? T?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null);
-  const V = useVerificacion(es, T?.modo, T?.pk);
+  const V = useVerificacion(es, T?.modo, T?.pk, !!limpio);
   const enCurso = useRef(false), pagado = useRef(false);
   const dl = pago.modo === "delivery";
   useEffect(() => { setPago(pago0); setSel(pago0.elegida); setModo(pago0.modo); }, [pago0]);

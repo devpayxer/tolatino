@@ -46,7 +46,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso, limpio = false 
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
-  const V = useVerificacion(es, pago?.modo, pago?.pk);
+  const V = useVerificacion(es, pago?.modo, pago?.pk, limpio);
   const correr = async (f: () => Promise<{ ok: true } | { ok: false; msg: { es: string; en: string }; tarjeta?: boolean; cambio?: boolean }>, ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await f().catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));

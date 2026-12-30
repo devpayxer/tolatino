@@ -4,6 +4,7 @@
    precio, condición y garantía; tú apartas con el que quieras. El servidor decide todo; aquí solo se muestra. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
@@ -19,6 +20,9 @@ import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
+// La vista del dibujo aprobado (cliente.limpio): se pide solo con el interruptor encendido.
+const PiezaL = dynamic(() => import("../presupuestos/limpio/Vistas").then((m) => m.PiezaL), { loading: () => null });
+const HojaL = dynamic(() => import("../limpio/ServOficios").then((m) => m.HojaVehiculoL), { loading: () => null });
 type N = "Icon" | "Button" | "Chip" | "QtyStepper";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
@@ -26,7 +30,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none";
 
-export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, plazoH, valeH, apagado = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; maxN: number; pide?: AskServicio | null; plazoH: number; valeH: number; apagado?: boolean }) {
+export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, plazoH, valeH, apagado = false, limpio = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; maxN: number; pide?: AskServicio | null; plazoH: number; valeH: number; apagado?: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -67,6 +71,17 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const como = [E2(`Mandas la pregunta a ${n || "hasta " + maxN} ${n === 1 ? "negocio" : "negocios"} de piezas.`, `You send the question to ${n || "up to " + maxN} parts ${n === 1 ? "business" : "businesses"}.`),
     ll ? E2(`Cada uno responde en ${horasTxt(plazoH, true)}: las tiene, las consigue en N días o no las tiene, con el precio por llanta ya instalada, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have them, can get them in N days or do not, with the price per installed tire, condition and warranty.`) : E2(`Cada uno responde en ${horasTxt(plazoH, true)}: la tiene, la consigue en N días o no la tiene, con precio, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have it, can get it in N days or do not have it, with price, condition and warranty.`),
     E2(`Eliges uno y la apartas: la recoges en el negocio y pagas en caja. El precio vale ${horasTxt(valeH, true)}.`, `You pick one and hold it: you pick it up at the business and pay at the counter. The price is good for ${horasTxt(valeH, false)}.`)];
+  const volver = () => router.push(`/n/${op.negocio.id}?tab=svc`), titulo = ll ? E2("Preguntar precio de llantas", "Ask for tire prices") : E2("Preguntar por una pieza", "Ask about a part"), boton = ll ? E2("Preguntar precio", "Ask for the price") : E2("Preguntar por la pieza", "Ask about the part");
+  const ponVin = (x: string) => setVin(x.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17)), quitarFoto = (id: string) => setFotos((L) => L.filter((z) => z.id !== id)), poner = (id: string, on: boolean) => setSel(on ? sel.filter((x) => x !== id) : [...sel, id]);
+  const dondeEsta = (c: CandPq, full: boolean) => (full ? E2(`Ya elegiste ${maxN}`, `You already picked ${maxN}`) : c.millas != null ? `${c.millas} mi` : E2("Misma ciudad", "Same city"));
+  const sinLugar = E2("Todos son de tu ciudad. Guarda un lugar en Mi cuenta para ver las millas.", "All are in your city. Save a place in My account to see the miles."), sinNadie = apagado ? E2("Por ahora no hay negocios para elegir.", "No businesses to pick right now.") : E2("Ahora no hay negocios de piezas que reciban esta pregunta. Prueba más tarde.", "No parts businesses are taking this request right now. Try later.");
+  if (limpio) return <PiezaL es={es} t={titulo} volver={volver} svc={{ t: nm(s.name), d: E2("La misma pregunta a cada uno", "The same question to each"), foto: s.foto ?? null }} apagado={apagado} of={v} veh={vehM} cp={cp} alVeh={() => v.setSheet("veh")}
+    tamano={pideTam ? (["c", "s", "v"] as const).map((k, i) => ({ k, t: SZ(es)[k]!, on: zSel === i, al: () => tamano(i) })) : null} hay={hay} dice={!hay ? sinNadie : !lugar ? sinLugar : null} max={PZ_FOTOS_MAX}
+    ll={ll ? { medida, onMedida: setMedidaT, n: nLl, onN: (x) => setNLl(Math.min(LL_TOPE, Math.max(1, x))), tope: LL_TOPE, pref: LL_PREF.map((k) => ({ k, t: nm(LL_PREF_ETIQ[k]), on: pref === k, al: () => setPref(k) })) } : null}
+    pz={ll ? null : { pieza, onPieza: (x) => setPieza(x.slice(0, PZ_PIEZA.max)), parte, onParte: (x) => setParte(x.slice(0, PZ_PARTE_MAX)), lados: PZ_LADOS.map((k) => ({ k, t: nm(PZ_LADO_ETIQ[k]), on: lado === k, al: () => setLado(lado === k ? null : k) })), vin, onVin: ponVin }}
+    nota={nota} onNota={(x) => setNota(x.slice(0, PZ_NOTA_MAX))} pide={P ? { ...P, ask: { ...P.ask, seguro: false } } : null} resp={rps} setResp={setRps} seguro={null} setSeguro={() => {}} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={quitarFoto}
+    quienes={cands.map((c) => { const on = sel.includes(c.id), full = !on && n >= maxN, x = dondeEsta(c, full); return { id: c.id, nombre: c.nombre, foto: c.foto, d: c.id === op.negocio.id ? `${E2("El que estabas viendo, ", "The one you were viewing, ")}${x.charAt(0).toLowerCase()}${x.slice(1)}` : x, on, off: !c.ok || full, al: () => poner(c.id, on) }; })}
+    tope={maxN} como={como} pie="" falta={miss} error={error} boton={boton} ocupado={ocupado} off={apagado} enviar={() => void enviar()} capas={<HojaL v={v} vin={pideVin} />} />;
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>
@@ -122,7 +137,7 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
         <div role="group" aria-label={E2("Lado o posición", "Side or position")}><div className={K}>{E2("LADO O POSICIÓN", "SIDE OR POSITION")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{PZ_LADOS.map((k) => <Chip key={k} variant={lado === k ? "selected" : "filter"} onClick={() => setLado(lado === k ? null : k)}>{es ? PZ_LADO_ETIQ[k].es : PZ_LADO_ETIQ[k].en}</Chip>)}</div></div>
         <div><div className={K}>{E2("VIN · OPCIONAL", "VIN · OPTIONAL")}</div>
-          <input aria-label="VIN" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17))} placeholder="1HGCM82633A004352" inputMode="text" autoCapitalize="characters" className={`${campo} font-mono`} />
+          <input aria-label="VIN" value={vin} onChange={(e) => ponVin(e.target.value)} placeholder="1HGCM82633A004352" inputMode="text" autoCapitalize="characters" className={`${campo} font-mono`} />
           <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("Con el VIN dan con la pieza exacta. Solo lo ven los negocios a los que se lo mandas.", "With the VIN they find the exact part. Only the businesses you send it to see it.")}</div></div>
         <div>
           <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / {PZ_NOTA_MAX}</span></div>
@@ -140,22 +155,22 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
         <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{ll ? E2("El costado de la llanta, para leer la medida.", "The sidewall of the tire, to read the size.") : E2("La pieza vieja o el lugar donde va.", "The old part or the place where it goes.")}</div>
         <div className="flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="shield" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2("Que no se vea la placa en las fotos.", "Make sure the plate isn't visible in the photos.")}</span></div>
         <div className="flex flex-wrap gap-2.5">
-          {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => setFotos((L) => L.filter((z) => z.id !== f.id))} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
+          {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => quitarFoto(f.id)} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
           {fotos.length < PZ_FOTOS_MAX && <button type="button" disabled={subiendo} onClick={() => (yo ? fileRef.current?.click() : entrar())} className="box-border flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-[13px] border-[1.5px] border-dashed border-ink/[.22] text-ink/60"><Icon name="image" size={18} color="rgba(11,14,18,.6)" /><span className="text-[10.5px] font-bold">{subiendo ? E2("Subiendo…", "Uploading…") : E2("Foto", "Photo")}</span></button>}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       </div>
       <div className={`flex flex-col gap-2.5 p-4 ${caja}`} role="group" aria-label={E2("¿A quién se lo mandas?", "Who do you send it to?")}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2(`¿A quién se lo mandas? · hasta ${maxN}`, `Who do you send it to? · up to ${maxN}`)}</div>
-        {!lugar && hay && <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Todos son de tu ciudad. Guarda un lugar en Mi cuenta para ver las millas.", "All are in your city. Save a place in My account to see the miles.")}</div>}
-        {!hay && <div className="text-[12.5px] font-semibold leading-[1.5] text-ink/60">{apagado ? E2("Por ahora no hay negocios para elegir.", "No businesses to pick right now.") : E2("Ahora no hay negocios de piezas que reciban esta pregunta. Prueba más tarde.", "No parts businesses are taking this request right now. Try later.")}</div>}
+        {!lugar && hay && <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{sinLugar}</div>}
+        {!hay && <div className="text-[12.5px] font-semibold leading-[1.5] text-ink/60">{sinNadie}</div>}
         {cands.map((c) => { const on = sel.includes(c.id), full = !on && n >= maxN, off = !c.ok || full; return (
-          <button key={c.id} type="button" role="checkbox" aria-checked={on} aria-disabled={off} onClick={() => { if (off) return; setSel(on ? sel.filter((x) => x !== c.id) : [...sel, c.id]); }}
+          <button key={c.id} type="button" role="checkbox" aria-checked={on} aria-disabled={off} onClick={() => { if (off) return; poner(c.id, on); }}
             className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"} ${off ? "opacity-55" : ""}`}>
             <span className={`grid h-[22px] w-[22px] flex-none place-items-center rounded-[7px] ${on ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{on && <Icon name="check" size={14} color="var(--tl-white)" strokeWidth={2.6} />}</span>
             <span className="h-9 w-9 flex-none rounded-[11px] bg-photo-bg" style={c.foto ? { backgroundImage: fotoFondo(c.foto, 36), backgroundSize: "cover", backgroundPosition: "center" } : {}} />
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-bold">{c.nombre}{c.id === op.negocio.id ? E2(" · el de la ficha", " · the one you were viewing") : ""}</span>
-              <span className="mt-0.5 block text-[12px] font-medium text-ink/60">{full ? E2(`Ya elegiste ${maxN}`, `You already picked ${maxN}`) : c.millas != null ? `${c.millas} mi` : E2("Misma ciudad", "Same city")}</span></span>
+              <span className="mt-0.5 block text-[12px] font-medium text-ink/60">{dondeEsta(c, full)}</span></span>
           </button>); })}
       </div>
       <div className={`p-4 ${caja}`}>
@@ -168,14 +183,14 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
-      <div className="grid"><Button block icon="search" disabled={miss.length > 0 || ocupado || apagado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : ll ? E2("Preguntar precio", "Ask for the price") : E2("Preguntar por la pieza", "Ask about the part")}</Button></div>
+      <div className="grid"><Button block icon="search" disabled={miss.length > 0 || ocupado || apagado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : boton}</Button></div>
     </div>
   );
   return (
     <div data-screen-label="APP-NEG-AUTO-PIEZA" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
-        <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{ll ? E2("Preguntar precio de llantas", "Ask for tire prices") : E2("Preguntar por una pieza", "Ask about a part")}</div>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={volver} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{titulo}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{nm(s.name).toUpperCase()}</div></div>
       </div>
       <div className="mx-auto max-w-[620px] px-4 pt-4">{cuerpo}<div className="mt-4 hidden lg:block">{barra}</div></div>
