@@ -148,3 +148,9 @@
 [data-lc] :is(.lc-tex,.lc-campo input){box-sizing:border-box;background:var(--b);color:inherit}
 @media(min-width:700px) and (max-width:1023px){[data-lc] :is(.lc-ata,.lc-chips){margin-left:-24px;margin-right:-24px;padding-left:16px;padding-right:16px}[data-lc] .lc-chips{padding-left:24px;padding-right:24px}}
 @media(min-width:1024px){[data-lc] .lc-ata{z-index:1}[data-lc] .lc-ata .lc-atb{font-size:30px;font-weight:800;letter-spacing:-.02em}}
+/* El aviso de algo que falló o se perdió: lo usan comentarios, publicar, boletos y pagar. */
+[data-lc] .lc-peli{border-radius:20px;background:var(--tl-lim-rojo-suave);padding:16px;margin-top:14px;color:var(--tl-lim-rojo)}
+[data-lc] .lc-peli p{display:flex;gap:10px;line-height:1.35}
+[data-lc] .lc-peli div{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+[data-lc] .lc-peli .lc-b1{background:var(--tl-lim-rojo)}
+[data-lc] .lc-peli .lc-b2{background:var(--b);color:var(--t)}

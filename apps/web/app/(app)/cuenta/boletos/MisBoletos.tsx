@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { GrupoMis, MisBoletos as MB } from "@/lib/boletos";
 import { diaCorto, hora, mesCorto } from "@/lib/evt-comun";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
-import { filasDe, guardarBoleto, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
+import { filasDe, guardarBoleto, recordarEstilo, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
 import { estadoBoleto } from "../../eventos/orden/[num]/Orden";
 import { boletosParaGuardar } from "./acciones-wallet";
 import { useEffect, useState, type ComponentType } from "react";
@@ -19,7 +19,7 @@ export type CtxMisBoletos = { d: MB; f: "proximos" | "pasados"; es: boolean; qr:
 export function MisBoletos({ d, f, es, yo, Vista }: PropsMisBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), [qr, setQr] = useState<ConQr>([]);
-  useEffect(() => { registrarSWBoletos(); recordarIdioma(es); }, [es]);   // 6h · los boletos que abras con señal se ven sin señal
+  useEffect(() => { registrarSWBoletos(); recordarIdioma(es); recordarEstilo(!!Vista); }, [es, Vista]);   // 6h · los boletos que abras con señal se ven sin señal
   // 9m · Y TODOS los próximos, sin abrirlos uno por uno (L896): con señal, cada QR vivo se guarda cifrado en el teléfono (como al abrirlo).
   useEffect(() => {
     if (!d.proximos.length || sinRed()) return;

@@ -72,6 +72,9 @@ export async function leerBoletos(): Promise<BoletoGuardado[]> {
 /* El idioma de la app (no es un dato de la persona): la cáscara sin señal habla igual que la app. */
 export function recordarIdioma(es: boolean) { try { localStorage.setItem("tl-idioma-sin-senal", es ? "es" : "en"); } catch { /* sin almacenamiento */ } }
 export function idiomaGuardado(): boolean { try { const v = localStorage.getItem("tl-idioma-sin-senal"); if (v) return v === "es"; } catch { /* nada */ } return !/^en/i.test(typeof navigator === "undefined" ? "es" : navigator.language ?? "es"); }
+/* 30 dic (MF) · Con qué diseño se abre la pantalla sin señal: el mismo que tenía Mis boletos la última vez que se abrió con señal (no es un dato de la persona). */
+export function recordarEstilo(nuevo: boolean) { void (nuevo ? ALM.poner("meta", { k: "estilo", v: "nuevo" }) : ALM.quitar("meta", "estilo")).catch(() => undefined); }
+export async function estiloGuardado(): Promise<boolean> { try { return (await ALM.leer<{ v?: string }>("meta", "estilo"))?.v === "nuevo"; } catch { return false; } }
 export function registrarSWBoletos() {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   navigator.serviceWorker.register("/sw-boletos.js", { scope: "/cuenta/boletos" }).then((r) => { (r.active ?? r.waiting ?? r.installing)?.postMessage?.({ t: "preparar" }); }).catch(() => undefined);

@@ -8,7 +8,7 @@ import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { filasDe, guardarBoleto, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
+import { filasDe, guardarBoleto, recordarEstilo, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
 import type { BoletoVista, OrdenVista } from "@/lib/boletos";
 import { diaCorto, hora } from "@/lib/evt-comun";
 import type { Ventanas } from "@/lib/boletos";
@@ -40,7 +40,7 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
   // 8e · En la app: el QR vivo con el brillo al máximo mientras se ve (se devuelve al salir).
   useBrilloQr(!!b.matriz && !b.envio && !ev.pasado && (b.estado === "valid" || !!b.sigue));
   useEffect(() => {
-    registrarSWBoletos(); recordarIdioma(es);
+    registrarSWBoletos(); recordarIdioma(es); recordarEstilo(!!Vista);
     void guardarBoleto(guardable && b.matriz ? { code: b.code, filas: filasDe(b.matriz), tipo: b.mesa ? `${b.tipo} · ${b.admits} ${es ? "entradas" : "entries"}` : b.vale ? `${b.tipo} · ${b.vale}` : b.tipo,
       nombre: (b.nombre || (es ? "A tu nombre" : "In your name")).toUpperCase(), estado: t, estadoBg: bg, estadoFg: fg, titulo: ev.title, cuando, lugar: ev.venue, dia: ev.dia } : null, b.code);
   }, [b.code, guardable]); // eslint-disable-line react-hooks/exhaustive-deps

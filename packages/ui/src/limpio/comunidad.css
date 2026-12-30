@@ -6,11 +6,6 @@
 [data-lc] .lc-cbus input{flex:1;min-width:0;border:0;outline:0;background:none;height:100%}
 [data-lc] .lc-cbus button{width:44px;height:44px;display:grid;place-items:center}
 [data-lc] .lc-opps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-[data-lc] .lc-peli{border-radius:20px;background:var(--tl-lim-rojo-suave);padding:16px;margin-top:14px;color:var(--tl-lim-rojo)}
-[data-lc] .lc-peli p{display:flex;gap:10px;line-height:1.35}
-[data-lc] .lc-peli div{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-[data-lc] .lc-peli .lc-b1{background:var(--tl-lim-rojo)}
-[data-lc] .lc-peli .lc-b2{background:var(--b);color:var(--t)}
 [data-lc] .lc-quieto{position:static}
 [data-lc] .lc-red.lc-gr{background:var(--s)}
 [data-lc] .lc-trio{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--l);border-radius:20px}

@@ -22,6 +22,8 @@ const ICO: Record<string, TrazoLc> = { calendar: "cal", pin: "pin", users: "gent
 export function FichaLimpia(c: CtxFicha) {
   const { f, es, barra, pend } = c, E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es);
   const router = useRouter();
+  // El precio con cargos incluidos se dice una sola vez: junto a los boletos.
+  const junto = !f.free && c.tiposV.length > 0 && (c.abierta || !c.aviso);
   const tix = !f.free, agotado = c.lista && !c.abierta;
   const Barra = (
     <div className="lc-evl">
@@ -57,7 +59,7 @@ export function FichaLimpia(c: CtxFicha) {
               return r.on ? <button key={r.ic + r.t} type="button" className="lc-fcon" onClick={r.on}>{x}</button> : <div key={r.ic + r.t} className="lc-fcon">{x}</div>;
             })}
           </div>
-          {!f.pasado ? <p className="lc-gris lc-baj lc-evlin">{lineaTexto}</p> : null}
+          {!f.pasado && !junto ? <p className="lc-gris lc-baj lc-evlin">{lineaTexto}</p> : null}
 
           {f.fechas.length > 1 ? <div data-screen-label="Ficha del evento · fechas">
             <h2 className="lc-h2c">{f.serie ? enFrase(`${E2("FECHAS · ", "DATES · ")}${f.serie.toUpperCase()}`) : E2("Escoge la fecha", "Pick a date")}</h2>
