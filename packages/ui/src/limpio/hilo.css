@@ -1,0 +1,33 @@
+/* 30 dic (MF) · El hilo y publicar (Comunidad): lo que falta en la hoja común del dibujo. Todo con prefijo lc- y dentro de [data-lc]. */
+[data-lc] .lc-cmp[data-barra]{padding-bottom:130px}
+/* Un comentario */
+[data-lc] .lc-ccar{position:relative;flex:none;display:block}[data-lc] .lc-ccar::after{content:"";position:absolute;inset:-4px}
+[data-lc] .lc-com[data-hilo]{position:relative}[data-lc] .lc-com[data-hilo]::before{content:"";position:absolute;left:18px;top:56px;bottom:14px;width:2px;border-radius:1px;background:var(--l)}
+[data-lc] .lc-ctx{white-space:pre-line;color:var(--t)}[data-lc] .lc-men{color:var(--v);font-weight:600}
+[data-lc] .lc-cac button{position:relative}[data-lc] .lc-cac button::after{content:"";position:absolute;inset:-4px 0}[data-lc] .lc-cac .lc-cpt{position:absolute}[data-lc] .lc-cac .lc-cpt::after{inset:-4px}
+[data-lc] .lc-cgu{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 9px;font-size:14px;font-weight:600}
+[data-lc] .lc-cvac{width:38px;height:38px;color:var(--g)}[data-lc] .lc-hij .lc-cvac{width:30px;height:30px}[data-lc] .lc-celi{padding-top:8px}[data-lc] .lc-hij .lc-celi{padding-top:4px}
+[data-lc] .lc-cno .lc-pil{margin:0}
+/* Lo recomendado: su parte de los votos */
+[data-lc] .lc-nebt{text-align:left}[data-lc] .lc-rpc{display:flex;align-items:center;gap:8px;margin-top:5px}[data-lc] .lc-rpc>i{flex:1;max-width:150px;height:5px;border-radius:3px;background:var(--l);overflow:hidden}[data-lc] .lc-rpc>i>i{display:block;height:100%;border-radius:3px;background:var(--v)}[data-lc] .lc-rpc em{font-style:normal;font-size:13px;font-weight:600;color:var(--g)}
+/* La barra de comentar */
+[data-lc] .lc-chb .lc-fcom{align-items:flex-end}
+[data-lc] .lc-cta1{flex:1;min-width:0;height:48px;min-height:48px;max-height:132px;border:1.5px solid var(--tl-lim-pildora);border-radius:24px;padding:11px 18px;font:inherit;line-height:1.4;resize:none;background:var(--b);color:inherit;box-sizing:border-box}[data-lc] .lc-cta1:focus{outline:0;border:2px solid var(--t);padding:10.5px 17.5px}
+[data-lc] .lc-chb .lc-fcom .lc-red{margin-bottom:2px}[data-lc] .lc-rsa span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[data-lc] .lc-rsa button{min-height:44px;margin:-6px 0;flex:none}[data-lc] .lc-rsb .lc-neb{flex:1;min-width:0}
+[data-lc] .lc-nue.lc-nuc{margin:0 auto 10px}[data-lc] .lc-cta{text-align:right;font-size:13.5px;margin-top:6px}
+[data-lc] .lc-barra .lc-san{margin:0}
+/* La hoja de buscar y la de reportar */
+[data-lc] .lc-hbus{height:50px;box-sizing:border-box;margin:4px 0 6px}
+[data-lc] .lc-sal9.lc-avr{background:var(--tl-lim-rojo-suave);color:var(--tl-lim-rojo)}[data-lc] .lc-rbd b{font-size:17px}[data-lc] .lc-rbd p{margin-top:4px}
+/* Publicar */
+[data-lc] .lc-tips button{position:relative}[data-lc] .lc-tcan{position:absolute;right:12px;top:14px}[data-lc] .lc-tips .lc-tcan svg{color:var(--g)}
+[data-lc] .lc-ctt{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+[data-lc] .lc-pav{margin:4px 0 12px}[data-lc] .lc-blo{display:flex;gap:14px;align-items:flex-start}[data-lc] .lc-blo>div{flex:1;min-width:0}[data-lc] .lc-blo .lc-cir{background:var(--vs);color:var(--v)}[data-lc] .lc-blo p{margin-top:4px}
+[data-lc] .lc-nom{border:0;margin-top:14px}[data-lc] .lc-bfa{text-align:center;margin-bottom:8px}
+[data-lc] .lc-fta{cursor:pointer;box-sizing:border-box;position:relative}[data-lc] .lc-fta:focus-within{outline:2px solid var(--v);outline-offset:2px}
+[data-lc] .lc-mues .lc-pub header{margin-top:6px}
+@media(min-width:1024px){[data-lc] .lc-cmp[data-barra]{padding-bottom:60px}}
+[data-lc] :is(.lc-com,.lc-grc,.lc-full,.lc-rsb,.lc-cmc) .lc-neb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}[data-lc] .lc-neb .lc-ver{flex:none}
+[data-lc] .lc-com .lc-neb small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[data-lc] .lc-hij .lc-neb .lc-b2{display:none}[data-lc] .lc-hij .lc-hij{margin-left:-20px}
+[data-lc] .lc-cta1::placeholder,[data-lc] .lc-tex::placeholder{color:var(--g);opacity:1}
+[data-lc] [data-screen-label^="APP-COM-NUEVO"] h3{font-size:17px;font-weight:700;margin:24px 0 10px}[data-lc] .lc-tips button.lc-si.lc-si{background:color-mix(in srgb,var(--v) 4%,var(--b))}

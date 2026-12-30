@@ -5,7 +5,8 @@
 import "@tolatino/ui/limpio-eventos.css";
 import "@tolatino/ui/limpio-evento.css";
 import { Foto, fotoFondo } from "@tolatino/ui";
-import { enFrase, Ic, Verificado, type TrazoLc } from "@tolatino/ui/limpio-cliente";
+import { Ic, Verificado, type TrazoLc } from "@tolatino/ui/limpio-cliente";
+import { enFrase } from "./frase";
 import { Cantidad, Pildora } from "@tolatino/ui/limpio-mas";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export function FichaLimpia(c: CtxFicha) {
     </div>);
   const pills = [f.hoy && !f.pasado ? <Pildora key="h" c="vi">{E2("Hoy", "Today")}</Pildora> : null, agotado ? <Pildora key="a" c="ro">{E2("Agotado", "Sold out")}</Pildora> : null,
     ...c.tags.map((x) => <Pildora key={x} c={/FAMILIA|FAMILY|NIÑOS|CHILD|GRATIS|FREE/.test(x) ? "ok" : undefined}>{x.charAt(0) + x.slice(1).toLowerCase()}</Pildora>)].filter(Boolean);
-  const lineaTexto = enFrase(c.linea.toLowerCase());
+  const lineaTexto = enFrase(c.linea);
   return (
     <div data-lc=""><div className="lc-pag lc-evdt" data-pantalla="APP-EVT-LISTING" data-screen-label="APP-EVT-LISTING" data-tema={f.dark ? "oscuro" : "claro"}>
       <div className="lc-evf0">
@@ -54,7 +55,7 @@ export function FichaLimpia(c: CtxFicha) {
           {c.st ? <div className="lc-evav lc-yap" data-screen-label="Ficha del evento · estado" role="status"><p><b>{c.st.t}.</b> {c.st.s}</p></div> : null}
           <div className="lc-gru">
             {c.rows.map((r) => {
-              const x = <><span className="lc-cir"><Ic n={ICO[r.ic] ?? "sig"} /></span><span className="lc-fct"><b>{r.ic === "calendar" ? enFrase(f.rango ?? f.dia) : r.t}</b><small>{r.ic === "calendar" ? `${hora(f.h0)} – ${hora(f.h1)}. ${r.s}` : r.ic === "pin" && f.mi != null ? `${r.s}, ${E2(`a ${f.mi} mi`, `${f.mi} mi away`)}` : r.s}</small></span>{r.link ? <span className="lc-b2">{enFrase(r.link)}</span> : null}</>;
+              const x = <><span className="lc-cir"><Ic n={ICO[r.ic] ?? "sig"} /></span><span className="lc-fct"><b>{r.ic === "calendar" ? enFrase(f.rango ?? f.dia) : r.t}</b><small>{r.ic === "calendar" ? `${hora(f.h0)} – ${hora(f.h1)}. ${r.s}` : r.ic === "pin" && f.mi != null ? `${r.s}, ${E2(`a ${f.mi} mi`, `${f.mi} mi away`)}` : r.s.replaceAll(" · ", ", ")}</small></span>{r.link ? <span className="lc-b2">{enFrase(r.link)}</span> : null}</>;
               return r.on ? <button key={r.ic + r.t} type="button" className="lc-fcon" onClick={r.on}>{x}</button> : <div key={r.ic + r.t} className="lc-fcon">{x}</div>;
             })}
           </div>

@@ -2,7 +2,8 @@
 /* 30 dic (MF) · La tarjeta de un evento en la app nueva (cliente.limpio): afiche 4:5, el día, el corazón (el mismo guardar de Eventos), dónde, a qué hora y el precio que dice el servidor.
    `AficheE` es el ÚNICO lugar que pinta el afiche de un evento (con o sin foto): la solución común de afiches se cambia aquí. */
 import { Foto } from "@tolatino/ui";
-import { enFrase, Ic, mayu, salta } from "@tolatino/ui/limpio-cliente";
+import { Ic, mayu, salta } from "@tolatino/ui/limpio-cliente";
+import { enFrase } from "./frase";
 import Link from "next/link";
 import { diaCorto, hora } from "@/lib/evt-comun";
 import type { TarjetaEvt } from "@/lib/evt-publico";

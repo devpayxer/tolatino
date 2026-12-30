@@ -30,9 +30,9 @@ export function Cara({ foto, ini, s = 42, oficial }: { foto: string | null; ini:
 const TRAZO: Record<string, TrazoLc> = { edit: "lap", star: "estr", trash: "x", heart: "cor", share: "comp", warning: "ale", shield: "escu", users: "gente", user: "yo", eye: "gente", bellOff: "menos", bell: "camp", lock: "cand", close: "x", check: "ok", chat: "msj", clock: "hora", history: "hora", store: "tienda", minus: "menos", mute: "menos", block: "x", ban: "x", info: "ayu", calendar: "cal", plus: "mas", phone: "tel", pin: "pin", hash: "lista", news: "nov", help: "ayu", ticket: "bol", image: "img" };
 const trazo = (n?: string): TrazoLc | undefined => (n ? TRAZO[n] ?? "sig" : undefined);
 
-export function Marco({ es, yo, ui, titulo, back, der, children, aside, code, cabeza, barra }: {
+export function Marco({ es, yo, ui, titulo, back, der, children, aside, code, cabeza, barra, antes }: {
   es: boolean; yo: YoCom; ui: ComUi; titulo: string; /* con volver: una pantalla de dentro */ back?: string; der?: ReactNode; children: ReactNode; /* false: sin columna derecha */ aside?: ReactNode | false; code: string;
-  /* la cabecera propia (el muro) en vez de la barra de volver */ cabeza?: ReactNode; /* la pantalla lleva una barra fija abajo */ barra?: boolean;
+  /* la cabecera propia (el muro) en vez de la barra de volver */ cabeza?: ReactNode; /* la pantalla lleva una barra fija abajo */ barra?: boolean; /* arriba de la columna derecha de siempre */ antes?: ReactNode;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), rk = rango(yo.rango);
   const MENU: [string, TrazoLc, string, boolean, number][] = [
@@ -48,7 +48,7 @@ export function Marco({ es, yo, ui, titulo, back, der, children, aside, code, ca
           {code !== "APP-COM-NUEVO" ? <button type="button" className="lc-gde" onClick={() => router.push("/comunidad/nuevo")}>{E2("Publicar", "Post")}</button> : null}
         </nav>
         <div className="lc-cmc">{cabeza ?? <BarraAtras t={titulo} volver={E2("Volver", "Back")} al={() => router.push(back ?? "/comunidad")}>{der}</BarraAtras>}{children}</div>
-        {aside === false ? null : <aside className="lc-cml lc-solo-c">{aside ?? <><MiRango es={es} yo={yo} />{code !== "APP-GAM-TABLA" && yo.tabla5 ? <TablaCorta es={es} t={yo.tabla5} /> : null}<div className="lc-caja" data-screen-label="Publicación · reglas"><h2>{E2("Reglas del barrio", "Neighborhood rules")}</h2><p className="lc-gris">{es ? LINEA_FIJA.es : LINEA_FIJA.en}</p><Reglas es={es} ciudad={yo.ciudad} /></div></>}</aside>}
+        {aside === false ? null : <aside className="lc-cml lc-solo-c">{aside ?? <>{antes}<MiRango es={es} yo={yo} />{code !== "APP-GAM-TABLA" && yo.tabla5 ? <TablaCorta es={es} t={yo.tabla5} /> : null}<div className="lc-caja" data-screen-label="Publicación · reglas"><h2>{E2("Reglas del barrio", "Neighborhood rules")}</h2><p className="lc-gris">{es ? LINEA_FIJA.es : LINEA_FIJA.en}</p><Reglas es={es} ciudad={yo.ciudad} /></div></>}</aside>}
       </div></div>
       {ui.hoja ? <HojaCom ui={ui} es={es} /> : null}
       {ui.aviso ? <div role="status" className="lc-avi lc-avia"><span>{ui.aviso.t}</span>{ui.aviso.a ? <button type="button" onClick={() => { const f = ui.aviso?.onA; ui.setAviso(null); f?.(); }}>{ui.aviso.a}</button> : null}</div> : null}

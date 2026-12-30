@@ -3,7 +3,8 @@
    que esta-noche/EstaNoche.tsx. Se pasa tocando a los lados, con las flechas o con el teclado. */
 import "@tolatino/ui/limpio-eventos.css";
 import "@tolatino/ui/limpio-evento.css";
-import { enFrase, Ic } from "@tolatino/ui/limpio-cliente";
+import { Ic } from "@tolatino/ui/limpio-cliente";
+import { enFrase } from "./frase";
 import { Vacio } from "@tolatino/ui/limpio-mas";
 import { useEffect } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";

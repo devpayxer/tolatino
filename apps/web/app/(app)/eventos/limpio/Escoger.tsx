@@ -1,6 +1,6 @@
 "use client";
 /* 30 dic (MF) · Escoger boletos en la app nueva. Qué se vende, cuánto queda, el código y el apartado los decide el servidor: aquí solo se pinta lo de ../[slug]/boletos/Boletos.tsx. */
-import { enFrase } from "@tolatino/ui/limpio-cliente";
+import { enFrase } from "./frase";
 import { BarraAtras, Cantidad } from "@tolatino/ui/limpio-mas";
 import { dinero, hora, diaCorto } from "@/lib/evt-comun";
 import { verAviso } from "@/lib/ver-aviso";

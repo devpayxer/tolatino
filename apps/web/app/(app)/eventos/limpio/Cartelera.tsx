@@ -3,7 +3,8 @@
    título y «Mis boletos», días, géneros, lo de esta noche en grande, patrocinados, «N eventos» con su orden, los afiches y las páginas. Los filtros van en la columna (computadora) o en la hoja. */
 import "@tolatino/ui/limpio-eventos.css";
 import "@tolatino/ui/limpio-evento.css";
-import { enFrase, Hoja, Ic, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
+import { Hoja, Ic, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
+import { enFrase } from "./frase";
 import { Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -118,7 +119,7 @@ export function CarteleraLimpia(c: CtxCartelera) {
 
             <section className="lc-publi lc-sec" data-screen-label="APP-EVT-BUSQ · para quien organiza">
               {c.dib ? <span aria-hidden="true">{c.dib}</span> : null}
-              <div><h2>{E2("¿Organizas un evento?", "Do you organize an event?")}</h2><p>{E2("Publícalo gratis: To’Latino lo revisa y sale aquí, con RSVP o boletos.", "Publish it free: To’Latino reviews it and it shows here, with RSVP or tickets.")}</p>
+              <div><h2>{E2("¿Organizas un evento?", "Do you organize an event?")}</h2><p>{E2("Viene con Pro: To’Latino lo revisa y sale aquí, con RSVP o boletos.", "Comes with Pro: To’Latino reviews it and it shows here, with RSVP or tickets.")}</p>
                 <EnlacePagina href="/eventos/publicar" className="lc-b1">{E2("Publica tu evento", "Publish your event")}</EnlacePagina></div>
             </section>
           </div>

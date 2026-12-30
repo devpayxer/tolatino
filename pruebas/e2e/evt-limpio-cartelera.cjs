@@ -28,8 +28,8 @@ const TAG = `[lce ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba', pending = null, pending_status = null where title->>'es' like '%[lce %' and status <> 'cancelled'`);
   };
   const evento = (nombre, entrada, tk) => {
-    const id = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, capacity, tickets_cfg)
-      values ('', 'hzl', '${NEG}', 'noche', '{"es":"${nombre} ${TAG}","en":"${nombre} EN ${TAG}"}', (now() at time zone 'America/New_York')::date + 4, 1200, 1380, '${entrada}', 'live', now(), now(), '${ADMID}', 60, '${ADMID}', 0, 30, '${tk}'::jsonb) returning id`).split('\n')[0];
+    const id = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, rsvp_capacity, party_max, tickets_cfg)
+      values ('', 'hzl', '${NEG}', 'noche', '{"es":"${nombre} ${TAG}","en":"${nombre} EN ${TAG}"}', (now() at time zone 'America/New_York')::date + 4, 1200, 1380, '${entrada}', 'live', now(), now(), '${ADMID}', 60, '${ADMID}', 0, ${entrada === 'rsvp' ? '30, 4' : '0, 1'}, '${tk}'::jsonb) returning id`).split('\n')[0];
     sql(`select evt_sincronizar_fechas(${id})`);
     return { id, F: sql(`select id from event_dates where event_id = ${id}`), SLUG: sql(`select slug from events where id = ${id}`) };
   };

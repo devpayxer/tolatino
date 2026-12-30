@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MF) · Mis boletos, un boleto y recibir uno, en la app nueva. Qué boletos son, su estado, su código y lo que se puede hacer vienen de los archivos de siempre. */
-import { enFrase, Ic } from "@tolatino/ui/limpio-cliente";
+import { Ic } from "@tolatino/ui/limpio-cliente";
+import { enFrase } from "./frase";
 import { BarraAtras, Pildora, Vacio } from "@tolatino/ui/limpio-mas";
 import { useState } from "react";
 import type { BoletoVista } from "@/lib/boletos";
