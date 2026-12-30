@@ -7,6 +7,9 @@ import { horario } from "@/lib/soporte";
 import { horarioEquipo } from "@/lib/soporte-comun";
 import { Reportar } from "./Reportar";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { ReportarNuevo } from "../limpio/Puerta";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Reportar un problema · To'Latino", "Report a problem · To'Latino");
@@ -24,5 +27,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   let negocio: { id: string; name: string } | null = null;
   if (neg && u) { const a = await accesoPanel(neg); if (a) negocio = { id: a.negocio.id, name: a.negocio.name }; }
   const h = await horario();
+  if (await clienteLimpio()) return <ReportarNuevo es={lang === "es"} conSesion={!!u} negocio={negocio} agitado={sp.captura === "agitar"} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} dib={<IconoCliente k="k-gente" n={120} />} />;
   return <Reportar es={lang === "es"} conSesion={!!u} negocio={negocio} agitado={sp.captura === "agitar"} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} />;
 }

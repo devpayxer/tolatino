@@ -7,6 +7,10 @@ import { TEMAS_NEGOCIO, TEMAS_VECINO, type Tema } from "@/lib/soporte-comun";
 import { zonaDeNegocio, zonaDePersona } from "@/lib/zona-servidor";
 import { Soporte } from "./Soporte";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { audienciasDe, temasAyuda } from "@/lib/compa/ayuda-indice";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { SinAccesoNuevo, SoporteNuevo } from "./limpio/Puerta";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Soporte · To'Latino", "Support · To'Latino");
@@ -22,6 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   if (sp.negocio) {
     const a = u ? await accesoPanel(String(sp.negocio)) : null;
     if (!a) {
+      if (await clienteLimpio()) return <SinAccesoNuevo es={es} />;
       return (
         <main className="mx-auto flex min-h-[60dvh] max-w-[480px] flex-col justify-center gap-2 px-5">
           <span className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-text-muted">{es ? "SIN ACCESO" : "NO ACCESS"}</span>
@@ -43,6 +48,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   ]);
   const temas: Tema[] = negocio ? TEMAS_NEGOCIO : TEMAS_VECINO;
   const pre = sp.nuevo ? { tema: temas.includes(sp.tema as Tema) ? (sp.tema as Tema) : null, op: sp.op ? String(sp.op).slice(0, 20) : null, otro: sp.otro ? String(sp.otro).slice(0, 20) : null } : null;
+  if (await clienteLimpio()) {
+    const ayuda = negocio ? [] : await audienciasDe(u?.id ?? null).then(temasAyuda).catch(() => []);
+    return <SoporteNuevo es={es} conSesion={!!u} negocio={negocio} temas={temas} casos={datos?.casos ?? []} ops={datos?.ops ?? []} revs={datos?.revs ?? []} horario={h}
+      caso={caso} casoPedido={sp.caso ? String(sp.caso).slice(0, 20) : null} pre={pre} compa={compa} tz={tz}
+      extra={{ temasAyuda: ayuda.map((x) => ({ key: x.key, label: x.label, icon: x.icon, n: x.n })), dib: { compa: <IconoCliente k="k-msj" n={72} />, vacio: <IconoCliente k="k-gente" n={120} /> } }} />;
+  }
   return <Soporte es={es} conSesion={!!u} negocio={negocio} temas={temas} casos={datos?.casos ?? []} ops={datos?.ops ?? []} revs={datos?.revs ?? []} horario={h}
     caso={caso} casoPedido={sp.caso ? String(sp.caso).slice(0, 20) : null} pre={pre} compa={compa} tz={tz} />;
 }
