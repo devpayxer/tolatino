@@ -22,6 +22,7 @@ type Op = { id: string; l: string };
 export type ExtraLista = {
   tarjetas: (TarjetaL & { linea: string })[]; patrocinados: { titulo: string; L: { sid: string; t: TarjetaL }[] };
   camiones?: { id: string; nombre: string; foto: string | null; lugar: string; cuando: string; aqui: boolean }[];
+  fogones?: ReactNode; // «Fogones, para otro día» (limpio/OtroDia.tsx)
   accesos?: { l: string; href: string; icono: ReactNode; rojo?: boolean }[];
   aviso?: { k: "emergencia" | "banda"; t: string; s: string; cta: string; href: string; on: boolean } | null;
   fecha?: { l: string; on: boolean; href: string } | null;
@@ -77,6 +78,7 @@ export function ListaNueva(p: ListaNuevaProps) {
             {p.atajos.map((a) => <EnlaceCat key={a.id} className="lc-chip" data-si={a.on ? "" : undefined} aria-current={a.on ? "true" : undefined} href={a.href}>{a.label}</EnlaceCat>)}</div> : null}
           {x.camiones?.length ? <Seccion t={E2("Camiones hoy", "Food trucks today")} ver={E2("Ver mapa", "See map")} onVer={() => router.push("/camiones")} data-camiones-hoy=""><Riel antes={antes} despues={despues}>{x.camiones.map((c) => (
             <EnlacePagina key={c.id} className="lc-camh" href={`/n/${c.id}`}><span className="lc-rf0"><SinFoto s={28} />{c.foto ? <Foto src={c.foto} alt="" ancho={172} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}</span><span><b>{c.nombre}</b><small>{c.lugar}</small><small className={c.aqui ? "lc-abi" : ""}>{c.cuando}</small></span></EnlacePagina>))}</Riel></Seccion> : null}
+          {x.fogones ?? null}
           {x.patrocinados.L.length ? <Seccion t={x.patrocinados.titulo} data-patrocinados={String(x.patrocinados.L.length)}><Riel antes={antes} despues={despues}>{x.patrocinados.L.map((q) => <TarjetaLimpia key={q.sid} b={q.t} es={es} origen="patrocinados" acciones patrocinada={q.sid} alEntrar={() => contarEntradaPatrocinio("negocio", q.sid)} />)}</Riel></Seccion> : null}
 
           <div id="resultados" style={{ scrollMarginTop: 90 }}>

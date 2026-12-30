@@ -24,12 +24,14 @@ import { useAhora } from "@/lib/ahora";
 import { normalizarDatos } from "@/lib/texto-datos";
 import { useMensajesVivo } from "@/lib/vivo-cliente";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useLimpio, useRotulo } from "../../limpio/Interruptor";
 
 // Un teléfono son 10 dígitos (con +1 delante o no); una tarjeta (13–19) no es un teléfono: el servidor la tapa como Soporte (9m).
 const TEL = /(?<!\d[\s.\-()]*)(?:\+?1[\s.\-()]*)?(?:\d[\s.\-()]*){9}\d(?![\s.\-()]*\d)/;
 export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: string | null; srv: string | null; seguir: boolean; es: boolean; yo: Yo }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi();
   const [msjs, setMsjs] = useState<Msj[]>(c.msjs), [v, setV] = useState(""), [pend, start] = useTransition();
   const [hilo, setHilo] = useState(c.id), [rep, setRep] = useState(false), [escribe, setEscribe] = useState(c.compaEscribe);
@@ -76,7 +78,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
       if (id) { const L = await mensajesNuevos(id, ultimo).catch(() => []); setMsjs((m) => [...m, ...L.filter((z) => !m.some((y) => y.id === z.id))]); }
     });
   };
-  const ctx = (c.ctx ? (es ? c.ctx.es : c.ctx.en) : msjs.length ? E2("Consulta general", "General question") : E2("Conversación nueva", "New conversation")).toUpperCase();
+  const ctx = u((c.ctx ? (es ? c.ctx.es : c.ctx.en) : msjs.length ? E2("Consulta general", "General question") : E2("Conversación nueva", "New conversation")));
   const B: Bloque[] = [];
   if (rep && hilo) B.push({ type: "note", tone: "info", ic: "warning", s: E2("¿Por qué la reportas? To’Latino la revisa y, solo con tu reporte, puede leerla.", "Why are you reporting it? To’Latino reviews it and, only with your report, can read it.") },
     { type: "acts", btns: ([...(msjs.some((m) => m.compa) ? [["compa", E2("Una respuesta de El Compa", "An El Compa reply")]] as const : []), ["spam", E2("Spam o publicidad", "Spam or ads")], ["off", E2("Ofensivo o amenaza", "Offensive or threat")], ["pii", E2("Pide datos o dinero", "Asks for data or money")], ["otro", E2("Otra cosa", "Something else")]] as const).map(([k, l]) => [l, "secondary", "warning", () => start(async () => { const r = await conRed(() => mensajeReportar(hilo, k, "")); setRep(false); ui.toast(r.ok ? E2("Gracias. To’Latino lo revisa en 48 horas.", "Thank you. To’Latino reviews it within 48 hours.") : (es ? r.msg.es : r.msg.en)); })] as [string, string, string, () => void]), cols: "1fr 1fr" });
@@ -86,7 +88,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
   // 24 dic · Donde El Compa no contesta solo (Doctores, abogados y Profesionales): la línea fija, siempre y sin leer nada. Se queda pegada bajo el
   // encabezado, porque la conversación se abre en lo último.
   if (c.emergencia) B.unshift({ type: "pieza", el: (
-    <div role="note" data-screen-label="Chat · emergencia" className="sticky top-[116px] z-[15] -my-2 bg-paper py-2 lg:top-[136px]">
+    <div role="note" data-screen-label="Chat · emergencia" className={limpio ? "sticky top-[56px] z-[14] bg-white py-2 lg:top-[74px]" : "sticky top-[116px] z-[15] -my-2 bg-paper py-2 lg:top-[136px]"}>
       <AdminNote tone="bad" icon="emergency">{E2("Emergencia: 911. Crisis emocional: 988.", "Emergency: 911. Emotional crisis: 988.")}</AdminNote>
     </div>) });
   B.push({
@@ -100,7 +102,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
         foto: m.foto, fotoAlt: E2("Foto", "Photo"),
         fotoL: m.foto || !m.fotoEst || m.fotoEst === "quitada" ? undefined : m.fotoEst === "revision" ? E2("Foto en revisión", "Photo under review") : E2("Foto", "Photo"),
         tr: x.translate ? <LineaTr t={x.translate} mt={0} /> : undefined,
-        time: `${m.de === "auto" ? (m.compa ? E2("EL COMPA · IA · ", "EL COMPA · AI · ") : E2("RESPUESTA AUTOMÁTICA · ", "AUTO-REPLY · ")) : m.de === "business" && m.quien ? `${m.quien.toUpperCase()} · ` : ""}${m.fotoEst === "revision" && m.de === "user" ? E2("EN REVISIÓN · ", "UNDER REVIEW · ") : ""}${cuando(m.at, es, ahora, yo.tz)}`,
+        time: `${m.de === "auto" ? (m.compa ? E2("EL COMPA · IA · ", "EL COMPA · AI · ") : E2("RESPUESTA AUTOMÁTICA · ", "AUTO-REPLY · ")) : m.de === "business" && m.quien ? `${u(m.quien)} · ` : ""}${m.fotoEst === "revision" && m.de === "user" ? E2("EN REVISIÓN · ", "UNDER REVIEW · ") : ""}${cuando(m.at, es, ahora, yo.tz)}`,
       };
     }), ...(escribe ? [{ yo: false, suave: true, t: E2("El Compa está escribiendo…", "El Compa is typing…"), time: E2("EL COMPA · IA", "EL COMPA · AI") }] : [])] : [{ yo: false, suave: true, t: E2(`Escríbele a ${c.negocio.nombre}. Te contesta aquí y te avisamos.`, `Write to ${c.negocio.nombre}. They reply here and we let you know.`), time: c.negocio.abierto ? E2("ABIERTO AHORA", "OPEN NOW") : E2("AHORA CERRADO · CONTESTA CUANDO ABRA", "CLOSED NOW · THEY REPLY WHEN THEY OPEN") }],
     v, onV: (x) => setV(x.slice(0, 1000)), ph2: E2(`Escribe a ${c.negocio.nombre}…`, `Write to ${c.negocio.nombre}…`), send: E2("Enviar", "Send"), onSend: enviar,
@@ -111,9 +113,9 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
   return (
     <>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />
-      <Marco es={es} code="USR-MENSAJES" t={c.negocio.nombre} s={c.negocio.cat.toUpperCase()} back="/cuenta/mensajes" blocks={B} yo={yo} ui={ui}
+      <Marco es={es} code="USR-MENSAJES" t={c.negocio.nombre} s={u(c.negocio.cat)} back="/cuenta/mensajes" blocks={B} yo={yo} ui={ui}
         act={hilo ? { l: E2("Reportar", "Report"), ic: "warning", on: () => setRep((x) => !x) } : undefined}
-        rcards={[{ label: "Chat · el negocio", k: E2("EL NEGOCIO", "THE BUSINESS"), rows: [{ t: c.negocio.nombre, s: `${c.negocio.cat}${c.negocio.rating ? ` · ★ ${c.negocio.rating.toFixed(1)}` : ""}`.toUpperCase(), on: () => router.push(`/n/${c.negocio.id}`) }], cta: E2("Ver el negocio", "See the business"), onCta: () => router.push(`/n/${c.negocio.id}`) }]} />
+        rcards={[{ label: "Chat · el negocio", k: E2("EL NEGOCIO", "THE BUSINESS"), rows: [{ t: c.negocio.nombre, s: u(`${c.negocio.cat}${c.negocio.rating ? ` · ★ ${c.negocio.rating.toFixed(1)}` : ""}`), on: () => router.push(`/n/${c.negocio.id}`) }], cta: E2("Ver el negocio", "See the business"), onCta: () => router.push(`/n/${c.negocio.id}`) }]} />
       <div ref={fin} />
     </>
   );

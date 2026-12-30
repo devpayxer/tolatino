@@ -20,7 +20,7 @@ import { TarjetaLimpia } from "./Tarjeta";
 export type CatNueva = { id: string; label: string; slug: string; icono: ReactNode };
 type T = { allCats: string; openNow: string; seeAll: string; publishTitle: string; publishBody: string; publishCta: string };
 export type InicioNuevoProps = { h: Record<string, string>; t: T; es: boolean; bloques: { key: BloqueHome; on: boolean }[]; aviso: string | null; anuncios: Anuncio[]; semana: SemanaDatos | null; cats: CatNueva[]; abierto: TarjetaL[]; hoy: Historia[]; hoySemana: boolean;
-  barrio: BarrioHablando | null; abrir: string | null; conSesion: boolean; mapa: MapaDatos | null; iconoPublica: ReactNode };
+  barrio: BarrioHablando | null; abrir: string | null; conSesion: boolean; mapa: MapaDatos | null; iconoPublica: ReactNode; enMarcha?: ReactNode /* «Tu pedido en marcha» (limpio/OtroDia.tsx) */ };
 
 export function PublicaLimpia({ t, icono, fila }: { t: T; icono: ReactNode; fila?: boolean }) {
   const router = useRouter();
@@ -36,7 +36,7 @@ export function HoyLimpio({ L, es }: { L: Historia[]; es: boolean }) {
     {v ? <VisorHoy h={v} es={es} onClose={() => setV(null)} /> : null}</>;
 }
 
-export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, abierto, hoy, hoySemana, barrio, abrir, conSesion, mapa, iconoPublica }: InicioNuevoProps) {
+export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, abierto, hoy, hoySemana, barrio, abrir, conSesion, mapa, iconoPublica, enMarcha }: InicioNuevoProps) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), { avisar, aviso: corto } = useAvisoCorto();
   const on = (k: BloqueHome) => bloques.find((b) => b.key === k)?.on !== false;
   const B: Partial<Record<BloqueHome, ReactNode>> = {
@@ -53,6 +53,7 @@ export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, 
       {anuncios.map((a) => <div key={a.id} className="lc-anun" role="note" data-anuncio={a.id}><Ic n="camp" s={20} /><p>{a.text}</p></div>)}
       {aviso ? <div className="lc-anun" role="note" data-aviso-ciudad=""><Ic n="camp" s={20} /><p>{aviso}</p></div> : null}
       {on("categorias") ? <nav className="lc-cats" data-bloque="categorias" aria-label={E2("Categorías", "Categories")}>{cats.map((c) => <Link key={c.id} href={`/c/${c.slug}`} prefetch={false}><span>{c.icono}</span>{c.label}</Link>)}<Link href="/negocios" prefetch={false}><span className="lc-mast"><Ic n="mas" s={26} /></span>{t.allCats}</Link></nav> : null}
+      {enMarcha ?? null}
       {bloques.filter((b) => b.on).map((b) => <Fragment key={b.key}>{B[b.key]}</Fragment>)}
       {mapa ? <Seccion t={E2("Cerca de ti", "Near you")} ver={E2("Ver mapa", "See map")} onVer={() => router.push("/mapa")} data-bloque="cerca"><div className="lc-cerm" data-solo={publica ? undefined : ""}><div><CercaMapa es={es} m={mapa} />{mapa.cercanos?.length ? <CercaLista es={es} l={mapa.cercanos} /> : null}</div>{publica}</div></Seccion> : publica ? <div className="lc-sec">{publica}</div> : null}
       {corto}

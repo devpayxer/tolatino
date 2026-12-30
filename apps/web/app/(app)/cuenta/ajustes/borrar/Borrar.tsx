@@ -13,12 +13,14 @@ import type { AntesDeBorrar, NegocioQueQueda } from "@/lib/borrar-resumen";
 import { borrarCancelar, borrarCodigo, borrarConfirmar, borrarConLlave, borrarRetoLlave } from "../../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useRotulo } from "../../limpio/Interruptor";
 
 type Resumen = Omit<AntesDeBorrar, "negocios"> & { negocios: (NegocioQueQueda & { traspaso: "offered" | "accepted" | null })[] };
 const GRIS = { ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)" };
 
 export function Borrar({ d, tel, es, yo, pruebas, llave = false, r: R }: { r: Resumen; d: { d: string | null; admin: boolean }; tel: string; es: boolean; yo: Yo; pruebas: boolean; llave?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const [step, setStep] = useState(1), [why, setWhy] = useState(""), [code, setCode] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [prueba, setPrueba] = useState<string | null>(null);
   const dia = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "long" }).format(new Date(iso));
@@ -44,7 +46,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false, r: R }: { r: Re
     }
     if (R.curso.length) {
       out.push({ type: "sec", t: E2("Lo que tienes en curso", "What you have in progress"), fs: "14px" });
-      out.push({ type: "rows", rows: R.curso.map((x) => ({ key: `${x.href}:${x.numero}`, ic: "bag", ...GRIS, t: `${es ? x.l.es : x.l.en} · ${x.numero}`, s: x.negocio?.toUpperCase(),
+      out.push({ type: "rows", rows: R.curso.map((x) => ({ key: `${x.href}:${x.numero}`, ic: "bag", ...GRIS, t: `${es ? x.l.es : x.l.en} · ${x.numero}`, s: x.negocio ? u(x.negocio) : undefined,
         tag: x.aceptado ? [E2("SIGUE", "CONTINUES"), "signal"] as [string, string] : [E2("SE CANCELA", "GETS CANCELED"), "danger"] as [string, string], ...(x.href ? { chev: true, on: () => router.push(x.href) } : {}) })) });
       if (R.cursoN > R.curso.length) out.push({ type: "more", l: E2(`Ver los otros ${R.cursoN - R.curso.length} en Mi cuenta`, `See the other ${R.cursoN - R.curso.length} in My account`), on: () => router.push("/cuenta") });
     }

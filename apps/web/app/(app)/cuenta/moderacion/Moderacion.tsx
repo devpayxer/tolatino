@@ -16,9 +16,11 @@ import { pedirRevisionFoto } from "../../acciones";
 import { apelarAccion } from "./acciones";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useRotulo } from "../limpio/Interruptor";
 
 export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es: boolean; yo: Yo; uno: AvisoMod | null; buscado: boolean; lista: MisAvisos | null; derechos?: { numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi();
   const [txt, setTxt] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: yo.tz });
@@ -60,7 +62,7 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
           : a.auto ? E2("Varios vecinos lo reportaron. Queda oculto mientras una persona de To'Latino lo revisa; si no rompe las reglas, vuelve a verse.", "Several neighbors reported it. It stays hidden while a person from To'Latino reviews it; if it does not break the rules, it shows again.")
           : a.k === "sanction" && a.efecto ? (es ? a.efecto.es : a.efecto.en) : E2("Solo tú lo ves. Nada se borra.", "Only you can see it. Nothing is deleted.") },
       { type: "kv", rows: ([
-        a.k !== "sanction" && a.texto ? { k: a.k === "media" ? E2("PUBLICACIÓN", "POST") : E2(`TU ${k.es.toUpperCase()}`, `YOUR ${k.en.toUpperCase()}`), v: a.texto } : null,
+        a.k !== "sanction" && a.texto ? { k: a.k === "media" ? E2("PUBLICACIÓN", "POST") : E2(`TU ${u(k.es)}`, `YOUR ${u(k.en)}`), v: a.texto } : null,
         { k: E2("CUÁNDO", "WHEN"), v: dia(a.at) },
         a.hasta && a.fin !== "levantada" ? { k: a.fin ? E2("TERMINÓ", "ENDED") : E2("TERMINA", "ENDS"), v: dia(a.hasta) } : null,
         !ap && !a.fin && !a.derechos ? { k: E2("PUEDES APELAR HASTA", "YOU CAN APPEAL UNTIL"), v: dia(a.vence) } : null,
@@ -100,7 +102,7 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
   }
   if (fotos.length) {
     B.push({ type: "sec", t: E2("Tus fotos sin publicar", "Your unpublished photos"), s: E2("Toca una para ver por qué y pedir que la revise una persona.", "Tap one to see why and ask a person to review it.") });
-    B.push({ type: "rows", rows: fotos.map((a) => ({ key: `${a.k}${a.id}`, ...(a.fotoRev?.estado === "rechazada" ? { ic: "image" } : { ph: a.foto, phIc: true }), t: que(a), s: a.fotoRev?.motivo ? bi(a.fotoRev.motivo).toUpperCase() : dia(a.at).toUpperCase(),
+    B.push({ type: "rows", rows: fotos.map((a) => ({ key: `${a.k}${a.id}`, ...(a.fotoRev?.estado === "rechazada" ? { ic: "image" } : { ph: a.foto, phIc: true }), t: que(a), s: a.fotoRev?.motivo ? u(bi(a.fotoRev.motivo)) : u(dia(a.at)),
       tag: a.apelacion ? (a.apelacion.estado === "open" ? [E2("UNA PERSONA LA VA A MIRAR", "A PERSON WILL LOOK"), "action"] : a.apelacion.estado === "lifted" ? [E2("PUBLICADA", "PUBLISHED"), "signal"] : [E2("SE MANTIENE", "STANDS"), "neutral"]) : estadoFoto(a),
       x: [`${[lugar(a), cual(a)].filter(Boolean).join(" · ")}.`, a.puedeApelar && !a.apelacion ? E2(`Puedes pedir revisión hasta el ${dia(a.vence)}.`, `You can ask for a review until ${dia(a.vence)}.`) : ""].filter(Boolean).join(" "),
       chev: true, on: () => router.push(`/cuenta/moderacion?k=${a.k}&id=${encodeURIComponent(a.id)}`) })) });
@@ -109,7 +111,7 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
     B.push({ type: "sec", t: E2("Lo que ocultamos o sancionamos", "What we hid or sanctioned"), s: E2("Toca uno para ver el motivo y apelar.", "Tap one to see the reason and appeal.") });
     B.push({ type: "rows", rows: otros.map((a) => ({ key: `${a.k}${a.id}`, ic: a.k === "sanction" ? "warning" : "shield", t: que(a), s: a.motivo ? bi(a.motivo) : "",
       tag: a.apelacion ? (a.apelacion.estado === "open" ? [E2("APELACIÓN EN REVISIÓN", "APPEAL UNDER REVIEW"), "action"] : a.apelacion.estado === "lifted" ? [E2("LEVANTADA", "LIFTED"), "signal"] : [E2("SE MANTIENE", "STANDS"), "neutral"])
-        : a.puedeApelar ? [E2(`APELA HASTA EL ${dia(a.vence).toUpperCase()}`, `APPEAL BY ${dia(a.vence).toUpperCase()}`), "danger"] : null,
+        : a.puedeApelar ? [E2(`APELA HASTA EL ${u(dia(a.vence))}`, `APPEAL BY ${u(dia(a.vence))}`), "danger"] : null,
       chev: true, on: () => router.push(`/cuenta/moderacion?k=${a.k}&id=${encodeURIComponent(a.id)}`) })) });
   }
   if (L.decididas.length) {

@@ -26,6 +26,8 @@ import { deLista, tarjetasLimpias, type TarjetaL } from "@/lib/tarjetas-limpias"
 import { horaPared } from "@/lib/encargos-comun";
 import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 import type { ExtraLista } from "../../limpio/Lista";
+import { FogonesFila } from "../../limpio/Puerta";
+import { cocinasDeSemana, fogonesDeCiudad } from "@/lib/otro-dia";
 
 /* C-018 · Comida y Bebidas (APP-NEG-CAT · Comida; Henry eligió A el 17 dic): la columna de filtros fija a la izquierda (teléfono: la hoja «Filtros»), el centro
    limpio (título, cifras, pestañas «Qué se te antoja · Por país · Tipo de lugar» con su fila de iconos), Patrocinados más bajo (se esconde al filtrar),
@@ -199,10 +201,14 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
 
   // 30 dic (MF) · Lo mismo, para la app nueva del cliente (cliente.limpio).
   const pasteles = cont.antojo.cake ?? 0;
+  // 30 dic (MC, MG) · Lo que se pide hoy para otro día: sin filtros, en la primera página. Si falla, la lista sale sin eso.
+  const [fogones, cocinas] = limpia && res.pagina === 0 && !filtrando ? await Promise.all([fogonesDeCiudad(loc.ciudad).catch(() => []), cocinasDeSemana(loc.ciudad).catch(() => [])]) : [[], []];
   const limpio: ExtraLista | undefined = limpia ? {
     tarjetas: deLista(tarjetas, cards, res.items.map((b) => nombresTipo.get(b.subs[0] ?? "") ?? ""), es, "NEG-FOOD"), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
     camiones: camiones.map((x) => ({ id: x.negocio, nombre: x.nombre, foto: x.foto, lugar: x.lugar, aqui: x.estado === "aqui", cuando: x.estado === "aqui" ? L("Está ahora", "Here now") : x.tarde ? L("Todavía no llega", "Not there yet") : L(`Llega a las ${horaPared(x.desde)}`, `Arrives at ${horaPared(x.desde)}`) })),
-    accesos: filtrando ? [] : [...(camiones.length ? [{ l: L("Camiones hoy", "Food trucks today"), href: "/camiones", icono: <IconoCategoria id="truck" size={38} /> }] : []), ...(pasteles ? [{ l: L("Pasteles a la medida", "Custom cakes"), href: href({ sub: claveAntojo("cake") }), icono: <IconoCategoria id="fc-cake" size={38} /> }] : [])],
+    accesos: filtrando ? [] : [...(camiones.length ? [{ l: L("Camiones hoy", "Food trucks today"), href: "/camiones", icono: <IconoCategoria id="truck" size={38} /> }] : []), ...(pasteles ? [{ l: L("Pasteles a la medida", "Custom cakes"), href: href({ sub: claveAntojo("cake") }), icono: <IconoCategoria id="fc-cake" size={38} /> }] : []),
+      ...(cocinas.length ? [{ l: L("Comida por semana", "Weekly meals"), href: cocinas.length === 1 ? `/semana/${cocinas[0]!.id}` : "/semana", icono: <IconoCategoria id="fc-bowl" size={38} /> }] : [])],
+    fogones: fogones.length ? <FogonesFila key="fogones" L={fogones} es={es} /> : null,
     vacio: n === 0 ? { t: filtrando ? t.emptyFilters : t.emptyNone.replace("{x}", P.title[lang].toLowerCase()).replace("{c}", nombreCiudad), s: t.emptyBody, borrar: filtrando ? limpiarTodo : null, invita: t.invite, icono: <IconoCliente k="k-menu" n={110} /> } : null, recomendar: `/recomendar?cat=${cat}`,
   } : undefined;
 
