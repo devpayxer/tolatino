@@ -4,7 +4,7 @@ _Para la sesión nueva que organiza. El repo es público: aquí no hay datos pri
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, respuestas cortas, una pregunta a la vez), repartes, revisas, dibujas lo que falta y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Trabaja en `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Lee: `CLAUDE.md`, las filas LP a MI de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
+Lee: `CLAUDE.md`, las filas LP a MJ de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
 
 ## Quién construye qué
 | Carril | Rama | Qué lleva |
@@ -20,22 +20,22 @@ Lee: `CLAUDE.md`, las filas LP a MI de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 
 ## Reglas de reparto en vuelo
 - Comida 4 va primero en `lib/pedir.ts`, `lib/cobros.ts` y `lib/pagos/pasarela.ts`; Comida 3 espera su aviso. `cobro-fuera.ts`, `devolver-equipo.ts` y `evento-privado.ts` son de Comida 3.
-- Las pantallas de Comida 3 y 4 no se conectan sin el OK del fundador a sus dibujos, y van sobre la pantalla de pagar nueva.
+- Las pantallas de Comida 3 y 4 están paradas: sus dibujos no están aprobados (MJ). Cuando él las pida, van sobre la pantalla de pagar nueva.
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` y `panel.limpio` siguen apagados hasta que el fundador los vea en el sandbox y dé su OK.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
-- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MJ, número S-153. Los da esta sesión.
+- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MK, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
 1. Paquete 19 servido → decirle al fundador qué mirar del panel y preguntar por «Dejar de recibir nuevos» antes de encender `panel.limpio`.
-2. Cerrar secciones 1 a 4 del cliente, con sus capturas, Revisión de lo sensible y una completa común.
+2. Cerrar secciones 1 a 4 del cliente (la 1, d512a3b36, volvió a su carril: se apartaba del dibujo; MJ), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
 3. Repartir los rojos que queden en la nocturna: archivo-oculto, entrada-panel, equipo-un-dia, vi4b, adm4y, ana4z, ayu4z, res4z.
 4. Paquetes 2 a 4 del panel; luego Belleza (KY, dos partes).
 5. Que Comida enseñe su recorrido final entero.
 
 ## Lo que espera al fundador (uno a la vez)
-OK a los dibujos de Comida 3 y 4 · probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al panel por el botón nuevo · lista de 66 pantallas · correo del dominio y después la cuenta de Apple.
+probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al panel por el botón nuevo · lista de 66 pantallas · correo del dominio y después la cuenta de Apple.
 
 ## Decidido con la opción segura en Comida 3 y 4, se le cuenta con los dibujos
 24 h para pagar con otra tarjeta si el resto no pasa · con el resto ya pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · la mesa paga al final · quien se va sin pagar no abre otra cuenta ahí hasta resolverlo · los datos de «otra persona» se borran a los 30 días · propina después, hasta 7 días · Cash App, solo si sirve con el reparto al negocio.
