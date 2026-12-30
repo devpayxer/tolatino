@@ -6,13 +6,12 @@ import { enFrase, Riel } from "@tolatino/ui/limpio-cliente";
 import { useState } from "react";
 import { HOY_T, type Historia } from "@/lib/hoy-comun";
 
-const LLENO = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } as const;
 export function TarjetaHoyN({ h, es, onAbre }: { h: Historia; es: boolean; onAbre: (h: Historia) => void }) {
   const [i, setI] = useState(0), n = h.avisos.length, a = h.avisos[Math.min(i, n - 1)]; if (!a) return null;
-  const queda = a.dias != null ? (es ? `Hace ${a.dias} d` : `${a.dias}d ago`) : es ? `Quedan ${Math.max(1, a.quedan)} h` : `${Math.max(1, a.quedan)} h left`, lugar = h.mi != null ? `${h.mi} mi` : h.domicilio ? (es ? "A domicilio" : "Mobile") : "";
+  const queda = a.dias != null ? (es ? `hace ${a.dias} d` : `${a.dias}d ago`) : es ? `quedan ${Math.max(1, a.quedan)} h` : `${Math.max(1, a.quedan)} h left`, lugar = h.mi != null ? `${h.mi} mi` : h.domicilio ? (es ? "A domicilio" : "Mobile") : "";
   return (
     <div className="lc-hoy" role="group" data-hoy={h.id} data-lisa={a.foto ? undefined : ""} aria-label={h.nombre}>
-      {a.foto ? <Foto src={a.foto} alt="" ancho={240} style={LLENO} /> : null}
+      {a.foto ? <Foto src={a.foto} alt="" ancho={480} /> : null}
       {n > 1 ? <span className="lc-pasos" aria-hidden="true">{h.avisos.map((x, k) => <i key={x.id} style={k <= i ? { background: "var(--tl-white)" } : undefined} />)}</span> : null}
       <span><small>{h.nombre}</small><b>{a.texto}</b><small>{[enFrase((es ? HOY_T[a.t].es : HOY_T[a.t].en).split(" · ")[0]), queda, lugar].filter(Boolean).join(", ")}</small></span>
       {n > 1 && i > 0 ? <button type="button" className="lc-hoyz" data-iz="" aria-label={es ? `${h.nombre}: aviso anterior` : `${h.nombre}: previous`} onClick={() => setI(i - 1)} /> : null}

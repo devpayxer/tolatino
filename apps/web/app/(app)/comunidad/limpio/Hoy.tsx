@@ -2,6 +2,7 @@
 /* 30 dic (MF) · «Hoy en el barrio» en la app nueva, con cuenta (dentro de Comunidad) y sin ella (público). La lista y «Ver más» son los de ../hoy/Hoy.tsx. */
 import "@tolatino/ui/limpio-comunidad.css";
 import "@tolatino/ui/limpio-vecino.css";
+import "@tolatino/ui/limpio-lista.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { BarraAtras, Grupo, Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,8 @@ import { finHoy, HOY_CATS, type PaginaHoy } from "@/lib/hoy-comun";
 import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import type { Tarjeta } from "@/lib/tarjeta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { TarjetaNegocio } from "../../TarjetaNegocio";
+import type { TarjetaL } from "@/lib/tarjetas-limpias";
+import { TarjetaLimpia } from "../../limpio/Tarjeta";
 import { useAncho, useComUi, type YoCom } from "../Marco";
 import { CuerpoHoy, type CtxHoy, type TextosTarjeta } from "../hoy/Hoy";
 import { Marco } from "./Marco";
@@ -19,7 +21,7 @@ import { TarjetaHoyN } from "./TiraHoy";
 type Dib = { gente?: ReactNode; pagina?: ReactNode };
 type Base = { vende: boolean; es: boolean; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; tx: TextosTarjeta; dib?: Dib };
 
-function Cuerpo({ es, ciudad, cat, nuevos, tx, historias, mas, cargando, verMas }: CtxHoy) {
+function Cuerpo({ es, ciudad, cat, nuevos, historias, mas, cargando, verMas }: CtxHoy) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   return (
     <div data-screen-label="APP-COM-HOY · Hoy en el barrio">
@@ -29,8 +31,8 @@ function Cuerpo({ es, ciudad, cat, nuevos, tx, historias, mas, cargando, verMas 
         <div data-screen-label="Hoy en el barrio · vacío">
           <Vacio t={cat === "todo" ? E2("Hoy todavía no hay avisos", "No notices yet today") : E2("Hoy no hay avisos de esta categoría", "No notices in this category today")} d={E2("Cuando un negocio publique una oferta o una novedad, sale aquí 24 horas.", "When a business posts a deal or an update, it shows here for 24 hours.")} />
           {nuevos.length > 0 ? <Grupo t={E2("Nuevos en el barrio", "New in the neighborhood")}>
-            {(["pro", "free"] as const).map((pl) => (nuevos.some((b) => b.plan === pl) ? <div key={pl} className={pl === "pro" ? "tl-vit-rejilla" : "tl-fila-rejilla"} data-lista={pl}>
-              {nuevos.filter((b) => b.plan === pl).map((b) => <div key={b.id} style={{ display: "grid" }}><TarjetaNegocio es={es} b={b} origen="hoy" textos={tx} /></div>)}</div> : null))}
+            {(["pro", "free"] as const).map((pl) => (nuevos.some((b) => b.plan === pl) ? <div key={pl} className="lc-rejl lc-nvo" data-lista={pl}>
+              {nuevos.filter((b) => b.plan === pl).map((b) => <TarjetaLimpia key={b.id} es={es} b={b as TarjetaL} origen="hoy" acciones />)}</div> : null))}
           </Grupo> : null}
         </div>)}
       {mas ? <button type="button" className="lc-b2 lc-anc" disabled={cargando} onClick={() => void verMas()}>{cargando ? E2("Cargando…", "Loading…") : E2("Ver más", "See more")}</button> : null}

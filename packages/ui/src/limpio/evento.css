@@ -1,7 +1,6 @@
 /* 30 dic (MF) · Cartelera, ficha del evento y publicar un evento: lo que falta en la hoja común del dibujo. Todo con prefijo lc- y dentro de [data-lc]. */
 [data-lc] .lc-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [data-lc] .lc-afimg{width:100%;height:100%;object-fit:cover}
-[data-lc] .lc-afsin{background:var(--vs);color:var(--v)}
 [data-lc] .lc-evtit{flex:1;min-width:0}
 [data-lc] .lc-evtit .lc-hola{margin:10px 0 4px}
 [data-lc] .lc-cmh .lc-b1{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:700}
@@ -19,7 +18,7 @@
 [data-lc] .lc-evn{display:flex}
 [data-lc] a.lc-hoyn{color:var(--b)}
 [data-lc] .lc-hoyn .lc-hnb>b,[data-lc] .lc-hoyn .lc-hnb>span{color:var(--b)}
-[data-lc] .lc-hoyn>.lc-afimg,[data-lc] .lc-hoyn>.lc-afsin{position:absolute;inset:0;width:100%;height:100%}
+[data-lc] .lc-hoyn>.lc-afimg{position:absolute;inset:0;width:100%;height:100%}
 [data-lc] .lc-pats{display:grid;gap:8px;margin:12px 0 0}
 [data-lc] .lc-pats .lc-fcon{margin:0}
 [data-lc] .lc-pats .lc-fcon small{display:block}
@@ -27,7 +26,6 @@
 [data-lc] .lc-patf{flex:none!important;width:48px;height:48px;border-radius:24px;overflow:hidden;display:block}
 [data-lc] .lc-crt>a{display:block;text-align:left;color:var(--t)}
 [data-lc] .lc-crt small{color:var(--g);font-size:14.5px}
-[data-lc] .lc-crt .lc-afd.lc-afsin{width:100%;height:100%}
 [data-lc] .lc-evser{color:var(--v)!important}
 [data-lc] .lc-marcados{margin:8px 0 14px}
 [data-lc] .lc-marcados .lc-opp{min-height:44px}
@@ -37,7 +35,6 @@
 [data-lc] .lc-publi>span{flex:none}
 [data-lc] .lc-evf0 .lc-vas{position:absolute;left:14px;bottom:12px}
 [data-lc] .lc-foto1{overflow:hidden}
-[data-lc] .lc-foto1 .lc-afsin{width:100%;height:100%;display:grid;place-items:center}
 [data-lc] .lc-cancel{filter:grayscale(1);opacity:.7}
 [data-lc] .lc-flotb a.lc-red{color:var(--t)}
 [data-lc] .lc-evo{min-height:44px}
@@ -74,11 +71,10 @@
 [data-lc] .lc-fal{text-align:center;margin:8px 0 0}
 [data-lc] .lc-vis{max-width:210px}
 [data-lc] .lc-vis .lc-afo{display:block;position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;margin-bottom:9px}
-[data-lc] .lc-vis .lc-afsin{width:100%;height:100%;display:grid;place-items:center}
 [data-lc] .lc-evpu h3{margin:18px 0 8px}
 [data-lc] .lc-listo h1{font-size:25px;font-weight:800}
 /* Esta noche */
-[data-lc] .lc-noche .lc-vifo .lc-afsin{width:100%;height:100%;display:grid;place-items:center;background:var(--tl-lim-noche);color:var(--b)}
+[data-lc] .lc-noche .lc-vifo .lc-sinf{background:var(--tl-lim-noche);color:var(--b)}
 [data-lc] .lc-noche .lc-vmas{margin-top:10px;width:100%;pointer-events:auto}
 [data-lc] .lc-noche .lc-enl{position:static}
 [data-lc] .lc-noche .lc-vz:disabled{cursor:default}
@@ -103,3 +99,5 @@
 [data-lc] .lc-pagn>*{min-width:44px;height:44px;display:grid;place-items:center;border-radius:22px;font-weight:600}
 [data-lc] .lc-pagn b{background:var(--t);color:var(--b)}
 [data-lc] .lc-paso{margin:-4px 0 14px}
+/* La pieza sin foto (SinFoto) llena su caja. */
+[data-lc] .lc-foto1,[data-lc] .lc-vifo,[data-lc] .lc-patf,[data-lc] .lc-ordi{position:relative}

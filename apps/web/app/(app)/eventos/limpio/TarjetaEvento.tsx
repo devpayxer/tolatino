@@ -1,8 +1,8 @@
 "use client";
 /* 30 dic (MF) · La tarjeta de un evento en la app nueva (cliente.limpio): afiche 4:5, el día, el corazón (el mismo guardar de Eventos), dónde, a qué hora y el precio que dice el servidor.
-   `AficheE` es el ÚNICO lugar que pinta el afiche de un evento (con o sin foto): la solución común de afiches se cambia aquí. */
+   `AficheE` es el ÚNICO lugar que pinta el afiche de un evento ; sin foto, la pieza común de la app (SinFoto). */
 import { Foto } from "@tolatino/ui";
-import { Ic, mayu, salta } from "@tolatino/ui/limpio-cliente";
+import { Ic, mayu, salta, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { enFrase } from "./frase";
 import Link from "next/link";
 import { diaCorto, hora } from "@/lib/evt-comun";
@@ -10,7 +10,7 @@ import type { TarjetaEvt } from "@/lib/evt-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export function AficheE({ src, ancho = 240, urgente, alt = "" }: { src: string | null; ancho?: number; urgente?: boolean; alt?: string }) {
-  return src ? <Foto src={src} alt={alt} ancho={ancho} urgente={urgente} className="lc-afimg" /> : <span className="lc-sinf lc-afsin" aria-hidden="true"><Ic n="cal" s={34} /></span>;
+  return src ? <Foto src={src} alt={alt} ancho={ancho} urgente={urgente} className="lc-afimg" /> : <SinFoto n="cal" s={34} />;
 }
 
 /* «Hoy» o «Vie 1», en el idioma de quien mira (nunca un día que ya pasó: ldate viene acotado por el servidor). */

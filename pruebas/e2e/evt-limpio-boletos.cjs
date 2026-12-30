@@ -76,6 +76,13 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.locator('[data-screen-label="Pago · nombres"] input').first().fill('Marisol P');
     ok(await desborde(p1) <= 0, 'pagar no se desborda en el teléfono');
     await p1.screenshot({ path: OUT + 'lcb-pagar-m.png', fullPage: true });
+    // La hoja de las tarjetas, con el dibujo nuevo: la que se va a cobrar sale escogida, se puede agregar otra y volver sin cambiar nada
+    await clic(p1.locator('[data-screen-label="Pago · método de pago"]').getByText('Cambiar', { exact: true }));
+    const HT = p1.locator('[data-screen-label="Método de pago"]').last(); await HT.waitFor({ timeout: 10000 });
+    ok(/Usar visa\W+4242/i.test(await HT.innerText()) && await HT.locator('[data-tarjeta] input:checked').count() === 1, 'tarjetas: la suya sale escogida en la hoja nueva');
+    await clic(HT.getByRole('button', { name: /^Agregar tarjeta/ })); await HT.getByLabel('Código postal').waitFor({ timeout: 10000 });
+    ok(/^Falta /.test((await HT.locator('.lc-gde').last().innerText()).trim()) && await HT.locator('.lc-gde').last().isDisabled(), 'tarjetas: agregar dice lo que falta y no deja seguir');
+    await clic(HT.getByRole('button', { name: 'Volver', exact: true })); await clic(HT.getByRole('button', { name: /^Usar visa\W+4242/i })); await HT.waitFor({ state: 'detached', timeout: 10000 });
     const pagar = await vis(p1.getByRole('button', { name: /^Pagar \$102$/ })); ok(!!pagar, 'el botón dice el total: «Pagar $102»');
     await pagar.evaluate((el) => { el.click(); el.click(); }); await p1.waitForURL(/\/eventos\/orden\/B-/, { timeout: 20000 });
     const O = p1.url().split('/').pop(), OP = `(select id from operations where number = '${O}')`;

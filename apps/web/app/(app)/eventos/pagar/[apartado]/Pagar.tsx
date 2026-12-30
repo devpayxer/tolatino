@@ -8,10 +8,11 @@ import { verAviso } from "@/lib/ver-aviso";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { PantallaPago } from "@/lib/boletos";
 import { dinero } from "@/lib/evt-comun";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
+import type { VistaTarjetas } from "../../../pago/limpio/Tarjetas";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { evtPagar, evtSoltar } from "../../acciones-boletos";
@@ -26,7 +27,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 
 /* 30 dic (MF) · Con cliente.limpio encendido, limpio/PuertaBoletos.tsx pone `Vista`: solo cambia lo que se pinta; el cobro, la tarjeta y la hoja del banco son estos mismos. */
 export type PropsPagar = { p: PantallaPago; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] }; Vista?: ComponentType<CtxPagar> };
-export type CtxPagar = { p: PantallaPago; es: boolean; seg: number; mmss: string; fin: boolean; error: string | null; ocupado: boolean; nombres: string[]; setNombre: (i: number, n: string) => void; etiquetas: string[]; tarjeta: boolean; tarjetaTxt: string | null; rechazada: boolean; hayTarjetas: boolean;
+export type CtxPagar = { laHoja: (Tarjetas: ComponentType<VistaTarjetas>) => ReactNode; p: PantallaPago; es: boolean; seg: number; mmss: string; fin: boolean; error: string | null; ocupado: boolean; nombres: string[]; setNombre: (i: number, n: string) => void; etiquetas: string[]; tarjeta: boolean; tarjetaTxt: string | null; rechazada: boolean; hayTarjetas: boolean;
   listo: boolean; soloTarjeta: boolean; abrirTarjeta: () => void; pagar: () => void; cambiar: () => void; volverElegir: () => void };
 export function Pagar({ p, es, pago, Vista }: PropsPagar) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -119,9 +120,14 @@ export function Pagar({ p, es, pago, Vista }: PropsPagar) {
   // Solo falta la tarjeta: el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !tarjeta && !fin, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
 
+  const laHoja = (Tarjetas?: ComponentType<VistaTarjetas>) => hoja && (
+    <MetodoPago {...(Tarjetas ? { Vista: Tarjetas } : {})} es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
+          nota={`${E2("Para tus boletos de ", "For your ")}${dinero(p.total)}${E2("", " tickets")}. ${E2("Se cobra ahora.", "Charged now.")}`}
+          onClose={() => setHoja(false)}
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />);
   return (
     <div data-pantalla="APP-EVT-PAGO" className={Vista ? undefined : "min-h-[100dvh] bg-paper"}>
-      {Vista ? <Vista {...{ p, es, seg, mmss, fin, error, ocupado, nombres, etiquetas, listo, soloTarjeta, volverElegir }} setNombre={(i, n) => setNombres((L) => L.map((x, k) => (k === i ? n.slice(0, 40) : x)))} tarjeta={!!tarjeta} tarjetaTxt={tarjeta ? tarjetaL(tarjeta) : null}
+      {Vista ? <Vista {...{ laHoja, p, es, seg, mmss, fin, error, ocupado, nombres, etiquetas, listo, soloTarjeta, volverElegir }} setNombre={(i, n) => setNombres((L) => L.map((x, k) => (k === i ? n.slice(0, 40) : x)))} tarjeta={!!tarjeta} tarjetaTxt={tarjeta ? tarjetaL(tarjeta) : null}
         rechazada={!!tarjeta && declinada === tarjeta.pm} hayTarjetas={tarjetas.length > 0} abrirTarjeta={() => setHoja(true)} pagar={() => void pagar()} cambiar={() => void cambiar()} /> : <>
       <div data-screen-label="APP-EVT-PAGO · móvil" className="pb-[140px] lg:hidden">
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={E2("Pago", "Payment")} step={2} total={2} backLabel={E2("Volver", "Back")} onBack={() => void cambiar()} /></div>
@@ -146,12 +152,7 @@ export function Pagar({ p, es, pago, Vista }: PropsPagar) {
       </div>
       </>}
       {V.hoja}
-      {hoja && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("Para tus boletos de ", "For your ")}${dinero(p.total)}${E2("", " tickets")}. ${E2("Se cobra ahora.", "Charged now.")}`}
-          onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
-      )}
+      {Vista ? null : laHoja()}
     </div>
   );
 }

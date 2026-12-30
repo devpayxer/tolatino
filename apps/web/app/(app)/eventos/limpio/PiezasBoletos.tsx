@@ -4,7 +4,7 @@ import "@tolatino/ui/limpio-eventos.css";
 import "@tolatino/ui/limpio-boletos.css";
 import * as UI from "@tolatino/ui";
 import { Foto } from "@tolatino/ui";
-import { Ic } from "@tolatino/ui/limpio-cliente";
+import { SinFoto } from "@tolatino/ui/limpio-cliente";
 import { enFrase } from "./frase";
 import { Pildora } from "@tolatino/ui/limpio-mas";
 import type { ComponentType, ReactNode } from "react";
@@ -20,7 +20,7 @@ export const Kv = ({ k, v, t, c }: { k: ReactNode; v: ReactNode; t?: boolean; c?
 export const tarjetaN = (s: string) => enFrase(s.replace(/\s*[·•]+\s*/g, " "));
 export const sinPunto = (s: string) => s.replace(/\s*·\s*/g, ", ");
 /* El afiche: la foto o, sin foto, el fondo claro con el icono (la solución común de toda tarjeta sin foto). */
-export const Afiche = ({ src, n = 30, ancho = 240 }: { src: string | null; n?: number; ancho?: number }) => (src ? <Foto src={src} alt="" ancho={ancho} /> : <span className="lc-afb" aria-hidden="true"><span className="lc-sinf"><Ic n="cal" s={n} /></span></span>);
+export const Afiche = ({ src, n = 30, ancho = 240 }: { src: string | null; n?: number; ancho?: number }) => (src ? <Foto src={src} alt="" ancho={ancho} /> : <span className="lc-afb" aria-hidden="true"><SinFoto n="cal" s={n} /></span>);
 export function CabezaEvento({ img, title, cuando, lugar, children }: { img: string | null; title: string; cuando: string; lugar: string; children?: ReactNode }) {
   return <div className="lc-evm0"><Afiche src={img} /><div><b>{title}</b><small>{cuando}</small><small>{lugar}</small></div>{children}</div>;
 }

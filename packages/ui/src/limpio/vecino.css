@@ -57,3 +57,5 @@
 [data-lc] .lc-opps button.lc-pbt{height:25px}
 [data-lc] .lc-podio .lc-pod2{font-size:13px}
 [data-lc] .lc-chq{display:flex;align-items:center;gap:10px}
+/* «Nuevos en el barrio» de Hoy: la misma tarjeta de negocio de la app. */
+[data-lc] .lc-nvo+.lc-nvo{margin-top:24px}@media(min-width:700px){[data-lc] .lc-nvo{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}

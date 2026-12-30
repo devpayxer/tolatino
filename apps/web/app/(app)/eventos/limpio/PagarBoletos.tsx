@@ -6,10 +6,11 @@ import { enFrase } from "@tolatino/ui/limpio-cliente";
 import { dinero } from "@/lib/evt-comun";
 import { verAviso } from "@/lib/ver-aviso";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { TarjetasLimpias } from "../../pago/limpio/Tarjetas";
 import type { CtxPagar } from "../pagar/[apartado]/Pagar";
 import { CabezaEvento, Kv, sinPunto, tarjetaN } from "./PiezasBoletos";
 
-export function PagarVista({ p, es, seg, mmss, fin, error, ocupado, nombres, setNombre, etiquetas, tarjeta, tarjetaTxt, rechazada, hayTarjetas, listo, soloTarjeta, abrirTarjeta, pagar, cambiar, volverElegir }: CtxPagar) {
+export function PagarVista({ laHoja, p, es, seg, mmss, fin, error, ocupado, nombres, setNombre, etiquetas, tarjeta, tarjetaTxt, rechazada, hayTarjetas, listo, soloTarjeta, abrirTarjeta, pagar, cambiar, volverElegir }: CtxPagar) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), agrega = hayTarjetas ? E2("Elegir tarjeta", "Choose card") : E2("Agregar tarjeta", "Add card");
   const boton = <button type="button" className="lc-gde lc-bar" disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? abrirTarjeta() : pagar())}><span>{soloTarjeta ? agrega : ocupado ? E2("Pagando…", "Paying…") : E2("Pagar", "Pay")}</span>{" "}<span>{dinero(p.total)}</span></button>;
   return (
@@ -36,5 +37,5 @@ export function PagarVista({ p, es, seg, mmss, fin, error, ocupado, nombres, set
         {p.descuento ? <Kv k={E2("Código de descuento", "Discount code")} v={`-${dinero(p.descuento)}`} /> : null}<Kv k={E2("Cargos de servicio", "Service fees")} v={E2("Incluidos", "Included")} /><Kv t k="Total" v={dinero(p.total)} />
         <p className="lc-gris lc-leg">{E2("Se cobra ahora en tu tarjeta. Nada más en la puerta.", "Charged now to your card. Nothing extra at the door.")}</p><div className="lc-solo-c lc-mt">{boton}</div></aside></div>
       <div className="lc-barra lc-solo">{boton}</div>
-    </div></div>);
+    </div>{laHoja(TarjetasLimpias)}</div>);
 }

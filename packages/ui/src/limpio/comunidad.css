@@ -249,3 +249,6 @@
 [data-lc] .lc-autr .lc-fcon>span:last-child{flex:1;min-width:0}
 [data-lc] .lc-tbl b>small{display:block;font-weight:500;font-size:13px;color:var(--g)}
 [data-lc] .lc-t24{margin:-6px 0 12px}
+/* La fila de hoy dentro del muro: el título, la línea y las tarjetas arrancan en el mismo borde que las publicaciones. */
+@media(max-width:699px){[data-lc] .lc-tira>.lc-t24{padding:0 16px}}
+@media(min-width:700px) and (max-width:1023px){[data-lc] section.lc-tira.lc-tira{padding-left:0;padding-right:0}[data-lc] .lc-tira>.lc-t24{padding:0 24px}}
