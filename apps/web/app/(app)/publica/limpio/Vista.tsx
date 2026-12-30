@@ -11,6 +11,7 @@ import { Marco } from "./Marco";
 import { Paso1 } from "./Paso1";
 import { Paso2, Paso2Auto } from "./Paso2";
 import { Paso3 } from "./Paso3";
+import { Paso3Auto } from "./Paso3Auto";
 import { Paso4 } from "./Paso4";
 import { Paso5 } from "./Paso5";
 import { Publicada } from "./Publicada";
@@ -25,8 +26,7 @@ export function PublicaVista(c: CtxPublica) {
   let cuerpo: ReactNode = null;
   if (st === "B1") cuerpo = <PasoB1 d={d} up={up} ui={ui} setUi={setUi} es={es} desk={desk} dup={c.dup} toast={c.toast} off={v.catsOff} onClaim={c.onClaim} Vista={Paso1} />;
   if (st === "C1") cuerpo = <div className="lc-p8c1"><PasoC1 d={d} up={up} es={es} Vista={Paso2} />{d.cat === "NEG-AUTO" ? <PreguntasAuto d={d} up={up} es={es} auto={c.auto} Vista={Paso2Auto} /> : null}</div>;
-  /* D1 de Auto y de catálogo (PasosAuto.tsx) sigue con la pintura de hoy dentro del marco nuevo. */
-  if (st === "D1") cuerpo = c.conCat ? <PasoD1Auto d={d} up={up} es={es} auto={c.auto} /> : <PasoD1 d={d} up={up} es={es} Vista={Paso3} />;
+  if (st === "D1") cuerpo = c.conCat ? <PasoD1Auto d={d} up={up} es={es} auto={c.auto} Vista={Paso3Auto} /> : <PasoD1 d={d} up={up} es={es} Vista={Paso3} />;
   if (st === "E1") cuerpo = <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} tz={v.tz} irA={c.go} onSinPunto={c.setSinPunto} Vista={Paso4} />;
   return <Marco c={c}>{cuerpo}{vestir(c.cuerpoF1, Paso5)}{vestir(c.cuerpoH1, Publicada)}</Marco>;
 }

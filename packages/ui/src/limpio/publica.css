@@ -136,3 +136,7 @@
 [data-lc] .lc-p8dir [data-pieza=direccion] label{text-transform:lowercase}[data-lc] .lc-p8dir [data-pieza=direccion] label::first-letter{text-transform:uppercase}
 [data-lc] .lc-p8campo b>span{font-weight:400}
 [data-lc] .lc-p8fts>div:not(:first-child){aspect-ratio:auto;min-height:152px}
+/* D1 de Auto y catálogo, y «Para empezar a recibir clientes» */
+[data-lc] .lc-p8d1 .lc-p8grupo{margin-top:22px;align-items:baseline}[data-lc] .lc-p8d1 .lc-p8grupo h2{margin:0;font-size:18px;font-weight:800;min-width:0}
+[data-lc] .lc-p8h1 [data-sigue-auto] .lc-p8fila em{color:var(--g)}[data-lc] .lc-p8h1 [data-sigue-auto] .lc-p8fila[data-ok] em{color:var(--tl-lim-verde-tinta)}[data-lc] .lc-p8h1 [data-sigue-auto] .lc-p8fila[data-ok] .lc-p8ci{background:var(--tl-lim-verde-suave);color:var(--tl-lim-verde-tinta)}
+[data-lc] .lc-p8d1>.lc-p8nota{margin:0 0 14px}
