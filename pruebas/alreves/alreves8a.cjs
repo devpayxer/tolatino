@@ -56,9 +56,9 @@ const casos = [
   ['sinRastreo', MFP, '    <application', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\n    <application'],
   ['sinRastreo', PRV, '	<key>NSPrivacyTracking</key>\n	<false/>', '	<key>NSPrivacyTracking</key>\n	<true/>'],
   ['sinRastreo', PRV, '	<key>NSPrivacyTrackingDomains</key>\n	<array/>', '	<key>NSPrivacyTrackingDomains</key>\n	<array>\n		<string>ads.example.com</string>\n	</array>'],
-  ['sinRastreo', BUS, 'const leer = (): string[] =>', 'declare const gtag: (...a: unknown[]) => void;\nconst medir = () => gtag("event", "buscar");\nconst leer = (): string[] =>'],
+  ['sinRastreo', BUS, 'export function Buscar({ v }', 'declare const gtag: (...a: unknown[]) => void;\nconst medir = () => gtag("event", "buscar");\nexport function Buscar({ v }'],
   // sinAvisoWebEnApp
-  ['sinAvisoWebEnApp', BUS, 'const leer = (): string[] =>', 'const AVISO_INSTALAR = "Agrega To\'Latino a tu pantalla de inicio";\nconst leer = (): string[] =>'],
+  ['sinAvisoWebEnApp', BUS, 'export function Buscar({ v }', 'const AVISO_INSTALAR = "Agrega To\'Latino a tu pantalla de inicio";\nexport function Buscar({ v }'],
   ['sinAvisoWebEnApp', REP, 'const hoyNY = () =>', 'const instalar = () => window.addEventListener("beforeinstallprompt", () => undefined);\nconst hoyNY = () =>'],
   // islaCoherente
   ['islaCoherente', RSP, 'export const dynamic = "force-static";', 'export const dynamic = "force-dynamic";'],

@@ -6,12 +6,14 @@ import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Pendiente } from "@/app/Pendiente";
+import { EsqueletoCliente, Pendiente } from "@/app/Pendiente";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { cambiarIdioma } from "./acciones";
 import { CiudadSelector } from "./CiudadSelector";
+import { CiudadNueva } from "./limpio/PuertaCiudad";
 import { ProveedorBuscador, type BuscadorPagina } from "./BuscadorPagina";
 import { Desplegable, type AnclaBuscar } from "./buscar/Desplegable";
+import { DesplegableNuevo } from "./limpio/PuertaBuscar";
 import { abrirTeclado } from "./buscar/teclado";
 import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 import { useAvisoFallo } from "./AvisoFallo";
@@ -21,7 +23,7 @@ import { BarraDeMiPagina, vueltaDe } from "@/app/_negocio/BarraNegocio";
 // 27 dic · El menú del avatar (tus negocios, Mi cuenta y Cerrar sesión) solo se baja cuando quien tiene negocio lo toca.
 const MenuCuenta = dynamic(() => import("./MenuCuenta").then((m) => m.MenuCuenta));
 // 30 dic (MF) · La cabecera y la barra nuevas (interruptor cliente.limpio), con su letra y su hoja: solo se bajan con él encendido.
-const CabeceraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Cabecera)), BarraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Barra));
+const CabeceraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Cabecera)), BarraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Barra)), EsqueletoNuevo = dynamic(() => import("./limpio/Marco").then((m) => m.EsqueletoNuevo));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { SiteHeader, BottomNav } = UI as unknown as Record<"SiteHeader" | "BottomNav", ComponentType<any>>;
@@ -144,10 +146,13 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           assetBase="/assets/"
         />}
       </div>
-      <div className={desk || pantallaCompleta || compacto ? "" : "pb-[96px]"}><Pendiente>{children}</Pendiente></div>
-      {drop !== false && desk ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
+      <div className={desk || pantallaCompleta || compacto ? "" : "pb-[96px]"}><EsqueletoCliente.Provider value={limpio ? EsqueletoNuevo : null}><Pendiente>{children}</Pendiente></EsqueletoCliente.Provider></div>
+      {drop !== false && desk && !limpio ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
         onCiudad={(r) => { setDrop(false); setAncla({ left: Math.max(16, Math.min(r.left - 1, window.innerWidth - 780 - 16)), top: r.bottom + 8 }); setSel({ pedir: false }); }} /> : null}
-      {sel ? <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> : null}
+      {drop !== false && desk && limpio ? <DesplegableNuevo lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
+        onCiudad={(r) => { setDrop(false); setAncla({ left: Math.max(16, Math.min(r.left - 1, window.innerWidth - 780 - 16)), top: r.bottom + 8 }); setSel({ pedir: false }); }} /> : null}
+      {sel ? (limpio ? <CiudadNueva lang={lang} modo={desk ? "pop" : "sheet"} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> :
+        <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} />) : null}
       {menu && negocios.length ? <MenuCuenta es={lang === "es"} desk={desk} negocios={negocios} onClose={cerrarMenu} /> : null}
       {fallo}
       {!desk && !pantallaCompleta && !compacto && (limpio ? <BarraNueva es={lang === "es"} items={t.nav} activo={activo || (ruta === "/cuenta" ? "me" : "")} onIr={ir} /> :

@@ -3,6 +3,8 @@
 _Pantallas: APP-NEG-HOME «Negocios», APP-NEG-CAT «página de categoría». Versión: 16 nov 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva](cliente-nuevo.md).
+
 **Negocios** muestra las 17 categorías de la ciudad con cuántos negocios tiene cada una, los **Destacados**
 (negocios Pro abiertos en este momento; la vitrina rota cada día para que todos salgan) y los **Nuevos en el
 barrio** (los que se unieron en los últimos 60 días).
@@ -59,6 +61,8 @@ negocios a 5 millas o menos del centro de la ciudad (o del radio que elijas).
 ## English
 
 ### What it does
+If you see the new app, these screens look different and do the same: see [The new app](cliente-nuevo.md).
+
 **Businesses** shows the city's 17 categories with how many businesses each one has, the **Featured** ones (Pro businesses open right now; the showcase rotates
 every day so all of them show) and the **New in the neighborhood** ones (those that joined in the last 60 days).
 

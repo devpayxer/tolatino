@@ -29,10 +29,13 @@ type Lugar = Awaited<ReturnType<typeof lugares>>[number];
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const N = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, onFallo }: {
+export type PropsSelector = {
   lang: "es" | "en"; modo: "sheet" | "pop"; ancla?: { left: number; top: number } | null; pedir?: boolean;
   onClose: () => void; onAplicada: (abierta: boolean) => void; onFallo: (m: string) => void;
-}) {
+};
+
+/* 30 dic (LV) · Todo lo que hace el selector, sin pintar nada: lo usan esta ventana y la de la app nueva (limpio/Ciudad.tsx). */
+export function useSelectorCiudad({ lang, modo, pedir, onClose, onAplicada, onFallo, ancho }: PropsSelector & { ancho?: number }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   // 8a · En la app To'Latino, la hoja previa antes de que el sistema pida la ubicación (en la web, el navegador pregunta solo).
   const { hoja, conPermiso } = usePermiso(es);
@@ -81,7 +84,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
   }, [q]);
 
   const city = useMemo(() => (d && dr ? d.ciudades.find((c) => c.id === dr.c) ?? d.ciudades[0]! : null), [d, dr]);
-  if (!d || !dr || !city) return modo === "sheet" ? <Fondo onClose={onClose} /> : null;
+  if (!d || !dr || !city) return { cargado: false as const };
 
   const on = city.on, def = d.ciudades.find((c) => c.id === d.defecto.c) ?? d.ciudades[0]!;
   const set = (p: Partial<Dr>) => setDr((x) => ({ ...(x as Dr), ...p }));
@@ -103,6 +106,11 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
     askWhy: E2("Ciudad o código postal. Abrimos cada zona cuando ya hay vecinos pidiéndola y negocios listos. Solo te escribimos para avisarte que llegó.", "City or ZIP code. We open each area once neighbors ask for it and businesses are ready. We only text you when it arrives."),
     askMine: E2("YA PEDISTE", "YOU ASKED FOR"), remove: E2("Quitar", "Remove"), reset: E2(`Volver a ${d.defecto.n} · centro · ${d.defecto.r} mi`, `Back to ${d.defecto.n} · downtown · ${d.defecto.r} mi`), back: E2("Volver", "Back"),
     esc: E2("ESC PARA CERRAR", "ESC TO CLOSE"), loginAddr: E2("Entra para medir desde tu casa o tu trabajo", "Sign in to measure from home or work"),
+    /* Los rótulos de la app nueva, en frase. */
+    desde: E2("Desde dónde", "From where"), barrios: E2(`Barrios de ${city.corto}`, `${city.corto} neighborhoods`), distancia: E2("Hasta qué distancia", "How far"),
+    yaEn: E2("Ya estamos en", "Where we are"), prox: E2("Próximamente", "Coming soon"), todoPais: E2("Muy pronto en todo EE. UU.", "Coming soon nationwide"),
+    dondeEstas: E2("¿Dónde estás?", "Where are you?"), yaPediste: E2("Ya pediste", "You asked for"),
+    sinNegocios: E2(`${city.n} aún no tiene negocios publicados. Al elegirla ves lo que falta para abrir y puedes anotarte.`, `${city.n} has no listed businesses yet. Choosing it shows what’s left to open and lets you join the list.`),
   };
   const head = view === "ask"
     ? { t: E2("Avísame cuando llegue a mi zona", "Tell me when it reaches my area"), s: E2("To’Latino llega a todo EE. UU.; te avisamos cuando tu zona tenga negocios.", "To’Latino is going nationwide; we will tell you when your area has businesses.") }
@@ -111,13 +119,15 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
   // ── Búsqueda de lugar ──
   const qRows = filas.map((r) => {
     if (r.k === "city") return { icon: "building", t: r.n, m: r.on ? E2("CIUDAD ACTIVA", "ACTIVE CITY") : E2(`PRÓXIMAMENTE · ${r.espera} EN LA LISTA`, `COMING SOON · ${r.espera} ON THE LIST`), mc: r.on ? "var(--tl-open-text)" : "rgba(11,14,18,.6)",
+      mf: r.on ? E2("Ciudad activa", "Active city") : E2(`Próximamente, ${r.espera} en la lista`, `Coming soon, ${r.espera} on the list`),
       onClick: () => { const c = d.ciudades.find((x) => x.id === r.id)!; setQ(""); setDr({ c: c.id, z: "centro", r: c.radios.includes(dr.r) ? dr.r : c.radio, g: null }); } };
-    if (r.k === "zone") { const c = d.ciudades.find((x) => x.id === r.ciudad)!; return { icon: "pin", t: es ? r.es : r.en, m: E2(`BARRIO DE ${c.corto.toUpperCase()} · `, `${c.corto.toUpperCase()} NEIGHBORHOOD · `) + (es ? r.calleEs : r.calleEn).toUpperCase(), mc: "rgba(11,14,18,.6)",
+    if (r.k === "zone") { const c = d.ciudades.find((x) => x.id === r.ciudad)!; return { icon: "pin", t: es ? r.es : r.en, m: E2(`BARRIO DE ${c.corto.toUpperCase()} · `, `${c.corto.toUpperCase()} NEIGHBORHOOD · `) + (es ? r.calleEs : r.calleEn).toUpperCase(), mc: "rgba(11,14,18,.6)", mf: E2(`Barrio de ${c.corto}, ${r.calleEs}`, `${c.corto} neighborhood, ${r.calleEn}`),
       onClick: () => { setQ(""); setDr({ c: c.id, z: r.id, r: c.radios.includes(dr.r) ? dr.r : c.radio, g: null }); } }; }
     if (r.k === "town") { const c = d.ciudades.find((x) => x.id === r.ciudad)!, need = c.radios.find((x) => x >= r.d) ?? c.radios[c.radios.length - 1]!, fits = r.d <= c.radios[c.radios.length - 1]!, CC = c.corto.toUpperCase();
       return { icon: "pin", t: `${r.n}, ${c.n.split(", ").pop()}`, m: fits ? E2(`${r1(r.d)} MI DE ${CC} · SE VE CON ${need} MI`, `${r1(r.d)} MI FROM ${CC} · SHOWN WITHIN ${need} MI`) : E2(`${r1(r.d)} MI DE ${CC}`, `${r1(r.d)} MI FROM ${CC}`), mc: "var(--tl-action)",
+        mf: fits ? E2(`${r1(r.d)} mi de ${c.corto}, se ve con ${need} mi`, `${r1(r.d)} mi from ${c.corto}, shown within ${need} mi`) : E2(`${r1(r.d)} mi de ${c.corto}`, `${r1(r.d)} mi from ${c.corto}`),
         onClick: () => { setQ(""); setDr({ c: c.id, z: "centro", r: need, g: null }); } }; }
-    return { icon: "plus", t: E2(`Pedir ${r.a}`, `Request ${r.a}`), m: E2("AÚN NO ESTAMOS AHÍ · TE AVISAMOS", "NOT THERE YET · WE WILL LET YOU KNOW"), mc: "rgba(11,14,18,.6)",
+    return { icon: "plus", t: E2(`Pedir ${r.a}`, `Request ${r.a}`), m: E2("AÚN NO ESTAMOS AHÍ · TE AVISAMOS", "NOT THERE YET · WE WILL LET YOU KNOW"), mc: "rgba(11,14,18,.6)", mf: E2("Aún no estamos ahí, te avisamos", "Not there yet, we will let you know"),
       onClick: () => { setQ(""); setView("ask"); setAskV(r.a); setAskDone(null); } };
   });
 
@@ -162,7 +172,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
   const biz = m?.biz ?? 0, idx = city.radios.indexOf(dr.r), prevR = idx > 0 ? city.radios[idx - 1]! : null;
   const tw = (m?.towns ?? []).map((t) => t.n);
   const twL = tw.length <= 1 ? (tw[0] || city.corto) : tw.length <= 4 ? tw.slice(0, -1).join(", ") + E2(" y ", " and ") + tw[tw.length - 1] : tw.slice(0, 4).join(", ") + E2(` y ${tw.length - 4} pueblos más`, ` and ${tw.length - 4} more towns`);
-  const W = modo === "pop" ? 324 : 353, H = modo === "pop" ? 220 : 200, RP = on ? 74 : 58;
+  const W = ancho ?? (modo === "pop" ? 324 : 353), H = modo === "pop" ? 220 : 200, RP = on ? 74 : 58;
   const ctrLL: LL = m ? [m.lat, m.lng] : city.centro;
   const V = vista(ctrLL, on ? dr.r : 5, RP);
   const dots = on && m ? m.dots.map((x) => { const p = punto(ctrLL, [x.lat, x.lng], V.z, V.sc); return { x: Math.round(p.left), y: Math.round(p.top), color: x.dentro ? (x.pro ? "var(--tl-ink)" : "var(--tl-action)") : "rgba(11,14,18,.28)" }; }).filter((p) => Math.abs(p.x) < W / 2 + 6 && Math.abs(p.y) < H / 2 + 6) : [];
@@ -178,7 +188,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
   // ── Dónde ya estamos y lo que sigue ──
   const defC = def.centro;
   const cities = d.ciudades.map((c, i) => { const sel = dr.c === c.id; return {
-    id: c.id, t: c.n, tag: c.on ? E2("YA ESTAMOS", "LIVE") : E2("LA SIGUIENTE", "UP NEXT"), tone: c.on ? "signal" : "neutral",
+    id: c.id, t: c.n, abierta: c.on, sel, sf: c.on ? E2(`${c.biz} negocios`, `${c.biz} businesses`) : E2(`${Math.round(millas(c.centro, defC))} mi, ${c.espera} en la lista`, `${Math.round(millas(c.centro, defC))} mi, ${c.espera} waiting`), tag: c.on ? E2("YA ESTAMOS", "LIVE") : E2("LA SIGUIENTE", "UP NEXT"), tone: c.on ? "signal" : "neutral",
     s: c.on ? `${c.biz} ${E2("NEGOCIOS", "BUSINESSES")}` : `${Math.round(millas(c.centro, defC))} MI · ${c.espera} ${E2("EN LA LISTA", "WAITING")}`,
     bt: i ? "1px solid rgba(11,14,18,.07)" : "none", bg: sel ? "rgba(75,55,245,.05)" : "var(--tl-white)", ring: sel ? "6px solid var(--tl-action)" : "1.5px solid rgba(11,14,18,.25)",
     onClick: () => setDr({ c: c.id, z: "centro", r: c.radios.includes(dr.r) ? dr.r : c.radio, g: null }) }; });
@@ -229,6 +239,17 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
   // 9t · Sin sesión, «Qué es Mi ciudad» abre la ayuda (ciudades-que-abren); con sesión, Mi cuenta.
   const irMiCiudad = () => { window.location.href = d.sesion ? "/cuenta" : "/ayuda/ciudades-que-abren"; };
   const entrarDirs = () => { window.location.href = `/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`; };
+
+  return { cargado: true as const, hoja, es, E2, d, dr, set, city, on, centroZ, nombreZ, ctrName, L, head, q, setQ, qf, setQf, qRows, gps, gpsV, pedirGps, misDirs, ctrs, zones, base, biz, cities, foot, view, setView,
+    askV, setAskV, askPh, setAskPh, askDone, setAskDone, ask, askSug, askDis, enviar, quitar, widen, mios, error, my, irMiCiudad, entrarDirs };
+}
+
+export function CiudadSelector(props: PropsSelector) {
+  const { modo, ancla, onClose } = props;
+  const s = useSelectorCiudad(props);
+  if (!s.cargado) return modo === "sheet" ? <Fondo onClose={onClose} /> : null;
+  const { hoja, E2, d, city, on, L, head, q, setQ, qf, setQf, qRows, gps, gpsV, pedirGps, ctrs, zones, base, cities, foot, view, setView,
+    askV, setAskV, askPh, setAskPh, askDone, setAskDone, ask, askSug, askDis, enviar, quitar, widen, mios, error, my, irMiCiudad, entrarDirs } = s;
 
   const inAsk = view === "ask";
   const sheet = modo === "sheet";

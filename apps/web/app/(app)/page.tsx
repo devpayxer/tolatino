@@ -4,7 +4,7 @@ import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "./PantallaPronto";
 import { idioma } from "@/lib/idioma";
 import { pantalla, textosT } from "@/lib/cms";
-import { anunciosVivos, homeConfig } from "@/lib/cms-home";
+import { anunciosVivos, enOrdenNuevo, homeConfig } from "@/lib/cms-home";
 import { Inicio } from "./Inicio";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { negociosPorId } from "@/lib/categoria";
@@ -21,7 +21,6 @@ import { datosLanding, landingEncendida } from "@/app/acceso/datos";
 import { Landing } from "@/app/acceso/Landing";
 import { cercanosInicio, puntosInicio } from "@/lib/mapa";
 
-const ORDEN_NUEVO = ["categorias", "abierto", "hoy", "semana", "comunidad", "publica"];
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ com?: string }> }) {
@@ -44,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   // 9m · El mini mapa de la columna derecha (escritorio, L42): los negocios con pin cerca del punto de quien mira; tocarlo abre el Mapa.
   const [puntos, cercanos] = await Promise.all([puntosInicio(loc, 40).catch(() => []), cercanosInicio(loc, lang, 3).catch(() => [])]);
   // 30 dic (MF) · Si la ciudad no ha guardado su orden en el Super Admin, el Inicio nuevo sale en el orden del dibujo aprobado; si lo guardó, manda el suyo.
-  if (limpio && !cfg.propio) cfg = { ...cfg, bloques: ORDEN_NUEVO.flatMap((k) => cfg.bloques.find((b) => b.key === k) ?? []) };
+  if (limpio && !cfg.propio) cfg = { ...cfg, bloques: enOrdenNuevo(cfg.bloques) };
   const comunes = { h, bloques: cfg.bloques, aviso: cfg.aviso ? cfg.aviso[lang] : null, anuncios, semana, es: lang === "es", hoy: hoy.historias, hoySemana: hoy.semana, barrio, abrir: /^\d{1,18}$/.test(sp.com ?? "") ? sp.com! : null, conSesion: !!u?.first_name, mapa: { centro: [loc.lat, loc.lng] as [number, number], puntos, rad: loc.rad, cercanos } };
   return (<>
     {limpio ? <InicioNuevo {...comunes} cats={HOME_CATS_NUEVO.flatMap((id) => cats.find((c) => c.id === id) ?? []).map((c) => ({ id: c.id, label: c.label, slug: c.slug, icono: <IconoCliente k={ICONO_DE_CATEGORIA[c.id] ?? "k-pagina"} n={68} /> }))}

@@ -2,7 +2,7 @@
 /* 30 dic (MF) · «Esta semana» en el Inicio nuevo: lo de esta noche en grande, el resto en afiches y el visor a pantalla completa. Mismos datos y mismas reglas que EstaSemana.tsx: el
    reloj parte de la hora de la ciudad que da el servidor, guardar es el corazón de Eventos y compartir es la hoja del sistema. */
 import { Foto } from "@tolatino/ui";
-import { bajito, enFrase, Ic, Riel } from "@tolatino/ui/limpio-cliente";
+import { bajito, enFrase, Ic, Riel, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { hora } from "@/lib/evt-comun";
@@ -44,20 +44,20 @@ export function SemanaLimpia({ d, h, es, avisar }: { d: SemanaDatos; h: Record<s
   const compartir = async (v: SemanaEvt) => { void evtCompartir(v.id); if ((await compartirNativo({ titulo: v.title, texto: `${v.title}, ${enFrase(v.dia)}`, url: `${location.origin}${v.href}` })) === "copiado") avisar(h.semanaCopiado ?? ""); };
   return (<>
     <div className="lc-semn" data-sin={hoy ? undefined : ""}>
-      {hoy ? <button type="button" className="lc-hoyn" data-evento={hoy.id} data-semana="noche" aria-haspopup="dialog" onClick={() => abrir(0)}>
-        {hoy.img ? <Foto src={hoy.img} alt="" ancho={640} style={LLENO} /> : null}
+      {hoy ? <button type="button" className="lc-hoyn" data-evento={hoy.id} data-semana="noche" data-lisa={hoy.img ? undefined : ""} aria-haspopup="dialog" onClick={() => abrir(0)}>
+        <SinFoto n="cal" s={56} />{hoy.img ? <Foto src={hoy.img} alt="" ancho={640} style={LLENO} /> : null}
         <span className="lc-hnt"><em className="lc-queda" data-cl="">{enFrase(h.semanaNoche)}</em></span>
         <span className="lc-hnb"><b>{hoy.title}</b><span>{hoy.venue}, {hora(hoy.h0)}{hoy.mi != null ? `, ${bajito(pon(h.semanaMi, { n: String(hoy.mi) }))}` : ""}</span>{esps(hoy, 3)}</span></button> : null}
-      {d.items.length > base ? <Riel className="lc-afis" antes={h.semanaAnterior ?? ""} despues={h.semanaSiguiente ?? ""}>{d.items.slice(base).map((v, k) => { const e = v.esp[0], q = e ? queda(e, v) : null; return (
+      {d.items.length > base ? <div className="lc-resto">{hoy ? <h3>{enFrase(h.semanaResto)}</h3> : null}<Riel className="lc-afis" antes={h.semanaAnterior ?? ""} despues={h.semanaSiguiente ?? ""}>{d.items.slice(base).map((v, k) => { const e = v.esp[0], q = e ? queda(e, v) : null; return (
         <button key={v.fecha} type="button" className="lc-afi" data-evento={v.id} aria-haspopup="dialog" onClick={() => abrir(base + k)}>
-          <span className="lc-afo">{v.img ? <Foto src={v.img} alt="" ancho={240} style={LLENO} /> : null}<em>{dia(v)}</em>{g.on[v.id] ? <Ic n="cor" s={20} lleno /> : null}</span>
+          <span className="lc-afo"><SinFoto n="cal" s={56} />{v.img ? <Foto src={v.img} alt="" ancho={240} style={LLENO} /> : null}<em>{dia(v)}</em>{g.on[v.id] ? <Ic n="cor" s={20} lleno /> : null}</span>
           <b>{v.title}</b><span>{v.venue}, {hora(v.h0)}</span>{e && !q?.off ? <span>{es ? e.t.es : e.t.en}{q?.t ? `. ${q.t}` : ""}</span> : null}
-        </button>); })}</Riel> : null}
+        </button>); })}</Riel></div> : null}
     </div>
     {x && i != null ? <div className="lc-visor" role="dialog" aria-modal="true" aria-label={x.title} data-visor-semana={x.id}><div className="lc-vic">
       <div className="lc-vib">{d.items.map((v, k) => <i key={v.fecha} data-si={k <= i ? "" : undefined} />)}</div>
       <button ref={cerrar} type="button" className="lc-red lc-vix" aria-label={h.semanaCerrar} onClick={() => setI(null)}><Ic n="x" /></button>
-      <div className="lc-vifo" key={x.fecha}>{x.img ? <Foto src={x.img} alt="" ancho={640} urgente /> : null}</div>
+      <div className="lc-vifo" key={x.fecha}><SinFoto n="cal" s={96} />{x.img ? <Foto src={x.img} alt="" ancho={640} urgente /> : null}</div>
       <button type="button" className="lc-vz" data-iz="" aria-label={h.semanaAnterior} disabled={!i} onClick={() => mover(-1)} /><button type="button" className="lc-vz" data-de="" aria-label={h.semanaSiguiente} onClick={() => mover(1)} />
       <div className="lc-vip"><div className="lc-hnt"><em className="lc-queda" data-cl="">{dia(x)}</em>{x.rep ? <em className="lc-queda">{enFrase(x.rep)}</em> : null}</div>
         <h2>{x.title}</h2><p>{x.venue}, {hora(x.h0)} – {hora(x.h1)}</p>
