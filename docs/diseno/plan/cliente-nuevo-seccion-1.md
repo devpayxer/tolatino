@@ -37,7 +37,7 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 - [x] Categorías con su ilustración y «Ver todas».
 - [x] «Hoy en el barrio», con su visor; esta noche y el resto de la semana, con su fecha, precio y foto.
 - [x] Abiertos ahora y cada bloque que el Super Admin encienda o apague, en su orden si la ciudad lo guardó.
-- [x] Tarjeta: abrir, guardar (sin cuenta: entrar y volver), su botón, fotos, llamar, verificado, nota, estado y oferta.
+- [x] Tarjeta: es un enlace a su página (se abre en otra pestaña); abrir, guardar (sin cuenta: entrar y volver), su botón, fotos, llamar, verificado, nota, estado y oferta.
 - [x] «El barrio está hablando»: abrir la conversación, sus respuestas, «Me sirvió», el negocio que nombran, y entrar si hace falta.
 - [x] Cerca de ti con su mapa y los negocios más cercanos; tocar abre el mapa o el negocio.
 - [x] Publica tu negocio, textos y fotos que edita el Super Admin, y ciudad sin abrir.
@@ -121,7 +121,7 @@ La lógica es la misma: useSelectorCiudad (CiudadSelector.tsx) y usePronto (Ciud
 - [x] Subtítulo (visto ES/EN)
 - [x] Buscar lugar o ZIP, borrar, filas ciudad/barrio/pueblo/"Pedir X" (pueblo visto)
 - [x] GPS: hoja de permiso en la app, buscando, ok, sin permiso, lejos -> pedir ciudad, ciudad cerrada
-- [x] Centro, barrios, calle del elegido (visto)
+- [~] Centro y barrios como botones, con la calle del que eliges (visto). Antes cada barrio enseñaba la suya en una fila
 - [x] Casa / Trabajo / otra dirección (con cuenta); "Entra para medir..." (sin cuenta, visto)
 - [x] Radios de la ciudad (visto), conteo de negocios y eventos, pueblos, nota "entre X y Y", nota de domicilio
 - [x] Mapa del radio con puntos (visto; sin teselas aquí)

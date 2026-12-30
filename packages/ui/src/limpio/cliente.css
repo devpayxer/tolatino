@@ -123,7 +123,7 @@
 @media(prefers-reduced-motion:reduce){[data-lc],[data-lc] *,[data-lc] *::before,[data-lc] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:1199px){[data-lc] .lc-pubt{display:none}}
 /* Los más cercanos, bajo el mapa del Inicio */
-.lc-cerl{margin-top:8px!important}[data-lc] .lc-cerl button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 0;box-sizing:border-box}.lc-cerl li+li{border-top:1px solid var(--l)}.lc-cerl button>span:nth-child(2){flex:1;min-width:0}.lc-cerl :is(b,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lc-cerl{margin-top:8px!important}[data-lc] .lc-cerl a{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 0;box-sizing:border-box}.lc-cerl li+li{border-top:1px solid var(--l)}.lc-cerl a>span:nth-child(2){flex:1;min-width:0}.lc-cerl :is(b,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lc-mini{width:48px;height:48px;border-radius:14px;overflow:hidden;background:var(--s);flex:none}.lc-mini img{width:100%;height:100%;object-fit:cover;display:block}
 .lc-publi>span svg{width:76px;height:76px;display:block}[data-lc] .lc-vip .lc-llama{margin-top:14px;font-size:15.5px}[data-lc] .lc-vip .lc-llama a{color:var(--b);text-decoration:underline;margin-left:6px}
 @media(min-width:1024px){.lc-cerl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 20px}.lc-cerl li+li{border-top:0}.lc-cerm[data-solo]{grid-template-columns:1fr}}

@@ -2,6 +2,7 @@
 /* 30 dic (MF) · «Cerca de ti» del Inicio nuevo: el mapa propio (teselas nuestras) con tu punto y los negocios de cerca, y al lado los tres más cercanos con su estado. */
 import { Foto } from "@tolatino/ui";
 import { Tesela, SinFoto } from "@tolatino/ui/limpio-cliente";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { agrupar } from "@/app/_dir/MapaCercano";
@@ -26,8 +27,8 @@ export function CercaMapa({ es, m }: { es: boolean; m: MapaDatos }) {
     <p className="lc-leyc" data-leyenda=""><span><i />{E2("Negocio", "Business")}</span><span><i data-n="">2</i>{E2("Varios juntos", "Several together")}</span><span><i data-yo="" />{E2("Tú", "You")}</span></p></>);
 }
 export function CercaLista({ es, l }: { es: boolean; l: Cercano[] }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return <ul className="lc-cerl" data-lista="cercanos">{l.map((c) => (
-    <li key={c.id}><button type="button" data-negocio={c.id} onClick={() => router.push(`/n/${c.id}`)}><span className="lc-mini"><SinFoto s={22} />{c.photo ? <Foto src={c.photo} alt="" ancho={64} /> : null}</span>
-      <span><b>{c.name}</b><small><i className={c.open ? "lc-abi" : "lc-cer"} data-estado={c.open ? "abierto" : "cerrado"}>{c.open ? E2("Abierto", "Open") : E2("Cerrado", "Closed")}</i>{c.mi != null ? `, ${E2("a ", "")}${c.mi} mi` : ""}, {c.cat}</small></span></button></li>))}</ul>;
+    <li key={c.id}><Link href={`/n/${c.id}`} prefetch={false} data-negocio={c.id}><span className="lc-mini"><SinFoto s={22} />{c.photo ? <Foto src={c.photo} alt="" ancho={64} /> : null}</span>
+      <span><b>{c.name}</b><small><i className={c.open ? "lc-abi" : "lc-cer"} data-estado={c.open ? "abierto" : "cerrado"}>{c.open ? E2("Abierto", "Open") : E2("Cerrado", "Closed")}</i>{c.mi != null ? `, ${E2("a ", "")}${c.mi} mi` : ""}, {c.cat}</small></span></Link></li>))}</ul>;
 }
