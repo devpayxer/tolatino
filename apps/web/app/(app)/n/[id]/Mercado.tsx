@@ -27,7 +27,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 import { usd as money } from "@/lib/dinero-comun";
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
-const QTY: Record<ProdMerc["k"], number[]> = { peso: [1, 2, 3, 5, 10], unid: [1, 2, 3, 6, 12], plato: [1, 2, 3, 4] };
+export const QTY: Record<ProdMerc["k"], number[]> = { peso: [1, 2, 3, 5, 10], unid: [1, 2, 3, 6, 12], plato: [1, 2, 3, 4] };
 
 /* El carrito del mercado: uno a la vez en el teléfono. Una línea = producto + lo elegido (ch: posiciones; k y c: etiqueta y centavos que se vieron; el
    servidor los compara) + su nota. Un carrito de antes trae `o` (una sola opción): se manda igual y, si ya no alcanza, se pide elegir otra vez. */

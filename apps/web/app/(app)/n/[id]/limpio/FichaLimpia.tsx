@@ -22,47 +22,63 @@ import { telBonito } from "@/lib/tel-bonito";
 import { usd } from "@/lib/dinero-comun";
 import { guardarNegocio } from "../../../acciones";
 import { HojaEntrar } from "../../../HojaEntrar";
-import { DlHoja, DlTab, useDealer } from "../Dealer";
-import { EventosTab } from "../Eventos";
-import { FeContacto, FeHoja, FeTab, useFe } from "../Fe";
+import { useDealer } from "../Dealer";
+import { useFe } from "../Fe";
 import type { FichaNueva } from "../FichaNueva";
-import { FiFecha, FiHoja, FiTab, useFiesta } from "../Fiesta";
+import { useFiesta } from "../Fiesta";
 import { esperaTxt } from "../FilaTarjeta";
-import { InmHoja, InmTab, useInm } from "../Inmueble";
-import { InHoja, InTab, useInsc } from "../Insc";
-import { JobsTab } from "../Jobs";
-import { MenuCapas, MenuDesk, MenuMovil, PedidoTarjeta, useMenu } from "../MenuCliente";
-import { MeHoja, MeMenu, MeOrderBar, MeRiel, useMerc } from "../Mercado";
-import { NoHoja, NoTab, useNoche } from "../Noche";
-import { NovTab } from "../Novedades";
-import { HojaCasa, HojaVehiculo, OfHoja, OfTab, useOficio } from "../Oficios";
-import { PrHoja, PrTab, usePro } from "../Pro";
-import { PuestosFicha } from "../Puestos";
-import { aspectos, ResCapas, ResTab, useResenas } from "../Resenas";
-import { RsvBarra, RsvRiel, RsvTab, useRsv } from "../Reservar";
-import { SaHoja, SaSeguro, SaTab, useSalud } from "../Salud";
+import { useInm } from "../Inmueble";
+import { useInsc } from "../Insc";
+import { useMenu } from "../MenuCliente";
+import { useMerc } from "../Mercado";
+import { useNoche } from "../Noche";
+import { useOficio } from "../Oficios";
+import { usePro } from "../Pro";
+import { aspectos, useResenas } from "../Resenas";
+import { useRsv } from "../Reservar";
+import { useSalud } from "../Salud";
 import { aprL, dinero, useSvc } from "../Servicios";
-import { desdeTienda, TiendaTab } from "../Tienda";
-import { useViaje, ViHoja, ViTab } from "../Viaje";
+import { desdeTienda } from "../Tienda";
+import { useViaje } from "../Viaje";
 import { HojaCita, nuevaBk, type Bk } from "./Cita";
 import { BarraAbajo, Bloque, Cara, FilaServicio, Lado, Notas, type BarraD, type Dato, enFrase } from "./Comun";
 import { Confianza } from "./Confianza";
 import { celdasDe, Fotos } from "./Fotos";
 import { Historias } from "./Historias";
 import { Antes, Equipo, Horario, Relacionados, type Persona } from "./Partes";
+import { Carros, HojaAutos, ResumenAutos, ServiciosAutos } from "./PestAutos";
+import { Casas, HojaCasas, ResumenCasas, ServiciosCasas } from "./PestCasas";
+import { PestEventos } from "./PestEventos";
+import { PestJobs } from "./PestJobs";
+import { LoMasPedido, PestMenu, PlCapas, PlPedido } from "./PestMenu";
+import { MesaBarra, MesaLado, MesaMia, PestMesa } from "./PestMesa";
+import { barraMercado, HojaMercado, LadoMercado, Pasillos, Producto, ResumenMercado } from "./PestMercado";
+import { PestNovedades } from "./PestNovedades";
+import { barraPuestos, BloquePuestos, PestPuestos, ResumenPuestos } from "./PestPuestos";
+import { CapasResenas, PestResenas, ResenasDeResumen } from "./PestResenas";
 import { Reportar } from "./Reportar";
+import { Vitrina } from "./Venta";
+import { abajoDe, marcaDe, PestTienda, Rentar, type SeccionTienda } from "./PestTienda";
+import { FeContactoL, FeHojaL, FeTabL } from "./ServFe";
+import { FiFechaL, FiHojaL, FiTabL } from "./ServFiesta";
+import { InHojaL, InTabL } from "./ServInsc";
+import { NoHojaL, NoTabL } from "./ServNoche";
+import { HojaCasaL, HojaVehiculoL, OfHojaL, OfTabL } from "./ServOficios";
+import { PrHojaL, PrTabL } from "./ServPro";
+import { SaHojaL, SaSeguroL, SaTabL } from "./ServSalud";
+import { ViHojaL, ViTabL } from "./ServViaje";
 
 /* «Hoy 5:00 PM» → «Hoy, 5:00 PM». */
 const hora = (x: string) => x.replace(/^(Hoy|Mañana|Today|Tomorrow|\p{Lu}\p{Ll}{2} \d{1,2}) (?=\d{1,2}:)/u, "$1, ");
-type Props = ComponentProps<typeof FichaNueva>;
+type Props = ComponentProps<typeof FichaNueva> & { secciones?: SeccionTienda[] };
 type Item = { id: string; name: string; meta?: string; price?: string; k?: string };
 type Sec = { title: string; items: Item[] };
 /* Lo que cada categoría pone en la página: su pestaña, sus hojas, lo primero del Resumen, los datos de «Hoy», la barra y la tarjeta de la derecha. */
-type Vende = { tabL?: string; tab: (desk: boolean) => ReactNode; capas: ReactNode; top: Item[]; n: number; pick: (id: string, k?: string) => void; hoy: { t: string; c: Dato[] } | null; barra: BarraD | null; lado: ReactNode; barraPropia?: ReactNode; resumen?: ReactNode };
+type Vende = { tabL?: string; tab: (desk: boolean) => ReactNode; capas: ReactNode; top: Item[]; n: number; pick: (id: string, k?: string) => void; hoy: { t: string; c: Dato[] } | null; barra: BarraD | null; lado: ReactNode; barraPropia?: ReactNode; resumen?: ReactNode; serv?: () => ReactNode };
 const ICO: Record<string, TrazoLc> = { "NEG-FOOD": "menu", "NEG-BELL": "tij", "NEG-MERC": "bolsa", "NEG-TIENDA": "bolsa", "NEG-DEALER": "carro", "NEG-TRANS": "carro", "NEG-INMUEBLE": "casa", "NEG-FE": "cal", "NEG-NOCHE": "bol" };
 const TIT: Record<string, [string, string]> = { hor: ["Horario y cómo llegar", "Hours and directions"], rsv: ["Reservar mesa", "Reserve a table"] };
 
-export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: Props) {
+export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, secciones = [] }: Props) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), pro = f0.pro;
   let f = f0;
   const conCitaTienda = f.cat === "NEG-TIENDA" && !!svc, cfg = conCitaTienda ? CFG_TIENDA_CITA : CFG_FICHA[f.cat] ?? CFG_TIENDA_CITA, L = (x: [string, string]) => (es ? x[0] : x[1]);
@@ -124,45 +140,52 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
   const deSecs = (secs: Sec[], total?: number) => ({ top: secs.slice(0, 3).map((g) => g.items[0]).filter((x) => !!x).map((x) => x!), n: total ?? secs.reduce((a, g) => a + g.items.length, 0) });
   const deRiel = (r: Dato[] | null | undefined) => { const d = datos(r); return d.length ? { t: /^[$\d~]/.test(d[0]!.v) ? `${d[0]!.k}: ${d[0]!.v}` : d[0]!.v, c: d.slice(1, 4) } : null; }, deTd = (r: Dato[] | null | undefined, t: string) => { const d = datos(r); return d.length ? { t: enFrase(t), c: d.slice(0, 3) } : null; };
   const lado = (t: string, d: Dato[], cta: string, al: () => void, nota = "") => <Lado t={t} estado={estado} abierto={f.abierto} datos={d.slice(0, 4)} nota={nota} cta={cta} al={al} />;
+  const [pide, setPide] = useState<string | null>(!me && productoInicial ? productoInicial : null), rentaAparte = !!tienda && tienda.L.length > 0 && tienda.V.length + (tienda.local?.arts.length ?? 0) > 0;
+  const pestTienda = tienda ? <PestTienda L={tienda.L} V={tienda.V} mia={tienda.mia} local={tienda.local} auto={f.cat === "NEG-AUTO"} tienda={f.cat === "NEG-TIENDA"} horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} nombre={f.nombre} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} secciones={secciones} pide={pide} alAbrir={() => setPide(null)} sinRenta={rentaAparte} /> : null;
   const vende: Vende | null = useMemo(() => {
     type V = { secs: Sec[]; tabL?: string; total?: number; abrir: (id: string, k: string) => void; desde?: number | string | null; cta?: { l: string; go?: () => void } };
     const X = (v: V, tab: Vende["tab"], capas: ReactNode, hoy: Vende["hoy"], d: Dato[], cta0 = E2("Hacer cita", "Book")): Vende => {
-      const cta = v.cta?.l ?? cta0, al = v.cta?.go ?? irCat, t = typeof v.desde === "string" ? v.desde : v.desde ? `${E2("Desde", "From")} ${usd(v.desde)}` : L(cfg.title), s = d[0] ? `${d[0].k}: ${d[0].v}` : estado;
+      const cta = v.cta?.l ?? cta0, al = v.cta?.go ?? irCat, t = typeof v.desde === "string" ? v.desde : v.desde ? `${E2("Desde", "From")} ${usd(v.desde)}` : L(cfg.title), s = d[0] ? `${d[0].k}: ${d[0].v.replace(/^(Desde|From)(?= )/, (c) => c.toLowerCase())}` : estado;
       return { ...deSecs(v.secs, v.total), tabL: v.tabL, tab, capas, hoy, pick: (id, k) => v.abrir(id, k ?? ""), barra: { t, s, cta, al }, lado: lado(t, d, cta, al) };
     };
     const c2 = L(cfg.cta).replace(/^Booking$/, E2("Hacer cita", "Book"));
-    if (ov) return X(ov as unknown as V, (d) => <OfTab v={ov} desk={d} />, <><OfHoja v={ov} /><HojaVehiculo v={ov} /><HojaCasa v={ov} /></>, deRiel(ov.riel), datos(ov.riel), c2);
-    if (sa) return X(sa as unknown as V, (d) => <SaTab v={sa} desk={d} />, <><SaHoja v={sa} />{sa.segHoja ? <SaSeguro v={sa} /> : null}</>, deRiel(sa.riel), datos(sa.riel), c2);
-    if (pr) return X(pr as unknown as V, (d) => <PrTab v={pr} desk={d} />, <PrHoja v={pr} />, deRiel(pr.riel), datos(pr.riel), c2);
-    if (fi) return X(fi as unknown as V, (d) => <FiTab v={fi} desk={d} />, <><FiHoja v={fi} /><FiFecha v={fi} /></>, deRiel(fi.riel), datos(fi.riel), c2);
-    if (vi) return X(vi as unknown as V, (d) => <ViTab v={vi} desk={d} />, <ViHoja v={vi} />, deRiel(vi.riel), datos(vi.riel), c2);
-    if (no) return X(no as unknown as V, (d) => <NoTab v={no} desk={d} />, <NoHoja v={no} />, deTd(no.td, no.linea || f.subsLinea), datos(no.td), c2);
-    if (ins) return X(ins as unknown as V, (d) => <InTab v={ins} desk={d} />, <InHoja v={ins} />, deTd(ins.td, ins.linea || f.subsLinea), datos(ins.td), c2);
-    if (fv) return X(fv as unknown as V, (d) => <FeTab v={fv} desk={d} />, <><FeHoja v={fv} /><FeContacto v={fv} /></>, deTd(fv.td, f.hoy.sub || fv.linea), datos(fv.td), c2);
-    if (iv) return X(iv as unknown as V, (d) => <InmTab v={iv} desk={d} />, <InmHoja v={iv} sesion={sesion} />, deTd(iv.td, f.hoy.sub || iv.linea), datos(iv.td), E2("Ver propiedades", "See properties"));
-    if (dv) return X(dv as unknown as V, (d) => <DlTab v={dv} desk={d} />, <DlHoja v={dv} />, deTd(dv.td, f.hoy.sub || dv.linea), datos(dv.td), E2("Ver carros", "See cars"));
-    if (me) return { tab: (d) => <MeMenu v={me} desk={d} />, capas: <MeHoja v={me} />, top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0) + (me.may?.cat.productos.length ?? 0), pick: (id) => me.abrir(id), hoy: ((h) => (h && /^No$/i.test(h.t.replace(/^.*: /, "")) ? { ...h, t: E2("Compras en el local", "Shop in store") } : h))(deRiel(me.riel)),
-      barraPropia: me.mio && me.tot.n ? <MeOrderBar v={me} /> : undefined, barra: { t: datos(me.riel).find((x) => !/^No$/i.test(x.v))?.v ?? E2("Compras en el local", "Shop in store"), s: estado, cta: E2("Comprar", "Shop"), al: irCat }, lado: <MeRiel v={me} onCta={irCat} /> };
+    if (ov) return X(ov as unknown as V, (d) => <OfTabL v={ov} desk={d} />, <><OfHojaL v={ov} /><HojaVehiculoL v={ov} /><HojaCasaL v={ov} /></>, deRiel(ov.riel), datos(ov.riel), c2);
+    if (sa) return X(sa as unknown as V, (d) => <SaTabL v={sa} desk={d} />, <><SaHojaL v={sa} />{sa.segHoja ? <SaSeguroL v={sa} /> : null}</>, deRiel(sa.riel), datos(sa.riel), c2);
+    if (pr) return X(pr as unknown as V, (d) => <PrTabL v={pr} desk={d} />, <PrHojaL v={pr} />, deRiel(pr.riel), datos(pr.riel), c2);
+    if (fi) return X(fi as unknown as V, (d) => <FiTabL v={fi} desk={d} />, <><FiHojaL v={fi} /><FiFechaL v={fi} /></>, deRiel(fi.riel), datos(fi.riel), c2);
+    if (vi) return X(vi as unknown as V, (d) => <ViTabL v={vi} desk={d} />, <ViHojaL v={vi} />, deRiel(vi.riel), datos(vi.riel), c2);
+    if (no) return X(no as unknown as V, (d) => <NoTabL v={no} desk={d} />, <NoHojaL v={no} />, deTd(no.td, no.linea || f.subsLinea), datos(no.td), c2);
+    if (ins) return X(ins as unknown as V, (d) => <InTabL v={ins} desk={d} />, <InHojaL v={ins} />, deTd(ins.td, ins.linea || f.subsLinea), datos(ins.td), c2);
+    if (fv) return X(fv as unknown as V, (d) => <FeTabL v={fv} desk={d} />, <><FeHojaL v={fv} /><FeContactoL v={fv} /></>, deTd(fv.td, f.hoy.sub || fv.linea), datos(fv.td), c2);
+    if (iv) { const hay = iv.ip.props.length > 0; return { ...X(iv as unknown as V, () => (hay ? <Casas v={iv} /> : <ServiciosCasas v={iv} />), <HojaCasas v={iv} sesion={sesion} />, deTd(iv.td, f.hoy.sub || iv.linea), datos(iv.td), E2("Ver propiedades", "See properties")), tabL: hay ? E2("Propiedades", "Properties") : iv.tabL, top: [], n: hay ? iv.ip.props.length : iv.ip.servicios.length, serv: hay && iv.ip.servicios.length ? () => <ServiciosCasas v={iv} /> : undefined, resumen: <ResumenCasas v={iv} tope={tope} verProps={irCat} verServ={() => irR.current(hay ? "srv" : "cat")} /> }; }
+    if (dv) { const hay = dv.ap.carros.length > 0; const b = X(dv as unknown as V, () => (hay ? <Carros v={dv} /> : <ServiciosAutos v={dv} />), <HojaAutos v={dv} />, deTd(dv.td, f.hoy.sub || dv.linea), datos(dv.td), E2("Ver carros", "See cars")); if (hay && b.barra) b.barra.s = dv.ap.carros.length === 1 ? E2("1 carro", "1 car") : E2(`${dv.ap.carros.length} carros`, `${dv.ap.carros.length} cars`); return { ...b, tabL: hay ? (dv.ap.kind === "mayor" ? E2("Subasta", "Auction") : E2("Carros", "Cars")) : dv.tabL, top: [], n: hay ? dv.ap.carros.length : dv.ap.servicios.length, serv: hay && dv.ap.servicios.length ? () => <ServiciosAutos v={dv} /> : undefined, resumen: <ResumenAutos v={dv} tope={tope} verCarros={irCat} verServ={() => irR.current(hay ? "srv" : "cat")} /> }; }
+    if (me) { const pops = (me.pop.length ? me.pop : me.top).slice(0, 8); return { tab: () => <Pasillos v={me} />, capas: <HojaMercado v={me} />, top: [], n: me.secs.reduce((a, g) => a + g.items.length, 0) + (me.may?.cat.productos.length ?? 0), pick: (id) => me.abrir(id), hoy: ((h) => (h && /^No$/i.test(h.t.replace(/^.*: /, "")) ? { ...h, t: E2("Compras en el local", "Shop in store") } : h))(deRiel(me.riel)),
+      resumen: <>{pops.length ? <Bloque t={me.pop.length ? E2("Lo más pedido", "Most popular") : E2("Productos", "Products")} ver={E2("Ver todo", "See all")} alVer={irCat}><div className="lct-rie">{pops.map((p) => <Producto key={p.id} v={me} p={p} />)}</div></Bloque> : null}<ResumenMercado v={me} /></>, barra: barraMercado(me, irCat), lado: <LadoMercado v={me} ver={irCat} estado={estado} abierto={f.abierto} /> }; }
+    if (puestos) { const b = barraPuestos(puestos, es, irCat), pr = puestos.proximo; return { tabL: E2("Puestos", "Stalls"), tab: () => <PestPuestos m={puestos} es={es} sesion={sesion} />, capas: null, top: [], n: puestos.puestos.length, pick: irCat, hoy: null, resumen: null, barra: b, lado: <Lado t={b.t} estado={pr ? b.s : undefined} abierto={puestos.abierto} nota={E2("Apartas aquí y pagas en el puesto. La app no cobra nada.", "Reserve here and pay at the stall. The app charges nothing.")} cta={b.cta} al={b.al} /> }; }
     if (mn) {
       const cupo = pro || (mn.est.freeLeft ?? 0) > 0, pide = (mn.m.pide || mn.est.encargos.on) && cupo, eta = enFrase(recoger(mn.etaCaps, es));
-      return { tab: (d) => (d ? <MenuDesk mn={mn} unaColumna={false} pegaEn={75 + 104 + 12} /> : <MenuMovil mn={mn} card />), capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>, top: [], n: 1, pick: irCat, hoy: null, lado: <PedidoTarjeta mn={mn} />,
+      return { tab: (d) => <PestMenu mn={mn} desk={d} />, capas: <><PlCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>, top: [], n: 1, pick: irCat, hoy: null, resumen: <LoMasPedido mn={mn} ver={irCat} />, lado: <PlPedido mn={mn} />,
         barra: mn.has ? null : pide ? { t: `${E2("Desde", "From")} ${usd(mn.m.desde)}`, s: eta, cta: mn.canOrd || mn.est.encargos.on ? E2("Ordenar", "Order") : E2("Ver el menú", "See the menu"), al: irCat } : { t: `${E2("Desde", "From")} ${usd(mn.m.desde)}`, s: llamar ? E2("Pide llamando", "Call to order") : E2("Pagas en el local", "You pay in store"), cta: llamar ? E2("Llamar", "Call") : E2("Ver el menú", "See the menu"), al: llamar ? acc.llamar : irCat } };
     }
     if (tienda && f.cat === "NEG-TIENDA" && (tienda.L.length || tienda.V.length || tienda.local?.arts.length)) {
-      const d = desdeTienda(tienda), t = d ? `${E2("Desde", "From")} ${typeof d === "number" ? usd(d) : d}` : E2("Productos", "Products"), cta = E2("Ver productos", "See products");
-      return { tab: () => <TiendaTab local={tienda.local} L={tienda.L} V={tienda.V} mia={tienda.mia} auto={false} tienda horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />, capas: null, top: [], n: tienda.L.length + tienda.V.filter((x) => x.k !== "plan" || !!tienda.plan).length + (tienda.local?.arts.length ?? 0), pick: irCat, hoy: null, barra: { t, s: estado, cta, al: irCat }, lado: lado(t, [], cta, irCat) };
+      const d = desdeTienda(tienda), t = d ? `${E2("Desde", "From")} ${usd(d)}` : E2("Productos", "Products"), llama = tienda.local?.cta === "llamar" && !!f.telefono, cta = llama ? E2("Llamar", "Call") : E2("Ver productos", "See products"), al = llama ? acc.llamar : irCat, hayV = tienda.V.length + (tienda.local?.arts.length ?? 0) > 0, plan = tienda.plan ?? null, V = tienda.V.filter((x) => x.k !== "plan" || !!plan), aparta = V.some((x) => !x.sinTasa && x.quedan > 0);
+      const dd: Dato[] = [...(aparta ? [{ k: E2("Te lo guardan", "Kept for"), v: E2(`${tienda.horas} horas`, `${tienda.horas} hours`) }] : []), { k: E2("Pago", "Payment"), v: aparta && tienda.mia.pagoLinea ? E2("Al recoger o con tarjeta", "At pickup or by card") : E2("En la tienda", "In store") }, ...(tienda.local?.cambios ? [{ k: E2("Cambios", "Exchanges"), v: E2(`${tienda.local.cambios} días`, `${tienda.local.cambios} days`) }] : [])];
+      const orden = [...(tienda.pop ?? []).map((id) => V.find((x) => x.id === id)).filter((x) => !!x), ...V.filter((x) => !(tienda.pop ?? []).includes(x.id) && x.quedan > 0)].slice(0, 8).map((x) => x!), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
+      return { tab: () => (hayV ? pestTienda : <Rentar L={tienda.L} negocio={f.id} es={es} ir={(h) => router.push(h)} />), capas: null, top: [], n: V.length + (tienda.local?.arts.length ?? 0) || tienda.L.length, pick: irCat, hoy: { t: aparta ? E2("Aparta y recoge en la tienda", "Hold it and pick it up") : E2("Compras en la tienda", "Shop in store"), c: dd }, barra: { t, s: llama ? telBonito(f.telefono ?? "") : aparta ? E2(`Te lo guardan ${tienda.horas} horas`, `Kept for ${tienda.horas} hours`) : estado, cta, al }, lado: <Lado t={t} estado={estado} abierto={f.abierto} datos={dd} cta={cta} al={al} otra={llama ? { t: E2("Ver productos", "See products"), al: irCat } : undefined} />,
+        resumen: orden.length ? <Bloque t={tienda.pop?.length ? E2("Lo más pedido", "Most popular") : E2("Productos", "Products")} ver={E2("Ver todo", "See all")} alVer={irCat}><div className="lct-rie">{orden.map((x) => { const m = marcaDe(x, es); return <Vitrina key={x.id} id={x.id} es={es} foto={x.foto} nombre={nm(x.n)} precio={usd(x.precio)} antes={x.was != null ? usd(x.was) : null} abajo={abajoDe(x, es, plan)} marca={m.t} avisa={m.av} abrir={() => { setPide(x.id); irCat(); }} />; })}</div></Bloque> : null };
     }
     if (fogon) return { tab: () => null, capas: null, top: [], n: 1, pick: irCat, hoy: null, barra: null, lado: null };
     return null;
-  }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es, !!fogon]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, puestos, pide, entrar, es, !!fogon]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   /* ── La barra de opciones: solo lo que tiene algo ── */
-  const sinLocal = !f.direccion && !f.zona, dep = sv ? Math.max(0, ...sv.cp.gente.map((p) => p.dep)) : 0, nCat = sv ? sv.total : vende?.n ?? 0, corta = !pro && (f.cat === "NEG-DEALER" || f.cat === "NEG-INMUEBLE"), hayShop = !!tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length > 0 || tienda.V.length > 0);
+  const sinLocal = !f.direccion && !f.zona, dep = sv ? Math.max(0, ...sv.cp.gente.map((p) => p.dep)) : 0, nCat = sv ? sv.total : vende?.n ?? 0, hayShop = !!tienda && f.cat !== "NEG-TIENDA" && tienda.V.length + (tienda.L.length && !rentaAparte ? tienda.L.length : 0) > 0;
   const tabs = [
     { id: "res", t: E2("Resumen", "Overview"), ic: "casa" as TrazoLc }, ...(novedades?.posts.length ? [{ id: "nov", t: E2("Novedades", "Updates"), ic: "nov" as TrazoLc }] : []),
-    ...(nCat ? [{ id: "cat", t: enFrase((sv ? null : vende?.tabL) ?? L(cfg.tab)), ic: conCitaTienda ? "cal" as TrazoLc : ICO[f.cat] ?? "lista" }] : []), ...(conCitaTienda && vende ? [{ id: "shop", t: E2("Productos", "Products"), ic: "bolsa" as TrazoLc }] : []),
+    ...(nCat ? [{ id: "cat", t: enFrase((sv ? null : vende?.tabL) ?? L(cfg.tab)), ic: conCitaTienda ? "cal" as TrazoLc : ICO[f.cat] ?? "lista" }] : []), ...(vende?.serv ? [{ id: "srv", t: E2("Servicios", "Services"), ic: "lista" as TrazoLc }] : []), ...(rentaAparte ? [{ id: "ren", t: E2("Rentar", "Rent"), ic: "hora" as TrazoLc }] : []), ...(conCitaTienda && vende ? [{ id: "shop", t: E2("Productos", "Products"), ic: "bolsa" as TrazoLc }] : []),
     ...(equipo.length ? [{ id: "staff", t: enFrase(L(cfg.staffTab)), ic: "gente" as TrazoLc }] : []), ...(rs ? [{ id: "rev", t: E2("Reseñas", "Reviews"), ic: "estr" as TrazoLc }] : []),
-    ...(hayShop ? [{ id: "shop", t: f.cat === "NEG-TRANS" ? E2("Rentar", "Rent") : E2("Tienda", "Shop"), ic: "bolsa" as TrazoLc }] : []), ...(rv ? [{ id: "rsv", t: E2("Reservar", "Reserve"), ic: "cal" as TrazoLc }] : []),
+    ...(hayShop ? [{ id: "shop", t: tienda!.V.length ? E2("Tienda", "Shop") : E2("Rentar", "Rent"), ic: "bolsa" as TrazoLc }] : []), ...(rv ? [{ id: "rsv", t: E2("Reservar", "Reserve"), ic: "cal" as TrazoLc }] : []),
     ...(eventos.length ? [{ id: "evt", t: E2("Eventos", "Events"), ic: "bol" as TrazoLc }] : []), ...(jobs.length ? [{ id: "jobs", t: "Jobs", ic: "mal" as TrazoLc }] : []), ...(sinLocal || porContrato ? [] : [{ id: "hor", t: f.direccion ? E2("Horario", "Hours") : E2("Dónde va", "Where they go"), ic: "hora" as TrazoLc }]),
     ...(f.faqs.length || dep ? [{ id: "faq", t: E2("Antes de ir", "Before you go"), ic: "ayu" as TrazoLc }] : []), ...(f.relacionados.length ? [{ id: "rel", t: E2("Relacionados", "Related"), ic: "tienda" as TrazoLc }] : [])];
   const ini = ({ svc: "cat", menu: "cat", reviews: "rev", ...(f.cat === "NEG-TIENDA" && !conCitaTienda ? { shop: "cat" } : {}) } as Record<string, string>)[tabInicial ?? ""] ?? tabInicial ?? "res", hay = (x: string) => tabs.some((t) => t.id === x);
@@ -207,7 +230,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
   const barra: BarraD | null = sv ? (sv.cp.can ? { t: sv.desde ? `${E2("Desde", "From")} ${dinero(sv.desde)}` : L(cfg.title), s: primera ? `${E2("Próxima", "Next")}: ${hora(sv.nxL(primera))}` : estado, cta: E2("Hacer cita", "Book"), al: () => cita() } : sv.escribir ? { t: hoyC?.t ?? "", cta: E2("Escríbele", "Message"), al: sv.escribir } : llamar ? { t: hoyC?.t ?? "", s: telBonito(f.telefono ?? ""), cta: E2("Llamar", "Call"), al: llamar } : null)
     : vende && (nCat || vende.barraPropia) ? vende.barra : llamar ? { t: hoyC?.t ?? f.estadoCorto, s: telBonito(f.telefono ?? ""), cta: E2("Llamar", "Call"), al: llamar } : null;
   const columna = sv ? <Lado t={sv.desde ? `${E2("Desde", "From")} ${dinero(sv.desde)}` : L(cfg.title)} estado={estado} abierto={f.abierto} datos={datos(sv.riel)} nota={sv.cp.can ? "" : sv.nota} cta={barra?.cta} al={barra?.al} />
-    : rv && (tab === "rsv" || rv.sel != null || !vende?.lado) ? <RsvRiel v={rv} /> : (nCat ? vende?.lado : null) ?? (llamar ? <Lado t={hoyC?.t ?? f.nombre} estado={estado} abierto={f.abierto} cta={E2("Llamar", "Call")} al={llamar} /> : null);
+    : rv && (tab === "rsv" || rv.sel != null || !vende?.lado) ? <MesaLado v={rv} /> : (nCat ? vende?.lado : null) ?? (llamar ? <Lado t={hoyC?.t ?? f.nombre} estado={estado} abierto={f.abierto} cta={E2("Llamar", "Call")} al={llamar} /> : null);
 
   /* ── Resumen ── */
   const popular: Item[] = sv ? sv.top.slice(0, pro ? 3 : tope) : vende?.top ?? [], escoger = sv && !sv.cp.can ? "" : E2("Escoger", "Choose"), q = f.quien, nR = resenas?.n ?? 0, avg = resenas?.avg ?? null, conNota = nR >= 5 && avg != null;
@@ -216,7 +239,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
     return <div className="lcn-fila" data-screen-label="Ficha · fila de hoy"><span className="lcn-cir"><Ic n="gente" /></span><span><b>{m ? E2("Estás en la fila", "You are on the list") : E2("Fila de hoy", "Today’s list")}</b><small>{s.replace(/ · /g, ", ")}</small></span><button type="button" className={m || !fila.recibe ? "lc-b2" : "lc-b1"} onClick={() => router.push(`/n/${f.id}/fila`)}>{m || !fila.recibe ? E2("Ver", "See") : E2("Anotarme", "Join")}</button></div>; })() : null;
   const resumen = <div data-screen-label="Ficha · resumen">
     {sv?.mia ? <button type="button" className="lcn-mia" data-screen-label="Ficha · tu cita" onClick={sv.mia.onClick}><Ic n="cal" /><span><b>{sv.mia.t.replace(/ · /g, ", ")}</b><small>{enFrase(sv.mia.tag)}. {sv.mia.s}</small></span><Ic n="sig" s={20} /></button> : null}
-    {hoyC ? <div className="lcn-hoy" data-screen-label="Resumen · hoy"><small>{enFrase(f.hoy.eyebrow)}</small><h2>{hoyC.t}</h2>{hoyC.c.length ? <dl>{hoyC.c.map((x) => <div key={x.k}><dt>{x.k}</dt><dd>{x.v}</dd></div>)}</dl> : null}</div> : null}
+    {puestos && !me ? <ResumenPuestos m={puestos} es={es} /> : hoyC ? <div className="lcn-hoy" data-screen-label="Resumen · hoy"><small>{enFrase(f.hoy.eyebrow)}</small><h2>{hoyC.t}</h2>{hoyC.c.length ? <dl>{hoyC.c.map((x) => <div key={x.k}><dt>{x.k}</dt><dd>{x.v}</dd></div>)}</dl> : null}</div> : null}
     {f.historia?.avisos.length ? <Historias h={f.historia} es={es} novedades={hay("nov") ? () => ir("nov") : null} /> : null}
     {camion ? <div style={{ marginTop: 18 }}>{camion}</div> : null}
     {f.oferta ? <button type="button" className="lcn-ofer" onClick={() => ir(hay("nov") ? "nov" : hay("cat") ? "cat" : "res")}><Ic n="rayo" s={20} /><b>{f.oferta}</b><Ic n="sig" s={20} /></button> : null}
@@ -229,28 +252,29 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
     {f.ley ? <button type="button" className="lcn-datos" data-screen-label="Resumen · puede hacerlo por ley" disabled={!f.ley.enlace} onClick={() => router.push(`/n/${f.id}/licencia`)}><span className="lcn-cir"><Ic n={f.ley.enlace && !f.ley.rev ? "escu" : "ale"} /></span><span><b>{f.ley.titulo}</b>{f.ley.texto ? <small>{f.ley.texto}</small> : null}{f.ley.cant ? <small>{E2("No puede", "Cannot")}: {f.ley.cant}</small> : null}</span>{f.ley.enlace ? <Ic n="sig" s={20} /> : null}</button> : null}
     {f.conf ? <Confianza conf={f.conf} es={es} /> : null}
     {!pro && fogon ? <div style={{ marginTop: 20 }}>{fogon}</div> : null}
-    {puestos ? <Bloque><PuestosFicha m={puestos} es={es} sesion={sesion} desk={desk} /></Bloque> : null}
+    {puestos && me ? <><ResumenPuestos m={puestos} es={es} /><BloquePuestos m={puestos} es={es} sesion={sesion} /></> : null}
     {vende?.resumen}
-    {popular.length ? <Bloque t={corta ? enFrase(vende?.tabL ?? L(cfg.title)) : E2("Lo más pedido", "Most popular")} ver={nCat > popular.length ? E2(`Ver los ${nCat}`, `See all ${nCat}`) : undefined} alVer={irCat}>{popular.map((x) => <FilaServicio key={x.id} nombre={x.name} meta={enFrase(recoger(x.meta ?? "", es))} precio={x.price} escoger={escoger} al={escoger ? () => (sv ? cita({ svc: x.id }) : vende?.pick(x.id, x.k)) : undefined} />)}</Bloque> : null}
-    {rv ? <Bloque t={E2("Reservar mesa", "Reserve a table")} ver={E2("Más horarios", "More times")} alVer={() => ir("rsv")}><p className="lc-gris">{E2("¿Cuántos son?", "How many?")}</p><div className="lcn-chips">{[1, 2, 3, 4, 5, 6, 7].map((n) => <button key={n} type="button" className="lcn-chip" style={{ flex: "1 0 44px", justifyContent: "center", padding: 0, borderRadius: 14 }} aria-label={E2(`${n} ${n === 1 ? "persona" : "personas"}`, `${n} ${n === 1 ? "person" : "people"}`)} onClick={() => { rv.setP(n); ir("rsv"); }}>{n === 7 ? "7+" : n}</button>)}</div></Bloque> : null}
+    {popular.length ? <Bloque t={E2("Lo más pedido", "Most popular")} ver={nCat > popular.length ? E2(`Ver los ${nCat}`, `See all ${nCat}`) : undefined} alVer={irCat}>{popular.map((x) => <FilaServicio key={x.id} nombre={x.name} meta={enFrase(recoger(x.meta ?? "", es))} precio={x.price} escoger={escoger} al={escoger ? () => (sv ? cita({ svc: x.id }) : vende?.pick(x.id, x.k)) : undefined} />)}</Bloque> : null}
+    {rv ? <Bloque t={E2("Reservar mesa", "Reserve a table")} ver={E2("Más horarios", "More times")} alVer={() => ir("rsv")}>{rv.mine ? <MesaMia v={rv} /> : <><p className="lc-gris">{E2("¿Cuántos son?", "How many?")}</p><div className="lcn-chips">{[1, 2, 3, 4, 5, 6, 7].map((n) => <button key={n} type="button" className="lcn-chip" style={{ flex: "1 0 44px", justifyContent: "center", padding: 0, borderRadius: 14 }} aria-label={E2(`${n} ${n === 1 ? "persona" : "personas"}`, `${n} ${n === 1 ? "person" : "people"}`)} onClick={() => { rv.setP(n); ir("rsv"); }}>{n === 7 ? "7+" : n}</button>)}</div></>}</Bloque> : null}
     {equipo.length ? <Bloque t={enFrase(L(cfg.staffTab))} ver={E2("Ver todos", "See all")} alVer={() => ir("staff")} data-pieza="riel-equipo"><div className="lc-riel lcn-eqr">{equipo.map((p) => <button key={p.id} type="button" onClick={() => (eligePersona ? cita({ who: p.id }) : ir("staff"))}><Cara foto={p.foto} nombre={p.name} /><b>{p.short}</b><small>{p.role}</small></button>)}</div></Bloque> : null}
-    {rs ? <Bloque t={E2("Reseñas", "Reviews")} ver={nR ? (nR === 1 ? E2("Ver la reseña", "See the review") : E2(`Ver las ${nR}`, `See all ${nR}`)) : undefined} alVer={() => ir("rev")} data-screen-label="Resumen · reseñas">{conNota ? <Notas nota={avg!} n={nR} l={E2(`${nR} reseñas`, `${nR} reviews`)} datos={aspectos(rs).slice(0, 3).map((x) => ({ k: enFrase(x.k), v: x.v }))} /> : nR ? <p className="lc-gris">{E2("Con menos de 5 reseñas no mostramos promedio.", "With fewer than 5 reviews we show no average.")}</p> : <><p className="lc-gris">{E2("Todavía no hay reseñas.", "No reviews yet.")}</p>{rs.r.propio ? null : <button type="button" className="lc-b2" style={{ marginTop: 12 }} onClick={rs.escribir}>{rs.r.tengo ? E2("Ver tu reseña", "See your review") : E2("Escribir una reseña", "Write a review")}</button>}</>}</Bloque> : null}
+    {rs ? <Bloque t={E2("Reseñas", "Reviews")} ver={nR ? (nR === 1 ? E2("Ver la reseña", "See the review") : E2(`Ver las ${nR}`, `See all ${nR}`)) : undefined} alVer={() => ir("rev")} data-screen-label="Resumen · reseñas">{conNota ? <Notas nota={avg!} n={nR} l={E2(`${nR} reseñas`, `${nR} reviews`)} datos={aspectos(rs).slice(0, 3).map((x) => ({ k: enFrase(x.k), v: x.v }))} /> : nR ? <p className="lc-gris">{E2("Con menos de 5 reseñas no mostramos promedio.", "With fewer than 5 reviews we show no average.")}</p> : <><p className="lc-gris">{E2("Todavía no hay reseñas.", "No reviews yet.")}</p>{rs.r.propio ? null : <button type="button" className="lc-b2" style={{ marginTop: 12 }} onClick={rs.escribir}>{rs.r.tengo ? E2("Ver tu reseña", "See your review") : E2("Escribir una reseña", "Write a review")}</button>}</>}<ResenasDeResumen v={rs} /></Bloque> : null}
     {!f.mensajes ? <button type="button" className="lcn-tuyo" data-es-tuyo={f.id} onClick={() => router.push(`/recuperar/${f.id}`)}><span className="lcn-cir"><Ic n="tienda" /></span><span><b>{E2("¿Es tu negocio?", "Is this your business?")}</b><small>{E2("Reclámalo gratis y manéjalo desde tu panel.", "Claim it for free and run it from your dashboard.")}</small></span><Ic n="sig" s={20} /></button> : null}
     <Reportar kind="business" id={f.id} es={es} conSesion={sesion} volver={`/n/${f.id}`} />
   </div>;
 
-  const ant = (x: ReactNode) => <div className="lcn-ant">{x}</div>;
   const cuerpo = (x: string): ReactNode => {
     switch (x) {
       case "res": return resumen;
-      case "nov": return novedades ? ant(<NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} />) : null;
-      case "cat": return sv ? <Servicios secs={sv.secs} es={es} escoger={escoger} al={(id) => cita({ svc: id })} nota={sv.cp.can ? "" : sv.nota} /> : vende ? <>{pro && fogon ? <div style={{ marginBottom: 24 }}>{fogon}</div> : null}{ant(vende.tab(desk))}</> : null;
-      case "shop": return conCitaTienda && vende ? ant(vende.tab(desk)) : tienda ? ant(<TiendaTab L={tienda.L} V={tienda.V} mia={tienda.mia} auto={f.cat === "NEG-AUTO"} horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />) : null;
+      case "nov": return novedades ? <PestNovedades v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /> : null;
+      case "cat": return sv ? <Servicios secs={sv.secs} es={es} escoger={escoger} al={(id) => cita({ svc: id })} nota={sv.cp.can ? "" : sv.nota} /> : vende ? <>{pro && fogon ? <div style={{ marginBottom: 24 }}>{fogon}</div> : null}{vende.tab(desk)}</> : null;
+      case "shop": return conCitaTienda && vende ? vende.tab(desk) : tienda ? (tienda.V.length ? pestTienda : <Rentar L={tienda.L} negocio={f.id} es={es} ir={(h) => router.push(h)} />) : null;
+      case "srv": return vende?.serv?.() ?? null;
+      case "ren": return tienda ? <Rentar L={tienda.L} negocio={f.id} es={es} ir={(h) => router.push(h)} /> : null;
       case "staff": return <Equipo gente={equipo} es={es} cita={eligePersona ? (id) => cita({ who: id }) : null} silla={sv ? sv.verSilla : null} />;
-      case "rev": return rs ? ant(<ResTab v={rs} desk={desk} onMenu={irCat} />) : null;
-      case "rsv": return rv ? ant(<RsvTab v={rv} desk={desk} />) : null;
-      case "evt": return ant(<EventosTab eventos={eventos} es={es} />);
-      case "jobs": return ant(<JobsTab jobs={jobs} negocio={f.id} sesion={sesion} es={es} />);
+      case "rev": return rs ? <PestResenas v={rs} desk={desk} onMenu={irCat} /> : null;
+      case "rsv": return rv ? <PestMesa v={rv} desk={desk} /> : null;
+      case "evt": return <PestEventos eventos={eventos} es={es} />;
+      case "jobs": return <PestJobs jobs={jobs} negocio={f.id} sesion={sesion} es={es} />;
       case "hor": return <Horario f={f} es={es} estado={estado} llegar={llegar} />;
       case "faq": return <Antes f={f} es={es} dep={dep ? dinero(dep) : ""} cxh={sv?.cp.pol.cxh ?? 24} />;
       case "rel": return <Relacionados f={f} es={es} />;
@@ -276,10 +300,10 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
       <div ref={marca} /><div className="lcn-tabs" ref={barraR} role="tablist" data-pieza="pestanas-ficha" aria-label={`${E2("Opciones de", "Options for")} ${f.nombre}`} onKeyDown={flecha}>{tabs.map((x) => <button key={x.id} id={`tab-${x.id}`} type="button" role="tab" data-tab={x.id} aria-selected={tab === x.id} aria-controls={desk ? `sec-${x.id}` : "sec-tab"} tabIndex={tab === x.id ? 0 : -1} onClick={() => ir(x.id)}><Ic n={x.ic} s={20} />{x.t}</button>)}</div>
       <div className="lcn-dos">{desk ? <div>{tabs.map((x) => <section key={x.id} id={`sec-${x.id}`} className="lcn-sec" aria-labelledby={`tab-${x.id}`}>{x.id === "res" ? null : <h2 className="lcn-t">{x.id === "hor" && !f.direccion ? x.t : TIT[x.id] ? L(TIT[x.id]!) : x.t}</h2>}{cuerpo(x.id)}</section>)}</div> : <div className="lcn-cu" id="sec-tab" role="tabpanel" aria-labelledby={`tab-${tab}`} key={tab}>{cuerpo(tab)}</div>}
         {desk ? <aside className="lcn-aside">{columna}</aside> : null}</div>
-      {desk ? null : tab === "rsv" && rv ? <RsvBarra v={rv} /> : vende?.barraPropia && !sv ? vende.barraPropia : barra && !(["cat", "shop", "rsv"].includes(tab) && !sv) && !(conCitaTienda && tab === "shop") ? <BarraAbajo d={barra} /> : null}
+      {desk ? null : tab === "rsv" && rv ? <MesaBarra v={rv} /> : vende?.barraPropia && !sv ? vende.barraPropia : barra && !(["cat", "shop", "rsv", "srv", "ren"].includes(tab) && !sv) && !(conCitaTienda && tab === "shop") ? <BarraAbajo d={barra} /> : null}
       {contacto ? <Hoja t={E2(`Contactar a ${f.nombre}`, `Contact ${f.nombre}`)} cerrarL={E2("Cerrar", "Close")} onCerrar={() => setContacto(false)} data-screen-label="Ficha · contactar">{contactos.map((x) => <button key={x.t} type="button" className="lcn-con" onClick={() => { setContacto(false); x.al(); }}><span className="lcn-cir"><Ic n={x.ic} /></span><span><b>{x.t}</b><small>{x.s}</small></span><Ic n="sig" s={20} /></button>)}</Hoja> : null}
       {bk && sv ? <HojaCita v={sv} bk={bk} setBk={setBk} es={es} /> : null}
-      {!sv || conCitaTienda ? vende?.capas : null}{rs ? <ResCapas v={rs} /> : null}{aviso}
+      {!sv || conCitaTienda ? vende?.capas : null}{rs ? <CapasResenas v={rs} /> : null}{aviso}
     </div></div>);
 }
 
