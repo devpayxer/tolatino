@@ -33,14 +33,14 @@ const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 
 export const SZ = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { c: E2("Carro", "Car"), s: E2("SUV o pickup", "SUV or pickup"), v: E2("Van o 3 filas", "Van or 3 rows"), m: E2("Moto", "Motorcycle"), d: E2("Camión o diésel", "Truck or diesel"), r: E2("Casa rodante", "RV"), t: E2("Tráiler", "Trailer") }; };
-const TOPV = ["toyota", "honda", "nissan", "ford", "chevy", "hyundai", "kia", "jeep"];
-const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
+export const TOPV = ["toyota", "honda", "nissan", "ford", "chevy", "hyundai", "kia", "jeep"];
+export const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
   ["ford", "Ford"], ["freightliner", "Freightliner"], ["genesis", "Genesis"], ["gmc", "GMC"], ["hino", "Hino"], ["honda", "Honda"], ["hyundai", "Hyundai"], ["infiniti", "Infiniti"], ["international", "International"], ["isuzu", "Isuzu"], ["jaguar", "Jaguar"], ["jeep", "Jeep"],
   ["kenworth", "Kenworth"], ["kia", "Kia"], ["landrover", "Land Rover"], ["lexus", "Lexus"], ["lincoln", "Lincoln"], ["mack", "Mack"], ["mazda", "Mazda"], ["mercedes", "Mercedes-Benz"], ["mini", "Mini"], ["mitsubishi", "Mitsubishi"], ["nissan", "Nissan"],
   ["peterbilt", "Peterbilt"], ["porsche", "Porsche"], ["ram", "Ram"], ["subaru", "Subaru"], ["tesla", "Tesla"], ["toyota", "Toyota"], ["vw", "Volkswagen"], ["volvo", "Volvo"], ["otra", "Otra marca"]];
-const mkName = (k: string, es: boolean) => (k === "otra" ? (es ? "Otra marca" : "Other make") : MARCAS.find((m) => m[0] === k)?.[1] ?? k);
+export const mkName = (k: string, es: boolean) => (k === "otra" ? (es ? "Otra marca" : "Other make") : MARCAS.find((m) => m[0] === k)?.[1] ?? k);
 /* Modelos con su tamaño y la medida de las gomas (diseño TLAutoBook.MODELS). */
-const MODELOS: Record<string, [string, string, string][]> = { toyota: [["Corolla", "c", "205/55R16"], ["Camry", "c", "215/55R17"], ["RAV4", "s", "225/65R17"], ["Highlander", "s", "245/60R18"], ["Tacoma", "s", "245/75R16"], ["Sienna", "v", "235/60R17"]],
+export const MODELOS: Record<string, [string, string, string][]> = { toyota: [["Corolla", "c", "205/55R16"], ["Camry", "c", "215/55R17"], ["RAV4", "s", "225/65R17"], ["Highlander", "s", "245/60R18"], ["Tacoma", "s", "245/75R16"], ["Sienna", "v", "235/60R17"]],
   honda: [["Civic", "c", "215/55R16"], ["Accord", "c", "225/50R17"], ["CR-V", "s", "225/65R17"], ["Pilot", "s", "245/60R18"], ["Odyssey", "v", "235/60R18"]], nissan: [["Sentra", "c", "205/55R16"], ["Altima", "c", "215/60R16"], ["Rogue", "s", "225/65R17"], ["Pathfinder", "s", "235/65R18"], ["Frontier", "s", "265/70R16"]],
   ford: [["Focus", "c", "215/55R16"], ["Fusion", "c", "235/50R17"], ["Escape", "s", "235/55R17"], ["Explorer", "s", "255/65R18"], ["F-150", "s", "265/70R17"]], chevy: [["Malibu", "c", "225/55R17"], ["Equinox", "s", "225/65R17"], ["Traverse", "s", "255/65R18"], ["Silverado", "s", "265/70R17"], ["Express", "v", "245/75R16"]],
   jeep: [["Compass", "s", "215/65R17"], ["Cherokee", "s", "225/60R17"], ["Grand Cherokee", "s", "265/60R18"], ["Wrangler", "s", "245/75R17"]], hyundai: [["Elantra", "c", "205/55R16"], ["Sonata", "c", "215/55R17"], ["Tucson", "s", "225/60R17"], ["Santa Fe", "s", "235/60R18"]],
@@ -511,7 +511,8 @@ export const faltaDeCasa = (es: boolean, address: string | undefined, kind: stri
 export const datosDe = (f: FormVeh, vin: boolean) => ({ year: f.y!, make: f.mk, model: modeloDe(f), mileage: millasDe(f.mi), size: f.sz, tire: normalizarMedida(f.tire) || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) });
 /* El error de la placa o del VIN, debajo de su campo; se quita al corregirlo. */
 export type ErrVeh = { placa?: string; vin?: string };
-export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: ErrVeh; setErrC: (e: ErrVeh) => void }) {
+export type PropsFormVeh = { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: ErrVeh; setErrC: (e: ErrVeh) => void };
+export function useFormVehiculo(es: boolean, f: FormVeh) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const M = MODELOS[f.mk];
   // Desde el modelo del año que viene hasta el 2000, a un toque; los de antes (el servidor acepta desde 1950), en la lista de «Más antiguo».
@@ -519,6 +520,11 @@ export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean;
   const [antes, setAntes] = useState(false), viejo = f.y != null && f.y < 2000;
   // La medida de fábrica más común del modelo es una sugerencia: se enseña y se elige; nunca se guarda sola como si la hubiera dado la persona.
   const sugerida = M?.find((m) => m[0] === f.model)?.[2] ?? null, miMal = millasMal(f.mi, es), gomaMal = normalizarMedida(f.tire) === false, [escribe, setEscribe] = useState(false), gomaDice = gomaMal && !escribe;
+  const gomaT = gomaDice ? E2("Escríbela como sale en el costado de la goma: 225/65R17. Si es de otra forma, déjala vacía y díselo al negocio.", "Write it as it reads on the tire sidewall: 225/65R17. If it is in another format, leave it blank and tell the business.") : sugerida && !f.tire ? E2(`${sugerida} es común en este modelo, pero cambia con el año y la versión: mírala en el costado de la goma.`, `${sugerida} is common on this model, but it varies by year and trim: check the tire sidewall.`) : E2("Está en el costado de la goma.", "It is on the tire sidewall.");
+  return { E2, M, anios, viejos, antes, setAntes, viejo, sugerida, miMal, gomaDice, setEscribe, gomaT };
+}
+export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: PropsFormVeh) {
+  const { E2, M, anios, viejos, antes, setAntes, viejo, sugerida, miMal, gomaDice, setEscribe, gomaT } = useFormVehiculo(es, f);
   return (<>
     <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
       { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
@@ -535,8 +541,7 @@ export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean;
     <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
     <div><label htmlFor="veh-goma" className={K}>{E2("MEDIDA DE LAS GOMAS · OPCIONAL", "TIRE SIZE · OPTIONAL")}</label><input id="veh-goma" value={f.tire} aria-invalid={gomaDice} aria-describedby="veh-goma-a" onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onChange={(e) => setF({ ...f, tire: e.target.value.toUpperCase().slice(0, 20) })} placeholder={E2("Ej.: 225/65R17", "E.g. 225/65R17")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
       {sugerida && !f.tire && <div className="mt-2 flex"><Chip variant="filter" onClick={() => setF({ ...f, tire: sugerida })}>{E2(`Usar ${sugerida}`, `Use ${sugerida}`)}</Chip></div>}
-      <div id="veh-goma-a" className={`mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] ${gomaDice ? "font-semibold text-danger" : "text-ink/60"}`}>{gomaDice ? E2("Escríbela como sale en el costado de la goma: 225/65R17. Si es de otra forma, déjala vacía y díselo al negocio.", "Write it as it reads on the tire sidewall: 225/65R17. If it is in another format, leave it blank and tell the business.")
-        : sugerida && !f.tire ? E2(`${sugerida} es común en este modelo, pero cambia con el año y la versión: mírala en el costado de la goma.`, `${sugerida} is common on this model, but it varies by year and trim: check the tire sidewall.`) : E2("Está en el costado de la goma.", "It is on the tire sidewall.")}</div></div>
+      <div id="veh-goma-a" className={`mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] ${gomaDice ? "font-semibold text-danger" : "text-ink/60"}`}>{gomaT}</div></div>
     {vin && <>
       <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => { setErrC({ ...errC, placa: undefined }); setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) }); }} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
         {errC.placa && <div id="veh-placa-e" role="alert" ref={verAviso} className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>

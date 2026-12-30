@@ -21,14 +21,14 @@ import { novComentar, novEncuesta, novGuardar, novLikeComentario, novVista, novV
 import { Cara, enFrase } from "./Comun";
 import { Reportar } from "./Reportar";
 
-type E2 = (es: string, en: string) => string;
+type Tr = (es: string, en: string) => string;
 /* Cómo se llama cada tipo de publicación (en la publicación y en su filtro) y cada cambio de horario. */
-const tipos = (E2: E2): Record<Post["kind"], { uno: string; varios: string }> => ({
+const tipos = (E2: Tr): Record<Post["kind"], { uno: string; varios: string }> => ({
   oferta: { uno: E2("Oferta", "Deal"), varios: E2("Ofertas", "Deals") }, hoy: { uno: E2("Hoy hay", "Today"), varios: E2("Hoy hay", "Today") },
   aviso: { uno: E2("Horario", "Hours"), varios: E2("Avisos", "Notices") }, encuesta: { uno: E2("Encuesta", "Poll"), varios: E2("Encuestas", "Polls") },
   novedad: { uno: E2("Novedad", "News"), varios: E2("Novedades", "News") }, cupon: { uno: E2("Cupón", "Coupon"), varios: E2("Cupones", "Coupons") },
 });
-const horas = (E2: E2): Record<string, string> => ({ closed: E2("Cerrado todo el día", "Closed all day"), late: E2("Abrimos más tarde", "Opening later"), early: E2("Cerramos más temprano", "Closing early"), ext: E2("Horario extendido", "Extended hours") });
+const horas = (E2: Tr): Record<string, string> => ({ closed: E2("Cerrado todo el día", "Closed all day"), late: E2("Abrimos más tarde", "Opening later"), early: E2("Cerramos más temprano", "Closing early"), ext: E2("Horario extendido", "Extended hours") });
 
 export function PestNovedades({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesFicha; logo: string | null; sesion: boolean; es: boolean; onItem: (id: string) => void; onHoras: () => void }) {
   const router = useRouter(), tr = useTraducir(es), E2 = (a: string, b: string) => dosIdiomas(es, a, b);
