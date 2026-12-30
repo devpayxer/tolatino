@@ -66,7 +66,7 @@ function Conversacion(x: CtxHilo) {
         <div>
           {mejor ? <Pildora c="ok">{pub.mia ? E2("Te sirvió", "Helped you") : E2(`Le sirvió a ${primero(pub.autor.nombre)}`, `Helped ${primero(pub.autor.nombre)}`)}</Pildora> : top ? <Pildora>{E2("Más votada", "Top voted")}</Pildora> : null}
           <p className="lc-cno"><b>{nom}{c.mia ? E2(", tú", ", you") : ""}</b>{anf ? <Pildora c="vi">{anf}</Pildora> : c.autor.rango >= 4 ? <small>{es ? rango(c.autor.rango).es : rango(c.autor.rango).en}</small> : null}</p>
-          {men || texto ? <p className="lc-ctx">{men ? <b className="lc-men">{men}</b> : null}{men && texto ? " " : ""}{texto}</p> : null}
+          {men || texto ? <p className="lc-ctx">{men ? <b className="lc-mnc">{men}</b> : null}{men && texto ? " " : ""}{texto}</p> : null}
           {u.translate ? <div className="lc-trd">{u.translate.label}</div> : null}
           {c.negocio ? <NegocioRec n={{ ...c.negocio, meta: metaDe(es ? c.negocio.meta.es : c.negocio.meta.en) }} es={es} onBiz={(id) => router.push(`/n/${id}`)} /> : null}
           <div className="lc-cac"><small>{hh}</small>

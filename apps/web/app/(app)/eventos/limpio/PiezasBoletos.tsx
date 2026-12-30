@@ -20,7 +20,7 @@ export const Kv = ({ k, v, t, c }: { k: ReactNode; v: ReactNode; t?: boolean; c?
 export const tarjetaN = (s: string) => enFrase(s.replace(/\s*[·•]+\s*/g, " "));
 export const sinPunto = (s: string) => s.replace(/\s*·\s*/g, ", ");
 /* El afiche: la foto o, sin foto, el fondo claro con el icono (la solución común de toda tarjeta sin foto). */
-export const Afiche = ({ src, n = 30, ancho = 240 }: { src: string | null; n?: number; ancho?: number }) => (src ? <Foto src={src} alt="" ancho={ancho} /> : <span className="lc-afi" aria-hidden="true"><span className="lc-sinf"><Ic n="cal" s={n} /></span></span>);
+export const Afiche = ({ src, n = 30, ancho = 240 }: { src: string | null; n?: number; ancho?: number }) => (src ? <Foto src={src} alt="" ancho={ancho} /> : <span className="lc-afb" aria-hidden="true"><span className="lc-sinf"><Ic n="cal" s={n} /></span></span>);
 export function CabezaEvento({ img, title, cuando, lugar, children }: { img: string | null; title: string; cuando: string; lugar: string; children?: ReactNode }) {
   return <div className="lc-evm0"><Afiche src={img} /><div><b>{title}</b><small>{cuando}</small><small>{lugar}</small></div>{children}</div>;
 }
@@ -34,7 +34,7 @@ export function BoletoN({ b, es, title, img, cuando, i, tot, onGrande, children 
     <article className="lc-bolt" data-boleto={b.code} data-estado={b.envio ? "enviado" : b.estado}>
       <div className="lc-bolf"><Afiche src={img} n={54} ancho={640} /><div className={img ? undefined : "lc-osc"}><h2>{title}</h2><p>{cuando}</p></div></div>
       {b.matriz && !b.envio ? <button type="button" className="lc-bolq" onClick={onGrande} aria-label={es ? `Ver grande el código ${b.code}` : `See code ${b.code} big`}><QrCode matrix={b.matriz} size={208} label={es ? `Código QR del boleto ${b.code}` : `QR code for ticket ${b.code}`} faded={!si} /></button> : null}
-      <p className="lc-bolc">{si && b.estado === "valid" ? null : <Pildora c={si ? "ok" : b.estado === "void" ? "ro" : undefined}>{est}</Pildora>}<b>{b.nombre || (es ? "A tu nombre" : "In your name")}</b><small>{tipoL(b, es)}</small><small>{es ? "Código" : "Code"} {b.code}{tot && tot > 1 && i !== undefined ? (es ? `, ${i + 1} de ${tot}` : `, ${i + 1} of ${tot}`) : ""}</small></p>
+      <p className="lc-bolc"><Pildora c={si ? "ok" : b.estado === "void" ? "ro" : undefined}>{est}</Pildora><b>{b.nombre || (es ? "A tu nombre" : "In your name")}</b><small>{tipoL(b, es)}</small><small>{es ? "Código" : "Code"} {b.code}{tot && tot > 1 && i !== undefined ? (es ? `, ${i + 1} de ${tot}` : `, ${i + 1} of ${tot}`) : ""}</small></p>
       {children ? <div className="lc-rcb">{children}</div> : null}
     </article>);
 }
