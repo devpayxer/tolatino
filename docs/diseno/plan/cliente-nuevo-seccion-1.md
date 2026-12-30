@@ -41,10 +41,13 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 - [x] «El barrio está hablando»: abrir la conversación, sus respuestas, «Me sirvió», el negocio que nombran, y entrar si hace falta.
 - [x] Cerca de ti con su mapa y los negocios más cercanos; tocar abre el mapa o el negocio.
 - [x] Publica tu negocio, textos y fotos que edita el Super Admin, y ciudad sin abrir.
-- [~] El orden de los bloques: manda el del Super Admin; si la ciudad no lo ha tocado, el del dibujo.
+- [~] El orden de los bloques: manda el del Super Admin; si la ciudad no lo ha tocado, el del dibujo. El Super Admin enseña ese mismo orden.
+- [~] La última línea de la tarjeta lleva uno o dos datos que caben (antes, todas las píldoras); en las listas ya no salen los años del negocio. El resto está en su página.
+- [x] Sin foto, o si la foto no carga: fondo claro de la marca con la ilustración o el icono.
+- [x] Con una sola novedad en «Hoy en el barrio», llena el ancho.
 - [~] En la computadora, las 17 categorías ya no van en una columna fija: son la fila de arriba con «Ver todas».
 - [~] «Unirme» de Comunidad dice «Entrar».
-- [ ] La leyenda de colores del mapa chico y el título «El resto de la semana»: el dibujo no los lleva.
+- [x] La leyenda del mapa chico y el título «El resto de la semana»: el dibujo no los lleva; se conservan con el estilo nuevo (LV).
 
 ## Negocios (`negocios/page.tsx`, `limpio/Negocios.tsx`)
 - [x] Las categorías de la ciudad con cuántos negocios tiene cada una y tres de sus tipos.
