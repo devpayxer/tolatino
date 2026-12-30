@@ -23,6 +23,8 @@
     "./limpio-vecino.css": "./src/limpio/vecino.css",
     "./limpio-boletos.css": "./src/limpio/boletos.css",
     "./limpio-evento.css": "./src/limpio/evento.css",
+    "./limpio-formas": "./src/limpio/Formas.tsx",
+    "./limpio-dibujos": "./src/limpio/DibujoCliente.tsx",
     "./limpio-ciudad.css": "./src/limpio/ciudad.css"
   },
   "scripts": {

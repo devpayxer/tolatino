@@ -19,13 +19,14 @@ import { visitaDelPlan } from "@/lib/plan-botones";
 import { seguridadDe } from "@/lib/seguridad-cita";
 import { NoMeSientoSeguro } from "./NoMeSientoSeguro";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu cita · To'Latino", "Your appointment · To'Latino");
 
 /* APP-NEG-CITA (prototipo citaVals): la cita de la persona. Solo la ve quien la pidió. */
 export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams: Promise<{ cambio?: string }> }) {
-  const [{ num }, lang, u, sp] = await Promise.all([params, idioma(), yo(), searchParams]);
+  const [{ num }, lang, u, sp, limpio] = await Promise.all([params, idioma(), yo(), searchParams, clienteLimpio()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/cita/${num}`)}`);
   if (/^C-\d{1,10}$/.test(num)) await vencerCitas({ userId: u.id, numero: num });
   const c = await citaVista(u.id, num);
@@ -43,5 +44,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const vp = c.plan ? await txAcceso({ usuario: u.id }, (q) => visitaDelPlan(q, num)) : null, pagada = planPagadaDe(c, vp);
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
   const cuenta = await cuentaCita({ usuario: u.id }, num); // HGR-14 · la misma cuenta que ve el negocio
-  return <><Estado pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} presu={presu} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado limpio={limpio} pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro limpio={limpio} numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} limpio={limpio} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} presu={presu} /><MomentoAvisos es={lang === "es"} /></>;
 }

@@ -11,7 +11,7 @@ import { verAviso } from "@/lib/ver-aviso";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
 
-export function LlamarRepartidor({ numero, es }: { numero: string; es: boolean }) {
+export function useLlamarRepartidor(numero: string, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [pin, setPin] = useState<string | null>(null), [err, setErr] = useState(""), [pend, start] = useTransition();
   const llamar = () => start(async () => {
@@ -22,6 +22,10 @@ export function LlamarRepartidor({ numero, es }: { numero: string; es: boolean }
     setPin(r.pin);
     abrirTelefono(r.numero);
   });
+  return { pin, err, pend, llamar };
+}
+export function LlamarRepartidor({ numero, es }: { numero: string; es: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), { pin, err, pend, llamar } = useLlamarRepartidor(numero, es);
   return (
     <div data-llamar-repartidor className="flex flex-col gap-1.5">
       <div className="flex"><Button variant="secondary" icon="phone" block disabled={pend} onClick={llamar}>{E2("Llamar al repartidor", "Call the driver")}</Button></div>
