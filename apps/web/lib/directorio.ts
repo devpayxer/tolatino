@@ -8,6 +8,7 @@ import { centroSQL, DENTRO, radioSQL, type Punto } from "./punto";
    de la ciudad (no la del servidor). */
 
 export const HOME_CATS = ["NEG-FOOD", "NEG-BELL", "NEG-HOGAR", "NEG-FIESTA", "NEG-SALUD", "NEG-MERC", "NEG-NOCHE"]; // prototipo HOME_CATS
+export const HOME_CATS_NUEVO = ["NEG-FOOD", "NEG-BELL", "NEG-HOGAR", "NEG-AUTO", "NEG-SALUD", "NEG-MERC", "NEG-FIESTA"]; // 30 dic (MF) · las del dibujo aprobado
 const ORDEN_ABIERTO = ["NEG-FOOD", "NEG-BELL", "NEG-MERC", "NEG-SALUD", "NEG-AUTO", "NEG-TIENDA", "NEG-HOGAR", "NEG-TRANS"]; // prototipo openNow()
 
 export type Cat = { id: string; label: string; name: string; icon: string; slug: string };

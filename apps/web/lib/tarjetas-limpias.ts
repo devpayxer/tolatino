@@ -1,0 +1,13 @@
+import "server-only";
+import { nombresSub, type Resultado } from "./categoria";
+import type { Lang } from "./idioma";
+import type { Tarjeta } from "./tarjeta";
+import { armarTarjetas } from "./tarjetas";
+
+/* 30 dic (MF) · Las tarjetas de la app nueva del cliente: las MISMAS de lib/tarjetas.ts (mismas reglas, mismos permisos) más su tipo («Barbería»), que la tarjeta vieja traía
+   dentro de un rótulo. Consultas fijas: nunca una por negocio. */
+export type TarjetaL = Tarjeta & { que: string };
+export async function tarjetasLimpias(ciudad: string, items: Resultado[], lang: Lang, userId: string | null): Promise<TarjetaL[]> {
+  const [t, nom] = await Promise.all([armarTarjetas(ciudad, items, lang, userId), nombresSub([...new Set(items.flatMap((x) => x.subs.slice(0, 1)))], lang)]);
+  return t.map((x, i) => ({ ...x, que: nom.get(items[i]!.subs[0] ?? "") ?? "" }));
+}

@@ -10,6 +10,7 @@ import { actividad, contexto } from "@/lib/eventos";
 import { after } from "next/server";
 import { negociosMenu } from "@/lib/panel";
 import { panelLimpio } from "@/lib/panel-limpio";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { CompuertaApp } from "@/app/_cascara/Compuerta";
 import { landingEncendida } from "@/app/acceso/datos";
 
@@ -26,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   after(async () => { await (await import("@/lib/suscripcion")).procesar().catch(() => undefined); });
   // Correo (2q): reintenta lo pendiente (solo con SES; en el sandbox no sale nada). Un reloj propio llega con el lanzamiento.
   after(async () => { await (await import("@/lib/correo")).procesarCorreos().catch(() => undefined); });
-  const [t, landing] = await Promise.all([textosT(lang), landingEncendida()]), es = lang === "es";
+  const [t, landing, limpio] = await Promise.all([textosT(lang), landingEncendida(), clienteLimpio()]), es = lang === "es";
   const iniciales = u ? (((u.first_name?.[0] ?? "") + (u.last_name?.[0] ?? "")).toUpperCase() || "TL") : "";
   // Encabezado (prototipo locLabel / locShort): «Hazleton, PA · 5 mi · tú» o «Allentown, PA · pronto».
   const abierta = loc.c.status === "on", ctr = etiquetaCentro(loc, es);
@@ -41,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const c = (s: string) => s.replace("{c}", loc.c.name);
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <AppShell lang={lang} t={{ searchIn: c(t.searchIn), searchDesk: c(t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta}>
+    <AppShell lang={lang} t={{ searchIn: c(t.searchIn), searchDesk: c(t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta} limpio={limpio}>
       {aviso}{children}
     </AppShell>
     </AnchoInicial>

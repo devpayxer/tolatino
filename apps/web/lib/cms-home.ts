@@ -10,7 +10,7 @@ import type { Lang } from "./idioma";
 export const BLOQUES = ["categorias", "comunidad", "hoy", "abierto", "semana", "publica"] as const;
 export type BloqueHome = (typeof BLOQUES)[number];
 export type Par = { es: string; en: string };
-export type HomeCfg = { aviso: Par | null; bloques: { key: BloqueHome; on: boolean }[] };
+export type HomeCfg = { propio?: boolean; /* la ciudad tiene su orden guardado en el Super Admin */ aviso: Par | null; bloques: { key: BloqueHome; on: boolean }[] };
 export type Anuncio = { id: string; text: string };
 
 /* La lista completa y en orden: lo que dice la fila, más lo que falte (encendido) en su lugar de fábrica; lo desconocido se ignora. */
@@ -31,7 +31,7 @@ const TTL_MS = 15_000;
 const HOME = cacheConAviso({ ttlMs: TTL_MS, clave: (ciudad: string) => ciudad, siFalla: () => porDefecto(),
   cargar: async (ciudad: string): Promise<HomeCfg> => {
     const r = await db().query<{ notice: Par | null; blocks: unknown }>(`select notice, blocks from city_home_config where city_id = $1`, [ciudad]);
-    return r.rows[0] ? { aviso: r.rows[0].notice, bloques: normalizarBloques(r.rows[0].blocks) } : porDefecto();
+    return r.rows[0] ? { propio: true, aviso: r.rows[0].notice, bloques: normalizarBloques(r.rows[0].blocks) } : porDefecto();
   } });
 export const homeConfig = (ciudad: string): Promise<HomeCfg> => HOME.leer(ciudad);
 

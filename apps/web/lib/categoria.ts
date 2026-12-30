@@ -317,6 +317,14 @@ export async function nuevos(p: Punto, n: number): Promise<Resultado[]> {
   return r.rows.map(conFotos);
 }
 
+/* Los negocios de una lista ya elegida (p. ej. abiertoAhora), en su orden y con lo que pide la tarjeta. */
+export async function negociosPorId(p: Punto, ids: string[]): Promise<Resultado[]> {
+  if (!ids.length) return [];
+  const r = await db().query<Resultado & ConFotosJ>(`${CTE(p)} select ${COLUMNAS}, ${FOTOS("b")} ${DESDE} and b.id = any($2::text[]) limit 48`, [p.ciudad, ids.slice(0, 48)]);
+  const por = new Map(r.rows.map((x) => [x.id, conFotos(x)]));
+  return ids.flatMap((id) => por.get(id) ?? []);
+}
+
 /* Cuántos negocios activos tiene cada categoría desde el punto y radio elegidos (tarjetas de Negocios). */
 export async function conteos(p: Punto): Promise<Map<string, number>> {
   const r = await db().query<{ cat: string; n: number }>(

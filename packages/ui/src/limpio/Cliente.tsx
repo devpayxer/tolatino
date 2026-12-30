@@ -1,0 +1,74 @@
+"use client";
+/* «Limpio» para el cliente (30 dic, DECISIONES LV y MF): las piezas del dibujo aprobado. Trae su hoja (cliente.css); se carga aparte, solo con cliente.limpio encendido. */
+import "./cliente.css";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+
+export * from "./frase";
+
+const TRAZOS = {
+  atras: "M15 5l-7 7 7 7", sig: "M9 5l7 7-7 7", abajo: "M6 9l6 6 6-6", mas: "M12 5v14M5 12h14", menos: "M5 12h14", ok: "M5 12.5l4.5 4.5L19 7.5", x: "M6 6l12 12M18 6L6 18",
+  tel: "M7 4h3l1.5 4.5L9.5 10a11 11 0 0 0 4.5 4.5l1.5-2L20 14v3a3 3 0 0 1-3 3A13 13 0 0 1 4 7a3 3 0 0 1 3-3z", pin: "M12 21s7-6.3 7-11.5A7 7 0 0 0 5 9.5C5 14.7 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  hora: "M12 7v5l3.5 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", giro: "M8 20V11a3 3 0 0 1 3-3h8M15 4l4 4-4 4", tarj: "M3 7h18v11H3zM3 11h18", lupa: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5", camp: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4",
+  cor: "M12 20S4 15 4 9.5A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.5C20 15 12 20 12 20z", casa: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", tienda: "M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6", gente: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6",
+  cal: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5", yo: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", filtro: "M4 7h10M18 7h2M4 17h2M10 17h10M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  mapa: "M9 4L3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20", lista: "M4 6h16M4 12h16M4 18h16", mic: "M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4", bolsa: "M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0", comp: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8",
+  moto: "M6 18a2.5 2.5 0 1 0 0-.01M18 18a2.5 2.5 0 1 0 0-.01M8.5 17.5h6L17 8h-3M4 12h6l2 5.5", ale: "M12 4L2.5 20h19zM12 10v4.5M12 17.2v.01", gus: "M7 11v9H4v-9zM7 11l4-7a2.3 2.3 0 0 1 2.3 2.7L12.8 10H18a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 17 20H7", cand: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  mira: "M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3M12 19v3M2 12h3M19 12h3M12 12v.01", img: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5v.01", mal: "M4 8h16v11H4zM9 8V5h6v3M4 13h16", env: "M12 19V5M6 11l6-6 6 6", flecha: "M7 17L17 7M9 7h8v8", escu: "M12 3l7.5 3v5.5c0 4.5-3 7.5-7.5 9.5-4.5-2-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15 10",
+} as const;
+export type TrazoLc = keyof typeof TRAZOS;
+export function Ic({ n, s = 22, lleno }: { n: TrazoLc; s?: number; lleno?: boolean }) {
+  return <svg width={s} height={s} viewBox="0 0 24 24" fill={lleno ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TRAZOS[n]} /></svg>;
+}
+export const Estrella = ({ s = 15 }: { s?: number }) => <svg className="lc-est" width={s} height={s} viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.7L12 17.7 6.1 20.9l1.2-6.7L2.5 9.5l6.6-.9z" /></svg>;
+export const Verificado = ({ l }: { l: string }) => <svg className="lc-ver" width="17" height="17" viewBox="0 0 24 24" role="img" aria-label={l}><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M7.5 12.3l3 3 6-6.3" stroke="var(--tl-white)" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+/* La nota de un negocio: «4.8 ★ (212)», «3 reseñas» o «Nuevo». Cómo se dice lo decide el servidor (lib/tarjeta.ts, resenas). */
+export const Nota = ({ r, n }: { r: string; n: number }) => (/^\d(\.\d)?$/.test(r) ? <span className="lc-nt"><b>{r}</b><Estrella /> ({n})</span> : <span className="lc-nt"><b>{r}</b></span>);
+
+export function Seccion({ t, ver, onVer, id, extra, children, ...p }: { t: string; ver?: string; onVer?: () => void; id?: string; extra?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | undefined }) {
+  return <section className="lc-sec" id={id} {...p}><div className="lc-st"><h2>{t}</h2>{extra}{onVer && ver ? <button type="button" className="lc-lnk" aria-label={`${ver}: ${t}`} onClick={onVer}>{ver}</button> : null}</div>{children}</section>;
+}
+
+/* Una fila que se corre con el dedo; en la computadora, con flechas a los lados, que solo salen si hay más de ese lado. */
+export function Riel({ className = "", antes, despues, children }: { className?: string; antes: string; despues: string; children: ReactNode }) {
+  const r = useRef<HTMLDivElement>(null), [b, setB] = useState<[boolean, boolean]>([false, false]);
+  const mide = () => { const e = r.current; if (e) setB([e.scrollLeft > 4, e.scrollLeft + e.clientWidth < e.scrollWidth - 4]); };
+  useEffect(() => { const e = r.current; if (!e) return; mide(); const ro = new ResizeObserver(mide); ro.observe(e); return () => ro.disconnect(); }, []);
+  const va = (k: number) => r.current?.scrollBy({ left: k * r.current.clientWidth * 0.8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return <div className="lc-rc"><div ref={r} className={`lc-riel ${className}`} onScroll={mide}>{children}</div>
+    {b[0] ? <button type="button" className="lc-rf" data-a="" aria-label={antes} onClick={() => va(-1)}><Ic n="atras" /></button> : null}{b[1] ? <button type="button" className="lc-rf" data-d="" aria-label={despues} onClick={() => va(1)}><Ic n="sig" /></button> : null}</div>;
+}
+
+/* La hoja: sube desde abajo en el teléfono y sale en el centro en la computadora. Escape la cierra, el foco entra en ella y vuelve a donde estaba. */
+export function Hoja({ t, cerrarL, onCerrar, atras, atrasL, pie, children, ...p }: { t: string; cerrarL: string; onCerrar: () => void; atras?: () => void; atrasL?: string; pie?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | undefined }) {
+  const caja = useRef<HTMLElement>(null), fin = useRef(onCerrar); fin.current = onCerrar;
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null, o = document.body.style.overflow;
+    if (!caja.current?.contains(document.activeElement)) caja.current?.focus({ preventScroll: true });
+    document.body.style.overflow = "hidden";
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); fin.current(); return; }
+      if (e.key !== "Tab" || !caja.current) return;
+      const f = [...caja.current.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input,select,textarea,[tabindex='0']")].filter((x) => x.offsetParent !== null), a = f[0], z = f.at(-1), yo = document.activeElement;
+      if (e.shiftKey && (yo === a || yo === caja.current)) { e.preventDefault(); z?.focus(); } else if (!e.shiftKey && yo === z) { e.preventDefault(); a?.focus(); }
+    };
+    document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; if (antes?.isConnected) antes.focus?.({ preventScroll: true }); };
+  }, []);
+  return (
+    <div data-lc="" className="lc-velo" onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
+      <section ref={caja} role="dialog" aria-modal="true" aria-label={t} tabIndex={-1} data-escape="propio" className="lc-hoja" {...p}>
+        <header className="lc-hj">{atras ? <button type="button" className="lc-red" aria-label={atrasL} onClick={atras}><Ic n="atras" /></button> : <span />}<b>{t}</b><button type="button" className="lc-red" aria-label={cerrarL} onClick={onCerrar}><Ic n="x" /></button></header>
+        <div className="lc-hc">{children}</div>{pie ? <footer className="lc-hp">{pie}</footer> : null}
+      </section>
+    </div>);
+}
+
+/* El aviso corto de abajo («Guardado»), que se va solo. */
+export function useAvisoCorto() {
+  const [t, setT] = useState<string | null>(null), r = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (r.current) clearTimeout(r.current); }, []);
+  const avisar = useCallback((x: string) => { if (r.current) clearTimeout(r.current); setT(x); r.current = setTimeout(() => setT(null), 2800); }, []);
+  return { avisar, aviso: t ? <div data-lc=""><div role="status" className="lc-avi">{t}</div></div> : null };
+}
+/* El salto corto del corazón; nada si la persona pidió menos movimiento. */
+export const salta = (el: Element | null) => { if (el?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.3)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" }); };

@@ -10,7 +10,10 @@
     "./vitrina.css": "./src/vitrina.css",
     "./categoria.css": "./src/categoria.css",
     "./limpio.css": "./src/limpio.css",
-    "./limpio": "./src/panel/Limpio.tsx"
+    "./limpio": "./src/panel/Limpio.tsx",
+    "./limpio-cliente": "./src/limpio/Cliente.tsx",
+    "./limpio-iconos": "./src/limpio/IconoCliente.tsx",
+    "./limpio-frase": "./src/limpio/frase.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

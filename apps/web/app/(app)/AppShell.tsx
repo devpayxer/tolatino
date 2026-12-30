@@ -20,6 +20,8 @@ import { BarraDeMiPagina, vueltaDe } from "@/app/_negocio/BarraNegocio";
 
 // 27 dic · El menú del avatar (tus negocios, Mi cuenta y Cerrar sesión) solo se baja cuando quien tiene negocio lo toca.
 const MenuCuenta = dynamic(() => import("./MenuCuenta").then((m) => m.MenuCuenta));
+// 30 dic (MF) · La cabecera y la barra nuevas (interruptor cliente.limpio), con su letra y su hoja: solo se bajan con él encendido.
+const CabeceraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Cabecera)), BarraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Barra));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { SiteHeader, BottomNav } = UI as unknown as Record<"SiteHeader" | "BottomNav", ComponentType<any>>;
@@ -38,12 +40,12 @@ function useDesk() {
 const RUTAS: Record<string, string> = { home: "/", neg: "/negocios", com: "/comunidad", evt: "/eventos", me: "/cuenta" };
 const ICONOS = ["home", "store", "users", "ticket", "wallet"]; // prototipo navIcons
 
-export function AppShell(p: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean }) {
+export function AppShell(p: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; limpio?: boolean }) {
   // C-002 · Una página puede poner su propio buscador en el header (la categoría: «Buscar en Comida y Bebidas»).
   return <ProveedorBuscador>{(bp) => <Marco {...p} bp={bp} />}</ProveedorBuscador>;
 }
 
-function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, vuelta = false, bp }: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; bp: BuscadorPagina }) {
+function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, vuelta = false, limpio = false, bp }: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; limpio?: boolean; bp: BuscadorPagina }) {
   const desk = useDesk();
   const router = useRouter();
   const ruta = usePathname();
@@ -84,12 +86,17 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   };
   const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/camiones") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
   // Buscar en el teléfono es pantalla completa: sin encabezado ni barra inferior (prototipo showMHeader / showNav).
-  const pantallaCompleta = !desk && (ruta.startsWith("/buscar") || /^\/n\/[^/]+\/licencia/.test(ruta)); // Licencia: su propia barra (showMHeader false)
+  const pantallaCompleta = !desk && (ruta.startsWith("/buscar") || (limpio && /^\/(c\/|mapa)/.test(ruta)) /* las nuevas llevan su propia barra con volver y título */ || /^\/n\/[^/]+\/licencia/.test(ruta)); // Licencia: su propia barra (showMHeader false)
   // Pantallas de detalle (prototipo showMBrand): encabezado compacto y sin barra inferior en el teléfono.
   // C-002 · En el teléfono, la página de categoría lleva su buscador sobre la portada: el header va sin buscador (sigue la barra de abajo).
   const sinBuscador = !desk && ruta.startsWith("/c/");
   const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|pastel\/|semana\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/|venta\/|camiones)/.test(ruta);
   const ir = (id: string) => router.push(id === "me" && !yo ? "/entrar" : RUTAS[id] ?? "/");
+  const irBuscar = () => { abrirTeclado(bp?.ph ?? t.searchIn); router.push(bp?.href ?? "/buscar"); };
+  const cambiaIdioma = () => pasar(async () => { const r = await conRed(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); return { ok: true as const }; }); if (esFallo(r)) decir(r.msg[lang]); else refrescar(router); });
+  const publicar = () => (miPagina ? router.push(vueltaDe(miPagina.id)) : mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"));
+  const publicarL = miPagina ? (lang === "es" ? "Volver al panel" : "Back to dashboard") : mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish;
+  const alAvatar = () => (negocios.length ? setMenu(true) : router.push("/cuenta")), aLaCampana = () => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos"), sinLeer = yo && ruta !== "/avisos" ? avisos : 0;
   // 9h · Con el interruptor growth.landing (producción en acceso anticipado, 9t), «/» es la landing: trae su propio encabezado y su pie.
   if (landing && ruta === "/") return <>{children}</>;
   return (
@@ -102,7 +109,10 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
         onClickCapture={(e) => { let el = e.target as HTMLElement | null; while (el && !(el.tagName === "SPAN" && el.style.padding === "7px 11px")) el = el.parentElement; clic.current = el ? el.getBoundingClientRect() : null;
           // 9t · El campo de búsqueda del encabezado (escritorio): el desplegable se pone encima, con su mismo borde izquierdo.
           let f = e.target as HTMLElement | null; while (f && f.style?.padding !== "12px 14px 12px 16px") f = f.parentElement; clicBuscar.current = f ? f.getBoundingClientRect() : null; }}>
-        <SiteHeader
+        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={(desk && bp?.ph) || t.searchIn} entrar={t.login} publicar={publicarL}
+          fuerte={!!(miPagina || mio)} tabs={t.tabs} iniciales={yo?.iniciales} miembro={!!yo} avisos={sinLeer} onIr={ir} onIdioma={cambiaIdioma} onEntrar={() => router.push("/entrar")} onAvatar={alAvatar} onCampana={aLaCampana} onPublicar={publicar}
+          onCiudad={(r) => { clic.current = r; abrir(); }}
+          onBuscar={(r) => { if (!desk || ruta.startsWith("/buscar")) return irBuscar(); setDrop({ left: Math.max(16, Math.min(r.left, window.innerWidth - 780 - 16)), top: Math.max(8, r.top - 3), width: Math.max(r.width, 780) }); }} /> : <SiteHeader
           variant={desk ? "desktop" : "mobile"}
           compact={compacto || sinBuscador}
           city={ciudad.nombre}
@@ -113,26 +123,26 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           initials={yo?.iniciales}
           searchPlaceholder={desk ? bp?.ph ?? t.searchDesk : t.searchIn}
           loginLabel={t.login}
-          publishLabel={miPagina ? (lang === "es" ? "Volver al panel" : "Back to dashboard") : mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish}
+          publishLabel={publicarL}
           // 15 dic · Cada sección con su ícono ilustrado (IconoSeccion: Creattie estilo W con los colores de To'Latino).
           tabs={t.tabs.map((label, i) => { const id = (["home", "neg", "com", "evt"] as const)[i] ?? "home"; return { id, label, art: <UI.IconoSeccion id={id} size={30} /> }; })}
           activeTab={activo}
           onTab={ir}
           onHome={() => router.push("/")}
           onSearch={() => {
-            if (!desk || ruta.startsWith("/buscar")) { abrirTeclado(bp?.ph ?? t.searchIn); router.push(bp?.href ?? "/buscar"); return; }
+            if (!desk || ruta.startsWith("/buscar")) { irBuscar(); return; }
             const r = clicBuscar.current;
             setDrop(r ? { left: Math.max(16, Math.min(r.left, window.innerWidth - 780 - 16)), top: Math.max(8, r.top + r.height / 2 - 27), width: Math.max(r.width, 780) } : null);
           }}
           onCity={abrir}
-          onLang={() => pasar(async () => { const r = await conRed(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); return { ok: true as const }; }); if (esFallo(r)) decir(r.msg[lang]); else refrescar(router); })}
+          onLang={cambiaIdioma}
           onLogin={() => router.push("/entrar")}
-          onAvatar={() => (negocios.length ? setMenu(true) : router.push("/cuenta"))}
-          unread={yo && ruta !== "/avisos" ? avisos : 0}
-          onBell={() => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos")}
-          onPublish={() => (miPagina ? router.push(vueltaDe(miPagina.id)) : mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"))}
+          onAvatar={alAvatar}
+          unread={sinLeer}
+          onBell={aLaCampana}
+          onPublish={publicar}
           assetBase="/assets/"
-        />
+        />}
       </div>
       <div className={desk || pantallaCompleta || compacto ? "" : "pb-[96px]"}><Pendiente>{children}</Pendiente></div>
       {drop !== false && desk ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
@@ -140,7 +150,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
       {sel ? <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> : null}
       {menu && negocios.length ? <MenuCuenta es={lang === "es"} desk={desk} negocios={negocios} onClose={cerrarMenu} /> : null}
       {fallo}
-      {!desk && !pantallaCompleta && !compacto && (
+      {!desk && !pantallaCompleta && !compacto && (limpio ? <BarraNueva es={lang === "es"} items={t.nav} activo={activo || (ruta === "/cuenta" ? "me" : "")} onIr={ir} /> :
         <div className="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]">
           <BottomNav items={t.nav.map((label, i) => ({ id: ["home", "neg", "com", "evt", "me"][i], label, icon: ICONOS[i] }))} active={activo} onChange={ir} homeIndicator={false} />
         </div>
