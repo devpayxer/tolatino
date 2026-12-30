@@ -31,7 +31,7 @@ export function HoyLimpio({ L, es }: { L: Historia[]; es: boolean }) {
   const [v, setV] = useState<Historia | null>(null);
   return <><Riel className="lc-hoyr" antes={dosIdiomas(es, "Anterior", "Previous")} despues={dosIdiomas(es, "Siguiente", "Next")}>{L.map((x) => { const c = tarjetaHoy(x, es), p = c.posts[0]!, foto = p.image ?? x.logo; return (
     <button key={x.id} type="button" className="lc-hoy" data-hoy={x.id} data-fin={finHoy(x)} data-lisa={foto ? undefined : ""} aria-haspopup="dialog" onClick={() => setV(x)}>
-      {foto ? <Foto src={foto} alt="" ancho={240} /> : null}{c.posts.length > 1 ? <span className="lc-pasos" aria-hidden="true">{c.posts.map((_, i) => <i key={i} />)}</span> : null}
+      {foto ? <Foto src={foto} alt="" ancho={L.length < 5 ? 640 : 240} /> : null}{c.posts.length > 1 ? <span className="lc-pasos" aria-hidden="true">{c.posts.map((_, i) => <i key={i} />)}</span> : null}
       <span><small>{x.nombre}{c.distance ? `, ${bajito(c.distance)}` : ""}</small><b>{p.text}</b><small>{enFrase(p.type.split(" · ")[0])}{p.ago ? `, ${bajito(p.ago)}` : ""}</small></span></button>); })}</Riel>
     {v ? <VisorHoy h={v} es={es} onClose={() => setV(null)} /> : null}</>;
 }

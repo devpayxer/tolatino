@@ -20,6 +20,10 @@ import { contexto, evento } from "@/lib/eventos";
 import { after } from "next/server";
 import { PieWeb } from "../_legal/PieWeb";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
+import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { BuscarNuevo } from "../limpio/PuertaBuscar";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Buscar · To'Latino", "Search · To'Latino");
@@ -46,6 +50,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const CIUDAD = loc.ciudad;
   const [cats, TX] = await Promise.all([categorias(lang, loc.ciudad), textosT(lang)]); // 9n · sin las apagadas en la ciudad
   const nomCiudad = loc.c.name;
+  const limpio = await clienteLimpio(); // LV, MF · la pantalla nueva: mismos datos, otro dibujo
+  const pinta = (v: VistaBuscar) => (limpio
+    ? <BuscarNuevo v={v} gente={<IconoCliente k="k-gente" n={130} />} iconos={Object.fromEntries((v.explorar?.cats ?? []).map((c) => [c.slug, <IconoCliente key={c.slug} k={ICONO_DE_CATEGORIA[cats.find((x) => x.slug === c.slug)?.id ?? ""] ?? "k-pagina"} n={68} />]))} />
+    : <Buscar v={v} />);
   const q = String(sp.q ?? "").slice(0, 120).trim();
   const catSel = cats.find((c) => c.slug === sp.cat) ?? null;
   const extra = String(sp.f ?? "").split(",").filter((k) => FILTRABLES.has(k));
@@ -71,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         return { t, chips: [...E.grupos.map((g) => ({ l: (resaltar(t, [{ w: g.w, a: [g.w] }])[1] || g.w).toUpperCase(), tone: "neutral" })), ...E.intenciones.map((i) => ({ l: (es ? i.label.es : i.label.en).toUpperCase(), tone: "signal" }))] };
       })),
     ]);
-    return <Buscar v={{ ...base, explorar: { ejemplos: exs, tendencias: trend, cats: cats.map((c) => ({ slug: c.slug, l: c.label, full: c.name, icon: c.icon })), subs: [] }, res: null }} />;
+    return pinta({ ...base, explorar: { ejemplos: exs, tendencias: trend, cats: cats.map((c) => ({ slug: c.slug, l: c.label, full: c.name, icon: c.icon })), subs: [] }, res: null });
   }
 
   // ── Resultados ──
@@ -129,7 +137,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   }
 
   const [tarjetas0, nom, RZ] = await Promise.all([
-    armarTarjetas(CIUDAD, r.items, lang, u?.id ?? null),
+    (limpio ? tarjetasLimpias : armarTarjetas)(CIUDAD, r.items, lang, u?.id ?? null),
     nombresSub([...new Set(r.items.flatMap((x) => x.subs.slice(0, 1)))], lang),
     // 9t-2 · La razón de cada negocio que encajó por lo que vende («Tiene Mofongo de chicharrón · $12»): una consulta para toda la página.
     porQue(E, { punto: loc, ids: r.items.map((x) => x.id), userId: u?.id ?? null, vivo: completada }),
@@ -167,7 +175,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
 
   return (
     <>
-    <Buscar v={{
+    {pinta({
       ...base,
       res: {
         tab, total: r.total, parcial: r.parcial, nada, pagina, paginas: Math.max(1, Math.ceil(r.total / 10)), orden: orden ?? "rel",
@@ -194,7 +202,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         } : null,
         vacantes: VAC.total ? { total: VAC.total, alerta: alertaVac, items: VAC.items.map((x) => ({ id: x.id, biz: x.biz, negocio: x.bname, puesto: es ? x.title.es : x.title.en || x.title.es, logo: x.logo, pago: x.payFrom ? `$${(x.payFrom / 100).toFixed(x.payFrom % 100 ? 2 : 0)}${x.payTo ? `–$${(x.payTo / 100).toFixed(x.payTo % 100 ? 2 : 0)}` : ""}${L(" / hora", " / hour")}${x.tips ? L(" + propinas", " + tips") : ""}` : null })) } : null,
       },
-    }} />
+    })}
     <PieWeb />
     </>
   );

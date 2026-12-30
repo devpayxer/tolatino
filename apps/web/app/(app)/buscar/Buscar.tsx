@@ -3,16 +3,11 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
-import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
-import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Tarjeta } from "@/lib/tarjeta";
-import { avisameBusqueda } from "../acciones";
 import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import { marcaAnfitrion } from "@/lib/comunidad-comun";
-import { vacantesAvisame, vecinosMas } from "./acciones";
-import { useVoz } from "./voz";
 import { Peligro, type PeligroBuscar } from "./Peligro";
 import type { FilaVecino } from "./vecinos";
 import type { FilaPlato } from "./platos";
@@ -24,7 +19,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { T } from "@/lib/textos";
 import { fotoFondo } from "@tolatino/ui";
 import { usarTeclado } from "./teclado";
-import { useAvisoFallo } from "../AvisoFallo";
+import { useBuscar } from "./usar-buscar";
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "Tabs" | "SearchResultRow" | "UnderstoodBar" | "NotYetCard" | "EventCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,27 +57,12 @@ export type VistaBuscar = {
     vacantes?: { total: number; alerta: boolean; items: { id: string; biz: string; negocio: string; puesto: string; logo: string | null; pago: string | null }[] } | null;
   };
 };
-type Fila = { seccion: string; parts: [string, string, string]; image: string | null; icon: string | null; meta: string; right: string | null; rightColor: string | null; href: string };
-const RECIENTES = "tl-buscar-recientes";
-const leer = (): string[] => { try { const x = JSON.parse(localStorage.getItem(RECIENTES) ?? "[]"); return Array.isArray(x) ? x.filter((s) => typeof s === "string").slice(0, 8) : []; } catch { return []; } };
-const guardar = (l: string[]) => { try { localStorage.setItem(RECIENTES, JSON.stringify(l.slice(0, 8))); } catch { /* sin almacenamiento */ } };
-
+export type Fila = { kind: string; seccion: string; parts: [string, string, string]; image: string | null; icon: string | null; meta: string; right: string | null; rightColor: string | null; href: string };
 export function Buscar({ v }: { v: VistaBuscar }) {
-  const router = useRouter();
-  const ruta = usePathname();
-  const t = v.t;
-  const f = (s: string, x: Record<string, string | number>) => Object.entries(x).reduce((a, [k, val]) => a.replaceAll(`{${k}}`, String(val)), s);
-  const [q, setQ] = useState(v.q);
-  const [foco, setFoco] = useState(false);
-  const [sug, setSug] = useState<{ filas: Fila[]; intenciones: string[]; total: number; peligro?: PeligroBuscar | null; conteos?: { items: number; evts: number } } | null>(null);
-  const [rec, setRec] = useState<string[]>([]);
-  const [alerta, setAlerta] = useState(false);
-  const [ordenAbierto, setOrdenAbierto] = useState(false);
-  const [vecL, setVecL] = useState<FilaVecino[]>(v.res?.vecinos?.items ?? []), [vecMas, setVecMas] = useState<string | null>(v.res?.vecinos?.mas ?? null), [vecCarga, setVecCarga] = useState(false);
-  useEffect(() => { setVecL(v.res?.vecinos?.items ?? []); setVecMas(v.res?.vecinos?.mas ?? null); }, [v.res?.vecinos]);
   const inRef = useRef<HTMLInputElement>(null);
-  useEffect(() => setRec(leer()), []);
-  useEffect(() => setQ(v.q), [v.q]);
+  const [ordenAbierto, setOrdenAbierto] = useState(false);
+  const { router, ruta, t, f, q, setQ, foco, setFoco, sug, rec, quitarReciente, borrarRecientes, alerta, vecL, vecMas, vecCarga, vecinosMasCargar, buscar, ir, recomendar, fallo, pedirAlerta,
+    voz, mic, hablar, aceptarVoz, cancelarVoz, placeholder, verSugerencias, R, es, E2, conteoGo, secciones, preguntar, alertaVac, avisame } = useBuscar(v, inRef);
   // Llegando desde «Buscar»: la caja toma el foco (y el teclado ya abierto) sin volver a tocar. Va DESPUÉS de
   // poner la búsqueda de la dirección: lo ya escrito en el puente no se pisa.
   useEffect(() => {
@@ -92,56 +72,6 @@ export function Buscar({ v }: { v: VistaBuscar }) {
     return () => window.removeEventListener(evento, tomar);
   }, []);
 
-  // Sugerencias en vivo (150 ms después de dejar de escribir), solo si lo escrito es distinto a lo ya buscado.
-  useEffect(() => {
-    if (!q.trim() || q === v.q) { setSug(null); return; }
-    const c = new AbortController();
-    const id = setTimeout(() => {
-      fetch(`/api/buscar?q=${encodeURIComponent(q)}${v.cat ? `&cat=${v.cat.slug}` : ""}`, { signal: c.signal })
-        .then((r) => r.json()).then(setSug).catch(() => {});
-    }, 150);
-    return () => { clearTimeout(id); c.abort(); };
-  }, [q, v.q, v.cat]);
-
-  const buscar = (texto: string, extra?: Record<string, string>) => {
-    const s = texto.trim();
-    if (s) { const l = [s, ...leer().filter((x) => x.toLowerCase() !== s.toLowerCase())]; guardar(l); setRec(l); }
-    const p = new URLSearchParams();
-    if (s) p.set("q", s);
-    if (v.cat) p.set("cat", v.cat.slug);
-    for (const [k, val] of Object.entries(extra ?? {})) p.set(k, val);
-    setSug(null);
-    inRef.current?.blur();
-    router.push(`${ruta}?${p}`);
-  };
-  const ir = (p: Record<string, string | number | null>) => {
-    const u = new URL(location.href);
-    for (const [k, val] of Object.entries(p)) val == null || val === "" ? u.searchParams.delete(k) : u.searchParams.set(k, String(val));
-    router.push(`${u.pathname}?${u.searchParams}`);
-  };
-  const recomendar = `/recomendar?${new URLSearchParams(v.res?.falta || v.q ? { q: v.res?.falta?.t ?? v.q } : {})}`;
-  const [fallo, decir] = useAvisoFallo();
-  const pedirAlerta = async () => {
-    const r = await conRed(() => avisameBusqueda(v.res?.falta?.t ?? v.q, v.res?.falta?.slug ?? v.cat?.slug ?? null));
-    if (r.ok) setAlerta(true);
-    else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-    else decir(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
-  };
-  // 9m · Buscar con la voz (L95): el aviso la primera vez, la respuesta en Mi cuenta (o en este teléfono sin cuenta); 9t-2 · la misma lógica
-  // que el desplegable de escritorio (./voz.ts). Lo que se oye se busca como si se hubiera escrito.
-  const { voz, mic, hablar, aceptar: aceptarVoz, cancelar: cancelarVoz } = useVoz({ lang: v.lang, conSesion: v.conSesion, inicial: v.voz, onTexto: (x) => { setQ(x); buscar(x); } });
-
-  const placeholder = v.cat ? f(t.phCat, { x: v.cat.name }) : t.ph;
-  const verSugerencias = foco && !!q.trim() && q !== v.q && !!sug;
-  const R = v.res;
-  const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  // 9t · «N NEGOCIOS · N PLATOS Y SERVICIOS · N EVENTOS» (prototipo sugVals cnt): lo que hay en cada parte de los resultados.
-  const conteoGo = [sug?.total ? `${sug.total} ${sug.total === 1 ? t.negocio : t.negocios}` : "",
-    sug?.conteos?.items ? `${sug.conteos.items} ${sug.conteos.items === 1 ? E2("PLATO O SERVICIO", "DISH OR SERVICE") : E2("PLATOS Y SERVICIOS", "DISHES & SERVICES")}` : "",
-    sug?.conteos?.evts ? `${sug.conteos.evts} ${sug.conteos.evts === 1 ? E2("EVENTO", "EVENT") : E2("EVENTOS", "EVENTS")}` : ""].filter(Boolean).join(" · ") || t.irMeta;
-  const secciones = sug ? [...new Set(sug.filas.map((x) => x.seccion))] : [];
-
-  const preguntar = () => router.push(`/comunidad/nuevo?k=pregunta${v.q ? `&q=${encodeURIComponent(v.q)}` : ""}`);
   const fichaVecino = (x: FilaVecino, lineas: number) => (
     <button key={x.id} type="button" onClick={() => router.push(`/comunidad/p/${x.id}`)} className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-3.5 text-left">
       <span className="flex items-center gap-[9px]">
@@ -156,10 +86,6 @@ export function Buscar({ v }: { v: VistaBuscar }) {
       </span>
     </button>
   );
-  const vecinosMasCargar = async () => {
-    if (!vecMas || vecCarga) return; setVecCarga(true);
-    try { const r = await vecinosMas(v.q, vecMas); setVecL((l) => [...l, ...r.items.filter((y) => !l.some((z) => z.id === y.id))]); setVecMas(r.mas); } catch { /* sin red */ } finally { setVecCarga(false); }
-  };
   const lineaFija = <span className="text-[11.5px] font-semibold leading-[1.5] text-ink/60">{es ? LINEA_FIJA.es : LINEA_FIJA.en}</span>;
   const seccionVecinos = R?.vecinos && vecL.length > 0 && (
     <div data-screen-label="APP-BUSCAR · lo que dicen los vecinos" className="flex flex-col gap-2.5">
@@ -212,13 +138,6 @@ export function Buscar({ v }: { v: VistaBuscar }) {
 
   // 9m · Empleos en Buscar (L311): hasta 3 vacantes que encajan y «Avísame de nuevas vacantes» (con cuenta; si no, entra primero).
   const VA = R?.vacantes ?? null;
-  const [alertaVac, setAlertaVac] = useState(!!VA?.alerta);
-  const avisame = async () => {
-    if (!v.conSesion) { router.push(`/entrar?volver=${encodeURIComponent(`/buscar?q=${encodeURIComponent(v.q)}`)}`); return; }
-    const r = await conRed(() => vacantesAvisame());
-    if (r.ok) setAlertaVac(true);
-    else decir(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
-  };
   const seccionVacantes = VA && VA.items.length > 0 && (
     <div data-screen-label="APP-BUSCAR · empleos" className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-2.5">
@@ -483,13 +402,13 @@ export function Buscar({ v }: { v: VistaBuscar }) {
           </div>
           {rec.length > 0 && (
             <div className="flex flex-col gap-2.5">
-              <div className="flex items-baseline justify-between"><span className="font-display text-[18px] font-extrabold tracking-[-0.03em]">{t.recent}</span><button type="button" onClick={() => { guardar([]); setRec([]); }} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{t.clear}</button></div>
+              <div className="flex items-baseline justify-between"><span className="font-display text-[18px] font-extrabold tracking-[-0.03em]">{t.recent}</span><button type="button" onClick={borrarRecientes} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{t.clear}</button></div>
               <div className="overflow-hidden rounded-[17px] border border-line bg-white">
                 {rec.slice(0, 6).map((x, i) => (
                   <div key={x} className={`flex items-center gap-3 px-3.5 py-3 ${i ? "border-t border-ink/[.07]" : ""}`}>
                     <Icon name="clock" size={17} color="rgba(11,14,18,.6)" />
                     <button type="button" onClick={() => buscar(x)} className="min-w-0 flex-1 truncate text-left text-[14px] font-semibold">{x}</button>
-                    <button type="button" aria-label={t.clear} onClick={() => { const l = rec.filter((y) => y !== x); guardar(l); setRec(l); }} className="grid size-7 flex-none place-items-center"><Icon name="close" size={13} strokeWidth={2} color="rgba(11,14,18,.6)" /></button>
+                    <button type="button" aria-label={t.clear} onClick={() => quitarReciente(x)} className="grid size-7 flex-none place-items-center"><Icon name="close" size={13} strokeWidth={2} color="rgba(11,14,18,.6)" /></button>
                   </div>
                 ))}
               </div>

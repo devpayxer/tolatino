@@ -21,6 +21,10 @@ import { Armazon, type Atajo, type TarjetaVista } from "./Armazon";
 import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { Patrocinados } from "./Patrocinados";
 import { BuscarViaje } from "./BuscarViaje";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { deLista, tarjetasLimpias, type TarjetaL } from "@/lib/tarjetas-limpias";
+import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
+import type { ExtraLista } from "../../limpio/Lista";
 
 /* C-019 → C-021 · La página de las otras 16 categorías con la carcasa de Comida (Armazon.tsx) y UNA configuración por categoría (lib/categoria-vista.ts, CFGS;
    Prototipo TLBEL / TLHOG / TLCAT). Belleza: «Qué buscas» · «Tipo de lugar»; Hogar: una fila de 12 iconos y el aviso de emergencia; las 14: sus 8
@@ -65,11 +69,11 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     contarSubs(loc, cat, regla, condsDe("tipo")),
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
-  const ids = res.items.map((x) => x.id);
+  const ids = res.items.map((x) => x.id), limpia = await clienteLimpio();
   const [tarjetas, tradeNombres, spon0] = await Promise.all([
     armarTarjetas(loc.ciudad, res.items, lang, userId),
     Promise.resolve(C.nombre),
-    vit.length ? armarTarjetas(loc.ciudad, vit, lang, userId) : Promise.resolve([] as Tarjeta[]),
+    vit.length ? (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : Promise.resolve([] as Tarjeta[]),
   ]);
   void ids;
   const cuenta = (g: string, k: string) => { const i = todas.findIndex((x) => x.g === g && x.o.id === k); return i < 0 ? 0 : todo.n[i] ?? 0; };
@@ -192,10 +196,8 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     </EnlaceCat>) : null;
 
   /* TR-2 · «¿A dónde vas?»: los destinos y los días salen del servidor; sin ningún destino guardado no sale. Lo demás que ya estaba elegido sigue. */
-  const buscarViaje = viaje?.destinos.length ? <BuscarViaje accion={href({ destino: null, dia: null })} destino={viaje.destino?.id ?? ""} dia={viaje.dia ?? ""} destinos={viaje.destinos.map((x) => ({ id: x.id, l: (!es && x.label.en) || x.label.es }))}
-    dias={viaje.dias.map((d, i) => ({ id: d, l: i === 0 ? L("Hoy", "Today") : i === 1 ? L("Mañana", "Tomorrow") : diaViaje(d) }))}
-    txt={{ titulo: L("¿A dónde vas?", "Where are you going?"), destino: L("Destino", "Destination"), dia: L("Día", "Day"), todos: L("Cualquier destino", "Any destination"), cualquiera: L("Cualquier día", "Any day"), buscar: L("Buscar viaje", "Find a ride"),
-      nota: viaje.dia ? L("Con un lugar libre ese día.", "With a seat open that day.") : "" }} /> : null;
+  const datosViaje = viaje?.destinos.length ? { accion: href({ destino: null, dia: null }), destino: viaje.destino?.id ?? "", dia: viaje.dia ?? "", destinos: viaje.destinos.map((x) => ({ id: x.id, l: (!es && x.label.en) || x.label.es })), dias: viaje.dias.map((d, i) => ({ id: d, l: i === 0 ? L("Hoy", "Today") : i === 1 ? L("Mañana", "Tomorrow") : diaViaje(d) })), txt: { titulo: L("¿A dónde vas?", "Where are you going?"), destino: L("Destino", "Destination"), dia: L("Día", "Day"), todos: L("Cualquier destino", "Any destination"), cualquiera: L("Cualquier día", "Any day"), buscar: L("Buscar viaje", "Find a ride"),
+      nota: viaje.dia ? L("Con un lugar libre ese día.", "With a seat open that day.") : "" } } : null, buscarViaje = datosViaje ? <BuscarViaje {...datosViaje} /> : null;
 
   // ── Las tarjetas: todo viene de la consulta (lo que el negocio configuró); lo que no tiene dato no sale ──
   const etqFiltro = new Map(fs.map((f) => [f.key, f.label]));
@@ -285,8 +287,18 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     ? <EnlacePagina href={`/buscar/inventario?t=${cat === "NEG-DEALER" ? "carro" : "casa"}`} className="inline-flex items-center gap-1.5 rounded-full border text-[13px] font-bold"
         style={{ height: movil ? 44 : 36, padding: "0 14px", borderColor: movil ? "transparent" : "var(--tl-line-strong)" }}>{cat === "NEG-DEALER" ? L("Buscar carro", "Find a car") : L("Buscar casa", "Find a home")}</EnlacePagina> : null;
 
+  // 30 dic (MF) · Lo mismo, para la app nueva del cliente (cliente.limpio): el aviso, la fecha y el viaje, como datos.
+  const limpio: ExtraLista | undefined = limpia ? {
+    tarjetas: deLista(tarjetas, cards, res.items.map((b) => tradeNombres.get(b.subs[0] ?? "") ?? ""), es, cat), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
+    aviso: cfg.emergencia && gCuando && (nEm > 0 || emOn) ? { k: "emergencia", on: emOn, href: tog(gCuando, "h24"), cta: emOn ? L("Quitar", "Remove") : L("Ver ahora", "See now"), t: emOn ? L("Mostrando emergencias 24/7", "Showing 24/7 emergencies") : L("¿Emergencia en casa?", "Emergency at home?"), s: nEm === 1 ? L("1 negocio atiende 24/7", "1 business is on call 24/7") : L(`${nEm} negocios atienden 24/7`, `${nEm} businesses are on call 24/7`) }
+      : P.band?.sub_key && !cfg.emergencia ? { k: "banda", on: false, href: href({ sub: P.band.sub_key }), cta: P.band.cta[lang], t: P.band.title[lang], s: P.band.sub[lang] } : null,
+    fecha: tuFecha ? { l: nombreSub("tufecha"), on: sub === "tufecha", href: href({ sub: sub === "tufecha" ? null : "tufecha" }) } : null, viaje: datosViaje,
+    extra: cat === "NEG-DEALER" ? { l: L("Buscar carro", "Find a car"), href: "/buscar/inventario?t=carro" } : cat === "NEG-INMUEBLE" ? { l: L("Buscar casa", "Find a home"), href: "/buscar/inventario?t=casa" } : null,
+    vacio: n === 0 ? { t: filtrando ? t.emptyFilters : t.emptyNone.replace("{x}", P.title[lang].toLowerCase()).replace("{c}", nombreCiudad), s: t.emptyBody, borrar: filtrando ? limpiarTodo : null, invita: t.invite, icono: <IconoCliente k={ICONO_DE_CATEGORIA[cat] ?? "k-pagina"} n={110} /> } : null, recomendar: `/recomendar?cat=${cat}`,
+  } : undefined;
+
   return (
-    <Armazon clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifrasTxt} volverHref="/negocios"
+    <Armazon limpio={limpio} clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifrasTxt} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       banda={banda || tuFechaChip || buscarViaje ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{buscarViaje}{banda}{tuFechaChip}</div> : undefined}

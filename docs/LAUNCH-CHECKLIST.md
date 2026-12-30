@@ -2765,3 +2765,10 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (pruebas, 28 dic) `fe-turnos` no se corre de 11:40 PM a 12:30 AM de Pensilvania: necesita dos ventanas del mismo día, y a esa hora sale en rojo (así salió en 52224867519). Falta que esa parte sirva a cualquier hora.
 - [ ] **→ 9b** · (pruebas, 28 dic) `cobro-tardio-panel-ui` falló una vez aquí, en computadora: los botones bajaron 1 px (el defecto que vigila eran unos 300 px). Seis repeticiones en verde. Sin causa probada; sospecha: la letra que termina de cargar. No se le hace esperar a la letra, porque taparía ese defecto.
 - [ ] **→ 9b** · (menor, 27 dic) En un pedido ya cancelado, a «voy a llegar tarde a recoger» El Compa contesta que se está tardando y cómo cancelarlo (visto con el modelo simulado). Falta mirarlo con el modelo real y darle el estado del pedido antes de responder.
+
+## 30 dic · Cliente nuevo (LV, MF), sección 1 — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` nace apagado y es para todos a la vez. Encenderlo es del fundador, en Super Admin › Sistema, cuando estén servidas las secciones que quiera encender.
+- [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Fogones, para otro día», «Comida por semana», «Pedir presupuesto», «¿Qué carro tienes?» y tu pedido en marcha.
+- [ ] **→ 9b** · (menor, Cliente nuevo) «Sin cita» en Negocios: el dibujo lo trae y hoy no existe ese filtro para toda la ciudad.
+- [ ] **→ 9b** · (menor, Cliente nuevo) El pin gris del dibujo es «cerrado»; aquí es «fuera de tu radio», como hoy. Para pintar cerrado, el mapa tendría que recibir el horario.
+- [ ] **→ 9b** · **OK del fundador** (Cliente nuevo) Se quitó del Inicio la leyenda de colores del mapa chico y el título «El resto de la semana»: el dibujo no los lleva.
