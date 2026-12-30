@@ -62,6 +62,9 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     ok(await contiene(p1, 'Ese código no existe para este evento.'), 'un código que no existe: lo dice el servidor');
     await p1.fill('input[aria-label="Código de descuento"]', 'nueva10'); await clic(btn(p1, 'Aplicar'));
     ok(await contiene(p1, 'NUEVA10 aplicado. Pagas $3 menos.') && !!(await vis(p1.getByRole('button', { name: /^Continuar \$102$/ }))), 'el código: $3 menos y el total $102, del servidor');
+    // 30 dic · Sin foto, el icono del afiche se salía a la esquina de la pantalla y tapaba la barra: tiene que quedar dentro de su sitio.
+    const dentro = (p, caja) => p.evaluate((s) => { const c = document.querySelector(s), i = c?.querySelector('.lc-sinf'); if (!i) return false; const a = c.getBoundingClientRect(), b = i.getBoundingClientRect(); return b.width > 0 && b.left >= a.left - 1 && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1; }, caja);
+    ok(await dentro(p1, '.lc-evm0'), 'sin foto, el icono se queda en el sitio del afiche');
     ok(await desborde(p1) <= 0, 'escoger no se desborda en el teléfono');
     await p1.screenshot({ path: OUT + 'lcb-escoger-m.png', fullPage: true });
     await clic(p1.getByRole('button', { name: /^Continuar/ })); await p1.waitForURL(/\/eventos\/pagar\//);
@@ -80,6 +83,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     // 3 · La orden
     const COD = sql(`select string_agg(code, ',' order by id) from tickets where operation_id = ${OP}`).split(',');
     ok(await contiene(p1, '¡Listo, vas!') && await contiene(p1, 'Marisol P') && await p1.locator('[data-boleto]').count() === 3, 'la orden: «¡Listo, vas!», el nombre y los tres códigos');
+    ok(await dentro(p1, '.lc-bolf'), 'y en cada boleto también');
     const QR = await leerQR(p1, `[data-boleto="${COD[0]}"]`); ok(/^TL1\.[a-f0-9]{8}\.\d+\.\d+\.1\.1\./.test(QR ?? ''), 'el QR de la pantalla se lee y es el firmado');
     ok(await contiene(p1, 'Pagado con Visa 4242') && await contiene(p1, 'Si el evento se cancela, te devolvemos todo.'), 'el recibo y la política están a la vista');
     await p1.locator('.lc-bolq').first().click(); ok(await espera(async () => !!(await vis(p1.locator('[role="dialog"][aria-label="Código QR grande"] .lc-qrg')))), 'tocar el código lo abre grande');
