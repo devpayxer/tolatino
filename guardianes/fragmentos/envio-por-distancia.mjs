@@ -17,5 +17,5 @@ export function envioPorDistancia({ existsSync, falla, sinComent, ultimaFn }) {
   if (!sinComent(TP).includes("const l = leerTramos(entra);\n  if (!l.ok) return l;") || !sinComent(TP).includes("if (!b?.on) return")) no(TP, "al guardar se revisan los tramos y que la ciudad los tenga");
   const fn = ac.slice(ac.indexOf("export async function envioTramos"));
   if (!/await entrar\(id, "dlv"\);\s*if \(!a\) return SIN_ACCESO;/.test(fn.slice(0, 260)) || !fn.includes('auditar(c, a, "entrega.tramos"')) no(AC, "guardar los tramos pide el permiso Entrega y deja su auditoría");
-  if (!/between 1 and 5/.test(String(ultimaFn("tramos_envio_ok") ?? "")) || !/<= antes/.test(String(ultimaFn("tramos_envio_ok") ?? ""))) no("packages/db/migrations", "la base exige hasta 5 tramos, de menor a mayor");
+  if (!/between 1 and 5\b/.test(String(ultimaFn("tramos_envio_ok") ?? "")) || !/<= antes/.test(String(ultimaFn("tramos_envio_ok") ?? ""))) no("packages/db/migrations", "la base exige hasta 5 tramos, de menor a mayor");
 }

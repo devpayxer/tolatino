@@ -164,6 +164,11 @@ const CASOS = {
     await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
     return [{ donde: `operation_id = ${o}` }];
   },
+  // C-12 (1508) · La nota de un negocio sobre su cliente: la escribe su equipo (aquí, sin sus disparadores: solo hace falta la fila).
+  'cliente_notas.user_id': async (x) => {
+    await x.q(`set local session_replication_role = replica`); await x.q(`insert into cliente_notas (business_id, user_id, city_id, nota) values ($1, $2, 'hzl', 'Sin cilantro')`, [x.biz, x.D]); await x.q(`set local session_replication_role = origin`);
+    return [{ donde: `business_id = '${x.biz}'` }];
+  },
   // P-3 (0558) · Lo apartado en un mercado de agricultores (no cobra nada) se mueve, también en el puesto que lleva la cuenta que queda.
   'puesto_apartados.user_id': async (x) => {
     const aparta = async (nombre) => { const p = (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre) values ('mercado-agricultores-hzl', 'hzl', $1) returning id`, [nombre])).id;

@@ -1,6 +1,9 @@
 "use server";
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
+import { txAcceso } from "@/lib/acceso-db";
+import { guardarDiaEmpieza } from "@/lib/cierre-dia";
+import { guardarNotaCliente } from "@/lib/clientes-comida";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { estacionHecha, guardarEstacion, platosAEstacion, quitarEstacion } from "@/lib/cocina-estaciones";
@@ -67,5 +70,23 @@ export async function cocinaHecha(id: string, x: { numero: string; estacion: str
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   const r = await tx((c) => estacionHecha(c, a.negocio.id, a.yo.id, { numero: String(x?.numero ?? ""), estacion: typeof x?.estacion === "string" ? x.estacion : null, hecha: x?.hecha === true }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+
+/* A qué hora empieza el día del negocio (Cobros › Cierre del día). */
+export async function diaEmpieza(id: string, hora: number): Promise<Res> {
+  const a = await entrar(id, "pay");
+  if (!a) return SIN_ACCESO;
+  return cambia(a, (c) => guardarDiaEmpieza(c, a.negocio.id, hora), "cierre.dia_empieza", (r) => [{ hora: r.antes }, { hora: r.v }]);
+}
+/* La nota del equipo sobre un cliente. La auditoría dice que cambió, nunca de quién ni qué dice. */
+export async function notaCliente(id: string, cliente: string, texto: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await txAcceso({ negocio: a.negocio.id }, async (c) => {
+    const x = await guardarNotaCliente(c, a.negocio.id, a.yo.id, cliente, texto);
+    if (x.ok && (x.habia || x.hay)) await auditar(c, a, "clientes.nota", { nota: x.habia }, { nota: x.hay });
+    return x;
+  });
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
