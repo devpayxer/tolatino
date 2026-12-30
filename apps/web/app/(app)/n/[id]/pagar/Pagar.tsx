@@ -39,7 +39,7 @@ import dynamic from "next/dynamic";
 import { dirPredeterminada } from "../../../cuenta/acciones";
 import type { DatosPagar, DirPagar } from "./limpio/tipos";
 
-const PagarNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PagarNuevo)); // 30 dic (LV) · solo se baja con cliente.limpio encendido
+const PagarNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PagarNuevo), { loading: () => null }); // 30 dic (LV) · solo se baja con cliente.limpio encendido
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;

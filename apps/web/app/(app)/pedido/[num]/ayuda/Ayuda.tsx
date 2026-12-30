@@ -24,7 +24,7 @@ const CON_FOTO = new Set<Motivo>(["danado", "equivocado", "falta"]); // P-2b · 
 const POR_PLATO = new Set<Motivo>(["falta", "equivocado", "frio", "danado"]);
 
 /* 30 dic (LV, MG) · Con cliente.limpio, lo mismo con el dibujo nuevo (Vista.tsx). */
-const AyudaNueva = dynamic(() => import("./Vista").then((m) => m.AyudaNueva));
+const AyudaNueva = dynamic(() => import("./Vista").then((m) => m.AyudaNueva), { loading: () => null });
 export function Ayuda({ limpio = false, p, puede, delivery, repone, conFoto, soloNoLlego, soloNoListo, tambienNoLlego, noRecogido, noEntregado, lineas, plazoH, es }: { limpio?: boolean; soloNoListo: boolean; tambienNoLlego: boolean; noRecogido: boolean; /* S-89 */ p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; noEntregado: boolean /* P-2b · el negocio lo cerró sin entregarlo */; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();

@@ -16,7 +16,7 @@ import { CodigoRecoger } from "./CodigoRecoger";
 import dynamic from "next/dynamic";
 import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 
-const PedidoConFecha = dynamic(() => import("./limpio/Fecha").then((m) => m.PedidoConFecha));
+const PedidoConFecha = dynamic(() => import("./limpio/Fecha").then((m) => m.PedidoConFecha), { loading: () => null });
 
 export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null, limpio = null }: { limpio?: ReactNode | null /* 30 dic (MG) · su dibujo: con cliente.limpio, la vista nueva */;  p: PedidoVista; f: FogonPedido; es: boolean; franja?: ReactNode; hoy?: boolean /* es el día de recoger */; guarda?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);

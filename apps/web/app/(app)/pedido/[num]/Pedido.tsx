@@ -45,7 +45,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
 /* 30 dic (LV, MG) · Con cliente.limpio, la misma lógica de aquí pintada con el dibujo nuevo (limpio/Vista.tsx). dib: su ilustración, ya hecha en el servidor. */
-const PedidoNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PedidoNuevo));
+const PedidoNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PedidoNuevo), { loading: () => null });
 export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { limpio?: { dib: ReactNode; codigo: string | null } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);

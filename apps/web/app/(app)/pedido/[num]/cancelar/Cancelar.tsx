@@ -20,7 +20,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
 /* 30 dic (LV, MG) · Con cliente.limpio, lo mismo con el dibujo nuevo. */
-const CancelarNuevo = dynamic(() => import("./Vista").then((m) => m.CancelarNuevo));
+const CancelarNuevo = dynamic(() => import("./Vista").then((m) => m.CancelarNuevo), { loading: () => null });
 export function Cancelar({ p, es, limpio = false }: { p: PedidoVista; es: boolean; limpio?: boolean }) {
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase); // F-1 · un pedido para otro día no se llama encargo
   const router = useRouter();

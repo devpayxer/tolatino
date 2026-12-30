@@ -22,7 +22,7 @@ import { aceptarLugarNuevo } from "./acciones";
 import dynamic from "next/dynamic";
 import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 
-const PedidoConFecha = dynamic(() => import("./limpio/Fecha").then((m) => m.PedidoConFecha));
+const PedidoConFecha = dynamic(() => import("./limpio/Fecha").then((m) => m.PedidoConFecha), { loading: () => null });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { OrderTracker } = UI as unknown as Record<"OrderTracker", ComponentType<any>>;
