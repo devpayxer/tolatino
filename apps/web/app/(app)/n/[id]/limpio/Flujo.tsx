@@ -17,7 +17,7 @@ import { plazoDeCita } from "../acciones-cita";
 import { enFrase } from "./Comun";
 
 const hay = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== false && v !== "—";
-export const fr = (x: ReactNode): ReactNode => (typeof x === "string" ? enFrase(x) : x);
+export const fr = (x: ReactNode): ReactNode => (typeof x === "string" ? (x === x.toUpperCase() ? enFrase(x) : x.replace(/ · /g, ", ")) : x); // solo lo que viene EN MAYÚSCULAS: «PUC» o «USDOT» en medio de una frase se quedan
 
 export type BarraFlujo = { k?: string; v?: string; cta: string; al: () => void; off?: boolean; nota?: string; falta?: string | null };
 /* El pie: el monto, el botón, y debajo lo que falta o cómo se cobra. `enLado`: en la columna de la computadora. */
@@ -31,10 +31,10 @@ export function Flujo({ es, pantalla, etiqueta, titulo, sub, pasos, paso = 0, ir
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), desk = useAncho() >= 1024, P = pasos[paso] ?? pasos[0]!, bl = barraLado === undefined ? barra : barraLado, mal = error ? <AvisoLf tono="ro" alerta data-pieza="error-envio" caja={verAviso} t={error} /> : null;
   return <div data-lc="" className="lf-raiz" data-pantalla={pantalla} data-flujo="limpio">{desk ? <div className="lf-pag" data-screen-label={`${etiqueta} · desktop`}>
       <BarraLf t={titulo} atrasL={E2("Volver", "Back")} onAtras={volver} />{sub ? <p className="lcf-sub">{sub}</p> : null}
-      <div className="lf-dosc"><div className="lf-izq lcf-izq">{izq}</div><aside className="lf-lado lcf-lado">{lado}{mal}{bl ? <PieFlujo b={bl} enLado /> : null}</aside></div></div>
+      <div className="lf-dosc"><div className="lf-izq lcf-izq">{izq}</div>{lado || bl || mal ? <aside className="lf-lado lcf-lado" data-solo={lado ? undefined : ""}>{lado}{mal}{bl ? <PieFlujo b={bl} enLado /> : null}</aside> : null}</div></div>
     : <><div className="lf-pag lcf-tel" data-screen-label={etiqueta} data-conpie={barra ? "" : undefined}><BarraLf t={pasos.length > 1 ? P.t : titulo} atrasL={E2("Volver", "Back")} onAtras={() => { if (paso > 0 && irA) { irA(paso - 1); window.scrollTo({ top: 0 }); } else volver(); }} />
         {pasos.length > 1 ? <div className="lcf-pasos" role="img" aria-label={E2(`Paso ${paso + 1} de ${pasos.length}`, `Step ${paso + 1} of ${pasos.length}`)}>{pasos.map((x, i) => <i key={x.t} data-si={i <= paso ? "" : undefined} />)}</div> : null}
-        <div className="lcf-izq" key={paso}>{P.c}{mal}</div></div>{barra ? <div className="lf-barra" data-screen-label={barraEtiqueta ?? `${etiqueta} · barra`}><PieFlujo b={barra} /></div> : null}</>}{capas}</div>;
+        {sub && pasos.length === 1 ? <p className="lcf-sub">{sub}</p> : null}<div className="lcf-izq" key={paso}>{P.c}{mal}</div></div>{barra ? <div className="lf-barra" data-screen-label={barraEtiqueta ?? `${etiqueta} · barra`}><PieFlujo b={barra} /></div> : null}</>}{capas}</div>;
 }
 /* Un bloque con su título. */
 export const Tramo = ({ t, d, children, ...p }: { t?: ReactNode; d?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | undefined }) => <section className="lcf-tr" {...p}>{t ? <h2>{fr(t)}</h2> : null}{d ? <p className="lc-gris">{d}</p> : null}{children}</section>;
