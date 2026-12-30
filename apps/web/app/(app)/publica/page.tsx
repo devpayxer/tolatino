@@ -10,6 +10,9 @@ import type { Borrador, CatalogoPublica, PlantillaCat } from "./logica";
 import { valores } from "@/lib/config";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { Publica } from "./Publica";
+import { PublicaNueva } from "./limpio/Puerta";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente, ICONO_DE_CATEGORIA } from "@tolatino/ui/limpio-iconos";
 import { sigueDe } from "@/lib/onb/alta-sigue";
 import { titulo } from "@/lib/titulo";
 import { compraDigitalAqui } from "@/lib/tiendas/reglas";
@@ -43,11 +46,12 @@ export default async function Page() {
   const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap }, control, casaPide: !!casa.rows[0]?.pide };
   const nombre = u ? { nombre: [u.first_name, u.last_name?.[0] ? `${u.last_name[0]}.` : ""].filter(Boolean).join(" ") || u.nick || "", primero: u.first_name ?? "" } : null;
   const sigue = r?.business_id ? (await sigueDe(r.business_id)).filter((x) => vende || x.k !== "pro") : []; // «Lo que sigue»: la misma lista que al publicar
-  return (
-    <Publica v={{
+  const datos = {
       lang, subs, catsOff: cats.rows.filter((x) => x.off).map((x) => x.id), catalogo, ciudad: loc.c.name, tz: loc.c.tz, ciudadId: loc.ciudad, usuario: nombre, prueba: ENTORNO !== "produccion", vende,
       inicial: r && !r.business_id ? { paso: r.step, d: r.answers } : null,
       publicado: r?.business_id ? { id: r.business_id, nombre: r.name ?? "", minutos: r.minutos ?? 0, hasta: r.hasta ? diaMes2(r.hasta, r.tz) : { es: "", en: "" }, items: r.items, fotos: r.fotos, sigue } : null,
-    }} />
-  );
+    };
+  // cliente.limpio · La app nueva: la misma lógica con la vista nueva; los dibujos de las categorías se pintan aquí.
+  if (await clienteLimpio()) return <PublicaNueva v={datos} dib={Object.fromEntries(Object.entries(ICONO_DE_CATEGORIA).map(([c, k]) => [c, <IconoCliente key={c} k={k} n={46} />]))} />;
+  return <Publica v={datos} />;
 }

@@ -22,7 +22,12 @@ const fila = { display: "flex", alignItems: "center", gap: 12, padding: "10px 0"
 const ayuda = { font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" } as const;
 
 /* Paso 2 · Datos de tu especialidad: solo lo que piden sus especialidades (biz_fields), con las listas cerradas del panel. */
-export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: boolean; auto: AutoAlta | null }) {
+/* Lo que recibe la vista nueva (limpio/Paso2.tsx). */
+export type CtxAuto = {
+  d: Borrador; es: boolean; P: ReturnType<typeof pide>; e: NonNullable<Borrador["esp"]>; t: NonNullable<Borrador["tool"]>; todas: boolean; verTodas: () => void; zona: boolean; garantia: number | null;
+  setEsp: (k: string, v: boolean | string[]) => void; setTool: (p: Partial<NonNullable<Borrador["tool"]>>) => void;
+};
+export function PreguntasAuto({ d, up, es, auto, Vista }: { d: Borrador; up: Up; es: boolean; auto: AutoAlta | null; Vista?: ComponentType<CtxAuto> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), S = subsElegidas(auto, d.subs), P = pide(S), e = d.esp ?? {}, t = d.tool ?? {};
   const [todas, setTodas] = useState(false);
   if (!auto || !S.length) return null;
@@ -40,6 +45,7 @@ export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: bo
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{espEtiqueta(k, !es)}</div>{sub ? <div style={{ marginTop: 2, ...ayuda }}>{sub}</div> : null}</div>
     </div>);
   const zona = !needZone(opOf(d)) && P.has("zona"), warr = t.warr?.[0] ?? null;
+  if (Vista) return <Vista {...{ d, es, P, e, t, todas, zona, setEsp, setTool }} garantia={warr} verTodas={() => setTodas(true)} />;
   return (
     <div data-screen-label="ONB-NEG-C1 · datos de tu especialidad" style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 6 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
