@@ -28,13 +28,16 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { faltaTarjeta } from "@/lib/otra-tarjeta";
 import { llave } from "@/lib/llaves-proveedores";
 import { OtraTarjeta } from "../../pago/OtraTarjeta";
+import { OtraTarjetaLimpia } from "../../pago/limpio/PuertaOtra";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
 
 /* APP-NEG-PEDIDO (prototipo ordVals): el pedido que hizo la persona. Solo lo ve quien lo hizo. */
 export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams?: Promise<{ alergia?: string }> }) {
-  const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
+  const [{ num }, lang, u, limpio] = await Promise.all([params, idioma(), yo(), clienteLimpio()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pedido/${num}`)}`);
   const [p0, a, alc, al] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null), peticionDePedido(num, { usuario: u.id })]);
   if (!p0) notFound();
@@ -52,7 +55,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const guarda = p.status === "confirmed" && !p.delivery && p.stage === "ready" ? await guardaDelCliente(u.id, num) : null; // listo: hasta cuándo se lo guardan
   // 25 dic (dinero) · Aceptado y la tarjeta ya no se deja cobrar: se paga con otra desde aquí (lib/otra-tarjeta.ts decide).
   const falta = p.pago?.estado === "failed" && p.status === "confirmed" ? await faltaTarjeta({ usuario: u.id }, num) : 0, modo = falta ? await modoDeOperacion(num) : "apagado";
-  const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
+  const Otra = limpio ? OtraTarjetaLimpia : OtraTarjeta;
+  const otra = falta && modo !== "apagado" ? <Otra numero={num} monto={falta} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
   // F-3 · Un pedido de una venta con fecha: confirmado y para recoger, su pantalla; en cualquier otro caso la de siempre, con su código encima si lo tiene.
   const fog = await fogonDePedido(u.id, num);
   const codigo = fog?.codigo ?? ((p.encargo?.clase === "encargo" || p.encargo?.clase === "semana" || p.encargo?.clase === "parada") && !p.delivery ? await codigoMedida(u.id, num) : null); // C-7c · un pastel a la medida y la comida de una semana también se recogen con su código
@@ -66,5 +70,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (fog && !p.delivery && p.status === "confirmed" && (p.stage === "accepted" || p.stage === "preparing" || (hoy && p.stage === "ready")) && !tarde && !a?.a && !a?.puede)
     return <><FogonListo p={p} f={fog} es={lang === "es"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}</>} hoy={hoy} guarda={guarda} /><MomentoAvisos es={lang === "es"} /></>;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}{codigo ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
+  // 30 dic (LV, MG) · La ilustración del estado, del dibujo aprobado; con el interruptor apagado no se pide.
+  const viene = p.delivery && p.stage === "on_the_way", dibujo = p.status === "done" || p.stage === "ready" && !p.delivery || p.stage === "picked_up" || p.stage === "delivered" || viene && p.repartidor?.llego ? "z-llego" as const : p.status !== "confirmed" || tarde || drive?.fase === "fallo" ? "z-hora" as const : viene ? "z-moto" as const : "z-chef" as const;
+  return <><Pedido limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }

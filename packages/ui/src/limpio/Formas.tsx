@@ -66,8 +66,8 @@ export function HorasLf({ l, horas, sel, onSel, dos }: { l: string; horas: { id:
   return <div role="group" aria-label={l} className="lf-hrs" data-dos={dos ? "" : undefined}>{horas.map((h) => <button key={h.id} type="button" data-hora={h.id} aria-pressed={sel === h.id} disabled={h.off} onClick={() => onSel(h.id)}><span>{h.t}</span>{h.nota ? <small>{h.nota}</small> : null}</button>)}</div>;
 }
 /* Los pasos de algo en curso: los hechos y el de ahora (con su avance, de 0 a 1), en morado. */
-export function PasosLf({ l, pasos, ya, avance = 0.5 }: { l: string; pasos: string[]; ya: number; avance?: number }) {
-  return <ol className="lf-pas" aria-label={l}>{pasos.map((p, i) => <li key={p} data-si={i <= ya ? "" : undefined} aria-current={i === ya ? "step" : undefined}><u aria-hidden="true"><i style={{ width: i < ya ? "100%" : i === ya ? `${Math.max(8, Math.min(1, avance) * 100)}%` : 0 }} /></u>{p}</li>)}</ol>;
+export function PasosLf({ l, pasos, horas, ya, avance = 0.5 }: { l: string; pasos: string[]; horas?: string[] /* la hora de cada uno, debajo */; ya: number; avance?: number }) {
+  return <ol className="lf-pas" aria-label={l}>{pasos.map((p, i) => <li key={p} data-si={i <= ya ? "" : undefined} aria-current={i === ya ? "step" : undefined}><u aria-hidden="true"><i style={{ width: i < ya ? "100%" : i === ya ? `${Math.max(8, Math.min(1, avance) * 100)}%` : 0 }} /></u>{p}{horas?.[i] ? <small>{horas[i]}</small> : null}</li>)}</ol>;
 }
 export type TonoLf = "ok" | "av" | "vi" | "ro" | "";
 export const EstadoLf = ({ tono = "", children }: { tono?: TonoLf; children: ReactNode }) => <span className="lf-est" data-tono={tono || undefined}>{children}</span>;
