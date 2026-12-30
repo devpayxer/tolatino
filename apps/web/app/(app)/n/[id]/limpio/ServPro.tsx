@@ -43,7 +43,7 @@ export function PrHojaL({ v }: { v: Pr }) {
         <Caja t={E2("El total", "The total")} pantalla="Servicio · el total">
           <Renglon a={E2(`Honorario de ${pp.negocio.nombre}`, `${pp.negocio.nombre} fee`)} b={usd(s.cents)} />
           <Renglon a={E2("Tarifa del gobierno (se paga aparte, a la agencia)", "Government fee (paid separately, to the agency)")} b={usd(s.gov)} />
-          <Renglon a={<b>Total</b>} b={`${s.desde ? E2("Desde ", "From ") : ""}${usd(s.cents + s.gov)}`} />
+          <Renglon a={<b>Total</b>} b={P.l} />
         </Caja>) : null}
       {s.gx ? <Aviso ic="law" t={E2("Este precio no incluye la tarifa del gobierno. Se paga aparte, a la agencia: la oficina te dice cuánto es.", "This price does not include the government fee. It is paid separately, to the agency: the office tells you how much.")} /> : null}
       {s.una ? <Aviso ic="calendar" t={E2("Cita de una vez: ese día se hace y lo pagas en la oficina.", "One-time appointment: it is done that day and you pay at the office.")} /> : null}

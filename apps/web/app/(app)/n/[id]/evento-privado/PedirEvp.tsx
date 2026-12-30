@@ -24,7 +24,7 @@ const sumar = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z
 export const diaCorto = (ymd: string, es: boolean) => { const d = new Date(`${ymd}T12:00:00Z`), w = DOW(es)[d.getUTCDay()]!, m = MESL(es)[d.getUTCMonth()]!; const ww = w.charAt(0) + w.slice(1).toLowerCase(); return es ? `${ww} ${d.getUTCDate()} ${m}` : `${ww} ${m} ${d.getUTCDate()}`; };
 export const TURNOS = (E2: (a: string, b: string) => string): [string, number[]][] => [[E2("Almuerzo", "Lunch"), [660, 690, 720, 750, 780, 810, 840]], [E2("Cena", "Dinner"), [1050, 1080, 1110, 1140, 1170, 1200, 1230]]];
 
-const PedirEvpL = dynamic(() => import("./PedirEvpL").then((m) => m.PedirEvpL)); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePedirEvp)
+const PedirEvpL = dynamic(() => import("./PedirEvpL").then((m) => m.PedirEvpL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePedirEvp)
 export type PropsPedirEvp = Parameters<typeof usePedirEvp>[0];
 export function usePedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), a = x.aj;

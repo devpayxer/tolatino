@@ -4,11 +4,10 @@
 import { useEffect, useState, useTransition } from "react";
 import { diaFiesta, dispoFiesta, EVT, findes, GUESTS, metaFiesta, precioFiesta, sumarDias, WHERE } from "@/lib/fiestas-comun";
 import { verAviso } from "@/lib/ver-aviso";
-import type { Fi } from "../Fiesta";
+import { usd, type Fi } from "../Fiesta";
 import { enFrase } from "./Comun";
 import { Aviso, Caja, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo, type FilaD } from "./PestServicio";
 
-const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 function TuFecha({ v, cap }: { v: Fi; cap?: number | null }) {
   const { E2, fecha, fp, es } = v;
   if (!v.pro) return null;

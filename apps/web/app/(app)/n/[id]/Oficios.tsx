@@ -257,28 +257,9 @@ export function OfTab({ v, desk }: { v: Of; desk: boolean }) {
   );
 }
 
-/* La hoja del servicio (Servicio · opciones). */
-export function OfHoja({ v }: { v: Of }) {
-  const router = useRouter();
-  const { op, E2, es, hoja: q, auto } = v;
-  if (!q) return null;
-  const s0 = op.servicios.find((x) => x.id === q.svc);
-  if (!s0) return null;
-  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
-  const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
-  const a = s.a ?? {};
-  // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
-  // Con el perfil del servicio: el vehículo es obligatorio (como siempre), opcional (se puede seguir sin él) o no se pide (ni bloquea ni se muestra, y el precio por tamaño no lo toma de él).
-  const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
-  const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
-  const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
-  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
-    opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
-  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
-    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
-  if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
-    done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
-    onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
+/* La cuenta de la hoja del servicio (total, lo que vale con cotización, depósito y lo que se lee): UNA sola para la hoja de hoy y la del estilo Limpio (limpio/ServOficios.tsx). */
+export function cuentaHoja(v: Of, q: Hoja, s: ReturnType<typeof conVisitaCot<OficioPub>>, s0: OficioPub, szIdx: number | null) {
+  const { op, E2, es, auto } = v, a = s.a ?? {};
   const extras = a.x ?? [];
   const base = a.sz ? a.sz[szIdx ?? 0]! : s.cents, F = conLoQueFalta(s.opts, q.opts); // lo que falta por elegir cuenta con lo más barato, como en la lista
   let dur = s.dur ?? 0;
@@ -301,6 +282,32 @@ export function OfHoja({ v }: { v: Of }) {
   // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
   const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
   const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
+  return { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL };
+}
+
+/* La hoja del servicio (Servicio · opciones). */
+export function OfHoja({ v }: { v: Of }) {
+  const router = useRouter();
+  const { op, E2, es, hoja: q, auto } = v;
+  if (!q) return null;
+  const s0 = op.servicios.find((x) => x.id === q.svc);
+  if (!s0) return null;
+  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
+  const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
+  const a = s.a ?? {};
+  // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
+  // Con el perfil del servicio: el vehículo es obligatorio (como siempre), opcional (se puede seguir sin él) o no se pide (ni bloquea ni se muestra, y el precio por tamaño no lo toma de él).
+  const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
+  const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
+  const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
+  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
+    opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
+  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
+    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
+  if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
+    done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
+    onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
+  const { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL } = cuentaHoja(v, q, s, s0, szIdx);
   const pend = groups.find((g) => !g.done), bad = !casaCot && ((!!cpU && !cpU.ok) || !!zipM), sinDato = auto ? vehM === "req" && !v.veh : !casaCot && !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.

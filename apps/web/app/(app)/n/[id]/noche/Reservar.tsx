@@ -30,7 +30,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 export const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 export const OCC = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["bailar", E2("A bailar", "Dancing")], ["cumple", E2("Cumpleaños", "Birthday")], ["despedida", E2("Despedida", "Farewell")], ["celebra", E2("Celebración", "Celebration")]]; };
 
-const NocheL = dynamic(() => import("./NocheL").then((m) => m.NocheL)); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useReservarNoche)
+const NocheL = dynamic(() => import("./NocheL").then((m) => m.NocheL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useReservarNoche)
 export type PropsReservarNoche = Parameters<typeof useReservarNoche>[0];
 export function useReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pax0: number }) {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);

@@ -36,7 +36,7 @@ function Caja({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-const DetallesL = dynamic(() => import("./DetallesL").then((m) => m.DetallesL)); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useDetalles)
+const DetallesL = dynamic(() => import("./DetallesL").then((m) => m.DetallesL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useDetalles)
 export type PropsDetalles = Parameters<typeof useDetalles>[0];
 export function useDetalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);

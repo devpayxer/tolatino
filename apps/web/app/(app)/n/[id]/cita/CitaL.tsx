@@ -2,7 +2,7 @@
 /* 30 dic (MG) · Pedir una cita con el diseño nuevo (cliente.limpio): Día y hora → Detalles → Revisa y envía. Como Fresha y Booksy. Solo pinta: todo sale de useCita (Booking.tsx). */
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, CampoLf, DiasLf, HorasLf, OpcionLf, PildoraLf, SwitchLf } from "@tolatino/ui/limpio-formas";
-import { LugarCarro } from "@/app/_dir/LugarCarro";
+import { LugarL } from "../limpio/LugarL";
 import { conRed } from "@/lib/con-red";
 import { TUTOR } from "@/lib/inscripciones-comun";
 import { verAviso } from "@/lib/ver-aviso";
@@ -19,7 +19,6 @@ import { diaLargo, useCita, type PropsCita } from "./Booking";
 
 const IC = { clock: "hora", users: "gente", check: "ok", bell: "camp" } as const;
 export function CitaL(p: PropsCita) {
-  // La lógica corre aquí dentro (no en quien la carga): si el padre cambia de estado antes de que esta parte despierte, los ids no cuadran.
   const v = useCita(p), { cp, s, es, E2, nm, cambiar, con, hSel, aDom, para, H, i } = v, ed = (x: string) => x.replace(/ · /g, ", ");
   const nota0 = v.nota0.replace(/(\S) (Desde|From) /, (_, a: string, d: string) => `${a} ${d.toLowerCase()} `);
   const cambio = cambiar ? <AvisoLf tono="av" t={cambiar.st === "pend" ? E2("Cambiando tu solicitud", "Changing your request") : E2(`Cambiando tu cita de ${diaS(cp.hoy, cambiar.i, es).toLowerCase()}, ${horaL(cambiar.m)}`, `Changing your booking for ${diaS(cp.hoy, cambiar.i, es)}, ${horaL(cambiar.m)}`)}
@@ -37,7 +36,7 @@ export function CitaL(p: PropsCita) {
           <button type="button" className="lc-b2" aria-pressed={v.alerta} onClick={async () => { if (!v.yo) return v.entrar(); const r = await conRed(() => avisameHora(cp.negocio.id, con, i, !v.alerta)); if (r.ok) { v.setAlerta(r.on); v.setError(null); } else if (r.msg) v.setError(es ? r.msg.es : r.msg.en); }}><Ic n="camp" s={18} />{v.alerta ? E2("Te avisamos si se libera una hora", "We will tell you if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</button></AvisoLf>}</Tramo> : null}
     {hSel != null ? <p className="lcf-hor"><Ic n="hora" s={20} />{E2(`De ${horaL(hSel)} a ${horaL(v.end!)}, más o menos (${durL(v.P.dur)})`, `From ${horaL(hSel)} to about ${horaL(v.end!)} (${durL(v.P.dur)})`)}</p> : null}{v.agenda ? <p className="lf-leg">{v.agenda}</p> : null}</>;
   const donde = cambiar || !cp.dom ? null : <>{cp.dom === "elige" ? <Tramo t={E2("Dónde", "Where")} data-pieza="donde-es"><div role="radiogroup" aria-label={E2("Dónde es", "Where it is")}>{([["local", E2("En el local", "At the shop"), cp.negocio.direccion ?? cp.negocio.nombre], ["dom", E2("A domicilio", "At your place"), E2("Van a tu dirección", "They come to your address")]] as const).map(([k, l, d]) => <OpcionLf key={k} tipo="radio" nombre="donde" data-donde={k} on={v.donde === k} onCambio={() => { v.setElige(k); v.setError(null); }} t={l} d={d} />)}</div></Tramo> : null}
-    {aDom ? <Tramo t={E2("Tu dirección", "Your address")}><LugarCarro es={es} persona dirs={v.dirs} valor={v.lugar} onValor={(x) => { v.setLugar(x); v.setError(null); }} onEntrar={v.yo ? undefined : v.entrar} zona={{ negocio: cp.negocio.nombre, comprobar: (x) => zonaCarro(cp.negocio.id, x), onZona: v.setZona }} /></Tramo> : null}</>;
+    {aDom ? <Tramo t={E2("Tu dirección", "Your address")}><LugarL es={es} persona dirs={v.dirs} valor={v.lugar} onValor={(x) => { v.setLugar(x); v.setError(null); }} onEntrar={v.yo ? undefined : v.entrar} zona={{ negocio: cp.negocio.nombre, comprobar: (x) => zonaCarro(cp.negocio.id, x), onZona: v.setZona }} /></Tramo> : null}</>;
   const det = <>
     {v.mascota ? <div data-screen-label="Booking · carnet"><AvisoLf t={E2("Lleva el carnet de vacunas de tu mascota", "Bring your pet’s vaccination record")} d={E2("La tienda lo revisa al llegar. Aquí no se sube ni se guarda.", "The shop checks it when you arrive. It is not uploaded or saved here.")} /></div> : !cambiar ? <Tramo t={E2("Para quién es", "Who is it for")}><div role="radiogroup" aria-label={E2("Para quién es", "Who is it for")}>{v.whos.map(([k, l, d]) => <OpcionLf key={k} tipo="radio" nombre="para" on={para === k} onCambio={() => v.setPara(k)} t={l} d={ed(d)} />)}</div>
       {para !== "me" ? <CampoLf l={para === "kid" ? E2("Nombre del niño o niña", "Child's name") : E2("Nombre", "Name")} value={v.nombre} onChange={(e) => v.setNombre(e.target.value.slice(0, 40))} placeholder={para === "kid" ? E2("Solo el nombre de pila", "First name only") : E2("Nombre y apellido", "First and last name")} /> : null}

@@ -8,13 +8,12 @@ import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
 import { usd as dinero, enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { marcasDichas } from "@/lib/marcas-cliente";
-import { conLoQueFalta, precioOpcionL } from "@/lib/opciones-svc";
-import { PRE_K, cobroMinimo, detalleL, minimoUnidad, paraDeposito, precioCitaL, precioL, puedeNoSaber, siNoDe, unidadDe, valeCita, visitaCero } from "@/lib/oficios-texto";
+import { precioOpcionL } from "@/lib/opciones-svc";
+import { PRE_K, detalleL, siNoDe } from "@/lib/oficios-texto";
 import { admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
-import { totalSinRecorte } from "@/lib/total-servicio";
 import { verAviso } from "@/lib/ver-aviso";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "../acciones-oficio";
-import { AGE, campoDelError, casaMeta, datosDe, depositoVer, etiquetaBase, faltaDeCasa, faltaVeh, formListo, formVacio, FormVehiculo, HEAT, modoDe, OWN, PETS, SZ, TIPO, vehName, WH, YR, zipMalo, type ErrVeh, type FormVeh, type Of } from "../Oficios";
+import { AGE, campoDelError, casaMeta, cuentaHoja, datosDe, etiquetaBase, faltaDeCasa, faltaVeh, formListo, formVacio, FormVehiculo, HEAT, modoDe, OWN, PETS, SZ, TIPO, vehName, WH, YR, type ErrVeh, type FormVeh, type Of } from "../Oficios";
 import { enFrase } from "./Comun";
 import { Aviso, Caja, Elegir, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo, type FilaD } from "./PestServicio";
 
@@ -62,28 +61,7 @@ export function OfHojaL({ v }: { v: Of }) {
   if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`Te lo devuelven en ${a.days[0]}–${a.days[1]} días`, `Back in ${a.days[0]}–${a.days[1]} days`) : op.tool.cut ? E2(`Hoy, si lo dejas antes de las ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `Today, if dropped off by ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("Cuándo te lo devuelven", "When you get it back")),
     done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
     onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
-  const extras = a.x ?? [];
-  const base = a.sz ? a.sz[szIdx ?? 0]! : s.cents, F = conLoQueFalta(s.opts, q.opts); // lo que falta por elegir cuenta con lo más barato, como en la lista
-  let dur = s.dur ?? 0;
-  const cambios: number[] = [];
-  s.opts.forEach((g, gi) => { const o = g.o[F.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); if (q.opts[String(gi)] != null) dur += o.m; } });
-  // La misma regla que el servidor (lib/total-servicio.ts): un total que las opciones dejan en $0 o menos no vale; nunca se dice «Gratis».
-  const conOp = totalSinRecorte(base, cambios), sinTotal = conOp === null;
-  let total = conOp ?? 0;
-  // H-1a · Por medida o por hora, aquí se dice desde cuánto (el mínimo del servicio).
-  const libre = puedeNoSaber(unidadDe(s));
-  if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
-  q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
-  const precioOk = !a.sz || szIdx != null;
-  // S-107 · Con su cotización, lo que vale es lo cotizado y los extras (valeCita, la misma cuenta del Booking y del servidor).
-  const vale = valeCita(s, total, q.adds.reduce((m, i) => m + (extras[i]?.p ?? 0), 0), v.pre?.svc === s0.id ? v.pre.de?.cot : null, cambios), sDep = paraDeposito(s, vale);
-  total = vale.total;
-  // HGR-60 · Con una cotización la casa es la que se cotizó, no la principal.
-  const casaCot = !auto && v.pre?.svc === s0.id, casaU = casaCot ? v.casas.find((x) => x.id === v.pre?.de?.casa) ?? null : v.casa;
-  const dep = depositoVer(op, sDep, total, auto ? null : casaU), zipM = auto || casaCot ? null : zipMalo(op, sDep, total, casaU, es);
-  // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó; si no, sin cargo y con su depósito.
-  const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
-  const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
+  const { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL } = cuentaHoja(v, q, s, s0, szIdx); // la misma cuenta de la hoja de hoy (Oficios.tsx)
   const pend = groups.find((g) => !g.done), bad = !casaCot && ((!!cpU && !cpU.ok) || !!zipM), sinDato = auto ? vehM === "req" && !v.veh : !casaCot && !v.casa;
   const conPre = v.pre?.svc === s.id, marcas = marcasDichas(s.marcas, es);
   const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo, nodom } = modoDe(op, s, !!v.tienda, conPre);

@@ -54,7 +54,7 @@ const anillo = (on: boolean) => (on ? "border-[6px] border-ink" : "border-[1.5px
 
 type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
 /* 30 dic (MG) · La vista del diseño nuevo solo se baja con cliente.limpio encendido; la lógica es la misma (useCita). */
-const CitaL = dynamic(() => import("./CitaL").then((m) => m.CitaL));
+const CitaL = dynamic(() => import("./CitaL").then((m) => m.CitaL), { loading: () => null });
 export type PropsCita = Parameters<typeof useCita>[0];
 export type VCita = ReturnType<typeof useCita>;
 export function useCita({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo, mascota }: {
