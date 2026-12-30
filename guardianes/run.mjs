@@ -8493,7 +8493,16 @@ const guardianes = {
       [/note: E2\("EL COMPA LO PREPARÓ · CONFÍRMALO TÚ", "EL COMPA PREPARED IT · YOU CONFIRM"\)/, "«EL COMPA LO PREPARÓ · CONFÍRMALO TÚ»"]])
       if (!re.test(v)) falla(G, V, 0, `falta ${q}`);
     if ((v.match(/<C\.CompaFrame\b/g) ?? []).length !== 1) falla(G, V, 0, "un solo marco CompaFrame (con el aviso y la persona)"); }
-    for (const x of codigo) if (/^apps\/web\/.*\.tsx$/.test(x) && x !== V && x !== EN && /\bCompaFrame\b/.test(sinComent(x))) falla(G, x, 0, "El Compa del vecino se pinta solo en CompaVecino.tsx o en el enlace de WhatsApp/SMS (con el aviso de IA y «Con una persona»)");
+    // La app nueva (cliente.limpio) cambia el marco por el suyo: ese también pinta el aviso y «Con una persona» sin condición, en la hoja y en la página.
+    const LV = "apps/web/app/(app)/soporte/compa/limpio/Vista.tsx";
+    if (existsSync(LV)) { const l = sinComent(LV);
+      for (const [re, q] of [[/const persona = <button type="button" className="[^"]*" onClick=\{onPerson\}>\{personLabel\}<\/button>;/, "«Con una persona» sin condición"],
+        [/const aviso = <p className="[^"]*">\{enFraseNodo\(disclaimer\)\}<\/p>;/, "el aviso de IA sin condición"],
+        [/^      \{aviso\}$/m, "el aviso al pie, sin condición"], [/onClick=\{onPerson\}>\{person2Label\}<\/button>/, "«Hablar con una persona» en la hoja"],
+        [/<header>[\s\S]*?<\/span><\/span>\{persona\}\n/, "«Con una persona» en la cabecera de la hoja"], [/<h1>El Compa<\/h1>\{persona\}<\/div>/, "«Con una persona» en la cabecera de la página"],
+        [/<b>\{frase\(confirm\.note\.replace\(" · ", ", "\)\)\}<\/b>/, "«El Compa lo preparó, confírmalo tú»"]]) if (!re.test(l)) falla(G, LV, 0, `falta ${q}`);
+      if ((l.match(/^\s*\{pie\}$/gm) ?? []).length !== 2) falla(G, LV, 0, "el pie (con el aviso de IA) va en la hoja y en la página"); }
+    for (const x of codigo) if (/^apps\/web\/.*\.tsx$/.test(x) && x !== V && x !== EN && x !== LV && /\bCompaFrame\b/.test(sinComent(x))) falla(G, x, 0, "El Compa del vecino se pinta solo en CompaVecino.tsx o en el enlace de WhatsApp/SMS (con el aviso de IA y «Con una persona»)");
     if (existsSync(C) && !/Eres El Compa, el asistente de IA de To'Latino[^"]*Eres una IA y lo dices si te preguntan/.test(sinComent(C))) falla(G, C, 0, "el sistema del modelo dice que es una IA");
     // 7e · El panel (DASH-COMPA): la nota fija de IA (verbatim de §1c) siempre que El Compa está, «Con una persona» sin condición, el rótulo
     // «EL COMPA · IA» en cada respuesta; y los DOS sistemas dicen que es una IA.
