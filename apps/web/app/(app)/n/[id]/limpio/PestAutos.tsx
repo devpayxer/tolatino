@@ -22,8 +22,8 @@ import { Aviso } from "./Venta";
 const mil = (n: number) => n.toLocaleString("en-US");
 const usoDe = (x: CarroPub, es: boolean) => (x.miles != null ? `${mil(x.miles)} ${dosIdiomas(es, "millas", "miles")}` : x.hours != null ? `${mil(x.hours)} ${dosIdiomas(es, "horas de motor", "engine hours")}` : "");
 const puertaL = (x: CarroPub, es: boolean) => (x.puerta.tags == null ? dosIdiomas(es, "En la puerta, sin placas", "Out the door, before tags") : dosIdiomas(es, "En la puerta", "Out the door"));
-const anun = (v: DlV) => (x: CarroPub): Anun => ({ id: x.id, foto: x.fotos[0] ?? null, precio: usd(x.puerta.price), t: v.nm(x.name), marca: x.status === "pending" ? v.E2("Apartado", "On hold") : x.bhph ? v.E2("Sin crédito", "No credit") : undefined,
-  l: [[usoDe(x, v.es), TITULO(v.E2)[x.title].toLowerCase()].filter(Boolean).join(", "), `${puertaL(x, v.es)}, ${usd(x.puerta.otd)}`], ojo: x.title === "salvage" ? notasCarro(x, v.es)[0] : undefined });
+const anun = (v: DlV, x: CarroPub, notas: string[]): Anun => ({ id: x.id, foto: x.fotos[0] ?? null, precio: usd(x.puerta.price), t: v.nm(x.name), marca: x.status === "pending" ? v.E2("Apartado", "On hold") : x.bhph ? v.E2("Sin crédito", "No credit") : undefined,
+  l: [[usoDe(x, v.es), TITULO(v.E2)[x.title].toLowerCase()].filter(Boolean).join(", "), `${puertaL(x, v.es)}, ${usd(x.puerta.otd)}`], ojo: x.title === "salvage" ? notas[0] : undefined });
 const puede = (v: DlV) => v.pro || v.pide;
 export const hayCarros = (v: DlV) => v.ap.carros.length > 0;
 
@@ -34,7 +34,7 @@ export function Carros({ v }: { v: DlV }) {
   if (!C.length) return <p className="lc-gris">{E2("Ahora no tiene carros a la vista en To’Latino: pregunta en el lote.", "No cars listed on To’Latino right now: ask at the lot.")}</p>;
   return <div data-screen-label="Ficha · autos">{fs.length ? <div className="lcn-chips" role="group" aria-label={E2("Filtrar carros", "Filter cars")}>{[["", E2("Todos", "All")] as const, ...fs].map(([k, t]) => <button key={k} type="button" className="lcn-chip" aria-pressed={k ? f === k : !pasa} onClick={() => setF(k)}>{t}</button>)}</div> : null}
     {C.length > 1 ? <div className="lct-cnt"><b role="status">{l.length === 1 ? E2("1 carro", "1 car") : E2(`${l.length} carros`, `${l.length} cars`)}</b><label>{E2("Ordenar", "Sort")} <select value={o} onChange={(e) => setO(e.target.value)}><option value="p">{E2("Precio", "Price")}</option><option value="a">{E2("Más nuevos", "Newest")}</option><option value="m">{E2("Menos millas", "Fewest miles")}</option></select></label></div> : null}
-    <div className="lct-anus">{l.map((x) => <Tarjeta key={x.id} a={anun(v)(x)} abrir={puede(v) ? () => v.abrir(x.id) : undefined} />)}</div>{v.top ? <Pregunta {...v.top} /> : null}<Oks l={v.notes.map(([, t]) => t.replace(/ · /g, ", "))} /></div>;
+    <div className="lct-anus">{l.map((x) => <Tarjeta key={x.id} a={anun(v, x, notasCarro(x, v.es))} abrir={puede(v) ? () => v.abrir(x.id) : undefined} />)}</div>{v.top ? <Pregunta {...v.top} /> : null}<Oks l={v.notes.map(([, t]) => t.replace(/ · /g, ", "))} /></div>;
 }
 export function ServiciosAutos({ v }: { v: DlV }) {
   const G = [...v.ap.secciones.map((s) => ({ t: v.nm(s.name), l: v.ap.servicios.filter((x) => x.sec === s.id) })), { t: "", l: v.ap.servicios.filter((x) => !v.ap.secciones.some((s) => s.id === x.sec)) }].filter((g) => g.l.length);
@@ -42,7 +42,7 @@ export function ServiciosAutos({ v }: { v: DlV }) {
 }
 export function ResumenAutos({ v, tope, verCarros, verServ }: { v: DlV; tope: number; verCarros: () => void; verServ: () => void }) {
   const { E2, ap } = v, S = ap.servicios.slice(0, 2);
-  return <>{ap.carros.length ? <Bloque t={v.tabL} ver={E2(`Ver los ${ap.carros.length}`, `See all ${ap.carros.length}`)} alVer={verCarros}><Riel l={ap.carros.slice(0, Math.max(tope, v.pro ? 6 : tope)).map(anun(v))} abrir={(id) => (puede(v) ? v.abrir(id) : verCarros())} /></Bloque> : null}
+  return <>{ap.carros.length ? <Bloque t={v.tabL} ver={E2(`Ver los ${ap.carros.length}`, `See all ${ap.carros.length}`)} alVer={verCarros}><Riel l={ap.carros.slice(0, Math.max(tope, v.pro ? 6 : tope)).map((x) => anun(v, x, notasCarro(x, v.es)))} abrir={(id) => (puede(v) ? v.abrir(id) : verCarros())} /></Bloque> : null}
     {S.length ? <Bloque t={E2("Servicios", "Services")} ver={ap.servicios.length > S.length ? E2(`Ver los ${ap.servicios.length}`, `See all ${ap.servicios.length}`) : undefined} alVer={verServ}><Servs l={S.map(v.itemS)} es={v.es} puede={puede(v)} abrir={v.abrir} /></Bloque> : null}
     {v.top2 ? <p className="lct-leg">{enFrase(v.top2.k)}: {v.top2.v}. {v.top2.s}</p> : null}{!v.pro && !ap.pausa ? <p className="lct-leg">{E2("Pide la prueba de manejo o la cita aquí, o llama al lugar.", "Request the test drive or booking here, or call the place.")}</p> : null}</>;
 }
@@ -75,6 +75,6 @@ export function HojaAutos({ v }: { v: DlV }) {
     {ap.retirosCargados || R.length ? <section data-screen-label="Carro · retiros del fabricante"><h2>{E2("Avisos del fabricante", "Manufacturer recalls")}{R.length ? `: ${R.length}` : ""}</h2>{R.slice(0, 4).map((y) => <div key={y.campana} className="lcn-sv" data-retiro={y.campana}><span><b>{y.noManejar ? E2("No lo manejes. ", "Do not drive. ") : ""}{y.componente ?? E2("Retiro", "Recall")}</b>{y.resumen ? <small>{y.resumen}</small> : null}<small>NHTSA {y.campana}{y.fecha ? `, ${y.fecha}` : ""}</small></span></div>)}
       {es && R.some((y) => y.resumen) ? <p className="lct-leg">El texto es el oficial de NHTSA, en inglés.</p> : null}<p className="lct-leg">{R.length ? E2(`Son los retiros de este modelo y año. Si este carro ya se arregló lo confirma su VIN${x.vin ? ` (${x.vin})` : ""}: pídele el comprobante al dealer o búscalo en nhtsa.gov/recalls. Arreglarlo es gratis en el concesionario de la marca.`, `These are the recalls for this model and year. Whether this car was fixed is confirmed by its VIN${x.vin ? ` (${x.vin})` : ""}: ask the dealer for proof or look it up at nhtsa.gov/recalls. The repair is free at the brand’s dealership.`) : E2("NHTSA no tiene retiros para este modelo y año.", "NHTSA has no recalls for this model and year.")}</p></section> : null}
     <p className="lct-leg">{E2("La prueba de manejo es gratis y no te compromete. Pides el día y la hora aquí; te confirman.", "The test drive is free and commits you to nothing. Request the day and time here; they confirm.")}</p>
-    {otros.length ? <><h2>{E2("Otros en este lote", "Others on this lot")}</h2><Riel l={otros.map(anun(v))} abrir={(z) => v.abrir(z)} /></> : null}
+    {otros.length ? <><h2>{E2("Otros en este lote", "Others on this lot")}</h2><Riel l={otros.map((x) => anun(v, x, notasCarro(x, v.es)))} abrir={(z) => v.abrir(z)} /></> : null}
   </Abierto>;
 }

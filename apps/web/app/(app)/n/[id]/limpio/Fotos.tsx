@@ -21,7 +21,7 @@ export function VideoFicha({ src, poster, es, alTocar }: { src: string; poster: 
   const seguir = () => { const v = r.current; if (!v) return; pausado.current = !v.paused; if (v.paused) void v.play().catch(() => undefined); else v.pause(); };
   const sonido = () => { const v = r.current; if (!v) return; v.muted = !v.muted; setSon(!v.muted); pausado.current = false; void v.play().catch(() => undefined); };
   return <div data-f="" data-portada-video="">
-    <video ref={r} src={src} poster={poster} muted loop playsInline preload="metadata" disablePictureInPicture disableRemotePlayback aria-hidden="true" data-video-portada={va ? "mueve" : "quieto"} onClick={alTocar} />
+    <video ref={r} src={src} poster={poster} muted loop playsInline preload="metadata" disablePictureInPicture disableRemotePlayback aria-hidden="true" data-video-portada={va ? "mueve" : "quieto"} role="presentation" onClick={alTocar} />
     <span className="lcn-vid"><button type="button" aria-label={va ? E2("Pausar el video", "Pause the video") : E2("Ver el video", "Play the video")} onClick={seguir}><Ic n={va ? "pausa" : "toca"} s={20} lleno={!va} /></button><button type="button" aria-pressed={son} aria-label={son ? E2("Quitar el sonido", "Mute") : E2("Activar el sonido", "Turn on sound")} onClick={sonido}>{son ? E2("Con sonido", "Sound on") : E2("Sin sonido", "Muted")}</button></span>
   </div>;
 }

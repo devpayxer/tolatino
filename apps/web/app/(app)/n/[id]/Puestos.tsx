@@ -22,7 +22,7 @@ const { Icon, Button, Chip, QtyStepper } = UI as unknown as Record<N, ComponentT
 const K = "font-mono text-[10px] font-bold tracking-[0.16em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.08] bg-white p-4";
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
-export const DIAS: [string, string][] = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
+const DIAS: [string, string][] = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
 export const aproximado = (p: ProductoPuesto) => p.por === "lb" || /\b(unas|unos|about|aprox|approx)/i.test(`${p.detalle.es} ${p.detalle.en}`);
 
 export function PuestosFicha({ m, es, sesion, desk }: { m: MercadoPuestos; es: boolean; sesion: boolean; desk?: boolean }) {

@@ -9,7 +9,7 @@ import { enFrase } from "./Comun";
 
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const coma = (x: string) => x.replace(/ · /g, ", ");
-const DOW = [["Dom", "Sun"], ["Lun", "Mon"], ["Mar", "Tue"], ["Mié", "Wed"], ["Jue", "Thu"], ["Vie", "Fri"], ["Sáb", "Sat"]] as const;
+const DOW = (E2: (a: string, b: string) => string) => [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")];
 const ICO: Record<string, TrazoLc> = { dollar: "tarj", clock: "hora", calendar: "cal", restaurant: "menu" };
 
 export function MesaMia({ v }: { v: Rsv }) {
@@ -45,7 +45,7 @@ export function PestMesa({ v, desk }: { v: Rsv; desk: boolean }) {
       {v.p != null && !v.big && (
         <>
           <h3>{E2("Qué día", "Which day")}</h3>
-          <div className="lcn-dias" role="radiogroup" aria-label={E2("Fecha", "Date")}>{r.dias.map((d) => { const dow = d.i ? E2(DOW[d.dow]![0], DOW[d.dow]![1]) : E2("Hoy", "Today"); return <button key={d.i} type="button" role="radio" aria-checked={v.i === d.i} aria-pressed={v.i === d.i} aria-label={`${dow.toUpperCase()} ${d.num}`} disabled={d.off} onClick={() => v.setI(d.i)}><small>{dow}</small><b>{d.num}</b></button>; })}</div>
+          <div className="lcn-dias" role="radiogroup" aria-label={E2("Fecha", "Date")}>{r.dias.map((d) => { const dow = d.i ? DOW(E2)[d.dow]! : E2("Hoy", "Today"); return <button key={d.i} type="button" role="radio" aria-checked={v.i === d.i} aria-pressed={v.i === d.i} aria-label={`${dow.toUpperCase()} ${d.num}`} disabled={d.off} onClick={() => v.setI(d.i)}><small>{dow}</small><b>{d.num}</b></button>; })}</div>
         </>
       )}
       {r.areas.length > 1 && v.p != null && !v.big && (

@@ -20,14 +20,14 @@ export function Equipo({ gente, es, cita, silla }: { gente: Persona[]; es: boole
     {cita || (silla && p.silla != null) ? <span className="lcn-eqb">{cita ? <button type="button" className="lc-b2" aria-label={`${E2("Hacer cita con", "Book with")} ${p.short}`} onClick={() => cita(p.id)}>{E2("Hacer cita", "Book")}</button> : null}{silla && p.silla != null ? <button type="button" className="lc-lnk" style={{ justifyContent: "center" }} aria-label={`${E2("Ver la página de", "See the page of")} ${p.short}`} onClick={() => silla(p.silla!)}>{E2("Ver su página", "See profile")}</button> : null}</span> : null}</div>)}</div>;
 }
 
-const DIAS = [["Lunes", "Monday"], ["Martes", "Tuesday"], ["Miércoles", "Wednesday"], ["Jueves", "Thursday"], ["Viernes", "Friday"], ["Sábado", "Saturday"], ["Domingo", "Sunday"]] as const;
+const DIAS = (E2: (a: string, b: string) => string) => [E2("Lunes", "Monday"), E2("Martes", "Tuesday"), E2("Miércoles", "Wednesday"), E2("Jueves", "Thursday"), E2("Viernes", "Friday"), E2("Sábado", "Saturday"), E2("Domingo", "Sunday")];
 const fecha = (x: string, es: boolean) => x.replace(/\d{4}-\d{2}-\d{2}/g, (d) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`))).replace(" – ", E2a(es));
 const E2a = (es: boolean) => (es ? " al " : " to ");
 export function Horario({ f, es, estado, llegar }: { f: F; es: boolean; estado: string; llegar: (() => void) | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), c = f.horario.data.hpChanges.filter((x) => x.text), falta = f.horario.data.hpCountdown;
   return <div data-screen-label="Ficha · horario">
     <p className={f.abierto ? "lc-abi" : "lc-cer"}>{estado}</p>{falta && f.horario.nextLabel ? <p className="lc-gris">{f.horario.nextLabel} {falta}</p> : null}
-    <dl className="lcn-sem">{f.semana.map((w, i) => <div key={w.d + i} data-hoy={w.hoy ? "" : undefined}><dt>{(DIAS[i] ?? DIAS[0])[es ? 0 : 1]}{w.hoy ? E2(", hoy", ", today") : ""}</dt><dd>{w.v.split(" · ").map((x) => <span key={x} style={{ display: "block" }}>{x.replace(" – ", E2(" a ", " to "))}</span>)}</dd></div>)}</dl>
+    <dl className="lcn-sem">{f.semana.map((w, i) => <div key={w.d + i} data-hoy={w.hoy ? "" : undefined}><dt>{DIAS(E2)[i]}{w.hoy ? E2(", hoy", ", today") : ""}</dt><dd>{w.v.split(" · ").map((x) => <span key={x} style={{ display: "block" }}>{x.replace(" – ", E2(" a ", " to "))}</span>)}</dd></div>)}</dl>
     <h3>{E2("Días distintos", "Different days")}</h3>{c.length ? <dl className="lcn-sem">{c.map((x) => <div key={x.dateLong + x.name}><dt>{mayu(fecha(x.dateLong, es))}{x.name ? <small>{x.name}</small> : null}</dt><dd className={x.text === E2("Cerrado", "Closed") ? "lc-cer" : ""}>{x.text.replace(/ – /g, E2(" a ", " to ")).replace(/ · /g, ", ")}</dd></div>)}</dl> : <p className="lc-gris">{E2("Ningún cambio en los próximos días.", "No changes coming up.")}</p>}
     <h3>{f.direccion ? E2("Cómo llegar", "Directions") : E2("Dónde va", "Where they go")}</h3>
     {f.lat != null && f.lng != null ? <div className="lcn-map"><MiniMapa centro={[f.lat, f.lng]} zona={!f.direccion} z={f.direccion ? 16 : 14} etiqueta={f.direccion ? E2("Cómo llegar", "Directions") : E2("Dónde va", "Service area")} al={llegar ?? undefined} /></div> : null}

@@ -15,7 +15,7 @@ import { NOTA_LINEA_MAX, notaLinea } from "@/lib/nota-linea";
 import { verAviso } from "@/lib/ver-aviso";
 import { Lleva } from "../Lleva";
 import { siguienteTexto, type May } from "../Mayoreo";
-import { QTY, type LineaMerc, type Me } from "../Mercado";
+import { QTY, unidadMerc, type LineaMerc, type Me } from "../Mercado";
 import { Bloque, enFrase as fr, Lado, type BarraD } from "./Comun";
 import { Antes, Aviso, Buscador, Corazon, Cuanto, sinAcentos, Vitrina } from "./Venta";
 
@@ -85,7 +85,7 @@ export function HojaProducto({ es, p, linea = null, puede, foto, precio, descr, 
   onOk: (x: Omit<LineaMerc, "item">) => void; onClose: () => void; pasos?: number[] | null; min?: number; max?: number; unidadDe?: (q: number) => number }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), peso = p.k === "peso";
   const [q, setQ] = useState(linea?.q ?? min), [sel, setSel] = useState(() => inicial(p, linea)), [nota, setNota] = useState(linea?.nota ?? ""), grupos = p.grp.filter((g) => g.o.some((o) => !o.off));
-  const total = ((unidadDe ? unidadDe(q) : p.cents) + p.grp.reduce((a, g) => a + (sel[g.id] ?? []).reduce((x, i) => x + (g.o[i]?.cents ?? 0), 0), 0)) * q, n = p.nota ? notaLinea(nota) : null, faltan = grupos.filter((g) => g.req && !(sel[g.id] ?? []).length);
+  const total = unidadMerc(p, sel, unidadDe ? unidadDe(q) : p.cents) * q, n = p.nota ? notaLinea(nota) : null, faltan = grupos.filter((g) => g.req && !(sel[g.id] ?? []).length);
   const titulo = (g: GrupoMerc) => (/^corte$/i.test(g.name.es) ? E2("¿Cómo lo quieres?", "How do you want it?") : /^punto$/i.test(g.name.es) ? E2("¿De qué punto?", "How ripe?") : nm(g.name));
   const elegir = (g: GrupoMerc, ix: number) => setSel((s) => { const c = s[g.id] ?? [], nx = c.includes(ix) ? (g.req && g.max === 1 ? c : c.filter((x) => x !== ix)) : g.max === 1 ? [ix] : c.length < g.max ? [...c, ix] : c; return { ...s, [g.id]: nx }; });
   const ok = () => {

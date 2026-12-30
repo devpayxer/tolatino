@@ -11,7 +11,8 @@ import { horaPared } from "@/lib/encargos-comun";
 import type { MercadoPuestos, ProductoPuesto, PuestoPublico } from "@/lib/puestos";
 import { diaLargo, PAGOS, POR, programasTexto, type Bi } from "@/lib/puestos-comun";
 import { verAviso } from "@/lib/ver-aviso";
-import { DIAS, useApartarPuesto } from "../Puestos";
+import { diaSemana } from "@/lib/plazo-txt";
+import { useApartarPuesto } from "../Puestos";
 import { Bloque, Cara, type BarraD } from "./Comun";
 import { Aviso, Cuanto } from "./Venta";
 
@@ -25,7 +26,7 @@ export function ResumenPuestos({ m, es }: { m: MercadoPuestos; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), t = m.temporada, h = (a: string, c: string) => `${horaPared(a)} ${E2("a", "to")} ${horaPared(c)}`;
   return <div className="lcn-hoy" data-pieza="proximo-mercado"><small>{m.abierto ? E2("Abierto ahora", "Open now") : E2("Próximo día de mercado", "Next market day")}</small><h2>{m.proximo ? mayu(nm(m.proximo.dia)) : E2("Sin fecha publicada", "No date posted")}</h2>
     <dl>{[m.proximo ? [E2("Hora", "Time"), h(m.proximo.abre, m.proximo.cierra)] : null, t ? [E2("Temporada", "Season"), `${nm(diaLargo(t.desde))} ${E2("a", "to")} ${nm(diaLargo(t.hasta))}`] : null, m.pagos.length ? [E2("Pago", "Payment"), m.pagos.map((k) => nm(PAGOS[k] ?? { es: k, en: k })).join(", ")] : null].filter((x) => x !== null).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    {t && !t.dentro && t.vuelve ? <p className="lct-leg">{E2("Vuelve el", "Back on")} {nm(diaLargo(t.vuelve))}.</p> : null}{m.horario.length ? <p className="lct-leg">{m.horario.map((x) => `${mayu(DIAS[x.dia]![es ? 0 : 1])}, ${h(x.abre, x.cierra)}`).join(". ")}.</p> : null}{m.programas ? <p className="lct-leg">{sinP(nm(programasTexto(m.programas, "mercado")))}</p> : null}</div>;
+    {t && !t.dentro && t.vuelve ? <p className="lct-leg">{E2("Vuelve el", "Back on")} {nm(diaLargo(t.vuelve))}.</p> : null}{m.horario.length ? <p className="lct-leg">{m.horario.map((x) => `${mayu(diaSemana(x.dia, es))}, ${h(x.abre, x.cierra)}`).join(". ")}.</p> : null}{m.programas ? <p className="lct-leg">{sinP(nm(programasTexto(m.programas, "mercado")))}</p> : null}</div>;
 }
 export function PestPuestos({ m, es, sesion }: { m: MercadoPuestos; es: boolean; sesion: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), router = useRouter(), [f, setF] = useState("todos"), [ab, setAb] = useState<{ p: string; x: string } | null>(null);

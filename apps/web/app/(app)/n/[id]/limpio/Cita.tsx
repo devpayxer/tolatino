@@ -25,7 +25,7 @@ function useHoras(v: Svc, b: Bk) {
   }, [key, listo]); // eslint-disable-line react-hooks/exhaustive-deps
   return { H, cargando, fallo, reintentar: () => setOtra((n) => n + 1), s, listo };
 }
-const DOW = [["Dom", "Sun"], ["Lun", "Mon"], ["Mar", "Tue"], ["Mié", "Wed"], ["Jue", "Thu"], ["Vie", "Fri"], ["Sáb", "Sat"]] as const;
+const DOW = (E2: (a: string, b: string) => string) => [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")];
 
 export function HojaCita({ v, bk, setBk, es }: { v: Svc; bk: Bk; setBk: (b: Bk | null) => void; es: boolean }) {
   const E2 = (a: string, c: string) => dosIdiomas(es, a, c), router = useRouter(), cp = v.cp, nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es);
@@ -53,7 +53,7 @@ export function HojaCita({ v, bk, setBk, es }: { v: Svc; bk: Bk; setBk: (b: Bk |
           {quienes.map((p) => { const nx = v.prx(p.id); return <button key={p.id} type="button" aria-pressed={bk.who === p.id} onClick={() => up({ who: p.id, h: null })}><Cara foto={p.foto} nombre={p.nombre} />{p.corto}<small>{v.silla ? totalAhora(s, cp.extras, bk, true, p.id, es) : nx ? diaS(cp.hoy, nx.i, es) : E2("Sin horas", "No times")}</small></button>; })}</div>
           {persona ? <p className="lc-gris">{enFrase(aprL(persona, es, cp.abierto))}. {persona.dep && !s.gratis ? E2(`Depósito de ${dinero(persona.dep)}.`, `${dinero(persona.dep)} deposit.`) : E2("Sin depósito.", "No deposit.")}</p> : null}</section> : null}
         {listo ? <>
-          <h3>{E2("Qué día", "What day")}</h3><div className="lcn-dias" role="group" aria-label={E2("Qué día", "What day")}>{(H?.dias ?? []).map((d) => <button key={d.i} type="button" disabled={d.off} aria-pressed={bk.i === d.i} onClick={() => up({ i: d.i, h: null })}><small>{d.i === 0 ? E2("Hoy", "Today") : (DOW[d.dow] ?? DOW[0])[es ? 0 : 1]}</small><b>{d.num}</b></button>)}</div>
+          <h3>{E2("Qué día", "What day")}</h3><div className="lcn-dias" role="group" aria-label={E2("Qué día", "What day")}>{(H?.dias ?? []).map((d) => <button key={d.i} type="button" disabled={d.off} aria-pressed={bk.i === d.i} onClick={() => up({ i: d.i, h: null })}><small>{d.i === 0 ? E2("Hoy", "Today") : DOW(E2)[d.dow]}</small><b>{d.num}</b></button>)}</div>
           <h3>{E2("A qué hora", "What time")}</h3>
           {fallo ? <p className="lc-gris" role="alert">{E2("No se pudieron ver las horas.", "Could not load the times.")} <button type="button" className="lc-lnk" onClick={reintentar}>{E2("Prueba otra vez", "Try again")}</button></p> : cargando && !H ? <p className="lc-gris" role="status">{E2("Buscando horas…", "Finding times…")}</p>
             : libres.some((x) => x.free) ? <div className="lcn-hrs" role="group" aria-label={E2("A qué hora", "What time")} aria-busy={cargando}>{libres.map((x) => <button key={x.m} type="button" disabled={!x.free} aria-pressed={bk.h === x.m} onClick={() => up({ h: x.m })}>{x.l}</button>)}</div>
