@@ -130,7 +130,8 @@ export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spo
     iconos={ICONOS.map((t) => ({ id: t.id, label: nombreIcono[t.id]!, href: href({ iconos: alternar(s.iconos, t.id) }), on: s.iconos.includes(t.id), vacio: (c.iconos[t.id] ?? 0) === 0 && !s.iconos.includes(t.id) }))}
     grupos={grupos.map((g) => ({ id: g.id, titulo: g.titulo, radio: g.filas.some((f) => !!f.radio), filas: g.filas.map((f) => ({ id: f.id, label: f.label, href: f.href ?? "", on: !!f.marcada, count: f.count ?? 0 })) }))}
     distancia={{ titulo: distancia.titulo, opciones: distancia.opciones.map((o) => ({ id: o.id, label: o.label, href: o.href!, on: !!o.activa })) }}
-    atajos={atajos} orden={{ valor: s.orden, opciones: ordenOpciones }} pag={{ pagina: c.pagina, paginas: c.paginas, rango, antes: c.pagina > 1 ? pagH(c.pagina - 1) : null, despues: c.pagina < c.paginas ? pagH(c.pagina + 1) : null }}
+    atajos={atajos} orden={{ valor: s.orden, opciones: ordenOpciones }} pag={{ pagina: c.pagina, paginas: c.paginas, rango, antes: c.pagina > 1 ? pagH(c.pagina - 1) : null, despues: c.pagina < c.paginas ? pagH(c.pagina + 1) : null,
+      cerca: Array.from({ length: c.paginas }, (_, i) => i + 1).filter((p) => p === 1 || p === c.paginas || Math.abs(p - c.pagina) <= 2).map((p) => [p, pagH(p)] as [number, string]) }}
     items={tarjetas ?? []} spon={patros ?? []} />;
 
   return (

@@ -14,7 +14,7 @@ export function PagarVista({ p, es, seg, mmss, fin, error, ocupado, nombres, set
   const boton = <button type="button" className="lc-gde lc-bar" disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? abrirTarjeta() : pagar())}><span>{soloTarjeta ? agrega : ocupado ? E2("Pagando…", "Paying…") : E2("Pagar", "Pay")}</span>{" "}<span>{dinero(p.total)}</span></button>;
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="APP-EVT-PAGO"><div className="lc-pag lc-pagr" data-barra="">
-      <BarraAtras t={E2("Pagar", "Pay")} volver={E2("Volver", "Back")} al={cambiar} />
+      <BarraAtras t={E2("Pagar", "Pay")} volver={E2("Volver", "Back")} al={cambiar} /><p className="lc-gris lc-paso">{E2("Paso 2 de 2", "Step 2 of 2")}</p>
       <div className="lc-dosc"><div>
         {error && !fin ? <div role="alert" ref={verAviso} className="lc-peli"><p>{error}</p></div> : null}
         {fin ? <div role="alert" ref={verAviso} data-estado="vencido" className="lc-peli"><p><b>{E2("Ya no están guardados.", "No longer held.")}</b> {error ?? (p.espera && p.estado === "expired" ? E2("Tu turno venció y el lugar pasó a la siguiente persona. No se cobró nada.", "Your turn expired and the spot went to the next person. Nothing was charged.") : E2("Soltaste estos boletos. No se cobró nada.", "You let these tickets go. Nothing was charged."))}</p><div><button type="button" className="lc-b1" onClick={volverElegir}>{E2("Volver a elegir", "Pick again")}</button></div></div>

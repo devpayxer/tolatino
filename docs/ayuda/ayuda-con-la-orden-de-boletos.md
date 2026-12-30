@@ -3,6 +3,10 @@
 _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), **ayuda con el pago** (`/eventos/orden/B-…/ayuda`, APP-EVT-AYUDA-PAGO) y
 **Super Admin › Colas › Ayuda con pedidos**. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en

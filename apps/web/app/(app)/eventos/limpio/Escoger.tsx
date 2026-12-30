@@ -15,7 +15,7 @@ export function EscogerVista({ p, es, q, mesa, extras, codigo, aplicado, codErr,
   const malo = pasado ? <p className="lc-err" role="status">{falta}</p> : null;
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="APP-EVT-BOLETOS"><div className="lc-pag lc-pagr" data-barra="">
-      <BarraAtras t={E2("Escoge tus boletos", "Pick your tickets")} volver={E2("Volver", "Back")} al={volver} />
+      <BarraAtras t={E2("Escoge tus boletos", "Pick your tickets")} volver={E2("Volver", "Back")} al={volver} /><p className="lc-gris lc-paso">{E2("Paso 1 de 2", "Step 1 of 2")}</p>
       <div className="lc-dosc"><div>
         {error ? <div role="alert" ref={verAviso} className="lc-peli"><p>{error}</p></div> : null}
         <CabezaEvento img={p.evento.img} title={p.evento.title} cuando={cuando} lugar={p.evento.venue}><button type="button" className="lc-b2" onClick={volver}>{E2("Ver evento", "See event")}</button></CabezaEvento>

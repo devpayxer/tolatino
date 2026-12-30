@@ -4,6 +4,10 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Transferir boletos**), **
 **recibir** (`/eventos/recibir/…`, el enlace del aviso) y **Mi cuenta › Boletos**. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino.
 Tema: eventos._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Pasa un boleto a otra persona** con su teléfono: eliges cuál (si tienes varios), escribes el teléfono y **Enviar boleto**.
 - **EL QR ANTERIOR QUEDA ANULADO** en el momento: mientras la otra persona no lo recibe, **ningún QR de ese boleto entra** (ni el tuyo ni

@@ -3,6 +3,10 @@
 _Pantallas: **la publicación y su hilo** (`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en
 buscadores. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **El hilo:** debajo de la publicación están los comentarios, **20 a la vez** («Ver más comentarios» trae los siguientes),
   ordenados por **Más relevantes** (los más votados) o **Más recientes**; los eliges en el botón de arriba (**Más relevantes ⌄**).

@@ -14,7 +14,6 @@ import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { dinero, diaCorto, hora } from "@/lib/evt-comun";
 import { quedan as quedanEsp } from "@/lib/eventos-especiales";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { useGuardar } from "../comun";
 import type { CtxFicha } from "../[slug]/FichaEvento";
 import { AficheE, Corazon, TarjetaEvento } from "./TarjetaEvento";
 
@@ -23,7 +22,6 @@ const ICO: Record<string, TrazoLc> = { calendar: "cal", pin: "pin", users: "gent
 export function FichaLimpia(c: CtxFicha) {
   const { f, es, barra, pend } = c, E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es);
   const router = useRouter();
-  const g = useGuardar(Object.fromEntries(f.rel.map((x) => [x.id, x.saved])), () => undefined, es);
   const tix = !f.free, agotado = c.lista && !c.abierta;
   const Barra = (
     <div className="lc-evl">
@@ -132,7 +130,7 @@ export function FichaLimpia(c: CtxFicha) {
       </div>
       {f.rel.length ? <section className="lc-sec" data-screen-label="Ficha del evento · te puede gustar">
         <div className="lc-st"><h2>{E2("Te puede gustar", "You may also like")}</h2><Link href="/eventos" className="lc-lnk">{E2("Ver todo", "See all")}</Link></div>
-        <div className="lc-crts lc-otr">{f.rel.map((x) => <TarjetaEvento key={x.fecha} k={x} es={es} hoy="" on={!!g.on[x.id]} alGuardar={() => void g.toggle(x.id)} />)}</div>
+        <div className="lc-crts lc-otr">{f.rel.map((x) => <TarjetaEvento key={x.fecha} k={x} es={es} hoy="" on={c.otros.on[x.id] ?? x.saved} alGuardar={() => void c.otros.toggle(x.id)} />)}</div>
       </section> : null}
       <div className="lc-barra lc-solo" data-screen-label="Ficha del evento · barra">{Barra}</div>
       {c.toastEl}
@@ -144,7 +142,7 @@ function Personas({ p, es, pend }: { p: NonNullable<CtxFicha["personas"]>; es: b
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let tope = 1; for (let n = 1; n <= p.max; n++) if (p.cabe(n)) tope = n;
   return <div aria-busy={pend || undefined}><h2 className="lc-h2c">{E2("¿Cuántos van?", "How many are going?")}</h2>
-    <div className="lc-cua"><Cantidad q={p.valor} min={1} max={pend ? p.valor : tope} on={p.elegir} menos={E2("Uno menos", "One fewer")} mas={E2("Uno más", "One more")} l={E2("Personas", "People")} /><small className="lc-gris">{p.nota}</small></div></div>;
+    <div className="lc-cua"><Cantidad q={p.valor} min={pend ? p.valor : 1} max={pend ? p.valor : tope} on={p.elegir} menos={E2("Uno menos", "One fewer")} mas={E2("Uno más", "One more")} l={E2("Personas", "People")} /><small className="lc-gris">{p.nota}</small></div></div>;
 }
 
 /* La ficha de un evento cancelado (mismos textos que la de siempre; no se indexa). */

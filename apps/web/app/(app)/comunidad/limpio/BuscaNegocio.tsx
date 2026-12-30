@@ -1,15 +1,14 @@
 "use client";
 /* 30 dic (MF) · «Recomienda un negocio»: la hoja con el buscador de la ciudad (la misma acción de siempre, comNegocios). La usan el comentario y Publicar. */
 import { fotoFondo } from "@tolatino/ui";
-import { enFrase, Ic, Verificado } from "@tolatino/ui/limpio-cliente";
+import { Ic, Verificado } from "@tolatino/ui/limpio-cliente";
 import { Renglon } from "@tolatino/ui/limpio-mas";
+import { metaDe } from "./Marco";
 import { useEffect, useState } from "react";
 import type { NegocioRec } from "@/lib/comunidad";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { comNegocios } from "../acciones";
 
-/* «SASTRERÍA Y ARREGLOS» → «Sastrería y arreglos» (enFrase deja las letras sueltas en mayúscula). */
-export const metaDe = (s: string) => enFrase(s).replace(/ [YEOUA](?= )/g, (l) => l.toLowerCase());
 export const CaraNegocio = ({ foto }: { foto: string | null }) => (foto ? <span className="lc-cir lc-fo" style={{ background: `${fotoFondo(foto, 46)} center/cover` }} /> : <span className="lc-cir"><Ic n="tienda" /></span>);
 
 export function BuscaNegocio({ es, onPick }: { es: boolean; onPick: (b: NegocioRec) => void }) {

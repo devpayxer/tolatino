@@ -13,8 +13,8 @@ import { LINEA988 } from "@/lib/moderacion-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Hilo, type CtxHilo, type HojasHilo } from "../p/[id]/Hilo";
 import type { CtxPublicacion } from "../p/[id]/Publicacion";
-import { BuscaNegocio, CaraNegocio, metaDe } from "./BuscaNegocio";
-import { Cara, haceL, Marco, numL } from "./Marco";
+import { BuscaNegocio, CaraNegocio } from "./BuscaNegocio";
+import { Cara, haceL, Marco, metaDe, numL } from "./Marco";
 import { NegocioRec, Publicacion } from "./Publicacion";
 
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
@@ -38,11 +38,11 @@ export function PublicacionVista({ es, yo, ciudad, pub, h, borrada, orden, nueva
   const a = pub.autor, puede = yo.participa.includes(pub.ciudad), abierto = pub.estado === "visible" && !h.cerrados && puede;
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={es ? TIPO[pub.kind].es : TIPO[pub.kind].en} back="/comunidad" barra={abierto} antes={a.oficial ? null : (
-      <div className="lc-caja" data-screen-label="Publicación · autor"><h2>{E2("Quien publica", "Posted by")}</h2>
+      <div className="lc-caja lc-autr" data-screen-label="Publicación · autor"><h2>{E2("Quien publica", "Posted by")}</h2>
         <button type="button" role="link" className="lc-fcon" disabled={!a.id} onClick={() => router.push(`/comunidad/v/${a.id}`)}><Cara foto={a.foto} ini={a.ini} s={42} /><span><b>{a.nombre}</b><small>{marcaAnfitrion(a.anfitrion, es) ?? (es ? rango(a.rango).es : rango(a.rango).en)}, {es ? pub.lugar.es : pub.lugar.en}</small></span></button></div>)}>
       {crisis ? <div className="lc-ofer lc-yap" role="note" data-screen-label="Comunidad · línea 988"><Ic n="ayu" s={22} /><p><b>{E2("Aquí estamos.", "We're here.")}</b> {es ? LINEA988.es : LINEA988.en}</p></div> : null}
       {nueva ? <div className="lc-ofer lc-yap" role="status" data-screen-label="Publicación · publicada"><Ic n="ok" s={20} /><p><b>{E2(`Publicado. Lo ven tus vecinos de ${ciudad}.`, `Posted. Your ${ciudad} neighbors can see it.`)}</b> {E2("Los puntos llegan cuando otros votan o te responden.", "Points come when others vote or reply.")}</p></div> : null}
-      <Publicacion p={pub} es={es} tr={tr} full onMenu={() => acc.menu(pub)} onAuthor={a.id && !a.oficial ? () => router.push(`/comunidad/v/${a.id}`) : undefined} onVote={puede ? (v) => void acc.votar(pub, v) : undefined} onPoll={puede ? (i) => void acc.encuesta(pub, i) : undefined}
+      <Publicacion p={pub} es={es} tr={tr} full ciudad={ciudad} onMenu={() => acc.menu(pub)} onAuthor={a.id && !a.oficial ? () => router.push(`/comunidad/v/${a.id}`) : undefined} onVote={puede ? (v) => void acc.votar(pub, v) : undefined} onPoll={puede ? (i) => void acc.encuesta(pub, i) : undefined}
         onSave={() => void acc.guardar(pub)} onShare={() => void acc.compartir(pub)} onBiz={(id) => router.push(`/n/${id}`)} />
       {pub.estado === "visible" ? <Hilo es={es} yo={yo} pub={pub} h0={h} orden={orden} ui={ui} D={D} tr={tr} alPub={alPub} Vista={Conversacion} hojas={hojasDe(es)} /> : <p className="lc-caja lc-gris" role="note">{E2("Los comentarios están cerrados.", "Comments are closed.")}</p>}
     </Marco>);
@@ -102,8 +102,8 @@ function Conversacion(x: CtxHilo) {
         {x.mas ? <button type="button" className="lc-b2 lc-anc" disabled={busy} onClick={() => void x.masRaices()}>{E2("Ver más comentarios", "See more comments")}</button> : null}
       </section>
       {h.cerrados ? <p className="lc-caja lc-gris" role="note">{E2("Los comentarios están cerrados.", "Comments are closed.")}</p>
-        : !puede ? <p className="lc-caja lc-gris" role="note" data-screen-label="Publicación · de otra ciudad">{E2("Esta publicación es de otra ciudad. La puedes leer y compartir. Comentas y votas en la Comunidad de tu ciudad.", "This post is from another city. You can read and share it. You comment and vote in your own city's Community.")}</p>
-          : san ? <div className="lc-barra"><div className="lc-peli lc-san" role="alert"><p><Ic n="ale" s={20} /><span>{es ? san.es : san.en}</span></p><div><a className="lc-b1" href="/cuenta/moderacion">{E2("Ver y apelar", "View and appeal")}</a></div></div></div> : null}
+        : !puede ? <p className="lc-caja lc-gris" role="note" data-screen-label="Publicación · de otra ciudad">{E2("Esta publicación es de otra ciudad. La puedes leer y compartir. Comentas y votas en la Comunidad de tu ciudad.", "This post is from another city. You can read and share it. You comment and vote in your own city's Community.")}</p> : null}
+      {!h.cerrados && san ? <div className="lc-barra"><div className="lc-peli lc-san" role="alert"><p><Ic n="ale" s={20} /><span>{es ? san.es : san.en}</span></p><div><a className="lc-b1" href="/cuenta/moderacion">{E2("Ver y apelar", "View and appeal")}</a></div></div></div> : null}
       {cajaOn ? <Caja {...x} abrirBusca={() => ui.setHoja({ title: E2("Recomienda un negocio", "Recommend a business"), extra: <BuscaNegocio es={es} onPick={(b) => x.elegido({ ...b, metaT: es ? b.meta.es : b.meta.en })} /> })} yo={yo} /> : null}
     </div>);
 }
@@ -131,6 +131,7 @@ function Caja({ es, pub, busy, dest, editando, cancelar, txt, setTxt, att, setAt
       <div className="lc-fcom">{editando ? null : <button type="button" className="lc-red lc-gr" aria-label={E2("Recomendar un negocio", "Recommend a business")} onClick={abrirBusca}><Ic n="tienda" s={21} /></button>}
         <textarea ref={area} rows={1} className="lc-cta1" value={txt} maxLength={MAX_COMENTARIO} onChange={(e) => setTxt(e.target.value)} onKeyDown={tecla} placeholder={ph} aria-label={dest ? E2("Tu respuesta", "Your reply") : editando ? E2("Editar tu comentario", "Edit your comment") : E2("Tu comentario", "Your comment")} />
         <button type="submit" className="lc-red lc-ngr" aria-label={editando ? E2("Guardar cambios", "Save changes") : dest ? E2("Responder", "Reply") : E2("Comentar", "Comment")} disabled={!puedeEnviar || busy}><Ic n={editando ? "ok" : "env"} s={21} /></button></div>
+      <p className="lc-gris lc-tec lc-solo-c">{dest || editando ? E2("Ctrl + Enter para enviar, Esc para cancelar.", "Ctrl + Enter to send, Esc to cancel.") : E2("Ctrl + Enter para enviar.", "Ctrl + Enter to send.")}</p>
       {quedan <= 100 ? <p className="lc-gris lc-cta">{txt.length}/{MAX_COMENTARIO}</p> : null}
     </form>);
 }

@@ -54,5 +54,6 @@
 [data-lc] .lc-chb .lc-red{flex:none}
 [data-lc] .lc-chb .lc-err{margin:0 0 8px}
 [data-lc] .lc-caja h3{font-weight:700}
-[data-lc] .lc-fcon>span.lc-cara:first-child:not(.lc-cir){flex:none}
 [data-lc] .lc-opps button.lc-pbt{height:25px}
+[data-lc] .lc-podio .lc-pod2{font-size:13px}
+[data-lc] .lc-chq{display:flex;align-items:center;gap:10px}

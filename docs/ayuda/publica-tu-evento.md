@@ -3,6 +3,10 @@
 _Pantallas: **Eventos › Publica tu evento** (`/eventos/publicar`). Teléfono y escritorio. Para quien maneja un negocio en To'Latino (dueño o con la
 parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Versión: 9 nov 2026. Audiencia: vecino. Tema: eventos._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **¿Qué negocio lo organiza?** Tus negocios. Si el tuyo no está: «Mi negocio no está aquí · Publícalo gratis» (Publica tu negocio).
 - **El evento:** nombre (70), tipo (los de la categoría de ese negocio), **cartel** (sube una foto) y de qué se trata (400).

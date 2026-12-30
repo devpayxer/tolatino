@@ -41,7 +41,7 @@ export type CtxFicha = { f: FichaEvt; es: boolean; pend: boolean;
   personas: { max: number; valor: number; nota: string; cabe: (n: number) => boolean; elegir: (n: number) => void } | null;
   lista: boolean; espera: "offered" | "otro"; tiposV: { n: string; s?: string; p: number; quedan: number; vale?: string }[]; abierta: boolean; aviso: string | null;
   mesasV: { z: string; seats: number; min: number; dep: number; quedan: number }[]; mesaNota: string; ahora: number; resta: (m: number) => string;
-  saved: boolean; guardar: () => void; toastEl: ReactNode; compartir: () => void; llegar: (() => void) | null; ir: (href: string) => void };
+  saved: boolean; guardar: () => void; /* el corazón de los otros eventos: el mismo guardar */ otros: { on: Record<string, boolean>; toggle: (id: string) => Promise<void> }; toastEl: ReactNode; compartir: () => void; llegar: (() => void) | null; ir: (href: string) => void };
 
 export function FichaEvento({ f, es, Vista }: { f: FichaEvt; es: boolean; conSesion: boolean; Vista?: ComponentType<CtxFicha> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es);
@@ -356,7 +356,7 @@ export function FichaEvento({ f, es, Vista }: { f: FichaEvt; es: boolean; conSes
 
   if (Vista) return <Vista {...{ f, es, pend, barra, rows, tags, st, linea, pol, antes, van, freeT, freeS, lista, abierta, mesasV, ahora, resta, saved, compartir, tiposV }}
     personas={conParty ? { max: party.length, valor: pk, cabe, elegir, nota: lista ? E2(`Hasta ${party.length} por grupo en la lista de espera.`, `Up to ${party.length} per group on the waitlist.`) : rv ? E2("Puedes cambiarlo hasta el día del evento.", "You can change it until the day of the event.") : E2(`Hasta ${f.partyMax} por RSVP.`, `Up to ${f.partyMax} per RSVP.`) } : null}
-    espera={mw?.estado === "offered" ? "offered" : "otro"} aviso={vt?.aviso ?? null} mesaNota={mesaNote} guardar={() => void g.toggle(f.id)} toastEl={el} llegar={llegar ? irMapa : null} ir={(h) => router.push(h)} />;
+    espera={mw?.estado === "offered" ? "offered" : "otro"} aviso={vt?.aviso ?? null} mesaNota={mesaNote} guardar={() => void g.toggle(f.id)} otros={g} toastEl={el} llegar={llegar ? irMapa : null} ir={(h) => router.push(h)} />;
 
   return (
     <div data-pantalla="APP-EVT-LISTING" data-tema={f.dark ? "oscuro" : "claro"} style={{ background: th.bg, color: th.fg }}>

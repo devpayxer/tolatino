@@ -4,6 +4,10 @@ _Pantallas: **Monedas** (`/comunidad/monedas`, desde «Mis monedas» en Tu rango
 perfil o la celda MONEDAS de la tarjeta de vecino en Mi cuenta). Teléfono y escritorio. Solo con cuenta y con la bienvenida de la Comunidad hecha.
 Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Las monedas se ganan, nunca se compran. Sin valor en dinero:** no se venden, no se pasan a otra persona, no se cambian por dinero ni
   por saldo y **no vencen**. Aquí no se juega dinero.

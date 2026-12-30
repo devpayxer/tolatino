@@ -99,3 +99,7 @@
 /* Toda caja de un afiche: relativa y con recorte (el afiche sin foto la llena desde dentro). */
 [data-lc] .lc-foto1,[data-lc] .lc-patf,[data-lc] .lc-hoyn,[data-lc] .lc-crt .lc-afo,[data-lc] .lc-vis .lc-afo,[data-lc] .lc-fta.lc-car1{position:relative;overflow:hidden}
 [data-lc] .lc-vifo{overflow:hidden}
+[data-lc] .lc-pagn{display:flex;gap:4px}
+[data-lc] .lc-pagn>*{min-width:44px;height:44px;display:grid;place-items:center;border-radius:22px;font-weight:600}
+[data-lc] .lc-pagn b{background:var(--t);color:var(--b)}
+[data-lc] .lc-paso{margin:-4px 0 14px}

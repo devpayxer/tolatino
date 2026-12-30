@@ -10,7 +10,7 @@ import { MAX_MENSAJE } from "@/lib/comunidad-filtro";
 import { rango } from "@/lib/comunidad-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxChat } from "../mensajes/[id]/Chat";
-import { haceL, Marco } from "./Marco";
+import { Cara, haceL, Marco } from "./Marco";
 
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 
@@ -27,7 +27,7 @@ export function ChatVista(p: CtxChat) {
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-CHAT" titulo={o.nombre} back="/comunidad/mensajes" aside={false} barra={c.puede}
       der={<button type="button" className="lc-red" aria-label={E2("Opciones", "Options")} onClick={menu}><Ic n="pts" /></button>}>
       <div data-screen-label="APP-COM-CHAT · conversación" className="lc-cht">
-        <button type="button" role="link" className="lc-gris lc-chh lc-chq" onClick={() => router.push(`/comunidad/v/${o.id}`)}>{meta}</button>
+        <button type="button" role="link" className="lc-gris lc-chh lc-chq" onClick={() => router.push(`/comunidad/v/${o.id}`)}><Cara foto={o.foto} ini={o.ini} s={34} />{meta}</button>
         {mas ? <button type="button" className="lc-lnk lc-chh" disabled={busy} onClick={() => void anteriores()}>{E2("Ver anteriores", "See earlier")}</button> : null}
         {msjs.map((m) => {
           const x = m.oculto ? { body: m.t, translate: undefined } : tr("dm_message", m.id, m.lang, m.t, m.mio);

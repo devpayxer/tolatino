@@ -20,6 +20,6 @@ export function TarjetaHoyN({ h, es, onAbre }: { h: Historia; es: boolean; onAbr
     </div>);
 }
 export function TiraHoy({ es, historias, t, ver, al, onAbre }: { es: boolean; historias: Historia[]; t: string; ver: string; al: () => void; onAbre: (h: Historia) => void }) {
-  return <section className="lc-tira" data-screen-label="Comunidad · Hoy en el barrio"><div className="lc-st"><h2>{t}</h2><button type="button" className="lc-lnk" aria-label={`${ver}: ${t}`} onClick={al}>{ver}</button></div>
+  return <section className="lc-tira" data-screen-label="Comunidad · Hoy en el barrio"><div className="lc-st"><h2>{t}</h2><button type="button" className="lc-lnk" aria-label={`${ver}: ${t}`} onClick={al}>{ver}</button></div><p className="lc-gris lc-t24">{es ? "De los negocios del barrio. Se borra a las 24 horas." : "From neighborhood businesses. Gone in 24 hours."}</p>
     <Riel className="lc-hoyr" antes={es ? "Anterior" : "Previous"} despues={es ? "Siguiente" : "Next"}>{historias.map((h) => <TarjetaHoyN key={h.id} h={h} es={es} onAbre={onAbre} />)}</Riel></section>;
 }

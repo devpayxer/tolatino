@@ -6,7 +6,7 @@ import "@tolatino/ui/limpio-evento.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { enFrase } from "./frase";
 import { Vacio } from "@tolatino/ui/limpio-mas";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxNoche } from "../esta-noche/EstaNoche";
 import { AficheE } from "./TarjetaEvento";
@@ -18,6 +18,8 @@ export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, avis
     const t = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar(); else if (e.key === "ArrowLeft") mover(-1); else if (e.key === "ArrowRight") mover(1); };
     addEventListener("keydown", t); return () => removeEventListener("keydown", t);
   });
+  const t0 = useRef<[number, number] | null>(null); // en el teléfono también se pasa deslizando, a los lados o hacia arriba y abajo
+  const suelta = (x: number, y: number) => { const a = t0.current; t0.current = null; if (!a) return; const dx = a[0] - x, dy = a[1] - y, d = Math.abs(dx) > Math.abs(dy) ? dx : dy; if (Math.abs(d) > 45) mover(d > 0 ? 1 : -1); };
   if (!s) return (
     <div data-lc=""><div className="lc-pag lc-evp" data-pantalla="APP-EVT-NOCHE">
       <h1 className="lc-oculto">{E2("Eventos de esta noche", "Tonight's events")}</h1>
@@ -26,7 +28,7 @@ export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, avis
     </div></div>);
   const g = !!on[s.id];
   return (
-    <div data-lc="" data-pantalla="APP-EVT-NOCHE"><div className="lc-visor lc-noche"><div className="lc-vic" data-evento={s.id}>
+    <div data-lc="" data-pantalla="APP-EVT-NOCHE"><div className="lc-visor lc-noche"><div className="lc-vic" data-evento={s.id} onTouchStart={(e) => { t0.current = [e.touches[0]!.clientX, e.touches[0]!.clientY]; }} onTouchEnd={(e) => suelta(e.changedTouches[0]!.clientX, e.changedTouches[0]!.clientY)}>
       <h1 className="lc-oculto">{E2("Eventos de esta noche", "Tonight's events")}</h1>
       <div className="lc-vib">{slides.map((v, n) => <i key={v.fecha} data-si={n <= k ? "" : undefined} />)}</div>
       <button type="button" className="lc-red lc-vix" aria-label={E2("Cerrar", "Close")} onClick={cerrar}><Ic n="x" /></button>

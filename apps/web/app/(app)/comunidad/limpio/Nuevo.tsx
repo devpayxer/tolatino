@@ -3,7 +3,7 @@
 import "@tolatino/ui/limpio-hilo.css";
 import { Foto } from "@tolatino/ui";
 import { Ic, Verificado, type TrazoLc } from "@tolatino/ui/limpio-cliente";
-import { Vacio } from "@tolatino/ui/limpio-mas";
+import { Pildora, Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
 import { verAviso } from "@/lib/ver-aviso";
 import { useAhora } from "@/lib/ahora";
@@ -11,8 +11,8 @@ import { EMERGENCIA911, LINEA911, MAX_FOTOS, MAX_OPCION, MAX_TEXTO, MIN_TEXTO, R
 import { rango, TIPO, type Pub } from "@/lib/comunidad-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxNuevo } from "../nuevo/Nuevo";
-import { BuscaNegocio, CaraNegocio, metaDe } from "./BuscaNegocio";
-import { abrirReglas, Marco, Reglas } from "./Marco";
+import { BuscaNegocio, CaraNegocio } from "./BuscaNegocio";
+import { abrirReglas, Marco, metaDe, Reglas } from "./Marco";
 import { Publicacion } from "./Publicacion";
 
 const TIPOS: [Tipo, TrazoLc][] = [["pregunta", "ayu"], ["recomendacion", "estr"], ["encuesta", "ok"], ["publicacion", "nov"]];
@@ -47,7 +47,7 @@ export function NuevoVista(x: CtxNuevo) {
       <div data-screen-label="APP-COM-NUEVO · publicar">
         {san ? <div className="lc-peli lc-pav" role="alert"><p><Ic n="ale" s={20} /><span>{es ? san.es : san.en}</span></p><div><a className="lc-b1" href="/cuenta/moderacion">{E2("Ver y apelar", "View and appeal")}</a></div></div> : null}
         {x.abierta ? null : <div className="lc-ofer lc-yap" role="note"><Ic n="cand" s={20} /><p>{E2("La Comunidad de esta ciudad abre cuando abra la ciudad.", "This city's Community opens when the city opens.")}</p></div>}
-        {ed ? null : <div className="lc-tips" role="radiogroup" aria-label={E2("Qué quieres publicar", "What you want to post")}>{TIPOS.map(([k, ic]) => <button key={k} type="button" role="radio" aria-checked={k === kind} className={k === kind ? "lc-si" : undefined} onClick={() => { x.setKind(k); x.setErr(null); }}><Ic n={ic} s={22} />{k === "encuesta" && yo.rango < RANGO_ENCUESTA ? <span className="lc-tcan"><Ic n="cand" s={17} /></span> : null}<b>{es ? TIPO[k].es : TIPO[k].en}</b><small>{es ? TIPO[k].s.es : TIPO[k].s.en}</small></button>)}</div>}
+        {ed ? <p><Pildora>{es ? TIPO[kind].es : TIPO[kind].en}</Pildora></p> : <div className="lc-tips" role="radiogroup" aria-label={E2("Qué quieres publicar", "What you want to post")}>{TIPOS.map(([k, ic]) => <button key={k} type="button" role="radio" aria-checked={k === kind} className={k === kind ? "lc-si" : undefined} onClick={() => { x.setKind(k); x.setErr(null); }}><Ic n={ic} s={22} />{k === "encuesta" && yo.rango < RANGO_ENCUESTA ? <span className="lc-tcan"><Ic n="cand" s={17} /></span> : null}<b>{es ? TIPO[k].es : TIPO[k].en}</b><small>{es ? TIPO[k].s.es : TIPO[k].s.en}</small></button>)}</div>}
         {bloqueada ? <div className="lc-caja lc-blo" data-screen-label="Publicar · encuesta bloqueada"><span className="lc-cir"><Ic n="cand" /></span><div><b>{E2("Las encuestas se abren en Cabo", "Polls open at Corporal")}</b><p className="lc-gris">{E2(`Llegas a Cabo con 5 comentarios que reciban votos a favor. Hoy eres ${rango(yo.rango).es}.`, `You reach Corporal with 5 comments that get upvotes. Today you are ${rango(yo.rango).en}.`)}</p></div></div> : <>
           {rec ? <><h3>{E2("El negocio", "The business")}</h3>
             {biz ? <div className="lc-fcon lc-neb"><CaraNegocio foto={biz.foto} /><span><span className="lc-tn2"><b>{biz.nombre}</b>{biz.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span>{(es ? biz.meta.es : biz.meta.en) ? <small>{metaDe(es ? biz.meta.es : biz.meta.en)}</small> : null}</span>{ed ? null : <button type="button" className="lc-b2" onClick={busca}>{E2("Cambiar", "Change")}</button>}</div>
@@ -66,7 +66,7 @@ export function NuevoVista(x: CtxNuevo) {
             : <><h3>{E2("Fotos", "Photos")} {si}</h3><div className="lc-fts">{fotos.map((f, i) => <span key={f.id}><Foto src={f.url} alt="" ancho={88} /><button type="button" aria-label={E2(`Quitar foto ${i + 1}`, `Remove photo ${i + 1}`)} onClick={() => x.setFotos(fotos.filter((y) => y.id !== f.id))}><Ic n="x" s={16} /></button></span>)}
               {fotos.length < MAX_FOTOS ? <label className="lc-fta" aria-busy={x.subiendo || undefined}><input type="file" accept="image/*" multiple className="lc-oculto" disabled={x.subiendo} onChange={(e) => { void x.subir(e.target.files); e.target.value = ""; }} aria-label={E2("Agregar foto", "Add photo")} /><Ic n="img" s={24} />{x.subiendo ? E2("Subiendo…", "Uploading…") : E2("Agregar", "Add")}</label> : null}</div>
               <p className="lc-gris lc-baj">{E2("Sin fotos de otras personas sin su permiso. Les quitamos la ubicación de la cámara.", "No photos of other people without their permission. We remove the camera location.")}</p></>}
-          <p className="lc-gris lc-leg">{E2(`Lo ven tus vecinos de ${ciudad}, con tu nombre y tu barrio, nunca tu dirección.`, `Your ${ciudad} neighbors see it, with your name and neighborhood, never your address.`)}{yo.invitado ? ` ${E2(`Sales como invitado, de ${yo.invitado}.`, `You show as a visitor, from ${yo.invitado}.`)}` : ""} <button type="button" className="lc-lnk lc-ln2" onClick={() => abrirReglas(ui, es, yo.ciudad)}>{E2("Reglas", "Rules")}</button></p>
+          <p className="lc-gris lc-leg">{E2(`Lo ven tus vecinos de ${ciudad}, con tu nombre y tu barrio, nunca tu dirección.`, `Your ${ciudad} neighbors see it, with your name and neighborhood, never your address.`)} {ed ? null : E2("Los puntos llegan cuando otros votan.", "Points come when others vote.")}{yo.invitado ? ` ${E2(`Sales como invitado, de ${yo.invitado}.`, `You show as a visitor, from ${yo.invitado}.`)}` : ""} <button type="button" className="lc-lnk lc-ln2" onClick={() => abrirReglas(ui, es, yo.ciudad)}>{E2("Reglas", "Rules")}</button></p>
         </>}
         {bloqueada ? null : <div className="lc-barra" data-screen-label="Publicar · barra">{falta && empezo && local && !err ? <p className="lc-gris lc-bfa">{es ? local.es : local.en}</p> : null}<button type="button" className="lc-gde" disabled={!x.puede || busy || falta} onClick={() => void x.publicar()}>{busy ? E2("Publicando…", "Posting…") : ed ? E2("Guardar cambios", "Save changes") : E2("Publicar", "Post")}</button></div>}
       </div>

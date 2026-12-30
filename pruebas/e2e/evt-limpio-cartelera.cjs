@@ -78,8 +78,10 @@ const TAG = `[lce ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await clic(p3.getByRole('button', { name: /^Enviar a revisión/ })); ok(await contiene(p3, 'Te falta'), 'sin llenarlo no se envía: dice qué falta');
     await clic(p3.locator('[data-screen-label="Publica tu evento · quién"]').getByText('Sabor', { exact: false }));
     await clic(p3.locator('[data-screen-label="Publica tu evento · el evento"] .lc-opp')); await p3.locator('[data-screen-label="Publica tu evento · el evento"] input:not([type="file"])').first().fill(`Tarde nueva ${TAG}`);
+    await p3.locator('input[aria-label="Subir cartel"]').setInputFiles(ENT.rec('fotos') + '/portada.jpg'); ok(await espera(async () => await p3.locator('.lc-car1 img').count() === 1), 'el cartel se sube y se ve');
     await clic(p3.getByText('Entrada libre', { exact: true })); await p3.locator('[data-screen-label="Publica tu evento · cuándo y dónde"] .lc-pdias button').nth(5).click();
     await clic(p3.getByRole('button', { name: /^Enviar a revisión/ }));
+    if (!(await contiene(p3, 'Tu evento está en revisión'))) throw new Error('no se envió: ' + (await p3.locator('[role="alert"]').allInnerTexts()).join(' | ').replace(/\s+/g, ' '));
     ok(await contiene(p3, 'Tu evento está en revisión') && sql(`select status || '|' || business_id || '|' || entry from events where title->>'es' = 'Tarde nueva ${TAG}'`) === 'review|sabor-dominicano|free', 'se envía: queda en revisión, del negocio escogido');
     ok((await p1.goto(`${B}/eventos/${sql(`select slug from events where title->>'es' = 'Tarde nueva ${TAG}'`)}`)).status() === 404, 'y nadie lo ve hasta que se apruebe');
     // 5 · Esta noche, sin cuenta y en inglés

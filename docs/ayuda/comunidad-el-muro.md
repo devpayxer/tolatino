@@ -4,6 +4,10 @@ _Pantallas: **Comunidad › Conversación** (`/comunidad`, APP-COM-FEED), **Publ
 (`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 23 dic 2026. Audiencia:
 vecino. Tema: comunidad._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **La línea fija:** «Aquí nada se compra: el orden lo ponen los votos de los vecinos.» Ningún negocio paga por salir arriba;
   To'Latino no ordena nada a mano. La única excepción es la **cuenta oficial de la ciudad** («To'Latino Hazleton»), que puede

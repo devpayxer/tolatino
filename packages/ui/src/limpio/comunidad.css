@@ -245,3 +245,7 @@
 [data-lc] .lc-regl{list-style:decimal}[data-lc] .lc-invi>.lc-fin{margin-top:24px}[data-lc] .lc-cma svg{max-height:52px;max-width:100%}
 @media(min-width:700px) and (max-width:1023px){[data-lc] .lc-tira .lc-riel{padding-left:24px;padding-right:24px;scroll-padding:24px}[data-lc] .lc-tira :is(.lc-st){padding:0 24px}}
 @media(min-width:1024px){[data-lc] .lc-cmh .lc-hola{font-size:32px;margin:0 0 10px}}
+[data-lc] .lc-fcon>span.lc-cara:first-child:not(.lc-cir){flex:none}
+[data-lc] .lc-autr .lc-fcon>span:last-child{flex:1;min-width:0}
+[data-lc] .lc-tbl b>small{display:block;font-weight:500;font-size:13px;color:var(--g)}
+[data-lc] .lc-t24{margin:-6px 0 12px}

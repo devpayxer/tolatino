@@ -11,7 +11,7 @@ import { motivoBi } from "@/lib/motivos-plantilla";
 import { useAhora } from "@/lib/ahora";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { Tr } from "../../Traducir";
-import { Cara, haceL, numL } from "./Marco";
+import { Cara, haceL, metaDe, numL } from "./Marco";
 
 type Fn = () => void;
 const cierra = (iso: string, es: boolean, ahora: number) => {
@@ -21,17 +21,17 @@ const cierra = (iso: string, es: boolean, ahora: number) => {
 };
 /* El negocio que se recomienda: se toca entero. */
 export function NegocioRec({ n, para, es, onBiz, der }: { n: { id: string; nombre: string; meta?: string; foto: string | null; verificado: boolean }; para?: string; es: boolean; onBiz?: (id: string) => void; der?: React.ReactNode }) {
-  const x = <>{n.foto ? <span className="lc-cir lc-fo" style={{ background: `${fotoFondo(n.foto, 46)} center/cover` }} /> : <span className="lc-cir"><Ic n="tienda" /></span>}<span><span className="lc-tn2"><b>{n.nombre}</b>{n.verificado ? <Verificado l={es ? "Verificado" : "Verified"} /> : null}</span><small>{para ? (es ? `Para ${para}` : `For ${para}`) : n.meta}</small></span></>;
+  const x = <>{n.foto ? <span className="lc-cir lc-fo" style={{ background: `${fotoFondo(n.foto, 46)} center/cover` }} /> : <span className="lc-cir"><Ic n="tienda" /></span>}<span><span className="lc-tn2"><b>{n.nombre}</b>{n.verificado ? <Verificado l={es ? "Verificado" : "Verified"} /> : null}</span>{para ? <small>{es ? `Lo recomienda para ${para}` : `Recommends it for ${para}`}</small> : null}{n.meta ? <small>{n.meta}</small> : null}</span></>;
   if (der !== undefined || !onBiz) return <div className="lc-fcon lc-neb" data-screen-label="Publicación · negocio">{onBiz ? <button type="button" className="lc-nebt" onClick={() => onBiz(n.id)}>{x}</button> : x}{der}</div>;
   return <button type="button" role="link" className="lc-fcon lc-neb" data-screen-label="Publicación · negocio" onClick={() => onBiz(n.id)}>{x}<span className="lc-b2" aria-hidden="true">{es ? "Ver" : "View"}</span></button>;
 }
 
-export function Publicacion({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSave, onShare, onBiz, onAuthor }: {
-  p: Pub; es: boolean; full?: boolean; tr?: Tr; onOpen?: Fn; onMenu?: Fn; onVote?: (v: 1 | -1) => void; onPoll?: (i: number) => void; onSave: Fn; onShare: Fn; onBiz: (id: string) => void; onAuthor?: Fn;
+export function Publicacion({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSave, onShare, onBiz, onAuthor, ciudad }: {
+  p: Pub; es: boolean; /* en su propia página: la ciudad, si el barrio no la dice ya */ ciudad?: string; full?: boolean; tr?: Tr; onOpen?: Fn; onMenu?: Fn; onVote?: (v: 1 | -1) => void; onPoll?: (i: number) => void; onSave: Fn; onShare: Fn; onBiz: (id: string) => void; onAuthor?: Fn;
 }) {
   const ahora = useAhora(), E2 = (a: string, b: string) => dosIdiomas(es, a, b), [ix, setIx] = useState(0);
   const a = p.autor, anf = marcaAnfitrion(a.anfitrion, es), marca = anf ?? (a.oficial ? E2("Cuenta oficial", "Official account") : a.rango >= 4 ? (es ? rango(a.rango).es : rango(a.rango).en) : null);
-  const lugar = (es ? p.lugar.es : p.lugar.en) + (p.mi != null ? (es ? `, a ${p.mi} mi` : `, ${p.mi} mi`) : ""), enc = p.encuesta, ver = !!enc && enc.ver, fija = !!enc && (enc.mio != null || enc.aparato || enc.cerrada);
+  const lugar = (es ? p.lugar.es : p.lugar.en) + (p.mi != null ? (es ? `, a ${p.mi} mi` : `, ${p.mi} mi`) : "") + (ciudad && !(es ? p.lugar.es : p.lugar.en).includes(ciudad) ? `, ${ciudad}` : ""), enc = p.encuesta, ver = !!enc && enc.ver, fija = !!enc && (enc.mio != null || enc.aparato || enc.cerrada);
   const t = tr ? tr("com_post", p.id, p.lang, p.body, p.mia) : { body: p.body, translate: undefined };
   const quien = <><Cara foto={a.foto} ini={a.ini} oficial={a.oficial} /><span><b>{a.nombre}{p.mia ? E2(", tú", ", you") : ""}</b>{marca ? <Pildora c={anf || a.oficial ? "vi" : undefined}>{marca}</Pildora> : null}<small>{haceL(p.at, es, ahora)}, {lugar}{p.editada ? E2(", editada", ", edited") : ""}</small></span></>;
   const vota = (v: 1 | -1) => (e: React.MouseEvent<HTMLButtonElement>) => { salta(e.currentTarget.firstElementChild); onVote?.(v); };
@@ -47,7 +47,7 @@ export function Publicacion({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, o
       {p.fotos.length ? <div className="lc-pfs" data-screen-label="Publicación · fotos"><div className="lc-pfr" onScroll={(e) => { const c = e.currentTarget; setIx(Math.round(c.scrollLeft / Math.max(1, c.clientWidth))); }}>
         {p.fotos.map((f, i) => { const l = E2(`Foto ${i + 1} de ${p.fotos.length}`, `Photo ${i + 1} of ${p.fotos.length}`); return onOpen ? <button key={i} type="button" onClick={onOpen} aria-label={l}><Foto src={f} alt="" ancho={640} /></button> : <span key={i} className="lc-pfn"><Foto src={f} alt={l} ancho={640} /></span>; })}</div>
         {p.fotos.length > 1 ? <em>{E2(`${ix + 1} de ${p.fotos.length}`, `${ix + 1} of ${p.fotos.length}`)}</em> : null}</div> : null}
-      {p.negocio ? <NegocioRec n={{ ...p.negocio, meta: es ? p.negocio.meta.es : p.negocio.meta.en }} para={p.negocio.para[0]?.toLowerCase()} es={es} onBiz={onBiz} /> : null}
+      {p.negocio ? <NegocioRec n={{ ...p.negocio, meta: metaDe(es ? p.negocio.meta.es : p.negocio.meta.en) }} para={p.negocio.para[0]?.toLowerCase()} es={es} onBiz={onBiz} /> : null}
       {p.fuente ? <a className="lc-fcon lc-neb" data-screen-label="Publicación · fuente" href={p.fuente.url} target="_blank" rel="noopener noreferrer nofollow"><span className="lc-cir"><Ic n="nov" /></span><span><b>{p.fuente.medio}</b><small>{E2("Fuente", "Source")}: {p.fuente.dominio}</small></span><span className="lc-b2" aria-label={E2("Leer en el medio", "Read at the source")}>{E2("Leer", "Read")}</span></a> : null}
       {enc ? <div className="lc-encu" data-screen-label="Publicación · encuesta">
         {enc.opts.map((o, i) => { const mia = enc.mio === i; return <button key={i} type="button" className={mia ? "lc-si" : undefined} disabled={fija || !onPoll} aria-pressed={mia || undefined} onClick={() => onPoll?.(i)}><i style={{ width: ver ? `${o.pc}%` : 0 }} /><span>{o.l}</span>{mia ? <Ic n="ok" s={18} /> : null}{ver ? <b>{o.pc}%</b> : null}</button>; })}

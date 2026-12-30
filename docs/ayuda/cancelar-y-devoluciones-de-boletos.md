@@ -3,6 +3,10 @@
 _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden** › **Cancelar mis boletos**), **Mi cuenta › Boletos** y el recibo de la
 orden. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Cancelar mis boletos**: eliges cuáles (uno, varios o todos) y la hoja dice **cuánto te devolvemos** por cada uno: **lo que pagaste menos el
   cargo de servicio** (el 5 % + $1 de ese boleto; en una mesa, el de la mesa). Si cancelas **todo** lo de la orden, también vuelven los extras

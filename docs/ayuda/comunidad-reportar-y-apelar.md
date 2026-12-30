@@ -4,6 +4,10 @@ _Pantallas: **Reportar** (la hoja que sale desde ··· / ⌄ en una publicació
 Avisos de moderación** (`/cuenta/moderacion`; `?k=…&id=…` abre uno) y **Publicar** cuando tienes una sanción. Teléfono y escritorio. Solo con cuenta.
 Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Reportar** (3 pasos): **¿Por qué lo reportas?** (Venta, spam o cadena · Datos de otra persona · Insulto o acoso · Información falsa ·
   Se recomienda a sí mismo · Otra cosa; en una conversación: acoso, spam, datos privados, otra cosa) → **¿Algo más que debamos saber?**

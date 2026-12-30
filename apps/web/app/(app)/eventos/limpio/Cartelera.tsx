@@ -24,7 +24,7 @@ export type CtxCartelera = {
   iconos: (Enl & { vacio: boolean })[]; grupos: { id: string; titulo: string; radio: boolean; filas: (Enl & { count: number })[] }[];
   distancia: { titulo: string; opciones: Enl[] }; chips: { id: string; label: string; href?: string }[]; atajos: Enl[];
   orden: { valor: string; opciones: { id: string; label: string; href: string }[] };
-  pag: { pagina: number; paginas: number; rango: string; antes: string | null; despues: string | null };
+  pag: { pagina: number; paginas: number; rango: string; antes: string | null; despues: string | null; /* las páginas cercanas, con su dirección */ cerca: [number, string][] };
   items: TarjetaEvt[]; spon: (TarjetaEvt & { sid: string })[]; dib?: ReactNode;
 };
 
@@ -90,7 +90,7 @@ export function CarteleraLimpia(c: CtxCartelera) {
                 {c.spon.map((p) => (
                   <EnlacePagina key={p.sid} href={p.href} className="lc-fcon lc-neb" data-patrocinado-evt={p.sid} onClick={() => contarEntradaPatrocinio("evento", p.sid)}>
                     <span className="lc-patf"><AficheE src={p.img} ancho={120} /></span>
-                    <span><small>{E2("Patrocinado", "Sponsored")}</small><b>{p.title}</b><small>{p.venue}, {diaPildora(p.ldate, hoy, es)}{p.edad ? `, ${p.edad}+` : ""}</small></span>
+                    <span><small>{E2("Patrocinado", "Sponsored")}</small><b>{p.title}</b><small>{p.venue}, {diaPildora(p.ldate, hoy, es)}, {hora(p.h0)}{p.edad ? `, ${p.edad}+` : ""}</small></span>
                     <span className="lc-b2">{p.price}</span>
                   </EnlacePagina>))}
               </section>) : null}
@@ -108,11 +108,12 @@ export function CarteleraLimpia(c: CtxCartelera) {
               {n === 0 ? (
                 <Vacio data-vacio="" t={c.sinNada && !hay ? E2(`Todavía no hay eventos en ${ciudad}`, `There are no events in ${ciudad} yet`) : E2("No hay eventos con esos filtros", "No events with those filters")}
                   b={hay ? E2("Borrar filtros", "Clear filters") : undefined} al={() => router.push(c.limpiarTodo, { scroll: false })} />
-              ) : <div className="lc-crts" data-lista="eventos">{items.map((k) => <TarjetaEvento key={k.id} k={k} es={es} hoy={hoy} on={!!g.on[k.id]} alGuardar={() => void g.toggle(k.id)} />)}</div>}
+              ) : <div className="lc-crts" data-lista="eventos">{items.map((k) => <TarjetaEvento key={k.id} k={k} es={es} hoy={hoy} on={g.on[k.id] ?? k.saved} alGuardar={() => void g.toggle(k.id)} />)}</div>}
               {c.pag.paginas > 1 ? (
                 <nav className="lc-pags" data-tl="Paginacion" aria-label={E2("Páginas", "Pages")}>
                   {c.pag.antes ? <EnlacePagina href={c.pag.antes} className="lc-b2">{E2("Anterior", "Previous")}</EnlacePagina> : <span />}
-                  <p aria-label={E2(`Página ${c.pag.pagina} de ${c.pag.paginas}`, `Page ${c.pag.pagina} of ${c.pag.paginas}`)}>{c.pag.rango}</p>
+                  <p aria-label={E2(`Página ${c.pag.pagina} de ${c.pag.paginas}`, `Page ${c.pag.pagina} of ${c.pag.paginas}`)}>{E2(`Página ${c.pag.pagina} de ${c.pag.paginas}`, `Page ${c.pag.pagina} of ${c.pag.paginas}`)}<br />{c.pag.rango}</p>
+                  <span className="lc-pagn lc-solo-c">{c.pag.cerca.map(([p, h]) => p === c.pag.pagina ? <b key={p} aria-current="page">{p}</b> : <EnlacePagina key={p} href={h} aria-label={E2(`Ir a la página ${p}`, `Go to page ${p}`)}>{p}</EnlacePagina>)}</span>
                   {c.pag.despues ? <EnlacePagina href={c.pag.despues} className="lc-b2">{E2("Siguiente", "Next")}</EnlacePagina> : <span />}
                 </nav>) : null}
             </div>

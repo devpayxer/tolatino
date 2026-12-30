@@ -4,6 +4,10 @@ _Pantallas: **la bienvenida** (`/entrar`, pasos 3–5 = APP-COM-BIENVENIDA), **e
 `/comunidad/v/yo` = mi perfil), **Mensajes** (`/comunidad/mensajes`, APP-COM-MENSAJES) y **la conversación** (`/comunidad/mensajes/{id}`,
 APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escritorio. Solo con cuenta; nada de vecinos sale en buscadores. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **La bienvenida (3 pasos, una vez):** la primera vez que entras a la Comunidad (o al crear tu cuenta desde Mi cuenta) haces:
   1. **Tu zona:** tu ciudad (se cambia cada 30 días) y tu zona. En la Comunidad tus publicaciones dicen tu zona, **nunca tu

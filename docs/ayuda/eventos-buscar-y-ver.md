@@ -3,6 +3,10 @@
 _Pantallas: **Eventos** (`/eventos`), **Esta noche** (`/eventos/esta-noche`) y **la ficha del evento** (`/eventos/{evento}`). Teléfono y escritorio.
 Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Series y varios días:** un evento que se repite sale **una vez** en la lista (su próxima fecha) con «CADA JUEVES · +N FECHAS»; en su página eliges la fecha (FECHAS · …: «Cada fecha tiene sus boletos.»). Un evento de varios días dice «VIE 20 NOV – DOM 22 NOV · 3 DÍAS» y DÍAS Y HORARIO; cada boleto dice para qué día vale.
 - **Eventos** (la cartelera) muestra los eventos de la ciudad que estás viendo, dentro de tu radio (el mismo que eliges en Ciudad para Negocios y Buscar):

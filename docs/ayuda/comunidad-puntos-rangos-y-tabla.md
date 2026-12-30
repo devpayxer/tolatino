@@ -4,6 +4,10 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 (`/comunidad/tabla`, tercera pestaña de la Comunidad), **el perfil de un vecino** (insignias), **la tarjeta de una reseña** («SARGENTO · 23 RESEÑAS»,
 «+15 PUNTOS») y **Mi cuenta › Invita vecinos** (`/cuenta/invitar`). Teléfono y escritorio. Solo con cuenta, salvo la tarjeta de reseña. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - **Aquí nada se compra: los puntos salen de los votos de tus vecinos, nunca de estar conectado.**
 - **Cómo se ganan los puntos** (los valores los puede ajustar To'Latino; la pantalla dice siempre los vigentes):

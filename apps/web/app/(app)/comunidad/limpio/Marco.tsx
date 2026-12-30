@@ -22,6 +22,8 @@ export const numL = (n: number, es: boolean) => n.toLocaleString(es ? "es-US" : 
 export const haceL = (iso: string, es: boolean, ahora: number) => { const t = hace(iso, es, ahora); return /^\d/.test(t) ? (es ? `Hace ${t}` : `${t} ago`) : t; };
 
 /* La cara de un vecino: su foto o sus iniciales. */
+/* Categoría y calificación de un negocio, en frase: la «y» suelta va en minúscula. */
+export const metaDe = (s: string) => enFrase(s).replace(/ [YEOUA](?= )/g, (l) => l.toLowerCase());
 export function Cara({ foto, ini, s = 42, oficial }: { foto: string | null; ini: string; s?: number; oficial?: boolean }) {
   return <span className={`lc-cara${oficial ? " lc-ofi" : ""}`} aria-hidden="true" style={{ width: s, height: s, fontSize: Math.round(s / 2.7), ...(foto ? { background: `${fotoFondo(foto, s)} center/cover` } : {}) }}>{foto ? "" : ini}</span>;
 }
@@ -76,16 +78,16 @@ function MiRango({ es, yo }: { es: boolean; yo: YoCom }) {
   const router = useRouter(), rk = rango(yo.rango), p = yo.prog, falta = p ? Math.max(0, p.tot - p.cur) : 0;
   return (
     <button type="button" className="lc-caja lc-mrg" data-screen-label="Comunidad · tu rango" onClick={() => router.push("/comunidad/rango")}>
-      <small>{es ? "Tu rango" : "Your rank"}</small><b>{es ? rk.es : rk.en}</b>
+      <small>{es ? "Tu rango" : "Your rank"}, {numL(yo.puntos ?? 0, es)} {yo.puntos === 1 ? (es ? "punto" : "point") : es ? "puntos" : "points"}</small><b>{es ? rk.es : rk.en}</b>
       {p && p.tot > 0 ? <span className="lc-barp" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((100 * p.cur) / p.tot))}%` }} /></span> : null}
-      <small>{p ? (p.tot > 0 && falta > 0 ? (es ? `Te faltan ${numL(falta, es)} puntos para ${p.l.es}` : `${numL(falta, es)} points to go for ${p.l.en}`) : es ? `Para ${p.l.es}: ${p.req.es.toLowerCase()}` : `To ${p.l.en}: ${p.req.en.toLowerCase()}`) : es ? "El rango más alto del barrio" : "The top rank in the neighborhood"}</small>
+      <small>{p ? (p.tot > 0 && falta > 0 ? (es ? `Te faltan ${numL(falta, es)} puntos para ${p.l.es}, llevas ${numL(p.cur, es)} de ${numL(p.tot, es)}` : `${numL(falta, es)} points to go for ${p.l.en}, ${numL(p.cur, es)} of ${numL(p.tot, es)}`) : es ? `Para ${p.l.es}: ${p.req.es.toLowerCase()}` : `To ${p.l.en}: ${p.req.en.toLowerCase()}`) : es ? "El rango más alto del barrio" : "The top rank in the neighborhood"}</small>
     </button>);
 }
 function TablaCorta({ es, t }: { es: boolean; t: NonNullable<YoCom["tabla5"]> }) {
   const router = useRouter(), mes = nombreMes(t.mes, es);
   return (
     <div className="lc-caja" data-screen-label="Comunidad · tabla"><div className="lc-st"><h2>{es ? `Tabla de ${mes.toLowerCase()}` : `${enFrase(mes)} board`}</h2><button type="button" className="lc-lnk" aria-label={es ? "Ver la tabla" : "See the board"} onClick={() => router.push("/comunidad/tabla")}>{es ? "Ver" : "See"}</button></div>
-      {t.filas.length ? t.filas.map((x) => <button key={x.id} type="button" className="lc-tbl" onClick={() => router.push(`/comunidad/v/${x.yo ? "yo" : x.id}`)}><i>{x.pos}</i><Cara foto={x.foto} ini={x.ini} s={34} /><b>{x.nombre}{x.yo ? (es ? ", tú" : ", you") : ""}</b><span>{numL(x.v, es)}</span></button>)
+      {t.filas.length ? t.filas.map((x) => <button key={x.id} type="button" className="lc-tbl" onClick={() => router.push(`/comunidad/v/${x.yo ? "yo" : x.id}`)}><i>{x.pos}</i><Cara foto={x.foto} ini={x.ini} s={34} /><b>{x.nombre}{x.yo ? (es ? ", tú" : ", you") : ""}<small>{es ? rango(x.rango).es : rango(x.rango).en}</small></b><span>{numL(x.v, es)}</span></button>)
         : <p className="lc-gris">{es ? "Todavía nadie suma puntos este mes." : "Nobody has points this month yet."}</p>}
     </div>);
 }

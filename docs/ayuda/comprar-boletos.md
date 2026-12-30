@@ -3,6 +3,10 @@
 _Pantallas: **la ficha del evento** (`/eventos/{evento}`) → **Boletos** (`/eventos/{evento}/boletos`) → **Pago** (`/eventos/pagar/{apartado}`) → **la
 orden** (`/eventos/orden/B-…`). Teléfono y escritorio. Para vecinos con cuenta. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
+Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
+
+If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
+
 ## Qué hace
 - En un evento con boletos, **Boletos** abre la compra. Eliges cuántos de cada tipo (con **MÁX. N POR PERSONA**), **una mesa por orden**
   (trae sus entradas: «4 personas · incluye sus entradas»; el depósito se descuenta de tu consumo esa noche) y los **extras** (algunos van

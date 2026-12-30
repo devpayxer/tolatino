@@ -72,7 +72,7 @@ export function MonedasVista({ es, yo, d, ahora, ui, saldo, cups, mios, log, can
               <div key={c.id} data-screen-label="Monedas · cupón" data-cupon={c.id}>
                 <button type="button" className={`lc-cupc${c.agotado && !c.mio ? " lc-ag" : ""}`} aria-label={`${l}: ${t(c.titulo)}, ${c.negocio.nombre}, ${E2(`${c.costo} monedas`, `${c.costo} coins`)}`} onClick={() => abrir(c)}>
                   {c.negocio.foto ? <Foto src={c.negocio.foto} alt="" ancho={160} /> : <span className="lc-cir"><Ic n="tienda" /></span>}
-                  <span><b>{t(c.titulo)}</b><small className="lc-gris">{c.negocio.nombre}</small></span><em className={si ? "lc-si" : undefined}>{ve}</em>
+                  <span><b>{t(c.titulo)}</b><small className="lc-gris">{c.negocio.nombre}</small>{si ? null : <small className="lc-gris">{E2(`${numL(c.costo, es)} monedas`, `${numL(c.costo, es)} coins`)}{c.mio && c.mio.estado !== "used" ? E2(", canjeado", ", redeemed") : ""}</small>}</span><em className={si ? "lc-si" : undefined}>{ve}</em>
                 </button>
               </div>); })}</div>
             : <Vacio t={E2(`Todavía no hay cupones en ${d.ciudad}`, `No coupons in ${d.ciudad} yet`)} d={E2("Cuando un negocio del barrio ofrezca uno, sale aquí. Tus monedas te esperan: no vencen.", "When a neighborhood business offers one, it shows here. Your coins wait for you: they don't expire.")} />}
