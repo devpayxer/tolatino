@@ -6,7 +6,6 @@ import { CAPTURA_TERMINAL_SQL, depositoCobrado } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { PedidoVista } from "./pedir";
-import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export type Cobro = { ret: number; cob: number; dev: number; camino: number; lib: number; mal: number; nunca?: number /* aceptado o no, la tarjeta ya no se deja cobrar */; pend?: number /* retenido en la base y sin cobrar todavía (sin lo que solo falta soltar) */ };
 /* Se interpola en una consulta cuyo alias de operations es `o`, dentro de txAcceso. */
