@@ -45,6 +45,8 @@ import { PieWeb } from "../../_legal/PieWeb";
 import { ubicacion } from "@/lib/ubicacion";
 import { Ficha } from "./Ficha";
 import { FichaNueva } from "./FichaNueva";
+import { FichaLimpia } from "./limpio/Puerta";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { fogonDeFicha } from "@/lib/fogon-cliente";
 import { pastelesDe } from "@/lib/medida";
 import { PastelesPieza } from "./PastelesPieza";
@@ -270,6 +272,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const num = (x?: string) => (x && /^\d{1,4}$/.test(x) ? Number(x) : undefined);
   // C-007 · el interruptor de Configuración › Negocios (0170): con 0, todos los Pro vuelven a la ficha de siempre al momento.
   const fichaNueva = f.pro && CFG_FICHA[f.cat] ? (await valor("ficha_nueva_pro")) === 1 : false;
+  const limpio = await clienteLimpio();
   const rsvInicial = { p: num(sp.p), i: num(sp.d), h: num(sp.h), editar: sp.editar && /^R-\d{1,10}$/.test(sp.editar) ? sp.editar : undefined };
   const t = (await textosT(lang)).ficha;
   // F-3 · La venta con fecha abierta, encima del menú (solo comida).
@@ -299,7 +302,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {vistaEquipo ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
     {vistaEquipo ? <AvisoEquipo es={lang === "es"} estado={f.situacion} /> : null}
     {/* C-005 · Ficha nueva (cambios.md · paquete C-005 → C-008): solo Pro y solo las categorías que ya tienen su versión nueva. Free sigue con la de siempre. */}
-    {f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
+    {/* 30 dic (LV, MG) · La página nueva (Pro y Free), solo con cliente.limpio encendido; se baja aparte (limpio/Puerta.tsx). Apagado, las dos de siempre. */}
+    {limpio ? <FichaLimpia fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
+      noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
+      sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial} t={{}} /> : null}
+    {limpio ? null : <>{f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
       <FichaNueva fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
         noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
         sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}
@@ -342,7 +349,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         relSub: t.relSub.replace("{n}", f.nombre),
       }}
     />
-    )}
+    )}</>}
     <PieWeb />
     </>
   );
