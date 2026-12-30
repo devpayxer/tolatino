@@ -18,7 +18,7 @@ export function EscogerVista({ p, es, q, mesa, extras, codigo, aplicado, codErr,
       <BarraAtras t={E2("Escoge tus boletos", "Pick your tickets")} volver={E2("Volver", "Back")} al={volver} /><p className="lc-gris lc-paso">{E2("Paso 1 de 2", "Step 1 of 2")}</p>
       <div className="lc-dosc"><div>
         {error ? <div role="alert" ref={verAviso} className="lc-peli"><p>{error}</p></div> : null}
-        <CabezaEvento img={p.evento.img} title={p.evento.title} cuando={cuando} lugar={p.evento.venue}><button type="button" className="lc-b2" onClick={volver}>{E2("Ver evento", "See event")}</button></CabezaEvento>
+        <CabezaEvento img={p.evento.img} title={p.evento.title} cuando={cuando} lugar={p.evento.venue} />
         {p.tipos.length ? <section data-screen-label="Boletos · tipos"><h2 className="lc-h2c">{E2("Boletos", "Tickets")} <em className="lc-ln">{E2(`máximo ${max} por persona`, `up to ${max} per person`)}</em></h2>
           {p.tipos.map((t) => <div key={t.id} data-tipo={t.id} className={`lc-bfi${t.quedan ? "" : " lc-ag"}`}><span><b>{t.n}</b><small>{dinero(t.p)}{t.s ? `. ${t.s}` : ""}</small>{t.vale ? <small className="lc-mo">{t.vale.replace(/ · /g, ". ")}</small> : null}
             {t.quedan === 0 ? <small className="lc-cer">{E2("Agotado", "Sold out")}</small> : t.quedan <= 20 ? <small className="lc-cer">{E2(`${t.quedan === 1 ? "Solo queda" : "Solo quedan"} ${t.quedan}`, `Only ${t.quedan} left`)}</small> : null}</span>

@@ -1,0 +1,9 @@
+/* Las ilustraciones de El Compa, pintadas por el servidor (page.tsx y hoja-ayuda.tsx las pasan como `dib`). */
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import type { DibujosCompa } from "./Vista";
+
+export const dibujosCompa = (): DibujosCompa => ({
+  compa: <DibujoCliente k="k-compa" n={78} />, chico: <DibujoCliente k="k-compa" n={42} />, grande: <DibujoCliente k="k-compa" n={130} />,
+  cita: <DibujoCliente k="k-citas" n={34} />, pedido: <DibujoCliente k="k-pedidos" n={34} />, boleto: <DibujoCliente k="k-boleto" n={34} />,
+  pago: <DibujoCliente k="k-recibo" n={34} />, cuenta: <DibujoCliente k="k-persona" n={34} />,
+});

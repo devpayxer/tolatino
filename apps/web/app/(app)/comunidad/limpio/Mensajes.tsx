@@ -13,7 +13,7 @@ export function MensajesVista({ es, yo, ciudad, ui, ahora, items, mas, busy, ver
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-MENSAJES" titulo={E2("Mensajes con vecinos", "Messages with neighbors")} aside={false}>
       <div data-screen-label="APP-COM-MENSAJES · mensajes">
         {nuevos ? <p className="lc-mb"><b>{E2(`${nuevos} sin leer`, `${nuevos} unread`)}</b></p> : null}
-        <p className="lc-gris lc-mb" role="note">{E2("Puedes escribirle a quien te sigue. Texto y fotos, sin teléfonos ni datos. Los negocios te escriben desde tus pedidos y citas.", "You can message people who follow you. Text and photos, no phone numbers or personal details. Businesses reach you from your orders and bookings.")}</p>
+        <p className="lc-gris lc-mb" role="note">{E2("Solo con quien te sigue. Texto y fotos, sin teléfonos ni datos.", "Only with people who follow you. Text and photos, no phone numbers or personal details.")}</p>
         {items.map((x) => (
           <button key={x.id} type="button" role="link" className="lc-fcon" data-screen-label="Mensajes · conversación" onClick={() => router.push(`/comunidad/mensajes/${x.otro.id}`)}>
             <Cara foto={x.otro.foto} ini={x.otro.ini} s={46} />
@@ -22,7 +22,7 @@ export function MensajesVista({ es, yo, ciudad, ui, ahora, items, mas, busy, ver
           </button>))}
         {items.length ? null : <Vacio t={E2("Todavía no tienes mensajes", "No messages yet")} d={E2("Cuando un vecino te siga, le podrás escribir desde su perfil.", "When a neighbor follows you, you can write from their profile.")} />}
         {mas ? <button type="button" className="lc-b2 lc-anc" disabled={busy} onClick={() => void verMas()}>{busy ? E2("Cargando…", "Loading…") : E2("Ver más", "See more")}</button> : null}
-        <Renglon ic="tienda" t={E2("Mensajes con negocios", "Messages with businesses")} d={E2(`Están en Mi cuenta, ${ciudad}`, `In My account, ${ciudad}`)} al={() => router.push("/cuenta/mensajes")} />
+        <Renglon ic="tienda" t={E2("Mensajes con negocios", "Messages with businesses")} d={E2("Están en Mi cuenta, con tus pedidos y citas", "In My account, with your orders and bookings")} al={() => router.push("/cuenta/mensajes")} />
       </div>
     </Marco>);
 }

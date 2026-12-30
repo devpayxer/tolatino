@@ -38,8 +38,8 @@ export function Marco({ es, yo, ui, titulo, back, der, children, aside, code, ca
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), rk = rango(yo.rango);
   const MENU: [string, TrazoLc, string, boolean, number][] = [
-    ["/comunidad", "msj", E2("Conversación", "Conversation"), code === "APP-COM-FEED" || code === "APP-COM-POST", 0], ["/comunidad/hoy", "nov", E2("Hoy en el barrio", "Today nearby"), code === "APP-COM-HOY", 0],
-    ["/comunidad/tabla", "cup2", E2("Tabla del barrio", "Leaderboard"), code === "APP-GAM-TABLA", 0], ["/comunidad/rango", "estr", E2("Tu rango", "Your rank"), code === "APP-GAM-RANGO", 0],
+    ["/comunidad", "msj", E2("Conversación", "Conversation"), code === "APP-COM-FEED" || code === "APP-COM-POST", 0], ["/comunidad/hoy", "nov", E2("Hoy", "Today"), code === "APP-COM-HOY", 0],
+    ["/comunidad/tabla", "cup2", E2("Tabla", "Leaderboard"), code === "APP-GAM-TABLA", 0], ["/comunidad/rango", "estr", E2("Tu rango", "Your rank"), code === "APP-GAM-RANGO", 0],
     ["/comunidad/monedas", "mon", E2("Monedas", "Coins"), code === "APP-GAM-MONEDAS", 0], ["/comunidad/mensajes", "env2", E2("Mensajes", "Messages"), code === "APP-COM-MENSAJES" || code === "APP-COM-CHAT", yo.sinLeer]];
   return (
     <div data-lc="" data-comunidad-nueva="" data-screen-label={code}><div className="lc-pag lc-cmp" data-barra={barra ? "" : undefined}>

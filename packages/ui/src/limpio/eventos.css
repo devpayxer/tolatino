@@ -101,7 +101,7 @@
 [data-lc] .lc-faq2>div{border-bottom:1px solid var(--l)}
 [data-lc] .lc-faq2 button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;text-align:left}
 [data-lc] .lc-faq2 b{font-weight:600}
-[data-lc] .lc-faq2 p{color:var(--tl-lim-tinta);padding-bottom:14px}
+[data-lc] .lc-faq2 p{color:var(--tl-lim-tinta-suave);padding-bottom:14px}
 [data-lc] .lc-evm0{display:flex;align-items:center;gap:14px;padding:4px 0 6px}
 [data-lc] .lc-evm0>div{flex:1;min-width:0}
 [data-lc] .lc-evm0 small{display:block}

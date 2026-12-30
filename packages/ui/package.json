@@ -28,7 +28,8 @@
     "./limpio-dibujos": "./src/limpio/DibujoCliente.tsx",
     "./limpio-ayuda.css": "./src/limpio/ayuda.css",
     "./limpio-ciudad.css": "./src/limpio/ciudad.css",
-    "./limpio-publica.css": "./src/limpio/publica.css"
+    "./limpio-publica.css": "./src/limpio/publica.css",
+    "./limpio-compa.css": "./src/limpio/compa.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

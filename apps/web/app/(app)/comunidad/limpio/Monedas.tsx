@@ -4,11 +4,11 @@ import "@tolatino/ui/limpio-vecino.css";
 import * as UI from "@tolatino/ui";
 import { Foto } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
-import { Grupo, Pildora, Vacio } from "@tolatino/ui/limpio-mas";
+import { Grupo, Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import { matrizTexto } from "@/lib/qr/matriz";
-import { LINEA_MONEDAS, NOTA_CANJE, REGLAS_MONEDAS, SIN_VALOR, type CuponVecino } from "@/lib/monedas-comun";
+import { LINEA_MONEDAS, NOTA_CANJE, REGLAS_MONEDAS, type CuponVecino } from "@/lib/monedas-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxMonedas, VerCodigo } from "../monedas/Monedas";
 import { haceL, Marco, numL } from "./Marco";
@@ -53,7 +53,7 @@ export function MonedasVista({ es, yo, d, ahora, ui, saldo, cups, mios, log, can
     <Marco es={es} yo={yo} ui={ui} code="APP-GAM-MONEDAS" titulo={E2("Monedas", "Coins")} back="/comunidad/rango">
       <div data-screen-label="APP-GAM-MONEDAS · monedas">
         <div data-screen-label="Monedas · saldo">
-          <div className="lc-mnh"><div><small>{E2("Tienes", "You have")}</small><b data-saldo={saldo}>{numL(saldo, es)}</b><span>{E2("monedas", "coins")}</span> <span data-screen-label="Monedas · sin valor"><Pildora c="vi">{t(SIN_VALOR)}</Pildora></span></div><span aria-hidden="true">{dib}</span></div>
+          <div className="lc-mnh"><div><small>{E2("Tienes", "You have")}</small><b data-saldo={saldo}>{numL(saldo, es)}</b><span>{E2("monedas", "coins")}</span></div><span aria-hidden="true">{dib}</span></div>
           <p className="lc-gris lc-mt">{t(LINEA_MONEDAS)}</p>
         </div>
         {mios.filas.length > 0 ? <Grupo t={E2("Tus cupones", "Your coupons")} data-screen-label="Monedas · tus cupones">

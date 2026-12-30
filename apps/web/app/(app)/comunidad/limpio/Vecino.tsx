@@ -40,10 +40,10 @@ export function VecinoVista(p: CtxVecino) {
     <Marco es={es} yo={yo} ui={ui} code={v.yo ? "APP-COM-VECINO · yo" : "APP-COM-VECINO"} titulo={v.yo ? E2("Mi perfil", "My profile") : E2("Vecino", "Neighbor")}
       der={v.yo ? undefined : <button type="button" className="lc-red" aria-label={E2("Opciones", "Options")} onClick={menu}><Ic n="pts" /></button>}>
       <div data-screen-label="APP-COM-VECINO · perfil">
-        <div className="lc-vcab"><span className={v.fundador ? "lc-vfun" : undefined}><Cara foto={v.foto} ini={v.ini} s={84} /></span><div><h2>{v.nombre}</h2>{v.apodo ? <p>{E2(`Le dicen «${v.apodo}»`, `Goes by «${v.apodo}»`)}</p> : null}{meta ? <p className="lc-gris">{meta}</p> : null}</div></div>
+        <div className="lc-vcab"><span className={v.fundador ? "lc-vfun" : undefined}><Cara foto={v.foto} ini={v.ini} s={v.fundador ? 75 : 84} /></span><div><h2>{v.nombre}</h2>{v.apodo ? <p>{E2(`Le dicen «${v.apodo}»`, `Goes by «${v.apodo}»`)}</p> : null}{meta ? <p className="lc-gris">{meta}</p> : null}</div></div>
         <div className="lc-opps lc-vin">
           {anf ? <span data-anfitrion="1"><Pildora c="vi">{anf}</Pildora></span> : v.yo ? <button type="button" className="lc-pil lc-vi lc-pbt" onClick={() => router.push("/comunidad/rango")}>{es ? rk.es : rk.en}</button> : <Pildora c="vi">{es ? rk.es : rk.en}</Pildora>}
-          {v.fundador ? <Pildora>{v.yo ? E2(`Fundadores, #${numL(v.fundador, es)}`, `Founders, #${numL(v.fundador, es)}`) : E2(`Fundador de ${pueblo}`, `${pueblo} founder`)}</Pildora> : null}
+          {v.fundador && (v.yo || !v.insignias.some((b) => b.k === "fund")) ? <Pildora>{v.yo ? E2(`Fundadores, #${numL(v.fundador, es)}`, `Founders, #${numL(v.fundador, es)}`) : E2(`Fundador de ${pueblo}`, `${pueblo} founder`)}</Pildora> : null}
           {v.insignias.length ? <span className="lc-ins" data-screen-label="APP-COM-VECINO · insignias">{v.insignias.map((b) => <button key={b.k} type="button" className="lc-pil lc-pbt" onClick={() => ui.setHoja({ title: es ? b.t.es : b.t.en, sub: es ? b.s.es : b.s.en, listo: E2("Entendido", "Got it") })}>{es ? b.t.es : b.t.en}</button>)}</span> : null}
         </div>
         {anf ? <p className="lc-bio" data-screen-label="APP-COM-VECINO · voz de la casa">{es ? PERFIL_ANF.es : PERFIL_ANF.en}</p> : v.bio ? <p className="lc-bio lc-pre">{v.bio}</p> : null}

@@ -101,3 +101,4 @@
 [data-lc] .lc-paso{margin:-4px 0 14px}
 /* La pieza sin foto (SinFoto) llena su caja. */
 [data-lc] .lc-foto1,[data-lc] .lc-vifo,[data-lc] .lc-patf,[data-lc] .lc-ordi{position:relative}
+@media(min-width:1024px){[data-lc] .lc-evp .lc-evtit .lc-hola{font-size:30px;margin:0 0 2px}[data-lc] .lc-evtit p{margin-bottom:10px}}
