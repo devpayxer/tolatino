@@ -33,10 +33,10 @@ import type { ExtraLista } from "../../limpio/Lista";
 
 type SP = Record<string, string | undefined>;
 
-export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, tuFecha, viaje = null }: {
-  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; tuFecha: string | null; viaje?: BusquedaViaje | null;
+export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, tuFecha, viaje = null, corto }: {
+  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; tuFecha: string | null; corto: string | null; viaje?: BusquedaViaje | null;
 }) {
-  const cfg: Cfg = CFGS[cat]!, es = lang === "es", L = (a: string, b: string) => (es ? a : b);
+  const cfg: Cfg = CFGS[cat]!, es = lang === "es", L = (a: string, b: string) => (es ? a : b), titulo = corto ?? P.title[lang];
   const [t, ctxEv, C] = await Promise.all([textosT(lang), contexto(), contextoVista(cat, lang, fs)]);
   const grupos = cfg.grupos(C), pestanas = cfg.pestanas(C), gd = (id: string) => grupos.find((g) => g.id === id);
 
@@ -59,9 +59,10 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
 
   // ── Datos: la lista, las cifras y los contadores (consultas agregadas: un número fijo por página) ──
   await prepararCategoria(cat, loc.ciudad);
+  const limpia = await clienteLimpio();
   const todas = grupos.flatMap((g) => g.opciones.map((o) => ({ g: g.id, o })));
   const [res, cf, todo, porGrupo, subsTodas, subsAhora, vit] = await Promise.all([
-    resultados({ punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina }),
+    resultados({ abiertosPrimero: limpia, punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina }),
     cifras(loc, cat, P.stats_tag),
     contar(loc, cat, null, [], todas.map((x) => x.o.pred)),
     Promise.all(colGrupos.map((g) => contar(loc, cat, regla, condsDe(g.id), g.opciones.map((o) => o.pred)))),
@@ -69,7 +70,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     contarSubs(loc, cat, regla, condsDe("tipo")),
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
-  const ids = res.items.map((x) => x.id), limpia = await clienteLimpio();
+  const ids = res.items.map((x) => x.id);
   const [tarjetas, tradeNombres, spon0] = await Promise.all([
     armarTarjetas(loc.ciudad, res.items, lang, userId),
     Promise.resolve(C.nombre),
@@ -298,7 +299,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   } : undefined;
 
   return (
-    <Armazon limpio={limpio} clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifrasTxt} volverHref="/negocios"
+    <Armazon limpio={limpio} clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${titulo}`, `Search ${titulo}`), slug, label: titulo }} titulo={titulo} cifras={cifrasTxt} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       banda={banda || tuFechaChip || buscarViaje ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{buscarViaje}{banda}{tuFechaChip}</div> : undefined}

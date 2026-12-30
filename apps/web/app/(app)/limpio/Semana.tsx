@@ -2,7 +2,7 @@
 /* 30 dic (MF) · «Esta semana» en el Inicio nuevo: lo de esta noche en grande, el resto en afiches y el visor a pantalla completa. Mismos datos y mismas reglas que EstaSemana.tsx: el
    reloj parte de la hora de la ciudad que da el servidor, guardar es el corazón de Eventos y compartir es la hoja del sistema. */
 import { Foto } from "@tolatino/ui";
-import { bajito, enFrase, Ic, Riel, SinFoto } from "@tolatino/ui/limpio-cliente";
+import { bajito, corto, enFrase, Ic, Riel, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { hora } from "@/lib/evt-comun";
@@ -48,11 +48,11 @@ export function SemanaLimpia({ d, h, es, avisar }: { d: SemanaDatos; h: Record<s
         <SinFoto n="cal" s={56} />{hoy.img ? <Foto src={hoy.img} alt="" ancho={640} style={LLENO} /> : null}
         <span className="lc-hnt"><em className="lc-queda" data-cl="">{enFrase(h.semanaNoche)}</em></span>
         <span className="lc-hnb"><b>{hoy.title}</b><span>{hoy.venue}, {hora(hoy.h0)}{hoy.mi != null ? `, ${bajito(pon(h.semanaMi, { n: String(hoy.mi) }))}` : ""}</span>{esps(hoy, 3)}</span></button> : null}
-      {d.items.length > base ? <div className="lc-resto">{hoy ? <h3>{enFrase(h.semanaResto)}</h3> : null}<Riel className="lc-afis" antes={h.semanaAnterior ?? ""} despues={h.semanaSiguiente ?? ""}>{d.items.slice(base).map((v, k) => { const e = v.esp[0], q = e ? queda(e, v) : null; return (
-        <button key={v.fecha} type="button" className="lc-afi" data-evento={v.id} aria-haspopup="dialog" onClick={() => abrir(base + k)}>
-          <span className="lc-afo"><SinFoto n="cal" s={56} />{v.img ? <Foto src={v.img} alt="" ancho={240} style={LLENO} /> : null}<em>{dia(v)}</em>{g.on[v.id] ? <Ic n="cor" s={20} lleno /> : null}</span>
-          <b>{v.title}</b><span>{v.venue}, {hora(v.h0)}</span>{e && !q?.off ? <span>{es ? e.t.es : e.t.en}{q?.t ? `. ${q.t}` : ""}</span> : null}
-        </button>); })}</Riel></div> : null}
+      {d.items.length > base ? <div className="lc-resto">{hoy ? <h3>{enFrase(h.semanaResto)}</h3> : null}<Riel className="lc-afis" antes={h.semanaAnterior ?? ""} despues={h.semanaSiguiente ?? ""}>{d.items.slice(base).map((v, k) => (
+        <button key={v.fecha} type="button" className="lc-afi" data-evento={v.id} aria-label={`${v.title}, ${v.venue}, ${dia(v)}, ${hora(v.h0)}`} aria-haspopup="dialog" onClick={() => abrir(base + k)}>
+          <span className="lc-afo"><SinFoto n="cal" s={56} />{v.img ? <Foto src={v.img} alt="" ancho={240} style={LLENO} /> : null}<em>{dia(v)}, {hora(v.h0)}</em>{g.on[v.id] ? <Ic n="cor" s={20} lleno /> : null}</span>
+          <b>{corto(v.title, 19)}</b><span>{corto(v.venue, 21)}</span>
+        </button>))}</Riel></div> : null}
     </div>
     {x && i != null ? <div className="lc-visor" role="dialog" aria-modal="true" aria-label={x.title} data-visor-semana={x.id}><div className="lc-vic">
       <div className="lc-vib">{d.items.map((v, k) => <i key={v.fecha} data-si={k <= i ? "" : undefined} />)}</div>

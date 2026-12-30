@@ -29,7 +29,6 @@ export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevo
       <nav className="lc-catg" aria-label={t.cats}>{cats.map((c) => (
         <Link key={c.id} href={`/c/${c.slug}`} prefetch={false} data-cat={c.id}>{c.icono}<span><b>{c.l}</b>{c.linea ? <small>{enFrase(c.linea).split(", ").map((x, i) => (i ? seguido(x, es) : x)).join(", ")}</small> : null}{c.n > 0 ? <small className="lc-cun">{c.n} {c.n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}</small> : null}</span></Link>))}</nav>
       {fila(t.dest, destacados, "destacados")}
-      {hoy.length ? <Seccion t={E2("Hoy en el barrio", "Today nearby")} ver={t.seeAll} onVer={() => router.push("/comunidad/hoy")} data-bloque="hoy"><HoyLimpio L={hoy} es={es} /></Seccion> : null}
       {recs.length ? <Seccion t={E2("Recomendados por vecinos", "Recommended by neighbors")} data-screen-label="APP-NEG-HOME · Recomendados por vecinos">
         <p className="lc-gris">{E2("Aquí nada se compra: el orden lo ponen los votos de los vecinos.", "Nothing here is bought: neighbors’ votes set the order.")}</p>
         <ol className="lc-reco">{recs.map((x, i) => <li key={x.id}><button type="button" onClick={() => router.push(`/n/${x.id}`)}><i>{i + 1}</i><span className="lc-rf0"><SinFoto s={28} />{x.foto ? <Foto src={x.foto} alt="" ancho={160} /> : null}</span>
@@ -37,6 +36,7 @@ export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevo
             <small>{[x.rating && x.resenas ? `${x.rating.toFixed(1)} (${x.resenas})` : "", x.que, aMillas(bajito(x.donde), es)].filter(Boolean).join(", ")}</small>
             <small className="lc-vot">{x.vecinos} {x.vecinos === 1 ? E2("vecino lo recomienda", "neighbor recommends it") : E2("vecinos lo recomiendan", "neighbors recommend it")}</small></span></button></li>)}</ol></Seccion> : null}
       {fila(t.nuevos, nuevos, "nuevos")}
+      {hoy.length ? <Seccion t={E2("Hoy en el barrio", "Today nearby")} ver={t.seeAll} onVer={() => router.push("/comunidad/hoy")} data-bloque="hoy"><HoyLimpio L={hoy} es={es} /></Seccion> : null}
       <div className="lc-sec"><PublicaLimpia t={t.publica} icono={iconoPublica} fila /></div>
     </div>);
 }

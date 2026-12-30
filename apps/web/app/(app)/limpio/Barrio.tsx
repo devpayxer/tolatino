@@ -9,6 +9,7 @@ import { hace, marcaAnfitrion } from "@/lib/comunidad-comun";
 import type { Cm } from "@/lib/comunidad-hilo";
 import type { AutorBarrio, BarrioHablando, HiloBarrio } from "@/lib/comunidad-inicio";
 import { bajito, enFrase, mayu } from "@tolatino/ui/limpio-frase";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
 import { comComentar, comHilo, comVotarCm } from "../comunidad/acciones";
 import { Avatar } from "../comunidad/Marco";
@@ -35,7 +36,7 @@ export function BarrioLimpio({ d, h, es, conSesion, abrir, irCom, ver: verL }: {
           <span className="lc-cvr">{x.top ? <><small>{enFrase(con(x.top.votos === 1 ? h.barrioMasVotada1 : h.barrioMasVotada, { n: x.top.votos }))}</small><span><Avatar foto={x.top.foto} ini={x.top.ini} size={26} /><em><b>{x.top.nombre.split(" ")[0]}:</b> {x.top.texto}</em></span></> : <small>{h.barrioSinResp}</small>}</span>
         </button>))}</div> : <p className="lc-gris" data-barrio-vacio="">{h.barrioVacio}</p>}
       <div className="lc-unete">{conSesion ? <button type="button" className="lc-b1" onClick={() => router.push("/comunidad/nuevo")}>{h.barrioPreguntar}</button>
-        : <><p><b>{h.barrioUnete}</b><small>{enFrase(bienvenida).replace("{r}", es ? r0.es : r0.en)}</small></p><button type="button" className="lc-b1" onClick={() => setHoja("/")}>{h.entrar}</button></>}</div>
+        : <><p><b>{h.barrioUnete}</b><small>{enFrase(bienvenida).split(", ")[0]!.replace("{r}", es ? r0.es : r0.en)}</small></p><button type="button" className="lc-b1" onClick={() => setHoja("/")}>{dosIdiomas(es, "Unirme", "Join")}</button></>}</div>
       {hilo && !hoja ? <Conversacion x={hilo} d={d} h={h} es={es} conSesion={conSesion} irCom={irCom} onCerrar={cerrar} onEntrar={() => setHoja(`/?com=${hilo.id}`)} /> : null}
       {hoja ? <HojaEntrar es={es} destino={hoja} titulo={h.barrioUnete} sub={h.barrioHojaSub} onClose={() => setHoja(null)} /> : null}
     </section>);

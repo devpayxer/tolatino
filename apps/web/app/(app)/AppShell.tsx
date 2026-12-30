@@ -111,7 +111,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
         onClickCapture={(e) => { let el = e.target as HTMLElement | null; while (el && !(el.tagName === "SPAN" && el.style.padding === "7px 11px")) el = el.parentElement; clic.current = el ? el.getBoundingClientRect() : null;
           // 9t · El campo de búsqueda del encabezado (escritorio): el desplegable se pone encima, con su mismo borde izquierdo.
           let f = e.target as HTMLElement | null; while (f && f.style?.padding !== "12px 14px 12px 16px") f = f.parentElement; clicBuscar.current = f ? f.getBoundingClientRect() : null; }}>
-        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={(desk && bp?.ph) || t.searchIn} entrar={t.login} publicar={publicarL}
+        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={desk ? bp?.ph ?? t.searchDesk : t.searchIn} entrar={t.login} publicar={publicarL}
           fuerte={!!(miPagina || mio)} tabs={t.tabs} iniciales={yo?.iniciales} miembro={!!yo} avisos={sinLeer} onIr={ir} onIdioma={cambiaIdioma} onEntrar={() => router.push("/entrar")} onAvatar={alAvatar} onCampana={aLaCampana} onPublicar={publicar}
           onCiudad={(r) => { clic.current = r; abrir(); }}
           onBuscar={(r) => { if (!desk || ruta.startsWith("/buscar")) return irBuscar(); setDrop({ left: Math.max(16, Math.min(r.left, window.innerWidth - 780 - 16)), top: Math.max(8, r.top - 3), width: Math.max(r.width, 780) }); }} /> : <SiteHeader

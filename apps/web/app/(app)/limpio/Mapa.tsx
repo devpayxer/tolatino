@@ -40,7 +40,7 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
               <div className="lc-tes" style={{ transform: `scale(${m.sc})` }}>{m.tiles.map((t) => <span key={t.src} style={{ left: t.left, top: t.top, backgroundImage: fotoFondo(t.src) }} />)}</div>
               <div className="lc-rad" style={{ left: `calc(50% + ${Math.round(m.rc[0])}px)`, top: `calc(50% + ${Math.round(m.rc[1])}px)`, width: m.rd, height: m.rd }} />
               <span className="lc-yo" aria-hidden="true" style={{ left: `calc(50% + ${Math.round(m.rc[0])}px)`, top: `calc(50% + ${Math.round(m.rc[1])}px)`, pointerEvents: "none" }} />
-              {m.pins.map((p) => { const b = por.get(p.id)!, l = nota(b), mudo = !p.on && (!l || !grandes.has(p.id)); return (
+              {m.pins.map((p) => { const b = por.get(p.id)!, l = nota(b), mudo = !p.on && (b.reviews < 5 && v.pins.length > 25 || !l || !grandes.has(p.id)); return (
                 <button key={p.id} type="button" className="lc-pinb" aria-label={p.name} data-pro={b.pro ? "" : undefined} data-casa={b.casa ? "" : undefined} data-fuera={b.dentro ? undefined : ""} data-mudo={mudo ? "" : undefined} data-on={p.on ? "" : undefined}
                   style={{ left: `calc(50% + ${p.x}px)`, top: `calc(50% + ${p.y}px)`, zIndex: mudo ? p.z - 5 : p.z }} onClick={(e) => { e.stopPropagation(); if (!m.movio.current) m.setSel((mudo && e.detail > 0 && m.cercano(e, p.id)) || p.id); }}><span>{mudo ? null : l || p.name}</span></button>); })}
             </> : null}

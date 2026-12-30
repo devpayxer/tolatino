@@ -36,7 +36,7 @@ export function CiudadNueva(props: PropsSelector) {
     <>
       <Hoja t={head.t} cerrarL={E2("Cerrar", "Close")} onCerrar={onClose} atras={preguntar ? volver : undefined} atrasL={L.back} pie={pie} data-screen-label={modo === "pop" ? "APP-CIUDAD · desktop" : "APP-CIUDAD · móvil"} data-ciudad="">
         {!preguntar ? (<>
-          <p className="lc-gris lc-sub">{head.s}</p>
+          <p className="lc-oculto">{head.s}</p>
           <div className="lc-cib"><Ic n="lupa" s={20} /><input data-foco="caja" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.qPh} autoComplete="off" aria-label={L.qPh} />
             {q ? <button type="button" className="lc-red" aria-label={E2("Borrar", "Clear")} onClick={() => setQ("")}><Ic n="x" s={18} /></button> : null}</div>
           {q ? <div data-resultados="">{qRows.map((r, i) => (

@@ -3,6 +3,7 @@
 import "./cliente.css";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { ofertaCorta } from "./frase";
 export * from "./frase";
 
 const TRAZOS = {
@@ -87,5 +88,5 @@ export function SinFoto({ dibujo, n = "tienda", s = 46 }: { dibujo?: ReactNode; 
   }, []);
   return <span ref={r} className="lc-sinf" aria-hidden="true">{dibujo ?? <Ic n={n} s={s} />}</span>;
 }
-/* La etiqueta de una oferta sobre la foto: si no cabe se corta el nombre, nunca el precio. */
-export const Etiqueta = ({ t }: { t: string }) => { const m = /\$\d[\d,.]*\d|\$\d/.exec(t); return m ? <span className="lc-eti"><span>{t.slice(0, m.index)}</span><b>{m[0]}</b><span>{t.slice(m.index + m[0].length)}</span></span> : <>{t}</>; };
+/* La etiqueta de una oferta sobre la foto: siempre corta y entera (ofertaCorta), nunca con «…». Lo que dice completo va en su aria-label o en el texto oculto. */
+export const Etiqueta = ({ t, es, oculto = true }: { t: string; es: boolean; oculto?: boolean }) => { const c = ofertaCorta(t, es); return c === t || !oculto ? <>{c}</> : <><span aria-hidden="true">{c}</span><span className="lc-oculto">{t}</span></>; };

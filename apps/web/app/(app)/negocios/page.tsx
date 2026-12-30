@@ -13,6 +13,8 @@ import { Negocios } from "./Negocios";
 import { PieWeb } from "../_legal/PieWeb";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
+import { enOrdenDelDibujo, lineaNueva, nombreNuevo } from "@/lib/categorias-nuevo";
+import { textosNuevos } from "@/lib/textos-nuevo";
 import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
 import { NegociosNuevo } from "../limpio/Puerta";
 import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
@@ -37,13 +39,13 @@ export default async function Page() {
   // 30 dic (MF) · La app nueva del cliente: lo mismo, con el dibujo aprobado. Dos consultas fijas más (la foto y el tipo de los recomendados).
   if (await clienteLimpio()) {
     const [d, w, r] = await Promise.all([tarjetasLimpias(CIUDAD, dest, lang, u?.id ?? null), tarjetasLimpias(CIUDAD, nue, lang, u?.id ?? null), negociosPorId(loc, recs.map((x) => x.id)).then((L) => tarjetasLimpias(CIUDAD, L, lang, u?.id ?? null))]);
-    const de = new Map(r.map((x) => [x.id, x])), J = t.intents;
+    const de = new Map(r.map((x) => [x.id, x])), J = t.intents, N = textosNuevos(t, lang);
     return (<>
       <NegociosNuevo titulo={t.negTitle.replace("{c}", ciudad.name)} es={lang === "es"} destacados={d} nuevos={w} hoy={hoy.historias}
         intenciones={[{ l: J.abierto, i: "hora", href: "/abierto" }, { l: J.delivery, i: "moto", href: "/c/comida?f=delivery" }, { l: J.verificados, i: "ok", href: "/buscar?f=verified" }, { l: J.cita, i: "cal", href: "/buscar?f=cita" }, { l: J.domicilio, i: "casa", href: "/buscar?f=domicilio" }, { l: J.pago, i: "tarj", href: "/buscar?f=online" }]}
-        cats={cats.map((x) => ({ id: x.id, slug: x.slug, l: x.name, linea: lineas.get(x.id) ?? "", n: n.get(x.id) ?? 0, icono: <IconoCliente k={ICONO_DE_CATEGORIA[x.id] ?? "k-pagina"} /> }))}
+        cats={enOrdenDelDibujo(cats).map((x) => ({ id: x.id, slug: x.slug, l: nombreNuevo(x.id, x.label, lang), linea: lineaNueva(x.id, lineas.get(x.id) ?? "", lang), n: n.get(x.id) ?? 0, icono: <IconoCliente k={ICONO_DE_CATEGORIA[x.id] ?? "k-pagina"} /> }))}
         recs={recs.map((x) => { const y = de.get(x.id); return { ...x, foto: y?.photo ?? null, que: y?.que ?? "", donde: y?.donde ?? "", verificado: y?.verified ?? false }; })} iconoPublica={<IconoCliente k="k-pagina" n={76} />}
-        t={{ cats: t.catsSec, dest: t.featTitle.replace("{c}", ciudad.name), nuevos: t.freshTitle, seeAll: t.seeAll, publica: { allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta } }} />
+        t={{ cats: t.catsSec, dest: N.destacados.replace("{c}", ciudad.name), nuevos: N.nuevos, seeAll: t.seeAll, publica: { allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: N.publicaT, publishBody: N.publicaB, publishCta: t.publishCta } }} />
       <PieWeb />
     </>);
   }

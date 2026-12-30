@@ -14,9 +14,33 @@ export const seguido = (s: string, es: boolean): string => (es && /^\p{Lu}(\p{Ll
 /* Un dato suelto dentro de una línea, sin puntos medios: «Sáb · 8–10 AM» es una sola cosa («Sáb 8–10 AM»); lo demás, con coma. */
 export const enLinea = (s: string): string => s.replace(/^(\p{L}+(?: \d+)?) · (?=\d)/u, "$1 ").replace(/ · /g, ", ");
 /* La última línea de una tarjeta: uno o dos datos enteros que quepan; lo demás está en su página. */
-export function dosDatos(datos: readonly string[], cabe = 38): string {
+export function dosDatos(datos: readonly string[], es: boolean, cabe = 38): string {
   const L = datos.filter(Boolean), uno = L[0] ?? "", dos = L.slice(1).find((x) => uno.length + 2 + x.length <= cabe);
-  return dos ? `${uno}, ${dos}` : uno;
+  return dos ? `${uno}, ${seguido(dos, es)}` : uno;
 }
 /* «0.4 mi» dentro de una frase en español: «a 0.4 mi». */
 export const aMillas = (s: string, es: boolean): string => (es ? s.replace(/^(?=\d[\d.,]*\+? mi\b)/, "a ") : s);
+/* Un texto largo en pocas palabras ENTERAS, sin puntos suspensivos: hasta el primer corte natural o las palabras que quepan, y nunca termina en «de», «con», «la»… */
+const SUELTAS = /(?:[\s,.:;·+&–—-]+(?:a|al|de|del|la|el|los|las|un|una|y|e|o|en|con|por|para|desde|solo|que|su|tu|at|for|from|the|an|and|or|of|in|on|with|only|to|your|don|doña))*[\s,.:;·+&–—-]*$/iu;
+export function corto(s: string, cabe: number): string {
+  const parte = s.split(/ · | – | — |: |\. |, /)[0]!.trim(), base = parte.length > 2 ? parte : s.trim();
+  if (base.length <= cabe) return base;
+  let r = ""; for (const w of base.split(/\s+/)) { if ((r ? r.length + 1 : 0) + w.length > cabe) break; r += (r ? " " : "") + w; }
+  return r.replace(SUELTAS, "");
+}
+/* La etiqueta de una oferta sobre la foto: un nombre corto con su precio entero («Mofongo a $12»); si el nombre no cabe, solo la oferta («$12 hoy»). Nunca se corta.
+   «$5 de descuento» no es un precio: se dice «$5 menos». El texto completo lo lleva quien la pinta (aria-label) y la página del negocio. */
+const VALOR = /(?:\d+ ?[x×] ?)?\$\d+(?:,\d{3})*(?:\.\d+)?|\d+ ?%|\b\d ?[x×] ?\d\b|\bgratis\b|\bfree\b/giu;
+const sinValor = (t: string, es: boolean): string => { const c = corto(t, 22); return c.includes(" ") || c === t.trim() ? c : es ? "Hoy" : "Today"; };
+export function ofertaCorta(t: string, es: boolean, cabe = 18): string {
+  const L = [...t.matchAll(VALOR)], m = L.find((x) => !/\b(?:antes|before|was|reg\.?|de)\s*$/iu.test(t.slice(0, x.index)) || L.length === 1);
+  if (!m) return sinValor(t, es);
+  const v = m[0], i = L.indexOf(m), previo = i > 0 ? L[i - 1]! : null, antes = t.slice(previo ? previo.index + previo[0].length : 0, m.index), luego = t.slice(m.index + v.length), dinero = v.includes("$");
+  if (/%$/.test(v) || (dinero && /^\s*(?:de descuento|menos|off\b)/iu.test(luego))) return `${/\b(?:hasta|up to)\s*$/iu.test(antes) ? (es ? "Hasta " : "Up to ") : ""}${v} ${es ? "menos" : "off"}`;
+  const con = /\b(a|por|for|at|desde|from)\s*$/iu.exec(antes)?.[1]?.toLowerCase() ?? "", a = dinero && con ? `${con} ` : "", desde = con === "desde" || con === "from";
+  const nombre = previo ? "" : mayu(corto(antes.replace(/^[^:]{0,14}: /u, "").replace(SUELTAS, ""), cabe - v.length - a.length - 1).replace(/^\W+$/u, ""));
+  // «gratis con tu seguro» tiene condición: no se promete gratis a secas.
+  if (!dinero && /^\s*(?:con|si|al|por|with|if|when)\b/iu.test(luego) && /^\p{L}/u.test(v)) return sinValor(antes, es);
+  if (nombre.length > 2) return `${nombre} ${a}${v}`;
+  return desde ? mayu(`${a}${v}`) : dinero ? `${v} ${es ? "hoy" : "today"}` : mayu(v);
+}

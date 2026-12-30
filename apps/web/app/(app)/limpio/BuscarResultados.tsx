@@ -1,14 +1,13 @@
 "use client";
 /* 30 dic (MF) · Los resultados del Buscar nuevo: lo entendido, las pestañas por tipo, orden y filtros, cada sección, sin resultados y «¿No es lo que buscas?». */
 import { enFrase, Hoja, Ic, recoger } from "@tolatino/ui/limpio-cliente";
-import { fotoFondo } from "@tolatino/ui";
 import { useState, type ReactNode } from "react";
 import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
 import type { TarjetaL } from "@/lib/tarjetas-limpias";
 import type { VistaBuscar } from "../buscar/Buscar";
 import type { useBuscar } from "../buscar/usar-buscar";
-import { EventoFila, llano, PeligroLimpio, PlatoFila, VacanteFila, VecinoFila } from "./BuscarFilas";
+import { EventoFila, Foton, llano, PeligroLimpio, PlatoFila, VacanteFila, VecinoFila } from "./BuscarFilas";
 import { TarjetaLimpia } from "./Tarjeta";
 
 const mas100 = (n: number) => (n >= 100 ? "100+" : n);
@@ -63,7 +62,7 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
     <div data-screen-label="APP-BUSCAR · resultados">
       {R.peligro ? <PeligroLimpio p={R.peligro} es={es} onIr={va} /> : null}
       {!R.nada || R.intenciones.length > 0 ? <>
-        <div className="lc-bq-hero"><small>{E2("Búsqueda en", "Search in")} {v.ciudad}{v.cat ? `, ${v.cat.label}` : ""}</small><h1>{recoger(R.titulo, es).replace(/ · /g, ", ")}</h1></div>
+        <div className="lc-oculto"><small>{E2("Búsqueda en", "Search in")} {v.ciudad}{v.cat ? `, ${v.cat.label}` : ""}</small><h1>{recoger(R.titulo, es).replace(/ · /g, ", ")}</h1></div>
         {R.mostrarEntendido ? (
           <div className="lc-bq-ente"><span>{llano(t.und)}</span>
             {R.palabras.map((w) => <i key={w} className="lc-chip">{w.length > 24 ? `${w.slice(0, 23)}…` : w}</i>)}
@@ -130,19 +129,19 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
         <div>
           <p className="lc-bq-nota">{f(t.conteo, { n: R.total })}{R.paginas > 1 ? `, ${f(t.pagina, { p: R.pagina + 1, n: R.paginas })}` : ""}</p>
           {/* Pro siempre antes que Free. */}
-          {(["pro", "free"] as const).map((plan) => tarjetas.some((b) => b.plan === plan) ? <div key={plan} className="lc-bq-tarjs" data-lista={plan}>{tarjetas.filter((b) => b.plan === plan).map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="buscar" acciones />)}</div> : null)}
+          {(["pro", "free"] as const).map((plan) => tarjetas.some((b) => b.plan === plan) ? <div key={plan} className="lc-bq-tarjs" data-lista={plan}>{tarjetas.filter((b) => b.plan === plan).map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="buscar" fila />)}</div> : null)}
           {R.paginas > 1 ? <div className="lc-bq-pags">{Array.from({ length: Math.min(R.paginas, 10) }, (_, i) => <button key={i} type="button" className="lc-opp" aria-current={i === R.pagina ? "page" : undefined} onClick={() => ir({ p: i + 1 })}>{i + 1}</button>)}</div> : null}
         </div>
       ) : (
         <div>
           {R.notYet?.primero ? notYet : null}
           {R.top ? (
-            <button type="button" className="lc-bq-top" style={R.top.img ? { backgroundImage: fotoFondo(R.top.img, 540) } : undefined} onClick={() => va(R.top!.href)}>
-              <span><small>{llano(R.top.eb)}</small><b>{R.top.t}</b>{R.top.meta ? <span>{R.top.meta}</span> : null}</span><Ic n="sig" />
+            <button type="button" className="lc-bq-fp lc-bq-top" onClick={() => va(R.top!.href)}>
+              <Foton src={R.top.img}><Ic n="lupa" /></Foton><span><span className="lc-bq-tit"><b>{R.top.t}</b></span><small>{[llano(R.top.eb), R.top.meta].filter(Boolean).join(", ")}</small></span><Ic n="sig" s={20} />
             </button>) : null}
           {R.total > 0 ? <section>
             {titulo(t.biz, f(t.verN, { n: R.total }), R.total > 4 ? pestana("biz") : undefined)}
-            <div className="lc-bq-tarjs">{tarjetas.slice(0, tarjetas[0]?.plan === "pro" ? 5 : 4).map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="buscar" acciones />)}</div>
+            <div className="lc-bq-tarjs">{tarjetas.slice(0, tarjetas[0]?.plan === "pro" ? 5 : 4).map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="buscar" fila />)}</div>
           </section> : null}
           {seccionPlatos}{seccionEventos}{seccionVacantes}
           {R.notYet && !R.notYet.primero ? notYet : null}

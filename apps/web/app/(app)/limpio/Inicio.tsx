@@ -1,7 +1,7 @@
 "use client";
 /* 30 dic (LV, MF) · El Inicio nuevo del cliente, del dibujo aprobado. Los mismos datos, bloques y orden que Inicio.tsx (los manda el Super Admin); un bloque apagado no sale. */
 import { Foto } from "@tolatino/ui";
-import { bajito, enFrase, Ic, Riel, Seccion, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Ic, Riel, Seccion, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
@@ -26,14 +26,15 @@ export function PublicaLimpia({ t, icono, fila }: { t: T; icono: ReactNode; fila
   const router = useRouter();
   return <section className="lc-publi" data-bloque="publica" data-fila={fila ? "" : undefined}><span aria-hidden="true">{icono}</span><div><h2>{t.publishTitle}</h2><p>{t.publishBody}</p><button type="button" className="lc-b1" onClick={() => router.push("/publica")}>{t.publishCta}</button></div></section>;
 }
-/* Un aviso de «Hoy en el barrio»: se abre entero (todos los avisos del negocio) y al final va a su página. */
+/* «Hoy en el barrio»: una tarjeta vertical por novedad, un negocio detrás de otro (primero la de cada uno, luego sus demás). Se abre entera, en esa novedad, y al final va a su página. */
 export function HoyLimpio({ L, es }: { L: Historia[]; es: boolean }) {
-  const [v, setV] = useState<Historia | null>(null);
-  return <><Riel className="lc-hoyr" antes={dosIdiomas(es, "Anterior", "Previous")} despues={dosIdiomas(es, "Siguiente", "Next")}>{L.map((x) => { const c = tarjetaHoy(x, es), p = c.posts[0]!, foto = p.image ?? x.logo; return (
-    <button key={x.id} type="button" className="lc-hoy" data-hoy={x.id} data-fin={finHoy(x)} data-lisa={foto ? undefined : ""} aria-haspopup="dialog" onClick={() => setV(x)}>
-      {foto ? <Foto src={foto} alt="" ancho={L.length < 5 ? 640 : 240} /> : null}{c.posts.length > 1 ? <span className="lc-pasos" aria-hidden="true">{c.posts.map((_, i) => <i key={i} />)}</span> : null}
-      <span><small>{x.nombre}{c.distance ? `, ${bajito(c.distance)}` : ""}</small><b>{p.text}</b><small>{enFrase(p.type.split(" · ")[0])}{p.ago ? `, ${bajito(p.ago)}` : ""}</small></span></button>); })}</Riel>
-    {v ? <VisorHoy h={v} es={es} onClose={() => setV(null)} /> : null}</>;
+  const [v, setV] = useState<{ h: Historia; k: number } | null>(null);
+  const N = L.flatMap((h) => h.avisos.map((_, k) => ({ h, k }))).sort((a, b) => a.k - b.k).slice(0, 10), vistas = new Set<string>();
+  return <><Riel className="lc-hoyr" antes={dosIdiomas(es, "Anterior", "Previous")} despues={dosIdiomas(es, "Siguiente", "Next")}>{N.map(({ h: x, k }) => { const p = tarjetaHoy(x, es).posts[k]!, cand = p.image ?? x.logo, foto = cand && !vistas.has(cand) ? cand : null; if (foto) vistas.add(foto); return (
+    <button key={x.avisos[k]!.id} type="button" className="lc-hoy" data-hoy={x.id} data-aviso={x.avisos[k]!.id} data-fin={finHoy(x)} data-lisa={foto ? undefined : ""} aria-haspopup="dialog" onClick={() => setV({ h: x, k })}>
+      {foto ? <Foto src={foto} alt="" ancho={N.length < 2 ? 1200 : 240} /> : <Ic n="camp" s={52} />}
+      <span><small>{x.nombre}</small><b>{p.text}</b><small>{p.ago ? enFrase(p.ago) : enFrase(p.type.split(" · ")[0])}</small></span></button>); })}</Riel>
+    {v ? <VisorHoy h={v.h} desde={v.k} es={es} onClose={() => setV(null)} /> : null}</>;
 }
 
 export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, abierto, hoy, hoySemana, barrio, abrir, conSesion, mapa, iconoPublica }: InicioNuevoProps) {

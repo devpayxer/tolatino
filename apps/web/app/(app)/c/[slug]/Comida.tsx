@@ -37,10 +37,10 @@ type Tab = "need" | "ant" | "pais" | "lugar";
 const TABS: Tab[] = ["ant", "pais", "lugar"];
 const SUBS_VISIBLES = 8, PAISES_VISIBLES = 5;
 
-export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad }: {
-  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string;
+export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, corto }: {
+  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; corto: string | null;
 }) {
-  const es = lang === "es", L = (a: string, b: string) => (es ? a : b), borrar = L("Borrar todo", "Clear all"), t = await textosT(lang), ctx = await contexto(), fams = await familiasComida(cat);
+  const es = lang === "es", L = (a: string, b: string) => (es ? a : b), titulo = corto ?? P.title[lang], borrar = L("Borrar todo", "Clear all"), t = await textosT(lang), ctx = await contexto(), fams = await familiasComida(cat);
   const paises = paisesDe(P), platos = platosDe(P);
   const nom = (x: { label: { es: string; en: string } }) => x.label[lang];
 
@@ -53,8 +53,9 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
 
   const estado: EstadoComida = { sub: sub ? reglas.get(sub)! : null, filtros: f, pais, tipo, famSubs };
   const porPagina = movil ? 8 : 12;
+  const limpia = await clienteLimpio();
   const [res, cont] = await Promise.all([
-    resultados({ punto: loc, cat, sub: estado.sub, filtros: f, orden, pagina: pedida, porPagina, ...pedidoGrupos(P, estado) }),
+    resultados({ abiertosPrimero: limpia, punto: loc, cat, sub: estado.sub, filtros: f, orden, pagina: pedida, porPagina, ...pedidoGrupos(P, estado) }),
     contadoresComida(loc, cat, P, estado, fams),
   ]);
   /* C-2 · «Qué necesitas» se suma arriba, primera, cuando el catálogo de Comida está encendido y alguna familia tiene negocios aquí; las otras tres pestañas siguen. */
@@ -67,7 +68,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     // Patrocinados: solo sin filtros (se esconde al filtrar); la vitrina la decide el servidor, como siempre.
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
-  const limpia = await clienteLimpio(), spon0: Tarjeta[] = vit.length ? await (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : [];
+  const spon0: Tarjeta[] = vit.length ? await (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : [];
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctx.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctx.dev));
 
@@ -207,7 +208,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   } : undefined;
 
   return (
-    <Armazon limpio={limpio} clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifras} volverHref="/negocios"
+    <Armazon limpio={limpio} clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${titulo}`, `Search ${titulo}`), slug, label: titulo }} titulo={titulo} cifras={cifras} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: resultadosTxt, mapa: L("Mapa", "Map"), limpiar: borrar, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       pestanas={pestanas} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={L("Elige lo que necesitas, un antojo, un país o un tipo de lugar", "Pick what you need, a craving, a country or a type of place")} anchoItem={anchoItem}
