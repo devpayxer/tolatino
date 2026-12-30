@@ -225,6 +225,8 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
     ok(sql(`select count(*) from photo_reports where media_id = '${G}' and status = 'kept'`) === '4' && /c3:ocultar.*c2:publicar/.test(libro(G)), 'los reportes quedan «se mantiene» y el libro dice capa 3 → capa 2');
 
     // ── 9 · Una foto privada jamás llega a la segunda opinión; a la segunda opinión no le llega quién la subió ──
+    // Las públicas que otra vuelta dejó retenidas se reintentan en este barrido y sí van a la segunda opinión: se apartan una hora, para que lo que llegue sea solo de aquí (30 dic).
+    sql(`update media set rev_siguiente = now() + interval '1 hour' where status = 'review' and owner_kind <> 'chat'`);
     const antes9 = (await fotosVistas()).length;
     const r9 = await subir(cA, await foto(402, 377, 90), '/api/mensajes/foto');
     ok(r9.status === 200 && r9.json?.revision === true, 'la foto de un mensaje (dudosa para el modelo propio) queda en revisión, como siempre');
