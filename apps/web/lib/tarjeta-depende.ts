@@ -87,6 +87,11 @@ export async function queDependeDe(c: PoolClient, uid: string, pm: string): Prom
     `select w.id::text, g.name as n, exists (select 1 from semana_cajas y where y.cliente_id = w.id and ${EN_CAMINO("semana", "y.id")}) as camino from semana_clientes w join businesses g on g.id = w.business_id
       where w.user_id = $1::uuid and w.pm = $2 and w.estado <> 'terminado' order by w.id`, v)).rows)
     D.push({ tipo: "comida", id: x.id, ref: x.id, nombre: b(`Comida por semana · ${x.n}`, `Weekly meals · ${x.n}`), detalle: x.camino ? ESPERA_BANCO : b("Se cobra cada semana con esta tarjeta.", "Charged every week to this card."), href: `/semana/p/${x.id}`, modo: x.camino ? "espera" : "cambia", soltar: x.camino ? null : b("Terminar el plan", "End the plan") });
+  // C-8a · Un evento con comida (mismo grupo; su referencia es EP-…): el resto se cobra con esta tarjeta en su fecha.
+  for (const x of (await c.query<{ id: string; num: string; n: string; camino: boolean }>(
+    `select o.id::text, o.number as num, g.name as n, ${EN_CAMINO("catering", "o.id")} as camino from catering_eventos e join operations o on o.id = e.operation_id join businesses g on g.id = e.business_id
+      where o.user_id = $1::uuid and e.pm = $2 and o.status = 'confirmed' and e.resto in ('por_cobrar', 'fallo') order by o.id`, v)).rows)
+    D.push({ tipo: "comida", id: x.id, ref: x.num, nombre: b(`Evento con comida · ${x.n}`, `Food event · ${x.n}`), detalle: x.camino ? ESPERA_BANCO : b("Lo que falta se cobra con esta tarjeta.", "The balance is charged to this card."), href: null /* su pantalla todavía no existe */, modo: x.camino ? "espera" : "cambia", soltar: null });
   // Cualquier otro cobro abierto con esta tarjeta (una vez, si nada de lo de arriba ya lo dice).
   if (!D.some((d) => d.modo === "espera") && (await c.query(
     `select 1 where exists (select 1 from offsession_charges q where q.pm = $2 and q.payer_user_id = $1::uuid and q.status = 'pending')
@@ -177,7 +182,7 @@ async function cambiarUna(uid: string, d: Dep, de: string, a: string): Promise<{
     case "patrocinio": return (await import("./patrocinio")).cambiarTarjetaPatrocinio("negocio", uid, d.id, de, a);
     case "patrocinio_evento": return (await import("./patrocinio")).cambiarTarjetaPatrocinio("evento", uid, d.id, de, a);
     case "semana": return (await import("./mandao-cliente")).cambiarTarjetaSemana(uid, d.id, de, a);
-    case "comida": return (await import("./semana")).cambiarTarjeta(uid, d.id, a, de);
+    case "comida": return d.ref.startsWith("EP-") ? (await import("./catering-cobro")).cambiarTarjetaCatering(uid, d.ref, a, de) : (await import("./semana")).cambiarTarjeta(uid, d.id, a, de);
     default: return { ok: false, msg: SOLO_ESPERA };
   }
 }

@@ -142,7 +142,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["camiones", async () => (await import("./camion")).barrerCamiones()], // C-9 · paradas: si no ha llegado, si cambió de lugar, lo que se devuelve y las que se repiten
         ["semanas", async () => (await import("./semana-cobro")).barrerSemanas()],
         // C-8a y C-8b · Catering, chef, barra y camión para un evento: lo que vence, el aviso y el cobro del resto, la segunda vez, el recordatorio y el final.
-        ["catering", async () => (await import("./catering-cobro")).barrerCatering()],
+        ["catering", async () => (await import("./catering-cobro")).barrerCatering()], ["cateringVaciar", async () => (await import("./catering-cobro")).vaciarCatering()],
         // F-2 · El Fogón: los carritos vencidos vuelven a su venta y su autorización sin pedido se suelta; lo que quedó a medias al cancelar una venta se termina.
         ["fogonApartados", async () => (await import("./fogon")).vencerFogon()], ["fogonEspera", async () => (await import("./fogon-espera")).barrerEsperaFogon()], ["fogonAbre", async () => (await import("./fogon-cliente")).avisarFogonAbierto()], ["fogonEnlaces", async () => (await import("./fogon-enlace")).purgarEnlaces()], ["fogonAvisos", async () => (await import("./fogon-avisar")).barrerAvisosFogon()], ["fogonCancelar", async () => (await import("./fogon-panel")).terminarVentasCanceladas()], ["fogonLiquidar", async () => (await import("./fogon-liquidacion")).barrerLiquidacionesFogon()],
         // Después de comprar (6d): lo que nadie recibió a tiempo vuelve a quien lo mandó (QR nuevo); las ofertas de la lista de espera

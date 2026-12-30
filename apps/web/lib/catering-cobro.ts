@@ -5,6 +5,7 @@ import * as U from "./barrido-uno";
 import { alCliente, alNegocio, CAMBIO, cuando, ev, leer, leerSuelta, no, NO_EXISTE, type Res, type Sol } from "./catering-lee";
 import { NUM_CAT, type Bi } from "./catering-comun";
 import type { Intencion } from "./cobro-fuera";
+import { cargoVisto, montoVisto } from "./monto-visto";
 import { CAPTURA_TERMINAL, cobrarOperacion, tarjetaDe } from "./cobros";
 import { valores } from "./config";
 import { db } from "./db";
@@ -39,7 +40,8 @@ async function empezar(numero: string, quien: Exclude<Quien, "propina">, x: { us
     if (falta <= 0) { await c.query(`update catering_eventos set resto = 'pagado' where operation_id = $1::bigint`, [s.id]); return null; }
     if (quien === "persona") {
       if (s.det) return { r: no("Hay un cambio pendiente. Termínalo o déjalo como estaba, y después paga.", "There is a pending change. Finish it or keep things as they were, then pay.", { cambio: true }) };
-      if (x.visto !== falta) return { r: no(`Ahora faltan ${usd(falta)}. Revísalo y paga otra vez; no se cobró nada.`, `${usd(falta)} is due now. Check it and pay again; nothing was charged.`, { cambio: true }) };
+      const v = montoVisto({ total: x.visto }, { total: falta });
+      if (!v.vale) return { r: { ok: false, msg: v.msg, cambio: true } };
     } else {
       // Se mira otra vez con la fila tomada: el cambio o el pago a mano pudieron llegar antes. Nunca sin su aviso de antes.
       const toca = (await c.query<{ si: boolean }>(`select case when $2 = 'primera' then e.resto = 'por_cobrar' and e.plazo_at <= now() and e.resto_avisado_at <= now() - make_interval(hours => cfg_int('catering_resto_aviso_h')) else e.resto = 'fallo' and e.resto_hasta <= now() end as si from catering_eventos e where e.operation_id = $1::bigint`, [s.id, quien])).rows[0]!.si;
@@ -127,7 +129,7 @@ export async function pagarResto(userId: string, numero: string, pm: string, vis
   return !e ? CAMBIO : "r" in e ? e.r : terminar(e.a);
 }
 /* Otra tarjeta para el resto, antes de que se cobre. */
-export async function cambiarTarjetaCatering(userId: string, numero: string, pm: string): Promise<Res> {
+export async function cambiarTarjetaCatering(userId: string, numero: string, pm: string, de: string | null = null): Promise<Res> {
   if (!NUM_CAT.test(String(numero))) return NO_EXISTE;
   if (typeof pm !== "string" || !PM.test(pm)) return no("Elige una tarjeta.", "Choose a card.", { tarjeta: true });
   const tv = await tarjetaParaCobrar(userId, pm);
@@ -135,7 +137,7 @@ export async function cambiarTarjetaCatering(userId: string, numero: string, pm:
   return txAcceso({ usuario: userId }, async (c): Promise<Res> => {
     const s = await leer(c, { usuario: userId }, numero, true);
     if (!s) return NO_EXISTE;
-    if (s.st !== "confirmed" || !["por_cobrar", "fallo"].includes(s.resto)) return CAMBIO;
+    if (s.st !== "confirmed" || !["por_cobrar", "fallo"].includes(s.resto) || (de !== null && s.pm !== de)) return CAMBIO;
     await c.query(`update catering_eventos set pm = $2, autorizo_at = now() where operation_id = $1::bigint`, [s.id, pm]);
     await ev(c, s.id, "card_changed", "user", userId);
     return { ok: true };
@@ -176,6 +178,12 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
   const CF = await import("./cobro-fuera"), s0 = await leerSuelta(numero);
   if (!s0 || (x.por === "cliente" && s0.uid !== x.userId) || (x.por === "negocio" && s0.biz !== x.negocio)) return NO_EXISTE;
   if (s0.st !== "confirmed") return CAMBIO;
+  // Lo que la persona leyó que perdía, antes de tocar nada; con la fila tomada se vuelve a mirar.
+  if (x.por === "cliente") {
+    const costo = await txAcceso(SIS, (c) => pierdeAhora(c, s0));
+    const v = cargoVisto(x.visto, costo);
+    if (!v.vale) return { ok: false, msg: v.msg, cambio: true };
+  }
   // Un cobro que ya salió hacia el banco se termina antes de cancelar: si no, nadie sabría qué devolver.
   const vivo = await CF.enCamino("catering", s0.id);
   if (vivo && !(await CF.soltarSinMandar(vivo.id, "sin_mandar"))) return no("Se está cobrando un pago de este evento. Espera unos minutos y vuelve a intentarlo.", "A payment for this event is being charged. Wait a few minutes and try again.", { camino: true });
@@ -197,7 +205,7 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
       if (!CAPTURA_TERMINAL.has(f)) return no("El banco todavía no confirma tu depósito. Espera unos minutos y vuelve a intentarlo.", "The bank hasn’t confirmed your deposit yet. Wait a few minutes and try again.", { camino: true });
       pierde = 0; // el banco no deja cobrarlo: se suelta entero
     }
-    if (x.por === "cliente" && pierde > x.visto) return no(`Si cancelas ahora pierdes ${usd(pierde)}. No se canceló nada: revísalo y decide.`, `If you cancel now you lose ${usd(pierde)}. Nothing was cancelled: check it and decide.`, { cambio: true });
+    if (x.por === "cliente") { const w = cargoVisto(x.visto, pierde); if (!w.vale) return { ok: false, msg: w.msg, cambio: true }; }
     const motivo = x.por === "negocio" || x.por === "equipo" ? x.motivo : null;
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, details = case when $4::text is null then details else details || jsonb_build_object('motivo', $4::text) end, updated_at = now() where id = $1::bigint`,
       [s.id, x.por === "cliente" ? "user" : x.por === "negocio" ? "business" : x.por === "equipo" ? "admin" : "system", x.por === "sin_pagar" ? "catering_sin_pagar" : pierde > 0 ? "catering_tarde" : x.por === "cliente" ? "catering_a_tiempo" : "catering", motivo]);
@@ -221,6 +229,16 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
     if (a && b) await dicho(idem);
   }
   return r;
+}
+
+/* La dirección, las alergias y las notas de lo que ya terminó se vacían a su plazo (Configuración › Retención). Lo acordado y el dinero se quedan. Con un reclamo abierto, se espera. */
+export async function vaciarCatering(): Promise<number> {
+  const cerrada = `o.status in ('done', 'cancelled', 'declined', 'expired') and greatest(o.updated_at, o.scheduled_at) < now() - make_interval(days => cfg_int('retener_catering_dias')) and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`;
+  // nosemgrep: tolatino-sql-con-texto-interpolado — «cerrada» es un texto fijo de esta función
+  const a = await qAcceso(SIS, `update catering_lugar l set calle = null, apto = null, ciudad = null, zip = null, instrucciones = null, geo = null, vaciado_at = now() from operations o where o.id = l.operation_id and l.vaciado_at is null and ${cerrada}`);
+  // nosemgrep: tolatino-sql-con-texto-interpolado — «cerrada» es un texto fijo de esta función
+  const b = await qAcceso(SIS, `update catering_datos d set alergenos = null, alergia_nota = null, nota = null, vaciado_at = now() from operations o where o.id = d.operation_id and d.vaciado_at is null and ${cerrada}`);
+  return (a.rowCount ?? 0) + (b.rowCount ?? 0);
 }
 
 /* ── Lo que hace el reloj, cada minuto (lib/barrido.ts) ── numero: solo esa (al abrir su pantalla y en las pruebas). */

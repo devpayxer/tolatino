@@ -22,6 +22,9 @@ import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import { topePersona } from "./tope-persona";
+import { FOTO_ITEM } from "./foto-se-ve";
+import { montoVisto, type Montos } from "./monto-visto";
+import { CONTROL_OK } from "./visible-publico";
 
 /* C-8a y C-8b · Catering, chef, barra sin alcohol y camión para un evento: lo que hace la persona. Plan y reglas C1 a C24: docs/diseno/plan/comida-parte-3.md.
    - Es una operación 'private_event' con su clase en catering_eventos; el evento en el local (lib/evento-privado.ts) no la toca.
@@ -49,8 +52,8 @@ export async function ofertaCatering(negocio: string, clase: string): Promise<Of
     `select a.min_personas as min, a.max_personas as max, a.lead_days as dias, a.deposito_pct as pct, a.plazo_dias as plazo, a.millas, a.modos, c.name as ciudad from catering_ajustes a join cities c on c.id = a.city_id where a.business_id = $1 and a.clase = $2 and ${OFRECE}`, [negocio, clase])).rows[0];
   if (!a) return null;
   const P = (await db().query<OfertaCatering["platos"][number]>(
-    `select i.id::text, i.name as nombre, i.price_cents as cents, i.unit as unidad, p.alcanza, i.photos[1] as foto from catering_platos p join items i on i.id = p.item_id
-      where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by p.sort, i.id limit 200`, [negocio, clase])).rows;
+    `select i.id::text, i.name as nombre, i.price_cents as cents, i.unit as unidad, p.alcanza, ${FOTO_ITEM("i")} as foto from catering_platos p join items i on i.id = p.item_id
+      where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and ${CONTROL_OK("i")} and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by p.sort, i.id limit 200`, [negocio, clase])).rows;
   const cfg = await valores("catering_dias_adelante");
   return { clase, negocio: { id: x.id, nombre: x.name, ciudad: a.ciudad }, minPersonas: a.min, maxPersonas: a.max, dias: a.dias, depositoPct: a.pct, plazoDias: a.plazo, millas: a.millas, modos: clase === "catering" ? a.modos : [], platos: P,
     desde: masDias(x.hoy, a.dias), hasta: masDias(x.hoy, cfg.catering_dias_adelante) };
@@ -79,7 +82,8 @@ export async function pedirCatering(userId: string, negocio: string, f: PedirIn)
   const cfg = await valores("catering_dias_adelante", "catering_responder_h");
   let r: Res<{ numero: string }>;
   try {
-    r = await txAcceso({ usuario: userId }, async (c): Promise<Res<{ numero: string }>> => {
+    r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+      await ponerAcceso(c, { usuario: userId });
       await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]);
       const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
       if (ya) return { ok: true, numero: ya.number };
@@ -94,21 +98,28 @@ export async function pedirCatering(userId: string, negocio: string, f: PedirIn)
       if (f.fecha < masDias(x.hoy, a.dias) || f.fecha > masDias(x.hoy, cfg.catering_dias_adelante)) return no(a.dias === 1 ? "Pídelo con al menos 1 día de anticipación." : `Pídelo con al menos ${a.dias} días de anticipación.`, a.dias === 1 ? "Request it at least 1 day ahead." : `Request it at least ${a.dias} days ahead.`);
       // El lugar sale de una dirección guardada de esa persona. Las millas las mide la base.
       const d = (await c.query<{ calle: string; apto: string | null; zip: string | null; ciudad: string | null; estado: string | null; ins: string | null; geo: string | null; millas: number | null }>(
-        `select d.street as calle, nullif(d.apt, '') as apto, d.zip, coalesce(nullif(d.place, ''), ci.name) as ciudad, coalesce(d.state, ci.state) as estado, nullif(d.instructions, '') as ins, d.geo::text as geo, round((st_distance(d.geo, b.geo) / 1609.344)::numeric, 1)::float as millas
+        `select d.street as calle, nullif(d.apt, '') as apto, d.zip, coalesce(nullif(d.place, ''), ci.name) as ciudad, coalesce(d.state, ci.state) as estado, nullif(d.instructions, '') as ins, d.geo::text as geo, round((st_distance(d.geo, b.geo_publico) / 1609.344)::numeric, 1)::float as millas
            from user_addresses d left join cities ci on ci.id = d.city_id cross join businesses b where d.id = $1::uuid and d.user_id = $2::uuid and d.removed_at is null and b.id = $3`, [f.direccion, userId, negocio])).rows[0];
       if (!d?.zip || !d.ciudad || !d.estado || d.millas === null) return no("A esa dirección le falta algo. Revísala en tus direcciones y vuelve a elegirla.", "That address is missing something. Check it in your addresses and choose it again.");
       if (d.millas > a.millas) return no(`${x.name} va hasta ${a.millas} millas y ese lugar queda a ${d.millas}.`, `${x.name} goes up to ${a.millas} miles and that place is ${d.millas} away.`);
       if ((await c.query<{ t: number | null }>(`select catering_tasa($1, $2, $3)::float as t`, [negocio, d.estado, d.ciudad])).rows[0]!.t === null) return no(`${x.name} todavía no puede ir a ese lugar.`, `${x.name} can’t go to that location yet.`);
-      const L = plat.length ? (await c.query<{ id: string; n: Bi }>(`select i.id::text, i.name as n from catering_platos p join items i on i.id = p.item_id where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and i.id = any($3::bigint[])`, [negocio, clase, plat])).rows : [];
+      const L = plat.length ? (await c.query<{ id: string; n: Bi }>(`select i.id::text, i.name as n from catering_platos p join items i on i.id = p.item_id where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and ${CONTROL_OK("i")} and i.id = any($3::bigint[])`, [negocio, clase, plat])).rows : [];
       if (L.length !== plat.length) return no("Uno de esos platos ya no está. Revisa lo que elegiste.", "One of those dishes is gone. Check your choices.");
       const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "private_event");
       if (tope) return { ok: false, msg: tope };
+      // C21 · En el plan gratis cuenta como un pedido del mes, igual que lo demás (S-43): si no se acepta, la base lo saca del mes.
+      const gratis = x.plan === "pro" ? null : x.mes;
+      if (gratis) {
+        await c.query(`select pg_advisory_xact_lock(hashtextextended('catering-cupo:' || $1, 0))`, [x.id]);
+        const g = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, gratis])).rows[0]!;
+        if (g.usados >= g.cap) return no(`${x.name} ya no recibe más pedidos en línea este mes.`, `${x.name} can’t take more online orders this month.`);
+      }
       const numero = `EP-${(await c.query<{ n: string }>(`select nextval('private_event_seq')::text as n`)).rows[0]!.n}`;
       const op = (await c.query<{ id: string }>(
         `with z as materialized (select vence, abre from plazo_negocio($2, now(), ${ABIERTO_MIN("$10")}, ($4::date + make_interval(mins => $5::int)) at time zone $6, ${PISO_RELOJ("$10")}, false))
-         insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, details, pay_mode, respond_by, answer_from, client_key, is_test)
-         values ($1, 'private_event', $11, $2, $3, 'pending', ($4::date + make_interval(mins => $5::int)) at time zone $6, $7, $8, $9::jsonb, 'app', (select vence from z), (select abre from z), $12, $13) returning id::text`,
-        [numero, x.id, userId, f.fecha, m, x.tz, dur, p, JSON.stringify({ catering: clase, platos: L.map((z) => ({ id: z.id, es: z.n.es, en: z.n.en || z.n.es })) }), cfg.catering_responder_h, x.city, f.clave, ENTORNO !== "produccion"])).rows[0]!.id;
+         insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, details, pay_mode, respond_by, answer_from, free_quota_month, client_key, is_test)
+         values ($1, 'private_event', $11, $2, $3, 'pending', ($4::date + make_interval(mins => $5::int)) at time zone $6, $7, $8, $9::jsonb, 'app', (select vence from z), (select abre from z), $14, $12, $13) returning id::text`,
+        [numero, x.id, userId, f.fecha, m, x.tz, dur, p, JSON.stringify({ catering: clase, platos: L.map((z) => ({ id: z.id, es: z.n.es, en: z.n.en || z.n.es })) }), cfg.catering_responder_h, x.city, f.clave, ENTORNO !== "produccion", gratis])).rows[0]!.id;
       await c.query(`insert into catering_eventos (operation_id, business_id, city_id, clase, modo, zona, estado_lugar, millas, presupuesto_cents) values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9)`, [op, x.id, x.city, clase, modo, `${d.ciudad}, ${d.zip}`.slice(0, 80), d.estado, d.millas, pres]);
       await c.query(`insert into catering_lugar (operation_id, calle, apto, ciudad, zip, instrucciones, geo) values ($1::bigint, $2, $3, $4, $5, $6, $7::geography)`, [op, d.calle.slice(0, 160), d.apto?.slice(0, 40) ?? null, d.ciudad.slice(0, 80), d.zip, d.ins?.slice(0, 300) ?? null, d.geo]);
       if (al.length || an.nota || nota.nota) await c.query(`insert into catering_datos (operation_id, alergenos, alergia_nota, nota) values ($1::bigint, $2::text[], $3, $4)`, [op, al.length ? al : null, an.nota, nota.nota]);
@@ -154,7 +165,7 @@ export async function verCatering(userId: string, numero: string): Promise<Vista
 }
 
 /* ── Aceptar: se paga el depósito, o todo si el plazo ya casi llega (C8) ── */
-export type AceptarIn = { version: number; pm: string; visto: number; autoriza: boolean; clave: string };
+export type AceptarIn = { version: number; pm: string; visto: Montos; autoriza: boolean; clave: string };
 export async function aceptarCatering(userId: string, numero: string, x: AceptarIn): Promise<Res> {
   if (!NUM_CAT.test(String(numero)) || !UUID.test(String(x?.clave))) return no("No se pudo. Recarga la página.", "That didn’t work. Reload the page.");
   if (typeof x.pm !== "string" || !PM.test(x.pm)) return no("Elige la tarjeta con que pagas.", "Choose the card you pay with.", { tarjeta: true });
@@ -175,33 +186,27 @@ export async function aceptarCatering(userId: string, numero: string, x: Aceptar
     if (q.v !== x.version) return await fuera(no("Te mandaron una propuesta más nueva. Mírala antes de aceptar.", "There is a newer proposal. Check it before accepting.", { cambio: true }));
     if (q.estado !== "sent") return await fuera(no("Esta propuesta ya venció. No se cobró nada.", "This proposal expired. Nothing was charged.", { cambio: true }));
     // Solo el monto que la persona tiene a la vista. Si el plazo se acercó mientras miraba, primero se lo decimos.
-    if (x.visto !== q.hoyPaga) return await fuera(no(`Ahora se paga ${usd(q.hoyPaga)} al aceptar. Revísalo y acepta otra vez; no se cobró nada.`, `Now ${usd(q.hoyPaga)} is due when you accept. Check it and accept again; nothing was charged.`, { cambio: true }));
+    const v = montoVisto(x.visto, { total: q.total, deposito: q.hoyPaga });
+    if (!v.vale) return await fuera({ ok: false as const, msg: v.msg, cambio: true as const });
     const falta = q.total - q.hoyPaga;
     if (falta > 0 && x.autoriza !== true) return await fuera(no(`Falta tu permiso para cobrar ${usd(falta)} en su fecha.`, `We need your permission to charge ${usd(falta)} on its date.`));
     const k = await contexto(c, s.biz, ["NEG-FOOD"]);
     if (!k) return await fuera({ ok: false as const, msg: textoParte("negocio", "cliente") });
     if (!k.cuenta) return await fuera(no("El negocio no puede cobrar ahora. Escríbele por Mensajes; no se cobró nada.", "The business can’t take payments right now. Write them in Messages; nothing was charged."));
     if (!(await c.query<{ si: boolean }>(`select catering_permiso($1, $2) as si`, [s.biz, s.clase])).rows[0]!.si) return await fuera(no("Este negocio no puede dar este servicio ahora. No se cobró nada.", "This business can’t provide this service right now. Nothing was charged."));
-    // C21 · En el plan gratis cuenta como un pedido del mes al pagar, no al preguntar.
-    const gratis = k.plan === "pro" ? null : k.mes;
-    if (gratis) {
-      await c.query(`select pg_advisory_xact_lock(hashtextextended('catering-cupo:' || $1, 0))`, [s.biz]);
-      const g = (await c.query<{ lleno: boolean }>(`select (select count(*) from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) >= cfg_int('free_ops_cap') as lleno`, [s.biz, gratis])).rows[0]!;
-      if (g.lleno) return await fuera(no(`${s.negocio} ya no recibe más pedidos en línea este mes. No se cobró nada.`, `${s.negocio} can’t take more online orders this month. Nothing was charged.`));
-    }
     const tv = await tarjetaParaCobrar(userId, x.pm);
     if (!tv.ok) return await fuera({ ok: false as const, msg: tv.mensaje, tarjeta: true as const });
     const fee = (await c.query<{ f: number }>(`select catering_comision($1::int) as f`, [q.hoyPaga])).rows[0]!.f;
-    const cliente = await pasarela.cliente(userId, x.pm).catch(() => null), idem = `cat-${numero}-v${q.v}-${x.pm.slice(-24)}`;
-    const ret = await pasarela.retener({ centavos: q.hoyPaga, comision: fee, destino: k.cuenta, pm: x.pm, cliente, idem, usuario: { id: userId, negocio: s.biz, ciudad: s.city }, meta: { catering: numero, business_id: s.biz } });
+    const cliente = await pasarela.cliente(userId, x.pm).catch(() => null), idem = `cat-${numero}-${x.pm.slice(-24)}`;
+    const ret = await pasarela.retener({ centavos: q.hoyPaga, comision: fee, destino: k.cuenta, pm: x.pm, cliente, idem: `cat-${numero}-${x.pm.slice(-24)}`, usuario: { id: userId, negocio: s.biz, ciudad: s.city }, meta: { catering: numero, business_id: s.biz } });
     if (!ret.ok) { const d = alNoRetener(ret, { es: "No se cobró nada; la propuesta sigue.", en: "Nothing was charged; the proposal still stands." }); return await fuera(no(d.es, d.en, { tarjeta: true })); }
     suya = { pi: ret.pi, que: { es: "Evento con comida (se retuvo el pago y la aceptación no se guardó)", en: "Food event (payment held and the acceptance was not saved)" }, monto: q.hoyPaga, persona: userId, negocio: s.biz, ciudad: s.city, llave: idem };
     if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
     await gd.tomar(suya);
     await registrarRetencion(c, { opId: s.id, userId, negocio: s.biz, city: s.city, total: q.hoyPaga, comision: fee, r: ret, pm: x.pm, kind: "deposit" });
     await c.query(`insert into catering_aceptaciones (propuesta_id, operation_id, city_id, kind, user_id, payment_id) values ($1::bigint, $2::bigint, $3, $4, $5::uuid, (select id from payments where stripe_payment_intent = $6 and operation_id = $2::bigint))`, [q.id, s.id, s.city, q.kind, userId, ret.pi]);
-    await c.query(`update operations o set status = 'confirmed', status_detail = null, scheduled_at = q.starts_at, duration_min = q.duration_min, party_size = q.party_size, subtotal_cents = q.subtotal_cents, tax_cents = q.tax_cents, total_cents = q.total_cents, deposit_cents = q.deposit_cents,
-        confirmed_at = now(), respond_by = null, free_quota_month = $3, updated_at = now() from catering_propuestas q where o.id = $1::bigint and q.id = $2::bigint`, [s.id, q.id, gratis]);
+    await c.query(`update operations o set status = 'confirmed', status_detail = null, scheduled_at = q.starts_at, duration_min = q.duration_min, party_size = q.party_size, (subtotal_cents, tax_cents, total_cents, deposit_cents) = (q.subtotal_cents, q.tax_cents, q.total_cents, q.deposit_cents),
+        confirmed_at = now(), respond_by = null, updated_at = now() from catering_propuestas q where o.id = $1::bigint and q.id = $2::bigint`, [s.id, q.id]);
     await c.query(`update catering_eventos e set plazo_dias = q.plazo_dias, plazo_at = q.plazo_at, pm = $3, autorizo_at = case when $4::boolean then now() end, resto = case when $4::boolean then 'por_cobrar' else 'pagado' end from catering_propuestas q where e.operation_id = $1::bigint and q.id = $2::bigint`, [s.id, q.id, x.pm, falta > 0]);
     await ev(c, s.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta ${q.v}: total ${usd(q.total)}, hoy ${usd(q.hoyPaga)}`, en: `Accepted proposal ${q.v}: total ${usd(q.total)}, today ${usd(q.hoyPaga)}` });
     await cerrarLlave(c, userId, x.clave, "evento_privado_ok", numero, { numero });
@@ -253,7 +258,7 @@ export async function pedirCambioCatering(userId: string, numero: string, f: { n
   await alNegocio(v, "biz_cat_cambio", {}, `biz_cat_cambio:${numero}:${Date.now()}`);
   return { ok: true };
 }
-export async function aceptarCambioCatering(userId: string, numero: string, version: number, visto: number): Promise<Res> {
+export async function aceptarCambioCatering(userId: string, numero: string, version: number, visto: Montos): Promise<Res> {
   if (!NUM_CAT.test(String(numero))) return NO_EXISTE;
   try {
     const r = await txAcceso({ usuario: userId }, async (c): Promise<Res> => {
@@ -261,10 +266,12 @@ export async function aceptarCambioCatering(userId: string, numero: string, vers
       if (!s) return NO_EXISTE;
       const Q = await propuestas(c, s.id), q = Q[Q.length - 1];
       if (s.st === "confirmed" && q?.kind === "change" && q.v === version && q.estado === "accepted") return { ok: true };
-      if (s.st !== "confirmed" || s.det !== "change_quote" || q?.kind !== "change" || q.v !== version || q.estado !== "sent" || q.total !== visto) return CAMBIO;
+      if (s.st !== "confirmed" || s.det !== "change_quote" || q?.kind !== "change" || q.v !== version || q.estado !== "sent") return CAMBIO;
+      const v = montoVisto(visto, { total: q.total });
+      if (!v.vale) return { ok: false, msg: v.msg, cambio: true };
       if ((await c.query(`select 1 from offsession_charges where kind = 'catering' and ref_id = $1 and status = 'pending'`, [s.id])).rowCount) return no("Se está cobrando el resto de este evento. Vuelve a mirar en unos minutos.", "This event’s balance is being charged. Check again in a few minutes.");
       await c.query(`insert into catering_aceptaciones (propuesta_id, operation_id, city_id, kind, user_id) values ($1::bigint, $2::bigint, $3, 'change', $4::uuid)`, [q.id, s.id, s.city, userId]);
-      await c.query(`update operations o set status_detail = null, scheduled_at = q.starts_at, duration_min = q.duration_min, party_size = q.party_size, subtotal_cents = q.subtotal_cents, tax_cents = q.tax_cents, total_cents = q.total_cents, updated_at = now() from catering_propuestas q where o.id = $1::bigint and q.id = $2::bigint`, [s.id, q.id]);
+      await c.query(`update operations o set status_detail = null, scheduled_at = q.starts_at, duration_min = q.duration_min, party_size = q.party_size, (subtotal_cents, tax_cents, total_cents) = (q.subtotal_cents, q.tax_cents, q.total_cents), updated_at = now() from catering_propuestas q where o.id = $1::bigint and q.id = $2::bigint`, [s.id, q.id]);
       // Otro monto u otra fecha: el aviso del cobro se da de nuevo.
       await c.query(`update catering_eventos e set plazo_at = q.plazo_at, resto_avisado_at = null from catering_propuestas q where e.operation_id = $1::bigint and q.id = $2::bigint`, [s.id, q.id]);
       if (q.total === s.pagado) await c.query(`update catering_eventos set resto = 'pagado' where operation_id = $1::bigint`, [s.id]);

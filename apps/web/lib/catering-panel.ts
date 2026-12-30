@@ -6,6 +6,7 @@ import { alCliente, CAMBIO, cuando, deLaBase, ev, leer, no, NO_EXISTE, propuesta
 import { valores } from "./config";
 import { cuentaActiva } from "./cuenta-activa";
 import { devolucionesDe } from "./cobros";
+import { faltaCobros, type ConDinero } from "./devolucion-cancelar";
 import { db } from "./db";
 import { usd } from "./dinero-comun";
 import { diaEvp, horaL } from "./evento-privado-comun";
@@ -137,7 +138,11 @@ export async function noPuedoCatering(negocio: string, numero: string, actorId: 
   if (r.ok && s) { const z = s as Sol, c = z.st === "confirmed"; await alCliente(z, c ? "cat_cambio_no" : "cat_no", { motivo: t.nota! }, c ? `cat_cambio_no:${numero}:${Date.now()}` : undefined); }
   return r;
 }
-export async function cancelarCateringNegocio(negocio: string, numero: string, actorId: string, motivo: string): Promise<Res> {
+export async function cancelarCateringNegocio(negocio: string, numero: string, actorId: string, motivo: string, pagar: boolean): Promise<Res> {
+  if (!NUM_CAT.test(String(numero))) return NO_EXISTE;
+  const o = (await qAcceso<ConDinero>({ negocio }, `select o.status, case when catering_pagado(o.id) > 0 then case when exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) then 'captured' else 'held' end end as pay from operations o join catering_eventos e on e.operation_id = o.id where o.number = $1 and o.business_id = $2`, [numero, negocio])).rows[0];
+  if (!o) return NO_EXISTE;
+  const sinPermiso = faltaCobros(o, pagar); if (sinPermiso) return sinPermiso;
   const t = notaLinea(motivo, 200);
   if (!t.ok) return t;
   if ((t.nota ?? "").length < 3) return no("Escribe el motivo: se lo decimos a la persona.", "Write the reason: we tell the customer.");
@@ -172,7 +177,7 @@ export async function panelCatering(negocio: string, numero: string, cobros: boo
     const x = (await c.query<{ pres: number | null; platos: Bi[] | null; motivo: string | null; hilo: string | null; lugar: PanelCatering["lugar"]; al: string[] | null; an: string | null; nota: string | null; hay: boolean }>(
       `select e.presupuesto_cents as pres, o.details->'platos' as platos, o.details->>'motivo' as motivo, (select t.id::text from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id limit 1) as hilo,
               case when $2::boolean then null else (select jsonb_build_object('calle', l.calle, 'apto', l.apto, 'ciudad', l.ciudad, 'zip', l.zip, 'instrucciones', l.instrucciones) from catering_lugar l where l.operation_id = o.id and l.vaciado_at is null) end as lugar,
-              case when $2::boolean then null else d.alergenos end as al, case when $2::boolean then null else d.alergia_nota end as an, case when $2::boolean then null else d.nota end as nota, d.operation_id is not null and not $2::boolean as hay
+              case when $2::boolean then null else d.alergenos end as al, case when $2::boolean then null else d.alergia_nota end as an, case when $2::boolean then null else d.nota end as nota, d.operation_id is not null and d.vaciado_at is null and not $2::boolean as hay
          from operations o join catering_eventos e on e.operation_id = o.id left join catering_datos d on d.operation_id = o.id where o.id = $1::bigint`, [s.id, solo])).rows[0]!;
     const k = (await c.query<{ personas: number | null; ymd: string | null; m: number | null }>(`select party_size as personas, (starts_at at time zone $2)::date::text as ymd, (extract(hour from starts_at at time zone $2) * 60 + extract(minute from starts_at at time zone $2))::int as m from catering_cambios where operation_id = $1::bigint order by id desc limit 1`, [s.id, s.tz])).rows[0] ?? null;
     const H = (await c.query<{ at: string; kind: string; note: Bi | null }>(`select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, kind, note from operation_events where operation_id = $1::bigint order by id limit 200`, [s.id])).rows;

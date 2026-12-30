@@ -189,6 +189,7 @@ create table if not exists catering_aceptaciones (
   constraint catering_aceptaciones_pago check ((kind = 'change') = (payment_id is null))
 );
 create unique index if not exists catering_aceptaciones_una on catering_aceptaciones (operation_id) where kind <> 'change';
+create index if not exists catering_aceptaciones_persona_idx on catering_aceptaciones (user_id, id);
 create index if not exists catering_aceptaciones_op_idx on catering_aceptaciones (operation_id, id desc);
 create table if not exists catering_cambios (
   id            bigint generated always as identity primary key,
@@ -199,6 +200,7 @@ create table if not exists catering_cambios (
   user_id       uuid not null references users(id),
   created_at    timestamptz not null default now()
 );
+create index if not exists catering_cambios_persona_idx on catering_cambios (user_id, id);
 create index if not exists catering_cambios_op_idx on catering_cambios (operation_id, id desc);
 
 -- ── Los cálculos ──
