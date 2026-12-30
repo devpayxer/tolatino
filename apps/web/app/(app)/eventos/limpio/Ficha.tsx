@@ -41,7 +41,7 @@ export function FichaLimpia(c: CtxFicha) {
         <div className="lc-flotb">
           <button type="button" className="lc-red" aria-label={E2("Volver a Eventos", "Back to Events")} onClick={() => router.push("/eventos")}><Ic n="atras" /></button><i />
           <button type="button" className="lc-red" aria-label={E2("Compartir", "Share")} onClick={c.compartir}><Ic n="comp" s={21} /></button>
-          <Corazon className="lc-red lc-corr" on={c.saved} al={c.guardar} titulo="" es={es} />
+          <Corazon className="lc-red lc-corr" on={c.saved} al={c.guardar} titulo={f.title} es={es} />
         </div>
         {f.mio.rsvp ? <span className="lc-queda lc-vas" data-cl="">{f.mio.rsvp.party > 1 ? E2(`Vas, ${f.mio.rsvp.party}`, `Going, ${f.mio.rsvp.party}`) : E2("Vas", "Going")}</span> : null}
       </div>

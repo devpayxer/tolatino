@@ -14,9 +14,9 @@ import { Afiche, BoletoN, CodigoGrande, cuandoL, Kv, sinPunto, tarjetaN, tipoL }
 export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, conPlazos, textoDev, textoFallida, estadoRecibo, elige, elegir, deshacer, abrir, calendario, llegar }: CtxOrden) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [g, setG] = useState<BoletoVista | null>(null), ev = o.evento, cuando = cuandoL(ev, es);
   const mov = cambio?.movido, elegible = !!mov?.puede && !cancelada && !cx, tuyos = o.boletos.filter((b) => !b.envio), fh = (iso: string) => fechaHora(iso, ev.tz, es).replace(" · ", ", "), H = o.boletos[0]?.v;
-  const todoDevuelto = o.boletos.length > 0 && o.boletos.every((b) => b.estado === "refunded" || b.estado === "void");
+  const todoDevuelto = o.boletos.length > 0 && o.boletos.every((b) => b.estado === "refunded" || b.estado === "void" || b.estado === "replaced");
   const [t, s] = cancelada ? [E2("No se completó", "Not completed"), `${E2("Orden", "Order")} ${o.numero}`] : cx ? [E2("El evento se canceló", "The event was cancelled"), ev.title] : sinBoletos ? [E2("Orden pagada", "Order paid"), ev.title]
-    : noVas ? [E2("Transferiste tus boletos", "You transferred your tickets"), ev.title] : elegible ? [E2("El evento cambió de fecha", "The event changed its date"), E2("Escoge si vas o si te devolvemos todo.", "Choose whether you go or we refund everything.")]
+    : noVas ? [E2("Transferiste tus boletos", "You transferred your tickets"), ev.title] : elegible ? [E2("El evento cambió de fecha", "The event changed its date"), E2("Tus boletos valen para la nueva fecha, o te devolvemos todo.", "Your tickets are good for the new date, or we refund everything.")]
     : todoDevuelto ? [E2("Tus boletos ya no entran", "Your tickets no longer get in"), ev.title] : ev.pasado ? [E2("Ya pasó", "It is over"), `${ev.title}, ${cuando}`] : [E2("¡Listo, vas!", "You are going!"), E2("Tus boletos ya están en tu cuenta.", "Your tickets are in your account.")];
   const va = !cancelada && !cx && !noVas && !sinBoletos && !elegible && !todoDevuelto, paso = ev.pasado ? 3 : ev.hoy ? 1 : 0;
   return (

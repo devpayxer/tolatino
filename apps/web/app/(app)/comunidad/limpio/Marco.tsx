@@ -80,7 +80,7 @@ function MiRango({ es, yo }: { es: boolean; yo: YoCom }) {
     <button type="button" className="lc-caja lc-mrg" data-screen-label="Comunidad · tu rango" onClick={() => router.push("/comunidad/rango")}>
       <small>{es ? "Tu rango" : "Your rank"}, {numL(yo.puntos ?? 0, es)} {yo.puntos === 1 ? (es ? "punto" : "point") : es ? "puntos" : "points"}</small><b>{es ? rk.es : rk.en}</b>
       {p && p.tot > 0 ? <span className="lc-barp" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((100 * p.cur) / p.tot))}%` }} /></span> : null}
-      <small>{p ? (p.tot > 0 && falta > 0 ? (es ? `Te faltan ${numL(falta, es)} puntos para ${p.l.es}, llevas ${numL(p.cur, es)} de ${numL(p.tot, es)}` : `${numL(falta, es)} points to go for ${p.l.en}, ${numL(p.cur, es)} of ${numL(p.tot, es)}`) : es ? `Para ${p.l.es}: ${p.req.es.toLowerCase()}` : `To ${p.l.en}: ${p.req.en.toLowerCase()}`) : es ? "El rango más alto del barrio" : "The top rank in the neighborhood"}</small>
+      <small>{p ? (p.tot > 0 && falta > 0 ? (es ? `Para ${p.l.es}: llevas ${numL(p.cur, es)} de ${numL(p.tot, es)} puntos. También pide: ${p.req.es.toLowerCase()}` : `For ${p.l.en}: ${numL(p.cur, es)} of ${numL(p.tot, es)} points. It also asks for: ${p.req.en.toLowerCase()}`) : es ? `Para ${p.l.es}: ${p.req.es.toLowerCase()}` : `To ${p.l.en}: ${p.req.en.toLowerCase()}`) : es ? "El rango más alto del barrio" : "The top rank in the neighborhood"}</small>
     </button>);
 }
 function TablaCorta({ es, t }: { es: boolean; t: NonNullable<YoCom["tabla5"]> }) {

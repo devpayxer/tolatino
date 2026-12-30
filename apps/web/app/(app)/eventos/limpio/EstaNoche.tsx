@@ -36,7 +36,7 @@ export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, avis
       <button type="button" className="lc-vz" data-iz="" aria-label={E2("Anterior", "Previous")} disabled={k === 0} onClick={() => mover(-1)} /><button type="button" className="lc-vz" data-de="" aria-label={E2("Siguiente", "Next")} disabled={k >= slides.length - 1} onClick={() => mover(1)} />
       <div className="lc-vip">
         <div className="lc-hnt lc-enl"><em className="lc-queda" data-cl="">{enFrase(s.hora)}</em><em className="lc-queda">{`${k + 1} / ${slides.length}`}</em></div>
-        <h2>{s.title}</h2><p>{enFrase(s.lugar)}</p>
+        <h2>{s.title}</h2><p>{s.lugar}</p>
         {van(s) ? <p className="lc-vig">{van(s)}</p> : null}
         <p className="lc-vig">{enFrase(s.precioT)}</p>
         <div className="lc-viac">

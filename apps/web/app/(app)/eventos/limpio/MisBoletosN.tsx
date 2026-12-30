@@ -6,6 +6,7 @@ import { BarraAtras, Pildora, Vacio } from "@tolatino/ui/limpio-mas";
 import { useState } from "react";
 import type { BoletoVista } from "@/lib/boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useBrilloQr } from "@/lib/nativo/pantalla";
 import type { CtxMisBoletos } from "../../cuenta/boletos/MisBoletos";
 import type { CtxBoleto } from "../../cuenta/boletos/[codigo]/Boleto";
 import { fechaHora } from "../Despues";
@@ -14,12 +15,13 @@ import { Afiche, BoletoN, CodigoGrande, cuandoL } from "./PiezasBoletos";
 
 export function MisBoletosVista({ d, f, es, qr, filas, ver, volver, verEventos }: CtxMisBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [g, setG] = useState<{ b: BoletoVista; t: string } | null>(null), prox = f === "proximos";
+  useBrilloQr(prox && qr.length > 0);
   const ficha = (k: "proximos" | "pasados", l: string, n: number) => <button type="button" className={`lc-chip${f === k ? " lc-si" : ""}`} aria-pressed={f === k} onClick={() => ver(k)}>{l} {n}</button>;
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="USR-BOLETOS"><div className="lc-pag lc-pagr">
       <BarraAtras t={E2("Boletos", "Tickets")} volver={E2("Mi cuenta", "My account")} al={volver} />
       <div className="lc-chips" role="group" aria-label={E2("Qué boletos ver", "Which tickets to see")}>{ficha("proximos", E2("Próximos", "Upcoming"), d.proximos.length)}{ficha("pasados", E2("Pasados", "Past"), d.pasados.length)}</div>
-      {prox && filas.length ? <p className="lc-gris lc-baj">{E2("Muestra el código en la puerta y sube el brillo. Funciona sin señal. En la puerta no se venden boletos.", "Show the code at the door and turn up the brightness. It works without signal. No tickets are sold at the door.")}</p> : null}
+      {prox && qr.length ? <p className="lc-gris lc-baj">{E2("Muestra el código en la puerta y sube el brillo. Funciona sin señal. En la puerta no se venden boletos.", "Show the code at the door and turn up the brightness. It works without signal. No tickets are sold at the door.")}</p> : null}
       {filas.map(({ g: o, x, tag, abrir }) => { const T = prox ? qr.filter((z) => o.codigos.includes(z.b.code)) : [], bien = o.vivos > 0 && prox && o.porUsar > 0; return (
         <section key={`${o.numero}${o.codigos[0]}`} className="lc-ordg" data-orden={o.numero}>
           <button type="button" className="lc-ordt" onClick={abrir}>{T.length ? null : <span className="lc-ordi"><Afiche src={o.img} n={22} ancho={120} /></span>}<span><b>{o.title}</b><small>{cuandoL(o, es)}, {o.venue}</small><small>{enFrase(x)}</small>{bien && !o.recibido ? null : <Pildora c={bien ? "vi" : undefined}>{bien ? E2("Recibido", "Received") : enFrase(tag)}</Pildora>}</span><span className="lc-b2">{o.recibido ? E2("Ver boleto", "See ticket") : E2("Ver orden", "See order")}</span></button>

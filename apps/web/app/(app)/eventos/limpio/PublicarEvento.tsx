@@ -24,7 +24,7 @@ export function PublicarLimpio(c: CtxPublicar) {
       <b>{f.name.trim() || E2("Nombre del evento", "Event name")}</b><small>{c.whereL}</small>
       <small>{hora(f.h0)}. {f.entrada === "tickets" ? c.entL : f.entrada ? E2("Gratis", "Free") : E2("Entrada", "Entry")}</small>
     </article>);
-  const Resumen = <>{c.pvRows.map(([k, val]) => <div key={k} className="lc-kv"><span>{k}</span><b>{enFrase(val)}</b></div>)}</>;
+  const Resumen = <>{c.pvRows.map(([k, val], i) => <div key={k} className="lc-kv"><span>{k}</span><b>{i === 1 ? val : enFrase(val)}</b></div>)}</>;
   const opc = (on: boolean, t: string, d: string, al: () => void, name: string, off?: boolean) => (
     <label className={`lc-opc lc-gdo${off ? " lc-ag" : ""}`}><input type="radio" name={name} checked={on} onChange={al} /><span><b>{t}</b><small>{d}</small></span></label>);
   const chips = <T,>(l: { k: T; t: string; on: boolean; al: () => void; a?: string }[]) => <div className="lc-opps">{l.map((x) => <button key={String(x.k)} type="button" className={`lc-opp${x.on ? " lc-si" : ""}`} aria-pressed={x.on} aria-label={x.a} onClick={x.al}>{x.t}</button>)}</div>;
