@@ -95,6 +95,8 @@
 .lc-candado{background:var(--s);border-radius:20px;padding:18px;display:grid;gap:10px;margin-top:6px}
 
 /* Cerca de ti y Publica */
+.lc-leyc{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px!important;font-size:14px;color:var(--g)}.lc-leyc span{display:inline-flex;align-items:center;gap:7px}.lc-leyc i{width:11px;height:11px;border-radius:6px;background:var(--t);flex:none}.lc-leyc i[data-n]{width:24px;height:20px;border-radius:10px;background:var(--b);color:var(--t);box-shadow:0 1px 5px rgba(16,18,20,.28);font-size:11.5px;font-weight:700;display:grid;place-items:center}.lc-leyc i[data-yo]{background:var(--v);box-shadow:0 0 0 4px var(--vs)}
+.lc-resto{min-width:0}[data-lc] .lc-resto h3{font-size:17px;font-weight:700;margin-bottom:10px}
 .lc-cerm{display:grid;gap:16px}[data-lc] .lc-cermm{position:relative;display:block;height:230px;border-radius:22px;overflow:hidden;background:var(--s);width:100%}
 .lc-pin{position:absolute;transform:translate(-50%,-50%);min-width:46px;padding:0 9px;height:34px;border-radius:17px;background:var(--b);box-shadow:0 2px 8px rgba(16,18,20,.26);font-weight:700;font-size:14.5px;line-height:34px;text-align:center;box-sizing:border-box;white-space:nowrap}.lc-pin[data-mudo]{min-width:18px;width:18px;height:18px;padding:0;background:var(--t);border:3px solid var(--b)}
 .lc-yo{position:absolute;width:18px;height:18px;margin:-9px;border-radius:9px;background:var(--v);border:3px solid var(--b);box-shadow:0 0 0 8px rgba(95,67,238,.18);box-sizing:border-box}

@@ -2771,4 +2771,3 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Fogones, para otro día», «Comida por semana», «Pedir presupuesto», «¿Qué carro tienes?» y tu pedido en marcha.
 - [ ] **→ 9b** · (menor, Cliente nuevo) «Sin cita» en Negocios: el dibujo lo trae y hoy no existe ese filtro para toda la ciudad.
 - [ ] **→ 9b** · (menor, Cliente nuevo) El pin gris del dibujo es «cerrado»; aquí es «fuera de tu radio», como hoy. Para pintar cerrado, el mapa tendría que recibir el horario.
-- [ ] **→ 9b** · **OK del fundador** (Cliente nuevo) Se quitó del Inicio la leyenda de colores del mapa chico y el título «El resto de la semana»: el dibujo no los lleva.
