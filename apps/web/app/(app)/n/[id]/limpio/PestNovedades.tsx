@@ -21,11 +21,14 @@ import { novComentar, novEncuesta, novGuardar, novLikeComentario, novVista, novV
 import { Cara, enFrase } from "./Comun";
 import { Reportar } from "./Reportar";
 
-const TIPO: Record<Post["kind"], [string, string, string, string]> = {
-  oferta: ["Oferta", "Deal", "Ofertas", "Deals"], hoy: ["Hoy hay", "Today", "Hoy hay", "Today"], aviso: ["Horario", "Hours", "Avisos", "Notices"],
-  encuesta: ["Encuesta", "Poll", "Encuestas", "Polls"], novedad: ["Novedad", "News", "Novedades", "News"], cupon: ["Cupón", "Coupon", "Cupones", "Coupons"],
-};
-const HORAS: Record<string, [string, string]> = { closed: ["Cerrado todo el día", "Closed all day"], late: ["Abrimos más tarde", "Opening later"], early: ["Cerramos más temprano", "Closing early"], ext: ["Horario extendido", "Extended hours"] };
+type E2 = (es: string, en: string) => string;
+/* Cómo se llama cada tipo de publicación (en la publicación y en su filtro) y cada cambio de horario. */
+const tipos = (E2: E2): Record<Post["kind"], { uno: string; varios: string }> => ({
+  oferta: { uno: E2("Oferta", "Deal"), varios: E2("Ofertas", "Deals") }, hoy: { uno: E2("Hoy hay", "Today"), varios: E2("Hoy hay", "Today") },
+  aviso: { uno: E2("Horario", "Hours"), varios: E2("Avisos", "Notices") }, encuesta: { uno: E2("Encuesta", "Poll"), varios: E2("Encuestas", "Polls") },
+  novedad: { uno: E2("Novedad", "News"), varios: E2("Novedades", "News") }, cupon: { uno: E2("Cupón", "Coupon"), varios: E2("Cupones", "Coupons") },
+});
+const horas = (E2: E2): Record<string, string> => ({ closed: E2("Cerrado todo el día", "Closed all day"), late: E2("Abrimos más tarde", "Opening later"), early: E2("Cerramos más temprano", "Closing early"), ext: E2("Horario extendido", "Extended hours") });
 
 export function PestNovedades({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesFicha; logo: string | null; sesion: boolean; es: boolean; onItem: (id: string) => void; onHoras: () => void }) {
   const router = useRouter(), tr = useTraducir(es), E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -55,8 +58,8 @@ export function PestNovedades({ v, logo, sesion, es, onItem, onHoras }: { v: Nov
       <button type="button" className="lc-b1" onClick={() => onItem(p.item!.id)}>{`${p.item.k === "tienda" ? E2("Apartar por ", "Hold for ") : E2("Pedir por ", "Order for ")}${money(p.now ?? p.item.cents)}${lb(p)}`}</button></div>;
     if (p.kind === "hoy" && p.link === "item" && p.item) return <div className="lcr-acc">{plato(p)}<button type="button" className="lc-b1" onClick={() => onItem(p.item!.id)}>{p.item.k === "tienda" ? E2("Apartar", "Hold") : E2("Agregar al pedido", "Add to order")}</button></div>;
     if (p.kind === "aviso" && p.aviso) {
-      const h = HORAS[p.aviso.hrs] ?? HORAS.closed!;
-      return <div className="lcr-acc"><div className="lcr-liga"><span className="lcn-cir"><Ic n="hora" /></span><span><small>{mayu(bajito(p.aviso.day))}</small><b>{(es ? h[0] : h[1]) + (p.aviso.hrsT && p.aviso.hrs !== "closed" ? `, ${p.aviso.hrsT}` : "")}</b></span><button type="button" className="lc-lnk" onClick={onHoras}>{E2("Ver horario", "See hours")}</button></div></div>;
+      const H = horas(E2), h = H[p.aviso.hrs] ?? H.closed!;
+      return <div className="lcr-acc"><div className="lcr-liga"><span className="lcn-cir"><Ic n="hora" /></span><span><small>{mayu(bajito(p.aviso.day))}</small><b>{h + (p.aviso.hrsT && p.aviso.hrs !== "closed" ? `, ${p.aviso.hrsT}` : "")}</b></span><button type="button" className="lc-lnk" onClick={onHoras}>{E2("Ver horario", "See hours")}</button></div></div>;
     }
     if (p.kind === "cupon" && p.cupon) {
       const C = p.cupon;
@@ -88,17 +91,17 @@ export function PestNovedades({ v, logo, sesion, es, onItem, onHoras }: { v: Nov
 
   const kinds = [...new Set(v.posts.map((p) => p.kind))], lista = v.posts.filter((p) => f === "all" || p.kind === f), abierto = v.posts.find((p) => p.id === open);
   const cms = abierto ? [...abierto.cm].sort((a, z) => z.up - a.up || z.h - a.h) : [];
-  const error = err ? <p role="alert" ref={verAviso} className="lcn-err">{err}</p> : null;
+  const TT = tipos(E2), error = err ? <p role="alert" ref={verAviso} className="lcn-err">{err}</p> : null;
   return (
     <div data-screen-label="Ficha · novedades">
       <div className="lcr-segu"><div><b>{fol ? E2(`Sigues a ${v.negocio.name}`, `You follow ${v.negocio.name}`) : E2(`Sigue a ${v.negocio.name}`, `Follow ${v.negocio.name}`)}</b>
         <small>{fol ? E2("Ves las publicaciones solo para seguidores.", "You see follower-only posts.") : v.seguidores ? E2(`${v.seguidores} ${v.seguidores === 1 ? "vecino lo sigue" : "vecinos lo siguen"}. Ve las publicaciones solo para seguidores.`, `${v.seguidores} ${v.seguidores === 1 ? "neighbor follows" : "neighbors follow"}. See follower-only posts.`) : E2("Ve las publicaciones solo para seguidores.", "See follower-only posts.")}</small></div>
         <button type="button" className={fol ? "lc-b2" : "lc-b1"} aria-pressed={fol} disabled={busy} onClick={() => hacer(() => seguir(v.negocio.id), () => setFol(!fol))}>{fol ? E2("Siguiendo", "Following") : E2("Seguir", "Follow")}</button></div>
-      {kinds.length > 1 ? <div className="lcn-chips" role="group" aria-label={E2("Tipo de publicación", "Kind of post")} style={{ marginTop: 12 }}>{[["all", E2("Todo", "All")], ...kinds.map((k) => [k, E2(TIPO[k][2], TIPO[k][3])])].map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={f === k} onClick={() => { setF(k!); setOpen(null); }}>{l}</button>)}</div> : null}
+      {kinds.length > 1 ? <div className="lcn-chips" role="group" aria-label={E2("Tipo de publicación", "Kind of post")} style={{ marginTop: 12 }}>{[["all", E2("Todo", "All")], ...kinds.map((k) => [k, TT[k].varios])].map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={f === k} onClick={() => { setF(k!); setOpen(null); }}>{l}</button>)}</div> : null}
       {open ? null : error}
       {lista.map((p) => (
         <article key={p.id} className="lcr-post" data-screen-label="Novedades · publicación">
-          <small>{[p.pinned ? E2("Fijado", "Pinned") : null, E2(TIPO[p.kind][0], TIPO[p.kind][1]), hace(p.h)].filter(Boolean).map((x, i) => (i ? bajito(x!).toLowerCase() : x)).join(", ")}</small>
+          <small>{[p.pinned ? E2("Fijado", "Pinned") : null, TT[p.kind].uno, hace(p.h)].filter(Boolean).map((x, i) => (i ? bajito(x!).toLowerCase() : x)).join(", ")}</small>
           {p.hoy ? <small data-hoy="">{E2(`En Hoy en el barrio, quedan ${p.hoy} h`, `In Today nearby, ${p.hoy} h left`)}</small> : null}
           <h3>{p.title}</h3>{p.body ? <p>{p.body}</p> : null}
           {p.fotos.length ? <div className="lcr-pfo" data-n={p.fotos.length > 1 ? "2" : "1"}>{p.fotos.map((u, i) => <i key={i} role="img" aria-label={E2(`Foto ${i + 1}`, `Photo ${i + 1}`)} style={{ backgroundImage: fotoFondo(u, p.fotos.length > 1 ? 200 : 400) }} />)}</div> : null}

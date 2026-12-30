@@ -28,7 +28,7 @@ export function PieFlujo({ b, enLado }: { b: BarraFlujo; enLado?: boolean }) {
 export type PasoFlujo = { t: string; c: ReactNode };
 /* pasos: lo del teléfono, uno a la vez · izq y lado: la computadora. barra: la del paso; barraLado: la del final (en la computadora siempre se envía). */
 export function Flujo({ es, pantalla, etiqueta, titulo, sub, pasos, paso = 0, irA, volver, izq, lado, barra, barraLado, capas, error, barraEtiqueta }: { es: boolean; pantalla: string; etiqueta: string; titulo: string; sub?: string; pasos: PasoFlujo[]; paso?: number; irA?: (n: number) => void; volver: () => void; izq: ReactNode; lado?: ReactNode; barra: BarraFlujo | null; barraLado?: BarraFlujo | null; capas?: ReactNode; error?: ReactNode; barraEtiqueta?: string }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), desk = useAncho() >= 1024, P = pasos[paso] ?? pasos[0]!, bl = barraLado === undefined ? barra : barraLado, mal = error ? <AvisoLf tono="ro" alerta caja={verAviso} t={error} /> : null;
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), desk = useAncho() >= 1024, P = pasos[paso] ?? pasos[0]!, bl = barraLado === undefined ? barra : barraLado, mal = error ? <AvisoLf tono="ro" alerta data-pieza="error-envio" caja={verAviso} t={error} /> : null;
   return <div data-lc="" className="lf-raiz" data-pantalla={pantalla} data-flujo="limpio">{desk ? <div className="lf-pag" data-screen-label={`${etiqueta} · desktop`}>
       <BarraLf t={titulo} atrasL={E2("Volver", "Back")} onAtras={volver} />{sub ? <p className="lcf-sub">{sub}</p> : null}
       <div className="lf-dosc"><div className="lf-izq lcf-izq">{izq}</div><aside className="lf-lado lcf-lado">{lado}{mal}{bl ? <PieFlujo b={bl} enLado /> : null}</aside></div></div>

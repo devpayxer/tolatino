@@ -56,18 +56,18 @@ function Pide({ v }: { v: CtlResenas }) {
   const { r, es } = v, T = E(es);
   if (!r.prompt) return null;
   const k = r.prompt.kind, n = r.prompt.numero;
-  const [rot, nom]: [[string, string], [string, string]] = k === "order" || k === "market_order" ? [["Tu pedido de hoy", "Your order today"], ["Pedido #", "Order #"]]
-    : k === "table" ? [["Tu mesa de hoy", "Your table today"], ["Reservación ", "Booking "]]
-    : r.prompt.visita ? [["Tu visita de hoy", "Your visit today"], ["Visita ", "Visit "]]
-    : k === "appointment" ? [["Tu cita de hoy", "Your appointment today"], ["Cita ", "Appointment "]]
-    : k === "hold" ? [["Tu apartado de hoy", "Your hold today"], ["Apartado ", "Hold "]]
-    : k === "party" ? [["Tu fiesta de hoy", "Your party today"], ["Fiesta ", "Party "]]
-    : k === "trip" ? [["Tu viaje de hoy", "Your trip today"], ["Viaje ", "Trip "]]
-    : k === "night" ? [["Tu noche de hoy", "Your night today"], ["Noche ", "Night "]]
-    : [["Tu inscripción", "Your enrollment"], ["Inscripción ", "Enrollment "]];
+  const [rot, nom] = k === "order" || k === "market_order" ? [T("Tu pedido de hoy", "Your order today"), T("Pedido #", "Order #")]
+    : k === "table" ? [T("Tu mesa de hoy", "Your table today"), T("Reservación ", "Booking ")]
+    : r.prompt.visita ? [T("Tu visita de hoy", "Your visit today"), T("Visita ", "Visit ")]
+    : k === "appointment" ? [T("Tu cita de hoy", "Your appointment today"), T("Cita ", "Appointment ")]
+    : k === "hold" ? [T("Tu apartado de hoy", "Your hold today"), T("Apartado ", "Hold ")]
+    : k === "party" ? [T("Tu fiesta de hoy", "Your party today"), T("Fiesta ", "Party ")]
+    : k === "trip" ? [T("Tu viaje de hoy", "Your trip today"), T("Viaje ", "Trip ")]
+    : k === "night" ? [T("Tu noche de hoy", "Your night today"), T("Noche ", "Night ")]
+    : [T("Tu inscripción", "Your enrollment"), T("Inscripción ", "Enrollment ")];
   return (
-    <div className="lcr-pide" data-screen-label="Reseñas · tu pedido"><small>{T(...rot)}</small><h3>{T("¿Cómo estuvo?", "How was it?")}</h3>
-      <small>{T(`${nom[0]}${n}, toca las estrellas y sale como reseña verificada.`, `${nom[1]}${n}, tap the stars and it posts as a verified review.`)}</small>
+    <div className="lcr-pide" data-screen-label="Reseñas · tu pedido"><small>{rot}</small><h3>{T("¿Cómo estuvo?", "How was it?")}</h3>
+      <small>{T(`${nom}${n}, toca las estrellas y sale como reseña verificada.`, `${nom}${n}, tap the stars and it posts as a verified review.`)}</small>
       <div className="lcr-cinco">{[1, 2, 3, 4, 5].map((i) => <button key={i} type="button" aria-label={`${i} ★`} onClick={() => v.porEstrellas(i)}><Estrella s={24} /></button>)}</div></div>
   );
 }

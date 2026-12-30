@@ -4,6 +4,7 @@
    Línea fija: «Nada se cobra hasta que aceptes su propuesta. Al aceptar, se cobra el depósito y se descuenta del total.» Todo sale del
    sistema de diseño (StepHeader, Chip, IconButton, DateStrip, TimeSlots, AddOnRow, DepositNote, BusinessRow, Button, Icon). */
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import { AREAS_EVP, OCASIONES, PRESUPUESTOS, dinero, horaL, lbl } from "@/lib/evento-privado-comun";
@@ -20,10 +21,12 @@ const CAJA = "rounded-[17px] border border-ink/[.08] bg-white";
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const MESL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const sumar = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const diaCorto = (ymd: string, es: boolean) => { const d = new Date(`${ymd}T12:00:00Z`), w = DOW(es)[d.getUTCDay()]!, m = MESL(es)[d.getUTCMonth()]!; const ww = w.charAt(0) + w.slice(1).toLowerCase(); return es ? `${ww} ${d.getUTCDate()} ${m}` : `${ww} ${m} ${d.getUTCDate()}`; };
-const TURNOS: [string, string, number[]][] = [["ALMUERZO", "LUNCH", [660, 690, 720, 750, 780, 810, 840]], ["CENA", "DINNER", [1050, 1080, 1110, 1140, 1170, 1200, 1230]]];
+export const diaCorto = (ymd: string, es: boolean) => { const d = new Date(`${ymd}T12:00:00Z`), w = DOW(es)[d.getUTCDay()]!, m = MESL(es)[d.getUTCMonth()]!; const ww = w.charAt(0) + w.slice(1).toLowerCase(); return es ? `${ww} ${d.getUTCDate()} ${m}` : `${ww} ${m} ${d.getUTCDate()}`; };
+export const TURNOS = (E2: (a: string, b: string) => string): [string, number[]][] => [[E2("Almuerzo", "Lunch"), [660, 690, 720, 750, 780, 810, 840]], [E2("Cena", "Dinner"), [1050, 1080, 1110, 1140, 1170, 1200, 1230]]];
 
-export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number }) {
+const PedirEvpL = dynamic(() => import("./PedirEvpL").then((m) => m.PedirEvpL)); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePedirEvp)
+export type PropsPedirEvp = Parameters<typeof usePedirEvp>[0];
+export function usePedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), a = x.aj;
   const areas = [...a.areas, ...(a.wholeCents != null ? ["todo"] : [])];
   const [paso, setPaso] = useState(1), [occ, setOcc] = useState(""), [p, setP] = useState(Math.min(a.capacity, Math.max(a.minParty, p0 || a.minParty)));
@@ -60,6 +63,19 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
   const respL = E2(`${B} suele responder en ${a.replyH} h con una propuesta. Si no responde a tiempo, se cancela sola.`, `${B} usually replies within ${a.replyH} h with a proposal. If they do not reply in time, it cancels on its own.`);
   const sendL = x.yo ? E2("Enviar solicitud", "Send request") : E2("Entrar y enviar", "Sign in and send");
 
+  // Los textos que usan las dos vistas.
+  const diasAntes = Math.round((Date.parse(x.desde) - Date.parse(x.hoy)) / 864e5), nadaT = E2("Nada se cobra hasta que aceptes su propuesta. Al aceptar, se cobra el depósito y se descuenta del total.", "Nothing is charged until you accept their proposal. When you accept, the deposit is charged and taken off the total."),
+    llenoT = lleno ? E2(`Tienes ${x.pendientes} solicitudes esperando respuesta. Espera a que te contesten para pedir otra.`, `You have ${x.pendientes} requests waiting for a reply. Wait for an answer before requesting another.`) : null,
+    areaD = (k: string) => (k === "todo" ? (a.wholeCents ? E2(`Cierran el local para ustedes. Tiene costo aparte (${dinero(a.wholeCents)}).`, `They close the place for you. Extra cost (${dinero(a.wholeCents)}).`) : E2("Cierran el local para ustedes.", "They close the place for you.")) : E2("Juntan las mesas para su grupo.", "They put tables together for your group.")),
+    precioExt = (c: number | null) => (c == null ? E2("Lo cotizan", "They quote it") : c === 0 ? E2("Sin cargo", "No charge") : dinero(c));
+  return { x, es, p0, E2, router, a, areas, paso, setPaso, occ, setOcc, p, setP, area, setArea, dia, setDia, h, setH, dur, setDur, menu, setMenu, bud, setBud, ext, setExt, nota, setNota, error, setError, ocupado, llave, B, dias, lejos, falta, okPaso, lleno, enviar, sigue, radio, menuSel, resumen, respL, sendL, diasAntes, nadaT, llenoT, areaD, precioExt };
+}
+
+export function PedirEvp({ limpio, ...p }: PropsPedirEvp & { limpio?: boolean }) {
+  return limpio ? <PedirEvpL {...p} /> : <PedirEvpDeSiempre {...p} />;
+}
+function PedirEvpDeSiempre(q: PropsPedirEvp) {
+  const { x, es, p0, E2, router, a, areas, paso, setPaso, occ, setOcc, p, setP, area, setArea, dia, setDia, h, setH, dur, setDur, menu, setMenu, bud, setBud, ext, setExt, nota, setNota, error, setError, ocupado, llave, B, dias, lejos, falta, okPaso, lleno, enviar, sigue, radio, menuSel, resumen, respL, sendL, diasAntes, nadaT, llenoT, areaD, precioExt } = usePedirEvp(q);
   const sec1 = (<>
     <div className="flex flex-col gap-2.5"><span className={K}>{E2("¿QUÉ CELEBRAN?", "WHAT ARE YOU CELEBRATING?")}</span>
       <div className="flex flex-wrap gap-2">{OCASIONES(es).map(([k, l]) => <Chip key={k} variant={occ === k ? "selected" : "filter"} onClick={() => { setOcc(k); setError(null); }}>{l}</Chip>)}</div></div>
@@ -74,19 +90,19 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
       <div role="radiogroup" aria-label={E2("Dónde los sientan", "Where you sit")} className={`px-4 ${CAJA}`}>{areas.map((k, i) => (
         <button key={k} type="button" role="radio" aria-checked={area === k} onClick={() => setArea(k)} className={`flex w-full items-center gap-3 py-[13px] text-left ${i ? "border-t border-ink/[.08]" : ""}`}>
           <span className={radio(area === k)} /><span className="min-w-0 flex-1"><span className="block text-[14px] font-bold leading-[1.35]">{es ? AREAS_EVP[k]?.es : AREAS_EVP[k]?.en}</span>
-            <span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{k === "todo" ? (a.wholeCents ? E2(`Cierran el local para ustedes. Tiene costo aparte (${dinero(a.wholeCents)}).`, `They close the place for you. Extra cost (${dinero(a.wholeCents)}).`) : E2("Cierran el local para ustedes.", "They close the place for you.")) : E2("Juntan las mesas para su grupo.", "They put tables together for your group.")}</span></span>
+            <span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{areaD(k)}</span></span>
         </button>))}</div></div>
   </>);
   const sec2 = (<>
     <div className="flex flex-col gap-2.5"><span className={K}>{E2("¿QUÉ DÍA?", "WHICH DAY?")}</span>
       <div className="grid min-w-0"><DateStrip days={dias} selected={lejos ? "" : dia} onSelect={(id: string) => { setDia(id); setError(null); }} /></div>
-      <span className="text-[12px] font-medium leading-[1.45] text-ink/60">{E2(`Con ${Math.round((Date.parse(x.desde) - Date.parse(x.hoy)) / 864e5)} días o más para que preparen la comida.`, `At least ${Math.round((Date.parse(x.desde) - Date.parse(x.hoy)) / 864e5)} days ahead so they can prepare the food.`)}</span>
+      <span className="text-[12px] font-medium leading-[1.45] text-ink/60">{E2(`Con ${diasAntes} días o más para que preparen la comida.`, `At least ${diasAntes} days ahead so they can prepare the food.`)}</span>
       <label className="block"><span className={`${K} text-ink/60`}>{E2("OTRA FECHA", "ANOTHER DATE")}</span>
         <input type="date" aria-label={E2("Otra fecha", "Another date")} value={lejos} min={x.desde} max={x.hasta} onChange={(e) => { if (e.target.value) setDia(e.target.value); }}
           className={`mt-2 box-border h-11 w-full rounded-[13px] border bg-white px-3.5 font-mono text-[13.5px] font-bold outline-none ${lejos ? "border-ink" : "border-ink/[.12]"}`} /></label>
     </div>
-    {TURNOS.map(([k1, k2, L]) => (
-      <div key={k1} className="flex flex-col gap-2.5"><span className={K}>{es ? k1 : k2}</span>
+    {TURNOS(E2).map(([k1, L]) => (
+      <div key={k1} className="flex flex-col gap-2.5"><span className={K}>{k1.toUpperCase()}</span>
         <TimeSlots slots={L.map((m) => ({ t: horaL(m) }))} selected={h != null && L.includes(h) ? horaL(h) : ""} onSelect={(t: string) => { setH(L.find((m) => horaL(m) === t) ?? null); setError(null); }} /></div>))}
     <div className="flex flex-col gap-2.5"><span className={K}>{E2("¿CUÁNTO DURA?", "HOW LONG?")}</span>
       <div className="flex flex-wrap gap-2">{[2, 3, 4].map((n) => <Chip key={n} variant={dur === n ? "selected" : "filter"} onClick={() => setDur(n)}>{`${n} h`}</Chip>)}</div></div>
@@ -101,18 +117,18 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
     <div className="flex flex-col gap-2.5"><span className={K}>{E2("PRESUPUESTO POR PERSONA", "BUDGET PER PERSON")}</span>
       <div className="flex flex-wrap gap-2">{PRESUPUESTOS(es).map(([k, l]) => <Chip key={k} variant={bud === k ? "selected" : "filter"} onClick={() => setBud(k)}>{l}</Chip>)}</div></div>
     {a.extras.length > 0 && <div className="flex flex-col gap-2.5"><span className={K}>{E2("TAMBIÉN NECESITAN", "YOU ALSO NEED")}</span>
-      <div className="flex flex-col gap-2">{a.extras.map((z) => <AddOnRow key={z.k} label={es ? z.es : z.en || z.es} price={z.cents == null ? E2("Lo cotizan", "They quote it") : z.cents === 0 ? E2("Sin cargo", "No charge") : dinero(z.cents)} checked={ext.includes(z.k)}
+      <div className="flex flex-col gap-2">{a.extras.map((z) => <AddOnRow key={z.k} label={es ? z.es : z.en || z.es} price={precioExt(z.cents)} checked={ext.includes(z.k)}
         onToggle={() => setExt(ext.includes(z.k) ? ext.filter((y) => y !== z.k) : [...ext, z.k])} />)}</div></div>}
     <div className="flex flex-col gap-2.5"><span className={K}>{E2("ALGO MÁS · OPCIONAL", "ANYTHING ELSE · OPTIONAL")}</span>
       <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={3} aria-label={E2("Algo más", "Anything else")} placeholder={E2("Alergias, sorpresas, a qué hora llega el bizcocho…", "Allergies, surprises, when the cake arrives…")}
         className="box-border w-full resize-none rounded-[14px] border-[1.5px] border-ink/[.14] bg-white px-3.5 py-3 text-[14px] font-medium leading-[1.5] outline-none" /></div>
-    <DepositNote>{E2("Nada se cobra hasta que aceptes su propuesta. Al aceptar, se cobra el depósito y se descuenta del total.", "Nothing is charged until you accept their proposal. When you accept, the deposit is charged and taken off the total.")}</DepositNote>
+    <DepositNote>{nadaT}</DepositNote>
     <div className={`flex items-center gap-3 px-4 py-3.5 ${CAJA}`}><Icon name="users" size={18} color="rgba(11,14,18,.6)" />
       <div className="min-w-0 flex-1"><div className="text-[14px] font-bold leading-[1.35]">{x.yo ? `${E2("A nombre de ", "Under ")}${x.yo.nombre || E2("tu cuenta", "your account")}` : E2("Entra para enviarla", "Sign in to send it")}</div>
         <div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{x.yo ? `··${x.yo.tel4}${E2(" · te avisamos en tus avisos", " · we notify you in your notifications")}` : E2("Te mandamos un código por SMS. Lo que llenaste se queda igual.", "We text you a code. What you filled in stays the same.")}</div></div></div>
   </>);
   const errorB = error ? <div role="alert" className="text-[12.5px] font-semibold leading-[1.45] text-danger">{error}</div> : null;
-  const llenoB = lleno ? <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[12.5px] font-bold leading-[1.45] text-pro-ink">{E2(`Tienes ${x.pendientes} solicitudes esperando respuesta. Espera a que te contesten para pedir otra.`, `You have ${x.pendientes} requests waiting for a reply. Wait for an answer before requesting another.`)}</div> : null;
+  const llenoB = lleno ? <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[12.5px] font-bold leading-[1.45] text-pro-ink">{llenoT}</div> : null;
 
   return (
     <div data-screen-label="APP-NEG-EVENTO-PRIVADO" className="min-h-[100dvh] bg-paper">
