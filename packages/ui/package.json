@@ -13,7 +13,10 @@
     "./limpio": "./src/panel/Limpio.tsx",
     "./limpio-cliente": "./src/limpio/Cliente.tsx",
     "./limpio-iconos": "./src/limpio/IconoCliente.tsx",
-    "./limpio-frase": "./src/limpio/frase.ts"
+    "./limpio-frase": "./src/limpio/frase.ts",
+    "./limpio-mas": "./src/limpio/Mas.tsx",
+    "./limpio-comunidad.css": "./src/limpio/comunidad.css",
+    "./limpio-eventos.css": "./src/limpio/eventos.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
