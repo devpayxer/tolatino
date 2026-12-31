@@ -2794,7 +2794,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.
 - [ ] **→ 9b** · (textos, de antes) Recomendar dice «Nada se publica sin que el negocio diga que sí»: revisar la frase con lo que pasa con las fichas sin reclamar.
 - [ ] **→ 9b** · (textos, de antes) Recuperar un negocio con dueño: «le avisamos a esa cuenta» es un aviso en su panel; decidir si además sale por otra vía.
-- [ ] **→ 9b** · (de antes) Al escribir un caso en Ayuda no se muestra la línea del 911; El Compa sí la da.
+- [ ] **→ 9b** · (de antes) Limpiar una columna de los negocios sin reclamar que quedó sin uso, y los datos de muestra que aún la llenan, con la próxima migración que se haga.
 - [ ] **→ 9b** · (de antes) El Compa de siempre: igualar el resumen que se enseña al pasar a una persona con el de la app nueva.
 - [ ] **→ 9b** · (textos, de antes) Publicar dice «tu página pasa a Free» aunque Pro todavía no esté a la venta.
 - [ ] **→ 9b** · (textos, de antes) Recomendar de hoy: con el mensaje al negocio encendido, promete un SMS que solo va a un teléfono, una vez y nunca de noche. La app nueva ya lo dice bien.

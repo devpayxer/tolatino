@@ -16,8 +16,6 @@ Orden, textos, iconos y navegación son los del modelo, palabra por palabra. Man
 - Reportar: la línea que dice qué se envía. Publicar: el texto legal, la caja de Pro solo si está a la venta y «Para empezar a recibir clientes».
 - Recuperar: «Solo necesitamos ver el nombre y la dirección» y «Mandar otro código». Recomendar: «¿Por qué lo recomiendas?».
 
-**No se agrega, por decisión:** «Me siento en riesgo».
-
 **Con quién se comparó (BU, de lo que ya se sabe de ellas, sin volver a abrirlas):** la ayuda, con Uber y DoorDash (primero lo tuyo reciente, luego los temas, y una persona siempre a mano); pasar el negocio, con Google Business Profile (`cta2-borrar-y-traspaso.md`: nada cambia hasta que la otra persona acepta).
 
 ### El Compa en cliente.limpio: lista marcada
@@ -53,7 +51,7 @@ Rutas bajo apps/web/app/(app)/. SL=soporte/limpio/Soporte.tsx RL=soporte/limpio/
 [x] nuevo: «¿Sobre algo de estos días?» (hasta 4 de ops) · [x] Centro: buscador, «Ver todo», temas como filas
 ### Caso nuevo
 [x] cabecera/enlazado, temas (radio, data-tema), ¿Cuál? (data-op), texto 800, foto, avisos, validación, sin sesión/borrador, errores del servidor
-[ ] «Me siento en riesgo» (el servidor no lo acepta en el formulario)
+[x] «Me siento en riesgo o alguien entró a mi cuenta» (en las dos apps, con la línea del 911; sin visita ni guardia, con su propio tope diario)
 ### Caso
 [x] refresco 15 s, estados y ayuda, Ya se resolvió, Ir al caso, operación ligada y enlazado (texto), hilo (sistema, equipo, negocio, foto, oculto, borrado, hora), resuelto Sí/No y notas, Abrir otro caso, escribir (Enter, data-accion=enviar), avisos
 [~] el h1 es el tema (dibujo); el título del primer mensaje solo se ve en el hilo · [~] botón enviar deshabilitado si está vacío

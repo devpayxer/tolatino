@@ -27,7 +27,8 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 |---|---|
 | Escribes un número de tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Tapamos lo que reconocemos antes de guardarlo («[tapado]»); no los escribas. Nunca te pedimos esos datos. |
 | Escribes fuera del horario del equipo | Te dice cuándo te escriben (por ejemplo, el lunes desde las 9 AM). |
-| Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad (alguien entró a tu cuenta), nunca se frena y va primero. |
+| Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad, va primero y no choca con los de otro tema; solo si ya abriste varios de seguridad ese día te pide escribir en uno de ellos. |
+| Te sientes en riesgo o alguien entró a tu cuenta | En **Escríbenos** elige **Me siento en riesgo o alguien entró a mi cuenta**. Lo ve una persona del equipo. Si estás en peligro ahora, llama al 911. |
 | El equipo te devuelve dinero | Ves «Te devolvimos $… a tu tarjeta» en el caso y te llega el aviso de la devolución. Tu banco lo muestra en 3 a 5 días hábiles. |
 | El equipo une tu caso con otro igual | Dice «Este caso se unió a TK-…» y te lleva al que sigue abierto. |
 | Tocas un enlace de un caso que no es tuyo | No existe para ti. |
@@ -76,7 +77,8 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 |---|---|
 | You type a card number, your social security number, your immigration number, a code or a password | We cover what we recognize before saving it («[tapado]»); do not type them. We never ask you for that data. |
 | You write outside the team's hours | It tells you when they will write to you (for example, Monday from 9 AM). |
-| You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety (someone got into your account), it is never held back and goes first. |
+| You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety, it goes first and other topics do not hold it back; only if you already opened several safety cases that day does it ask you to write in one of them. |
+| You feel unsafe or someone got into your account | In **Write to us** pick **I feel unsafe or someone got into my account**. A person on the team sees it. If you are in danger now, call 911. |
 | The team refunds you money | You see «We refunded $… to your card» in the case and you get the refund notice. Your bank shows it in 3 to 5 business days. |
 | The team merges your case with an identical one | It says «This case was merged into TK-…» and takes you to the one that stays open. |
 | You tap a link to a case that is not yours | It does not exist for you. |

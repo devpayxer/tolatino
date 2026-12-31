@@ -241,6 +241,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
           {temas.map((k, i) => <div key={k} role="radio" aria-checked={tema === k} tabIndex={0} data-tema={k} onClick={() => { setTema(k); setOp(""); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter") { setTema(k); setOp(""); } }}
             className="flex cursor-pointer items-center gap-3 py-[13px]" style={{ borderTop: i ? "1px solid rgba(11,14,18,.08)" : "none" }}>{radio(tema === k)}<span className="text-[14px] font-bold leading-[1.35]">{L(TEMAS[k].form)}</span></div>)}
         </div>
+        {tema === "seguridad" ? <p role="note" className="text-[13px] font-bold leading-[1.45] text-danger">{E2("Si estás en peligro ahora, llama al 911.", "If you are in danger now, call 911.")}</p> : null}
       </div>
       {lasOps.length ? (
         <div className="flex flex-col gap-2.5">

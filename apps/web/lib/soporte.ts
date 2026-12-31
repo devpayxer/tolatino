@@ -183,8 +183,8 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
   const n = q.negocio ? (NEG.test(q.negocio) ? q.negocio : "") : null;
   if (n === "") return no("Ese negocio no existe.", "That business does not exist.");
   const tema = String(x?.tema ?? "") as Tema;
-  // Hogar H-3 · «No me siento seguro» durante una visita (lib/seguridad-cita.ts) también entra como seguridad: lo decide el servidor (o.enVisita), nunca el formulario.
-  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" || o.enVisita || o.vivienda ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
+  // Hogar H-3 · Ligarlo a una visita (lib/seguridad-cita.ts, que además llama a la guardia) lo decide el servidor (o.enVisita), nunca el formulario: desde ahí, seguridad entra sin operación.
+  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : TEMAS_VECINO;
   if (!permitidos.includes(tema)) return no("Elige sobre qué es.", "Pick what it is about.");
   const crudo = limpio(x?.texto, 800);
   if (crudo.replace(/\s+/g, "").length < 10) return no("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).");
@@ -231,6 +231,11 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
       if (!alta) {
         const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and created_at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
         if (hoy >= (await valores("soporte_casos_dia_max")).soporte_casos_dia_max) return no("Abriste muchos casos hoy. Escribe en uno de los que ya tienes o prueba mañana.", "You opened many cases today. Write in one you already have or try tomorrow.");
+      }
+      // 31 dic · «Me siento en riesgo» desde el formulario no choca con los casos de otro tema, pero tiene el mismo tope para los suyos (los de una visita o de Vivienda justa no cuentan).
+      if (tema === "seguridad" && origen === "form" && !o.enVisita && !o.vivienda) {
+        const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and topic = 'seguridad' and origin = 'form' and operation_id is null and summary is null and created_at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
+        if (hoy >= (await valores("soporte_casos_dia_max")).soporte_casos_dia_max) return no("Ya tienes varios casos de seguridad de hoy. Escribe en uno de ellos: el equipo ya los tiene. Si hay peligro, llama al 911.", "You already have several safety cases today. Write in one of them: the team has them. If there is danger, call 911.");
       }
       const k = (await c.query<{ id: string; number: string; due: string; tz: string }>(
         `insert into support_cases (number, user_id, business_id, city_id, topic, operation_id, origin, compa_conversation_id, summary, priority, linked_case_id, device, app_version, client_key)

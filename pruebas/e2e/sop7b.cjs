@@ -369,6 +369,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   ok(/Abriste muchos casos hoy/.test(await accion(p, 'casoAbrir', [{ tema: 'tecnico', texto: 'La app tarda en abrir el mapa del barrio otra vez.', clave: sql('select gen_random_uuid()') }, null])), 'el siguiente → límite');
   ok(/"ok":true/.test(await accion(p, 'casoAbrir', [{ tema: 'cuenta', texto: 'Alguien entró a mi cuenta y no fui yo, cambiaron mi nombre.', clave: sql('select gen_random_uuid()') }, null])), 'uno de seguridad (alguien entró a mi cuenta) nunca se frena');
   ok(caso(ultimo(HECTOR), 'priority') === 'alta', 'y entra con prioridad ALTA');
+  // 31 dic · «Me siento en riesgo…» se elige en el formulario: entra primero y no choca con los de otro tema, sin visita (no llama a la guardia) y con su propio tope.
+  await p.goto(B + '/soporte?nuevo=1'); await p.click('[data-tema="seguridad"]'); ok((await texto(p)).includes('Si estás en peligro ahora, llama al 911.'), 'el formulario trae «Me siento en riesgo…» y dice lo del 911');
+  const riesgo = (op) => accion(p, 'casoAbrir', [{ tema: 'seguridad', operacion: op, texto: 'Me siento en riesgo con una persona que me sigue.', clave: sql('select gen_random_uuid()') }, null]), deRiesgo = () => Number(sql(`select count(*) from support_cases where user_id = '${uid(HECTOR)}' and topic = 'seguridad' and origin = 'form' and operation_id is null and summary is null and created_at > now() - interval '1 day'`));
+  cfg('soporte_casos_dia_max', deRiesgo() + 1); await configLista();
+  const opH = sql(`select number from operations where user_id = '${uid(HECTOR)}' limit 1`);
+  ok(/"ok":true/.test(await riesgo(opH || null)) && caso(ultimo(HECTOR), 'topic') === 'seguridad' && caso(ultimo(HECTOR), 'priority') === 'alta', 'con el día lleno de otros casos, el de riesgo entra y con prioridad ALTA');
+  ok(sql(`select operation_id is null from support_cases where number = '${ultimo(HECTOR)}'`) === 't' && sql(`select count(*) from safety_pages s join support_cases c on c.id = s.support_case_id where c.number = '${ultimo(HECTOR)}'`) === '0', 'aunque el pedido lo mande, no queda ligado a ninguna operación ni llama a la guardia');
+  ok(/varios casos de seguridad de hoy/.test(await riesgo(null)), 'pasado su tope, le dice que escriba en uno de los que ya tiene');
+  ok(/Elige sobre qu/.test(await accion(p, 'casoAbrir', [{ tema: 'inventado', texto: 'Esto no es un tema de los que hay.', clave: sql('select gen_random_uuid()') }, null])), 'un tema que no existe no entra');
   await c.close();
   cfg('soporte_casos_dia_max', null);
   await br.close();

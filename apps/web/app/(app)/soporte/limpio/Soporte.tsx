@@ -87,6 +87,7 @@ export function PaginaVista(c: CtxSoporte) {
         </Grupo>) : null}
       <Grupo t={E2("Lo demás", "Everything else")} data-reportar="">
         <Renglon ic="tel" t={E2("Reportar un problema de la app", "Report an app problem")} d={E2("Con una captura, si quieres", "With a capture, if you like")} al={() => router.push(negocio ? `/soporte/reportar?negocio=${encodeURIComponent(negocio.id)}` : "/soporte/reportar")} />
+        {c.temas.includes("seguridad") ? <Renglon ic="escu" t={E2("Me siento en riesgo", "I feel unsafe")} d={E2("Lo ve una persona. Si hay peligro, llama al 911", "A person sees it. If there is danger, call 911")} al={() => c.toNew({ tema: "seguridad" })} /> : null}
       </Grupo>
     </div>
   );
@@ -120,6 +121,7 @@ export function NuevoVista(c: CtxNuevo) {
       <div role="radiogroup" aria-labelledby="ayn-temas">
         {c.temas.map((k) => <label key={k} className="lc-k7j" data-tema={k}><Ic n={TRAZO_TEMA[k]} /><span>{L(TEMAS[k].form)}</span><input type="radio" name="tema" checked={c.tema === k} onChange={() => { setNinguno(false); c.elegirTema(k); }} /></label>)}
       </div>
+      {c.tema === "seguridad" ? <p role="note" className="lc-err">{E2("Si estás en peligro ahora, llama al 911.", "If you are in danger now, call 911.")}</p> : null}
       {c.lasOps.length ? <>
         <h3 id="ayn-cual">{E2("¿Cuál?", "Which one?")}</h3>
         <div role="radiogroup" aria-labelledby="ayn-cual">
