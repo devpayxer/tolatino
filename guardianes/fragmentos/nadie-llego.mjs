@@ -3,13 +3,14 @@
 //   (3) El servidor lo comprueba con la cita tomada; la pantalla solo lo dice.   (4) Frena mientras está sin decidir; y nadie se queda el depósito con «No había nadie» después.
 //   (5) Callar la cancela solo si el banco no está decidiendo, y no abre otro caso en el equipo.   (6) Una sola devolución, con la llave de la cita; la de un plan se repone en la misma transacción y su mes
 //   cuenta con las mismas razones.   (7) Una Ayuda que ya había pasa a ser esta sin perder lo de antes.   (8) «Ya llegaron» lo retira solo quien reservó y solo si sigue viva.
+//   (9) Dicho y sin retirar, el «Entregado» del negocio no la cierra al momento: va por el cierre con aviso previo.
 // Al revés: pruebas/alreves/alrevesNadieLlego.cjs. De verdad: pruebas/e2e/nadie-llego.cjs.
 export const NOMBRE = "nadieLlego";
-const L = "apps/web/lib/", T = `${L}ayuda-etapa.ts`, A = `${L}ayuda-cita.ts`, NA = `${L}citas-no-atendida.ts`, S = `${L}citas-salidas.ts`, SI = `${L}cita-silencio.ts`, AY = `${L}ayuda.ts`, RZ = `${L}cita-razones.ts`, C = "apps/web/app/admin/acciones-colas.ts";
+const L = "apps/web/lib/", T = `${L}ayuda-etapa.ts`, A = `${L}ayuda-cita.ts`, NA = `${L}citas-no-atendida.ts`, S = `${L}citas-salidas.ts`, SI = `${L}cita-silencio.ts`, AY = `${L}ayuda.ts`, RZ = `${L}cita-razones.ts`, C = "apps/web/app/admin/acciones-colas.ts", F = `${L}citas-flujo.ts`, R = "apps/web/app/(app)/cita/[num]/ayuda/acciones.ts";
 export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [T, A, NA, S, SI, AY, RZ, C]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de «No ha llegado nadie»");
-  const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (x) => x.replace(/\s+/g, " "), t = Object.fromEntries([T, A, NA, S, SI, AY, RZ, C].map((f) => [f, u(sinComent(f))]));
-  const crudo = Object.fromEntries([A, NA, T, C].map((f) => [f, sinComent(f)]));
+  for (const f of [T, A, NA, S, SI, AY, RZ, C, F, R]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de «No ha llegado nadie»");
+  const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (x) => x.replace(/\s+/g, " "), t = Object.fromEntries([T, A, NA, S, SI, AY, RZ, C, F, R].map((f) => [f, u(sinComent(f))]));
+  const crudo = Object.fromEntries([A, NA, T, C, R].map((f) => [f, sinComent(f)]));
   const fn = (f, n) => { const i = crudo[f].search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : u(crudo[f].slice(i, crudo[f].indexOf("\n}", i))); };
   const orden = (x, ...p) => { let i = -1; for (const y of p) { i = x.indexOf(y, i + 1); if (i < 0) return false; } return true; }, de = (n) => new RegExp(`const ${n} = \`([^\`]*)\`;`).exec(t[T])?.[1] ?? "";
   // (1)
@@ -48,6 +49,10 @@ export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSyn
   const va = fn(NA, "volverALaDeAntes");
   if (!["status = x->>'status'", "first_version = null", 'h.hoy === "escalated" && h.antes !== "escalated"', "first_version ? 'por' for update"].every((x) => va.includes(x))) mal(NA, "volverALaDeAntes: la Ayuda que ya tenía el equipo sigue en su cola");
   if (!t[A].includes("(h.first_version - 'por') || jsonb_build_object('fotos'")) mal(A, "ANTES_SQL: quién contestó o resolvió no sale a la pantalla");
+  if (!/\[[^\]]*"llegaron"[^\]]*\]\.includes\(accion\)/.test(fn(R, "ayudaCitaResponder"))) mal(R, "ayudaCitaResponder: «Ya llegaron» no llega al servidor");
+  // (9)
+  if (!t[S].includes("NADIE_FRENA = `(exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.status <> 'resolved') and ${DOM_SQL} and (${AYUDA_FRENA} or o.scheduled_at >= now() - ${ESPERA_H}))`")) mal(S, "NADIE_FRENA: dicho y sin retirar, frena hasta que se cumpla el aviso de cierre, también en revisión");
+  if (!/if \(paso === "entregado"\) \{ if \(d === "ready" && \(await c\.query\(`select 1 from operations o where o\.id = \$1::bigint and \$\{NADIE_FRENA\}`, \[o\.id\]\)\)\.rowCount\) return no\(/.test(t[F])) mal(F, "«Entregado» cerraría al momento una visita en la que se dijo «No ha llegado nadie»");
   // El equipo sin dinero de por medio: la etapa con candado y nada pagado.
   if (!orden(fn(C, "decidirSop"), 'if (destino === "cancelar") {', 'etapaConCandado(c, q.biz, q.op)) !== "sin" || q.reason !== "noatendio"', "from payments where operation_id = $1::bigint", "if (dep.paga) return", 'if (dep.mueve && !s.puede("tx", "aprobar")) return', "cancelarNoAtendida(", "await auditar(c,")) mal(C, "«Cancelar la visita» del equipo: con la cita tomada, solo si no hay dinero pagado (lo retenido o en disputa, con permiso), y queda en la auditoría");
 }

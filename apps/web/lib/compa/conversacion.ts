@@ -427,7 +427,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
   if (k === "wrong" || k === "pay") return decir(k === "pay"
     ? { es: "Te abro la ayuda con el pago: la revisa To'Latino.", en: "I'll open payment help: To'Latino reviews it." }
     : { es: `Te abro la ayuda de ${N} para eso.`, en: `I'll open ${N}'s help for that.` },
-    { step: "formulario", porque: `paso:${k}`, ir: op.ayudaHref ? `${op.ayudaHref}?de=compa${op.momento === "nadie" ? "&nadie=1" : ""}` : op.opHref });
+    { step: "formulario", porque: `paso:${k}`, ir: op.ayudaHref ? `${op.ayudaHref}?de=compa` : op.opHref });
   return decir(LINEAS.noSe, { tipo: "no_se", porque: "paso:desconocido" });
 }
 

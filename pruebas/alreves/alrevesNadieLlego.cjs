@@ -2,7 +2,7 @@
 // Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/nadie-llego.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'nadieLlego', L = 'apps/web/lib/', T = L + 'ayuda-etapa.ts', A = L + 'ayuda-cita.ts', N = L + 'citas-no-atendida.ts', S = L + 'citas-salidas.ts', C = 'apps/web/app/admin/acciones-colas.ts';
+const R = ENT.RAIZ, G = 'nadieLlego', L = 'apps/web/lib/', T = L + 'ayuda-etapa.ts', A = L + 'ayuda-cita.ts', N = L + 'citas-no-atendida.ts', S = L + 'citas-salidas.ts', C = 'apps/web/app/admin/acciones-colas.ts', E = 'apps/web/app/(app)/cita/[num]/ayuda/acciones.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [T, " and not o.details ? 'emer'\n", '\n', 'LLEGO_SIN_MAS: solo una visita'],
@@ -32,6 +32,10 @@ const casos = [
   [A, "(h.first_version - 'por') || jsonb_build_object('fotos'", "h.first_version || jsonb_build_object('fotos'", 'no sale a la pantalla'],
   [C, 'if (dep.mueve && !s.puede("tx", "aprobar")) return', 'if (dep.mueve && false) return', '«Cancelar la visita» del equipo'],
   [C, '!== "sin" || q.reason !== "noatendio") return E2("Esta cita ya cambió', '!== "sin") return E2("Esta cita ya cambió', '«Cancelar la visita» del equipo'],
+  [E, ', "llegaron"].includes(accion)', '].includes(accion)', '«Ya llegaron» no llega al servidor'],
+  [S, "hn.reason = 'noatendio' and hn.status <> 'resolved') and ${DOM_SQL}", "hn.reason = 'noatendio' and hn.status = 'answered') and ${DOM_SQL}", 'NADIE_FRENA: dicho y sin retirar'],
+  [S, ' and (${AYUDA_FRENA} or o.scheduled_at >= now() - ${ESPERA_H}))`', ' and ${AYUDA_FRENA})`', 'NADIE_FRENA: dicho y sin retirar'],
+  [L + 'citas-flujo.ts', 'and ${NADIE_FRENA}`, [o.id])).rowCount) return', 'and ${NADIE_FRENA}`, [o.id])).rowCount && !o.id) return', '«Entregado» cerraría al momento'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

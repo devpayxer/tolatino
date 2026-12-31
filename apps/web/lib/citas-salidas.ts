@@ -440,6 +440,9 @@ const RECIENTE = `o.scheduled_at > now() - interval '60 days'`;
 /* El aviso vale si salió después de la última respuesta y de que quedara «Lista». */
 const AVISADA = `coalesce(h.close_notice_at > greatest(h.reply_at, ${LISTA_EN}), false)`;
 const AYUDA_FRENA = `exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved' and not (h.status = 'answered' and ${AVISADA} and h.close_notice_at < now() - ${ESPERA_H}))`;
+/* 31 dic · «No ha llegado nadie» que nadie retiró ni resolvió: el negocio dijo «Sí estuve», y su «Entregado» no cierra la visita al momento. La cierra cerrarListas cuando se cumple el aviso de
+   abajo (avisarCierre); en revisión, espera al equipo. La persona sí la puede cerrar con «Todo bien». */
+export const NADIE_FRENA = `(exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.status <> 'resolved') and ${DOM_SQL} and (${AYUDA_FRENA} or o.scheduled_at >= now() - ${ESPERA_H}))`;
 const LISTA = `${ES_LISTA} and ${RECIENTE} and o.scheduled_at < now() - ${ESPERA_H} and ${LISTA_EN} < now() - ${ESPERA_H} and not ${AYUDA_FRENA} and not ${DISPUTA_ABIERTA}`;
 /* Lo que Tu cita dice del cierre: a las tantas horas · la fecha, si ya se le avisó · nada de «se cierra sola» mientras la Ayuda lo frena. Con «c» = cities. */
 export type { Cierre };

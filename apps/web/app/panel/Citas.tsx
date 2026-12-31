@@ -602,8 +602,13 @@ export function citaDetalle(c: Ctx): Sec {
       if (x.st === "ready") {
         // 22 dic (D5) · Lo retenido se cobra solo al cerrar (el botón lo dice); lo demás se lo pagan al negocio, y aquí dice cómo.
         const z = x.est?.dinero.cierre ?? { tarjeta: 0, local: 0 }, como = formPago(c, x.numero).d.como;
-        if (z.local > 0) out.push(preguntaPago(c, x.numero, z.local));
-        A([{ ...b(`${auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit")}${z.tarjeta ? ` · ${E2("se cobran", "charge")} ${money(z.tarjeta)}` : ""}`, "entregado"), onClick: () => paso(c, who, "entregado", { pago: z.local > 0 && como ? como : null }) }]);
+        // 31 dic · Dijo que no había llegado nadie y contestaste que sí estuviste: se cierra con aviso previo, no a mano.
+        const av = x.cierreAvisado, nom = n ?? x.who, enRev = c.citas?.ayuda?.status === "escalated";
+        if (av) out.push({ type: "note", tone: "info", icon: "clock", t: enRev ? E2(`${nom} pidió que To'Latino revise la visita. Se cierra cuando el equipo decida.`, `${nom} asked To'Latino to review the visit. It closes once the team decides.`)
+          : av.k === "fecha" ? E2(`${nom} dijo que no había llegado nadie, así que le avisamos antes de cerrar. Si no dice nada ${antesDe(av.el, true)}, la visita se cierra sola.`, `${nom} said nobody had come, so we let them know before closing. If they say nothing ${antesDe(av.el, false)}, the visit closes on its own.`)
+          : E2(`${nom} dijo que no había llegado nadie. Antes de cerrar la visita le avisamos: si no dice nada en su plazo, se cierra sola.`, `${nom} said nobody had come. We let them know before the visit closes: if they say nothing in time, it closes on its own.`) });
+        else if (z.local > 0) out.push(preguntaPago(c, x.numero, z.local));
+        if (!av) A([{ ...b(`${auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit")}${z.tarjeta ? ` · ${E2("se cobran", "charge")} ${money(z.tarjeta)}` : ""}`, "entregado"), onClick: () => paso(c, who, "entregado", { pago: z.local > 0 && como ? como : null }) }]);
         const vuelve = x.est?.dinero.vuelve ?? 0; // 23 dic (DS) · lo que sobra del depósito
         if (vuelve) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar vuelven ${money(vuelve)} a la tarjeta de ${n}: es lo que sobró del depósito.`, `Closing sends ${money(vuelve)} back to ${n}'s card: it is what was left of the deposit.`) });
         if (z.tarjeta) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar se cobran ${money(z.tarjeta)} a la tarjeta de ${n} y se suelta el resto.`, `Closing charges ${money(z.tarjeta)} to ${n}'s card and releases the rest.`) });

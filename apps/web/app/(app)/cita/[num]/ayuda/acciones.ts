@@ -20,7 +20,7 @@ export async function ayudaCitaResponder(numero: string, accion: AccionAyuda, cl
   if (!(await mismoOrigen())) return NO;
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
-  if (!["entendido", "aceptar", "revisar", "devuelto", "nodevuelto"].includes(accion)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
+  if (!["entendido", "aceptar", "revisar", "devuelto", "nodevuelto", "llegaron"].includes(accion)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
   const r = respuestaDePedido(String(numero ?? ""), await citaAyudaCliente(u.id, String(numero ?? ""), accion, String(clave ?? "")));
   return r.ok ? { ok: true, mensaje: r.mensaje } : r;
 }

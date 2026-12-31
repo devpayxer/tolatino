@@ -39,6 +39,7 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 | 14 | **«Ya llegaron»:** la persona lo retira mientras no se haya cancelado. La visita sigue y el negocio recibe el aviso. Si ya había otra Ayuda, vuelve como estaba (la del equipo, en su cola; la que esperaba al negocio, con su plazo entero). No se vuelve a decir, y «No había nadie» ya no se puede marcar. Contra el barrido o el negocio, gana quien tomó la cita primero. |
 | 15 | Se le cuenta al negocio como falta suya, igual que «No llegó», también en la ficha del negocio del Super Admin. |
 | 16 | Con este reclamo abierto o en revisión, la visita sin marcar no abre otro caso en el equipo. |
+| 17 | Si el negocio dijo «Sí estuve» y nadie retiró el reclamo, **«Entregado» no cierra la visita al momento**: va por el cierre con aviso previo que ya existe para una visita lista con Ayuda contestada (`avisarCierre`, `cita_sinmarcar_h` horas). Si la persona no dice nada, se cierra sola; si pide revisión, espera al equipo. La persona la puede cerrar antes con «Todo bien». Retirado con «Ya llegaron», cerrado por ella o por el equipo, sigue como cualquier visita. |
 
 ## Las tres puntas
 - **Persona:** Tu cita, Ayuda, El Compa y el aviso de cómo terminó.
@@ -46,9 +47,9 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 - **Super Admin:** Colas › Ayuda con su nombre propio y su decisión; los minutos, en Configuración.
 
 ## Archivos
-`ayuda-etapa` (cuándo se puede y en qué etapa está), `citas-no-atendida` (cancelar, devolver, barrer, avisar), `cita-razones` (`nadie_vino` deja de ser prevista), `ayuda-cita`, `ayuda`, `citas-salidas`, `cita-silencio`, `compa/hoja`,
+`ayuda-etapa` (cuándo se puede y en qué etapa está), `citas-no-atendida` (cancelar, devolver, barrer, avisar), `cita-razones` (`nadie_vino` deja de ser prevista), `ayuda-cita`, `ayuda`, `citas-salidas`, `citas-flujo`, `citas-panel`, `cita-silencio`,
 Tu cita y su Ayuda, `panel/Citas`, `admin/Colas`, `admin/acciones-colas`. Una migración (1472): la Configuración, seis avisos y las razones que reponen una visita de plan en `plan_meses_calcular`. Ayuda ES/EN.
-**Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14 y 16. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez, y el panel y Colas en teléfono y computadora) y `plan-visita-repuesta` (18, la visita de un plan).
+**Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14, 16 y 17, y que «Ya llegaron» llegue al servidor. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez, y el panel y Colas en teléfono y computadora) y `plan-visita-repuesta` (18, la visita de un plan).
 
 ## Para la pantalla de la persona (Tu cita y su Ayuda)
 El servidor ya contesta todo esto; la pantalla solo lo pinta. `casa` = `c.dom` o rubro `hogar`.
@@ -71,6 +72,13 @@ El servidor ya contesta todo esto; la pantalla solo lo pinta. `casa` = `c.dom` o
 | `escalated` | «To'Latino lo está revisando. La visita no se mueve hasta que termine.» / “To'Latino is reviewing it. The visit stays as it is until that is done.” | «Ya llegaron» → `llegaron` |
 | `resolved` por `user` | «Dijiste que ya llegaron. Tu visita sigue.» / “You said they are here. Your visit goes on.” | ninguna |
 
-Dos líneas de servidor que van con la pantalla: `"llegaron"` en la lista de `cita/[num]/ayuda/acciones.ts › ayudaCitaResponder`, y `nadie` en los parámetros de `ayuda/page.tsx`.
+Una línea de servidor que va con la pantalla: `nadie` en los parámetros de `ayuda/page.tsx`. `"llegaron"` ya está en `cita/[num]/ayuda/acciones.ts › ayudaCitaResponder`.
+
+## Lo que entra con esa pantalla, y no antes
+El servidor sube primero. Hasta que la persona tenga el botón, nada se lo promete. Está escrito y probado en el commit 5eea3dbd8, y se trae de ahí en el commit de la pantalla:
+- **El Compa:** `lib/compa/hoja.ts` y `lib/compa/conversacion.ts` (el momento «nadie» y su enlace).
+- **Ayuda:** `ayuda-con-la-cita`, `auto-a-domicilio`, `visita-en-curso` y `admin-colas`; en `admin-configuracion`, quitar «Todavía no se usa». En `visita-en-curso` se suma la regla 17: «Si dijiste que sí estuviste, la visita no se
+  cierra al tocar un botón: le avisamos al cliente y, si no dice nada en su plazo, se cierra sola.» / “If you said you were there, the visit does not close with a button: we let the client know and, if they say nothing in time, it closes on its own.”
+- **Pruebas:** `nadie-llego-ui` y sus capturas en teléfono y computadora.
 
 Con la visita cancelada (`c.cxRazon === "nadie_vino"`): «No llegó nadie: la visita quedó cancelada» / “Nobody came: the visit was cancelled”, y el dinero como en «No llegó».
