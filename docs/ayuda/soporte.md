@@ -10,6 +10,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 - Si tu problema es con **un pedido, una cita o un boleto**, primero ábrelo y toca **Ayuda**. En un pedido o una cita te responde el negocio y, si
   no, To'Latino lo revisa. Lo de un boleto lo revisa To'Latino directamente. Esas ayudas salen aquí arriba en **To'Latino está revisando**.
 - Cada caso tiene un número (**TK-…**) y un estado: **Recibido** · **Lo están viendo** · **Te respondieron** · **Resuelto**.
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Cómo se usa
 0. Con El Compa encendido, arriba sale **El Compa te ayuda al instante** con **Pregúntale al Compa** (los pasos guiados, `el-compa.md`) y, debajo,
@@ -58,6 +59,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
   replies and, if not, To'Latino reviews it. A ticket problem goes straight to To'Latino. Those help requests show up here at the top in **To'Latino
   is reviewing**.
 - Each case has a number (**TK-…**) and a status: **Received** · **In review** · **They replied** · **Resolved**.
+- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 0. With El Compa on, at the top you see **El Compa helps you right away** with **Ask El Compa** (the guided steps, `el-compa.md`) and, below it,

@@ -3,6 +3,7 @@
    DoorDash (la hoja de un producto: opciones y un solo botón con lo que sigue). Lo de alergias y las fotos vive en la memoria de la pantalla; el resto se guarda en la pestaña solo si hay que entrar. */
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -29,7 +30,9 @@ const Campo = ({ t, r, children }: { t: string; r?: string; children: ReactNode 
 const DE_FRENTE = ["leche", "huevo", "nueces", "trigo"] as const;
 type Borrador = { porciones: number; sabor: number | null; relleno: number | null; idea: string; fecha: string; hora: string };
 
-export function Pedir({ h, v, es, sesion }: { h: HojaPastel; v: MedidaVista | null; es: boolean; sesion: boolean }) {
+const PedirLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.PedirLimpio));
+
+export function Pedir({ h, v, es, sesion, limpio }: { h: HojaPastel; v: MedidaVista | null; es: boolean; sesion: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), desk = useAncho() >= 1024, P = h.pastel, LL = `tl-pastel:${P.id}`;
   // El precio sigue valiendo y solo se llenó el día: aquí no se cambia nada más.
   const soloFecha = v?.estado === "precio" && v.lleno;
@@ -133,6 +136,10 @@ export function Pedir({ h, v, es, sesion }: { h: HojaPastel; v: MedidaVista | nu
   const der = desk ? (
     <div className={caja}>{foto ? <Foto src={foto} w={480} className="h-[190px] rounded-[14px]" /> : null}<div className={`${foto ? "mt-3.5" : ""} flex items-baseline justify-between gap-3`}><span className="font-display text-[18px] font-extrabold tracking-[-0.03em]">{nombre}</span><span className="flex-none text-[13.5px] font-bold">{soloFecha && v?.precio ? usd(v.precio.cents) : desde}</span></div>
       <div className="mt-2.5">{resumen.map(([a, b]) => <Dato key={a} a={a} b={b} />)}</div></div>) : null;
+  if (limpio) return <PedirLimpio h={h} es={es} soloFecha={!!soloFecha} precio={soloFecha && v?.precio ? usd(v.precio.cents) : null} volver={volver} resumen={resumen} por={por} porciones={(d) => setPor((n) => Math.min(P.max, Math.max(P.min, n + d)))}
+    sabor={sabor} setSabor={setSabor} relleno={relleno} setRelleno={setRelleno} idea={idea} setIdea={setIdea} fotos={fotos} quitarFoto={(f) => setFotos((L) => L.filter((x) => x !== f))} subir={(f) => void subir(f)} agregarFoto={() => (sesion ? input.current?.click() : irEntrar())} input={input} subiendo={subiendo}
+    al={al} setAl={setAl} marcar={marcar} otra={otra} ponOtra={() => setOtra(true)} frente={DE_FRENTE} modo={modo} hayModos={!!(h.entrega && h.dias.pickup.length && !soloFecha)} setModo={(k) => { setModo(k); setFecha(""); setHora(""); }} dias={dias} fecha={fecha} setFecha={(f) => { setFecha(f); setHora(""); }} horas={(del?.horas ?? []).map((x) => ({ id: x, t: horaT(x) }))} hora={hora} setHora={setHora}
+    ocupado={ocupado} aviso={aviso} mandar={() => void mandar()} />;
   const plazo = E2(P.lead === 1 ? "PIDE CON 1 DÍA" : `PIDE CON ${P.lead} DÍAS`, P.lead === 1 ? "ORDER 1 DAY AHEAD" : `ORDER ${P.lead} DAYS AHEAD`);
   return (
     <>

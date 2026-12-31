@@ -5,6 +5,10 @@ import { titulo } from "@/lib/titulo";
 import { zonaDePersona } from "@/lib/zona-servidor";
 import { CODIGO_TR, verTraspaso } from "@/lib/traspaso";
 import { Recibir, type Recibe } from "./Recibir";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { RecibirNuevo } from "./limpio/Puerta";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Recibir un negocio · To'Latino", "Receive a business · To'Latino", { robots: { index: false, follow: false }, referrer: "no-referrer" });
@@ -18,5 +22,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const r = await verTraspaso(u.id, k);
   // Al navegador va solo lo que la pantalla dice: de quienes entran al panel o a la puerta, cuántos son; sus nombres, solo cuando ya aceptó (el servidor los manda vacíos antes).
   const v: Recibe | null = r.ok ? { estado: r.v.estado, negocio: r.v.negocio.nombre, de: r.v.de, vence: r.v.vence, cobro: r.v.cobro, pro: r.v.pro, cuantos: r.v.cuantos, gente: r.v.estado === "accepted" ? r.v.gente : [] } : null;
+  if (await clienteLimpio()) return <RecibirNuevo es={lang === "es"} codigo={k} tz={await zonaDePersona(u.id)} tel={u.phone} v={v} error={r.ok ? null : r.mensaje}
+    dib={{ recibo: <DibujoCliente k="k-recibo" n={120} />, llego: <DibujoCliente k="z-llego" n={120} />, pagina: <IconoCliente k="k-pagina" n={120} /> }} />;
   return <Recibir es={lang === "es"} codigo={k} tz={await zonaDePersona(u.id)} tel={u.phone} v={v} error={r.ok ? null : r.mensaje} />;
 }

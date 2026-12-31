@@ -8,14 +8,14 @@ import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { filasDe, guardarBoleto, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
+import { filasDe, guardarBoleto, recordarEstilo, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
 import type { BoletoVista, OrdenVista } from "@/lib/boletos";
 import { diaCorto, hora } from "@/lib/evt-comun";
 import type { Ventanas } from "@/lib/boletos";
 import { estadoBoleto } from "../../../eventos/orden/[num]/Orden";
 import { useToast } from "../../../eventos/comun";
 import { bolDeshacer } from "../../../eventos/acciones-despues";
-import { fechaHora, HojaNombre, HojaTransferir } from "../../../eventos/Despues";
+import { fechaHora, HojaNombre, HojaTransferir, type VistasHojas } from "../../../eventos/Despues";
 import { WalletBotones } from "./Wallet";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -23,7 +23,10 @@ type N = "Icon" | "Button" | "TicketQR" | "QrCode";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, TicketQR, QrCode } = UI as unknown as Record<N, ComponentType<any>>;
 
-export function Boleto({ x, es, wallet = { apple: false, google: false }, walletNo = false, franja = null }: { franja?: ReactNode; x: { b: BoletoVista; numero: string; evento: OrdenVista["evento"]; mia: boolean; ventanas: Ventanas }; es: boolean; wallet?: { apple: boolean; google: boolean }; walletNo?: boolean }) {
+/* 30 dic (MF) · Con cliente.limpio encendido, eventos/limpio/PuertaBoletos.tsx pone `Vista` y las hojas nuevas: el código, los plazos y lo que se guarda en el teléfono son estos mismos. */
+export type PropsBoleto = { franja?: ReactNode; x: { b: BoletoVista; numero: string; evento: OrdenVista["evento"]; mia: boolean; ventanas: Ventanas }; es: boolean; wallet?: { apple: boolean; google: boolean }; walletNo?: boolean; Vista?: ComponentType<CtxBoleto>; hojasN?: VistasHojas };
+export type CtxBoleto = Pick<PropsBoleto, "x" | "es" | "franja" | "walletNo"> & { grande: boolean; setGrande: (g: boolean) => void; guardable: boolean; volver: () => void; mis: () => void; deshacer: () => void; abrir: (h: "tr" | "nombre") => void; wallet: ReactNode };
+export function Boleto({ x, es, wallet = { apple: false, google: false }, walletNo = false, franja = null, Vista, hojasN }: PropsBoleto) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [grande, setGrande] = useState(false);
@@ -37,12 +40,13 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
   // 8e · En la app: el QR vivo con el brillo al máximo mientras se ve (se devuelve al salir).
   useBrilloQr(!!b.matriz && !b.envio && !ev.pasado && (b.estado === "valid" || !!b.sigue));
   useEffect(() => {
-    registrarSWBoletos(); recordarIdioma(es);
+    registrarSWBoletos(); recordarIdioma(es); recordarEstilo(!!Vista);
     void guardarBoleto(guardable && b.matriz ? { code: b.code, filas: filasDe(b.matriz), tipo: b.mesa ? `${b.tipo} · ${b.admits} ${es ? "entradas" : "entries"}` : b.vale ? `${b.tipo} · ${b.vale}` : b.tipo,
       nombre: (b.nombre || (es ? "A tu nombre" : "In your name")).toUpperCase(), estado: t, estadoBg: bg, estadoFg: fg, titulo: ev.title, cuando, lugar: ev.venue, dia: ev.dia } : null, b.code);
   }, [b.code, guardable]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div data-pantalla="USR-BOLETO" className="min-h-[100dvh] bg-paper">
+    <div data-pantalla="USR-BOLETO" className={Vista ? undefined : "min-h-[100dvh] bg-paper"}>
+      {Vista ? <Vista {...{ x, es, franja, walletNo, grande, setGrande, guardable }} volver={() => router.push(x.mia ? `/eventos/orden/${x.numero}` : "/cuenta/boletos")} mis={() => router.push("/cuenta/boletos")} deshacer={() => void deshacer()} abrir={setHoja} wallet={guardable ? <WalletBotones limpio code={b.code} es={es} d={wallet} avisar={toast} /> : null} /> : <>
       <div className="mx-auto flex max-w-[460px] flex-col gap-4 px-4 pb-12 pt-4 lg:pt-8">
         <button type="button" onClick={() => router.push(x.mia ? `/eventos/orden/${x.numero}` : "/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{x.mia ? `${E2("Orden", "Order")} ${x.numero}` : E2("Mis boletos", "My tickets")}</button>
         <div>
@@ -81,10 +85,11 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
         </div>
         <Button variant="secondary" onClick={() => router.push("/cuenta/boletos")}>{E2("Mis boletos", "My tickets")}</Button>
       </div>
-      {hoja === "tr" && <HojaTransferir es={es} boletos={[{ code: b.code, tipo: b.tipo, hasta: V.transferirHasta }]} horas={V.horasTransferir} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "nombre" && <HojaNombre es={es} horas={V.horasTransferir} boletos={[{ code: b.code, tipo: b.tipo, nombre: b.nombre }]} onClose={() => setHoja(null)} onDone={listo} />}
+      </>}
+      {hoja === "tr" && <HojaTransferir Vista={hojasN?.Tr} es={es} boletos={[{ code: b.code, tipo: b.tipo, hasta: V.transferirHasta }]} horas={V.horasTransferir} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "nombre" && <HojaNombre Vista={hojasN?.No} es={es} horas={V.horasTransferir} boletos={[{ code: b.code, tipo: b.tipo, nombre: b.nombre }]} onClose={() => setHoja(null)} onDone={listo} />}
       {el}
-      {grande && b.matriz && (
+      {!Vista && grande && b.matriz && (
         <div role="dialog" aria-modal="true" aria-label={E2("Código QR grande", "Big QR code")} onClick={() => setGrande(false)} className="fixed inset-0 z-50 grid place-items-center bg-white p-6">
           <div className="flex flex-col items-center gap-4">
             <QrCode matrix={b.matriz} size={Math.min(340, typeof window !== "undefined" ? window.innerWidth - 48 : 320)} label={E2(`Código QR del boleto ${b.code}`, `QR code for ticket ${b.code}`)} faded={b.estado !== "valid" && !b.sigue} />

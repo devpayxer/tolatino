@@ -10,7 +10,7 @@ import { hace } from "@/lib/comunidad-comun";
 import { useAhora } from "@/lib/ahora";
 import type { Conv } from "@/lib/mensajes-vecinos";
 import { dmLista } from "../acciones";
-import { Avatar, LINE, MONO, Marco, useAncho, useComUi, type YoCom } from "../Marco";
+import { Avatar, LINE, MONO, Marco, useAncho, useComUi, type ComUi, type YoCom } from "../Marco";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -18,7 +18,10 @@ type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 
-export function Mensajes({ es, yo, ciudad, d }: { es: boolean; yo: YoCom; ciudad: string; d: { items: Conv[]; mas: string | null } }) {
+export type PropsMensajes = { es: boolean; yo: YoCom; ciudad: string; d: { items: Conv[]; mas: string | null } };
+/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../limpio/Mensajes.tsx). */
+export type CtxMensajes = { es: boolean; yo: YoCom; ciudad: string; ui: ComUi; ahora: number; items: Conv[]; mas: string | null; busy: boolean; verMas: () => Promise<void> };
+export function Mensajes({ es, yo, ciudad, d, Vista }: PropsMensajes & { Vista?: ComponentType<CtxMensajes> }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
@@ -32,6 +35,7 @@ export function Mensajes({ es, yo, ciudad, d }: { es: boolean; yo: YoCom; ciudad
     else ui.setAviso({ t: E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.") });
   };
   const nuevos = items.filter((x) => x.unread > 0).length;
+  if (Vista) return <><RefrescoVivo k="dm" /><Vista {...{ es, yo, ciudad, ui, ahora, items, mas, busy, verMas }} /></>;
   return (
     <>
     <RefrescoVivo k="dm" />

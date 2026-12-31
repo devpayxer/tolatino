@@ -8,6 +8,9 @@ import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "../PantallaPronto";
 import { Mapa } from "./Mapa";
 import { titulo } from "@/lib/titulo";
+import { enOrdenDelDibujo, nombreNuevo } from "@/lib/categorias-nuevo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { MapaNuevo } from "../limpio/Puerta";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Mapa · To'Latino", "Map · To'Latino");
@@ -38,13 +41,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const caja = leerCaja(sp.caja);
   const [res, n] = await Promise.all([negociosMapa(loc, { cat: c?.id ?? null, sub, filtros: fs, f: m, caja, grupos: comida && c ? pedidoGrupos(c.page, { filtros: comida.f, pais: comida.pais, tipo: comida.tipo, famSubs: comida.famSubs }) : undefined }, lang), ctx ? Promise.resolve(null) : conteos(loc)]);
   const cat = c ? cats.find((x) => x.id === c.id) ?? null : null;
+  const limpio = await clienteLimpio(), M = limpio ? MapaNuevo : Mapa;
   return (
-    <Mapa v={{
+    <M v={{
       lang, ciudad: loc.c.name, rad: loc.rad, centro: [loc.lat, loc.lng], f: m, ctx, catSlug: cat?.slug ?? null,
       // Contexto de la categoría: lo que se lleva para volver con los mismos filtros.
       volver: ctx && cat ? `/c/${cat.slug}?${new URLSearchParams(deVuelta)}`.replace(/\?$/, "") : null,
-      titulo: cat?.name ?? (es ? "Negocios cerca de ti" : "Businesses near you"),
-      cats: n ? cats.filter((x) => (n.get(x.id) ?? 0) > 0).map((x) => ({ slug: x.slug, l: x.label })) : [],
+      titulo: (cat && limpio ? nombreNuevo(cat.id, cat.label, lang) : cat?.name) ?? (es ? "Negocios cerca de ti" : "Businesses near you"),
+      cats: n ? (limpio ? enOrdenDelDibujo(cats) : cats).filter((x) => (n.get(x.id) ?? 0) > 0).map((x) => ({ slug: x.slug, l: limpio ? nombreNuevo(x.id, x.label, lang) : x.label })) : [],
       total: res.total, adentro: res.adentro, sinPin: res.sinPin, pins: res.pins, tope: MAPA_MAX, caja: !!caja,
     }} />
   );

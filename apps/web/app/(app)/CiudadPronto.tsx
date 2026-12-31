@@ -22,7 +22,9 @@ function useAncho() {
   return w;
 }
 
-export function CiudadPronto({ p, lang, miCiudad }: { p: Pronto; lang: "es" | "en"; miCiudad: string }) {
+export type PropsPronto = { p: Pronto; lang: "es" | "en"; miCiudad: string };
+/* 30 dic (LV) · Lo que hace la pantalla, sin pintarla: la usan ésta y la de la app nueva (limpio/CiudadPronto.tsx). */
+export function usePronto({ p, lang, miCiudad }: PropsPronto) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = usePathname();
   const dw = useAncho(), desk = dw >= 1024, two = desk && dw >= 960;
@@ -58,8 +60,19 @@ export function CiudadPronto({ p, lang, miCiudad }: { p: Pronto; lang: "es" | "e
     asksLabel: E2(`LO QUE MÁS BUSCAN LOS VECINOS DE ${nm.toUpperCase()}`, `WHAT NEIGHBORS IN ${nm.toUpperCase()} LOOK FOR MOST`), asks: [] as string[],
     meanwhile: p.abierta ? { kicker: E2("MIENTRAS TANTO", "IN THE MEANTIME"), title: p.abierta.n, sub: E2(`${p.abierta.biz} negocios · a ${p.abierta.d} mi`, `${p.abierta.biz} businesses · ${p.abierta.d} mi away`), cta: E2(`Ver ${p.abierta.corto}`, `See ${p.abierta.corto}`), onClick: verAbierta } : undefined,
     meanwhileAt: p.abierta ? (two ? "desk" : "mob") : null,
+    /* Los rótulos en frase, para la app nueva. */
+    frase: {
+      tag: E2("Próximamente", "Coming soon"), sobre: E2(`${nm}, ${p.st}, la siguiente zona`, `${nm}, ${p.st}, the next area`),
+      stats: [E2("En la lista de espera", "On the waitlist")].concat(p.abierta ? [E2(`De ${p.abierta.corto}`, `From ${p.abierta.corto}`)] : []),
+      mientras: E2("Mientras tanto", "In the meantime"), mapa: E2(`Mapa de ${nm}`, `Map of ${nm}`),
+    },
     foot: E2(`Elegir ${nm}, ${p.st} para ver no cambia Mi ciudad en la comunidad: sigue en ${miCiudad}.`, `Viewing ${nm}, ${p.st} doesn’t change your community city: it stays ${miCiudad}.`),
   };
+  return { soon, toast, desk };
+}
+
+export function CiudadPronto(props: PropsPronto) {
+  const { soon, toast, desk } = usePronto(props);
   return (
     <div data-screen-label="APP-CIUDAD-PRONTO" style={{ background: "var(--tl-paper)", animation: "cFade .2s ease-out" }}>
       <style>{KF_CIUDAD}</style>

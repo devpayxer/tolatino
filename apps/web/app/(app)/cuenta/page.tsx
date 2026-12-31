@@ -16,6 +16,9 @@ import { ubicacion } from "@/lib/ubicacion";
 import { Inicio } from "./Inicio";
 import { yoMarco } from "./yo";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { DibujoCliente, type DibujoClienteId } from "@tolatino/ui/limpio-dibujos";
 
 /* USR-HOME · Mi cuenta (diseño homeV): tu tarjeta de vecino, completa tu cuenta, tu semana, lo que espera de ti, accesos,
    tu apoyo al barrio y tu cuenta. Todo del servidor; lo que todavía no existe (Wallet) no se muestra; los boletos (6c) están en Accesos y en Mi cuenta › Boletos. La tarjeta de vecino
@@ -48,7 +51,9 @@ export default async function Page() {
     misTurnos(u.id).then((m) => m.turnos.length + m.volver.length > 0).catch(() => false),
   ]);
   const c0 = com.rows[0];
-  return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ? `${nv.ciudad}, ${nv.estado}` : null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
+  const d = (k: DibujoClienteId) => <DibujoCliente k={k} n={46} />;
+  const dib = (await clienteLimpio()) ? { pedidos: d("k-pedidos"), citas: d("k-citas"), boletos: d("k-qr"), guardados: d("k-cora"), resenas: d("k-estr"), empleos: <IconoCliente k="prof" n={46} />, mensajes: d("k-msj"), cotizaciones: d("k-recibo"), apoyo: <DibujoCliente k="k-tienda" n={68} /> } : undefined;
+  return <Inicio dib={dib} es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ? `${nv.ciudad}, ${nv.estado}` : null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
     nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocios={negs}
     sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: sinPunto(motivoBi(x.reason)[es ? "es" : "en"]), hasta: x.ends_at }))}
     com={c0?.en ? { rango: c0.rango, nombre: c0.nombre ?? { es: "Recluta", en: "Recruit" }, monedas: c0.monedas } : null}

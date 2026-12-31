@@ -9,13 +9,13 @@ import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { hace } from "@/lib/comunidad-comun";
 import { useAhora } from "@/lib/ahora";
 import { matrizTexto } from "@/lib/qr/matriz";
 import { LINEA_MONEDAS, NOTA_CANJE, REGLAS_MONEDAS, SIN_VALOR, type CuponVecino, type MiCanje, type MisMonedas, type Movimiento } from "@/lib/monedas-comun";
 import { monCanjear, monCupones, monMisCupones, monMovimientos } from "../acciones";
-import { LINE, MONO, Marco, useAncho, useComUi, type YoCom } from "../Marco";
+import { LINE, MONO, Marco, useAncho, useComUi, type ComUi, type YoCom } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -26,7 +26,12 @@ const CARD = { borderRadius: 18, background: "var(--tl-white)", border: "1px sol
 const K = { font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)" } as const;
 const dia = (iso: string, es: boolean, tz: string) => new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: tz });
 
-export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }) {
+export type PropsMonedas = { es: boolean; yo: YoCom; d: MisMonedas };
+type Trozo<T> = { filas: T[]; mas: string | null };
+export type VerCodigo = (c: { titulo: { es: string; en: string }; negocio: { id: string; nombre: string } }, m: { codigo: string; vence: string; estado: string }) => void;
+/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../limpio/Monedas.tsx), con sus propias hojas; canjear, saldo y «Ver más» son los de aquí. */
+export type CtxMonedas = PropsMonedas & { ahora: number; ui: ComUi; saldo: number; cups: Trozo<CuponVecino>; mios: Trozo<MiCanje>; log: Trozo<Movimiento>; canjear: (c: CuponVecino, ver?: VerCodigo) => void; mas: (k: "cup" | "mios" | "log") => void; dib?: ReactNode };
+export function Monedas({ es, yo, d, dib, Vista }: PropsMonedas & { dib?: ReactNode; Vista?: ComponentType<CtxMonedas> }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
@@ -58,7 +63,7 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
     ),
   });
 
-  const canjear = (c: CuponVecino) => {
+  const canjear = (c: CuponVecino, ver: VerCodigo = codigo) => {
     if (busy) return;
     setBusy(true);
     monCanjear(c.id).then((r) => {
@@ -69,7 +74,7 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
       setCups((x) => ({ ...x, filas: x.filas.map((y) => (y.id === c.id ? { ...y, mio: m } : y)) }));
       setMios((x) => ({ ...x, filas: [{ id: `n${Date.now()}`, codigo: r.codigo, titulo: c.titulo, negocio: { id: c.negocio.id, nombre: c.negocio.nombre }, costo: r.costo, estado: "issued", vence: r.vence, usado: null, at: new Date().toISOString() }, ...x.filas] }));
       setLog((x) => ({ ...x, filas: [{ id: `n${Date.now()}`, t: { es: `Canjeaste un cupón · ${c.titulo.es} · ${c.negocio.nombre}`, en: `You redeemed a coupon · ${c.titulo.en || c.titulo.es} · ${c.negocio.nombre}` }, v: -r.costo, at: new Date().toISOString() }, ...x.filas] }));
-      codigo(c, m);
+      ver(c, m);
       refrescar(router);
     }).catch(() => { setBusy(false); ui.setAviso({ t: E2("No se pudo canjear. Intenta otra vez.", "Could not redeem. Try again.") }); });
   };
@@ -111,6 +116,7 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
     });
   };
 
+  if (Vista) return <Vista {...{ es, yo, d, ahora, ui, saldo, cups, mios, log, canjear, mas, dib }} />;
   const Mios = mios.filas.length > 0 && (
     <div data-screen-label="Monedas · tus cupones" style={CARD}>
       <div style={K}>{E2("TUS CUPONES", "YOUR COUPONS")}</div>

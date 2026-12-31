@@ -48,6 +48,10 @@ export function CampoLf({ l, error, ayuda, oculta, area, antes, ...p }: CampoBas
     {area ? <textarea rows={3} {...(p as TextareaHTMLAttributes<HTMLTextAreaElement>)} {...c} /> : antes ? <span className="lf-antes"><span aria-hidden="true">{antes}</span><input {...(p as InputHTMLAttributes<HTMLInputElement>)} {...c} /></span> : <input {...(p as InputHTMLAttributes<HTMLInputElement>)} {...c} />}
     {ayuda ? <small id={`${id}-a`}>{ayuda}</small> : null}{error ? <p id={`${id}-e`} role="alert" className="lf-err">{error}</p> : null}</div>;
 }
+/* Una caja de dinero: lo que arma cajaDinero (lib/dinero-comun.ts) con su mismo lector; debajo, lo leído o qué corregir. */
+export function CampoDineroLf({ k, val, onChange, ph = "0", leido, ayuda, max }: { k: string; val: string; onChange: (v: string) => void; ph?: string; leido: { ok: boolean; t: string } | null; ayuda?: ReactNode; max?: number }) {
+  return <CampoLf oculta antes="$" l={k} inputMode="decimal" autoComplete="off" value={val} maxLength={max} placeholder={ph} onChange={(e) => onChange(e.target.value)} error={leido && !leido.ok ? leido.t : undefined} ayuda={ayuda} />;
+}
 export function CantidadLf({ q, menosL, masL, onMenos, onMas, offMas, offMenos }: { q: ReactNode; menosL: string; masL: string; onMenos: () => void; onMas: () => void; offMas?: boolean; offMenos?: boolean }) {
   return <div className="lf-cant"><button type="button" aria-label={menosL} disabled={offMenos} onClick={onMenos}><Ico n="menos" s={18} /></button><b>{q}</b><button type="button" aria-label={masL} disabled={offMas} onClick={onMas}><Ico n="mas" s={18} /></button></div>;
 }
@@ -66,8 +70,8 @@ export function HorasLf({ l, horas, sel, onSel, dos }: { l: string; horas: { id:
   return <div role="group" aria-label={l} className="lf-hrs" data-dos={dos ? "" : undefined}>{horas.map((h) => <button key={h.id} type="button" data-hora={h.id} aria-pressed={sel === h.id} disabled={h.off} onClick={() => onSel(h.id)}><span>{h.t}</span>{h.nota ? <small>{h.nota}</small> : null}</button>)}</div>;
 }
 /* Los pasos de algo en curso: los hechos y el de ahora (con su avance, de 0 a 1), en morado. */
-export function PasosLf({ l, pasos, ya, avance = 0.5 }: { l: string; pasos: string[]; ya: number; avance?: number }) {
-  return <ol className="lf-pas" aria-label={l}>{pasos.map((p, i) => <li key={p} data-si={i <= ya ? "" : undefined} aria-current={i === ya ? "step" : undefined}><u aria-hidden="true"><i style={{ width: i < ya ? "100%" : i === ya ? `${Math.max(8, Math.min(1, avance) * 100)}%` : 0 }} /></u>{p}</li>)}</ol>;
+export function PasosLf({ l, pasos, horas, ya, avance = 0.5 }: { l: string; pasos: string[]; horas?: string[] /* la hora de cada uno, debajo */; ya: number; avance?: number }) {
+  return <ol className="lf-pas" aria-label={l}>{pasos.map((p, i) => <li key={p} data-si={i <= ya ? "" : undefined} aria-current={i === ya ? "step" : undefined}><u aria-hidden="true"><i style={{ width: i < ya ? "100%" : i === ya ? `${Math.max(8, Math.min(1, avance) * 100)}%` : 0 }} /></u>{p}{horas?.[i] ? <small>{horas[i]}</small> : null}</li>)}</ol>;
 }
 export type TonoLf = "ok" | "av" | "vi" | "ro" | "";
 export const EstadoLf = ({ tono = "", children }: { tono?: TonoLf; children: ReactNode }) => <span className="lf-est" data-tono={tono || undefined}>{children}</span>;

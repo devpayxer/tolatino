@@ -5,6 +5,7 @@ perfil o la celda MONEDAS de la tarjeta de vecino en Mi cuenta). Teléfono y esc
 Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **Las monedas se ganan, nunca se compran. Sin valor en dinero:** no se venden, no se pasan a otra persona, no se cambian por dinero ni
   por saldo y **no vencen**. Aquí no se juega dinero.
 - **Cómo se ganan** (To'Latino puede ajustar los valores; la pantalla dice siempre los vigentes):
@@ -43,6 +44,7 @@ Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **Coins are earned, never bought. No cash value:** they are not sold, not passed to another person, not exchanged for money or for balance,
   and they **do not expire**. No money is gambled here.
 - **How you earn them** (To'Latino can adjust the values; the screen always shows the current ones):

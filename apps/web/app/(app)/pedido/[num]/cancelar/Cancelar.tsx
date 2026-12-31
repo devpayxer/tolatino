@@ -5,6 +5,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useEffect, useState, type ComponentType } from "react";
 import type { PedidoVista } from "@/lib/pedir";
 import { cancelarPedido } from "../acciones";
@@ -18,7 +19,9 @@ const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
-export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
+/* 30 dic (LV, MG) · Con cliente.limpio, lo mismo con el dibujo nuevo. */
+const CancelarNuevo = dynamic(() => import("./Vista").then((m) => m.CancelarNuevo), { loading: () => null });
+export function Cancelar({ p, es, limpio = false }: { p: PedidoVista; es: boolean; limpio?: boolean }) {
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase); // F-1 · un pedido para otro día no se llama encargo
   const router = useRouter();
   const [motivo, setMotivo] = useState<string | null>(null);
@@ -56,6 +59,11 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
     refrescar(router); // si ya no se puede, la pantalla lo dice y quita el botón y el dinero que volvía
   };
 
+  const cobrado = !!g && ["captured", "partially_refunded"].includes(g.estado), titulo = libre ? (E ? E2("¿Cancelar el encargo?", "Cancel this special order?") : E2("¿Cancelar el pedido?", "Cancel this order?")) : E2("Ya no se puede cancelar", "It can no longer be cancelled");
+  const gratis = E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.");
+  const totalV = (E && cobrado) || g?.estado === "held" ? p.total : "$0"; // 23 dic · Al lado de «No pagas nada» no va el total del pedido.
+  if (limpio) return <CancelarNuevo p={p} es={es} libre={libre} t={titulo} d={gratis} box={box} error={error} motivo={motivo} elige={(k) => setMotivo(motivo === k ? null : k)} mots={MOT.map(([k, a, b]) => ({ k, l: es ? a : b }))} enviando={enviando} si={() => void si()} volver={volver}
+    vuelve={{ l: E && cobrado ? E2("Te devolvemos", "We refund") : g?.estado === "held" ? E2("Se libera", "Released") : E2("No pagas nada", "You pay nothing"), v: totalV, d: devuelve || (g?.estado === "held" ? E2(`De tu ${g.tarjeta ?? "tarjeta"}. No se te cobra nada.`, `From your ${g.tarjeta ?? "card"}. You are not charged.`) : "") }} siL={E2("Sí, cancelar", "Yes, cancel")} noL={E2("No, volver", "No, go back")} />;
   return (
     <div data-pantalla="APP-NEG-PEDIDO-CANCELAR" className="min-h-dvh bg-paper pb-[180px] lg:pb-16">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:mx-auto lg:max-w-[720px] lg:border-none lg:bg-transparent lg:px-0 lg:pt-6">
@@ -67,8 +75,8 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
       </div>
       <div className="mx-auto flex max-w-[720px] flex-col gap-3 px-4 pt-4">
         <div className="px-1 pb-0.5 pt-1">
-          <div className="text-pretty font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{libre ? (E ? E2("¿Cancelar el encargo?", "Cancel this special order?") : E2("¿Cancelar el pedido?", "Cancel this order?")) : E2("Ya no se puede cancelar", "It can no longer be cancelled")}</div>
-          {libre && <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/60">{E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.")}</div>}
+          <div className="text-pretty font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{titulo}</div>
+          {libre && <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/60">{gratis}</div>}
           {libre && devuelve && <div data-que-devuelve className="mt-2 text-pretty text-[13px] font-bold leading-[1.5]">{devuelve}</div>}
         </div>
         {error && libre && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
@@ -97,8 +105,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
                 <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : g?.estado === "held" ? E2("SE LIBERA", "RELEASED") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
-                {/* 23 dic · Al lado de «No pagas nada» no va el total del pedido. */}
-                <span data-cancelar-total="" className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{(E && g && ["captured", "partially_refunded"].includes(g.estado)) || g?.estado === "held" ? p.total : "$0"}</span>
+                                <span data-cancelar-total="" className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{totalV}</span>
               </div>
             </div>
           </>

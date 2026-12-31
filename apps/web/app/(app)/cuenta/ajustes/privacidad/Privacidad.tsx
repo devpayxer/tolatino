@@ -14,6 +14,7 @@ import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { DEF_APPS } from "@/lib/app-nativa-comun";
 import { vozGuardar } from "../../../buscar/acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useRotulo } from "../../limpio/Interruptor";
 
 type S = Awaited<ReturnType<typeof sesionesDe>>;
 type K = Awaited<ReturnType<typeof misLlaves>>;
@@ -36,6 +37,7 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
   const [verS, setVerS] = useState(DE), [verA, setVerA] = useState(DE);
   const [vozOn, setVozOn] = useState<boolean>(voz === true), [oculto, setOculto] = useState(salud === true);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi();
   /* 8d · Llaves de acceso: la lista (dispositivo y última vez) y «Quitar»; «Agregar» solo si aquí se ofrecen y este dispositivo guarda llaves. */
   const [puede, setPuede] = useState(false), [ocupado, setOcupado] = useState(false);
@@ -67,7 +69,7 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
     ] },
     { type: "sec", t: E2("Llaves de acceso", "Passkeys"), s: `${llaves.length}`, fs: "14px" },
     llaves.length ? { type: "rows", rows: llaves.map((k) => ({ key: `llave-${k.id}`, ic: "key", t: k.nombre, tag: k.sync ? [E2("SINCRONIZADA", "SYNCED"), "signal"] as [string, string] : null,
-      s: k.usada ? `${E2("ÚLTIMA VEZ ", "LAST USED ")}${visto(k.usada).toUpperCase()}` : `${E2("AGREGADA ", "ADDED ")}${visto(k.creada).toUpperCase()} · ${E2("SIN USAR TODAVÍA", "NOT USED YET")}`,
+      s: k.usada ? `${E2("ÚLTIMA VEZ ", "LAST USED ")}${u(visto(k.usada))}` : `${E2("AGREGADA ", "ADDED ")}${u(visto(k.creada))} · ${E2("SIN USAR TODAVÍA", "NOT USED YET")}`,
       acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(k.id, k.nombre)]] as [string, string, () => void][] })) }
       : { type: "note", tone: "info", ic: "key", s: E2("Con una llave de acceso entras con Face ID o tu huella, sin esperar el código. Tu cara o tu huella nunca salen de tu teléfono.", "With a passkey you sign in with Face ID or your fingerprint, no waiting for the code. Your face or fingerprint never leaves your phone.") },
     agregar && puede ? { type: "rows", rows: [{ key: "llave-nueva", ic: "plus", t: ocupado ? E2("Guardando…", "Saving…") : E2(`Agregar ${m.con} en este dispositivo`, `Add ${m.con} on this device`), s: E2("ENTRAS SIN ESPERAR EL CÓDIGO", "SIGN IN WITHOUT WAITING FOR THE CODE"), chev: true, on: () => { if (!ocupado) void nueva(); } }] } : null,
@@ -83,10 +85,10 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
       tog: vozOn, onTog: () => { const n = !vozOn; setVozOn(n); void vozGuardar(n).then((r) => { if (!r.ok) { setVozOn(!n); ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); } else ui.toast(n ? E2("Buscar con la voz, encendido.", "Search by voice on.") : E2("Buscar con la voz, apagado.", "Search by voice off.")); }).catch(() => { setVozOn(!n); ui.toast(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }); } }] },
     { type: "sec", t: E2("Sesiones abiertas", "Open sessions"), s: `${s.length}`, fs: "14px" },
     { type: "rows", rows: [...s.slice(0, verS).map((x) => { const d = disp(x.ua, es); return { key: x.id, ic: d.tel || x.plat !== "web" ? "phone" : "globe", t: rotulo(x, es), tag: x.esta ? [E2("ESTA", "THIS ONE"), "signal"] as [string, string] : null,
-      s: `${E2("ÚLTIMA VEZ ", "LAST SEEN ")}${visto(x.visto).toUpperCase()}`, acts: x.esta ? undefined : [[E2("Cerrar", "Sign out"), "secondary", () => void cerrar(x.id)]] as [string, string, () => void][] }; }), ...mas("ses-mas", s.length - verS, () => setVerS(verS + DE))] },
+      s: `${E2("ÚLTIMA VEZ ", "LAST SEEN ")}${u(visto(x.visto))}`, acts: x.esta ? undefined : [[E2("Cerrar", "Sign out"), "secondary", () => void cerrar(x.id)]] as [string, string, () => void][] }; }), ...mas("ses-mas", s.length - verS, () => setVerS(verS + DE))] },
     // S-94 · Donde ya saliste: siguen siendo conocidos (ahí el código llega aunque otros gasten los suyos) hasta que los olvidas.
     salidos.length ? { type: "sec", t: E2("Dispositivos donde ya saliste", "Devices you signed out of"), s: `${salidos.length}`, fs: "14px" } : null,
-    salidos.length ? { type: "rows", rows: [...salidos.slice(0, verA).map((x) => { const t = rotulo({ ...x, esta: false }, es); return { key: `apa-${x.id}`, ic: disp(x.ua, es).tel || x.plat !== "web" ? "phone" : "globe", t, s: `${E2("SALISTE ", "SIGNED OUT ")}${visto(x.visto).toUpperCase()}`,
+    salidos.length ? { type: "rows", rows: [...salidos.slice(0, verA).map((x) => { const t = rotulo({ ...x, esta: false }, es); return { key: `apa-${x.id}`, ic: disp(x.ua, es).tel || x.plat !== "web" ? "phone" : "globe", t, s: `${E2("SALISTE ", "SIGNED OUT ")}${u(visto(x.visto))}`,
       acts: [[E2("Olvidar", "Forget"), "secondary", () => olvidar(x.id, t)]] as [string, string, () => void][] }; }), ...mas("apa-mas", salidos.length - verA, () => setVerA(verA + DE))] } : null,
     salidos.length ? { type: "note", tone: "info", ic: "shield", s: E2("Recordamos estos dispositivos para que tu código te llegue aunque otra persona gaste intentos con tu número. Si uno ya no es tuyo, olvídalo.", "We remember these devices so your code still reaches you even if someone else uses up attempts with your number. If one is no longer yours, forget it.") } : null,
     { type: "sec", t: E2("Tus datos", "Your data"), fs: "14px" },

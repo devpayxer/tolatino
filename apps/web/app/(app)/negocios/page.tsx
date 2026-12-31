@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { textosT } from "@/lib/cms";
 import { categorias } from "@/lib/directorio";
-import { conteos, destacados, nuevos } from "@/lib/categoria";
+import { conteos, destacados, negociosPorId, nuevos } from "@/lib/categoria";
 import { armarTarjetas } from "@/lib/tarjetas";
 import { ubicacion } from "@/lib/ubicacion";
 import { hoyEnElBarrio } from "@/lib/hoy";
@@ -12,6 +12,12 @@ import { PantallaPronto } from "../PantallaPronto";
 import { Negocios } from "./Negocios";
 import { PieWeb } from "../_legal/PieWeb";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { enOrdenDelDibujo, lineaNueva, nombreNuevo } from "@/lib/categorias-nuevo";
+import { atajosNuevos, textosNuevos } from "@/lib/textos-nuevo";
+import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
+import { NegociosNuevo } from "../limpio/Puerta";
+import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Negocios · To'Latino", "Businesses · To'Latino");
@@ -25,11 +31,25 @@ export default async function Page() {
   const loc = await ubicacion(u);
   if (loc.c.status !== "on") return <PantallaPronto loc={loc} lang={lang} userId={u?.id ?? null} />;
   const CIUDAD = loc.ciudad, ciudad = loc.c;
+  const limpio = await clienteLimpio();
   const [cats, n, dest, nue, lineas, hoy, recs] = await Promise.all([
-    categorias(lang, loc.ciudad), conteos(loc), destacados(loc, 6), nuevos(loc, 6),
+    categorias(lang, loc.ciudad), conteos(loc), destacados(loc, 6), nuevos(loc, limpio ? 18 : 6),
     db().query<{ id: string; l: string | null }>("select id, page->'subs_line'->>$1 as l from categories", [lang]).then((r) => new Map(r.rows.map((x) => [x.id, x.l]))),
-    hoyEnElBarrio(ciudad.id, null, null, loc, 10), recomendadosPorVecinos(ciudad.id, u?.id ?? null, 4),
+    limpio ? null : hoyEnElBarrio(ciudad.id, null, null, loc, 10), recomendadosPorVecinos(ciudad.id, u?.id ?? null, 4),
   ]);
+  // 30 dic (MF) · La app nueva del cliente: lo mismo, con el dibujo aprobado. Dos consultas fijas más (la foto y el tipo de los recomendados).
+  if (limpio || !hoy) {
+    const [d, w, r] = await Promise.all([tarjetasLimpias(CIUDAD, dest, lang, u?.id ?? null), tarjetasLimpias(CIUDAD, nue, lang, u?.id ?? null), negociosPorId(loc, recs.map((x) => x.id)).then((L) => tarjetasLimpias(CIUDAD, L, lang, u?.id ?? null))]);
+    const de = new Map(r.map((x) => [x.id, x])), J = atajosNuevos(t.intents, lang), listo = (x: (typeof w)[number]) => Number(!!(x.photo || x.video)) + Number(x.open), N = textosNuevos(t, lang);
+    return (<>
+      <NegociosNuevo titulo={t.negTitle.replace("{c}", ciudad.name)} es={lang === "es"} destacados={d} nuevos={[...w].sort((a, b) => listo(b) - listo(a)).slice(0, 6)}
+        intenciones={[{ l: J.abierto, i: "hora", href: "/abierto" }, { l: J.delivery, i: "moto", href: "/c/comida?f=delivery" }, { l: J.verificados, i: "ok", href: "/buscar?f=verified" }, { l: J.cita, i: "cal", href: "/buscar?f=cita" }, { l: J.domicilio, i: "casa", href: "/buscar?f=domicilio" }, { l: lang === "es" ? "Sin cita" : "Walk-in", i: "giro", href: "/buscar?f=walk" }, { l: J.pago, i: "tarj", href: "/buscar?f=online" }]}
+        cats={enOrdenDelDibujo(cats).map((x) => ({ id: x.id, slug: x.slug, l: nombreNuevo(x.id, x.label, lang), linea: lineaNueva(x.id, lineas.get(x.id) ?? "", lang), n: n.get(x.id) ?? 0, icono: <IconoCliente k={ICONO_DE_CATEGORIA[x.id] ?? "k-pagina"} /> }))}
+        recs={recs.map((x) => { const y = de.get(x.id); return { ...x, foto: y?.photo ?? null, que: y?.que ?? "", donde: y?.donde ?? "", verificado: y?.verified ?? false }; })} iconoPublica={<IconoCliente k="k-pagina" n={76} />}
+        t={{ cats: t.catsSec, dest: N.destacados.replace("{c}", ciudad.name), nuevos: N.nuevos, seeAll: t.seeAll, publica: { allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: N.publicaT, publishBody: N.publicaB, publishCta: t.publishCta } }} />
+      <PieWeb />
+    </>);
+  }
   const [tDest, tNue] = await Promise.all([armarTarjetas(CIUDAD, dest, lang, u?.id ?? null), armarTarjetas(CIUDAD, nue, lang, u?.id ?? null)]);
   const c = ciudad?.name ?? "", l = ciudad ? `${ciudad.name.toUpperCase()}, ${ciudad.state}` : "";
   const I = t.intents;

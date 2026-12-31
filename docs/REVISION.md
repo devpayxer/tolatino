@@ -7,6 +7,22 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 30 dic · Cliente nuevo, sección 7: Ayuda, El Compa y tu negocio (sin servir todavía, detrás de `cliente.limpio`, apagado)
+- **Qué trae:** Ayuda, Escríbenos, tus casos, reportar, «Creo que me discriminaron», el Centro de ayuda y El Compa; publicar un negocio (los 5 pasos), recuperar, pasar y recibir un negocio, y recomendar. La lista marcada está en `docs/diseno/plan/cliente-nuevo-seccion-7.md`.
+- **Elegido mientras tanto (se puede cambiar):** donde el dibujo trae «Lo que más nos preguntan», salen los temas y artículos de verdad; Recomienda un negocio conserva «Cómo funciona» y «Por qué lo recomiendas».
+- **Qué mirar:** con la app nueva encendida en el sandbox: pregúntale algo a El Compa y pide una persona; publica un negocio de prueba entero; pásalo a otro teléfono y acéptalo; ponlo todo en inglés.
+- Comparado con (BU, de lo que ya se sabe de ellas, sin volver a abrirlas): Uber y DoorDash para la ayuda (primero lo tuyo reciente, luego los temas, y una persona siempre a mano); Google Business Profile para pasar el negocio (nada cambia hasta que la otra persona acepta).
+
+## 30 dic · Cliente nuevo, sección 4: Comunidad y Eventos (sin servir todavía, detrás de `cliente.limpio`, apagado)
+- **Qué trae:** el muro, el hilo, publicar, el vecino, el rango, la tabla, las monedas, los mensajes y «Hoy en el barrio»; la cartelera, el evento, escoger, pagar, la orden, transferir, cancelar, Mis boletos y publicar un evento. La lista marcada está en `docs/diseno/plan/cliente-nuevo-seccion-4.md`.
+- **Elegido mientras tanto (se puede cambiar):** la escalera de rangos enseña 4 y «Ver los 10»; en computadora, Hoy y los mensajes van sin la columna de la derecha, como el dibujo.
+- **Qué mirar:** con la app nueva encendida en el sandbox: abre una pregunta y contesta un comentario; compra dos boletos y una mesa; transfiere uno y cancela otro; ponlo todo en inglés.
+- Comparado con (BU): Nextdoor y Reddit para Comunidad; Eventbrite y Dice para Eventos.
+
+## 30 dic · Cliente nuevo, sección 1 (sin servir todavía, detrás de `cliente.limpio`, apagado)
+- **Qué trae:** la cabecera, la barra y el pie, Inicio, Negocios, la lista de categoría, Buscar, el mapa y la ciudad, con el dibujo aprobado. La lista de todo lo que hace hoy, marcada, está en `docs/diseno/plan/cliente-nuevo-seccion-1.md`.
+- **Por confirmar:** el orden de los bloques del Inicio es el que guardaste en Super Admin; si una ciudad no lo ha tocado, es el del dibujo.
+- **Qué mirar:** Super Admin › Sistema, «App nueva del cliente», encender en el sandbox; y luego Inicio, Comida con un filtro, el mapa, buscar «barbería abierta ahora» y cambiar de ciudad.
 ## 30 dic · Cliente nuevo, secciones 2 y 5: la página del negocio (sin servir todavía, detrás de `cliente.limpio`, apagado)
 - **Qué trae:** la página de cualquier negocio de las 17 categorías con el dibujo aprobado, y todo lo que se pide desde ella: citas, mesas, visitas, apartar, mercado, mayoreo, renta, viajes, fiestas, inscripciones y empleos. La lista de lo que hace hoy, marcada, está en `docs/diseno/plan/cliente-nuevo-seccion-2-lista.md`.
 - **Por confirmar:** en la computadora, la tarjeta de la derecha abre la hoja para escoger la cita, en vez de llevar el formulario dentro; y las iniciales junto al nombre ya no salen cuando el negocio no tiene logo.

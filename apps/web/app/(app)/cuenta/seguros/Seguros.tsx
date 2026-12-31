@@ -10,12 +10,14 @@ import type { OpcionesSeguro, Seguro } from "@/lib/mis-seguros";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { seguroGuardar, seguroQuitar, seguroUsar } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useRotulo } from "../limpio/Interruptor";
 
 const TIPOS = [["medicaid", "Medicaid", "Medicaid"], ["medicare", "Medicare", "Medicare"], ["chip", "CHIP (niños)", "CHIP (kids)"], ["priv", "Seguro del trabajo o privado", "Employer or private"], ["none", "No tengo seguro", "No insurance"]] as const;
 const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For my child"], ["otro", "Para otra persona", "For someone else"]] as const;
 
 export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros: Seguro[]; op: OpcionesSeguro }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [form, setForm] = useState(seguros.length === 0);
   const [f, setF] = useState({ kind: "", plan: "", num: "", para: "yo" });
@@ -48,7 +50,7 @@ export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros:
   ] : [
     seguros.length ? { type: "rows", rows: seguros.map((x) => ({
       key: x.id, ic: "insurance", al: "flex-start" as const, t: es ? x.nombre.es : x.nombre.en, tag: x.principal ? [E2("PRINCIPAL", "MAIN"), "action"] as [string, string] : null,
-      s: [x.last4 ? `••• ${x.last4}` : "", paraL(x.para)].filter(Boolean).join(" · ").toUpperCase(),
+      s: u([x.last4 ? `••• ${x.last4}` : "", paraL(x.para)].filter(Boolean).join(" · ")),
       acts: [...(x.principal ? [] : [[E2("Usar este", "Use this one"), "secondary", () => start(async () => { const r = await conRed(() => seguroUsar(x.id)); if (r.ok) { ui.toast(E2("Ahora es tu seguro principal.", "Now your main insurance.")); refrescar(router); } else ui.toast(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); })] as [string, string, () => void]]),
         [E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar este seguro?", "Remove this insurance?"), sub: E2("Las citas que ya pediste no cambian.", "Visits you already requested do not change."), yes: E2("Quitar", "Remove"), peligro: true,
           onYes: () => start(async () => { const r = await conRed(() => seguroQuitar(x.id)); if (r.ok) { ui.toast(E2("Seguro quitado.", "Insurance removed.")); refrescar(router); } else ui.toast(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }) })] as [string, string, () => void]],

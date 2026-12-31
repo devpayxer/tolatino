@@ -1,7 +1,7 @@
 "use client";
 /* 30 dic (LV, MF) · El Inicio nuevo del cliente, del dibujo aprobado. Los mismos datos, bloques y orden que Inicio.tsx (los manda el Super Admin); un bloque apagado no sale. */
 import { Foto } from "@tolatino/ui";
-import { bajito, enFrase, Ic, Riel, Seccion, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Ic, Riel, Seccion, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
@@ -11,32 +11,38 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { SemanaDatos } from "@/lib/evt-publico";
 import { finHoy, tarjetaHoy, type Historia } from "@/lib/hoy-comun";
 import type { TarjetaL } from "@/lib/tarjetas-limpias";
-import { VisorHoy } from "../VideoNegocio";
 import { BarrioLimpio } from "./Barrio";
-import { CercaLista, CercaMapa, type MapaDatos } from "./Cerca";
+import { CercaMapa, type MapaDatos } from "./Cerca";
 import { SemanaLimpia } from "./Semana";
 import { TarjetaLimpia } from "./Tarjeta";
 
 export type CatNueva = { id: string; label: string; slug: string; icono: ReactNode };
 type T = { allCats: string; openNow: string; seeAll: string; publishTitle: string; publishBody: string; publishCta: string };
 export type InicioNuevoProps = { h: Record<string, string>; t: T; es: boolean; bloques: { key: BloqueHome; on: boolean }[]; aviso: string | null; anuncios: Anuncio[]; semana: SemanaDatos | null; cats: CatNueva[]; abierto: TarjetaL[]; hoy: Historia[]; hoySemana: boolean;
-  barrio: BarrioHablando | null; abrir: string | null; conSesion: boolean; mapa: MapaDatos | null; iconoPublica: ReactNode };
+  barrio: BarrioHablando | null; abrir: string | null; conSesion: boolean; mapa: MapaDatos | null; iconoPublica: ReactNode; enMarcha?: ReactNode /* «Tu pedido en marcha» (limpio/OtroDia.tsx) */ };
 
 export function PublicaLimpia({ t, icono, fila }: { t: T; icono: ReactNode; fila?: boolean }) {
   const router = useRouter();
   return <section className="lc-publi" data-bloque="publica" data-fila={fila ? "" : undefined}><span aria-hidden="true">{icono}</span><div><h2>{t.publishTitle}</h2><p>{t.publishBody}</p><button type="button" className="lc-b1" onClick={() => router.push("/publica")}>{t.publishCta}</button></div></section>;
 }
-/* Un aviso de «Hoy en el barrio»: se abre entero (todos los avisos del negocio) y al final va a su página. */
+/* «Hoy en el barrio»: una tarjeta vertical por novedad, un negocio detrás de otro (primero la de cada uno, luego sus demás). Tocarla abre la página del negocio, como en el modelo; una detrás de otra se ven en «Ver todo». */
 export function HoyLimpio({ L, es }: { L: Historia[]; es: boolean }) {
-  const [v, setV] = useState<Historia | null>(null);
-  return <><Riel className="lc-hoyr" antes={dosIdiomas(es, "Anterior", "Previous")} despues={dosIdiomas(es, "Siguiente", "Next")}>{L.map((x) => { const c = tarjetaHoy(x, es), p = c.posts[0]!, foto = p.image ?? x.logo; return (
-    <button key={x.id} type="button" className="lc-hoy" data-hoy={x.id} data-fin={finHoy(x)} data-lisa={foto ? undefined : ""} aria-haspopup="dialog" onClick={() => setV(x)}>
-      {foto ? <Foto src={foto} alt="" ancho={240} /> : null}{c.posts.length > 1 ? <span className="lc-pasos" aria-hidden="true">{c.posts.map((_, i) => <i key={i} />)}</span> : null}
-      <span><small>{x.nombre}{c.distance ? `, ${bajito(c.distance)}` : ""}</small><b>{p.text}</b><small>{enFrase(p.type.split(" · ")[0])}{p.ago ? `, ${bajito(p.ago)}` : ""}</small></span></button>); })}</Riel>
-    {v ? <VisorHoy h={v} es={es} onClose={() => setV(null)} /> : null}</>;
+  const router = useRouter();
+  const N = L.flatMap((h) => h.avisos.map((_, k) => ({ h, k }))).sort((a, b) => a.k - b.k).slice(0, 10), vistas = new Set<string>();
+  return <Riel className="lc-hoyr" antes={dosIdiomas(es, "Anterior", "Previous")} despues={dosIdiomas(es, "Siguiente", "Next")}>{N.map(({ h: x, k }) => { const p = tarjetaHoy(x, es).posts[k]!, cand = p.image ?? x.logo, foto = cand && !vistas.has(cand) ? cand : null; if (foto) vistas.add(foto); return (
+    <button key={x.avisos[k]!.id} type="button" className="lc-hoy" data-hoy={x.id} data-aviso={x.avisos[k]!.id} data-fin={finHoy(x)} data-lisa={foto ? undefined : ""} onClick={() => router.push(`/n/${x.id}`)}>
+      {foto ? <Foto src={foto} alt="" ancho={N.length < 2 ? 1200 : 240} /> : <Ic n="camp" s={52} />}
+      <span><small>{x.nombre}</small><b>{p.text}</b><small>{p.ago ? enFrase(p.ago) : enFrase(p.type.split(" · ")[0])}</small></span></button>); })}</Riel>;
 }
 
-export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, abierto, hoy, hoySemana, barrio, abrir, conSesion, mapa, iconoPublica }: InicioNuevoProps) {
+/* El aviso del día: la primera frase en fuerte y una X para quitarlo (vuelve al abrir la app otra vez, como en el modelo). */
+const quitados = new Set<string>();
+function Anun({ id, t, es, ...p }: { id: string; t: string; es: boolean; [k: `data-${string}`]: string }) {
+  const [no, setNo] = useState(quitados.has(id)), m = /^(.+?[.!?])\s+(.+)$/s.exec(t); if (no) return null;
+  return <div className="lc-anun" role="note" {...p}><Ic n="camp" s={20} /><p>{m ? <><b>{m[1]}</b> {m[2]}</> : t}</p><button type="button" className="lc-red" aria-label={dosIdiomas(es, "Quitar aviso", "Dismiss notice")} onClick={() => { quitados.add(id); setNo(true); }}><Ic n="x" s={18} /></button></div>;
+}
+
+export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, abierto, hoy, hoySemana, barrio, abrir, conSesion, mapa, iconoPublica, enMarcha }: InicioNuevoProps) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), { avisar, aviso: corto } = useAvisoCorto();
   const on = (k: BloqueHome) => bloques.find((b) => b.key === k)?.on !== false;
   const B: Partial<Record<BloqueHome, ReactNode>> = {
@@ -50,11 +56,12 @@ export function InicioNuevo({ h, t, es, bloques, aviso, anuncios, semana, cats, 
   return (
     <div data-lc="" data-pantalla="APP-HOME" className="lc-pag">
       <h1 className="lc-oculto">To&#39;Latino</h1>
-      {anuncios.map((a) => <div key={a.id} className="lc-anun" role="note" data-anuncio={a.id}><Ic n="camp" s={20} /><p>{a.text}</p></div>)}
-      {aviso ? <div className="lc-anun" role="note" data-aviso-ciudad=""><Ic n="camp" s={20} /><p>{aviso}</p></div> : null}
+      {anuncios.map((a) => <Anun key={a.id} id={`a${a.id}`} t={a.text} es={es} data-anuncio={String(a.id)} />)}
+      {aviso ? <Anun id={`c${aviso}`} t={aviso} es={es} data-aviso-ciudad="" /> : null}
       {on("categorias") ? <nav className="lc-cats" data-bloque="categorias" aria-label={E2("Categorías", "Categories")}>{cats.map((c) => <Link key={c.id} href={`/c/${c.slug}`} prefetch={false}><span>{c.icono}</span>{c.label}</Link>)}<Link href="/negocios" prefetch={false}><span className="lc-mast"><Ic n="mas" s={26} /></span>{t.allCats}</Link></nav> : null}
+      {enMarcha ?? null}
       {bloques.filter((b) => b.on).map((b) => <Fragment key={b.key}>{B[b.key]}</Fragment>)}
-      {mapa ? <Seccion t={E2("Cerca de ti", "Near you")} ver={E2("Ver mapa", "See map")} onVer={() => router.push("/mapa")} data-bloque="cerca"><div className="lc-cerm" data-solo={publica ? undefined : ""}><div><CercaMapa es={es} m={mapa} />{mapa.cercanos?.length ? <CercaLista es={es} l={mapa.cercanos} /> : null}</div>{publica}</div></Seccion> : publica ? <div className="lc-sec">{publica}</div> : null}
+      {mapa ? <Seccion t={E2("Cerca de ti", "Near you")} ver={t.seeAll} onVer={() => router.push("/mapa")} data-bloque="cerca"><div className="lc-cerm" data-solo={publica ? undefined : ""}><CercaMapa es={es} m={mapa} />{publica}</div></Seccion> : publica ? <div className="lc-sec">{publica}</div> : null}
       {corto}
     </div>);
 }

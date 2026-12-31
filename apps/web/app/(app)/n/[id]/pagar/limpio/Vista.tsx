@@ -1,6 +1,8 @@
 "use client";
 /* 30 dic (LV, MG) · Pagar, con el dibujo aprobado (interruptor cliente.limpio). Solo pinta lo que le da Pagar.tsx (tipos.ts): cómo se cobra, los precios, los plazos y lo que se envía no
    viven aquí. Como DoorDash y Uber Eats (una lista de filas que abren su hoja, y el botón con el total siempre a la mano). */
+import { OtraPropina } from "../../../../limpio/OtraPropina";
+import { Foto } from "@tolatino/ui";
 import { Hoja, Ic } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, BarraLf, CantidadLf, CampoLf, DiasLf, DiceLf, FilaLf, HorasLf, Ico, Kv, OpcionLf, PildoraLf, UnaDeLf, VacioLf } from "@tolatino/ui/limpio-formas";
 import { useEffect, useState } from "react";
@@ -20,7 +22,7 @@ import type { DatosPagar } from "./tipos";
 
 const tx = (m: { es: string; en: string }, es: boolean) => (es ? m.es : m.en);
 type Cual = "dir" | "entregar" | "cuando" | "alergia" | "cupon" | "propina" | "parada";
-const DOW = { es: ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 const ETI: Record<string, [string, string]> = { casa: ["Casa", "Home"], trabajo: ["Trabajo", "Work"], otra: ["Otra", "Other"] };
 const calle = (d: { street: string; apt: string | null }) => [d.street, d.apt].filter(Boolean).join(", ");
 /* El botón: la acción a la izquierda y el monto a la derecha. Leído entero sigue siendo «Enviar pedido · $49.03». */
@@ -41,7 +43,7 @@ export function PagarNuevo(p: DatosPagar) {
       {F.cargando ? <p className="lc-gris">{E2("Buscando los días…", "Loading days…")}</p> : null}{F.error ? <p role="alert" className="lf-err">{F.error}</p> : null}
       {!F.cargando && !F.error && !F.dias.length ? <p role="alert" className="lf-err">{p.hayEnc ? E2("No quedan días disponibles para este encargo.", "There are no days left for this special order.") : E2("No quedan días disponibles para este pedido.", "There are no days left for this order.")}</p> : null}
       {F.dias.length ? <><h3>{E2("Qué día", "Which day")}</h3>
-        <DiasLf l={E2("Qué día", "Which day")} sel={F.diaE} onSel={F.elegirDia} dias={F.dias.map((d) => { const f = new Date(`${d.fecha}T12:00:00Z`); return { id: d.fecha, dow: DOW[es ? "es" : "en"][f.getUTCDay()]!, num: String(f.getUTCDate()), off: d.lleno, nota: E2("Lleno", "Full"), l: `${es ? d.dia.es : d.dia.en}${d.lleno ? E2(", lleno", ", full") : ""}` }; })} />
+        <DiasLf l={E2("Qué día", "Which day")} sel={F.diaE} onSel={F.elegirDia} dias={F.dias.map((d) => { const f = new Date(`${d.fecha}T12:00:00Z`); return { id: d.fecha, dow: DOW(es)[f.getUTCDay()]!, num: String(f.getUTCDate()), off: d.lleno, nota: E2("Lleno", "Full"), l: `${es ? d.dia.es : d.dia.en}${d.lleno ? E2(", lleno", ", full") : ""}` }; })} />
         {F.dias.some((d) => d.lleno) ? <p data-llenos className="lf-leg">{E2("Sin cupo: ", "Fully booked: ")}{F.dias.filter((d) => d.lleno).map((d) => (es ? d.dia.es : d.dia.en)).join(", ")}</p> : null}
         {F.diaOk ? <><h3>{dl ? E2("A qué hora llega", "What time it arrives") : E2("A qué hora", "What time")}</h3>
           <p data-dia-elegido className="lc-gris">{es ? F.diaOk.dia.es : F.diaOk.dia.en}{F.diaOk.quedan != null && F.diaOk.quedan <= 3 ? E2(F.diaOk.quedan === 1 ? ", queda 1 lugar" : `, quedan ${F.diaOk.quedan} lugares`, `, ${F.diaOk.quedan} ${F.diaOk.quedan === 1 ? "spot" : "spots"} left`) : ""}</p>
@@ -92,7 +94,7 @@ export function PagarNuevo(p: DatosPagar) {
 
         <h2>{E2("Tu pedido", "Your order")} <small className="lf-junto">{p.k.cuantos}</small></h2>
         {p.lines.map((l, i) => { const it = m.items[l.id]!, s = p.resumenDe(l); return (
-          <div className="lf-ren" key={`${l.id}-${i}`} data-linea={l.id}>{it.img ? <img src={it.img} alt="" loading="lazy" /> : <span className="lf-sinf"><Ic n="img" /></span>}
+          <div className="lf-ren" key={`${l.id}-${i}`} data-linea={l.id}>{it.img ? <Foto src={it.img} alt="" ancho={64} /> : <span className="lf-sinf"><Ic n="img" /></span>}
             <div><b>{it.name}</b>{s ? <small>{s}</small> : null}<small>{money(p.precioDe(l))}</small></div>
             {p.cantidad ? <CantidadLf q={l.q} menosL={E2(`Quitar uno de ${it.name}`, `Remove one ${it.name}`)} masL={E2(`Agregar uno de ${it.name}`, `Add one ${it.name}`)} onMenos={() => setAviC(p.cantidad!(i, -1))} onMas={() => setAviC(p.cantidad!(i, 1))} /> : <b>{l.q}×</b>}
           </div>); })}
@@ -137,7 +139,7 @@ export function PagarNuevo(p: DatosPagar) {
       </div>
       <div data-screen-label="Checkout · barra" className="lf-barra">{boton}</div>
 
-      {h === "dir" ? <DirHoja p={p} cierra={cierra} E2={E2} /> : null}
+      {h === "dir" ? <DirHoja p={p} cierra={cierra} /> : null}
       {h === "entregar" ? <Hoja t={E2("¿Cómo te lo entregan?", "How do you want it delivered?")} cerrarL={cerrarL} onCerrar={cierra} pie={<button type="button" className="lc-gde" onClick={cierra}>{listo}</button>}>
         <div role="radiogroup" aria-label={E2("Cómo te lo entregamos", "How we deliver")}><OpcionLf tipo="radio" nombre="ent" on={p.drop === "mano"} onCambio={() => p.setDrop("mano")} t={E2("En la mano", "Hand it to me")} d={p.conAlcohol ? E2("A una persona de 21 años o más, con su identificación", "To a person aged 21 or older, with ID") : E2("Te lo entregan en persona", "Handed to you in person")} />
           {!p.conAlcohol && !p.conF ? <OpcionLf tipo="radio" nombre="ent" on={p.drop === "puerta"} onCambio={() => p.setDrop("puerta")} t={E2("Dejar en la puerta", "Leave at door")} d={E2("Sin contacto", "No contact")} /> : null}</div>
@@ -148,24 +150,24 @@ export function PagarNuevo(p: DatosPagar) {
         {p.dir ? <OpcionLf tipo="checkbox" on={p.guardar} onCambio={() => p.setGuardar(!p.guardar)} t={E2("Guardar para esta dirección", "Save for this address")} d={calle(p.dir)} /> : null}</Hoja> : null}
       {h === "cuando" ? <Hoja t={E2("¿Para cuándo?", "For when?")} cerrarL={cerrarL} onCerrar={cierra} pie={<button type="button" className="lc-gde" disabled={p.paraOtro && !F.horaOk} onClick={cierra}>{p.paraOtro && !F.horaOk ? E2("Escoge una hora", "Pick a time") : listo}</button>}>
         <div role="radiogroup" aria-label={E2("¿Para cuándo?", "For when?")}>{p.chips.some((c) => c.v === "asap") ? <OpcionLf tipo="radio" nombre="cua" on={!p.paraOtro && p.cuando === "asap"} onCambio={() => { p.elegirOtro(false); p.elegirCuando("asap"); }} t={E2("Lo antes posible", "As soon as possible")} d={p.minutos[p.modo] ? E2(`En ${p.minutos[p.modo]}`, `In ${p.minutos[p.modo]}`) : undefined} /> : null}
-          {p.chips.some((c) => c.v !== "asap") ? <OpcionLf tipo="radio" nombre="cua" on={!p.paraOtro && p.cuando !== "asap"} onCambio={() => { p.elegirOtro(false); p.elegirCuando(p.chips.find((c) => c.v !== "asap")!.v); }} t={E2("Hoy, a otra hora", "Today, at another time")} /> : null}
+          {p.chips.some((c) => c.v !== "asap") ? <OpcionLf tipo="radio" nombre="cua" on={!p.paraOtro && p.cuando !== "asap"} onCambio={() => { p.elegirOtro(false); const otra = p.chips.find((c) => c.v !== "asap"); if (otra) p.elegirCuando(otra.v); }} t={E2("Hoy, a otra hora", "Today, at another time")} /> : null}
           {p.otroDia ? <OpcionLf tipo="radio" nombre="cua" on={p.paraOtro} onCambio={() => p.elegirOtro(true)} t={E2("Otro día", "Another day")} /> : null}</div>
         {!p.paraOtro && p.cuando !== "asap" ? <><h3>{E2("A qué hora", "What time")}</h3><HorasLf l={E2("A qué hora", "What time")} sel={p.cuando} onSel={p.elegirCuando} horas={p.chips.filter((c) => c.v !== "asap").map((c) => ({ id: c.v, t: c.l }))} /></> : null}
         {!p.paraOtro && p.hastaL ? <p className="lf-leg">{p.hastaL}</p> : null}{p.paraOtro ? fechas : null}</Hoja> : null}
       {h === "parada" && pn ? <Hoja t={E2("¿Dónde recoges?", "Where do you pick up?")} cerrarL={cerrarL} onCerrar={cierra}>{pn.paradas.map((x) => <OpcionLf key={x.id} tipo="radio" nombre="par" on={x.id === pn.par.id} onCambio={() => { cierra(); pn.elegir(x.id); }} t={x.lugar} d={`${cuandoEs(x, es)}, ${horasDe(x, es)}`} />)}
         {pn.local ? <OpcionLf tipo="radio" nombre="par" on={false} onCambio={() => { cierra(); pn.elegir(null); }} t={E2("En el negocio", "At the business")} /> : null}</Hoja> : null}
-      {h === "alergia" ? <AlergiaHoja p={p} cierra={cierra} E2={E2} /> : null}
+      {h === "alergia" ? <AlergiaHoja p={p} cierra={cierra} /> : null}
       {h === "cupon" ? <Hoja t={E2("Cupón", "Coupon")} cerrarL={cerrarL} onCerrar={() => { p.cupon.escribe(""); cierra(); }} pie={<button type="button" className="lc-gde" disabled={!p.cupon.en || p.cupon.busca} onClick={() => void p.cupon.aplicar().then((ok) => { if (ok) cierra(); })}>{E2("Aplicar", "Apply")}</button>}>
         <CampoLf l={E2("Código de cupón", "Coupon code")} value={p.cupon.en} onChange={(e) => p.cupon.escribe(e.target.value)} autoCapitalize="characters" autoComplete="off" placeholder={E2("Código", "Code")} error={p.cupon.err || null} /></Hoja> : null}
-      {h === "propina" && p.propina ? <PropinaHoja p={p} cierra={cierra} E2={E2} /> : null}
+      {h === "propina" && p.propina ? <OtraPropina es={p.es} de={p.propina.k === "otro" ? p.propina.otra : ""} poner={p.propina.ponerOtra} cierra={cierra} /> : null}
       {p.hojas}
       {p.hoja && p.pago ? <MetodoPago es={es} tarjetas={p.tarjetas} sel={p.conTarjeta ? p.tarjeta?.pm ?? null : null} declinada={p.declinada} modo={p.pago.modo} pk={p.pago.pk} nota={p.notaTarjeta} onClose={() => p.setHoja(false)} onUsar={p.usar} Vista={TarjetasLimpias}
         efectivo={p.hayEfectivo ? { t: dl ? E2("Efectivo al recibir", "Cash on delivery") : E2("Pagas en el local", "Pay at the store"), d: E2("No se cobra nada en la app", "Nothing is charged in the app"), on: !p.conTarjeta, usar: () => { p.elegirPago("cash"); p.setHoja(false); } } : undefined} /> : null}
     </div>);
 }
 
-type E2T = (a: string, b: string) => string;
-function DirHoja({ p, cierra, E2 }: { p: DatosPagar; cierra: () => void; E2: E2T }) {
+function DirHoja({ p, cierra }: { p: DatosPagar; cierra: () => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(p.es, a, b);
   const [oc, setOc] = useState<string | null>(null), [err, setErr] = useState(false);
   const elige = async (id: string) => { if (oc || id === p.dir?.id) return; setOc(id); setErr(false); const ok = await p.elegirDir(id); setOc(null); if (ok) cierra(); else setErr(true); };
   return <Hoja t={E2("¿A dónde te lo llevan?", "Where should we deliver?")} cerrarL={E2("Cerrar", "Close")} onCerrar={cierra} pie={<button type="button" className="lc-gde" disabled={!!oc} onClick={cierra}>{oc ? E2("Un momento…", "One moment…") : E2("Listo", "Done")}</button>}>
@@ -173,7 +175,8 @@ function DirHoja({ p, cierra, E2 }: { p: DatosPagar; cierra: () => void; E2: E2T
     {err ? <p role="alert" className="lf-err">{E2("No se pudo cambiar. Prueba de nuevo.", "Could not change it. Try again.")}</p> : null}
     <div className="lf-pils"><button type="button" className="lc-lnk lf-agr" onClick={() => p.irDirecciones(true)}><Ic n="mas" s={18} />{E2("Agregar dirección", "Add address")}</button><button type="button" className="lc-lnk lf-agr" onClick={() => p.irDirecciones(false)}><Ico n="lap" s={18} />{E2("Editar", "Edit")}</button></div></Hoja>;
 }
-function AlergiaHoja({ p, cierra, E2 }: { p: DatosPagar; cierra: () => void; E2: E2T }) {
+function AlergiaHoja({ p, cierra }: { p: DatosPagar; cierra: () => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(p.es, a, b);
   const [v, setV] = useState<AlergiaEscrita>(p.alergia), r = alergiaValida(v), hay = v.alergenos.length > 0 || !!v.nota.trim(), habia = p.alergia.alergenos.length > 0 || !!p.alergia.nota.trim(), n = p.m.negocio.nombre;
   const marca = (k: (typeof NUEVE)[number]) => setV({ ...v, alergenos: v.alergenos.includes(k) ? v.alergenos.filter((x) => x !== k) : NUEVE.filter((x) => x === k || v.alergenos.includes(x)) });
   return <Hoja t={E2("¿A qué hay alergia?", "What is the allergy?")} cerrarL={E2("Cerrar", "Close")} onCerrar={cierra} pie={<>{habia ? <button type="button" className="lc-b2" onClick={() => { p.setAlergia(ALERGIA_VACIA); cierra(); }}>{E2("Quitar", "Remove")}</button> : null}<button type="button" className="lc-gde" disabled={!hay || !r.ok} onClick={() => { p.setAlergia(v); cierra(); }}>{E2("Listo", "Done")}</button></>}>
@@ -181,9 +184,4 @@ function AlergiaHoja({ p, cierra, E2 }: { p: DatosPagar; cierra: () => void; E2:
     <div role="group" aria-label={E2("Alergias", "Allergies")} className="lf-pils lf-aire">{NUEVE.map((k) => <PildoraLf key={k} on={v.alergenos.includes(k)} onClick={() => marca(k)}>{E2(NOMBRES[k].n.es, NOMBRES[k].n.en)}</PildoraLf>)}</div>
     <CampoLf area rows={2} data-alergia-nota="" l={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} value={v.nota} autoComplete="off" onChange={(e) => setV({ ...v, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} error={r.ok ? null : E2(r.msg.es, r.msg.en)} ayuda={<span data-alergia-sin-nombres>{E2("No escribas nombres ni edades: la cocina solo necesita saber la alergia.", "Do not write names or ages: the kitchen only needs to know the allergy.")}</span>} />
     <p data-alergia-aviso className="lf-leg">{E2("Ninguna cocina puede garantizar cero contacto con un alérgeno. Si tu alergia es grave, llama antes de pedir. La ve quien atiende tu pedido en el negocio; quien lo reparte, no.", "No kitchen can guarantee zero contact with an allergen. If your allergy is severe, call before ordering. Whoever handles your order at the business sees it; the driver does not.")}</p></Hoja>;
-}
-function PropinaHoja({ p, cierra, E2 }: { p: DatosPagar; cierra: () => void; E2: E2T }) {
-  const P = p.propina!, [v, setV] = useState(P.k === "otro" ? P.otra : ""), mal = v ? P.mal(v) : null;
-  return <Hoja t={E2("Otra propina", "Another tip")} cerrarL={E2("Cerrar", "Close")} onCerrar={cierra} pie={<button type="button" className="lc-gde" disabled={!v || !!mal} onClick={() => { P.ponerOtra(v); cierra(); }}>{v && !mal ? E2("Dejar esta propina", "Leave this tip") : E2("Escribe cuánto", "Enter an amount")}</button>}>
-    <div data-propina-otra><CampoLf oculta antes="$" l={E2("Monto de la propina", "Tip amount")} inputMode="decimal" autoComplete="off" value={v} maxLength={8} placeholder="0" onChange={(e) => setV(e.target.value)} error={mal} ayuda={E2("Hasta $100. Con 0 no dejas propina.", "Up to $100. With 0 you leave no tip.")} /></div></Hoja>;
 }

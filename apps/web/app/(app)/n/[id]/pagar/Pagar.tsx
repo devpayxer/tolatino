@@ -39,7 +39,7 @@ import dynamic from "next/dynamic";
 import { dirPredeterminada } from "../../../cuenta/acciones";
 import type { DatosPagar, DirPagar } from "./limpio/tipos";
 
-const PagarNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PagarNuevo)); // 30 dic (LV) · solo se baja con cliente.limpio encendido
+const PagarNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PagarNuevo), { loading: () => null }); // 30 dic (LV) · solo se baja con cliente.limpio encendido
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
@@ -499,7 +499,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
       modos: hayEnc ? (encDlv && encPick && !sinRecoger && (!fe?.ok || fe.entrega?.ofrece !== false) ? ["delivery", "pickup"] : []) : paraOtro ? modosO : est.modes, elegirModo: (k) => { cambiaModo(k); if (conF) { setHoraE(null); setErrF(null); } },
       minutos: { delivery: ya && D ? min(D.d1 + C.extra, D.d2 + C.extra) : null, pickup: ya ? min(est.readyMin + C.extra, est.readyMin + C.extra) : null },
       soloEntrega: hayEnc && dl && !(encPick && !sinRecoger && (!fe?.ok || fe.entrega?.ofrece !== false)), soloRecoger: hayEnc && !dl && !encDlv, sinEntrega: hayEnc && !dl && !encDlv && est.encargos.entrega && fe?.ok && fe.entrega?.porque ? (es ? fe.entrega.porque.es : fe.entrega.porque.en) : null,
-      dir: dirV ? { id: dirV.id, label: dirV.label, street: dirV.street, apt: dirV.apt ?? null } : null, dirs: limpio.dirs, irDirecciones: (nueva) => router.push(`/cuenta/direcciones${nueva ? "/nueva" : ""}?volver=${aqui}`),
+      dir: dirV ? { id: dirV.id, label: dirV.label, street: dirV.street, apt: dirV.apt ?? null } : null, dirs: limpio.dirs, irDirecciones: (nueva) => router.push(nueva ? `/cuenta/direcciones/nueva?volver=${aqui}` : `/cuenta/direcciones?volver=${aqui}`),
       elegirDir: async (id) => { const r = await dirPredeterminada(id).catch(() => null); if (!r?.ok) return false; refrescar(router); return true; },
       local: { t: alConf && paraOtro && zona ? E2(`Zona de ${zona}`, `${zona} area`) : alConf ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : m.negocio.direccion ?? m.negocio.nombre,
         d: alConf && paraOtro ? E2("La dirección se ve cuando el negocio acepte.", "The address shows once the business accepts.") : m.negocio.pickupNote || E2("Di tu número de pedido.", "Give your order number."),

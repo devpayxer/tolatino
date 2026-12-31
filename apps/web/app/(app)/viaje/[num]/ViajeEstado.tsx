@@ -9,6 +9,7 @@ import { verAviso } from "@/lib/ver-aviso";
 import { cancelaViaje } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { lineaTrans } from "@/lib/transporte-comun";
@@ -23,6 +24,9 @@ import { dicePago, quedoPago, rotuloPago } from "@/lib/como-se-pago";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 import { fotoFondo } from "@tolatino/ui";
 
+// La vista con el estilo nuevo (cliente.limpio): se pide solo con el interruptor encendido.
+const ViajeLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.ViajeLimpio), { loading: () => null });
+const TarjetasLimpias = dynamic(() => import("../../pago/limpio/Tarjetas").then((m) => m.TarjetasLimpias), { loading: () => null });
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
@@ -32,7 +36,7 @@ const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-
 const DS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 const MS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo = false }: { bajo?: boolean; franja?: ReactNode; enLugar?: boolean; x: ViajeVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo = false, dib = null }: { dib?: ReactNode /* cliente.limpio: el dibujo del estado; sin él, la pantalla de siempre */; bajo?: boolean; franja?: ReactNode; enLugar?: boolean; x: ViajeVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(lineaTrans([x.k]));
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
@@ -138,17 +142,52 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
   const noLl = x.ayuda === "abierta" || (x.ayuda === "decidida" && !x.salida.pregunta) ? null : x.salida.noLlego;
   const abierto = ["pending", "change_proposed", "confirmed"].includes(x.status);
   const llegar = () => abrirComoLlegar({ dir: x.from ? nm(x.from) : x.negocio.direccion ?? B });
+  const volver = () => router.push(`/n/${x.negocio.id}`), llamar = () => { location.href = `tel:${x.negocio.telefono}`; }, faltaTarjeta = !!pago && !tarjeta;
+  // Lo que se dice y lo que hace cada decisión, una sola vez para las dos vistas.
+  const T = {
+    alt: x.alt ? E2(`Pediste ${cuando}. Te proponen ${dL(x.alt.ymd)} a las ${horaL(x.alt.m)}.`, `You asked for ${cuando}. They propose ${dL(x.alt.ymd)} at ${horaL(x.alt.m)}.`) : "",
+    cambio: !x.cambio ? "" : x.cambio.cents != null ? E2(`${B} te baja el precio de ${dinero(x.tot)} a ${dinero(x.cambio.cents)}.`, `${B} lowers the price from ${dinero(x.tot)} to ${dinero(x.cambio.cents)}.`) : E2(`${B} te pide cambiar a ${dL(x.cambio.ymd ?? x.ymd)} a las ${horaL(x.cambio.m ?? x.m)}.`, `${B} asks to change to ${dL(x.cambio.ymd ?? x.ymd)} at ${horaL(x.cambio.m ?? x.m)}.`),
+    igual: E2(`Si no aceptas, queda ${cuando} por ${dinero(x.tot)}.`, `If you do not accept, it stays ${cuando} for ${dinero(x.tot)}.`),
+    noLl: x.salida.pregunta ? E2("¿Llegaste bien?", "Did you arrive well?") : noLl === "equipo" && x.detalle === "camino" ? E2(`${B} marcó que ya salió`, `${B} marked that it left`) : E2("¿Todavía no llegan?", "Not there yet?"),
+    noLlD: x.salida.pregunta ? E2(`${B} no marcó cómo terminó.`, `${B} did not mark how it ended.`) : noLl === "espera" ? E2(`Llámalos primero. Si no llegan, desde las ${x.salida.desde} cancelas gratis.`, `Call them first. If they do not come, from ${x.salida.desde} you can cancel for free.`)
+      : noLl === "cancela" ? `${E2("Ya puedes cancelar gratis.", "You can now cancel for free.")} ${pideCx || sinCargo}` : E2("Si no llegó contigo, lo revisa el equipo de To’Latino.", "If it did not reach you, the To’Latino team reviews it."),
+    precio: !P ? "" : enLugar ? E2(`${B} te manda el precio cerrado: ${dinero(P.cents)}. Al aceptarlo no se cobra nada: pagas en el lugar.`, `${B} sends the fixed price: ${dinero(P.cents)}. Nothing is charged when you accept it: you pay in person.`) : E2(`${B} te manda el precio cerrado: ${dinero(P.cents)}. Al aceptarlo se cobra con tu tarjeta.`, `${B} sends the fixed price: ${dinero(P.cents)}. When you accept it, your card is charged.`),
+    tarjeta: tarjeta ? tarjetaL(tarjeta) : tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Elige la tarjeta", "Choose the card"), tarjetaB: tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"),
+    aceptar: P ? (faltaTarjeta ? (tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card")) : `${E2("Aceptar", "Accept")} ${dinero(P.cents)}`) : "",
+    bajo: E2("El precio bajó mientras reservabas: vale lo que ves aquí.", "The price went down while you were booking: what you see here is what applies."),
+    incluye: (cotK ? !!P?.inc : x.inc.length > 0) ? `${E2("Incluye: ", "Includes: ")}${cotK ? P!.inc : x.inc.map((z) => nm(z)).join(" · ")}. ${E2("Nada se agrega al llegar.", "Nothing is added on arrival.")}` : null,
+    vale: !x.tot && x.k !== "cotiza" ? E2("Gratis", "Free") : null,
+  };
+  const si = () => void hacer("aceptar", E2("Listo: tu viaje quedó confirmado", "Done: your trip is confirmed")), noSirve = () => void hacer("nogracias", retenido ? E2("Listo: liberamos lo retenido", "Done: we released the hold") : E2("Listo: cancelado", "Done: cancelled"));
+  const llegue = () => void hacer("llegue", E2("Listo: viaje terminado", "Done: trip finished")), nollego = () => void hacer("nollego", noLl === "cancela" ? E2("Listo: cancelado", "Done: cancelled") : E2("Listo: lo revisa el equipo", "Done: the team is reviewing it")), noLlB = noLl === "cancela" ? E2("No llegaron: cancelar", "They did not come: cancel") : E2("No llegó", "It did not come");
+  const cancelarYa = () => void hacer("cancelar", E2("Listo: cancelado", "Done: cancelled")), aceptarP = () => (faltaTarjeta ? setHoja(true) : void precio("aceptar")), ayuda = () => router.push(`/viaje/${x.numero}/ayuda`), otra = () => router.push(`/n/${x.negocio.id}?tab=svc`), calificar = () => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`);
+  const hayAlt = x.status === "change_proposed" && !!x.alt, hayPrecio = cotK && x.status === "pending" && x.detalle === "precio" && !!P, conAyuda = x.status === "done" || !!x.ayuda || (x.status === "cancelled" && !!x.motivoNeg), cerrado = ["declined", "expired", "cancelled"].includes(x.status), conLlamar = !!x.negocio.telefono && abierto && noLl !== "espera", conLlegar = vivo && !!(x.from || x.negocio.direccion) && x.k === "asiento";
+  const hojaTarjeta = hoja && pago && P ? (
+    <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} {...(dib ? { Vista: TarjetasLimpias } : {})}
+      nota={`${E2("Para tu mudanza de ", "For your move of ")}${dinero(P.cents)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}
+      onClose={() => setHoja(false)}
+      onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); }} />
+  ) : null;
+  if (dib) return <ViajeLimpio es={es} t={cajaK ? E2("Tu envío", "Your shipment") : cotK ? E2("Tu mudanza", "Your move") : E2("Tu viaje", "Your trip")} numero={x.numero} negocio={B} volver={volver} dibujo={dib} franja={franja} flash={flash} aviso={bajo ? T.bajo : null} error={error} sup={`${nm(x.svc)}, ${B}`} estado={h[3]} color={h[2]} h1={h[4]} d={h[5]} pasos={steps.map((z) => ({ label: z.label ?? "", time: z.time ?? "", state: z.state }))}
+    decide={[...(hayAlt ? [{ etq: "Viaje · otra salida", t: T.alt, botones: [{ t: E2("Aceptar esta salida", "Accept this departure"), al: si }, { t: E2("No me sirve", "Doesn’t work"), al: noSirve }] }] : []),
+      ...(x.cambio ? [{ etq: "Viaje · cambio", t: T.cambio, d: [x.cambio.motivo ? `«${x.cambio.motivo}»` : null, T.igual], botones: [{ t: E2("Aceptar", "Accept"), al: () => void cambiar(true) }, { t: E2("Dejarlo igual", "Keep it as is"), al: () => void cambiar(false) }] }] : []),
+      ...(noLl ? [{ etq: "Viaje · no ha llegado", t: T.noLl, d: [T.noLlD], botones: [...(x.salida.pregunta ? [{ t: E2("Llegué bien", "I arrived well"), al: llegue }] : []), ...(x.ayuda === "decidida" ? [] : noLl !== "espera" ? [{ t: noLlB, al: nollego }] : x.negocio.telefono ? [{ t: E2("Llamar", "Call"), al: llamar }] : [])] }] : []),
+      ...(hayPrecio ? [{ etq: "Mudanza · precio cerrado", t: T.precio, tarjeta: pago ? { t: T.tarjeta, hay: !!tarjeta, dice: T.tarjetaB, abrir: () => setHoja(true) } : null, botones: [{ t: T.aceptar, al: aceptarP }, { t: E2("No, gracias", "No, thanks"), al: () => void precio("no") }] }] : [])]}
+    grande={x.status === "done" ? { t: E2("Calificar", "Rate"), al: calificar } : cerrado ? { t: E2("Reservar otra salida", "Book another departure"), al: otra } : null}
+    acciones={[...(conLlegar ? [{ i: "pin" as const, t: E2("Cómo llegar a la salida", "Directions to the departure"), d: x.from ? nm(x.from) : x.negocio.direccion ?? undefined, al: llegar }] : []), ...(conLlamar ? [{ i: "tel" as const, t: E2("Llamar", "Call"), d: B, al: llamar }] : []), ...(conAyuda ? [{ i: "ayu" as const, t: E2("Ayuda con el viaje", "Trip help"), al: ayuda }] : [])]}
+    cancelar={vivo ? { t: E2("¿Cancelar el viaje?", "Cancel the trip?"), d: regla, no: E2("No, volver", "No, go back"), si: E2("Sí, cancelar", "Yes, cancel"), abre: E2("Cancelar el viaje", "Cancel the trip"), abierto: confirmar, onAbre: setConfirmar, al: cancelarYa } : null}
+    filas={rows} fotos={cotK ? x.fotos : []} dinero={{ v: T.vale ?? dinero(x.tot), est: T.vale ? "" : estDinero, tarjeta: x.pago.l4 ? `${(x.pago.marca ?? "").replace(/^./, (z) => z.toUpperCase())} ${x.pago.l4}`.trim() : null, incluye: T.incluye }} ocupado={ocupado} hojas={<>{V.hoja}{llave.hoja}{hojaTarjeta}</>} />;
   return (
     <div data-screen-label="APP-NEG-TRANS-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver al negocio", "Back to the business")} onClick={() => router.push(`/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver al negocio", "Back to the business")} onClick={volver} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Tu viaje", "Your trip")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${E2("VIAJE #", "TRIP #")}${x.numero} · ${B}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {bajo && !flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-[11px] text-[12.5px] font-semibold">{E2("El precio bajó mientras reservabas: vale lo que ves aquí.", "The price went down while you were booking: what you see here is what applies.")}</div>}
+        {bajo && !flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-[11px] text-[12.5px] font-semibold">{T.bajo}</div>}
         {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Viaje · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
@@ -156,36 +195,34 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{h[4]}</h1>
           {h[5] && <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>}
         </div>
-        {x.status === "change_proposed" && x.alt && (
+        {hayAlt && (
           <div data-screen-label="Viaje · otra salida" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{E2(`Pediste ${cuando}. Te proponen ${dL(x.alt.ymd)} a las ${horaL(x.alt.m)}.`, `You asked for ${cuando}. They propose ${dL(x.alt.ymd)} at ${horaL(x.alt.m)}.`)}</div>
-            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: tu viaje quedó confirmado", "Done: your trip is confirmed"))}>{E2("Aceptar esta salida", "Accept this departure")}</Button></div>
-              <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: liberamos lo retenido", "Done: we released the hold") : E2("Listo: cancelado", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
+            <div className="text-[13.5px] font-bold">{T.alt}</div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={si}>{E2("Aceptar esta salida", "Accept this departure")}</Button></div>
+              <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={noSirve}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
           </div>)}
         {x.cambio && (
           <div data-screen-label="Viaje · cambio" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{x.cambio.cents != null ? E2(`${B} te baja el precio de ${dinero(x.tot)} a ${dinero(x.cambio.cents)}.`, `${B} lowers the price from ${dinero(x.tot)} to ${dinero(x.cambio.cents)}.`) : E2(`${B} te pide cambiar a ${dL(x.cambio.ymd ?? x.ymd)} a las ${horaL(x.cambio.m ?? x.m)}.`, `${B} asks to change to ${dL(x.cambio.ymd ?? x.ymd)} at ${horaL(x.cambio.m ?? x.m)}.`)}</div>
+            <div className="text-[13.5px] font-bold">{T.cambio}</div>
             {x.cambio.motivo && <div className="text-[12.5px] leading-[1.5] text-ink/65">{`«${x.cambio.motivo}»`}</div>}
-            <div className="text-[12.5px] leading-[1.5] text-ink/65">{E2(`Si no aceptas, queda ${cuando} por ${dinero(x.tot)}.`, `If you do not accept, it stays ${cuando} for ${dinero(x.tot)}.`)}</div>
+            <div className="text-[12.5px] leading-[1.5] text-ink/65">{T.igual}</div>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void cambiar(true)}>{E2("Aceptar", "Accept")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void cambiar(false)}>{E2("Dejarlo igual", "Keep it as is")}</Button></div></div>
           </div>)}
         {noLl && (
           <div data-screen-label="Viaje · no ha llegado" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{x.salida.pregunta ? E2("¿Llegaste bien?", "Did you arrive well?") : noLl === "equipo" && x.detalle === "camino" ? E2(`${B} marcó que ya salió`, `${B} marked that it left`) : E2("¿Todavía no llegan?", "Not there yet?")}</div>
-            <div className="text-[12.5px] leading-[1.5] text-ink/65">{x.salida.pregunta ? E2(`${B} no marcó cómo terminó.`, `${B} did not mark how it ended.`) : noLl === "espera" ? E2(`Llámalos primero. Si no llegan, desde las ${x.salida.desde} cancelas gratis.`, `Call them first. If they do not come, from ${x.salida.desde} you can cancel for free.`)
-              : noLl === "cancela" ? `${E2("Ya puedes cancelar gratis.", "You can now cancel for free.")} ${pideCx || sinCargo}` : E2("Si no llegó contigo, lo revisa el equipo de To’Latino.", "If it did not reach you, the To’Latino team reviews it.")}</div>
-            <div className="flex gap-2.5">{x.salida.pregunta && <div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("llegue", E2("Listo: viaje terminado", "Done: trip finished"))}>{E2("Llegué bien", "I arrived well")}</Button></div>}
-              {x.ayuda === "decidida" ? null : noLl !== "espera" ? <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nollego", noLl === "cancela" ? E2("Listo: cancelado", "Done: cancelled") : E2("Listo: lo revisa el equipo", "Done: the team is reviewing it"))}>{noLl === "cancela" ? E2("No llegaron: cancelar", "They did not come: cancel") : E2("No llegó", "It did not come")}</Button></div>
-                : x.negocio.telefono && <div className="flex min-w-0 flex-1"><Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}</div>
+            <div className="text-[13.5px] font-bold">{T.noLl}</div>
+            <div className="text-[12.5px] leading-[1.5] text-ink/65">{T.noLlD}</div>
+            <div className="flex gap-2.5">{x.salida.pregunta && <div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={llegue}>{E2("Llegué bien", "I arrived well")}</Button></div>}
+              {x.ayuda === "decidida" ? null : noLl !== "espera" ? <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={nollego}>{noLlB}</Button></div>
+                : x.negocio.telefono && <div className="flex min-w-0 flex-1"><Button block variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button></div>}</div>
           </div>)}
-        {cotK && x.status === "pending" && x.detalle === "precio" && P && (
+        {hayPrecio && P && (
           <div data-screen-label="Mudanza · precio cerrado" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{enLugar ? E2(`${B} te manda el precio cerrado: ${dinero(P.cents)}. Al aceptarlo no se cobra nada: pagas en el lugar.`, `${B} sends the fixed price: ${dinero(P.cents)}. Nothing is charged when you accept it: you pay in person.`)
-              : E2(`${B} te manda el precio cerrado: ${dinero(P.cents)}. Al aceptarlo se cobra con tu tarjeta.`, `${B} sends the fixed price: ${dinero(P.cents)}. When you accept it, your card is charged.`)}</div>
+            <div className="text-[13.5px] font-bold">{T.precio}</div>
             {pago && <button type="button" onClick={() => setHoja(true)} className="flex items-center gap-3 rounded-[14px] border border-ink/10 px-3.5 py-3 text-left">
-              <Icon name="card" size={16} /><span className="min-w-0 flex-1 text-[13px] font-bold">{tarjeta ? tarjetaL(tarjeta) : tarjetas.length === 0 ? E2("Agrega tu tarjeta", "Add your card") : E2("Elige la tarjeta", "Choose the card")}{tarjeta ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{marcaB(tarjeta.marca)}</span> : null}</span><span className="text-[12px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose")}</span></button>}
-            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon={!!pago && !tarjeta ? "card" : "check"} disabled={ocupado} onClick={() => (!!pago && !tarjeta ? setHoja(true) : void precio("aceptar"))}>{!!pago && !tarjeta ? (tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card")) : `${E2("Aceptar", "Accept")} ${dinero(P.cents)}`}</Button></div>
+              <Icon name="card" size={16} /><span className="min-w-0 flex-1 text-[13px] font-bold">{T.tarjeta}{tarjeta ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{marcaB(tarjeta.marca)}</span> : null}</span><span className="text-[12px] font-bold text-action">{T.tarjetaB}</span></button>}
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon={faltaTarjeta ? "card" : "check"} disabled={ocupado} onClick={aceptarP}>{T.aceptar}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void precio("no")}>{E2("No, gracias", "No, thanks")}</Button></div></div>
           </div>)}
         {steps.length > 0 && <div className="grid"><OrderTracker steps={steps} /></div>}
@@ -197,17 +234,17 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
         <div data-screen-label="Viaje · tu dinero" className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
           <div className="border-b border-ink/[.07] px-[15px] py-3"><span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU DINERO", "YOUR MONEY")}</span></div>
           <div className="px-[15px] py-0.5">
-            <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Precio cerrado", "Fixed price")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span><span className="text-[12.5px] font-bold">{!x.tot && x.k !== "cotiza" ? E2("Gratis", "Free") : `${dinero(x.tot)} · ${estDinero}`}</span></div>
-            {(cotK ? !!P?.inc : x.inc.length > 0) && <div className="border-t border-ink/[.06] py-[11px] text-[12px] font-medium leading-[1.5] text-ink/65">{E2("Incluye: ", "Includes: ")}{cotK ? P!.inc : x.inc.map((z) => nm(z)).join(" · ")}. {E2("Nada se agrega al llegar.", "Nothing is added on arrival.")}</div>}
+            <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Precio cerrado", "Fixed price")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span><span className="text-[12.5px] font-bold">{T.vale ?? `${dinero(x.tot)} · ${estDinero}`}</span></div>
+            {T.incluye && <div className="border-t border-ink/[.06] py-[11px] text-[12px] font-medium leading-[1.5] text-ink/65">{T.incluye}</div>}
           </div>
         </div>
         <div className="flex flex-col gap-2.5">
-          {vivo && (x.from || x.negocio.direccion) && x.k === "asiento" && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar a la salida", "Directions to the departure")}</Button>}
-          {x.negocio.telefono && abierto && noLl !== "espera" && <Button variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button>}
+          {conLlegar && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar a la salida", "Directions to the departure")}</Button>}
+          {conLlamar && <Button variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button>}
           {vivo && <Button variant="ghost" icon="close" onClick={() => setConfirmar(true)}>{E2("Cancelar el viaje", "Cancel the trip")}</Button>}
-          {x.status === "done" && <Button icon="star" onClick={() => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`)}>{E2("Calificar", "Rate")}</Button>}
-          {(x.status === "done" || x.ayuda || (x.status === "cancelled" && x.motivoNeg)) && <Button variant="secondary" icon="help" onClick={() => router.push(`/viaje/${x.numero}/ayuda`)}>{E2("Ayuda con el viaje", "Trip help")}</Button>}
-          {["declined", "expired", "cancelled"].includes(x.status) && <Button variant="secondary" icon="calendar" onClick={() => router.push(`/n/${x.negocio.id}?tab=svc`)}>{E2("Reservar otra salida", "Book another departure")}</Button>}
+          {x.status === "done" && <Button icon="star" onClick={calificar}>{E2("Calificar", "Rate")}</Button>}
+          {conAyuda && <Button variant="secondary" icon="help" onClick={ayuda}>{E2("Ayuda con el viaje", "Trip help")}</Button>}
+          {cerrado && <Button variant="secondary" icon="calendar" onClick={otra}>{E2("Reservar otra salida", "Book another departure")}</Button>}
         </div>
       </div>
       {confirmar && (
@@ -217,17 +254,12 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("¿Cancelar el viaje?", "Cancel the trip?")}</div>
             <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{regla}</p>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, volver", "No, go back")}</Button></div>
-              <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: cancelado", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
+              <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={cancelarYa}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
           </div>
         </div>)}
       {V.hoja}
       {llave.hoja}
-      {hoja && pago && P && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("Para tu mudanza de ", "For your move of ")}${dinero(P.cents)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}
-          onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((z) => z.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); }} />
-      )}
+      {hojaTarjeta}
     </div>
   );
 }
