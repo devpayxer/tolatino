@@ -34,7 +34,9 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 ## Paquetes, uno a la vez
 - **20:** servida.
 - **21:** ef77d4558 (1), 268b54324 (4 y 7), las finales de 2 y 5 y de 3, el panel, S-155, y de esta rama las filas MN, MO y MP con las líneas de `CLAUDE.md` y `VELOCIDAD.md`. Integración ya tiene la 1 y las 4 y 7. Al unir: conservar e77f9df70 entero, regenerar `pruebas/reparto.json`, `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`; el título de S-154 en la rama de Cliente C no pasa a `main`; `ayuda2i` depende de la hora (LAUNCH). Una verificación completa común (MG).
-- **22:** Comida 3 y 4 y «No ha llegado nadie», las fechas de los avisos con el mes en letras y las cuatro pruebas rojas con `cliente.limpio` encendido (LAUNCH) (al unir, repetir `9tdinero` y `LoQueSobra`).
+- **Antes que nada:** `/negocios` da 500 en el sandbox con `cliente.limpio` encendido (visto a las 17:56); Integración busca la causa. El fundador lo sabe.
+- **22:** Comida 3 y 4 (4 hasta bb5490ed8) y «No ha llegado nadie» (al unir, repetir `9tdinero` y `LoQueSobra`). Turno dado; espera al arreglo de Negocios.
+- **23:** S-156 y S-157 (5f9d4ed56, los dos SÍ; al servirse, contar `business_owner_dudas` por motivo), y de una sesión nueva: los ajustes del fundador a las pantallas del cliente, las cuatro pruebas del interruptor y las fechas de los avisos.
 - Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
 
 ## Comparaciones modelo | construido
