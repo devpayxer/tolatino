@@ -116,7 +116,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
 
     await parte('4c · De qué negocio es cada aviso, y llamar desde el chat', async () => { const nom = `Cocina Limpia ${X.RUN}`, p = await pagina(390);
       await db.query(`insert into notifications (user_id, city_id, tpl, title, body, ref_kind, ref_id) values ($1, 'hzl', 'ord_ok', 'Mio', 'Cuerpo del mio', 'order', $2), ($1, 'hzl', 'ord_ok', 'Sin orden suya', 'Cuerpo sin orden', 'order', $3)`, [U, hecho, (await q1(`select number from operations where user_id <> $1 and kind = 'order' and business_id <> $2 limit 1`, [U, biz])).number]);
-      await p.goto(`${B}/avisos`); const fila = (t) => p.locator('.lf-raiz button, .lf-raiz a').filter({ hasText: t }).locator('visible=true').first(); await fila('Cuerpo del mio').waitFor();
+      await p.goto(`${B}/avisos`); const fila = (t) => p.locator('.lf-raiz .cl-r').filter({ hasText: t }).locator('visible=true').first(); await fila('Cuerpo del mio').waitFor();
       ok((await fila('Cuerpo del mio').innerText()).includes(nom), 'el aviso de su pedido dice el negocio'); ok((await fila('Cuerpo sin orden').innerText()).includes('Sin orden suya'), 'el de un pedido que no es suyo no dice de quién es');
       const tel1 = (await q1(`select phone from businesses where id = $1`, [biz])).phone, llama = p.locator('.lf-raiz a[href^="tel:"]');
       const chat = async (n) => { await db.query(`update businesses set phone = $2 where id = $1`, [biz, n]); await p.goto(`${B}/cuenta/mensajes/${biz}`); await p.getByRole('textbox', { name: /^Escribe a / }).waitFor(); return llama.count(); };
@@ -131,7 +131,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
       { const x = await pagina(390), can = async (n) => { await x.goto(`${B}/pedido/${n}/cancelar`); await x.getByRole('dialog').first().waitFor(); return x.getByRole('dialog').first().innerText(); }; const a = await can(uno); ok(/Ya lo están preparando/.test(a) && a.includes('te devolvemos todo'), 'con tarjeta: si dicen que sí, vuelve todo'); await x.context().close(); }
       const g = await cobros(uno); ok(g.n === 1 && g.st === 'captured' && g.cap === g.monto, 'al aceptar se cobra una vez, lo retenido');
       await db.query(`update operations set driver_id = $2::bigint where number = $1`, [uno, chofer]); await paso(uno, 'encamino'); await paso(efe, 'entregado');
-      await Promise.all([dice(m, 3), dice(e, 4)]); ok(/Pagado en el local\./.test(await e.locator('.lf-raiz').innerText()), 'recogido sin tarjeta: «Pagado en el local»'); ok(await m.locator('.lf-raiz').getByText('Reparte').count() > 0, 'sin recargar: en camino, con quién lo lleva, y recogido');
+      await Promise.all([dice(m, 3), dice(e, 4)]); { const x = await e.locator('.lf-raiz').innerText(); ok(x.includes('Pago en el local al recoger.') && !/en efectivo/.test(x), 'recogido sin tarjeta: «en el local», sin decir cómo pagó'); } ok(await m.locator('.lf-raiz').getByText('Reparte').count() > 0, 'sin recargar: en camino, con quién lo lleva, y recogido');
       await paso(uno, 'entregado'); await dice(m, 4); ok(true, 'sin recargar: entregado'); await e.context().close(); });
 
     await parte('6 · Recibo', async () => { const o = await X.op(uno); await m.goto(`${B}/pedido/${uno}`); await toca(m.locator('.lf-raiz').getByRole('button', { name: /recibo/i })); const h = m.getByRole('dialog').first(); await h.waitFor();

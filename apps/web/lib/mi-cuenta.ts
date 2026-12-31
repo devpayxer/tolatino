@@ -12,7 +12,7 @@ import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
-import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
+import { CONTROL_OK, NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 import { ESTADO_SOL } from "./solicitante";
 import { A_DOMICILIO } from "./ayuda-etapa";
 import { cargosQuitadosSql, totalPagaSql } from "./reparto-comun";
@@ -41,7 +41,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
       `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
-              (select f.u from (select l.id, ${FOTO_ITEM("i")} as u from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id) f where f.u is not null order by f.id limit 1) as plato,
+              (select f.u from (select l.id, ${FOTO_ITEM("i")} as u from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and ${CONTROL_OK("i")}) f where f.u is not null order by f.id limit 1) as plato,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
               (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para, exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase in ('apertura', 'fogon', 'semana', 'parada')) as otro,

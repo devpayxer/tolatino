@@ -23,7 +23,7 @@ export function TardeLimpia({ negocio, ...x }: ComponentProps<typeof DecideTarde
     </section>
       {d.segura ? <Hoja t={E2("¿Cancelar el pedido?", "Cancel the order?")} cerrarL={E2("Cerrar", "Close")} onCerrar={() => d.setSegura(false)}
         pie={<><button type="button" className="lc-b2" disabled={d.ocupado} onClick={() => d.setSegura(false)}>{E2("No, volver", "No, go back")}</button><button type="button" className="lc-gde" disabled={d.ocupado} onClick={() => void hacer("cancelar")}>{E2("Sí, cancelar", "Yes, cancel")}</button></>}>
-        <div className="lf-caja"><div className="lf-kv"><span>{d.cobrado ? E2("Te devolvemos", "We refund") : E2("Se te cobra", "You are charged")}</span><b>{d.cobrado ? conCentavos(x.pago!.monto) : "$0"}</b></div>
+        <div className="lf-caja"><div className="lf-kv"><span>{d.cobrado ? E2("Te devolvemos", "We refund") : E2("Se te cobra", "You are charged")}</span><b>{d.cobrado ? conCentavos(x.pago!.queda ?? x.pago!.monto) : "$0"}</b></div>
           <p className="lc-gris">{d.cobrado ? E2(`A tu ${sinPuntos(x.pago!.tarjeta ?? "tarjeta")}, en 3 a 5 días hábiles.`, `To your ${sinPuntos(x.pago!.tarjeta ?? "card")}, in 3 to 5 business days.`) : sinPuntos(d.vuelve)}</p></div>
         {d.error ? <p role="alert" ref={verAviso} className="lf-err">{d.error}</p> : null}</Hoja> : null}
   </>;
