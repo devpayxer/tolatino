@@ -5,6 +5,7 @@ import { Foto } from "@tolatino/ui";
 import { Estrella, Hoja } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, BarraLf, CodigoLf, FilaLf, Ico, PasosLf } from "@tolatino/ui/limpio-formas";
 import { useState } from "react";
+import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { alergiaL } from "../../../limpio/alergias";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -68,27 +69,32 @@ export function PedidoNuevo(d: DatosPedido) {
   const viene = !!p.repartidor && dl && p.status === "confirmed" && p.stage === "on_the_way" && !DD;
   const linea = d.pasos ? <PasosLf l={E2("Cómo va", "Progress")} pasos={d.pasos.map((x) => x.t)} horas={d.alcSin ? d.pasos.map((x) => x.hora ?? "") : undefined} ya={d.ya} avance={d.avance} /> : null;
   const pasos = linea && d.alcSin ? <div data-alcohol-pasos>{linea}</div> : linea;
-  const lado = (
-    <aside className="lf-lado"><h2>{n.nombre}</h2>
-      {donde ? <p className="lc-gris" {...(dl ? {} : { "data-recoges": "" })}>{donde}</p> : null}{!dl && !cerrado && !fin && p.pickupNote ? <p className="lc-gris">{p.pickupNote}</p> : null}{p.nota ? <p className="lc-gris">{E2("Tu nota: ", "Your note: ")}«{p.nota}»</p> : null}
-      <div className="lf-gru lp-cta" aria-label={E2(`Tu pedido, ${p.count} ${p.count === 1 ? "artículo" : "artículos"}`, `Your order, ${p.count} ${p.count === 1 ? "item" : "items"}`)} role="group"><CuentaPedido p={p} es={es} /></div>
-      <p data-dinero className="lf-leg">{d.pagoL}</p>
+  // Una venta con fecha o un pastel (el dibujo los pinta igual que FogonListo): cancelar va en las filas, con su plazo, y las filas van con lo principal.
+  const esp = d.esp && !d.mapa && !(fin && dl && foto) ? d.esp : null, hastaC = E?.cancela.puede ? E.cancela.hasta : null;
+  const acciones = (<>
       <div className="lf-acc">
         {pagado || (!p.pago && fin && !p.noEntregado) ? <FilaLf i="reci" t={E2("Ver recibo", "View receipt")} onClick={() => setRecibo(true)} /> : null}
         <FilaLf i="msj" t={E2("Escribir al negocio", "Message the business")} onClick={() => d.ve(`/cuenta/mensajes/${n.id}?op=${encodeURIComponent(p.numero)}`)} />
         {d.llamar ? <FilaLf i="tel" t={E2("Llamar al negocio", "Call the business")} onClick={d.llamar} /> : null}
         {d.ayuda && !d.ayuda.a && (d.ayuda.puede || p.status === "done" || (p.status === "confirmed" && !d.luego)) ? <FilaLf i="ayu" t={E2("Ayuda", "Help")} onClick={() => d.ve(`/pedido/${p.numero}/ayuda`)} /> : null}
-        {d.cancela && !E ? <FilaLf i="x" t={d.cancela.l} d={d.cancela.d} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : !E && !cerrado && !fin && p.status === "confirmed" && !d.tarde?.puede || d.yaNo ? <FilaLf i="x" data-ya-no-cancela={d.yaNo ? "" : undefined} t={E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order")} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : null}
+        {d.cancela && esp && E ? <FilaLf i="x" t={E2("Cancelar", "Cancel")} d={hastaC ? E2(`Gratis hasta el ${hastaC}`, `Free until ${hastaC}`) : d.cancela.d} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : d.cancela && !E ? <FilaLf i="x" t={d.cancela.l} d={d.cancela.d} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : !E && !cerrado && !fin && p.status === "confirmed" && !d.tarde?.puede || d.yaNo ? <FilaLf i="x" data-ya-no-cancela={d.yaNo ? "" : undefined} t={E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order")} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : null}
       </div>
       {d.luego ? <p data-si-algo-sale-mal className="lf-leg">{dl ? E2("¿No llegó o algo vino mal? Pide ayuda aquí mismo, en tu pedido: el botón sale cuando pase tu hora o cuando lo recibas. Tienes 7 días.", "It didn’t arrive or something was wrong? Ask for help right here, in your order: the button shows once your time passes or when you get it. You have 7 days.")
         : E2("¿No estaba listo o algo salió mal? Pide ayuda aquí mismo, en tu pedido: el botón sale desde tu hora. Tienes 7 días.", "It wasn’t ready or something went wrong? Ask for help right here, in your order: the button shows from your pickup time. You have 7 days.")}</p> : null}
+    </>);
+  const titulo = <>{d.hora && !d.hora.fin ? <p className="lp-lleg">{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}<h2>{d.t}</h2>{d.sub ? <p>{d.sub}</p> : null}{d.hora?.fin && !d.sub?.includes(d.hora.v) ? <p>{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}{d.guarda ? <p data-guarda="" data-fuerte="">{d.guarda}</p> : null}{d.mas ? <p data-mas-min="" data-fuerte="">{d.mas}</p> : null}</>;
+  const lado = (
+    <aside className="lf-lado"><h2>{n.nombre}</h2>
+      {donde ? <p className="lc-gris" {...(dl ? {} : { "data-recoges": "" })}>{donde}</p> : null}{!dl && !cerrado && !fin && p.pickupNote ? <p className="lc-gris">{p.pickupNote}</p> : null}{p.nota ? <p className="lc-gris">{E2("Tu nota: ", "Your note: ")}«{p.nota}»</p> : null}
+      <div className="lf-gru lp-cta" aria-label={E2(`Tu pedido, ${p.count} ${p.count === 1 ? "artículo" : "artículos"}`, `Your order, ${p.count} ${p.count === 1 ? "item" : "items"}`)} role="group"><CuentaPedido p={p} es={es} /></div>
+      <p data-dinero className="lf-leg">{d.pagoL}</p>
+      {esp ? null : acciones}
     </aside>);
   return (
     <div data-lc="" data-pantalla="APP-NEG-PEDIDO" className="lf-raiz"><div className="lf-pag lf-media"><BarraLf t={E2(`Pedido #${p.numero}`, `Order #${p.numero}`)} atrasL={d.volverL} onAtras={d.volver} />
       <div className="lf-dosc"><div className="lf-izq">
-        {arriba}
-        <div className="lp-tit">{d.hora && !d.hora.fin ? <p className="lp-lleg">{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}
-          <h2>{d.t}</h2>{d.sub ? <p>{d.sub}</p> : null}{d.hora?.fin && !d.sub?.includes(d.hora.v) ? <p>{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}{d.guarda ? <p data-guarda="" data-fuerte="">{d.guarda}</p> : null}{d.mas ? <p data-mas-min="" data-fuerte="">{d.mas}</p> : null}</div>
+        {esp ? null : arriba}
+        <div className={esp ? "lp-cab" : "lp-tit"}>{esp ? <><span>{d.dib}</span><div><small>{esp}</small>{titulo}</div></> : titulo}</div>
         {d.franja}
         {d.tarde ? <TardeLimpia numero={p.numero} t={d.tarde} es={es} pago={p.pago} negocio={n.nombre} /> : null}
         {d.avisos.map((a) => <AvisoLf key={a.boton + a.t} data-aviso-ayuda="" tono="av" t={a.t}><button type="button" className="lc-b2" onClick={() => d.ve(a.href)}>{a.boton}</button></AvisoLf>)}
@@ -106,12 +112,15 @@ export function PedidoNuevo(d: DatosPedido) {
           {fotoDD ? <button type="button" className="lc-b2 lp-anc" onClick={() => window.open(fotoDD, "_blank", "noopener,noreferrer")}><Ico n="img" s={19} />{E2("Ver la foto de la entrega", "See the delivery photo")}</button> : null}</div> : null}
         {foto && !(fin && dl) ? <button type="button" className="lc-b2 lp-anc" onClick={() => window.open(foto, "_blank", "noopener")}><Ico n="img" s={19} />{E2("Ver la foto de la entrega", "See the delivery photo")}</button> : null}
         {ENT?.seguimiento && !cerrado && !fin ? <button type="button" className="lc-b2 lp-anc" onClick={() => window.open(ENT.seguimiento!, "_blank", "noopener,noreferrer")}><Ico n="mapa" s={19} />{DD ? E2("Seguir en el mapa", "Follow on the map") : E2(`Seguir en ${ENT.ext ?? "la app"}`, `Track on ${ENT.ext ?? "the app"}`)}</button> : null}
-        {E?.entrega && !cerrado && !fin ? <p data-franja className="lf-leg">{d.sub?.includes(E.para) ? E2("Se entrega en la mano.", "It is handed to you.") : E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}</p> : null}
-        {llegar ? <button type="button" className="lc-b2 lp-anc" onClick={llegar}><Ico n="giro" s={19} />{E2("Cómo llegar", "Directions")}</button> : null}
-        {E && d.cancela ? <><button type="button" className="lc-b2 lp-anc" onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)}>{d.cancela.l}</button><p className="lf-leg">{d.cancela.d}</p></> : null}
+        {E?.entrega && !cerrado && !fin ? <p data-franja className="lf-leg">{esp || d.sub?.includes(E.para) ? E2("Se entrega en la mano.", "It is handed to you.") : E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}</p> : null}
+        {esp && !dl && !cerrado && !fin && n.direccion ? <section aria-label={E2("Dónde recoges", "Where you pick up")}>{llegar ? <div className="lf-mapa lp-mini-m" aria-hidden="true"><MiniMapa centro={[n.lat!, n.lng!]} etiqueta="" /></div> : null}
+          <FilaLf i="pin" t={n.direccion} d={n.nombre} {...(llegar ? { onClick: llegar, der: <span className="lc-b2">{E2("Cómo llegar", "Directions")}</span> } : {})} /></section>
+          : llegar ? <button type="button" className="lc-b2 lp-anc" onClick={llegar}><Ico n="giro" s={19} />{E2("Cómo llegar", "Directions")}</button> : null}
+        {E && d.cancela && !esp ? <><button type="button" className="lc-b2 lp-anc" onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)}>{d.cancela.l}</button><p className="lf-leg">{d.cancela.d}</p></> : null}
         <MiAyuda d={d} />
         {E && E.personal.length ? <section data-personalizado className="lf-caja"><h3>{E2("Lo que pediste personalizado", "Your personalization")}</h3>{E.personal.map((x, i) => <div key={i} className={i ? "lf-aire" : undefined}><p className="lc-gris">{es ? x.etiqueta.es : x.etiqueta.en}</p>{x.texto ? <p><b>«{x.texto}»</b></p> : null}
           {x.foto ? <a className="lp-fotos" href={x.foto} target="_blank" rel="noopener" aria-label={E2("Ver la foto", "View the photo")}><Foto src={x.foto} alt="" ancho={64} /></a> : null}</div>)}</section> : null}
+        {esp ? acciones : null}
         {p.status === "done" ? <Califica es={es} manda={(e) => d.ve(`/n/${n.id}/resena?pedido=${encodeURIComponent(p.numero)}&e=${e}`)} /> : null}
         {fin || cerrado ? <button type="button" className={p.status === "done" ? "lc-b2 lp-anc" : "lc-gde lp-otra"} onClick={d.otraVez}>{E2("Volver a pedir", "Order again")}</button> : null}
         {fin && d.alcSin ? pasos : null}

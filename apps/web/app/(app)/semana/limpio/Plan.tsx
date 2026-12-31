@@ -13,9 +13,9 @@ import { Lista, Raiz } from "./Comun";
 type Bi = { es: string; en: string };
 type Platos = { nombre: Bi; foto: string | null; n: number }[];
 
-/* La cabecera de un estado: la misma firma que la de hoy (k, t, s y sus botones). La primera lleva la foto; las que sigan se ven como avisos (semana.css). */
-export function CabPlan({ k, t, s, de, foto, children }: { k: string; t: string; s: string; de?: string; foto?: string; children?: ReactNode }) {
-  return <div className="sm-cab"><div className="sm-cabf">{foto ? <Foto src={foto} alt="" sizes="(min-width: 1024px) 700px, 100vw" /> : null}<div>{de ? <small className="sm-de">{de}</small> : null}{k ? <span className="lf-est sm-k">{k}</span> : null}<h2>{t}</h2><p>{s}</p></div></div>{children}</div>;
+/* La cabecera de un estado: la misma firma que la de hoy (el rótulo k no se pinta: el dibujo no lo trae). La primera lleva la foto; las que sigan se ven como avisos (semana.css). */
+export function CabPlan({ t, s, de, foto, children }: { k: string; t: string; s: string; de?: string; foto?: string; children?: ReactNode }) {
+  return <div className="sm-cab"><div className="sm-cabf">{foto ? <Foto src={foto} alt="" sizes="(min-width: 1024px) 700px, 100vw" /> : null}<div>{de ? <small className="sm-de">{de}</small> : null}<h2>{t}</h2><p>{s}</p></div></div>{children}</div>;
 }
 
 export type FilaSemana = { id: string; etiqueta: string; dia: string; texto: string; tag?: [string, string]; liga: { t: string; on: () => void } | null; bot: { t: string; on: () => void } | null };
