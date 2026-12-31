@@ -54,6 +54,6 @@ export default async function Page() {
       publicado: r?.business_id ? { id: r.business_id, nombre: r.name ?? "", minutos: r.minutos ?? 0, hasta: r.hasta ? diaMes2(r.hasta, r.tz) : { es: "", en: "" }, items: r.items, fotos: r.fotos, sigue } : null,
     };
   // cliente.limpio · La app nueva: la misma lógica con la vista nueva; los dibujos de las categorías se pintan aquí.
-  if (await clienteLimpio()) return <PublicaNueva v={datos} nombres={enOrdenDelDibujo(await categorias(lang, null)).map((x) => ({ id: x.id, l: nombreNuevo(x.id, x.label, lang) }))} dib={Object.fromEntries(Object.entries(ICONO_DE_CATEGORIA).map(([c, k]) => [c, <IconoCliente key={c} k={k} n={46} />]))} />;
+  if (await clienteLimpio()) return <PublicaNueva v={datos} nombres={enOrdenDelDibujo(await categorias(lang, loc.ciudad)).map((x) => ({ id: x.id, l: nombreNuevo(x.id, x.label, lang) }))} dib={Object.fromEntries(Object.entries(ICONO_DE_CATEGORIA).map(([c, k]) => [c, <IconoCliente key={c} k={k} n={46} />]))} />;
   return <Publica v={datos} />;
 }
