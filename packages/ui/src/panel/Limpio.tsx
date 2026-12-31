@@ -19,6 +19,8 @@ const { Icon, SelectBox, QtyStepper } = DS as unknown as Record<"Icon" | "Select
    el panel escribe en sus rótulos vuelven a su forma. Lo que ya trae minúsculas no se toca. */
 const NOMBRES: Readonly<Record<string, string>> = { DOORDASH: "DoorDash", PRO: "Pro", FREE: "Free", GOOGLE: "Google", STRIPE: "Stripe", COMPA: "Compa", I: "I", AM: "AM", PM: "PM", ID: "ID", IG: "IG", QR: "QR", PIN: "PIN", VIN: "VIN", FOGÓN: "Fogón", "TO'LATINO": "To'Latino", "TO’LATINO": "To’Latino",
   MONDAY: "Monday", TUESDAY: "Tuesday", WEDNESDAY: "Wednesday", THURSDAY: "Thursday", FRIDAY: "Friday", SATURDAY: "Saturday", SUNDAY: "Sunday" };
+/* Como en el modelo, un monto lleva siempre sus centavos: «$24.00». Solo un valor que es un monto entero, nunca lo que escribió una persona. */
+export const conCentavos = (t: string) => (/^[−+-]?\$\d+(,\d{3})*$/.test(t) ? `${t}.00` : t);
 export function frase(s: string): string {
   if (/\p{Ll}/u.test(s) || (s.match(/\p{Lu}/gu)?.length ?? 0) < 3) return s;
   const t = s.replace(/[\p{L}\p{N}'’.#$-]+/gu, (w) => (Object.hasOwn(NOMBRES, w) ? NOMBRES[w]! : /\p{N}/u.test(w) ? w : w.toLowerCase()));
@@ -100,7 +102,7 @@ function FilaLimpia({ x }: { x: Fila }) {
           : x.icon ? <span className="lm-ic"><Icon name={x.icon} size={20} color="var(--v)" /></span> : null}
         <span className="lm-tx" {...(dentro || solo ? B : {})}><b>{x.t}</b>{x.s ? <p>{x.s}</p> : null}{x.m ? <p style={x.mFg ? { color: x.mFg } : undefined}>{frase(x.m)}</p> : null}</span>
         {x.tag || x.r || x.qv !== undefined || tg || chev || x.lock || solo ? <span className="lm-der">
-          {x.tag && !(x.lock && /^pro$/i.test(x.tag)) ? <span className="lm-tag" data-t={x.tone}>{frase(x.tag)}</span> : null}{x.r ? <b>{x.r}</b> : null}
+          {x.tag && !(x.lock && /^pro$/i.test(x.tag)) ? <span className="lm-tag" data-t={x.tone}>{frase(x.tag)}</span> : null}{x.r ? <b>{typeof x.r === "string" ? conCentavos(x.r) : x.r}</b> : null}
           {x.qv !== undefined ? <span onClick={(e) => e.stopPropagation()}><QtyStepper value={x.qv} size="sm" onDec={x.onQm} onInc={x.onQp} /></span> : null}
           {x.lock ? <span className="lm-pr">Pro</span> : null}{tg ? <InterruptorLimpio on={!!x.tgOn} label={x.t} busy={x.tgBusy} onTg={x.onTg} /> : null}
           {solo ? <Acts items={x.acts!} fila={id} /> : null}{chev ? <Trazo d="sigue" /> : null}

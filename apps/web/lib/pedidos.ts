@@ -143,7 +143,7 @@ const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(
   (select jsonb_build_object('c', e.clase, 'f', e.fecha::text, 'r', to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI')) from operation_encargos e where e.operation_id = o.id) as enc,
   case when o.status = 'pending' or (o.status = 'confirmed' and o.stage is distinct from 'ready' and o.stage is distinct from 'on_the_way') then (select jsonb_build_object('platos', coalesce(jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) filter (where l.k <= case o.status when 'pending' then 3 else 8 end), '[]'::jsonb), 'mas', greatest(0, count(*) - case o.status when 'pending' then 3 else 8 end),
      'nota', coalesce(btrim(o.customer_note), '') <> '' or coalesce(bool_or(btrim(l.instructions) <> ''), false), 'alergia', alergia_espera(o.id)) from (select x.*, row_number() over (order by x.id) as k from operation_lines x where x.operation_id = o.id) l) end as trae`;
-const platosDe = (t: NonNullable<FilaDb["trae"]>, k: "es" | "en") => `${t.platos.map((p) => `${p.q > 1 ? `${p.q} × ` : ""}${p.n?.[k] || p.n?.es || ""}`).join(", ")}${t.mas ? (k === "es" ? ` y ${t.mas} más` : ` and ${t.mas} more`) : ""}`;
+const platosDe = (t: NonNullable<FilaDb["trae"]>, k: "es" | "en", conUno = false /* panel nuevo: «2 La bandera, 1 Morir soñando» */) => `${t.platos.map((p) => `${conUno ? `${p.q} ` : p.q > 1 ? `${p.q} × ` : ""}${p.n?.[k] || p.n?.es || ""}`).join(", ")}${t.mas ? (k === "es" ? ` y ${t.mas} más` : ` and ${t.mas} more`) : ""}`;
 /* COM-31 · La nota del pedido y las de cada plato, enteras: una alergia cortada con puntos suspensivos sería peor que ninguna. */
 const notasDe = (n: FilaDb["notas"]): Bi | null => { const t = (k: "es" | "en") => [n?.n?.trim(), ...(n?.l ?? []).map((x) => `${x.n?.[k] || x.n?.es || ""}: ${x.i.trim()}`)].filter(Boolean).join(" · "); return t("es") ? { es: t("es"), en: t("en") } : null; };
 const fila = (x: FilaDb): Fila => {
@@ -161,7 +161,7 @@ export type QuienHoy = "equipo" | "doordash" | "ext";
 export type OpcHoy = { h?: string | null; q?: string | null; modo?: string | null; quien?: string | null; prog?: boolean; antes?: string | null; persona?: string | null /* quien mira, si atiende pedidos: sin ella no viaja ninguna alergia */;
   vivos?: boolean /* 28 dic (LU) · el panel nuevo: además, todo lo que está en marcha en una sola lista. No sale de la dirección: lo pide page.tsx con su interruptor */ };
 /* 28 dic (LU) · Un pedido en marcha en la lista del panel nuevo: sus millas, si le falta quien lo lleve y entre qué horas corre su barra (contestar, o prepararlo). */
-export type FilaViva = FilaHoy & { mi: number | null; falta: boolean; rep: string | null; /* quién de tu equipo lo lleva, el mismo nombre del detalle */ va: [string, string] | null; lineas: Bi };
+export type FilaViva = FilaHoy & { mi: number | null; falta: boolean; rep: string | null; /* quién de tu equipo lo lleva, el mismo nombre del detalle */ va: [string, string] | null; recoge: string | null; /* listo y para recoger: la hora que se le dijo */ lineas: Bi };
 export type FilaHoy = Fila & { lleva: "equipo" | "doordash" | "ext" | null };
 /* P-2 · Hoy no mezcla los encargos de otro día: los que esperan respuesta y los aceptados cuya preparación no empieza van en su agenda (lib/encargos-panel.ts)
    y se cuentan aparte (nEncPend, nEncFuturos). Desde que empieza su preparación salen en «En cocina» como los demás. */
@@ -244,7 +244,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   const conAlergia = (f: Fila): Fila => (f.trae && al?.has(f.numero) ? { ...f, trae: { ...f.trae, peticion: al.get(f.numero)! } } : f);
   const filas: FilaHoy[] = pag.map((x) => ({ ...conAlergia(fila(x)), viaDrive: !!x.drive && drive, lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
   const vivos: FilaViva[] | undefined = enMarcha?.map((x) => ({ ...conAlergia(fila(x)), viaDrive: !!x.drive && drive,
-      lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const, mi: x.mi, rep: x.mode === "delivery" ? x.rep : null, falta: x.falta, va: x.va0 && x.va1 ? [x.va0.toISOString(), x.va1.toISOString()] : null, lineas: { es: platosDe(x.todo, "es"), en: platosDe(x.todo, "en") } }));
+      lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const, mi: x.mi, rep: x.mode === "delivery" ? x.rep : null, falta: x.falta, va: x.va0 && x.va1 ? [x.va0.toISOString(), x.va1.toISOString()] : null, recoge: x.mode !== "delivery" && estado(x) === "ready" && x.listo ? hora(hm2m(x.listo)) : null, lineas: { es: platosDe(x.todo, "es", true), en: platosDe(x.todo, "en", true) } }));
   return {
     vivos, h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
