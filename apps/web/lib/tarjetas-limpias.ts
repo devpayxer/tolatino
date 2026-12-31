@@ -21,6 +21,6 @@ export function deLista(t: Tarjeta[], cards: DeCategoria[], que: string[], es: b
   return t.map((x, i) => {
     const c = cards[i]!, q = que[i] ?? "", dicho = x.open ? [enFrase(x.status.replace(/^(Abierto|Open) · /, ""))] : [];
     return { ...x, que: q, ...sinFoto({ ...x, video: null }, cat), video: null, donde: c.meta.split(" · ").filter((y) => y !== q && !/^\d+ (años|years)$/i.test(y)).join(" · "), offer: c.pildoras.find((y) => y.tono === "oferta")?.texto ?? null,
-      linea: recoger(dosDatos([...dicho, ...c.pildoras.filter((y) => y.tono !== "oferta").map((y) => enLinea(y.texto))]), es) };
+      linea: recoger(dosDatos([...dicho, ...c.pildoras.filter((y) => y.tono !== "oferta").map((y) => enLinea(y.texto))], es), es) };
   });
 }

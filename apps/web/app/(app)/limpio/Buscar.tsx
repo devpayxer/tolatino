@@ -35,7 +35,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
         <form className="lc-bq-caja" role="search" onSubmit={(e) => { e.preventDefault(); buscar(q); }}>
           <Ic n="lupa" s={20} />
           <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 150)}
-            onKeyDown={(e) => { if (e.key === "Escape") { setQ(v.q); inRef.current?.blur(); } }} placeholder={placeholder} enterKeyHint="search" autoComplete="off" aria-label={t.search} />
+            onKeyDown={(e) => { if (e.key === "Escape") { setQ(v.q); inRef.current?.blur(); } }} placeholder={v.cat ? placeholder : E2("Negocio, plato o servicio", "Business, dish or service")} enterKeyHint="search" autoComplete="off" aria-label={t.search} />
           {q ? <button type="button" aria-label={t.clear} onClick={() => { setQ(""); inRef.current?.focus(); }}><Ic n="x" s={18} /></button>
             : mic ? <button type="button" aria-label={E2("Buscar con la voz", "Search by voice")} onClick={hablar}><Ic n="mic" s={20} /></button> : null}
         </form>
@@ -63,7 +63,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
         ) : R ? <Resultados v={v} B={B} gente={gente} />
           : X ? (
             <div data-screen-label="APP-BUSCAR · explorar">
-              <div className="lc-bq-hero"><small>{enFrase(f(t.ebCity, { C: v.ciudad }))}</small><h1>{t.hero}</h1><p className="lc-gris">{t.heroSub}</p></div>
+              <div className="lc-oculto"><small>{enFrase(f(t.ebCity, { C: v.ciudad }))}</small><h1>{t.hero}</h1><p className="lc-gris">{t.heroSub}</p></div>
               {rec.length > 0 ? <>
                 <div className="lc-st"><h2 className="lc-bq-h2">{t.recent}</h2><button type="button" className="lc-lnk" onClick={borrarRecientes}>{t.clear}</button></div>
                 <div className="lc-bq-sug">{rec.slice(0, 6).map((x) => (
@@ -80,7 +80,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
               </> : null}
               <h2 className="lc-bq-h2">{t.cats}</h2>
               <nav className="lc-cats lc-bq-cats" data-todas="" aria-label={t.cats}>
-                {X.cats.map((c) => <Link key={c.slug} href={`/c/${c.slug}`} prefetch={false}><span aria-hidden="true">{iconos[c.slug]}</span><i>{c.l}</i><em>{c.full}</em></Link>)}
+                {X.cats.map((c) => <Link key={c.slug} href={`/c/${c.slug}`} prefetch={false}><span aria-hidden="true">{iconos[c.slug]}</span><i>{c.l}</i></Link>)}
               </nav>
             </div>
           ) : null}

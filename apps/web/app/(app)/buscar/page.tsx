@@ -21,6 +21,7 @@ import { after } from "next/server";
 import { PieWeb } from "../_legal/PieWeb";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
+import { enOrdenDelDibujo, nombreNuevo } from "@/lib/categorias-nuevo";
 import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
 import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
 import { BuscarNuevo } from "../limpio/PuertaBuscar";
@@ -79,7 +80,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         return { t, chips: [...E.grupos.map((g) => ({ l: (resaltar(t, [{ w: g.w, a: [g.w] }])[1] || g.w).toUpperCase(), tone: "neutral" })), ...E.intenciones.map((i) => ({ l: (es ? i.label.es : i.label.en).toUpperCase(), tone: "signal" }))] };
       })),
     ]);
-    return pinta({ ...base, explorar: { ejemplos: exs, tendencias: trend, cats: cats.map((c) => ({ slug: c.slug, l: c.label, full: c.name, icon: c.icon })), subs: [] }, res: null });
+    return pinta({ ...base, explorar: { ejemplos: exs, tendencias: trend, cats: (limpio ? enOrdenDelDibujo(cats) : cats).map((c) => ({ slug: c.slug, l: limpio ? nombreNuevo(c.id, c.label, lang) : c.label, full: c.name, icon: c.icon })), subs: [] }, res: null });
   }
 
   // ── Resultados ──

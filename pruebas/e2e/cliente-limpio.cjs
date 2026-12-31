@@ -43,9 +43,9 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     }));
     // 2b · Sin foto no hay cuadro vacío; el precio de una oferta se ve entero; la última línea lleva uno o dos datos.
     for (const w of [390, 1440]) { const p = await pagina(w); await ve(p, '/'); const r = await p.evaluate(() => { const L = (q) => [...document.querySelectorAll('[data-pantalla="APP-HOME"] ' + q)];
-      return { vacias: L('.lc-tf, .lc-afo').filter((e) => !e.querySelector('video, .lc-sinf')).length, cajas: L('.lc-tf, .lc-afo').length, precios: L('.lc-eti > b').length,
-        cortados: L('.lc-eti > b').filter((b) => { const c = b.closest('.lc-eti').parentElement.getBoundingClientRect(), x = b.getBoundingClientRect(); return x.right > c.right + 1 || x.left < c.left; }).map((b) => b.textContent) }; });
-      ok(r.cajas > 0 && !r.vacias && !r.cortados.length, `${w}: toda caja lleva foto o ilustración y ningún precio se corta (${JSON.stringify(r)})`); await p.context().close(); }
+      return { vacias: L('.lc-tf, .lc-afo').filter((e) => !e.querySelector('video, .lc-sinf')).length, cajas: L('.lc-tf, .lc-afo').length, ofertas: L('.lc-tf > i, .lc-hoyb > span').length,
+        cortados: L('.lc-tf > i, .lc-hoyb > span').filter((b) => { const t = (b.querySelector('[aria-hidden]') ?? b).innerText, c = b.closest('.lc-tarj').getBoundingClientRect(), x = b.getBoundingClientRect(); return /…|\.\.\./.test(t) || !t.trim() || b.scrollWidth > b.clientWidth + 1 || x.right > c.right + 1 || x.left < c.left; }).map((b) => b.innerText) }; });
+      ok(r.cajas > 0 && !r.vacias && !r.cortados.length, `${w}: toda caja lleva foto o ilustración y ninguna oferta se corta ni lleva puntos (${JSON.stringify(r)})`); await p.context().close(); }
     // La foto se rompe con una dirección propia que no existe: el corredor contesta él mismo las de internet y cortarlas aquí no llega a ninguna.
     { const p = await pagina(390); await ve(p, '/'); const f = p.locator('.lc-afo img').first(); await f.waitFor({ state: 'attached' }); await hidratado(p.locator('.lc-afi').first());
       await f.evaluate((i) => { i.removeAttribute('srcset'); i.loading = 'eager'; i.src = '/no-existe-esta-foto.jpg'; });
@@ -61,11 +61,15 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     await ve(m, '/negocios'); const cats = m.locator('[data-pantalla="APP-NEG-HOME"] a[href^="/c/"]');
     const hrefs = [...new Set(await cats.evaluateAll((L) => L.map((x) => x.getAttribute('href').split('?')[0])))];
     ok(hrefs.length === 17, `Negocios: las 17 categorías (${hrefs.length})`);
+    { const x = m.locator('.lc-catg a').first(); ok(/^\/c\/comida/.test(await x.getAttribute('href')) && await x.locator('b').innerText() === 'Comida', 'Negocios: Comida va primero y con su nombre corto'); }
+    ok(await m.locator('[data-pantalla="APP-NEG-HOME"] .lc-catg small').evaluateAll((L) => L.every((e) => e.clientHeight < parseFloat(getComputedStyle(e).fontSize) * 2 && e.scrollWidth <= e.clientWidth + 1)), 'Negocios: cada categoría se describe en una línea que cabe');
     ok(await m.locator('[data-pantalla="APP-NEG-HOME"] a[href*="/publica"], [data-pantalla="APP-NEG-HOME"] button:has-text("Publicar mi negocio")').count() > 0, 'Negocios: publicar gratis está');
     // 4 · Lista
     await ve(m, '/c/comida'); const cuenta = async (p) => +(await p.locator('[data-resultados]').getAttribute('data-resultados')), todos = await cuenta(m);
     ok(todos > 0 && await m.locator('[data-lista] [data-tl="TarjetaCategoria"]').count() > 0, `lista: ${todos} negocios con su tarjeta`);
     ok(await m.locator('[data-lista] [data-tl="TarjetaCategoria"]').evaluateAll((L) => L.every((e) => e.querySelectorAll('a[href^="/n/"]').length === 1)), 'lista: cada tarjeta es un enlace a su página');
+    { const ab = await m.locator('[data-lista] .lc-tarj').evaluateAll((L) => L.map((e) => !e.querySelector('.lc-tf > em')));
+      ok(ab.length > 1 && ab.every((x, i) => !i || ab[i - 1] || !x), `lista: en Relevancia los abiertos van primero (${ab.filter(Boolean).length} de ${ab.length})`); }
     const bf = m.locator('.lc-chips button').first(); await hidratado(bf); await bf.click();
     const hoja = m.locator('[data-tl="HojaFiltros"]'); await hoja.waitFor(); ok(true, 'lista: «Filtros» abre su hoja en el teléfono');
     const op = hoja.locator('a.lc-opp').filter({ has: m.locator('small') }).first(), cuantos = +(await op.locator('small').innerText()); await op.click(); await m.waitForURL(/f=/);

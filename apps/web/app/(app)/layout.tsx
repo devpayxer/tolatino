@@ -11,6 +11,7 @@ import { after } from "next/server";
 import { negociosMenu } from "@/lib/panel";
 import { panelLimpio } from "@/lib/panel-limpio";
 import { clienteLimpio } from "@/lib/cliente-limpio";
+import { textosNuevos } from "@/lib/textos-nuevo";
 import { CompuertaApp } from "@/app/_cascara/Compuerta";
 import { landingEncendida } from "@/app/acceso/datos";
 
@@ -42,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const c = (s: string) => s.replace("{c}", loc.c.name);
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <AppShell lang={lang} t={{ searchIn: c(t.searchIn), searchDesk: c(t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta} limpio={limpio}>
+    <AppShell lang={lang} t={{ searchIn: c(limpio ? textosNuevos(t, lang).busca : t.searchIn), searchDesk: c(limpio ? textosNuevos(t, lang).buscaC : t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta} limpio={limpio}>
       {aviso}{children}
     </AppShell>
     </AnchoInicial>

@@ -8,6 +8,8 @@ import { anunciosVivos, enOrdenNuevo, homeConfig } from "@/lib/cms-home";
 import { Inicio } from "./Inicio";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { negociosPorId } from "@/lib/categoria";
+import { nombreNuevo } from "@/lib/categorias-nuevo";
+import { textosNuevos } from "@/lib/textos-nuevo";
 import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
 import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
 import { EnMarcha, InicioNuevo } from "./limpio/Puerta";
@@ -49,9 +51,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const vivo = limpio && u ? await pedidoEnMarcha(u.id).catch(() => null) : null;
   const comunes = { h, bloques: cfg.bloques, aviso: cfg.aviso ? cfg.aviso[lang] : null, anuncios, semana, es: lang === "es", hoy: hoy.historias, hoySemana: hoy.semana, barrio, abrir: /^\d{1,18}$/.test(sp.com ?? "") ? sp.com! : null, conSesion: !!u?.first_name, mapa: { centro: [loc.lat, loc.lng] as [number, number], puntos, rad: loc.rad, cercanos } };
   return (<>
-    {limpio ? <InicioNuevo {...comunes} cats={HOME_CATS_NUEVO.flatMap((id) => cats.find((c) => c.id === id) ?? []).map((c) => ({ id: c.id, label: c.label, slug: c.slug, icono: <IconoCliente k={ICONO_DE_CATEGORIA[c.id] ?? "k-pagina"} n={68} /> }))}
+    {limpio ? <InicioNuevo {...comunes} mapa={{ ...comunes.mapa, cercanos: cercanos.map((x) => { const c = cats.find((k) => k.name === x.cat); return c ? { ...x, cat: nombreNuevo(c.id, c.label, lang) } : x; }) }} cats={HOME_CATS_NUEVO.flatMap((id) => cats.find((c) => c.id === id) ?? []).map((c) => ({ id: c.id, label: nombreNuevo(c.id, c.label, lang), slug: c.slug, icono: <IconoCliente k={ICONO_DE_CATEGORIA[c.id] ?? "k-pagina"} n={68} /> }))}
       abierto={await tarjetasLimpias(loc.ciudad, await negociosPorId(loc, abierto.map((x) => x.id)), lang, u?.id ?? null)} iconoPublica={<IconoCliente k="k-pagina" n={76} />} enMarcha={vivo ? <EnMarcha key="vivo" p={vivo} es={lang === "es"} dib={<DibujoCliente k="z-moto" n={58} />} /> : null}
-      t={{ allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta }} />
+      t={{ allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: textosNuevos(t, lang).publicaT, publishBody: textosNuevos(t, lang).publicaB, publishCta: t.publishCta }} />
     : <Inicio {...comunes} cats={cats} inicio={HOME_CATS} abierto={abierto}
       t={{ allCats: t.allCats, catsTitle: t.catsTitle, openNow: t.openNow, seeAll: t.seeAll, forBiz: t.forBiz, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta }} />}
     <PieWeb />
