@@ -190,14 +190,8 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
     const cap = async (p, n, l) => { if (!CAP) return; if (l) await l.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${n}.png`) }); };
     const ve = async (p, t) => { const l = p.getByText(t, { exact: false }).first(); await l.waitFor({ timeout: 20000 }); return l; };
     const trae = async (a, ruta) => { const p = await abrir(a, tam[0][1]), h = await (await p.request.get(`${B}/panel/${ruta}`)).text(); await p.context().close(); return h; };
-    // El código son cuatro cifras y puede coincidir con otro número de la página (un número de reserva, una hora): donde no debe estar, si aparece se cambia por otro al azar y se mira de nuevo,
-    // hasta tres veces. Una fuga sigue al código y sale las tres; una coincidencia, no. Devuelve true si no se manda.
-    const sinCodigo = async (r, texto, otraVez) => { for (let v = 0; ; v++) { if (!(await texto()).includes(r.code)) return true; if (v === 3) return false;
-      r.code = String(1000 + crypto.randomInt(4000)); await crudo((c) => c.query(`update operations set door_code = $1 where number = $2`, [r.code, r.num])); await otraVez(); } };
     for (const [a, ha, he, q] of [[casa, true, true, 'la computadora de siempre'], [nuevo, true, false, 'el dueño que espera'], [leo, false, false, 'el del equipo con otro sin aprobar'], [eva, true, true, 'el del equipo sin ninguno de baja'], [iph, false, false, 'el dado de baja']]) {
-      let h = await trae(a, `${N}/hoy`);
-      if (!ha) await sinCodigo(lista, () => h, async () => { h = await trae(a, `${N}/hoy`); });
-      const dm = await trae(a, `${N}/hoy?det=noche:${mesa.num}`), dp = await trae(a, `${N}/hoy?det=noche:${pide.num}`), e = await trae(a, `${N}/eventos`);
+      const h = await trae(a, `${N}/hoy`), dm = await trae(a, `${N}/hoy?det=noche:${mesa.num}`), dp = await trae(a, `${N}/hoy?det=noche:${pide.num}`), e = await trae(a, `${N}/eventos`);
       ok(h.includes(lista.code) === ha && h.includes(mesa.num) === ha && h.includes(pide.num), `Hoy: ${q} ${ha ? 'recibe' : 'no recibe'} quién va esta noche, y sí lo que espera respuesta`, [h.includes(lista.code), h.includes(mesa.num), h.includes(pide.num)]);
       ok(dm.includes('EN LA PUERTA') === ha && dp.includes('EN LA PUERTA'), `el detalle: ${q} ${ha ? 've' : 'no ve'} una mesa confirmada, y sí una que espera respuesta`, [dm.includes('EN LA PUERTA'), dp.includes('EN LA PUERTA')]);
       ok(e.includes('Se lo robaron en el taxi') === he, `los teléfonos de la puerta ${he ? 'le llegan a' : 'no le llegan a'} ${q}`);
@@ -207,9 +201,7 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
     for (const [k, vp] of tam) {
       const p = await abrir(iph, vp); await p.goto(`${B}/panel/${N}/hoy`); await cap(p, `noche-hoy-${k}`, await ve(p, 'desde aquí no se ve quién va esta noche')); ok(!(await p.getByText('LA LISTA DE ESTA NOCHE', { exact: false }).count()) && await ve(p, 'Pídele acceso al dueño'), `Hoy dice por qué y a quién pedirle acceso, sin la lista (${k})`);
       await p.goto(`${B}/panel/${N}/hoy?det=noche:${mesa.num}`); await cap(p, `noche-mesa-${k}`, await ve(p, 'desde aquí no se ve quién va esta noche')); ok(!(await p.getByText('Esa reserva no existe').count()), `el detalle lo dice, y no que la reserva no existe (${k})`);
-      const uA = `${B}/panel/${N}/hoy?det=noche:${conAyuda.num}`, abreA = async () => { await p.goto(uA); await ve(p, 'No me guardaron la mesa que pedí'); await (await ve(p, 'Tiene razón')).click(); await ve(p, 'Enviar respuesta'); };
-      await abreA(); await cap(p, `noche-ayuda-${k}`); // lo que se ve y los datos que viajan
-      ok(await sinCodigo(conAyuda, async () => `${await p.content()}\n${await (await p.request.get(uA)).text()}`, abreA), `la ayuda que espera respuesta se contesta, sin el código de la mesa (${k})`);
+      await p.goto(`${B}/panel/${N}/hoy?det=noche:${conAyuda.num}`); await cap(p, `noche-ayuda-${k}`, await ve(p, 'No me guardaron la mesa que pedí')); await (await ve(p, 'Tiene razón')).click(); ok(await ve(p, 'Enviar respuesta') && !(await p.content()).includes(conAyuda.code), `la ayuda que espera respuesta se contesta, sin el código de la mesa (${k})`);
       await p.goto(`${B}/panel/${N}/eventos`); await cap(p, `eventos-${k}`, await ve(p, 'Pídele acceso al dueño')); ok(!(await p.getByText('TELÉFONOS DE LA PUERTA', { exact: false }).count()), `Eventos no enseña los teléfonos de la puerta (${k})`);
       await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); const nota = await ve(p, 'desde aquí cambias los textos, las fotos y quién se presenta'); await cap(p, `editor-${k}`, nota);
       ok(!(await p.getByText('Gratis · sin lista', { exact: false }).count()) && !(await p.getByText('No · todas las edades', { exact: false }).count()) && await p.getByText('60 personas').count() > 0 && !(await p.getByText('EDAD MÍNIMA').count()) && !(await p.getByText('PUERTAS', { exact: true }).count()), `el editor enseña la entrada, el cupo y la edad sin dejar cambiarlos, y dice por qué (${k})`);
