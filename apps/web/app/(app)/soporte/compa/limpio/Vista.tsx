@@ -65,7 +65,7 @@ function Marco({ lang, mode, desktop, title, sub, onClose, onBack, personLabel, 
     <div data-lc="" data-compa-n="" className="lc-cp-pag">
       <div className="lc-cp-col">
         <div className="lc-ata"><button type="button" className="lc-red" aria-label={es ? "Volver" : "Back"} onClick={onBack}><Ic n="atras" /></button><h1>El Compa</h1>{persona}</div>
-        <div className="lc-cp-g">{charla}{bodyRef ? null : confirma}</div>
+        <div className="lc-cp-g" ref={bodyRef}>{charla}{bodyRef ? null : confirma}</div>
         {pie}
       </div>
     </div>
@@ -80,6 +80,14 @@ const Mio = ({ children }: { children: ReactNode }) => <div className="lc-glo lc
 type FuenteN = { label: string; href?: string; titulo?: string; slug?: string } | null | undefined;
 /* La primera frase de un texto y lo demás (para el título y su detalle). */
 const parte = (s: string, despues = /[.?!] /): [string, string] => { const m = despues.exec(s); return m ? [s.slice(0, m.index), s.slice(m.index + 2)] : [s, ""]; };
+/* Cuando lo que contesta es «llama al 911» o «al 988» (las líneas fijas del servidor, sin fuente), el número también se toca. */
+function Llamar({ t }: { t: string }) {
+  const en = /\b(call|text) (or text )?(988|911)\b/i.test(t);
+  if (!en && !/\b(llama|escribe) al? ?(988|911)\b/i.test(t)) return null;
+  const x = [/\b988\b/.test(t) ? ["988", en ? "Call or text 988" : "Llama o escribe al 988", en ? "Spanish available" : "Te atienden en español"] : null,
+    /\b911\b/.test(t) ? ["911", en ? "Call 911" : "Llama al 911", en ? "If there is danger now" : "Si hay peligro ahora"] : null].filter((k): k is string[] => !!k);
+  return <>{x.map(([n, a, b]) => <a key={n} className="lc-cp-911" href={`tel:${n}`}><Ic n="tel" s={20} /><span><b>{a}</b><small>{b}</small></span></a>)}</>;
+}
 function Mensaje({ children, fuente, rol }: { children: string; fuente?: FuenteN; rol?: "hola" | "invitado" | "pregunta" | "enlace" | "fin" }) {
   const dib = useContext(Dib), t = String(children);
   if (rol === "invitado") return <div className="lc-nada lc-cp-nada">{dib?.grande}<h2>{/sign in/i.test(t) ? "Ask El Compa" : "Pregúntale a El Compa"}</h2><p>{t}</p></div>;
@@ -97,6 +105,7 @@ function Mensaje({ children, fuente, rol }: { children: string; fuente?: FuenteN
   return (
     <div className="lc-cp-e">
       <div className="lc-glo"><p>{t}</p></div>
+      {fuente ? null : <Llamar t={t} />}
       {fuente?.href ? <p className="lc-cp-s"><a href={fuente.href} data-fuente={fuente.slug}>{frase(fuente.label)}: <u>{fuente.titulo}</u></a></p> : fuente ? <p className="lc-cp-s">{frase(fuente.label)}</p> : null}
     </div>
   );

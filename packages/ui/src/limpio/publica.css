@@ -1,5 +1,5 @@
 /* «Limpio» para el cliente · Publicar tu negocio (dibujo aprobado, clases .p8*). Todo cuelga de [data-lc]. */
-[data-lc].lc-p8raiz{display:block;min-height:100dvh;background:var(--b)}
+[data-lc].lc-p8raiz{display:flow-root;min-height:100dvh;background:var(--b)}
 [data-lc] .lc-p8pag{max-width:1180px;margin:0 auto;padding:0 16px 130px;box-sizing:border-box}
 [data-lc] .lc-p8cab{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + var(--ar)) 0 6px;margin-left:-10px}
 [data-lc] .lc-p8num{display:grid;justify-items:center;line-height:1.2;text-align:center}[data-lc] .lc-p8num small{font-size:12.5px}
@@ -142,3 +142,5 @@
 [data-lc] .lc-p8d1 .lc-p8grupo{margin-top:22px;align-items:baseline}[data-lc] .lc-p8d1 .lc-p8grupo h2{margin:0;font-size:18px;font-weight:800;min-width:0}
 [data-lc] .lc-p8h1 [data-sigue-auto] .lc-p8fila em{color:var(--g)}[data-lc] .lc-p8h1 [data-sigue-auto] .lc-p8fila[data-ok] em{color:var(--tl-lim-verde-tinta)}[data-lc] .lc-p8h1 [data-sigue-auto] .lc-p8fila[data-ok] .lc-p8ci{background:var(--tl-lim-verde-suave);color:var(--tl-lim-verde-tinta)}
 [data-lc] .lc-p8d1>.lc-p8nota{margin:0 0 14px}
+/* La entrada sin foto: la flecha y el texto en la misma línea, y el título en un renglón, como el dibujo */
+@media(min-width:1024px){[data-lc] .lc-p8ent:not(:has(.lc-p8pv)){max-width:748px}[data-lc] .lc-p8ent:not(:has(.lc-p8pv)) .lc-p8eg{max-width:none}}

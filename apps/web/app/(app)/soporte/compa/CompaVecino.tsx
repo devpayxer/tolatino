@@ -70,6 +70,11 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
   const mostrar = (r: TurnoOk & { ir?: string | null }, dicho: string[]) => {
     conv.current = r.conversacion;
     const b: Blq[] = [];
+    // App nueva: si el servidor avisó «No compartas eso», ese mensaje se tapa entero aquí también (burbuja, y resumen del caso de este turno y de los que sigan).
+    if (r.aviso && Marco) {
+      dicho = [...dicho.slice(0, -1), "[tapado]"];
+      setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
+    }
     if (r.aviso) b.push({ k: "sys", t: L(r.aviso).toUpperCase() });
     b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
     if (r.accion?.tipo === "cancel_request") {
@@ -159,6 +164,8 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
   const vivo = (i: number) => i >= ultimo - 1 && !busy && !pend;
   const bloque = (b: Blq, i: number): ReactNode => {
     const on = vivo(i);
+    // App nueva: las opciones se van en cuanto escoges o escribes (hoy se quedan apagadas), así la respuesta queda a la vista.
+    if (Marco && i < ultimo && ["kinds", "pay", "acct", "oplist", "reasons", "chips"].includes(b.k)) return null;
     switch (b.k) {
       case "sys": return <C.CompaSysLine key={i} nombres={[op0?.negocio, ...(ops ?? []).map((o) => o.negocio)]}>{b.t}</C.CompaSysLine>;
       case "qa": return <C.CompaUserMsg key={i}>{b.t}</C.CompaUserMsg>;
