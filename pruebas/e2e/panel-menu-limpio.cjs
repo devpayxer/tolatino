@@ -142,6 +142,13 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const tf = await pagina(eq.ord.t, { width: 390, height: 844 }), xf = await abrir(tf, `/hoy/pedidos?det=ped:${zl}`), caja = (q) => tf.locator(q).first().boundingBox();
     ok(['$29.00', '$24.00', '$5.00'].every((m) => xf.texto.includes(m)) && !/\$\d+(?![\d.,])/.test(xf.texto), 'la ficha: todos los montos con centavos');
     const [cp, cb] = [await caja('.lm-pie'), await caja('.lm-bar')]; ok(cp && cb && cp.y + cp.height <= cb.y + 1 && cb.y + cb.height <= 845 && cb.y + cb.height >= 840, `en el teléfono la barra se ve debajo de «No puedo / Aceptar» (${Math.round(cp?.y + cp?.height)} / ${Math.round(cb?.y)})`);
+    // «¿En cuánto está listo?»: el marcado y el que se escoge; en Inicio no se pregunta
+    sql(`update operations set ready_at = now() + interval '24 minutes 30 seconds' where id = ${ol}`); await abrir(tf, `/hoy/pedidos?det=ped:${zl}`);
+    const ch = (m) => tf.getByRole('button', { name: `${m} min`, exact: true }), marca = async () => Promise.all([15, 25, 40].map((m) => ch(m).getAttribute('aria-pressed'))); await hidratado(ch(40));
+    ok(/¿En cuánto está listo\?/.test(await tf.innerText('main')) && igual(await marca(), ['false', 'true', 'false']), 'la ficha: 15, 25 y 40 minutos, con 25 marcado');
+    await ch(40).click(); ok(igual(await marca(), ['false', 'false', 'true']), 'al tocar 40, queda marcado 40');
+    await tf.locator('.lm-pie').getByRole('button', { name: 'Aceptar', exact: true }).click(); for (let i = 0; i < 40 && sql(`select status from operations where id = ${ol}`) !== 'confirmed'; i++) await tf.waitForTimeout(250);
+    const lista = sql(`select extra_min || ' ' || (ready_at between confirmed_at + interval '39 minutes' and confirmed_at + interval '41 minutes') from operations where id = ${ol}`); ok(/^1[56] t/.test(lista), `aceptado con 40: listo en 40 minutos (${lista})`);
     sql(`update operations set status = 'confirmed', stage = 'ready', confirmed_at = now(), ready_at = ((now() at time zone 'America/New_York')::date + interval '18 hours 50 minutes') at time zone 'America/New_York' where id = ${ol}`);
     ok((await abrir(tf, '/hoy/pedidos')).texto.includes('Recoger, 6:50 PM') && (await abrir(tf, `/hoy/pedidos?det=ped:${zl}`)).texto.includes('Recoger, 6:50 PM'), 'listo para recoger: «Recoger, 6:50 PM», en la lista y en la ficha');
     await tf.context().close();

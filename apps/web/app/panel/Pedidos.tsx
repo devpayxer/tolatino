@@ -32,6 +32,7 @@ import { filaPastelesHoy } from "./Pasteles";
 import { filaSemanaHoy } from "./Semana";
 import { filaAjusteOtroDia, filaOtroDia } from "./Apertura";
 import { deClaseT, e2De, esPedido } from "@/lib/encargos-comun";
+import { marcadoDe } from "@/lib/pedido-minutos-comun";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { fechaEn } from "@/lib/zona";
@@ -65,6 +66,12 @@ const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   no: [E2("NO SE PUDO", "DECLINED"), "danger"], exp: [E2("SIN RESPUESTA", "NO REPLY"), "danger"], cx: [E2("CANCELADO", "CANCELLED"), "neutral"],
 });
 
+/* Panel nuevo · los minutos marcados en el pedido abierto. Desde Inicio, desde el panel de hoy o con «la hora de siempre», nada: el servidor usa la que ya calculó. */
+const minElegido = (c: Ctx, numero: string): number | undefined => {
+  const x = c.lim && c.ruta.det === `ped:${numero}` && c.ped?.det?.numero === numero ? c.ped.det.enCuanto : null;
+  return x ? ((c.ui[`min:${numero}`] as number | undefined) ?? marcadoDe(x)) || undefined : undefined;
+};
+
 /* Responder o mover un pedido; el aviso dice lo que ve el cliente. */
 export function paso(c: Ctx, x: Pick<FilaPed, "numero" | "who" | "modo" | "amt" | "encargo">, p: "aceptar" | "rechazar" | "listo" | "encamino" | "entregado", peticion = false, porQue?: { m: string; t: string }) {
   const { E2, es } = c, n = nombreVisible(x.who, es).split(" ")[0];
@@ -73,7 +80,7 @@ export function paso(c: Ctx, x: Pick<FilaPed, "numero" | "who" | "modo" | "amt" 
     entregado: E2("Anotado · Entregado.", "Noted · Delivered.") }[p];
   // 9v (sexta tanda) · «Rechazar» con la retención que la pasarela no soltó todavía: se dice, nunca como si se hubiera soltado.
   // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: r.soltada, con la nota del aviso (devolucion-cancelar › notaAlSoltar).
-  c.run(() => pedidoPaso(c.d.id, x.numero, p, peticion, porQue), p === "rechazar" ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2, { es: `${n} ya ve que no se pudo.`, en: `${n} now sees it could not be done.` }) : t)
+  c.run(() => pedidoPaso(c.d.id, x.numero, p, peticion, porQue, undefined, p === "aceptar" && !peticion ? minElegido(c, x.numero) : undefined), p === "rechazar" ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2, { es: `${n} ya ve que no se pudo.`, en: `${n} now sees it could not be done.` }) : t)
     : p === "aceptar" && x.encargo ? (r) => avisoAceptado(c, r?.cobro, money(x.amt), es ? x.encargo!.dia.es : x.encargo!.dia.en, x.encargo!.clase) : t);
 }
 

@@ -15,11 +15,11 @@ import { DEV_NEGOCIO } from "./cobros";
 const ALCOHOL_NO_COBRADO = `(select coalesce(sum(l.line_total_cents) + case when o.kind = 'market_order' then sum(round(l.line_total_cents * tasa_de_linea(l) / 100)) else round(sum(l.line_total_cents * tasa_de_linea(l) / 100)) end, 0)::int
               from operation_lines l where l.operation_id = o.id and l.returned_at is not null)`;
 const SIN_VENTA = "(o.status_detail in ('noshow', 'nollegaron', 'noid', 'sinterminar') or o.status_detail = 'nohire' and o.details->>'rubro' is distinct from 'pro')"; // Profesionales: «no contrató» llega después de la consulta, y la consulta sí se dio
-/* S-104 y S-134 · Un depósito detenido todavía no es una venta (la regla entera, en ayuda-etapa › DETENIDO_SQL). */
 /* 31 dic (Panel nuevo) · $2 = cuántos días atrás. 0 es hoy, como siempre. 7 es el mismo día de la semana pasada hasta esta misma hora de la ciudad («El lunes pasado a esta hora llevabas…»), con lo que
    se haya devuelto después; de ese día, lo que vendió un dueño anterior no se le dice al de hoy. */
 const HASTA = "((now() at time zone c.timezone - make_interval(days => $2::int)) at time zone c.timezone)";
 const SUYO = "(not (select negocio_tuvo_otro_dueno($1)) or not coalesce(operacion_de_dueno_anterior($1, o.id), true))";
+/* S-104 y S-134 · Un depósito detenido todavía no es una venta (la regla entera, en ayuda-etapa › DETENIDO_SQL). */
 export const VENDIDO_SQL = `
   select coalesce(sum(greatest(0, x.total - x.dev - case when x.pagado > 0 then round(x.cargos::numeric * greatest(0, x.pagado - x.dev) / x.pagado) else x.cargos end)), 0)::int as cents, count(*)::int as n
     from (select case when ${SIN_VENTA} or o.status = 'cancelled' then p.pagado when o.status_detail = 'devuelto' and p.pagado = 0 then greatest(0, o.total_cents - ${ALCOHOL_NO_COBRADO}) else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
