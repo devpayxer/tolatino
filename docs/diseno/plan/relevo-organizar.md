@@ -4,7 +4,7 @@ _Lo lee la sesión que organiza al empezar o tras un `/clear`. El repo es públi
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, corto, una pregunta a la vez; trabaja desde el teléfono), repartes a otras sesiones, revisas y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Rama `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pendientes. Solo si hace falta: `cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`, `docs/VELOCIDAD.md`.
+Al empezar: este relevo, las filas LP a MQ de DECISIONES y las notificaciones pendientes. Solo si hace falta: `cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`, `docs/VELOCIDAD.md`.
 - **El modelo aprobado manda (MJ, MK):** nada nuevo que aprobar, textos palabra por palabra; las funciones de hoy no se pierden. Le molesta el gasto de tokens.
 - **Cada tarea grande, en sesión nueva (MP).** Los carriles de hoy solo cierran lo suyo.
 - Las sesiones se encuentran con `list_sessions` (`children: true`, por título) y se les escribe con `send_message`. Mensajes solo si cambian lo que el otro hace. Desde aquí no se puede compactar otra sesión.
@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 432f4b2a8 (paquete 20, servido 09:48 UTC), 936 migraciones. Corrida de `main` 52941510712, verde.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
-- Siguiente libre: fila **MQ**, migración **1474** (1480 a 1519 son de Comida), número **S-156**. Los da esta sesión.
+- Siguiente libre: fila **MR**, migración **1474** (1480 a 1519 son de Comida), número **S-156**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -24,7 +24,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | CERRADAS la 3 y la 6 en 259c49f05 (SÍ de Revisión y de Sonnet), dadas a Integración (11:05). Quieta: «No ha llegado nadie» (sus pantallas) va en sesión nueva. Capturas de la 6: https://claude.ai/artifact/LsSSkFUREcHhPcLsUZks8q |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
-| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21 (30778ef43, migración 1471) en su completa 52964315705 desde las 12:26, acaba hacia las 13:45; sube `main` primero y luego `pruebas`. El encendido de `cliente.limpio` está preparado y sin subir (rama local `tl-cliente-on`, unas 2 h): NO hay orden del fundador, se le preguntó a las 12:31. Recomendado: que lo encienda él en Super Admin › Sistema › Interruptores al servirse la 21 |
+| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21 (30778ef43, migración 1471) en su completa 52964315705 desde las 12:26, acaba hacia las 13:45; sube `main` primero y luego `pruebas`. El encendido de `cliente.limpio` está preparado y sin subir (rama local `tl-cliente-on`, unas 2 h): orden del fundador en MQ («Enciendelas tu»): sube al servirse la 21 con `main` en verde |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
