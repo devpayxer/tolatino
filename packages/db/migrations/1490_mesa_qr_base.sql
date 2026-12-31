@@ -302,7 +302,7 @@ begin
     return new;
   end if;
   -- La nota del plato es de la persona: se vacía al día siguiente de cerrar o al borrar su cuenta.
-  if old.nota is not null and new.nota is null and (to_jsonb(new) - 'nota') = (to_jsonb(old) - 'nota') and (select acceso_usuario()) is null then return new; end if;
+  if old.nota is not null and new.nota is null and (to_jsonb(new) - 'nota') = (to_jsonb(old) - 'nota') and coalesce((select acceso_texto()) like 'sistema:%', false) then return new; end if;
   if (to_jsonb(new) - array['quitada_at', 'quitada_por', 'quitada_porque']) is distinct from (to_jsonb(old) - array['quitada_at', 'quitada_por', 'quitada_porque']) or old.quitada_at is not null then raise exception 'mesa: la línea no se reescribe' using hint = 'mesa_cambio'; end if;
   if new.quitada_at is not null then
     if (select acceso_usuario()) is not null then raise exception 'mesa: un plato lo quita el negocio'; end if;

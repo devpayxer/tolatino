@@ -72,10 +72,11 @@ async function anotar(c: PoolClient, a: Intencion, h: { pi: string; marca: strin
        from mesa_pagos g join mesa_cuentas q on q.id = g.cuenta_id left join operations o on o.id = g.operation_id where g.id = $1::bigint for update of q, g`, [a.ref])).rows[0];
   if (g?.estado === "pagado") return g.num!;
   if (g?.estado !== "en_camino" || g.sub + g.tax + g.tip !== a.monto) throw new Error(`mesa ${a.ref}: el cobro no corresponde`);
+  const num = `MQ-${(await c.query<{ n: string }>(`select nextval('mesa_qr_seq')::text as n`)).rows[0]!.n}`;
   const op = (await c.query<{ id: string; n: string }>(
     `insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, tax_cents, tip_cents, total_cents, pay_mode, pay_status, client_key, sent_at, confirmed_at, done_at, is_test)
-     values ('MQ-' || nextval('mesa_qr_seq'), 'dine_in', $1, $2, $3::uuid, 'done', $4::jsonb, $5::int, $6::int, $7::int, $5::int + $6::int + $7::int, 'app', 'captured', $8::uuid, now(), now(), now(), $9) returning id::text, number as n`,
-    [g.city, g.biz, a.payer, JSON.stringify({ mesa: g.mesa, cuenta: g.cuenta }), g.sub, g.tax, g.tip, g.clave, ENTORNO !== "produccion"])).rows[0]!;
+     values ($10, 'dine_in', $1, $2, $3::uuid, 'done', $4::jsonb, $5::int, $6::int, $7::int, $5::int + $6::int + $7::int, 'app', 'captured', $8::uuid, now(), now(), now(), $9) returning id::text, number as n`,
+    [g.city, g.biz, a.payer, JSON.stringify({ mesa: g.mesa, cuenta: g.cuenta }), g.sub, g.tax, g.tip, g.clave, ENTORNO !== "produccion", num])).rows[0]!;
   await c.query(
     `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated, payment_method)
      select $1::bigint, $2::uuid, $3, $4, 'full', 'card', $5, $6, $6, $7, 'captured', coalesce($8, t.marca), coalesce($9, t.l4), now(), $10, $11 from (select 1) z left join tarjeta_resumen($11) t on true`,

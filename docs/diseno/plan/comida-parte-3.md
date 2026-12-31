@@ -134,8 +134,10 @@ Dinero, permisos y datos nacen con su guardián y su «al revés». **Costo:** e
 Reglas, dinero, permisos y pruebas: hechos y apagados. Pantallas: ninguna conectada, esperan el diseño. Lo que falta para encender está en LAUNCH-CHECKLIST, «Comida, parte 3».
 
 Lo que fijó la revisión (31 dic, todo **técnica**):
-- Un evento nunca termina «hecho» con algo por cobrar. Si la tarjeta falla, la segunda prueba es al menos dos horas antes del evento. Llegada la hora sin pagar, se cancela con la regla de C7; si la tarjeta nunca se llegó a probar (por ejemplo, el negocio perdió su cuenta de cobro), vuelve todo.
+- Un evento nunca termina «hecho» con algo por cobrar. Si la tarjeta falla, hay una segunda prueba antes del evento. Llegada la hora sin pagar, se cancela con la regla de C7. La segunda prueba es al menos dos horas antes si el primer fallo dejó tres horas de margen; con menos, una hora después o a la hora del evento.
 - Cada visita del chef lleva el porcentaje y el plazo que se acordaron en el plan, aunque el negocio cambie sus ajustes.
 - Con el interruptor de la ciudad apagado no se propone ni se acepta; lo confirmado sigue su curso.
 - El negocio lee las alergias solo mientras la solicitud está viva. En la mesa, la nota de un plato la ve quien la escribió y el personal, y se vacía un día después de cerrar.
 - Un resto de menos de 50 centavos no lo cobra ninguna tarjeta: en la mesa la cuenta se cierra; en catering entra en el depósito.
+
+**Por decidir (fundador):** si el resto nunca se pudo intentar cobrar (por ejemplo, el negocio perdió su cuenta de cobro), hoy el evento se cancela solo a su hora y vuelve todo, depósito incluido; el negocio puede haber cocinado ya. Recomendación: avisar al negocio y al equipo unas horas antes, y dejar la cancelación solo como último paso.

@@ -22,7 +22,7 @@ export function apartadoDineroClaro({ existsSync, falla, sinComent }) {
   else for (const [, k] of tipos[1].matchAll(/"(\w+)"/g)) {
     const n = NUMERO[k];
     if (!n) { no(UI, `se devuelve «${k}» y este guardián no sabe con qué empieza su número`); continue; }
-    if (n[1] && !sinComent(`${W}/lib/${n[1]}`).includes("`" + n[0] + "${") && !sinComent(`${W}/lib/${n[1]}`).includes(`'${n[0]}' || nextval(`)) no(`${W}/lib/${n[1]}`, `el número de «${k}» ya no empieza con ${n[0]}: actualiza devolverTx y este guardián`);
+    if (n[1] && !sinComent(`${W}/lib/${n[1]}`).includes("`" + n[0] + "${")) no(`${W}/lib/${n[1]}`, `el número de «${k}» ya no empieza con ${n[0]}: actualiza devolverTx y este guardián`);
     if (!new RegExp(m[1]).test(`${n[0]}9510`)) no(TX, `devolverTx no admite el número de «${k}» (${n[0]}9510): «Devolver» diría que no existe`);
   }
 

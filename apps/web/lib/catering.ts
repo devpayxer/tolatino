@@ -198,7 +198,7 @@ export async function aceptarCatering(userId: string, numero: string, x: Aceptar
     const k = await contexto(c, s.biz, ["NEG-FOOD"]);
     if (!k) return await fuera({ ok: false as const, msg: textoParte("negocio", "cliente") });
     if (!k.cuenta) return await fuera(no("El negocio no puede cobrar ahora. Escríbele por Mensajes; no se cobró nada.", "The business can’t take payments right now. Write them in Messages; nothing was charged."));
-    if (!(await c.query<{ si: boolean }>(`select catering_permiso($1, $2) as si`, [s.biz, s.clase])).rows[0]!.si) return await fuera(no("Este negocio no puede dar este servicio ahora. No se cobró nada.", "This business can’t provide this service right now. Nothing was charged."));
+    if (!(await c.query<{ si: boolean }>(`select catering_permiso($1, $2) and flag_en_ciudad(catering_flag($2), $3) as si`, [s.biz, s.clase, s.city])).rows[0]!.si) return await fuera(no("Este negocio no puede dar este servicio ahora. No se cobró nada.", "This business can’t provide this service right now. Nothing was charged."));
     const tv = await tarjetaParaCobrar(userId, x.pm);
     if (!tv.ok) return await fuera({ ok: false as const, msg: tv.mensaje, tarjeta: true as const });
     let pi: string | null = null;
