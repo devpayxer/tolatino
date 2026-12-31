@@ -1,6 +1,6 @@
 "use client";
 /* 30 dic (LV, MF) · La cabecera y la barra de abajo de la app nueva (interruptor cliente.limpio). Solo pinta: a dónde lleva cada cosa, la campana en vivo, el idioma, la ciudad y
-   «Mi negocio» los sigue decidiendo AppShell.tsx. En el teléfono, el buscador lleva la ciudad dentro; en la computadora va en la misma línea, con el menú a la derecha. */
+   «Mi negocio» los sigue decidiendo AppShell.tsx. El logo es el del sitio (31 dic, fundador): el globo y «To’Latino» en Sora, no solo el nombre. En el teléfono, el buscador lleva la ciudad dentro; en la computadora va en la misma línea, con el menú a la derecha. */
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { sinPaso } from "./Pasos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -17,7 +17,7 @@ export function Cabecera(p: CabeceraProps) {
   const E2 = (a: string, b: string) => dosIdiomas(p.es, a, b);
   return (
     <div data-lc="" data-cabecera-nueva="" className="lc-top"><div className="lc-topd">
-      <button type="button" className="lc-logo" aria-label={E2("To'Latino, ir al inicio", "To'Latino, go home")} onClick={() => { sinPaso(); p.onIr("home"); }}>To&#39;Latino</button>
+      <button type="button" className="lc-logo" aria-label={E2("To'Latino, ir al inicio", "To'Latino, go home")} onClick={() => { sinPaso(); p.onIr("home"); }}><img src="/assets/logo-tolatino.svg" alt="" width={28} height={28} /><span data-marca="">To<i>&rsquo;</i>Latino</span></button>
       {p.compacto ? null : (
         <div className="lc-busq">
           <button type="button" className="lc-bus" data-abre-buscar="" aria-label={/^(Buscar|Search)/.test(p.ph) ? undefined : `${E2("Buscar", "Search")}: ${p.ph}`} onClick={p.onBuscar}><Ic n="lupa" s={20} /><span>{p.ph}</span></button>

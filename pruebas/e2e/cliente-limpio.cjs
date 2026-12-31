@@ -33,6 +33,9 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     pone(true);
     await Promise.all([[390, 'es'], [390, 'en'], [820, 'es'], [1440, 'es'], [1440, 'en']].map(async ([w, l]) => {
       const p = await pagina(w, l);
+      // 31 dic · El logo es el del sitio, no solo el nombre: el globo cargado y «To’Latino» en Sora, en una línea.
+      { await ve(p, '/'); const g = await p.locator('[data-cabecera-nueva] .lc-logo').evaluate(async (e) => { const i = e.querySelector('img'), t = e.querySelector('[data-marca]'); await i?.decode(); return { alto: i?.naturalWidth > 0 && i.getBoundingClientRect().height, texto: t?.textContent, letra: t && getComputedStyle(t).fontFamily, caja: e.getBoundingClientRect().height }; });
+        ok(g.alto >= 20 && g.texto === 'To’Latino' && /^Sora/.test(g.letra) && g.caja <= 48, `${w} ${l}: la cabecera lleva el logo del sitio (${JSON.stringify(g)})`); }
       for (const [r, k] of PAG) {
         await ve(p, r); await hidratado(p.locator(`[data-lc][data-pantalla="${k}"] :is(button, a):visible`).first());
         const x = await p.evaluate(() => { const v = (e) => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, L = [...document.querySelectorAll('[data-lc] button, [data-lc] a')].filter(v);
@@ -47,9 +50,9 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
         cortados: L('.lc-tf > i').filter((b) => { const t = (b.querySelector('[aria-hidden]') ?? b).innerText, c = b.closest('.lc-tarj').getBoundingClientRect(), x = b.getBoundingClientRect(); return /…|\.\.\./.test(t) || !t.trim() || b.scrollWidth > b.clientWidth + 1 || x.right > c.right + 1 || x.left < c.left; }).map((b) => b.innerText) }; });
       ok(r.cajas > 0 && !r.vacias && !r.cortados.length, `${w}: toda caja lleva foto o ilustración y ninguna oferta se corta ni lleva puntos (${JSON.stringify(r)})`); await p.context().close(); }
     // La foto se rompe con una dirección propia que no existe: el corredor contesta él mismo las de internet y cortarlas aquí no llega a ninguna.
-    { const p = await pagina(390); await ve(p, '/'); const f = p.locator('.lc-afo img').first(); await f.waitFor({ state: 'attached' }); await hidratado(p.locator('.lc-afi').first());
+    { const p = await pagina(390); await ve(p, '/'); const f = p.locator('.lc-afo img, .lc-tf img').first(); await f.waitFor({ state: 'attached' }); await hidratado(f); // la de un evento o la de un negocio: otras pruebas dejan eventos sin portada delante
       await f.evaluate((i) => { i.removeAttribute('srcset'); i.loading = 'eager'; i.src = '/no-existe-esta-foto.jpg'; });
-      await p.waitForFunction(() => getComputedStyle(document.querySelector('.lc-afo img')).visibility === 'hidden'); ok(true, 'una foto que no carga se esconde y deja ver la ilustración'); await p.context().close(); }
+      await p.waitForFunction(() => getComputedStyle(document.querySelector('.lc-afo img, .lc-tf img')).visibility === 'hidden'); ok(true, 'una foto que no carga se esconde y deja ver la ilustración'); await p.context().close(); }
     // 2c · Super Admin: sin orden guardado enseña el orden que sale en el Inicio (la fila de la ciudad vuelve a como estaba).
     { const fila = sql(`select coalesce(blocks::text, '') from city_home_config where city_id = 'hzl'`); sql(`update city_home_config set blocks = '[]' where city_id = 'hzl'`);
       try { const c = await br.newContext({ viewport: { width: 1360, height: 900 } }), p = await c.newPage(); await entrarComo(p, '5705550199'); await p.goto(B + '/admin/textos/home?c=hzl'); await p.locator('[data-home-ciudad="hzl"]').waitFor();
@@ -89,7 +92,10 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     const buen = pin.filter({ hasText: /./ }); let abierto = false; for (let i = 0; i < await buen.count() && !abierto; i++) { const c = await buen.nth(i).boundingBox(); if (c && c.x > 20 && c.x + c.width < 320 && c.y > 200 && c.y < 640) { await buen.nth(i).click(); abierto = true; } }
     ok(abierto && await m.locator('.lc-mpc').isVisible(), 'mapa: tocar un pin abre su tarjeta');
     { const f = m.locator('.lc-mpc .lc-filn'), id = await f.getAttribute('data-negocio'); await f.click(); await m.waitForURL('**/n/' + id); ok(true, 'mapa: la tarjeta abre el negocio'); await m.goBack(); await pin.first().waitFor(); }
-    const lugar = async () => (await pin.first().getAttribute('style')), l0 = await lugar(); await m.getByRole('button', { name: 'Acercar' }).click(); await m.waitForTimeout(400); ok(await lugar() !== l0, 'mapa: acercar mueve los pines'); await m.getByRole('button', { name: 'Volver a mi punto' }).click();
+    // El pin que está justo en el centro (otras pruebas dejan negocios ahí) no se mueve al acercar, y así debe ser: se miran todos los demás que siguen a la vista.
+    const lugares = () => pin.evaluateAll((L) => L.map((e) => [e.getAttribute('aria-label'), e.style.left + ' ' + e.style.top])), centro = /^calc\(50% \+ 0px\) calc\(50% \+ 0px\)$/, l0 = await lugares(), unico = (n) => l0.filter((x) => x[0] === n).length === 1;
+    await m.getByRole('button', { name: 'Acercar' }).click(); await m.waitForTimeout(400);
+    { const l1 = await lugares(), siguen = l0.filter(([n, s]) => unico(n) && !centro.test(s) && l1.some((x) => x[0] === n)), quietos = siguen.filter(([n, s]) => l1.some((x) => x[0] === n && x[1] === s)); ok(siguen.length > 0 && !quietos.length, `mapa: acercar mueve los pines (${siguen.length}${quietos.length ? `, quietos: ${quietos.map((x) => x[0])}` : ''})`); } await m.getByRole('button', { name: 'Volver a mi punto' }).click();
     await m.getByRole('button', { name: 'Abierto ahora', exact: true }).click(); await m.waitForURL(/m=|abierto|open/); ok(true, `mapa: filtra (${m.url().split('?')[1]})`);
     // El mapa de una categoría se abre dentro de su lista, con los filtros puestos, y «Volver» sale de la categoría.
     for (const p of [m, d]) {
