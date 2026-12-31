@@ -220,12 +220,15 @@ const VARS = { ultimos: '0123', enlace: 'https://pruebas.tolatino.com/soporte', 
     ok(r.j.estado === 'repetido' && Number(sql(`select count(*) from support_email_in`)) === antes + 3, 'el mismo correo otra vez → no abre otro caso (una vez)');
     r = await entrar(sns(correo(mail, `Re: tu caso ${TK}`, 'Gracias, ahora me sale otro error.')));
     ok(r.j.estado === 'mensaje' && r.j.numero === TK && sql(`select count(*) from support_messages where case_id = (select id from support_cases where number = '${TK}') and sender = 'user'`) === '2', 'contestar con el número en el asunto → al MISMO caso');
-    // 31 dic · Correos urgentes de más: pasado su tope no se pierden, entran en un caso abierto y sale el mismo acuse.
+    ok(sql(`select body from support_messages where case_id = (select id from support_cases where number = '${TK}') and sender = 'user' order by id desc limit 1`) === 'Gracias, ahora me sale otro error.', 'al contestar con el número, solo entra el texto');
+    // 31 dic · Correos urgentes de más: pasado su tope no se pierden, entran en un caso abierto y sale el mismo acuse. El asunto también: a veces lo urgente viene ahí.
     { const K = 'soporte_casos_dia_max', era = sql(`select value::text from platform_config where key = '${K}'`), urgente = (k) => entrar(sns(correo(mail, `Ayuda ${k}`, `Alguien entró a mi cuenta y no fui yo, van ${k}.`)));
       sql(`insert into platform_config (key, value, note) values ('${K}', to_jsonb(1), 'avi9l') on conflict (key) do update set value = excluded.value, updated_at = now()`); await configLista();
       try { const E = []; for (let k = 1; k <= 4; k++) E.push((await urgente(k)).j);
         ok(E.slice(0, 3).every((x) => x.estado === 'caso') && E[3].estado === 'mensaje' && E[3].numero === E[2].numero, `tres correos urgentes abren caso y el cuarto entra en el último (${E.map((x) => x.estado).join(', ')})`);
-        ok(sql(`select count(*) from support_messages where case_id = (select id from support_cases where number = '${E[2].numero}') and sender = 'user'`) === '2' && sql(`select count(*) from email_outbox where tpl = 'support_ack' and ref_id = '${E[2].numero}'`) === '1', 'su mensaje está en ese caso y tiene su acuse');
+        ok(sql(`select count(*) from support_messages where case_id = (select id from support_cases where number = '${E[2].numero}') and sender = 'user'`) === '2' && sql(`select count(*) from email_outbox where tpl = 'support_ack' and ref_id = '${E[2].numero}'`) === '2', 'su mensaje está en ese caso y tiene su propio acuse (el del tercero y el suyo)');
+        const M4 = sql(`select body from support_messages where case_id = (select id from support_cases where number = '${E[2].numero}') and sender = 'user' order by id desc limit 1`);
+        ok(M4.startsWith('Ayuda 4') && M4.includes('van 4.'), 'el equipo ve el asunto y el texto del cuarto');
       } finally { sql(era === '' ? `delete from platform_config where key = '${K}'` : `update platform_config set value = '${era}'::jsonb where key = '${K}'`); await configLista(); } }
     // El equipo responde: la respuesta le llega por correo (el caso entró por correo: con el texto).
     const ad = await ctxDesk(b); abiertas.push(ad); const pa = await ad.newPage();
