@@ -62,3 +62,4 @@
 [data-lc] .lcm-cta .lc-gde span:first-child{text-align:left}
 [data-lc] .lcm-info+.lcm-busca,[data-lc] :has(>.lcm-info:last-child)+.lcm-busca{margin-top:14px}
 [data-lc] .lcm-mesa .lcm-info+h3{margin-top:18px}
+[data-lc] .lcm-mesa>*+h3:first-of-type{margin-top:18px}

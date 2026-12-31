@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { iniciales } from "@/lib/iniciales";
 
 /* Como enFrase, y además baja las palabras de una letra en medio («LISTO A LA HORA» → «Listo a la hora»). */
-export const enFrase = (x: string | null | undefined): string => frase(x).replace(/(?<=\p{Ll}[,.]? )[AEOUY](?= [\p{Ll}\d])/gu, (c) => c.toLowerCase());
+export const enFrase = (x: string | null | undefined): string => frase(x).replace(/(?<=(?:\p{Ll}|[AP]M)[,.]? )[AEOUY](?= [\p{Ll}\d])/gu, (c) => c.toLowerCase());
 
 /* «$150/mes» se lee «$150 al mes». */
 export const alMes = (x: string): string => x.replace(/\s?\/\s?mes\b/g, " al mes").replace(/\s?\/\s?mo\b/g, " a month");

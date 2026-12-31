@@ -7,3 +7,4 @@
 [data-lc] .lcpb-pc{min-height:56px;border-radius:20px;text-align:left}[data-lc] .lcpb-pc small{display:block;font-weight:400}[data-lc] .lf-pil.lcf-pil[aria-checked=true] small{color:var(--tl-lim-apagado)}
 [data-lc] .lcf-izq>.lf-campo:first-child{margin-top:12px}
 [data-lc] .lcpb-area{display:block;width:100%;border:1.5px solid var(--tl-lim-pildora);border-radius:16px;padding:14px 16px;margin-top:8px;font:inherit;color:inherit;background:var(--b);box-sizing:border-box;resize:none}[data-lc] .lcpb-area:focus{outline:0;border-color:var(--t)}
+@media(min-width:1024px){[data-lc] .lcpb-fts .lcf-ft:first-child{width:150px}}
