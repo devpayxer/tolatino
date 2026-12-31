@@ -7,7 +7,6 @@ Orden, textos, iconos y navegación son los del modelo, palabra por palabra. Man
 
 **Se aparta porque el servidor no lo da (no se inventa):**
 - Ayuda: fotos y estado de lo reciente; «Lo que más nos preguntan»; los 4 artículos fijos; el tema «Tu panel»; «Puedes reabrirlo por 7 días»; «Duran 30 minutos».
-- El menú de Mi cuenta a la izquierda en Ayuda y El Compa (computadora): es del carril Cliente.
 - Publicar: la foto de ejemplo y la barbería de muestra; «Cierro al mediodía» (dos turnos). Las categorías, tipos y preguntas son los de la base.
 - Recomendar: «Le mandamos un solo mensaje» se dice solo si el mensaje está encendido.
 

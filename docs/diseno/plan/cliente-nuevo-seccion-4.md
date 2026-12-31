@@ -5,7 +5,7 @@ Detrás de `cliente.limpio`, apagado. La lógica sigue en los archivos de hoy; l
 ## 31 dic · Igualada al modelo «Lo que ve el cliente» (MJ, ML)
 Orden, textos y navegación son los del modelo, palabra por palabra. Manda esta lista sobre las líneas de abajo cuando no coincidan.
 
-**Se aparta porque el servidor no lo da:** el saldo en el muro y en Rango, las distancias, los filtros de Hoy por clase, votar en Hoy la encuesta de un negocio, «Yo también lo recomiendo, N», «¿Para qué?», el texto y las respuestas para quien no tiene cuenta (y 3 actividades en vez de más), «Se repite», el parqueo y la entrada de niños, y Wallet. «Ganó X» sale solo al abrir el mes. El menú de Mi cuenta junto a Mis boletos (computadora) es del carril Cliente.
+**Se aparta porque el servidor no lo da:** el saldo en el muro y en Rango, las distancias, los filtros de Hoy por clase, votar en Hoy la encuesta de un negocio, «Yo también lo recomiendo, N», «¿Para qué?», el texto y las respuestas para quien no tiene cuenta (y 3 actividades en vez de más), «Se repite», el parqueo y la entrada de niños, y Wallet. «Ganó X» sale solo al abrir el mes.
 
 **Se conserva, aunque el modelo no lo dibuja:** los avisos de seguridad (911 y 988) y la regla 6 del barrio, la línea legal de Monedas, «Quien hizo trampa no sale», la hora de fin y las especiales en las tarjetas, «Tú recibes $X», el plazo de 24 horas en Pagar, «Vas gratis» y el botón «Enviar a revisión», que no se apaga: al tocarlo dice qué falta.
 

@@ -44,3 +44,6 @@
 [data-lc] .lc-tr-bus{display:flex;align-items:center;gap:10px;height:50px;border-radius:25px;background:var(--s);padding:0 18px;margin-top:14px;box-sizing:border-box}[data-lc] .lc-tr-bus:focus-within{box-shadow:0 0 0 2px var(--t)}[data-lc] .lc-tr-bus input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;font:inherit;color:inherit;padding:0}
 [data-lc] .lc-tras>.lc-lnk{margin-top:10px}[data-lc] .lc-tras a.lc-anc{display:flex;align-items:center;justify-content:center;text-decoration:none}
 [data-lc].lc-tr .lc-pil.lc-av{background:var(--tl-lim-aviso);color:var(--tl-lim-ambar-tinta)}
+/* Con el menú de Mi cuenta al lado, el ancho y el margen los pone la columna. */
+[data-lc].lc-tr>.lc-pag{padding-bottom:0}[data-lc] .lc-tras.cl-cuc{max-width:760px;margin:0 auto}
+@media(min-width:1024px){[data-lc] .lc-tras.cl-cuc{margin:0}}

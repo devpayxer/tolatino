@@ -5,11 +5,12 @@ import "@tolatino/ui/limpio-mas"; // solo por su hoja de estilos (barra, renglon
 import "@tolatino/ui/limpio-compa.css";
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { cloneElement, createContext, isValidElement, useContext, type ComponentType, type ReactNode, type Ref } from "react";
+import { MenuCuenta } from "../../../cuenta/limpio/MenuCuenta";
 import { CompaVecino } from "../CompaVecino";
 import { EnlaceCompa, type PropsEnlace } from "../../../compa/e/[token]/EnlaceCompa";
 
 export type DibujosCompa = Record<"compa" | "chico" | "grande" | "cita" | "pedido" | "boleto" | "pago" | "cuenta", ReactNode>;
-const Dib = createContext<DibujosCompa | null>(null);
+const Dib = createContext<DibujosCompa | null>(null), ConCuenta = createContext(false); // con cuenta, la página lleva el menú de Mi cuenta (computadora); el enlace de un uso, no
 type Fn = () => void;
 
 /* Lo que viene en MAYÚSCULAS se dice como frase (las mismas palabras); los nombres propios se quedan. */
@@ -54,7 +55,7 @@ function Marco({ lang, mode, desktop, title, sub, onClose, onBack, personLabel, 
   lang: "ES" | "EN"; mode: "sheet" | "page"; desktop: boolean; title: string; sub: string; onClose?: Fn; onBack: Fn; personLabel: string; onPerson: Fn; person2Label: string;
   disclaimer: ReactNode; confirm?: Confirmar; composer?: Escribir; bodyRef?: Ref<HTMLDivElement>; children: ReactNode;
 }) {
-  const dib = useContext(Dib), es = lang === "ES", sheet = mode === "sheet";
+  const dib = useContext(Dib), menu = useContext(ConCuenta), es = lang === "ES", sheet = mode === "sheet";
   const persona = <button type="button" className="lc-b2 lc-cp-per" onClick={onPerson}>{personLabel}</button>;
   const charla = <div className="lc-cp-m" role="log" aria-live="polite">{children}</div>;
   const aviso = <p className="lc-cp-l">{enFraseNodo(disclaimer)}</p>;
@@ -82,15 +83,14 @@ function Marco({ lang, mode, desktop, title, sub, onClose, onBack, personLabel, 
       </section>
     </div>
   );
-  return (
-    <div data-lc="" data-compa-n="" className="lc-cp-pag">
+  const col = (
       <div className="lc-cp-col">
         <div className="lc-ata"><button type="button" className="lc-red" aria-label={es ? "Volver" : "Back"} onClick={onBack}><Ic n="atras" /></button><h1>El Compa</h1>{persona}</div>
         <div className="lc-cp-g" ref={bodyRef}>{charla}{bodyRef ? null : confirma}</div>
         {pie}
       </div>
-    </div>
   );
+  return <div data-lc="" data-compa-n="" className="lc-cp-pag">{menu ? <div className="cl-cug"><MenuCuenta es={es} code="USR-AYUDA" /><div className="cl-cuc">{col}</div></div> : col}</div>;
 }
 
 function Sistema({ children, nombres }: { children: string; nombres?: (string | null | undefined)[] }) {
@@ -181,7 +181,7 @@ function Boton({ children, onClick, variant }: { children: ReactNode; onClick: F
 const PIEZAS = { CompaSysLine: Sistema, CompaUserMsg: Mio, CompaMsg: Mensaje, CompaTyping: Escribiendo, CompaSlot: Hueco, CompaActionCard: AsiQueda, CompaHandoffCard: Traspaso, CompaChips: Sugerencias, RequestCard: Operacion, HelpReasonList: Razones, OptionCard: Opcion, Button: Boton } as unknown as Record<string, ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export function CompaLc({ dib, ...p }: Parameters<typeof CompaVecino>[0] & { dib: DibujosCompa }) {
-  return <Dib.Provider value={dib}><CompaVecino {...p} Marco={Marco} Piezas={PIEZAS} /></Dib.Provider>;
+  return <Dib.Provider value={dib}><ConCuenta.Provider value={p.conSesion}><CompaVecino {...p} Marco={Marco} Piezas={PIEZAS} /></ConCuenta.Provider></Dib.Provider>;
 }
 export function EnlaceLc({ dib, ...p }: PropsEnlace & { dib: DibujosCompa }) {
   return <Dib.Provider value={dib}><EnlaceCompa {...p} Marco={Marco} Piezas={PIEZAS} /></Dib.Provider>;

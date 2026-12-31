@@ -7,13 +7,14 @@ import { useState, type ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { TraspasoDueno } from "@/lib/traspaso";
 import { Casillas, ErrorN, NegocioN, Pasos, Pregunta, Puntos } from "../../../../../../recuperar/limpio/Piezas";
+import { MenuCuenta } from "../../../../../limpio/MenuCuenta";
 import type { CtxPasar } from "../Pasar";
 
 const OTRA = "otra";
 export function VistaPasar({ es, nombre, aviso, cuando, ajustes, v, foto, que }: CtxPasar & { foto: string | null; que: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dia = (x: string) => cuando(x).replace(/,? (a las|at) .+$/, "").replace(/, \d{1,2}:\d{2}.*$/, ""), [hoja, setHoja] = useState(false), [otra, setOtra] = useState<string | null>(null);
   const marco = (dentro: ReactNode) => (
-    <div data-lc="" className="lc-tr" data-screen-label="USR-PASAR"><div className="lc-pag lc-tras lc-tr-cta"><BarraAtras t={E2("Pasar mi negocio", "Hand over my business")} volver={E2("Ajustes", "Settings")} al={ajustes} />{nombre ? <NegocioN foto={foto} t={nombre} d={que} /> : null}{dentro}</div>
+    <div data-lc="" className="lc-tr" data-screen-label="USR-PASAR"><div className="lc-pag"><div className="cl-cug"><MenuCuenta es={es} code="USR-AJUSTES" /><div className="cl-cuc lc-tras lc-tr-cta"><BarraAtras t={E2("Pasar mi negocio", "Hand over my business")} volver={E2("Ajustes", "Settings")} al={ajustes} />{nombre ? <NegocioN foto={foto} t={nombre} d={que} /> : null}{dentro}</div></div></div>
       {aviso ? <div role="status" className="lc-avi">{aviso}</div> : null}</div>);
   const pediste = E2("Lo pediste", "You asked"), acepta = (q: string) => E2(`Lo acepta ${q}`, `${q} accepts it`), alguien = E2("la otra persona", "The other person"), aprueba = E2("Lo aprueba To'Latino", "To'Latino approves it");
   const irAjustes = <button type="button" className="lc-b2 lc-anc" onClick={ajustes}>{E2("Ir a Ajustes", "Go to Settings")}</button>;

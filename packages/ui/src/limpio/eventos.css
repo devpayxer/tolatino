@@ -175,3 +175,6 @@
 }
 /* Computadora: el botón mide lo que dice, como el dibujo */
 @media(min-width:1024px){[data-lc] .lc-b2.lc-anc.lc-evn{width:auto;align-self:flex-start;justify-self:start}}
+/* Mis boletos con el menú de Mi cuenta al lado. */
+[data-lc] .lc-pag:has(>.cl-cug>.lc-pagr){padding-bottom:0}
+@media(min-width:1024px){[data-lc] .lc-pagr.cl-cuc{max-width:760px}}

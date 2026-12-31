@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { BoletoVista } from "@/lib/boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
+import { MenuCuenta } from "../../cuenta/limpio/MenuCuenta";
 import type { CtxMisBoletos } from "../../cuenta/boletos/MisBoletos";
 import type { CtxBoleto } from "../../cuenta/boletos/[codigo]/Boleto";
 import { fechaHora } from "../Despues";
@@ -21,7 +22,7 @@ export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos }: C
   useBrilloQr(prox && qr.length > 0);
   const ficha = (k: "proximos" | "pasados", l: string) => <button type="button" className={`lc-chip${f === k ? " lc-si" : ""}`} aria-pressed={f === k} onClick={() => ver(k)}>{l}</button>;
   return (
-    <div data-lc="" data-eventos-nuevo="" data-screen-label="USR-BOLETOS"><div className="lc-pag lc-pagr">
+    <div data-lc="" data-eventos-nuevo="" data-screen-label="USR-BOLETOS"><div className="lc-pag"><div className="cl-cug"><MenuCuenta es={es} code="USR-BOLETOS" /><div className="cl-cuc lc-pagr">
       <BarraAtras t={E2("Boletos", "Tickets")} volver={E2("Mi cuenta", "My account")} al={volver} />
       <div className="lc-chips" role="group" aria-label={E2("Qué boletos ver", "Which tickets to see")}>{ficha("proximos", E2("Próximos", "Upcoming"))}{ficha("pasados", E2("Pasados", "Past"))}</div>
       {prox && qr.length ? <p className="lc-gris lc-baj">{E2("Muestra el código en la puerta. Funciona sin señal.", "Show the code at the door. It works without signal.")}</p> : null}
@@ -32,7 +33,7 @@ export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos }: C
         </section>); })}
       {!filas.length ? <Vacio icono={<Ic n="bol" s={34} />} t={prox ? E2("No tienes boletos próximos", "No upcoming tickets") : E2("Sin boletos pasados", "No past tickets")} d={E2("Cuando compres boletos de un evento, aquí tienes tu QR. Funciona sin señal.", "When you buy event tickets, your QR lives here. It works without signal.")} b={E2("Ver eventos", "See events")} al={verEventos} /> : null}
       {g ? <CodigoGrande b={g.b} title={g.t} es={es} onCerrar={() => setG(null)} /> : null}
-    </div></div>);
+    </div></div></div></div>);
 }
 
 export function BoletoVistaN({ x, es, franja, walletNo, grande, setGrande, guardable, volver, mis, deshacer, abrir, wallet }: CtxBoleto) {

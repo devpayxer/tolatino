@@ -11,6 +11,7 @@ import { Fragment, useRef, useState } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { TEMAS, type EstadoVecino, type Tema } from "@/lib/soporte-comun";
 import { verAviso } from "@/lib/ver-aviso";
+import { MenuCuenta } from "../../cuenta/limpio/MenuCuenta";
 import type { CtxCaso, CtxNuevo, CtxSoporte } from "../Soporte";
 
 type Bi = { es: string; en: string };
@@ -93,9 +94,11 @@ export function PaginaVista(c: CtxSoporte) {
     <BarraAtras t={c.abierto} volver={E2("Volver", "Back")} al={c.toHome} h1={false} />
     {c.desk ? <div className="lc-k7l2"><aside><h2>{tusCasos}</h2>{filas}<button type="button" className="lc-b2 lc-anc" onClick={() => c.toNew()}>{E2("Escríbenos", "Write to us")}</button></aside>{c.detalle}</div> : c.detalle}
   </> : null;
+  /* El menú de Mi cuenta (computadora): con cuenta y en lo suyo. «Escríbenos» y el Soporte de un negocio van sin él. */
+  const menu = c.conSesion && !negocio && v !== "new", dentro = <div className="lc-ayp">{v === "home" ? lista : caso ?? detalle}</div>;
   return (
     <div data-lc="" data-ayn="" data-pantalla="APP-SOPORTE" data-screen-label={`APP-SOPORTE · ${c.desk ? "desktop" : "móvil"}`} className="lc-pag">
-      <div className="lc-ayp">{v === "home" ? lista : caso ?? detalle}</div>
+      {menu ? <div className="cl-cug"><MenuCuenta es={c.es} code="USR-AYUDA" /><div className="cl-cuc">{dentro}</div></div> : dentro}
     </div>
   );
 }

@@ -109,6 +109,10 @@ const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia
 
     console.log('6 · En inglés y apagado');
     for (const q of [o, od]) await q.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
+    { const menu = (p) => p.locator('nav.cl-menu [aria-current=page]'), marca = async (p, r) => { await p.goto(B + r); await espera(async () => (await texto(p)).length > 400, 5000); const l = await vis(menu(p)); return l ? (await l.innerText()).trim() : null; };
+      const dc = await br.newContext({ storageState: await da.context().storageState(), viewport: { width: 1440, height: 1000 } }); await medios(dc); const d = await dc.newPage(), g = await persona(null, 1440), M = [];
+      for (const [p, r, x] of [[d, '/soporte', 'Ayuda'], [d, '/soporte/compa', 'Ayuda'], [d, '/cuenta/boletos', 'Boletos'], [d, `/cuenta/ajustes/negocio/${NEG}/pasar`, 'Ajustes'], [d, '/soporte?nuevo=1', null], [g, '/soporte', null], [g, '/soporte/compa', null], [o, '/soporte', null]]) { const m = await marca(p, r); if (m !== x) M.push(`${r}: ${m}`); }
+      ok(!M.length, 'el menú de Mi cuenta sale en computadora y con cuenta; ni en «Escríbenos», ni sin cuenta, ni en el teléfono' + (M.length ? ' · ' + M.join(' · ') : '')); await dc.close(); }
     for (const r of ['/soporte', '/soporte?nuevo=1', '/soporte/reportar', '/ayuda', '/soporte/compa', `/recuperar/${NEG}`, '/recomendar', '/publica']) { await od.goto(B + r); const m = (await od.locator('[data-lc]').last().innerText()).match(/\b(Escríbenos|Escoge|Entrar|Enviar|Seguir|Empezar|Con una persona|Tus casos|Temas|Cómo)\b/); ok(!m, `${r} en inglés, sin español (${m?.[0] ?? 'nada'})`); }
     ok(!fallos.length, `ninguna pantalla lanzó un error (${fallos.join(' | ')})`);
     pon(false); for (const r of ['/soporte', '/ayuda', '/soporte/compa', `/recuperar/${NEG}`, '/recomendar', '/publica', `/cuenta/ajustes/negocio/${NEG}/pasar`]) { const q = r.includes('pasar') ? da : o; await q.goto(B + r); ok(await q.locator('[data-ayn], [data-compa-n], .lc-tr, [data-publica-nueva]').count() === 0, `apagado, ${r} es la de siempre`); }
