@@ -21,16 +21,15 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 |---|---|---|
 | Cliente nuevo · sección 1 | `claude/carril-cliente` | CERRADA en ef77d4558. Quieta hasta que salga la 21. Relevo: `cliente-nuevo-seccion-1.md` |
 | Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | CERRADAS en 605b1e0f7, dada a Integración (09:16). Quieta |
-| Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | 3 y 6 con el SÍ de Revisión (dinero y datos) en 6cf513b7d; cierra pruebas y la lectura de Sonnet. Las DOS van en la 21, en un solo commit final; después, «No ha llegado nadie» |
+| Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | CERRADAS la 3 y la 6 en 259c49f05 (SÍ de Revisión y de Sonnet), dadas a Integración (11:05). Quieta: «No ha llegado nadie» (sus pantallas) va en sesión nueva. Capturas de la 6: https://claude.ai/artifact/LsSSkFUREcHhPcLsUZks8q |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
-| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21, medio armada en su máquina: solo le falta Cliente B (3 y 6 en UN commit final; decidido 10:25) |
+| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21, medio armada en su máquina: COMPLETA de piezas (11:05): une lo de Cliente B, arregla semana-ui y semana-motor (dependen de la hora) y lanza la completa; avisa la hora |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 
-**Los ocho puntos de Cliente B:** propina con «Nada» primero · cita terminada: no decir $0 si no consta el pago del resto · no prometer llegada mientras el negocio pueda contestar más tarde · «Hoy» y «Ayer» del mismo pedido en Pagos y Pedidos · llamar desde el chat · enlazar «Recuperar mi negocio» · foto del plato en pedidos y del negocio en avisos · captura del mapa «En camino». Las 10 notas informativas quedan fuera, como el modelo. Además lleva seis fallos que vio Cliente A en citas y viajes (enviados a las 07:55). La 6 (c4ceda221): permisos y datos SÍ; dinero, falta un arreglo en el plan de comida por semana (`MiPlan.tsx` y `lib/semana.ts`), que hace Cliente B.
 
 ## Paquetes, uno a la vez
 - **20:** servida.
