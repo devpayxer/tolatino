@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "./acceso-db";
 import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
@@ -245,6 +246,18 @@ export async function listarPorDevolver(q: Decisor, o: { numero?: string | null;
   const filas: CobroTardio[] = [];
   for (const f of L.slice(0, POR_PAGINA)) filas.push(await verFila(f, q));
   return { filas, mas: L.length > POR_PAGINA ? filas[filas.length - 1]!.id : null };
+}
+
+/* C-4b · El efectivo que cada repartidor dio al negocio entre dos días (los dos incluidos; el día empieza a la hora del negocio), para el cierre del día. La misma cuenta que «Repartidores › corte»
+   (repartidor › corteDe): lo que quedó al entregar. Lo que decidió después una persona va aparte, el día en que se decidió (efectivoDecidido). */
+export async function efectivoEntregado(negocio: string, x: { desde: string; hasta: string; tz: string; empieza: number }): Promise<{ id: string; nombre: string; c: number }[]> {
+  return (await qAcceso<{ id: string; nombre: string; c: number }>({ negocio },
+    `select d.id::text, d.display_name as nombre, sum(${negocioDeSql("k.dado")})::int as c from operations o join delivery_drivers d on d.id = o.driver_id
+       left join lateral (select x.was_cents as era, true as hay from delivery_late_steps x where x.operation_id = o.id and x.outcome = 'cobro' and x.in_order order by x.resolved_at, x.id limit 1) pr on true
+       cross join lateral (select case when pr.hay then pr.era else o.cash_collected_cents end as dado) k
+      where o.business_id = $1 and o.kind = 'order' and not o.mayoreo and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(o.id)) and k.dado is not null
+        and o.cash_collected_at >= (($2::date + make_interval(hours => $5::int)) at time zone $4) and o.cash_collected_at < (($3::date + 1 + make_interval(hours => $5::int)) at time zone $4) group by 1, 2 order by 2`,
+    [negocio, x.desde, x.hasta, x.tz, x.empieza])).rows;
 }
 
 /* ── El corte ── */

@@ -21,6 +21,7 @@ const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_V
 const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
 // archivo → [lecturas de items sin el control, por qué]
 export const SIN_CONTROL = {
+  "cocina-estaciones.ts": [2, `C-4b: ${PANEL}: cuántos platos tiene cada estación de su cocina, y en qué estación se prepara cada uno`],
   "camion.ts": [1, "C-9: los minutos de más que tarda lo que ya eligió, para decir las horas de la parada; el pedido lo revisa pedir.ts"],
   "vivienda-reporte.ts": [2, "Br-2: de qué propiedad habla un reporte de discriminación (vale aunque ya no se vea) y la lista del equipo"], "vivienda-textos.ts": [1, `Br-2: ${EQUIPO}: el repaso de vivienda justa lee el texto de lo publicado, no lo enseña`],
   "derechos.ts": [2, `${EQUIPO}: el nombre de lo que señala un aviso de derechos de autor, y la lista para señalarlo`], "derechos-vuelta.ts": [1, `${EQUIPO}: comprueba que lo oculto por un aviso ya no se ve`],

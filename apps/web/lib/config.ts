@@ -156,6 +156,7 @@ export type ClaveConfig =
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)
   // C-6 · leer la carta de una foto: gasto al día y veces por negocio (0856; Configuración › El Compa)
   | "carta_tope_dia_cents" | "carta_negocio_dia"
+  | "propina_despues_dias" | "retener_recibe_dias"
   | "mesa_comision_min_cents" | "mesa_ronda_min" | "mesa_olvidada_h"
   | "catering_responder_h" | "catering_dias_adelante" | "catering_resto_aviso_h" | "catering_propuesta_dias" | "catering_resto_otra_h" | "catering_abiertas_max" | "catering_propuestas_max" | "catering_cambios_max" | "catering_propina_dias" | "retener_catering_dias" // C-8a · catering, chef, barra y camión para un evento (1480; Configuración › Negocios y Retención)
   | "camion_zona_mi" | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "medida_precio_dias" | "medida_responder_h" | "medida_abiertas_max" | "medida_dia_max" | "retener_medida_dias" | "apertura_dias_max" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "mayoreo_no_recogido_veces" | "mayoreo_no_recogido_dias" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"

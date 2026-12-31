@@ -1057,7 +1057,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // S-111 · La visita de un plan que sí se dio: vuelve lo cobrado por su mes, con todo tomado; en disputa o con otra devolución en camino, no.
     const mes = await tomarPagoDeVisita(c, q.biz, q.op, q.hid);
     if (mes?.que === "cobrado" && (mes.no === "disputa" || mes.no === "camino")) { const t = porQueNo(mes)!; return E2(t.es, t.en); }
-    const p = mes?.que === "cobrado" && mes.equipo > 0 ? { pid: mes.pago } : (await c.query<{ pid: string }>(`select p.id::text as pid from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded')
+    const p = mes?.que === "cobrado" && mes.equipo > 0 ? { pid: mes.pago } : (await c.query<{ pid: string }>(`select p.id::text as pid from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.kind <> 'tip' and p.status in ('captured', 'partially_refunded')
       order by (o.kind = 'market_order' and ${TOPE_COBRO_SQL} >= $2::int) desc, case when o.kind = 'market_order' and ${TOPE_COBRO_SQL} < $2::int then ${TOPE_COBRO_SQL} end desc nulls last, p.id desc limit 1`, [q.op, cents])).rows[0];
     if (!p && mes) { const t = hayDelMes(mes, "equipo"); return E2(t.es, t.en); }
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.

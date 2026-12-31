@@ -19,6 +19,7 @@ import { AUTO_MAX_FABRICA } from "./aceptar-solo";
 import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { deClase, type ClaseEncargo, franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 import { cargosAppSql, totalPagaSql } from "./reparto-comun";
+import { carritoDeOps } from "./linea-pedido";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
    y entregado; el cliente cancela gratis mientras no lo acepten. Sin tareas programadas: el pedido que nadie contestó
@@ -32,7 +33,9 @@ const hm2m = (hm: string) => { const [h = 0, m = 0] = hm.split(":").map(Number);
 export async function devolver(c: PoolClient, opId: string, soloAlcohol = false) {
   // P-2 · Un encargo no descontó el inventario de hoy: tampoco lo devuelve.
   if ((await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [opId])).rowCount) return;
-  const ls = (await c.query<{ item_id: string; qty: number }>(`select item_id::text, sum(qty)::int as qty from operation_lines l where operation_id = $1 and item_id is not null and (not $2::boolean or returned_at is not null and l.alcohol_class is not null) group by item_id`, [opId, soloAlcohol])).rows;
+  // C-6 (1500) · Las partes de un combo y las libras: inventario_de_pedido dice lo que gastó. Lo de alcohol nunca va en un combo.
+  const ls = (await c.query<{ item_id: string; qty: number }>(soloAlcohol ? `select item_id::text, sum(qty)::int as qty from operation_lines l where operation_id = $1::bigint and item_id is not null and returned_at is not null and l.alcohol_class is not null group by item_id`
+    : `select item_id::text, cant as qty from inventario_de_pedido($1::bigint) order by inventario_de_pedido.item_id`, [opId])).rows;
   for (const l of ls) {
     await c.query(
       `update items i set stock_left = least(9999, i.stock_left + $2), updated_at = now()
@@ -614,13 +617,11 @@ export async function personalizarOtraVez(userId: string, numero: string): Promi
   return r?.items?.length ? { negocio: r.negocio, items: r.items } : null;
 }
 export async function lineasComoCarrito(userId: string, numero: string) {
-  const r = await qAcceso<{ negocio: string; item_id: string | null; qty: number; options: { gid?: string; ix?: number; o: Bi }[]; instructions: string | null }>({ usuario: userId },
-    `select o.business_id as negocio, l.item_id::text, l.qty, l.options, l.instructions
+  const r = await qAcceso<{ negocio: string; item_id: string | null; qty: number; options: unknown; lb: number | null; instructions: string | null }>({ usuario: userId },
+    `select o.business_id as negocio, l.item_id::text, l.qty, l.options, l.lb::float as lb, l.instructions
        from operation_lines l join operations o on o.id = l.operation_id where o.user_id = $1 and o.number = $2 and not ${POR_ENCARGO} order by l.id`, [userId, numero]);
   return r.rows.filter((l) => l.item_id).map((l) => {
-    const ch: Record<string, number[]> = {}, k: Record<string, string[]> = {};
-    for (const x of Array.isArray(l.options) ? l.options : []) if (x.gid != null && x.ix != null) { (ch[x.gid] ??= []).push(x.ix); (k[x.gid] ??= []).push(x.o.es); }
-    return { negocio: l.negocio, id: l.item_id!, ch, k, q: l.qty, nt: l.instructions ?? "" };
+    return { negocio: l.negocio, id: l.item_id!, ...carritoDeOps(l.options), q: l.qty, nt: l.instructions ?? "", ...(l.lb ? { lb: l.lb } : {}) };
   });
 }
 

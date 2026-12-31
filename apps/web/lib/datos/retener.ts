@@ -62,6 +62,12 @@ export async function retenerAlergias(): Promise<number> {
   return (await qAcceso<{ n: number }>({ sistema: "retencion" }, `select alergias_retener(1000) as n`)).rows[0]?.n ?? 0;
 }
 
+/* Quién recibe un pedido hecho para otra persona (C-7a, 1502): retener_recibe_dias después de cerrarse, la base borra nombre, teléfono y nota. */
+export async function retenerRecibe(): Promise<number> {
+  const { qAcceso } = await import("../acceso-db");
+  return (await qAcceso<{ n: number }>({ sistema: "retencion" }, `select recibe_retener(1000) as n`)).rows[0]?.n ?? 0;
+}
+
 /* Fiestas FI-1a (0905): a los retener_fiesta_dias de la fecha sale lo personal de cada fiesta, termine como termine; con una ayuda o una disputa abierta, espera. Por tandas. */
 export async function retenerFiestas(): Promise<number> {
   let total = 0;
@@ -80,6 +86,7 @@ export async function barrerRetenciones() {
   await una("codigos", () => retenerCodigos());
   await una("lecturas", () => retenerLecturas());
   await una("alergias", () => retenerAlergias());
+  await una("recibe", () => retenerRecibe());
   await una("fiestas", () => retenerFiestas());
   if (Object.values(out).some((v) => typeof v === "string")) throw new Error(`retenciones: ${JSON.stringify(out)}`);
   return out;
