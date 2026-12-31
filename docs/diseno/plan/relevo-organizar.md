@@ -33,7 +33,7 @@ Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - **Sección 1 (Cliente): CERRADA en ef77d4558** (`claude/carril-cliente`), con el SÍ de quien organiza; va en la 21, falta dárselo a Integración junto con las demás secciones. Su relevo (rojas con el interruptor encendido, qué mirar al unir y al servir, el mapa con sus calles) está en `docs/diseno/plan/cliente-nuevo-seccion-1.md`. Al unir: conservar e77f9df70 entero, regenerar el reparto y `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`.
 - **S-153 (9cd2ba8b2, firmado, en la rama de Autos: se toma solo ese commit; ya lo tiene Integración) y S-154 (`claude/s154`, Cliente C):** van en la 20 si llegan firmados antes de las 06:50 UTC; si no, en la 21. Anotados en el documento privado del fundador.
 - **S-155 (datos personales, solo hacia dentro del equipo):** lo hace Autos, lo lee Revisión, va en la 21. Con eso Autos cierra.
-- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MP, número S-156. Los da esta sesión.
+- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MQ, número S-156. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
@@ -70,3 +70,4 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
 - **Panel nuevo: el fundador lo recorrió y lo ve bien (MO, 31 dic).** Sus ajustes los dará al final, en una tanda; no preguntárselos antes. La fila MO va a `main` con la 21.
 - Cliente C añade el asunto al correo que entra en un caso abierto (lo pidió Revisión) con lectura de Sonnet: su punta nueva sustituye a c54aa9a85 en la 21; avisar a Integración.
 - **Cambio de sesión (fundador, 31 dic):** abre la sesión nueva de mandatos cuando terminen las que trabajan (Cliente A, B y C, Autos y Hogar, Integración, Panel, Productos). Quien organiza le avisa en ese momento, con este relevo al día; la sesión nueva avisa su dirección a los carriles que sigan vivos.
+- **MP (31 dic): cada tarea grande, en sesión nueva.** Los carriles de hoy solo cierran lo suyo; paquetes 2 a 4 del panel, Belleza y lo demás nacen en sesiones nuevas. MO y MP, con la línea de CLAUDE.md y la de VELOCIDAD, van a `main` con la 21.

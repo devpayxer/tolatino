@@ -95,7 +95,8 @@ todo (salvo El Patio).
     sube un nivel en vez de insistir. Lo que cuesta más explicar que hacer (una edición de dos líneas) lo hace quien orquesta. Un solo dueño a
     la vez del servidor local y de cada archivo. En cada reporte al fundador se dice qué hizo cada modelo.
 15. **Velocidad y tokens (CD, 14 dic; CU, 20 dic).** **Una sesión por mandato:** al cerrarlo se reescribe «Ahora» de PROGRESS y el fundador abre sesión nueva; al arrancar, el estado
-    sale solo (no de memoria). Encargos chicos (≤ 40 líneas, una pieza), que corren solo tipos, sus pruebas y **todos** los guardianes, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
+    sale solo (no de memoria). **Cada tarea grande nace en sesión nueva (MP):** al entregar la suya, una sesión no recibe otra; la siguiente se abre con un encargo corto,
+    trabajan a la vez solo las necesarias, lo ya aprobado no se vuelve a dibujar, y la que organiza también se renueva, con su relevo al día. Encargos chicos (≤ 40 líneas, una pieza), que corren solo tipos, sus pruebas y **todos** los guardianes, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
     integrar, el CI o la nocturna); las pruebas muestran solo lo que falla; máximo 3 ayudantes a la vez, cada uno con solo sus herramientas
     (CE); en dos carriles: un mandato de flujo y, en paralelo, catálogos (datos) de otras categorías (CU). Lo mecánico lo hace un script. El proceso
     está congelado: no se construye más herramienta de proceso ni se propone un cambio sin medir con `scripts/medir/proceso.py` y sin leer
