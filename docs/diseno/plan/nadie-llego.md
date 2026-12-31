@@ -24,7 +24,7 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 | # | Regla |
 |---|---|
 | 1 | Solo a domicilio (Hogar siempre; Auto y Belleza si se pidió a domicilio), confirmada, en «Llegó», y hasta 7 días después. |
-| 2 | Desde `nadie_llego_min` minutos después de «Llegué» (Configuración, 10; de 0 a 60). El servidor lo mira; la pantalla solo lo dice. |
+| 2 | Desde `nadie_llego_min` minutos (Configuración, 10; de 0 a 60) contados desde «Llegué» o desde el inicio de la franja, lo que pase después: el espejo de «No había nadie». El servidor lo mira; la pantalla solo lo dice. |
 | 3 | Con un estimado mandado, trabajo empezado o algo aprobado no se ofrece ni se acepta: queda la Ayuda de una visita en marcha. |
 | 4 | En una urgencia no se ofrece: allí está «Buscar a otro». |
 | 5 | Lo dice solo quien reservó. Contesta quien lleva las citas; aceptar cuando hay dinero cobrado pide el permiso de Cobros. |
