@@ -253,13 +253,15 @@ export async function vaciarCatering(): Promise<number> {
 /* ── Lo que hace el reloj, cada minuto (lib/barrido.ts) ── numero: solo esa (al abrir su pantalla y en las pruebas). */
 export async function barrerCatering(numero: string | null = null): Promise<void> {
   const B = new U.Fallos("catering"), cfg = await valores("catering_resto_aviso_h");
+  // nosemgrep: tolatino-sql-con-texto-interpolado — «q» es siempre una condición fija escrita en esta función; el número y los vistos van por parámetro
   const lista = (q: string) => (vistos: string[]) => qAcceso<{ num: string; id: string }>(SIS, `select o.number as num, o.id::text from operations o join catering_eventos e on e.operation_id = o.id where ${q} and ($1::text is null or o.number = $1) and not (o.number = any($2::text[])) order by o.id limit 50`, [numero, vistos]).then((r) => r.rows);
   const tanda = (q: string, f: (x: { num: string; id: string }) => Promise<unknown>) => U.porTandas(B, 50, lista(q), (x) => x.num, f, { clave: (x) => x.num });
   const ULTIMA = `(select q.valid_until from catering_propuestas q where q.operation_id = o.id order by q.version desc limit 1)`;
   // C15 · Nadie contestó a tiempo, o la propuesta venció sin aceptarse. No hay dinero.
   const vencer = (de: string, detalle: string, cond: string, cli: Bi, neg: Bi) => tanda(`o.status = '${de}' and ${cond}`, async (x) => {
     const s = await txAcceso(SIS, async (c) => {
-      const u = await c.query(`update operations o set status = 'expired', status_detail = $2, respond_by = null, updated_at = now() where o.id = $1::bigint and o.status = '${de}' and ${cond}`, [x.id, detalle]);
+      // nosemgrep: tolatino-sql-con-texto-interpolado — «cond» es un texto fijo de las dos llamadas de abajo
+      const u = await c.query(`update operations o set status = 'expired', status_detail = $2, respond_by = null, updated_at = now() where o.id = $1::bigint and o.status = $3 and ${cond}`, [x.id, detalle, de]);
       if (!u.rowCount) return null;
       await ev(c, x.id, "expired", "system", null, cli);
       return leer(c, { sistema: "catering" }, x.num);
