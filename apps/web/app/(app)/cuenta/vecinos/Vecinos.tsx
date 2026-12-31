@@ -9,6 +9,7 @@ import type { Persona, PersonaB } from "@/lib/vecinos";
 import { vecBloquear, vecDeshacer, vecSeguir, vecSilenciar } from "../../comunidad/acciones";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useRotulo } from "../limpio/Interruptor";
 
 type L = "siguiendo" | "seguidores" | "bloqueados";
 type Item = (Persona | PersonaB) & { hecho?: boolean };
@@ -18,6 +19,7 @@ const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; yo: Yo; l: L; d: { items: Item[]; mas: string | null } | null; menor: boolean; pagina: boolean; rangos?: { es: string; en: string }[] }) {
   fijarRangos(rangos); // 5f: los nombres vigentes de los rangos (el equipo los puede renombrar)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi();
   const [items, setItems] = useState<Item[]>(d?.items ?? []);
   const poner = (id: string, f: (x: Item) => Item) => setItems((L) => L.map((x) => (x.id === id ? f(x) : x)));
@@ -36,7 +38,7 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
   }
   const fila = (x: Item) => {
     // AO · Una voz de la casa: su marca en lugar del rango.
-    const rk = rango(x.rango), anf = marcaAnfitrion(x.anfitrion, es), sub = [anf ? anf.toUpperCase() : `${x.rango} · ${(es ? rk.es : rk.en).toUpperCase()}`, x.lugar.toUpperCase()].filter(Boolean).join(" · ");
+    const rk = rango(x.rango), anf = marcaAnfitrion(x.anfitrion, es), sub = [anf ? anf.toUpperCase() : `${x.rango} · ${u((es ? rk.es : rk.en))}`, u(x.lugar)].filter(Boolean).join(" · ");
     const n = primero(x.nombre);
     let acts: [string, string, () => void][] = [], tag: [string, string] | null = null;
     if (l === "siguiendo") acts = x.yoSigo
@@ -50,7 +52,7 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
         ? [[E2("Deshacer", "Undo"), "secondary", () => void hacer(() => (blk ? vecBloquear(x.id) : vecSilenciar(x.id)), blk ? E2(`Bloqueaste a ${n} otra vez.`, `You blocked ${n} again.`) : E2(`Silenciaste a ${n} otra vez.`, `You muted ${n} again.`), () => poner(x.id, (y) => ({ ...y, hecho: false })))]]
         : [[blk ? E2("Desbloquear", "Unblock") : E2("Quitar silencio", "Unmute"), "secondary", () => void hacer(() => vecDeshacer(x.id, b.kind), blk ? E2(`Desbloqueaste a ${n}.`, `You unblocked ${n}.`) : E2(`Ya ves lo que publica ${n}.`, `You see ${n}'s posts again.`), () => poner(x.id, (y) => ({ ...y, hecho: true })))]];
     }
-    return { key: x.id, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, s: sub, tag, acts, on: l === "bloqueados" ? undefined : () => router.push(`/comunidad/v/${x.id}`), chev: l !== "bloqueados" };
+    return { key: x.id, forma: "cir" as const, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, s: sub, tag, acts, on: l === "bloqueados" ? undefined : () => router.push(`/comunidad/v/${x.id}`), chev: l !== "bloqueados" };
   };
   const nota: Bi = l === "siguiendo" ? { es: "Ves lo que publican en Comunidad › Siguiendo, aunque vivan en otra ciudad. Seguir no da puntos.", en: "You see their posts in Community › Following, even if they live in another city. Following earns no points." }
     : l === "seguidores" ? { es: "Quien te sigue te puede escribir y tú le puedes escribir. Si alguien te molesta, bloquéalo: no se entera.", en: "People who follow you can message you and you can message them. If someone bothers you, block them: they won't know." }

@@ -14,6 +14,7 @@ export const MAPA_MAX = 400;
 export type Pin = {
   id: string; name: string; pro: boolean; verified: boolean; rating: number | null; reviews: number; mi: number | null;
   lat: number | null; lng: number | null; casa: boolean; domicilio: boolean; dentro: boolean; sub: string | null; eta: string | null; photo: string | null;
+  /* Solo la app nueva: abierto a esta hora (la misma regla de toda la app). */ open?: boolean;
 };
 export type FiltroMapa = "all" | "open" | "ver" | "pro";
 
@@ -29,7 +30,7 @@ export function leerCaja(x: unknown): Caja | null {
   return [s, w, n, e];
 }
 
-export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub: Regla | null; filtros: string[]; f: FiltroMapa; caja?: Caja | null; /* C-1 · país, tipo de comida y «Cómo lo quieres» de Comida, como en la lista. */ grupos?: PedidoGrupos }, lang: Lang) {
+export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub: Regla | null; filtros: string[]; f: FiltroMapa; caja?: Caja | null; conHora?: boolean; /* C-1 · país, tipo de comida y «Cómo lo quieres» de Comida, como en la lista. */ grupos?: PedidoGrupos }, lang: Lang) {
   const params: unknown[] = [loc.ciudad, lang];
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const w: string[] = [];
@@ -48,7 +49,7 @@ export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub:
             (b.geo_publico is not null and b.works_from_home) as casa, (b.service_radius_mi is not null) as domicilio,
             (b.geo_publico is null or st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)) as dentro,
             (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")}) order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id) limit 1) as sub,
-            b.category_attrs->'tarjeta'->'eta'->>$2 as eta, ${FOTO("b")},
+            b.category_attrs->'tarjeta'->'eta'->>$2 as eta, ${FOTO("b")},${o.conHora ? " negocio_abierto(b.id, t.t) as open," : ""}
             count(*) over () as total,
             count(*) filter (where b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)) over () as adentro,
             count(*) filter (where b.geo_publico is null) over () as sinpin
@@ -81,13 +82,14 @@ export async function puntosInicio(loc: Ubicacion, n = 40): Promise<{ lat: numbe
    y si abren ahora (negocio_abierto, la misma regla de horas y zona de la ciudad de toda la app). UNA consulta con límite; sin dirección: la distancia sale del
    punto real pero el pin de quien trabaja desde casa ya no se expone aquí (solo id, nombre, categoría, distancia, foto y abierto). */
 export type Cercano = { id: string; name: string; cat: string; mi: number | null; photo: string | null; open: boolean };
-export async function cercanosInicio(loc: Ubicacion, lang: Lang, n = 3): Promise<Cercano[]> {
+export type PinInicio = Cercano & { lat: number | null; lng: number | null; rating: number | null; reviews: number };
+export async function cercanosInicio(loc: Ubicacion, lang: Lang, n = 3): Promise<PinInicio[]> {
   // Consulta fija (solo $n y trozos de argumento constante): centro, radio y límite van como parámetros, la zona horaria sale de la ciudad.
-  const r = await db().query<Cercano>(
+  const r = await db().query<PinInicio>(
     `with c as (select st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography as center, $5::float8 as rad, (now() at time zone timezone) as t from cities where id = $1)
      select b.id, b.name, k.name->>$2 as cat,
             round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float as mi,
-            negocio_abierto(b.id, c.t) as open, ${FOTO("b")}
+            negocio_abierto(b.id, c.t) as open, ${PUNTO_PUBLICO("b")}, s.rating_avg::float as rating, s.review_count as reviews, ${FOTO("b")}
        from businesses b join business_stats_cache s on s.business_id = b.id join categories k on k.id = b.category_id, c
       where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")} and b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, c.rad * 1609.34)
       order by b.geo_publico <-> c.center, b.id limit $6`, [loc.ciudad, lang, Number(loc.lng.toFixed(6)), Number(loc.lat.toFixed(6)), Math.max(1, Math.min(100, Math.round(loc.rad))), Math.max(1, Math.min(10, n))]);

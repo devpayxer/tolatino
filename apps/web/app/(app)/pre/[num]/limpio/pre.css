@@ -1,0 +1,17 @@
+/* Lo que solo tiene el estado de una solicitud (cliente.limpio): las tarjetas para comparar y quien no ha contestado. */
+[data-lc] .sl-cmp{display:grid;gap:14px;margin-top:18px;align-items:start}
+[data-lc] .sl-t{display:flex;flex-direction:column;border:1.5px solid var(--l);border-radius:22px;padding:16px;min-width:0}
+[data-lc] .sl-t[data-si]{border-color:var(--t)}
+[data-lc] .sl-t>.lf-est{align-self:flex-start;margin:0 0 10px}
+[data-lc] .sl-p{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:12px;line-height:1.2}
+[data-lc] .sl-p small{font-size:14.5px;font-weight:500;color:var(--g);letter-spacing:0;margin-left:6px}
+[data-lc] .sl-t>p{color:var(--g);line-height:1.4;margin-top:8px;font-size:15.5px}
+[data-lc] .sl-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+[data-lc] .sl-dos>*{min-height:46px;justify-content:center;width:100%}
+[data-lc] .sl-e{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;background:var(--s)}
+[data-lc] .sl-e .sl-n{flex:1}
+[data-lc] .sl-e .sl-n>i{width:42px;height:42px;background-color:var(--b)}
+[data-lc] .sl-gira{width:18px;height:18px;border-radius:50%;border:3px solid var(--l);border-left-color:var(--v);flex:none;animation:sl-g 1s linear infinite}
+@keyframes sl-g{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){[data-lc] .sl-gira{animation:none}}
+@media(min-width:700px){[data-lc] .sl-cmp[data-varias]{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}[data-lc] .sl-cmp>.sl-e,[data-lc] .sl-cmp>p{grid-column:1/-1}}

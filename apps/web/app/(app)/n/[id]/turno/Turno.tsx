@@ -1,6 +1,7 @@
 "use client";
 /* Ig-6 · Apartar un turno (Plentiful: el turno desde el teléfono, sin su perfil de familia; Church Center: apuntarse en un paso). Compuesta con los bloques del sistema. */
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -10,7 +11,9 @@ import { refrescar } from "@/lib/nativo/senal";
 import { apodoOk, limpiaApodo, PERSONAS_MAX, personasTexto, type DiaTurnos } from "@/lib/turnos-comun";
 import { turnoApartar } from "./acciones";
 
-export function Turno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es: boolean; negocio: { id: string; nombre: string }; dias: DiaTurnos[]; yo: boolean; tengo: boolean; vuelve: string | null; primero: boolean }) {
+const TurnoL = dynamic(() => import("./TurnoL").then((m) => m.TurnoL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useTurno)
+export type PropsTurno = Parameters<typeof useTurno>[0];
+export function useTurno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es: boolean; negocio: { id: string; nombre: string }; dias: DiaTurnos[]; yo: boolean; tengo: boolean; vuelve: string | null; primero: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [ocupado, start] = useTransition();
   const [ymd, setYmd] = useState(dias[0]?.ymd ?? ""), [min, setMin] = useState<number | null>(null), [apodo, setApodo] = useState(""), [n, setN] = useState(1), [err, setErr] = useState<string | null>(null);
   const dia = dias.find((d) => d.ymd === ymd) ?? dias[0], hora = dia?.horas.find((h) => h.min === min && h.quedan > 0), limpio = apodo.trim(), listo = !!dia && !!hora && apodoOk(limpio);
@@ -21,6 +24,14 @@ export function Turno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es: b
     if (r?.ok) { router.push("/cuenta/turnos"); return; }
     setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); refrescar(router);
   });
+  return { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar };
+}
+
+export function Turno({ limpio, ...p }: PropsTurno & { limpio?: boolean }) {
+  return limpio ? <TurnoL {...p} /> : <TurnoDeSiempre {...p} />;
+}
+function TurnoDeSiempre(p: PropsTurno) {
+  const { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar } = useTurno(p);
   const B: (Bloque | null)[] = [
     { type: "head", eye: negocio.nombre.toUpperCase(), t: E2("Apartar turno", "Book a turn"), s: E2("Para no hacer fila. No es obligatorio: sin turno te atienden igual.", "So you skip the line. It is not required: you are helped without a turn too."), onBack: () => router.push(`/n/${negocio.id}`) },
     vuelve ? { type: "note", tone: "info", icon: "calendar", t: E2(`Aquí puedes volver desde el ${fechaCorta(vuelve, es)}. Solo tú lo ves y no te impide apartar.`, `You can come back here from ${fechaCorta(vuelve, es)}. Only you see this and it does not stop you from booking.`) } : null,

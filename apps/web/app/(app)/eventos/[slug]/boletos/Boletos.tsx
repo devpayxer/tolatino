@@ -21,7 +21,11 @@ const { Icon, Button, QtyStepper, AddOnRow, StepHeader } = UI as unknown as Reco
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 
-export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; yo: boolean; ini: { t: Record<string, number>; m: string | null; a: string[] } }) {
+/* 30 dic (MF) · Con cliente.limpio encendido, limpio/PuertaBoletos.tsx pone `Vista`: la pantalla nueva pinta con esta misma lógica. Sin ella, la de siempre. */
+export type PropsBoletos = { p: PantallaBoletos; es: boolean; yo: boolean; ini: { t: Record<string, number>; m: string | null; a: string[] }; Vista?: ComponentType<CtxEscoger> };
+export type CtxEscoger = { p: PantallaBoletos; es: boolean; q: Record<string, number>; mesa: string | null; extras: string[]; codigo: string; aplicado: { codigo: string; descuento: number } | null; codErr: string | null; error: string | null; ocupado: boolean;
+  vista: number; elegido: boolean; tope: boolean; pasado: boolean; falta: string; cambiar: (id: string, d: number) => void; elegirMesa: (id: string) => void; alternarExtra: (id: string) => void; escribirCodigo: (c: string) => void; aplicar: () => void; seguir: () => void; volver: () => void };
+export function Boletos({ p, es, yo, ini, Vista }: PropsBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [q, setQ] = useState<Record<string, number>>(() => Object.fromEntries(p.tipos.map((t) => [t.id, Math.min(ini.t[t.id] ?? 0, t.quedan)])));
@@ -169,7 +173,9 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
   const cta = ocupado ? E2("Guardando…", "Holding…") : E2("Continuar", "Continue");
 
   return (
-    <div data-pantalla="APP-EVT-BOLETOS" className="min-h-[100dvh] bg-paper">
+    <div data-pantalla="APP-EVT-BOLETOS" className={Vista ? undefined : "min-h-[100dvh] bg-paper"}>
+      {Vista ? <Vista {...{ p, es, q, mesa, extras, codigo, aplicado, codErr, error, ocupado, vista, elegido, tope, falta, cambiar, elegirMesa, volver }} pasado={admits > libres} alternarExtra={(id) => setExtras((L) => (L.includes(id) ? L.filter((a) => a !== id) : [...L, id]))}
+        escribirCodigo={(c) => { setCodigo(c.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16)); setAplicado(null); setCodErr(null); }} aplicar={() => void aplicar()} seguir={() => void seguir()} /> : <>
       <div data-screen-label="APP-EVT-BOLETOS · móvil" className="pb-[150px] lg:hidden">
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={E2("Boletos", "Tickets")} step={1} total={2} backLabel={E2("Volver", "Back")} onBack={volver} /></div>
         <div className="flex flex-col gap-3 px-4 pt-4">{errorBox}{cabeza}{tipos}{mesas}{extrasB}{codigoB}{linea}</div>
@@ -198,6 +204,7 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
           </aside>
         </div>
       </div>
+      </>}
     </div>
   );
 }

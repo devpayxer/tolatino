@@ -1,0 +1,10 @@
+/* 30 dic (MG) · Pagar algo para otro día (venta con fecha, pastel): el reloj del apartado y lo poco que no trae formas.css. */
+[data-lc] .pf-reloj{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:var(--vs);color:var(--vt);font-weight:600;margin:14px 0 0}
+[data-lc] .pf-reloj b{font-variant-numeric:tabular-nums;font-size:17px;margin-left:auto}
+[data-lc] .pf-reloj[data-poco]{background:var(--tl-lim-rojo-suave);color:var(--tl-lim-rojo-tinta)}
+[data-lc] .pf-toast{position:fixed;inset:calc(12px + env(safe-area-inset-top)) 16px auto;z-index:80;background:var(--t);color:var(--b);border-radius:14px;padding:13px 16px;font-weight:600;max-width:460px;margin:0 auto}
+[data-lc] .pf-cab{display:flex;align-items:center;gap:16px;margin:14px 0 4px}[data-lc] .pf-cab h2{margin:2px 0}
+[data-lc] .pf-ren{align-items:flex-start}[data-lc] .pf-ren>button{margin-left:auto;flex:none}
+@media(min-width:1024px){[data-lc] .pf-corta{max-width:640px}}
+[data-lc] .lf-pn+p.lc-gris{margin-top:-8px}
+[data-lc] section>.lf-leg+.lf-hrs{margin-top:10px}[data-lc] .lf-ata>small{margin-right:8px;white-space:nowrap}

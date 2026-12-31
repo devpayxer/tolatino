@@ -5,20 +5,24 @@
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { MiSolicitud } from "@/lib/jobs";
 import { bi, DCORTO, EXP_L, pagoL, tipoL } from "@/lib/jobs-txt";
 import { vacConfirmar, vacRetirar } from "../../n/[id]/acciones-jobs";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { enFrase } from "@tolatino/ui/limpio-frase";
 
+// La vista con el estilo nuevo (cliente.limpio): se pide solo con el interruptor encendido.
+const EmpleoLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.EmpleoLimpio), { loading: () => null });
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 
-export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; enviada: boolean }) {
+export function Solicitud({ a, es, enviada, dib = null }: { a: MiSolicitud; es: boolean; enviada: boolean; dib?: ReactNode }) {
   const router = useRouter();
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y);
   const [flash, setFlash] = useState(enviada && a.status === "sent" ? E2("Solicitud enviada", "Application sent") : "");
@@ -59,6 +63,10 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
   };
   const llamar = a.btel ? () => { location.href = `tel:${a.btel}`; } : null;
 
+  const confirmarla = () => correr(() => vacConfirmar(a.number), E2("Confirmaste la entrevista", "You confirmed the interview")), retirarla = () => correr(() => vacRetirar(a.number), E2("Retiraste tu solicitud", "You withdrew your application"));
+  if (dib) return <EmpleoLimpio es={es} volver={volver} numero={a.number} negocio={a.bname} titulo={title} dibujo={dib} flash={flash} error={error} estado={h[3]} color={h[2]} h1={h[4]} d={h[5]} pasos={SS.map(([t, x], i) => ({ t, h: i <= lvl ? x : "" }))} ya={lvl} fin={lvl === 2}
+    cita={st === "interview" && !a.ivOk && !ivPaso ? { cuando: ivL, confirmar: () => void confirmarla() } : null} llamar={llamar} filas={rows.map(([k, v]) => [enFrase(k), v === "—" ? E2("No lo dijiste", "Not given") : v])}
+    parecidas={a.sim.map((x) => ({ id: x.id, foto: x.logo, t: bi(x.title, es), d: `${x.bname}, ${tipoL(x.kind, es)}`, pago: pagoL(x.payFrom, x.payTo, es), href: `/n/${x.biz}/empleo/${x.id}` }))} abierta={abierta} seguro={seguro} onSeguro={setSeguro} retirar={() => void retirarla()} ocupado={busy} />;
   const cuerpo = (desk: boolean) => (
     <>
       {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
@@ -79,7 +87,7 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
           <div className="mt-[9px] font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em]">{ivL}</div>
           <div className="mt-1 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En el local de ${a.bname}`, `At ${a.bname}`)}</div>
           <div className="mt-3 flex gap-2">
-            <div className="grid flex-1"><Button variant="primary" size="md" disabled={busy} onClick={() => correr(() => vacConfirmar(a.number), E2("Confirmaste la entrevista", "You confirmed the interview"))}>{E2("Confirmar", "Confirm")}</Button></div>
+            <div className="grid flex-1"><Button variant="primary" size="md" disabled={busy} onClick={confirmarla}>{E2("Confirmar", "Confirm")}</Button></div>
             {llamar && <div className="grid flex-1"><Button variant="secondary" size="md" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button></div>}
           </div>
         </div>
@@ -126,7 +134,7 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
           ? <div className="flex flex-col gap-2 rounded-[18px] border border-ink/[.08] bg-white p-4">
               <div className="text-[13.5px] font-bold">{E2("¿Retirar tu solicitud?", "Withdraw your application?")}</div>
               <div className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`${a.bname} ya no la verá. Puedes volver a aplicar mientras la vacante siga abierta.`, `${a.bname} will no longer see it. You can apply again while the job is open.`)}</div>
-              <div className="mt-1 flex gap-2"><div className="grid flex-1"><Button variant="secondary" size="md" onClick={() => setSeguro(false)}>{E2("No", "No")}</Button></div><div className="grid flex-1"><Button variant="danger" size="md" disabled={busy} onClick={() => correr(() => vacRetirar(a.number), E2("Retiraste tu solicitud", "You withdrew your application"))}>{E2("Retirar", "Withdraw")}</Button></div></div>
+              <div className="mt-1 flex gap-2"><div className="grid flex-1"><Button variant="secondary" size="md" onClick={() => setSeguro(false)}>{E2("No", "No")}</Button></div><div className="grid flex-1"><Button variant="danger" size="md" disabled={busy} onClick={retirarla}>{E2("Retirar", "Withdraw")}</Button></div></div>
             </div>
           : <div className="flex justify-center"><button type="button" onClick={() => setSeguro(true)} className="text-[13px] font-bold text-danger">{E2("Retirar solicitud", "Withdraw application")}</button></div>)}
         <div className="flex"><Button variant="secondary" block onClick={volver}>{E2("Volver a la vacante", "Back to the job")}</Button></div>

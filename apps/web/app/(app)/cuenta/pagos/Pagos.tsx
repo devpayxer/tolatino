@@ -13,12 +13,16 @@ import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import type { Movimiento } from "@/lib/movimientos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
+const PagoCambio = dynamic(() => import("../limpio/PagoCambio").then((m) => m.PagoCambio), { loading: () => null });
 type T = { pm: string; marca: string; ultimos4: string; vence: string; def: boolean };
 import { usd } from "@/lib/dinero-comun";
+import { useLimpio, useRotulo } from "../limpio/Interruptor";
+import dynamic from "next/dynamic";
 const IC: Record<Dep["tipo"], string> = { pro: "store", plan: "calendar", renta: "wrench", patrocinio: "star", patrocinio_evento: "ticket", semana: "clock", mandao: "bag", retencion: "lock", mesa: "calendar", comida: "restaurant", cobro: "card" };
 const dia = (iso: string, es: boolean, tz: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: tz, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(".", "");
 export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: null }, pagina = false }: { es: boolean; yo: Yo; tarjetas: T[]; pk?: string | null; mov?: { items: Movimiento[]; mas: string | null }; pagina?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi();
   const [cambia, setCambia] = useState<T | null>(null), [ocupado, setOcupado] = useState(false);
   const nom = (t: T) => `${marcaL(t.marca)} ·· ${t.ultimos4}`, di = (m: { es: string; en: string }) => (es ? m.es : m.en);
@@ -80,17 +84,18 @@ export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: nul
       // Una devolución que Stripe no hizo (failed) no es dinero que llega: sin «+» ni verde. No se reintenta sola.
       const sinHacer = m.tipo === "devolucion" && m.estado === "failed";
       return { key: m.id, ic, ifg: sinHacer || m.tipo === "fallo" ? "var(--tl-danger)" : m.tipo === "devolucion" || m.tipo === "liberado" ? "var(--tl-open-text)" : undefined,
-        t: `${es ? a : b}${m.negocio ? ` · ${m.negocio}` : ""}`, s: `${dia(m.at, es, yo.tz).toUpperCase()}${m.numero ? ` · ${m.numero}` : ""}${m.tarjeta ? ` · ${m.tarjeta.toUpperCase()}` : ""}`,
+        ...(limpio ? { ic: undefined, vs: es ? a : b } : {}), t: limpio ? m.negocio || (es ? a : b) : `${es ? a : b}${m.negocio ? ` · ${m.negocio}` : ""}`, s: `${u(dia(m.at, es, yo.tz))}${m.numero ? ` · ${m.numero}` : ""}${m.tarjeta ? ` · ${u(m.tarjeta)}` : ""}`,
         // Lo retenido todavía no salió de su cuenta: sin «−», que es de lo cobrado.
         v: `${sinHacer || m.tipo === "retenido" || m.tipo === "liberado" || m.tipo === "fallo" ? "" : m.tipo === "devolucion" ? "+" : "−"}${usd(m.centavos)}`, chev: !!m.href, on: m.href ? () => router.push(m.href!) : undefined };
     }) } : { type: "empty", ic: "dollar", t: E2("Sin movimientos", "No activity"), s: E2("Cuando pagues un pedido, una cita, una mesa o un boleto, sale aquí con su recibo.", "When you pay for an order, an appointment, a table or a ticket, it shows here with its receipt.") },
     ...(mov.mas ? [{ type: "more" as const, l: E2("Ver más antiguos", "See older"), on: () => router.push(`/cuenta/pagos?c=${encodeURIComponent(mov.mas!)}`) }] : []),
     ...(pagina ? [{ type: "more" as const, l: E2("Volver al principio", "Back to the top"), on: () => router.push("/cuenta/pagos") }] : []),
   ];
+  const Cambio = limpio ? PagoCambio : MetodoPago;
   return (<>
     <Marco es={es} code="USR-PAGOS" back="/cuenta/ajustes" t={E2("Pagos", "Payments")} s={E2("TARJETAS Y MOVIMIENTOS", "CARDS AND ACTIVITY")} blocks={B} yo={yo} ui={ui} />
     {cambia && (
-      <MetodoPago es={es} tarjetas={tarjetas.filter((x) => x.pm !== cambia.pm && deSim(x.pm) === deSim(cambia.pm))} sel={null} declinada={null} modo={deSim(cambia.pm) ? "simulador" : "stripe"} pk={pk} guardarSiempre
+      <Cambio es={es} tarjetas={tarjetas.filter((x) => x.pm !== cambia.pm && deSim(x.pm) === deSim(cambia.pm))} sel={null} declinada={null} modo={deSim(cambia.pm) ? "simulador" : "stripe"} pk={pk} guardarSiempre
         nota={E2(`Lo que paga ${nom(cambia)} pasa a esta tarjeta. Hoy no se cobra nada.`, `What ${nom(cambia)} pays for moves to this card. Nothing is charged today.`)} onClose={() => setCambia(null)} onUsar={(x) => void usar(cambia, x.pm)} />
     )}
   </>);

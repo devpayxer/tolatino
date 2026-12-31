@@ -12,6 +12,7 @@ Audiencia: vecino. Tema: negocios._
   - **Un documento:** licencia del negocio, factura de luz o agua, o la carta del IRS con el EIN. La foto es privada:
     nunca sale en la página y solo la abre el equipo que revisa el caso (cada vez que se abre queda en la auditoría).
   Nunca pedimos documentos de identidad ni el estatus migratorio.
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Qué pasa en cada caso
 | Caso | Lo que pasa |
@@ -62,6 +63,7 @@ con el proveedor de SMS.
   - **A document:** the business license, a utility bill, or the IRS letter with the EIN. The photo is private: it never appears on the page and
     only the team reviewing the case opens it (every time it is opened it goes in the audit log).
   We never ask for identity documents or immigration status.
+- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### What happens in each case
 | Case | What happens |

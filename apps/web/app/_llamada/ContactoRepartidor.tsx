@@ -5,14 +5,15 @@
    entrega activa y con el tope del servidor. */
 import { abrirTelefono } from "@/lib/nativo/senal";
 import { verAviso } from "@/lib/ver-aviso";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ComponentProps, type ComponentType } from "react";
 import { FRASES_CLIENTE, CHAT_CLIENTE_MAX } from "@/lib/chat-cliente-frases";
 import { llamarAlRepartidor, chatEscribir, chatHilo } from "./acciones";
 import { RepartidorContacto, type MsgContacto } from "./RepartidorContacto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const hora = (iso: string) => `${iso.slice(11, 16)}`;
-export function ContactoRepartidor({ numero, es, llamar, nombre }: { numero: string; es: boolean; llamar: boolean; nombre: string }) {
+/* Vista: con cliente.limpio, el mismo contacto pintado con el dibujo nuevo (pedido/[num]/limpio/Contacto.tsx). */
+export function ContactoRepartidor({ numero, es, llamar, nombre, Vista = RepartidorContacto }: { numero: string; es: boolean; llamar: boolean; nombre: string; Vista?: ComponentType<ComponentProps<typeof RepartidorContacto>> }) {
   const [abierto, setAbierto] = useState(false), [msgs, setMsgs] = useState<MsgContacto[]>([]), [borrador, setBorrador] = useState(""), [pin, setPin] = useState<string | undefined>();
   const [err, setErr] = useState(""), [activo, setActivo] = useState(true), [nom, setNom] = useState(nombre), [pend, start] = useTransition();
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -40,8 +41,8 @@ export function ContactoRepartidor({ numero, es, llamar, nombre }: { numero: str
   });
   const frases = Object.entries(FRASES_CLIENTE).map(([k, v]) => ({ k, t: es ? v.es : v.en }));
   const estado = abierto ? (msgs.length ? "chat" : "chat-vacio") : !llamar ? "sin-llamada" : pin ? "llamando" : "cerrado";
-  if (!activo && abierto) return <RepartidorContacto es={es} estado="sin-llamada" nombre={nom} msgs={msgs} frases={[]} borrador="" error={E2("La entrega ya no está activa.", "The delivery is no longer active.")} />;
-  return <RepartidorContacto es={es} estado={estado} nombre={nom} msgs={msgs} frases={frases.map((f) => f.t)} borrador={borrador} pin={pin} sinLlamada={!llamar} error={err} verError={verAviso} enviando={pend}
+  if (!activo && abierto) return <Vista es={es} estado="sin-llamada" nombre={nom} msgs={msgs} frases={[]} borrador="" error={E2("La entrega ya no está activa.", "The delivery is no longer active.")} />;
+  return <Vista es={es} estado={estado} nombre={nom} msgs={msgs} frases={frases.map((f) => f.t)} borrador={borrador} pin={pin} sinLlamada={!llamar} error={err} verError={verAviso} enviando={pend}
     setBorrador={(v) => setBorrador(v.slice(0, CHAT_CLIENTE_MAX))} onLlamar={llama} onEnviar={() => enviar("texto", borrador)}
     onFrase={(f) => { const k = frases.find((x) => x.t === f)?.k; if (k) enviar(k, ""); }} onAbrir={() => setAbierto(true)} onCerrar={() => setAbierto(false)} />;
 }

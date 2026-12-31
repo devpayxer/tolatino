@@ -1,3 +1,4 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -18,5 +19,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const b = await bookingVisita(id, sp.item, u?.id ?? null);
   if (!b) notFound();
   if (b.mia) redirect(`/vis/${b.mia}`);
-  return <Visita b={b} es={lang === "es"} yo={!!u} />;
+  return <Visita limpio={await clienteLimpio()} b={b} es={lang === "es"} yo={!!u} />;
 }

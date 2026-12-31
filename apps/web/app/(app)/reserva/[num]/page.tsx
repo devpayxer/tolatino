@@ -9,6 +9,8 @@ import { Estado } from "./Estado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaReserva } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu reservación · To'Latino", "Your reservation · To'Latino");
@@ -17,7 +19,7 @@ export const generateMetadata = titulo("Tu reservación · To'Latino", "Your res
    las horas con mesa de ese día para elegir otra; 9t: «Otros restaurantes con mesa» de su ciudad a esa hora y «Avísame si se libera a esa hora»
    (la lista de espera, lib/mesa-espera.ts). Todo lo decide el servidor. */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {
-  const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
+  const [{ num }, lang, u, limpio] = await Promise.all([params, idioma(), yo(), clienteLimpio()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/reserva/${num}`)}`);
   const r = await rsvDe(u.id, num);
   if (!r) notFound();
@@ -34,5 +36,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
     ]);
   }
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Estado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaReserva(r)} es={lang === "es"} />} r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado limpio={limpio} dib={limpio ? <DibujoCliente k="k-citas" n={96} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaReserva(r)} es={lang === "es"} limpio={limpio} />} r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
 }

@@ -83,7 +83,12 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     ok(await pv.locator(`${M} [data-dia="${D(7)}"], ${M} [data-dia="mas"]`).count() === 1 && (await pv.locator(`${M} [data-dia="mas"]`).innerText()).includes('MÁS'), 'la última es «MÁS»');
     const cuenta = async (d) => Number(((await pv.locator(`${M} [data-dia="${d}"]`).getAttribute('aria-label')) || '').match(/(\d+) evento/)?.[1] ?? 0);
     ok(await cuenta(HOY) === totalDe(HOY) && await cuenta(D(2)) === totalDe(D(2)), `el número de eventos de hoy (${totalDe(HOY)}) y de ${D(2)} (${totalDe(D(2))}) es el de la base`);
-    ok(await pv.locator(`${M} [data-evento="${HOYE}"]`).count() === 1 && await pv.locator(`${M} [data-evento="${SPAN}"]`).count() === 1, 'sin filtrar salen los dos (los de hoy y los de otros días)');
+    // 31 dic · La cartelera va por páginas (8 en el teléfono): con más eventos en la base, uno de los dos cae en la siguiente. Se recorren todas; cada uno sale una vez.
+    const paginas = Math.ceil(Number(await pv.locator(`${M} [data-resultados]`).getAttribute('data-resultados')) / 8), veces = { [HOYE]: 0, [SPAN]: 0 };
+    let pagSpan = 1;
+    for (let i = 1; i <= paginas; i++) { if (i > 1) await pv.goto(B + `/eventos?p=${i}`); await pv.locator(`${M} [data-evento]`).first().waitFor(); for (const e of [HOYE, SPAN]) { const c = await pv.locator(`${M} [data-evento="${e}"]`).count(); veces[e] += c; if (c && e === SPAN) pagSpan = i; } }
+    if (paginas > 1) await pv.goto(B + '/eventos');
+    ok(veces[HOYE] === 1 && veces[SPAN] === 1, 'sin filtrar salen los dos (los de hoy y los de otros días)');
     const t0 = await texto(pv);
     ok(!t0.includes('VER COMO HISTORIAS') && !t0.includes('EL PRECIO QUE VES') && !t0.includes('ESTE FINDE'), 'sin «Ver como historias», sin la franja del precio y sin la fila de fechas');
     await pv.screenshot({ path: OUT + 'pat003-hoy-390.png', fullPage: true });
@@ -94,6 +99,7 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     await pv.screenshot({ path: OUT + 'pat003-otro-dia-390.png', fullPage: true });
     await pv.locator(`${M} [data-dia="${D(2)}"]`).click();
     ok(await espera(async () => !pv.url().includes('dia=') && await pv.locator(`${M} [data-dia-on]`).count() === 0), 'tocarlo otra vez lo quita');
+    if (pagSpan > 1) await pv.goto(B + `/eventos?p=${pagSpan}`);
     await pv.locator(`${M} [data-evento="${SPAN}"]`).click();
     ok(await espera(async () => pv.url().includes(`/eventos/${slug(SPAN)}`)), 'un flyer abre la ficha del evento');
     for (const d of [D(2), D(3), D(4)]) {

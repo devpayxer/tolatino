@@ -8,6 +8,8 @@ Nadie puede negarte una casa, ponerte otras condiciones ni mentirte sobre si est
 discapacidad o porque tienes niños. Es la ley federal, tengas o no papeles. En el pie de cada propiedad está **«Creo que me discriminaron»**: te dice cómo
 quejarte ante el gobierno y te deja contárselo a To'Latino.
 
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
+
 ## Cómo se usa
 1. Abre la propiedad y toca **«Creo que me discriminaron»**, al final.
 2. Para quejarte ante el gobierno, llama a **HUD al 1-800-669-9777** o hazlo en hud.gov. Es gratis y tienes un año desde que pasó. No necesitas cuenta.
@@ -32,6 +34,8 @@ quejarte ante el gobierno y te deja contárselo a To'Latino.
 No one can deny you a home, set different terms or lie about whether it's available because of your race, color, religion, sex, national origin, a
 disability or having children. It's federal law, whatever your immigration status. At the bottom of every property there's **"I think I was discriminated
 against"**: it tells you how to file with the government and lets you tell To'Latino.
+
+- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 1. Open the property and tap **"I think I was discriminated against"** at the bottom.

@@ -9,7 +9,7 @@ import { useState, type ComponentType } from "react";
 import { rango } from "@/lib/comunidad-comun";
 import { nombreMes, type FilaTabla, type Tabla } from "@/lib/puntos-comun";
 import { tablaMas } from "../acciones";
-import { Avatar, LINE, MONO, Marco, useAncho, useComUi, type YoCom } from "../Marco";
+import { Avatar, LINE, MONO, Marco, useAncho, useComUi, type ComUi, type YoCom } from "../Marco";
 
 import { tec, flechas } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -18,11 +18,17 @@ type N = "Button" | "Chip" | "Icon";
 const { Button, Chip, Icon } = UI as unknown as Record<N, ComponentType<any>>;
 const fecha = (iso: string, es: boolean) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "UTC" });
 
-export function TablaBarrio({ es, yo, ciudad, d }: { es: boolean; yo: YoCom; ciudad: string; d: Tabla | null }) {
+export type PropsTabla = { es: boolean; yo: YoCom; ciudad: string; d: Tabla | null };
+/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../limpio/Tabla.tsx). */
+export type CtxTabla = { es: boolean; yo: YoCom; ciudad: string; ui: ComUi } & ({ d: null } | {
+  d: Tabla; filas: FilaTabla[]; cursor: string | null; busy: boolean; ir: (q: { m?: string; t?: string }) => void; verMas: () => Promise<void>; mine: { t: string; s: string }; notas: string[];
+});
+export function TablaBarrio({ es, yo, ciudad, d, Vista }: PropsTabla & { Vista?: ComponentType<CtxTabla> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), path = usePathname(), ui = useComUi(yo), D = useAncho() >= 1024;
   const [mas, setMas] = useState<{ filas: FilaTabla[]; cur: string | null; key: string }>({ filas: [], cur: null, key: "" });
   const [busy, setBusy] = useState(false);
+  if (Vista && !d) return <Vista es={es} yo={yo} ciudad={ciudad} ui={ui} d={null} />;
   if (!d) return <Marco es={es} yo={yo} ui={ui} code="APP-GAM-TABLA" titulo={E2("Tabla del Barrio", "Leaderboard")} sub={ciudad.toUpperCase()}><div style={{ padding: 20 }}>{E2("Esta ciudad todavía no tiene tabla.", "This city has no board yet.")}</div></Marco>;
   const key = `${d.mes}|${d.tab}`, extra = mas.key === key ? mas : { filas: [], cur: d.mas, key };
   const filas = [...d.filas, ...extra.filas], cursor = mas.key === key ? mas.cur : d.mas;
@@ -45,6 +51,7 @@ export function TablaBarrio({ es, yo, ciudad, d }: { es: boolean; yo: YoCom; ciu
     E2("El mes se congela el último día a medianoche; en 3 días se cierra con los 3 primeros. Quien hizo trampa no sale.", "The month freezes on the last day at midnight; it closes within 3 days with the top 3. Cheaters are left out."),
     E2("Cada ciudad tiene su tabla. Aquí nada se compra: el orden lo ponen los votos de los vecinos.", "Each city has its own board. Nothing here is bought: neighbors’ votes set the order."),
   ];
+  if (Vista) return <Vista {...{ es, yo, ciudad, ui, d, filas, cursor, busy, ir, verMas, mine, notas }} />;
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-GAM-TABLA" titulo={E2("Tabla del Barrio", "Leaderboard")} sub={sub}>
       <div data-screen-label="APP-GAM-TABLA · Tabla del Barrio" style={{ padding: D ? 0 : 16, display: "flex", flexDirection: "column", gap: 12, maxWidth: 720 }}>

@@ -1,3 +1,4 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { yo } from "@/lib/cuenta";
@@ -15,5 +16,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!(await daTurnos(id))) notFound();
   const [b, dias, mios] = await Promise.all([db().query<{ name: string }>(`select name from businesses where id = $1`, [id]), cuposDe(id), u ? misTurnos(u.id) : null]);
   const v = mios?.volver.find((x) => x.negocio === id);
-  return <Turno es={lang === "es"} negocio={{ id, nombre: b.rows[0]!.name }} dias={dias} yo={!!u} tengo={!!mios?.turnos.some((t) => t.estado === "vivo")} vuelve={v?.vuelve ?? null} primero={v?.primero ?? false} />;
+  return <Turno limpio={await clienteLimpio()} es={lang === "es"} negocio={{ id, nombre: b.rows[0]!.name }} dias={dias} yo={!!u} tengo={!!mios?.turnos.some((t) => t.estado === "vivo")} vuelve={v?.vuelve ?? null} primero={v?.primero ?? false} />;
 }

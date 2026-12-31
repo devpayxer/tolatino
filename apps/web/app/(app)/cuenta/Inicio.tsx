@@ -13,11 +13,14 @@ import { filaNegocio } from "./filaNegocio";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "./Marco";
 import { tagPed } from "./pedidos/Pedidos";
 import { useSalir } from "./useSalir";
+import type { ReactNode } from "react";
+import { useLimpio, useRotulo } from "./limpio/Interruptor";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sanciones, borrar, com, soporte, repartir = false, puesto = null, turnos = false }: {
+export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sanciones, borrar, com, soporte, repartir = false, puesto = null, turnos = false, dib }: {
+  dib?: Partial<Record<"pedidos" | "citas" | "boletos" | "guardados" | "resenas" | "empleos" | "mensajes" | "cotizaciones" | "apoyo", ReactNode>>; // las ilustraciones del dibujo nuevo (solo con cliente.limpio)
   puesto?: { n: number; pendientes: number } | null;
   es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocios: NegocioMenu[];
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
@@ -27,12 +30,14 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" });
   const salir = useSalir(es, ui);
+  const limpio = useLimpio(), u = useRotulo();
   const c = r.cnt, city = ciudad ?? "Hazleton, PA";
+  const corte: number[] = []; // dónde empieza cada parte, para ordenarlas como el dibujo nuevo
   const B: Bloque[] = [];
   if (borrar) B.push({ type: "note", tone: "danger", ic: "warning", t: E2(`Tu cuenta se borra el ${dia(borrar)}`, `Your account will be deleted on ${dia(borrar)}`), s: E2("Si cambias de idea, cancélalo antes de esa fecha en Ajustes.", "If you change your mind, cancel before then in Settings."), a: E2("Ver", "View"), onA: () => ir("/cuenta/ajustes/borrar") });
   // 5d · Cada sanción lleva a «Avisos de moderación», donde se ve su efecto y se apela (14 días).
   for (const x of sanciones) B.push({ type: "note", tone: "danger", ic: "warning", s: x.kind === "adv" ? E2(`To’Latino te mandó una advertencia: ${x.reason}.`, `To’Latino sent you a warning: ${x.reason}.`) : E2(`No puedes publicar hasta el ${dia(x.hasta!)}: ${x.reason}.`, `You can’t post until ${dia(x.hasta!)}: ${x.reason}.`), a: E2("Ver y apelar", "View and appeal"), onA: () => ir("/cuenta/moderacion") });
-  B.push({ type: "hero", name: nombre, nick: nick ?? undefined, photo: c.foto ?? undefined, ini: yo.ini, city: city.toUpperCase(), badge: yo.badge, onMe: () => ir("/cuenta/perfil"),
+  B.push({ type: "hero", name: nombre, nick: nick ?? undefined, photo: c.foto ?? undefined, ini: yo.ini, city: u(city), badge: yo.badge, onMe: () => ir("/cuenta/perfil"),
     cells: [{ label: E2("RANGO", "RANK"), value: com ? `${com.rango} · ${es ? com.nombre.es : com.nombre.en}` : E2("Únete", "Join"), color: "var(--tl-white)", onClick: () => ir(com ? "/comunidad/rango" : "/comunidad") },
       { label: E2("MONEDAS", "COINS"), value: com ? com.monedas.toLocaleString("en-US") : "0", color: "var(--tl-pro)", onClick: () => ir(com ? "/comunidad/monedas" : "/comunidad") },
       { label: E2("RESEÑAS", "REVIEWS"), value: String(c.resenas), color: "var(--tl-signal)", onClick: () => ir("/cuenta/resenas") }] });
@@ -43,12 +48,14 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
   const hechos = cp.filter((x) => x[1]).length;
   if (hechos < cp.length) B.push({ type: "prog", k: E2("COMPLETA TU CUENTA", "COMPLETE YOUR ACCOUNT"), al: E2("Agregar", "Add"), t: E2(`Te faltan ${cp.length - hechos} cosas para que los vecinos y negocios te conozcan.`, `${cp.length - hechos} things left so neighbors and businesses know you.`),
     items: cp.map(([label, done, href]) => ({ label, done, onClick: !done && href ? () => ir(href) : undefined })) });
+  corte.push(B.length);
   // 21 dic (Auto D-3, cambio 23) · Tu carro en el taller: mientras dure (en el taller, espera tu OK o listo para recoger), con la hora «Listo aprox.» si el taller la puso.
   if (r.taller.length) B.push({ type: "sec", t: E2("Tu carro en el taller", "Your car at the shop"), s: E2("SIGUE EL PROGRESO EN VIVO", "FOLLOW THE PROGRESS LIVE") }, { type: "rows", rows: r.taller.map((x): Fila => {
     const tg = tagMesa((x.st === "ready" ? "listo" : x.st === "est" || x.st === "xtra" ? "espera" : "taller") as never, es);
     return { ic: "wrench", ibg: "rgba(75,55,245,.1)", t: x.t, x: x.st === "ready" ? E2("Pasa por tu carro.", "Come pick up your car.") : x.st === "est" || x.st === "xtra" ? E2("Revisa lo que encontraron: nada se hace sin tu OK.", "Review what they found: nothing is done without your OK.")
       : x.eta && x.st !== "ready" ? E2(`Listo aprox. ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`, `Ready about ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`) : E2("Trabajando en tu carro.", "Working on your car."),
       tag: tg, onClick: () => ir(`/cita/${x.num}`) } as Fila; }) });
+  corte.push(B.length);
   // Tu semana.
   B.push({ type: "sec", t: E2("Tu semana", "Your week"), s: E2("PEDIDOS, RESERVAS, EVENTOS Y ENTREVISTAS EN ORDEN", "ORDERS, BOOKINGS, EVENTS AND INTERVIEWS IN ORDER"), a: r.agenda.some((x) => x.kind === "mesa" || x.kind === "cita") ? E2("Ver reservas", "See bookings") : undefined, onA: () => ir("/cuenta/citas") });
   B.push(r.agenda.length ? { type: "agenda", items: r.agenda.slice(0, 6).map((x) => {
@@ -68,6 +75,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
       tag: tg[0], tone: tg[1], dot: x.st === "pend" || x.st === "alt" ? "var(--tl-pro)" : "var(--tl-open)", onClick: () => ir(x.href) };
   }) } : c.ocultas ? { type: "empty", ic: "calendar", t: E2("Lo que viene está en tus accesos", "What's next is in your shortcuts"), s: E2("Ábrelo en Reservas, Pedidos o Boletos.", "Open it in Bookings, Orders or Tickets.") }
     : { type: "empty", ic: "calendar", t: E2("Tu semana está libre", "Your week is free"), s: E2("Cuando pidas, reserves o compres boletos, lo ves aquí en orden.", "When you order, book or buy tickets, it shows here in order."), cta: E2("Explorar negocios", "Explore businesses"), onCta: () => ir("/negocios") });
+  corte.push(B.length);
   // Pendiente de ti.
   const pend: Fila[] = r.pend.map((p) => p.kind === "salc" ? { ic: "clock", ibg: "rgba(75,55,245,.1)", t: E2("Una reserva espera tu respuesta", "A booking is waiting for your reply"), s: E2("ÁBRELA EN RESERVAS", "OPEN IT IN BOOKINGS"), chev: true, on: () => ir(p.href) }
     : p.kind === "salm" ? { ic: "chat", ibg: "rgba(75,55,245,.1)", t: E2("Tienes un mensaje nuevo", "You have a new message"), s: E2("ÁBRELO EN MENSAJES", "OPEN IT IN MESSAGES"), chev: true, on: () => ir(p.href) }
@@ -78,6 +86,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
     : p.kind === "esp" ? { ic: "clock", ibg: "rgba(255,176,32,.16)", ifg: "var(--tl-pro-ink)", t: E2(`${p.t} todavía no responde`, `${p.t} has not replied yet`), s: `${diaRel(99, p.at, p.tz, es)} · ${horaDe(p.at, p.tz, es)} · ${p.extra ? E2(`MESA PARA ${p.extra}`, `TABLE FOR ${p.extra}`) : E2("CITA", "APPOINTMENT")}`.toUpperCase(), x: E2("Solicitud enviada · esperando respuesta", "Request sent · waiting for a reply"), chev: true, on: () => ir(p.href) }
     : { ic: "star", ibg: "rgba(255,176,32,.16)", ifg: "var(--tl-pro-ink)", t: E2(`¿Cómo te fue en ${p.t}?`, `How was ${p.t}?`), s: (p.extra === "table" ? E2("TU RESERVACIÓN", "YOUR BOOKING") : p.extra === "appointment" ? E2("TU CITA", "YOUR APPOINTMENT") : E2("TU PEDIDO", "YOUR ORDER")), acts: [[E2("Escribir reseña", "Write review"), "primary", () => ir(p.href)]] });
   if (pend.length) B.push({ type: "sec", t: E2("Pendiente de ti", "Waiting on you"), s: `${pend.length}${pend.length === 1 ? E2(" COSA", " THING") : E2(" COSAS", " THINGS")}` }, { type: "rows", rows: pend });
+  corte.push(B.length);
   // Accesos (teléfono).
   B.push({ type: "tel", b: [{ type: "tiles", cols: "repeat(3,minmax(0,1fr))", tiles: [
     { l: E2("Pedidos", "Orders"), ic: "bag", n: c.curso, on: () => ir("/cuenta/pedidos") }, { l: E2("Reservas", "Bookings"), ic: "calendar", n: c.proximas, on: () => ir("/cuenta/citas") },
@@ -112,6 +121,49 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
     { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },
   ] }] });
   if (repartir) B.push({ type: "desk", b: [{ type: "rows", rows: [filaRepartir] }] });
+  if (limpio) {
+    /* 30 dic (LV) · El orden del dibujo: avisos de la cuenta, tú, tu negocio (27 dic: quien tiene uno lo ve primero), lo que falta, tu carro, los accesos, lo que te espera,
+       tu semana, tu apoyo al barrio y tu cuenta. Las filas y lo que hace cada una son las de arriba. */
+    const [iTaller, iSemana, iPend, iAccesos] = corte as [number, number, number, number];
+    const antes = B.slice(0, iTaller).filter((b) => !(negocios.length && b.type === "rows"));
+    const nb = antes.findIndex((b) => b.type === "hero") + 1;
+    if (negocios.length) antes.splice(nb, 0, { type: "rows", rows: negocios.map((n): Fila => ({ key: `neg-${n.id}`, ic: "store", t: n.dueno ? E2("Abrir mi panel", "Open my dashboard") : E2("Abrir el panel", "Open the dashboard"), s: n.dueno ? n.name : `${n.name}, ${E2("eres del equipo", "you’re on the team")}`, neo: true, chev: true, on: () => ir(`/panel/${n.id}`) })) });
+    const taller = B.slice(iTaller, iSemana);
+    const semana = B.slice(iSemana, iPend).map((b): Bloque => (b.type === "sec" ? { ...b, s: undefined } : b));
+    const espera: Bloque[] = pend.length ? [{ type: "sec", t: E2("Te espera", "Waiting on you") }, { type: "rows", tope: 4, rows: pend.map((p): Fila => { const a = p.acts?.[0]; return { ...p, forma: "cir", tag: null, chev: false, ver: a ? undefined : E2("Ver", "View"), acts: undefined, der: a ? [a[0], a[2]] : undefined, on: a ? a[2] : p.on }; }) }] : [];
+    const tile = (k: keyof NonNullable<typeof dib>, l: string, ic: string, h: string, n?: number) => ({ l, ic, n, dib: dib?.[k], on: () => ir(h) });
+    const fila = (ic: string, t: string, s: string, h: string): Fila => ({ key: h, ic, t, s, chev: true, on: () => ir(h) });
+    const L: Bloque[] = [...antes, ...taller, { type: "tiles", cols: "", tiles: [
+      tile("pedidos", E2("Pedidos", "Orders"), "bag", "/cuenta/pedidos", c.curso), tile("citas", E2("Reservas", "Bookings"), "calendar", "/cuenta/citas", c.proximas), tile("boletos", E2("Boletos", "Tickets"), "ticket", "/cuenta/boletos"),
+      tile("guardados", E2("Guardados", "Saved"), "heart", "/cuenta/guardados"), tile("resenas", E2("Reseñas", "Reviews"), "star", "/cuenta/resenas"), tile("empleos", E2("Empleos", "Jobs"), "brief", "/cuenta/empleos", c.solicitudes),
+      tile("mensajes", E2("Mensajes", "Messages"), "chat", "/cuenta/mensajes"), tile("cotizaciones", E2("Cotizaciones", "Quotes"), "dollar", "/cuenta/cotizaciones", c.cotizadas),
+    ] }, ...espera, ...semana,
+    ...B.slice(iAccesos).filter((b) => b.type === "stats").map((b): Bloque => ({ ...b, dib: dib?.apoyo })),
+    { type: "sec", t: E2("Tu cuenta", "Your account") },
+    { type: "rows", dos: true, rows: [
+      fila("me", E2("Perfil", "Profile"), E2("Nombre, foto y correo", "Name, photo and email"), "/cuenta/perfil"),
+      fila("card", E2("Pagos", "Payments"), E2("Tus tarjetas y movimientos", "Your cards and activity"), "/cuenta/pagos"),
+      fila("pin", E2("Direcciones", "Addresses"), `${dirs} ${E2("guardadas", "saved")}`, "/cuenta/direcciones"),
+      fila("home", E2("Mi casa", "My home"), E2("Equipos, garantías y lo que toca", "Equipment, warranties and what is due"), "/cuenta/casas"),
+      fila("car", E2("Mis vehículos", "My vehicles"), E2("Historial y recordatorios", "History and reminders"), "/cuenta/vehiculos"),
+      fila("insurance", E2("Mis seguros", "My insurance"), E2("Para saber si lo aceptan y cuánto pagas", "To know if it is taken and what you pay"), "/cuenta/seguros"),
+      ...(turnos ? [fila("clock", E2("Mis turnos", "My turns"), E2("Los que apartaste, solo para ti", "The ones you booked, only for you"), "/cuenta/turnos")] : []),
+      fila("smile", E2("Vecinos", "Neighbors"), E2("A quién sigues y quién te sigue", "Who you follow and who follows you"), "/cuenta/vecinos"),
+      fila("bell", E2("Avisos", "Notifications"), E2("Qué te llega y cuándo", "What you get and when"), "/cuenta/avisos"),
+      fila("sliders", E2("Ajustes", "Settings"), E2("Idioma, ciudad y privacidad", "Language, city and privacy"), "/cuenta/ajustes"),
+      { ...fila("share", E2("Invita vecinos", "Invite neighbors"), E2("Tu enlace para invitar", "Your invite link"), "/cuenta/invitar") },
+      fila("help", E2("Ayuda", "Help"), E2("Centro de ayuda, en español e inglés", "Help center, Spanish and English"), "/ayuda"),
+      fila("chat", E2("Ayuda y soporte", "Help and support"), `${soporte.abiertos ? `${soporte.abiertos} ${soporte.abiertos === 1 ? E2("caso abierto", "open case") : E2("casos abiertos", "open cases")}. ` : ""}${soporte.compa ? E2("El Compa al instante. ", "El Compa right away. ") : ""}${E2("En español, ", "In Spanish, ")}${soporte.horario}`, "/soporte"),
+    ] }];
+    const negocio: Fila[] = [
+      ...(negocios.some((n) => n.dueno) ? [] : [fila("plus", E2("Publica tu negocio", "List your business"), E2("Pro 30 días gratis, sin tarjeta", "Pro free for 30 days, no card"), "/publica")]),
+      ...(repartir ? [fila("truck", E2("Reparte con To'Latino", "Deliver with To'Latino"), E2("Tú decides cuándo. La propina es toda tuya", "You choose when. Tips are all yours"), "/repartidor")] : []),
+      ...(puesto ? [fila("store", puesto.n ? E2("Mi puesto", "My stall") : E2("Tengo un código de puesto", "I have a stall code"), puesto.pendientes ? E2(`${puesto.pendientes} apartados por contestar`, `${puesto.pendientes} reservations to answer`) : E2("Mercado de agricultores", "Farmers market"), "/puesto")] : []),
+    ];
+    if (negocio.length) L.push({ type: "sec", t: E2("Tu negocio", "Your business") }, { type: "rows", rows: negocio });
+    L.push({ type: "acts", btns: [[E2("Cerrar sesión", "Sign out"), "secondary", "", () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir })]] });
+    return <Marco es={es} code="USR-HOME" home t={E2("Mi cuenta", "My account")} s="" blocks={L} yo={yo} ui={ui} />;
+  }
   return <Marco es={es} code="USR-HOME" home t={E2("Mi cuenta", "My account")} s={`${city}${E2(" · MI CIUDAD", " · MY CITY")}`.toUpperCase()} blocks={B} yo={yo} ui={ui}
     act={{ l: E2("Mi perfil", "My profile"), ic: "users", on: () => ir("/cuenta/perfil") }}
     rcards={[{ label: "Mi cuenta · invita", k: E2("INVITA VECINOS", "INVITE NEIGHBORS"), t: E2("Tu enlace para invitar", "Your invite link"), s: E2("Comparte To’Latino con tus vecinos de " + city + ".", "Share To’Latino with your neighbors in " + city + "."), cta: E2("Invitar", "Invite"), onCta: () => ir("/cuenta/invitar") }]} />;

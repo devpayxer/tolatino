@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { idioma } from "@/lib/idioma";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingViaje } from "@/lib/viajes";
@@ -20,5 +21,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!b.booking) redirect(`/n/${id}?tab=svc`);
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
-  return <ViajeBooking b={b} es={lang === "es"} pago={pago} yo={!!u} />;
+  return <ViajeBooking limpio={await clienteLimpio()} b={b} es={lang === "es"} pago={pago} yo={!!u} />;
 }

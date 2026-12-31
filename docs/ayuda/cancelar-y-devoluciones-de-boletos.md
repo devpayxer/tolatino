@@ -4,6 +4,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden** �
 orden. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **Cancelar mis boletos**: eliges cuáles (uno, varios o todos) y la hoja dice **cuánto te devolvemos** por cada uno: **lo que pagaste menos el
   cargo de servicio** (el 5 % + $1 de ese boleto; en una mesa, el de la mesa). Si cancelas **todo** lo de la orden, también vuelven los extras
   (menos su 5 %). **Cancelar y devolver $X** lo hace al momento.
@@ -43,6 +44,7 @@ El plazo para cancelar es `bol_cancelar_h` (Configuración › Eventos).
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **Cancel my tickets**: you pick which ones (one, several or all) and the sheet shows **how much we refund** for each: **what you paid minus the
   service fee** (the 5 % + $1 of that ticket; for a table, the table's). If you cancel **everything** in the order, the extras are refunded too
   (minus their 5 %). **Cancel and refund $X** does it right away.

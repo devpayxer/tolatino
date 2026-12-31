@@ -10,7 +10,7 @@ import type { Lang } from "./idioma";
 export const BLOQUES = ["categorias", "comunidad", "hoy", "abierto", "semana", "publica"] as const;
 export type BloqueHome = (typeof BLOQUES)[number];
 export type Par = { es: string; en: string };
-export type HomeCfg = { aviso: Par | null; bloques: { key: BloqueHome; on: boolean }[] };
+export type HomeCfg = { propio?: boolean; /* la ciudad tiene su orden guardado en el Super Admin */ aviso: Par | null; bloques: { key: BloqueHome; on: boolean }[] };
 export type Anuncio = { id: string; text: string };
 
 /* La lista completa y en orden: lo que dice la fila, más lo que falte (encendido) en su lugar de fábrica; lo desconocido se ignora. */
@@ -24,6 +24,11 @@ export function normalizarBloques(guardado: unknown): { key: BloqueHome; on: boo
   for (const k of BLOQUES) if (!vistos.has(k)) out.push({ key: k, on: true });
   return out;
 }
+/* 30 dic (MF) · El orden de fábrica con la app nueva del cliente (el del dibujo aprobado). Vale mientras la ciudad no guarde el suyo; el Inicio y el Super Admin leen este mismo. */
+const ORDEN_NUEVO: readonly BloqueHome[] = ["categorias", "abierto", "hoy", "semana", "comunidad", "publica"];
+/* Una fila con solo el aviso (bloques vacíos) no es un orden guardado. */
+export const conOrden = (guardado: unknown): boolean => Array.isArray(guardado) && guardado.length > 0;
+export const enOrdenNuevo = (b: HomeCfg["bloques"]): HomeCfg["bloques"] => ORDEN_NUEVO.flatMap((k) => b.find((x) => x.key === k) ?? []);
 export const porDefecto = (): HomeCfg => ({ aviso: null, bloques: normalizarBloques([]) });
 
 const TTL_MS = 15_000;
@@ -31,7 +36,7 @@ const TTL_MS = 15_000;
 const HOME = cacheConAviso({ ttlMs: TTL_MS, clave: (ciudad: string) => ciudad, siFalla: () => porDefecto(),
   cargar: async (ciudad: string): Promise<HomeCfg> => {
     const r = await db().query<{ notice: Par | null; blocks: unknown }>(`select notice, blocks from city_home_config where city_id = $1`, [ciudad]);
-    return r.rows[0] ? { aviso: r.rows[0].notice, bloques: normalizarBloques(r.rows[0].blocks) } : porDefecto();
+    return r.rows[0] ? { propio: conOrden(r.rows[0].blocks), aviso: r.rows[0].notice, bloques: normalizarBloques(r.rows[0].blocks) } : porDefecto();
   } });
 export const homeConfig = (ciudad: string): Promise<HomeCfg> => HOME.leer(ciudad);
 

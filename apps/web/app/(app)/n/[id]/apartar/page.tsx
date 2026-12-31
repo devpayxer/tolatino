@@ -1,3 +1,4 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -23,5 +24,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const dir = o.envio && u ? await dirEnvio(u.id, id) : null;
   // P-2 · Los plazos de un encargo se dicen con el reloj de la tienda.
   const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id])).rows[0]!.tz;
-  return <Apartar o={o} es={lang === "es"} yo={!!u} pago={pago} dir={dir} tz={tz} />;
+  return <Apartar limpio={await clienteLimpio()} o={o} es={lang === "es"} yo={!!u} pago={pago} dir={dir} tz={tz} />;
 }

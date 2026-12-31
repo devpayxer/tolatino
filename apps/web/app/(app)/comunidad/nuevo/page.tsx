@@ -3,6 +3,9 @@ import { diasEncuesta } from "@/lib/comunidad-filtro";
 import { valor } from "@/lib/config";
 import { conCuenta } from "../sesion";
 import { Nuevo } from "./Nuevo";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { NuevoLimpio } from "../limpio/PuertaHilo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   const s = await conCuenta(volver);
   const [ed, maxDias] = await Promise.all([sp.editar ? paraEditar(s.u.id, String(sp.editar)) : null, valor("com_encuesta_dias_max")]);
   const k = (["pregunta", "recomendacion", "encuesta", "publicacion"] as const).find((x) => x === sp.k) ?? "pregunta";
+  if (await clienteLimpio()) return (
+    <NuevoLimpio es={s.es} yo={s.me} ciudad={s.ciudad} abierta={s.loc.c.status === "on"} k={k} texto={typeof sp.q === "string" ? sp.q.slice(0, 300) : ""} diasEnc={diasEncuesta(maxDias)}
+      editar={sp.editar ? (ed ? { id: String(sp.editar), ...ed } : { id: String(sp.editar), noEsta: true }) : null} dib={{ gente: <IconoCliente k="k-gente" n={130} /> }} />);
   return (
     <Nuevo es={s.es} yo={s.me} ciudad={s.ciudad} abierta={s.loc.c.status === "on"} k={k} texto={typeof sp.q === "string" ? sp.q.slice(0, 300) : ""} diasEnc={diasEncuesta(maxDias)}
       editar={sp.editar ? (ed ? { id: String(sp.editar), ...ed } : { id: String(sp.editar), noEsta: true }) : null} />

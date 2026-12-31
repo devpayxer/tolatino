@@ -1,0 +1,63 @@
+"use client";
+/* 30 dic (MG) · Pedir al por mayor, con el diseño nuevo: las cajas, el día y la hora, y revisar con los datos del negocio y el pago. Como Faire y WebstaurantStore (cajas con su precio por unidad,
+   el mínimo a la vista y el escalón que sigue). Todo (cuentas, plazos y lo que se envía) sale de usePedidoMayoreo. */
+import { useState } from "react";
+import { Hoja } from "@tolatino/ui/limpio-cliente";
+import { AvisoLf, CampoLf, CantidadLf, DiasLf, FilaLf, HorasLf, OpcionLf, PildoraLf } from "@tolatino/ui/limpio-formas";
+import { usd } from "@/lib/dinero-comun";
+import { diaTexto } from "@/lib/encargos-comun";
+import { porUnidad } from "@/lib/mayoreo-comun";
+import { cajasTexto, porUnaTexto, vieneTexto } from "@/lib/mayoreo-texto";
+import { opcionesTexto } from "@/lib/merc-texto";
+import { diaSemana } from "@/lib/plazo-txt";
+import { refrescar } from "@/lib/nativo/senal";
+import { MetodoPago, tarjetaL } from "../../../pago/MetodoPago";
+import { TarjetasLimpias } from "../../../pago/limpio/Tarjetas";
+import { verAviso } from "@/lib/ver-aviso";
+import { Flujo, ResumenL, Tramo } from "../limpio/Flujo";
+import { siguienteTexto } from "../Mayoreo";
+import { useHojaNegocio, usePedidoMayoreo, type PropsHojaNegocio, type PropsPedidoMayoreo } from "./PedidoMayoreo";
+
+const com = (x: string) => x.replace(/ · /g, ", ");
+export function MayoreoL(pr: PropsPedidoMayoreo) {
+  const v = usePedidoMayoreo(pr), { cat, es, yo, pago, E2, nm, router, biz, C, dl, comp, dias, dia, horas, horaOk, franja, local, conTarjeta, tarjeta, tarjetas, miss } = v, [paso, setPaso] = useState(0);
+  if (!v.lines) return <div data-lc="" className="lf-raiz" />;
+  const volver = () => router.push(`/n/${biz}?tab=svc`), hay = C.n > 0;
+  const cajas = <div data-may-cajas=""><Tramo t={hay ? E2("Tus cajas", "Your cases") : E2("Tu pedido está vacío", "Your order is empty")}>{hay ? <ul className="lcf-arts">{C.L.map((x, i) => <li key={`${x.l.item}-${i}`} data-linea={x.p.id}><span className="lcf-at"><b>{nm(x.p.nombre)}</b><small>{com(`${vieneTexto(x.p, es)}, ${usd(x.unit)}, ${porUnaTexto(porUnidad(x.unit, x.p.trae), x.p, es)}`)}</small>
+      {x.E.ok && x.E.ops.length ? <small>{com(opcionesTexto(x.E.ops, es, false))}</small> : null}{x.l.nota ? <small>«{x.l.nota}»</small> : null}<span className="lcf-ab"><CantidadLf q={<span data-cajas="">{cajasTexto(x.p.empaque, x.l.q, es)}</span>} menosL={E2(`Una menos de ${x.p.nombre.es}`, `One less ${nm(x.p.nombre)}`)} masL={E2(`Una más de ${x.p.nombre.es}`, `One more ${nm(x.p.nombre)}`)} onMenos={() => v.cambiar(i, -1)} onMas={() => v.cambiar(i, 1)} /></span>
+      {siguienteTexto(x.p, x.cajas, es) ? <small className="lcf-vi">{siguienteTexto(x.p, x.cajas, es)}</small> : null}</span><strong>{usd(x.unit * x.l.q)}</strong></li>)}</ul> : null}<button type="button" className="lc-b2" onClick={volver}>{hay ? E2("Agregar más", "Add more") : E2("Ver productos", "See products")}</button></Tramo></div>;
+  const como = <div data-para-cuando=""><Tramo t={E2("¿Cómo lo recibes?", "How do you get it?")}>{cat.recoger && cat.entrega.on ? <div className="lf-pils"><PildoraLf on={!dl} onClick={() => { v.setModo("pickup"); v.setError(null); }}>{E2("Recoger", "Pickup")}</PildoraLf><PildoraLf on={dl} onClick={() => { v.setModo("delivery"); v.setError(null); }}>{E2("Entrega", "Delivery")}</PildoraLf></div> : null}
+      <p className="lc-gris">{dl ? E2("Lo lleva el mayorista con su propio equipo.", "The wholesaler delivers it with their own team.") : `${E2("Recoges en ", "Pick up at ")}${cat.negocio.dir || cat.negocio.nombre}.`}</p>
+      {dl ? <>{!cat.entrega.dir ? <p role="alert" className="lf-err">{cat.entrega.motivo ? nm(cat.entrega.motivo) : E2("Agrega tu dirección.", "Add your address.")}</p> : null}<FilaLf i={cat.entrega.dir ? "pin" : "mas"} t={cat.entrega.dir ? cat.entrega.dir.street : E2("Mis direcciones", "My addresses")} onClick={() => router.push("/cuenta/direcciones")} der={<span className="lc-b2">{cat.entrega.dir ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>} /></> : cat.entrega.on === false ? <p className="lf-leg">{E2("Este mayorista no hace entregas en línea.", "This wholesaler does not deliver online.")}</p> : null}</Tramo>
+    <Tramo t={E2("¿Para cuándo?", "For when?")}>{dias.length ? <DiasLf l={E2("Día", "Day")} dias={dias.map((d) => ({ id: d.fecha, dow: diaSemana(new Date(`${d.fecha}T12:00:00Z`).getUTCDay(), es).slice(0, 3), num: String(Number(d.fecha.slice(8))) }))} sel={dia?.fecha ?? null} onSel={(x) => { v.setFecha(x); v.setHora(""); v.setError(null); }} /> : <p className="lc-gris">{E2("No hay horas en los próximos días.", "There are no times in the coming days.")}</p>}
+      {dia ? <><h3 data-dia-elegido="">{nm(diaTexto(dia.fecha))}</h3><HorasLf dos={dl} l={E2("Hora", "Time")} horas={horas.map((h) => ({ id: h, t: franja(h) }))} sel={horaOk || null} onSel={(h) => { v.setHora(h); v.setError(null); }} /></> : dias.length ? <p className="lf-leg">{E2("Elige un día para ver las horas.", "Pick a day to see the times.")}</p> : null}</Tramo></div>;
+  const negocio = <div data-may-negocio={yo ? "" : undefined}>{yo ? <Tramo t={E2("Datos de tu negocio", "Your business details")}><FilaLf i={comp ? "tienda" : "mas"} t={comp ? com(`${comp.nombre}${comp.giro ? `, ${comp.giro}` : ""}`) : E2("Agregar datos", "Add details")} d={comp ? `${comp.calle}, ${comp.ciudad}, ${comp.estado} ${comp.zip}` : cat.soloNegocios ? E2("Este mayorista vende solo a negocios: pide tus datos antes de enviar.", "This wholesaler sells to businesses only: fill in your details first.") : E2("Opcional: salen en tu factura.", "Optional: they show on your invoice.")} onClick={() => v.setHojaN(true)} der={comp ? <span className="lc-b2">{E2("Cambiar", "Change")}</span> : undefined} />
+      <CampoLf l={E2("Tu número de orden (opcional)", "Your order number (optional)")} value={v.orden} maxLength={30} onChange={(e) => v.setOrden(e.target.value)} /><CampoLf l={E2("Nota para el mayorista (opcional)", "Note for the wholesaler (optional)")} value={v.nota} maxLength={140} onChange={(e) => v.setNota(e.target.value)} /></Tramo> : null}</div>;
+  const op = (on: boolean, k: Parameters<typeof v.setPayK>[0], t: string, d?: string) => <OpcionLf tipo="radio" nombre="pago" on={on} onCambio={() => { v.setPayK(k); v.setError(null); }} t={t} d={d} />;
+  const formas = <div data-may-pago=""><Tramo t={E2("Cómo pagas", "How you pay")}><div role="radiogroup" aria-label={E2("Cómo pagas", "How you pay")}>{pago && cat.formas.tarjeta ? op(conTarjeta, "card", E2("Tarjeta en To’Latino", "Card on To’Latino"), E2("Se retiene al enviar y se cobra cuando aceptan.", "Held when you send, charged when they accept.")) : null}
+      {!dl && cat.formas.efectivo ? op(local === "efectivo", "efectivo", E2("Efectivo en el local, al recoger", "Cash at the store, at pickup")) : null}{!dl && cat.formas.tarjetaLocal ? op(local === "tarjeta", "tarjeta", E2("Tarjeta en el local, al recoger", "Card at the store, at pickup")) : null}</div>
+    {conTarjeta && pago ? <div data-screen-label="Mayoreo · tarjeta"><FilaLf i={tarjeta ? "tarj" : "mas"} t={tarjeta ? com(tarjetaL(tarjeta)) : E2("Agregar tarjeta", "Add card")} onClick={() => v.setHojaT(true)} der={tarjeta ? <span className="lc-b2">{E2("Cambiar", "Change")}</span> : undefined} /></div> : null}{dl ? <p className="lf-leg">{E2("Con entrega se paga con tarjeta.", "Delivery is paid by card.")}</p> : null}</Tramo></div>;
+  const revisar = <div data-may-revisar=""><div className="lcf-pago"><section><h2>{E2("Precio", "Price")}</h2>{v.filas.map(([k, x]) => <div key={k} className="lf-kv"><span>{k}</span><b>{x}</b></div>)}<div className="lf-kv" data-total=""><span>{E2("Total", "Total")}</span><b data-may-total="">{usd(v.total)}</b></div></section></div>
+    <Tramo t={E2("Antes de enviar", "Before you send")}><ResumenL filas={v.condiciones} />{conTarjeta ? <p className="lf-leg">{E2("Al enviar se retiene el total en tu tarjeta. Si el mayorista no acepta, se suelta y no se cobra nada.", "The total is held on your card when you send. If the wholesaler does not accept, it is released and nothing is charged.")}</p> : null}</Tramo></div>;
+  const avisos = <>{v.cambios.length ? <div role="status"><AvisoLf data-may-cambios="" tono="av" t={E2("Esto cambió", "This changed")}><ul>{v.cambios.map((c) => <li key={c}>{c}</li>)}</ul></AvisoLf></div> : null}
+    {cat.sinRecoger ? <AvisoLf tono="av" t={E2(`En los últimos ${cat.sinRecoger.dias} días dejaste sin recoger ${cat.sinRecoger.veces} pedidos al por mayor. El mayorista lo verá antes de decidir si acepta este.`, `In the last ${cat.sinRecoger.dias} days you left ${cat.sinRecoger.veces} wholesale orders uncollected. The wholesaler will see that before deciding whether to accept this one.`)} /> : null}
+    {miss.length ? <AvisoLf tono="av" t={E2("Te falta", "Still needed")}><ul>{miss.map((m) => <li key={m}>{m}</li>)}</ul></AvisoLf> : null}</>;
+  const fin = paso === 2, base = { v: usd(v.total), k: E2("Total", "Total") }, envL = v.ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send"), enviar = () => void v.enviar();
+  const f = paso === 0 && v.falta ? E2(`Pedido mínimo ${usd(v.minimo)}: te faltan ${usd(v.falta)}.`, `Minimum order ${usd(v.minimo)}: add ${usd(v.falta)}.`) : paso === 1 && !horaOk ? E2("Elige el día y la hora", "Pick the day and time") : null;
+  return <Flujo es={es} pantalla="APP-NEG-MAY-PEDIDO" etiqueta="APP-NEG-MAY-PEDIDO" barraEtiqueta="Pedido al por mayor · barra" titulo={E2("Tu pedido al por mayor", "Your wholesale order")} sub={cat.negocio.nombre} volver={volver} paso={hay ? paso : 0} irA={setPaso} error={v.error}
+    pasos={[{ t: E2("Tu pedido al por mayor", "Your wholesale order"), c: <>{cajas}{hay ? negocio : null}</> }, { t: E2("Cuándo", "When"), c: como }, { t: E2("Revisa y envía", "Review and send"), c: <>{formas}{revisar}{avisos}</> }]} izq={hay ? <>{cajas}{como}{negocio}{formas}</> : cajas} lado={hay ? <>{revisar}{avisos}</> : undefined}
+    barra={hay ? { ...base, cta: fin ? envL : E2("Continuar", "Continue"), al: fin ? enviar : () => { setPaso(paso + 1); window.scrollTo({ top: 0 }); }, off: fin ? v.ocupado : !!f, falta: f } : null} barraLado={hay ? { ...base, cta: envL, al: enviar, off: v.ocupado } : null}
+    capas={<>{v.V.hoja}{v.llave.hoja}{v.hojaN ? <NegocioL es={es} v={comp} onClose={() => v.setHojaN(false)} onGuardado={(c) => { v.setComp(c); v.setHojaN(false); v.setError(null); refrescar(router); }} onQuitado={() => { v.setComp(null); v.setHojaN(false); refrescar(router); }} /> : null}
+      {v.hojaT && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={v.declinada} modo={pago.modo} pk={pago.pk} nota={v.notaT} onClose={() => v.setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) v.setTarjetas((L) => [nueva, ...L]); v.setTarjeta(t); v.setHojaT(false); v.setDeclinada(null); }} /> : null}</>} />;
+}
+
+/* «Los datos de tu negocio»: se piden una vez y se copian al pedido. To'Latino no los verifica. */
+function NegocioL(p: PropsHojaNegocio) {
+  const { E2, f, setF, mal, ocupado, quita, campos, guardar, quitar } = useHojaNegocio(p);
+  return <Hoja t={E2("Los datos de tu negocio", "Your business details")} cerrarL={E2("Cerrar", "Close")} onCerrar={p.onClose} data-screen-label="Mayoreo · datos de tu negocio" pie={<button type="button" className="lc-gde" disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</button>}>
+    <p className="lc-gris">{E2("Los ve el mayorista de tu pedido y salen en tu factura. El teléfono no sale en la factura: lo ve mientras el pedido está en curso y un día más.", "The wholesaler of your order sees them and they show on your invoice. The phone is not on the invoice: they see it while the order is open and one more day.")}</p>
+    {campos.map(([k, l, max]) => <CampoLf key={k} l={l} value={f[k]} maxLength={max} onChange={(e) => setF({ ...f, [k]: e.target.value })} error={mal?.campo === k ? mal.msg : null} />)}
+    {mal && !mal.campo ? <p role="alert" ref={verAviso} className="lf-err">{mal.msg}</p> : null}
+    {quita ? <p className="lf-leg">{E2("Se borran de tu cuenta. Los pedidos que ya hiciste conservan los suyos para su factura.", "They are deleted from your account. Orders you already placed keep theirs for the invoice.")}</p> : null}
+    {p.v ? <button type="button" className="lc-lnk" disabled={ocupado} onClick={() => void quitar()}>{quita ? E2("Sí, quitar", "Yes, remove") : E2("Quitar mis datos", "Remove my details")}</button> : null}</Hoja>;
+}

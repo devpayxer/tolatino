@@ -22,6 +22,7 @@ import { HojaVeh, vehName } from "../../../n/[id]/Oficios";
 import { metaVeh } from "../Vehiculos";
 import { histMas, recApagar, recAplazar, recCrear, recHecho, recRecordarmelo, recReservar, servAgregar, servMas, servQuitar, vehMillaje } from "../acciones";
 import { hoyEn } from "@/lib/fecha-local";
+import { useRotulo } from "../../limpio/Interruptor";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -31,6 +32,7 @@ const EN_TALLER = ["in", "est", "work", "xtra", "ready"];
 
 export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }: { es: boolean; yo: Yo; v: Vehiculo; hist: Pagina<CitaVeh>; serv: Pagina<ServicioPropio>; sols: SolVeh[]; retiros: Retiro[]; cruza: boolean; recs: Recordatorio[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [masH, setMasH] = useState<CitaVeh[]>([]), [sigH, setSigH] = useState<string | null | undefined>(undefined);
   const [masS, setMasS] = useState<ServicioPropio[]>([]), [sigS, setSigS] = useState<string | null | undefined>(undefined);
@@ -60,7 +62,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
         : E2(`Garantía de ${g.m} meses: venció el ${fechaL(g.hasta, true)}.`, `${g.m}-month warranty: ended ${fechaL(g.hasta, false)}.`)) : ""].filter(Boolean).join(" ");
     return { key: c.numero, date: caja(c.ymd, es), al: "flex-start", t: nm(c.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${c.numero}`),
       tag: c.st === "done" ? [E2("ENTREGADO", "DONE"), "signal"] : enT ? [E2("EN EL TALLER", "AT THE SHOP"), "action"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"],
-      s: [c.negocio, c.millas != null ? E2(`entró con ${mil(c.millas)}`, `in at ${mil(c.millas)}`) : ""].filter(Boolean).join(" · ").toUpperCase(),
+      s: u([c.negocio, c.millas != null ? E2(`entró con ${mil(c.millas)}`, `in at ${mil(c.millas)}`) : ""].filter(Boolean).join(" · ")),
       v: c.total > 0 ? precioCitaL(c.total, c, es) : undefined, vs: c.total > 0 ? c.numero : undefined, x: x || undefined };
   };
   const pend = citas.flatMap((c) => c.pendiente.map((l, i) => ({ c, l, i })));
@@ -86,7 +88,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     r.millas != null ? (r.aplazado || r.fecha ? E2(`o a las ${mil(r.millas)}`, `or at ${mil(r.millas)}`) : E2(`a las ${mil(r.millas)}`, `at ${mil(r.millas)}`)) : ""].filter(Boolean).join(" ");
   const filaRec = (r: Recordatorio): Fila => ({ key: r.id, ic: r.tipo === "recomendado" ? "wrench" : r.tipo === "propio" ? "bell" : "car", al: "flex-start", t: nm(r.titulo),
     tag: r.toca ? [E2("YA TOCA", "DUE NOW"), "action"] : r.aplazado ? [E2("APLAZADO", "SNOOZED"), "neutral"] : null,
-    s: [cuando(r), r.negocio ?? ""].filter(Boolean).join(" · ").toUpperCase(),
+    s: u([cuando(r), r.negocio ?? ""].filter(Boolean).join(" · ")),
     x: r.cadaMeses || r.cadaMillas ? E2(`Cada ${[r.cadaMeses ? `${r.cadaMeses} ${r.cadaMeses === 1 ? "mes" : "meses"}` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" o ")}${r.cadaMeses && r.cadaMillas ? ": lo que llegue primero" : ""}.`,
       `Every ${[r.cadaMeses ? `${r.cadaMeses} ${r.cadaMeses === 1 ? "month" : "months"}` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" or ")}${r.cadaMeses && r.cadaMillas ? ": whichever comes first" : ""}.`) : undefined,
     acts: [[E2("Reservar", "Book"), "primary", () => recRes(r)], [E2("Ya lo hice", "Done"), "secondary", () => recYa(r)], ...(r.toca ? [[E2("En 2 semanas", "In 2 weeks"), "secondary", () => recOtra(r)] as [string, string, () => void]] : []), [E2("No me avises", "Stop"), "secondary", () => recNo(r)]] });
@@ -130,15 +132,15 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     !!sH && { type: "more", l: ocupado ? E2("Cargando…", "Loading…") : E2("Ver más citas", "Show more bookings"), on: () => { if (!ocupado && sH) start(async () => { const r = await histMas(v.id, sH).catch(() => null); if (r?.ok) { setMasH([...masH, ...r.filas]); setSigH(r.sigue); } else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } },
     pend.length > 0 && { type: "sec", t: E2("Recomendado pendiente", "Recommended, pending"), s: E2("El taller lo recomendó y no lo aprobaste", "The shop recommended it and you did not approve it") },
     pend.length > 0 && { type: "rows", rows: pend.map(({ c, l, i }): Fila => ({ key: `${c.numero}-${i}`, ic: "wrench", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: nm(l.t), tag: URG[l.urg] ?? null,
-      s: `${c.negocio} · ${fechaL(c.ymd, es)}`.toUpperCase(), chev: true, on: () => router.push(`/cita/${c.numero}`),
+      s: u(`${c.negocio} · ${fechaL(c.ymd, es)}`), chev: true, on: () => router.push(`/cita/${c.numero}`),
       acts: [[E2("Recordármelo", "Remind me"), "secondary", () => start(async () => { const r = await recRecordarmelo(l.id).catch(() => null); ui.toast(r?.ok ? E2("Queda en tus recordatorios.", "Added to your reminders.") : E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); refrescar(router); })]] })) },
     { type: "sec", t: E2("Lo hice yo", "I did it myself"), s: E2("Lo que le haces tú o en otro lugar", "What you do yourself or elsewhere"), a: E2("Anotar", "Add"), onA: () => { setErr(null); setAnotar(true); } },
     props.length ? { type: "rows", rows: props.map((s): Fila => ({ key: s.id, ic: "check", ibg: "rgba(0,229,196,.12)", ifg: "var(--tl-open-text)", al: "flex-start", t: s.que,
-      s: [fechaL(s.ymd, es), mil(s.millas)].filter(Boolean).join(" · ").toUpperCase(), x: s.nota ?? undefined, acts: [[E2("Quitar", "Remove"), "secondary", () => quitarServ(s)]] })) }
+      s: u([fechaL(s.ymd, es), mil(s.millas)].filter(Boolean).join(" · ")), x: s.nota ?? undefined, acts: [[E2("Quitar", "Remove"), "secondary", () => quitarServ(s)]] })) }
       : { type: "note", tone: "info", ic: "edit", s: E2("Anota el aceite que cambiaste tú o lo que te hicieron fuera de To’Latino: queda en el historial de este vehículo.", "Log the oil you changed yourself or work done outside To’Latino: it stays in this vehicle’s history.") },
     !!sS && { type: "more", l: ocupado ? E2("Cargando…", "Loading…") : E2("Ver más", "Show more"), on: () => { if (!ocupado && sS) start(async () => { const r = await servMas(v.id, sS).catch(() => null); if (r?.ok) { setMasS([...masS, ...r.filas]); setSigS(r.sigue); } else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } },
     sols.length > 0 && { type: "sec", t: E2("Lo que pediste", "Your requests"), s: E2("Pre-estimados, cotizaciones y piezas de este vehículo", "Pre-estimates, quotes and parts for this vehicle"), a: E2("Ver todas", "See all"), onA: () => router.push("/cuenta/cotizaciones") },
-    sols.length > 0 && { type: "rows", rows: sols.map((s): Fila => ({ key: s.numero, ic: "dollar", t: nm(s.que) || s.numero, s: `${s.numero} · ${fechaL(s.ymd, es)}`.toUpperCase(), chev: true, on: () => router.push(`/pre/${s.numero}`) })) },
+    sols.length > 0 && { type: "rows", rows: sols.map((s): Fila => ({ key: s.numero, ic: "dollar", t: nm(s.que) || s.numero, s: u(`${s.numero} · ${fechaL(s.ymd, es)}`), chev: true, on: () => router.push(`/pre/${s.numero}`) })) },
     { type: "acts", btns: [[E2("Anotar lo que hice", "Log what I did"), "primary", "plus", () => { setErr(null); setAnotar(true); }], [E2("Actualizar millaje", "Update mileage"), "secondary", "car", () => { setMi(""); setHojaMi(true); }]], cols: "repeat(2,minmax(0,220px))" },
   ];
   return (<>

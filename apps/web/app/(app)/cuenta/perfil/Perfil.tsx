@@ -10,12 +10,15 @@ import type { perfilDe } from "@/lib/perfil";
 import { perfilFoto, perfilGuardar, perfilVerificar } from "../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useLimpio, useRotulo } from "../limpio/Interruptor";
+import { fotoFondo } from "@tolatino/ui";
 
 type P = NonNullable<Awaited<ReturnType<typeof perfilDe>>>;
 const tel = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
 
 export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo; drive?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi(), file = useRef<HTMLInputElement>(null);
   const base = { first: p.first ?? "", last: p.last ?? "", nick: p.nick ?? "", email: p.email ?? "" };
   const [f, setF] = useState(base), [err, setErr] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);
@@ -51,7 +54,7 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
   const quitarFoto = async () => { const r = await perfilFoto(null).catch(() => null); if (r?.ok) { ui.toast(E2("Quitaste tu foto.", "Photo removed.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const B: Bloque[] = [];
   if (p.quitada) B.push({ type: "note", tone: "danger", ic: "warning", s: E2(`To'Latino quitó tu foto: ${p.quitada}. Puedes subir otra.`, `To'Latino removed your photo: ${p.quitada}. You can upload another one.`) });
-  B.push({ type: "rows", rows: [{ ph: p.foto, ini: yo.ini, t: short || E2("Tu nombre", "Your name"), s: `${E2("ASÍ TE VEN LOS NEGOCIOS Y LOS VECINOS", "HOW BUSINESSES AND NEIGHBORS SEE YOU")}${f.nick ? ` · "${f.nick.toUpperCase()}"` : ""}`,
+  B.push({ type: "rows", rows: [{ ph: p.foto, ini: yo.ini, t: short || E2("Tu nombre", "Your name"), s: `${E2("ASÍ TE VEN LOS NEGOCIOS Y LOS VECINOS", "HOW BUSINESSES AND NEIGHBORS SEE YOU")}${f.nick ? ` · "${u(f.nick)}"` : ""}`,
     acts: [[p.foto ? E2("Cambiar foto", "Change photo") : E2("Agregar foto", "Add photo"), "secondary", () => file.current?.click()], ...(p.foto ? [[E2("Quitar", "Remove"), "secondary", quitarFoto] as [string, string, () => void]] : [])] }] });
   B.push({ type: "form", fields: [
     { k: E2("NOMBRE", "FIRST NAME"), v: f.first, onV: (v) => set({ first: v }), ph: "Ana", max: 24, err: err.first },
@@ -68,6 +71,15 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
     { k: E2("MI CIUDAD", "MY CITY"), v: p.ciudad ? p.ciudad : E2("Sin elegir", "Not chosen"), l: E2("Ver", "View"), on: () => router.push("/cuenta/ajustes/ciudad") }] });
   B.push({ type: "note", tone: "info", ic: "lock", s: E2("En pedidos y reservaciones el negocio ve tu nombre y, solo mientras dura, tu teléfono.", "On orders and bookings the business sees your name and, only while it lasts, your phone.") + (drive ? ` ${E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla.", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it.")}` : "") });
   B.push({ type: "desk", b: [{ type: "acts", cols: "repeat(2,minmax(0,220px))", btns: [[E2("Guardar cambios", "Save changes"), "primary", "check", guardar, !dirty || busy], ...(dirty ? [[E2("Descartar", "Discard"), "secondary", "close", () => { setF(base); setErr({}); }] as [string, string, string, () => void]] : [])] }] });
+  if (limpio) { // 30 dic (LV) · el dibujo: tu foto redonda con su botón, nombre y apellido juntos
+    const cabeza: Bloque = { type: "pieza", el: <div className="cl-yo"><span className="cl-yof">{yo.ini}{p.foto ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: fotoFondo(p.foto, 68) }} /> : null}</span>
+      <div><h2>{short || E2("Tu nombre", "Your name")}{f.nick ? ` «${f.nick}»` : ""}</h2><p>{E2("Así te ven los negocios y los vecinos.", "How businesses and neighbors see you.")}</p>
+        <div className="cl-acts"><button type="button" className="lc-b2" onClick={() => file.current?.click()}>{p.foto ? E2("Cambiar foto", "Change photo") : E2("Agregar foto", "Add photo")}</button>{p.foto ? <button type="button" className="lc-b2" onClick={quitarFoto}>{E2("Quitar", "Remove")}</button> : null}</div></div></div> };
+    for (const [i, b] of B.entries()) {
+      if (b.type === "rows") B[i] = cabeza;
+      if (b.type === "form") B[i] = { ...b, fields: b.fields.map((x, j) => (j < 2 ? { ...x, medio: true } : x)) };
+    }
+  }
   return (
     <>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void foto(e.target.files?.[0]); e.target.value = ""; }} />

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { opcionesPieza } from "@/lib/apartados";
@@ -15,5 +16,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pre/${num}`)}`);
   const o = await opcionesPieza(u.id, num, String(sp.n ?? ""));
   if (!o) redirect(`/pre/${num}`);
-  return <ApartarPieza o={o} es={lang === "es"} />;
+  return <ApartarPieza o={o} es={lang === "es"} limpio={await clienteLimpio()} />;
 }

@@ -22,7 +22,12 @@ const fila = { display: "flex", alignItems: "center", gap: 12, padding: "10px 0"
 const ayuda = { font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" } as const;
 
 /* Paso 2 · Datos de tu especialidad: solo lo que piden sus especialidades (biz_fields), con las listas cerradas del panel. */
-export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: boolean; auto: AutoAlta | null }) {
+/* Lo que recibe la vista nueva (limpio/Paso2.tsx). */
+export type CtxAuto = {
+  d: Borrador; es: boolean; P: ReturnType<typeof pide>; e: NonNullable<Borrador["esp"]>; t: NonNullable<Borrador["tool"]>; todas: boolean; verTodas: () => void; zona: boolean; garantia: number | null;
+  setEsp: (k: string, v: boolean | string[]) => void; setTool: (p: Partial<NonNullable<Borrador["tool"]>>) => void;
+};
+export function PreguntasAuto({ d, up, es, auto, Vista }: { d: Borrador; up: Up; es: boolean; auto: AutoAlta | null; Vista?: ComponentType<CtxAuto> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), S = subsElegidas(auto, d.subs), P = pide(S), e = d.esp ?? {}, t = d.tool ?? {};
   const [todas, setTodas] = useState(false);
   if (!auto || !S.length) return null;
@@ -40,6 +45,7 @@ export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: bo
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{espEtiqueta(k, !es)}</div>{sub ? <div style={{ marginTop: 2, ...ayuda }}>{sub}</div> : null}</div>
     </div>);
   const zona = !needZone(opOf(d)) && P.has("zona"), warr = t.warr?.[0] ?? null;
+  if (Vista) return <Vista {...{ d, es, P, e, t, todas, zona, setEsp, setTool }} garantia={warr} verTodas={() => setTodas(true)} />;
   return (
     <div data-screen-label="ONB-NEG-C1 · datos de tu especialidad" style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 6 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -68,15 +74,24 @@ export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: bo
 }
 
 /* Paso 3 · Tus servicios: los sugeridos de cada especialidad (Catálogo), marcados los primeros; el precio lo pone después en su panel. */
-export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boolean; auto: AutoAlta | null }) {
+/* Lo que recibe la vista nueva (limpio/Paso3Auto.tsx). */
+export type CtxD1Auto = {
+  es: boolean; cargando: boolean; gen: boolean; total: number; cust: Borrador["cust"]; add: string; setAdd: (v: string) => void; addOk: boolean; agregar: () => void; tog: (id: string) => void; quitar: (i: number) => void;
+  grupos: { id: string; nombre: string; filas: (ReturnType<typeof sugeridosDe>[number] & { on: boolean })[] }[];
+};
+export function PasoD1Auto({ d, up, es, auto, Vista }: { d: Borrador; up: Up; es: boolean; auto: AutoAlta | null; Vista?: ComponentType<CtxD1Auto> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [add, setAdd] = useState("");
+  if (!auto && Vista) return <Vista {...{ es, add, setAdd }} cargando gen={false} total={0} cust={[]} grupos={[]} addOk={false} agregar={() => {}} tog={() => {}} quitar={() => {}} />;
   if (!auto) return <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={ayuda}>{E2("Cargando los servicios de tu especialidad…", "Loading your specialty’s services…")}</div>;
   // CA-5 · Otra categoría con el catálogo encendido: lo mismo, con palabras que sirven para servicios y productos.
   const gen = !!auto.cat && auto.cat !== "NEG-AUTO";
   const S = subsElegidas(auto, d.subs), L = sugeridosDe(auto, d.subs), on = new Set(marcadas(auto, d.subs, d.tpls)), cust = d.cust || [], lleno = on.size + cust.length >= TOPE_ALTA;
   const tog = (id: string) => up((z) => { const m = marcadas(auto, z.subs, z.tpls); return { tpls: m.includes(id) ? m.filter((x) => x !== id) : m.length + (z.cust || []).length >= TOPE_ALTA ? m : m.concat([id]) }; });
   const addOk = add.trim().length >= 2 && !lleno;
+  const agregar = () => { if (!addOk) return; up((z) => ({ cust: (z.cust || []).concat([{ n: add.trim(), p: 0, u: "fijo", dur: 0 }]) })); setAdd(""); };
+  const quitar = (i: number) => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) }));
+  if (Vista) return <Vista {...{ es, gen, cust, add, setAdd, addOk, agregar, tog, quitar }} cargando={false} total={on.size + cust.length} grupos={S.map((s) => ({ id: s.id, nombre: es ? s.es : s.en, filas: L.filter((t) => t.sub === s.id).map((t) => ({ ...t, on: on.has(t.id) })) }))} />;
   return (
     <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
       <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)" }}>
@@ -103,29 +118,34 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
         <div key={"c" + i} style={fila}>
           <span style={{ display: "grid", flex: "none" }}><SelectBox on /></span>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{x.n}</div><div style={{ marginTop: 3, font: `700 9px/1.45 ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{E2("AGREGADO POR TI", "ADDED BY YOU")}</div></div>
-          <span role="button" aria-label={E2("Quitar", "Remove")} onClick={() => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) }))} {...tec(() => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) })))} style={{ width: 28, height: 28, display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="trash" size={15} color="rgba(11,14,18,.6)" /></span>
+          <span role="button" aria-label={E2("Quitar", "Remove")} onClick={() => quitar(i)} {...tec(() => quitar(i))} style={{ width: 28, height: 28, display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="trash" size={15} color="rgba(11,14,18,.6)" /></span>
         </div>))}
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <input value={add} onChange={(e) => setAdd(e.target.value.slice(0, 60))} placeholder={gen ? E2("Otro que ofreces", "Something else you offer") : E2("Otro servicio que haces", "Another service you do")} aria-label={E2("Otro servicio", "Another service")} style={{ flex: 1, minWidth: 0, height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", padding: "0 13px", outline: "none", font: "600 15px Manrope,sans-serif", color: "var(--tl-ink)" }} />
-        <Button variant="secondary" size="md" disabled={!addOk} onClick={() => { if (!addOk) return; up((z) => ({ cust: (z.cust || []).concat([{ n: add.trim(), p: 0, u: "fijo", dur: 0 }]) })); setAdd(""); }}>{E2("Agregar", "Add")}</Button>
+        <Button variant="secondary" size="md" disabled={!addOk} onClick={agregar}>{E2("Agregar", "Add")}</Button>
       </div>
     </div>
   );
 }
 
 /* «Publicada» · Lo que sigue para recibir clientes (lo calcula el servidor por familia: loQueSigue). */
-export function SigueAuto({ sigue, es }: { sigue: Sigue[]; es: boolean }) {
+export type CtxSigue = { es: boolean; faltan: number; filas: { key: string; ok: boolean; t: string; s: string; ir: () => void }[] };
+export function SigueAuto({ sigue, es, Vista }: { sigue: Sigue[]; es: boolean; Vista?: ComponentType<CtxSigue> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), falta = sigue.filter((s) => !s.ok);
   if (!sigue.length) return null;
+  const filas = sigue.map((s, i) => { const pv = s.k === "precio" && s.mod ? SIGUE_PRECIO[s.mod] : null, T = sigueT(s.k, es), t = pv ? E2(...(s.n === 1 ? pv.uno : s.n ? pv.n(s.n) : pv.t)) : s.que && s.ok ? E2(s.que.es, s.que.en) : s.que && (s.rev || s.k === "revision") ? E2(`En revisión: ${s.que.es}`, `Under review: ${s.que.en}`) : s.que ? E2(`Te falta un permiso: ${s.que.es}`, `You need a permit: ${s.que.en}`) : s.k === "precio" && s.n === 1 ? E2("Pon el precio a tu servicio", "Set the price of your service") : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : T.t;
+    return { key: `${s.k}${i}`, ok: s.ok, t, s: s.dom ? E2(...SIGUE_PUNTO[s.dom]) : pv ? E2(...pv.s) : T.s, ir: () => { window.location.href = s.href; } };
+  });
+  if (Vista) return <Vista es={es} faltan={falta.length} filas={filas} />;
   return (
     <div data-sigue-auto style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
       <span style={K}>{E2("PARA EMPEZAR A RECIBIR CLIENTES", "TO START GETTING CUSTOMERS")}{falta.length ? E2(` · ${falta.length === 1 ? "FALTA" : "FALTAN"} ${falta.length}`, ` · ${falta.length} LEFT`) : ""}</span>
-      {sigue.map((s, i) => { const pv = s.k === "precio" && s.mod ? SIGUE_PRECIO[s.mod] : null, T = sigueT(s.k, es), t = pv ? E2(...(s.n === 1 ? pv.uno : s.n ? pv.n(s.n) : pv.t)) : s.que && s.ok ? E2(s.que.es, s.que.en) : s.que && (s.rev || s.k === "revision") ? E2(`En revisión: ${s.que.es}`, `Under review: ${s.que.en}`) : s.que ? E2(`Te falta un permiso: ${s.que.es}`, `You need a permit: ${s.que.en}`) : s.k === "precio" && s.n === 1 ? E2("Pon el precio a tu servicio", "Set the price of your service") : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : T.t; return (
-        <div key={`${s.k}${i}`} role="link" onClick={() => { window.location.href = s.href; }} {...tec(() => { window.location.href = s.href; })} style={{ ...fila, cursor: "pointer" }}>
-          <span style={{ width: 34, height: 34, borderRadius: 11, background: s.ok ? "rgba(0,229,196,.14)" : "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={s.ok ? "check" : "chevronRight"} size={16} /></span>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{s.dom ? E2(...SIGUE_PUNTO[s.dom]) : pv ? E2(...pv.s) : T.s}</div></div>
-          {s.ok ? <Tag tone="signal">{E2("LISTO", "DONE")}</Tag> : <Tag tone="action">{E2("PENDIENTE", "TO DO")}</Tag>}
-        </div>); })}
+      {filas.map((f) => (
+        <div key={f.key} role="link" onClick={f.ir} {...tec(f.ir)} style={{ ...fila, cursor: "pointer" }}>
+          <span style={{ width: 34, height: 34, borderRadius: 11, background: f.ok ? "rgba(0,229,196,.14)" : "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={f.ok ? "check" : "chevronRight"} size={16} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{f.t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{f.s}</div></div>
+          {f.ok ? <Tag tone="signal">{E2("LISTO", "DONE")}</Tag> : <Tag tone="action">{E2("PENDIENTE", "TO DO")}</Tag>}
+        </div>))}
     </div>
   );
 }

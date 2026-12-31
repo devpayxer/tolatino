@@ -12,9 +12,11 @@ import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
 import { borrarDir, guardarDir } from "../../acciones";
 import { Marco, useAnchoCuenta, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useRotulo, YaMontado } from "../../limpio/Interruptor";
 
 export function Editor({ es, yo, cur, primera, zona, volver, centro }: { es: boolean; yo: Yo; cur: Direccion | null; primera: boolean; zona: { name: string; zips: string[]; ciudadDe: Record<string, string> } | null; volver: string | null; centro: [number, number] | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition(), desk = useAnchoCuenta() >= 1024;
   const [f, setF] = useState({ lab: cur?.label ?? "casa", st: cur?.street ?? "", apt: cur?.apt ?? "", zip: cur?.zip ?? "", ins: cur?.instructions ?? "", def: cur ? cur.isDefault : primera, t: false });
   const [err, setErr] = useState<{ campo?: string; msg: string } | null>(null);
@@ -44,11 +46,11 @@ export function Editor({ es, yo, cur, primera, zona, volver, centro }: { es: boo
       { k: E2("¿QUÉ ES?", "WHAT IS IT?"), v: f.lab, onV: () => undefined, chips: ([["casa", "Casa", "Home"], ["trabajo", "Trabajo", "Work"], ["otra", "Otra", "Other"]] as const).map(([k, a, b]) => ({ l: es ? a : b, on: f.lab === k, onClick: () => set({ lab: k }) })) },
     ] },
     // Calle (con sus sugerencias y «Usar mi ubicación»), apartamento y código postal en ese orden (el de siempre); debajo, el pin ajustable.
-    { type: "pieza", el: <DireccionCampo es={es} v={dir} onV={conDir} err={errS} errZip={errZ} centro={centro} desk={desk} marco="Mi cuenta · formulario" ph="58 W Oak St"
+    { type: "pieza", el: <YaMontado><DireccionCampo es={es} v={dir} onV={conDir} err={errS} errZip={errZ} centro={centro} desk={desk} marco="Mi cuenta · formulario" ph="58 W Oak St"
       entre={<label style={{ display: "block" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ font: "700 10px 'JetBrains Mono',monospace", letterSpacing: ".2em", color: "rgba(11,14,18,.6)" }}>{E2("APARTAMENTO O PISO", "APT OR FLOOR")}</span><span style={{ font: "600 9.5px 'JetBrains Mono',monospace", letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{E2("OPCIONAL", "OPTIONAL")}</span></div>
         <input value={f.apt} onChange={(e) => set({ apt: e.target.value.slice(0, 20) })} placeholder="Apt 2" style={{ marginTop: 8, width: "100%", boxSizing: "border-box", borderRadius: 13, border: `1.5px solid ${f.apt.trim() ? "var(--tl-ink)" : "rgba(11,14,18,.14)"}`, outline: "none", color: "var(--tl-ink)", background: "var(--tl-white)", height: 50, padding: "0 14px", font: "600 16px Manrope,sans-serif" }} />
-      </label>} /> },
+      </label>} /></YaMontado> },
     { type: "form", fields: [
       { k: E2("PARA EL REPARTIDOR", "FOR THE DRIVER"), v: f.ins, onV: (v) => set({ ins: v }), ph: E2("Timbre, puerta, a quién dejarlo…", "Buzzer, door, who to leave it with…"), ta: true, opt: E2("OPCIONAL", "OPTIONAL"), max: 160 },
     ] },
@@ -59,7 +61,7 @@ export function Editor({ es, yo, cur, primera, zona, volver, centro }: { es: boo
       : !isNew && { type: "acts", btns: [[E2("Borrar dirección", "Delete address"), "secondary", "trash", borrar]], cols: "minmax(0,1fr)" },
   ];
   return (
-    <Marco es={es} code="USR-DIRECCIONES" back={atras} t={isNew ? E2("Nueva dirección", "New address") : E2("Editar dirección", "Edit address")} s={dir.lugar && dir.estado ? `${dir.lugar.toUpperCase()}, ${dir.estado}` : zona ? `${zona.name.toUpperCase()}, PA` : "PA"}
+    <Marco es={es} code="USR-DIRECCIONES" back={atras} t={isNew ? E2("Nueva dirección", "New address") : E2("Editar dirección", "Edit address")} s={dir.lugar && dir.estado ? `${u(dir.lugar)}, ${dir.estado}` : zona ? `${u(zona.name)}, PA` : "PA"}
       blocks={blocks} yo={yo} ui={ui} bar={[[E2("Guardar dirección", "Save address"), "primary", guardar, ocupado]]} />
   );
 }

@@ -6,6 +6,8 @@ import { idioma } from "@/lib/idioma";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { PagarNuevo } from "../../limpio/PuertaBoletos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Pagar boletos · To'Latino", "Pay for tickets · To'Latino", { robots: { index: false } });
@@ -19,5 +21,6 @@ export default async function Page({ params }: { params: Promise<{ apartado: str
   if (p.estado === "converted" && p.numero) redirect(`/eventos/orden/${p.numero}`);
   const modo = p.modo; // 9 dic (modo por cuenta) · el de la cuenta del organizador
   if (modo === "apagado") redirect(`/eventos/${p.evento.slug}?fecha=${p.fecha}`);
+  if (await clienteLimpio()) return <PagarNuevo p={p} es={lang === "es"} pago={{ modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) }} />;
   return <Pagar p={p} es={lang === "es"} pago={{ modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) }} />;
 }

@@ -2765,5 +2765,40 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (pruebas, 28 dic) `fe-turnos` no se corre de 11:40 PM a 12:30 AM de Pensilvania: necesita dos ventanas del mismo día, y a esa hora sale en rojo (así salió en 52224867519). Falta que esa parte sirva a cualquier hora.
 - [ ] **→ 9b** · (pruebas, 28 dic) `cobro-tardio-panel-ui` falló una vez aquí, en computadora: los botones bajaron 1 px (el defecto que vigila eran unos 300 px). Seis repeticiones en verde. Sin causa probada; sospecha: la letra que termina de cargar. No se le hace esperar a la letra, porque taparía ese defecto.
 - [ ] **→ 9b** · (menor, 27 dic) En un pedido ya cancelado, a «voy a llegar tarde a recoger» El Compa contesta que se está tardando y cómo cancelarlo (visto con el modelo simulado). Falta mirarlo con el modelo real y darle el estado del pedido antes de responder.
+
+## 30 dic · Cliente nuevo (LV, MF), sección 1 — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` nace apagado y es para todos a la vez. Encenderlo es del fundador, en Super Admin › Sistema, cuando estén servidas las secciones que quiera encender.
+- [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Pedir presupuesto» y «¿Qué carro tienes?».
+- [ ] **→ 9b** · (menor, pantalla de hoy) En Negocios, «Verificados», «Con cita», «A domicilio» y «Pago en línea» abren Buscar sin negocios (visto el 31 dic con el interruptor apagado). La pantalla nueva ya los trae; la de hoy no se toca porque la nueva la sustituye.
+- [ ] **→ 9b** · (menor, Cliente nuevo) En el mapa nuevo, los botones de acercar, alejar y volver tapan a medias las notas que caen debajo al abrir (dos en Comida, 31 dic). Mover el mapa las enseña.
+- [ ] **→ 9b** · (Cliente nuevo) De las 20 pruebas que leían el dibujo de hoy, 16 pasan ya con `cliente.limpio` apagado y encendido (31 dic). Las cuatro que faltan son de otras secciones; quién debe cada una, en `docs/diseno/plan/cliente-nuevo-seccion-1.md`, «Relevo».
+
+## 30 dic · Cliente nuevo (LV, MG), secciones 3 y 6 — lo que quedó anotado
+- [ ] **→ 9b** · **OK del fundador** (Cliente nuevo) Del dibujo, lo que hoy el servidor no da y no se inventó: «Ya lo tengo» y «Ya lo recogí», foto de quien reparte, ruta dibujada, «Llega en unos N minutos», «Mandar a mi correo», cupones «Para ti», fotos en citas y avisos, agregar tarjeta fuera del pago, y en Comida por semana «No, terminar antes», «Cambiar mi alergia» y día, hora y código de recoger en el plan.
+- [ ] **→ 9b** · **OK del fundador** (Cliente nuevo) Distinto del dibujo por conservar lo de hoy: la propina va en porcentaje con su monto debajo, el efectivo está en la hoja de «Cómo pagas», cancelar es una página, el pago de una venta con fecha va en dos pasos y presupuestos no lleva pestañas.
+- [ ] **→ 9b** · (Cliente nuevo) Con `cliente.limpio` encendido, las pruebas que leen el texto de hoy de pagar, pedido, citas, cuenta, urgencias, presupuestos, viajes, planes y fogones se ponen rojas: se pasan al nuevo antes de encender, sin quitar ninguna (con el interruptor apagado siguen verdes).
+- [ ] **→ 9b** · (menor, Cliente nuevo) En Mi cuenta, el editor de dirección conserva sus rótulos en mayúsculas: son de la pieza común `app/_dir/DireccionCampo`, que usan todas las pantallas.
+## 30 dic · Cliente nuevo (LV, MG), secciones 2 y 5: la página del negocio — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` sigue apagado. Antes de encenderlo hay que pasar al dibujo nuevo las pruebas que leen la página de hoy (la lista está en el plan `cliente-nuevo-seccion-2.md`); apagado siguen igual. No se quita ninguna.
+- [ ] **→ 9b** · (Cliente nuevo, del dibujo, sin dato en el servidor) Guardar un carro o una casa, «Avísame cuando vuelva» y «Avísame cuando quede libre», subasta e ITIN por carro, el mapa de las paradas del camión, el reloj del Fogón que abre pronto, la foto de quien escribe la reseña y las fotos de vecinos.
+- [ ] **→ 9b** · (menor, ya estaba) Mayoreo: «Cancelas gratis hasta …» puede enseñar una hora que ya pasó si recoges a menos de 24 horas.
+- [ ] **→ 9b** · (menor, ya estaba, textos) «Elige el sesión» y «Elige el temporada» en inscripción, «1 semanas», «Faltan 1 días» en la fiesta de hoy, y la guardería con beca que dice «$0 al mes» junto a «Total gratis».
+- [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.
+
+## 30 dic · Cliente nuevo (LV, MF), sección 4 — lo que quedó anotado
+- [ ] **→ 9b** · (prueba, de antes) `ayuda2i` depende del día y la hora: siembra una ayuda de «hace 25 horas», pero el plazo cuenta las horas con el negocio abierto (`help_requests.respond_by`, 0598). Falló de noche, tres de tres, sobre base recién sembrada. Debe poner `respond_by` vencido.
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
+- [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.
+- [ ] **→ 9b** · (Cliente nuevo, sección 7) Del dibujo, lo que el servidor no da: «Puedes reabrirlo por 7 días» y «Cierro al mediodía» (dos turnos) al publicar.
+- [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.
+- [ ] **→ 9b** · (textos, de antes) Recomendar dice «Nada se publica sin que el negocio diga que sí»: revisar la frase con lo que pasa con las fichas sin reclamar.
+- [ ] **→ 9b** · (textos, de antes) Recuperar un negocio con dueño: «le avisamos a esa cuenta» es un aviso en su panel; decidir si además sale por otra vía.
+- [ ] **→ 9b** · (menor, Cliente nuevo, sección 4) En «Cancelar mis boletos» el modelo pone los centavos ($40.00) y la app no ($15): igualarlo.
+- [ ] **→ 9b** · (menor) Limpieza de la base pendiente, con la próxima migración que se haga.
+- [ ] **→ 9b** · (textos) Configuración › Soporte › «Casos que abre una persona al día»: su explicación vive en la base y hay que ponerla al día con la próxima migración (la ayuda ya está).
+- [ ] **→ 9b** · (de antes) El Compa de siempre: igualar el resumen que se enseña al pasar a una persona con el de la app nueva.
+- [ ] **→ 9b** · (textos, de antes) Publicar dice «tu página pasa a Free» aunque Pro todavía no esté a la venta.
+- [ ] **→ 9b** · (textos, de antes) Recomendar de hoy: con el mensaje al negocio encendido, promete un SMS que solo va a un teléfono, una vez y nunca de noche. La app nueva ya lo dice bien.
 - [ ] **→ 9b** · (latente, 28 dic) Si un negocio se quedara sin dueño y después recibiera otro, la base no anota el cambio y lo vendido antes contaría como del nuevo. Hoy no pasa: la app siempre pone a una persona. Se cubre antes de que algo pueda dejar un negocio sin dueño.
 - [ ] **→ 9b** · (pruebas, 28 dic) `com5ciudad` salió inestable en 52268433266: miraba la llamada capturada antes de que llegara su aviso. Ahora la espera; si vuelve a salir, la causa es otra.

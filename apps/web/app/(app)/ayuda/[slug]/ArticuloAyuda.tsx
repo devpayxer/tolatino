@@ -16,7 +16,12 @@ const MONO = "'JetBrains Mono',monospace";
 type Bi = { es: string; en: string };
 const MES_EN: Record<string, string> = { ene: "Jan", feb: "Feb", mar: "Mar", abr: "Apr", may: "May", jun: "Jun", jul: "Jul", ago: "Aug", sep: "Sep", oct: "Oct", nov: "Nov", dic: "Dec" };
 
-export function ArticuloAyuda({ es, ver, a, tema, mismos, vis, conSesion }: { es: boolean; ver: "es" | "en"; a: Articulo; tema: Tema | null; mismos: FilaAyuda[]; vis: Visibles; conSesion: boolean }) {
+export type PropsArticulo = Parameters<typeof ArticuloAyuda>[0];
+export type CtxArticulo = {
+  es: boolean; ver: "es" | "en"; a: Articulo; tema: Tema | null; mismos: FilaAyuda[]; vis: Visibles; conSesion: boolean; dib?: ReactNode;
+  grupos: Seccion[][]; fecha: string; cambiarIdioma: () => void;
+};
+export function ArticuloAyuda({ es, ver, a, tema, mismos, vis, conSesion, Vista, dib }: { Vista?: ComponentType<CtxArticulo>; dib?: ReactNode; es: boolean; ver: "es" | "en"; a: Articulo; tema: Tema | null; mismos: FilaAyuda[]; vis: Visibles; conSesion: boolean }) {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), L = (x: Bi) => (es ? x.es : x.en || x.es);
   const router = useRouter();
   const enIngles = ver === "en", V = (x: string, y: string) => (enIngles ? y : x);
@@ -29,6 +34,7 @@ export function ArticuloAyuda({ es, ver, a, tema, mismos, vis, conSesion }: { es
   // Tarjetas: una por sección `##`; las `###` van dentro de la tarjeta anterior.
   const grupos: Seccion[][] = [];
   for (const s of secs) { if (s.nivel === 2 || !grupos.length) grupos.push([s]); else grupos[grupos.length - 1]!.push(s); }
+  if (Vista) return <Vista {...{ es, ver, a, tema, mismos, vis, conSesion, dib, grupos, fecha }} cambiarIdioma={() => router.replace(`/ayuda/${a.slug}?l=${enIngles ? "es" : "en"}`, { scroll: false })} />;
   const otraVez = <div className="flex flex-col gap-2.5 rounded-[18px] bg-ink p-4 text-white" data-screen-label="Ayuda · ¿no es lo que buscabas?">
     <span className="font-display text-[16px] font-extrabold leading-[1.3] tracking-[-0.02em]">{E2("¿No es lo que buscabas?", "Not what you were looking for?")}</span>
     <span className="text-[13px] font-medium leading-normal text-white/75">{E2("Si es sobre un pedido, una cita o un boleto, ábrelo y toca Ayuda: el negocio te responde y To’Latino lo revisa. Para lo demás, te contesta una persona del equipo.", "If it’s about an order, a booking or a ticket, open it and tap Help: the business replies and To’Latino reviews it. For anything else, a person on the team replies.")}</span>
