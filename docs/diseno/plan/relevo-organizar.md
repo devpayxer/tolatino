@@ -33,7 +33,7 @@ Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - **Sección 1 (Cliente): CERRADA en ef77d4558** (`claude/carril-cliente`), con el SÍ de quien organiza; va en la 21, falta dárselo a Integración junto con las demás secciones. Su relevo (rojas con el interruptor encendido, qué mirar al unir y al servir, el mapa con sus calles) está en `docs/diseno/plan/cliente-nuevo-seccion-1.md`. Al unir: conservar e77f9df70 entero, regenerar el reparto y `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`.
 - **S-153 (9cd2ba8b2, firmado, en la rama de Autos: se toma solo ese commit; ya lo tiene Integración) y S-154 (`claude/s154`, Cliente C):** van en la 20 si llegan firmados antes de las 06:50 UTC; si no, en la 21. Anotados en el documento privado del fundador.
 - **S-155 (datos personales, solo hacia dentro del equipo):** lo hace Autos, lo lee Revisión, va en la 21. Con eso Autos cierra.
-- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MO, número S-156. Los da esta sesión.
+- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MP, número S-156. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
@@ -67,5 +67,5 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
   en Pagos, llamar en el chat, fotos, mapa) y los «al revés» repetidos sobre el commit final. Las 10 notas informativas quedan fuera, como el modelo. La sección 6 va en commits aparte; la 21 no la espera.
 - **Secciones 4 y 7: CERRADAS en c54aa9a85** (`claude/carril-cliente-comunidad`), con el SÍ de quien organiza tras mirar las capturas cambiadas de teléfono. Dadas a Integración para la 21 junto con la sección 1 (ef77d4558).
   Falta que Revisión lea el cambio del correo de ese commit. Para la 21 siguen abiertas: 2 y 5, 3 y la prueba de Panel. Las sesiones de Cliente y Cliente C quedan quietas hasta que salga la 21.
-- **Panel nuevo en el sandbox: el fundador confirma que lo ve (31 dic).** Falta que lo recorra y dé el OK o sus ajustes; todavía no es un OK. Van en tanda a la sesión de Panel.
+- **Panel nuevo: el fundador lo recorrió y lo ve bien (MO, 31 dic).** Sus ajustes los dará al final, en una tanda; no preguntárselos antes. La fila MO va a `main` con la 21.
 - Cliente C añade el asunto al correo que entra en un caso abierto (lo pidió Revisión) con lectura de Sonnet: su punta nueva sustituye a c54aa9a85 en la 21; avisar a Integración.
