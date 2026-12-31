@@ -52,3 +52,9 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
 - Pedir para otra persona: no se le escribe, y sus datos se borran a los 30 días de cerrado el pedido.
 - Cash App: hecha y apagada; no se enciende sin probarla con la cuenta real de Stripe.
 24 h para pagar con otra tarjeta si el resto no pasa · con el resto ya pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · la mesa paga al final · quien se va sin pagar no abre otra cuenta ahí hasta resolverlo · los datos de «otra persona» se borran a los 30 días · propina después, hasta 7 días · Cash App, solo si sirve con el reparto al negocio.
+
+## Al 31 dic, 06:45 UTC
+- **Secciones 2 y 5 (página del negocio), 72384991a:** comparadas con el modelo (26 de 66 comparaciones): SÍ con nueve retoques y siete casos por ver, ya pedidos a su carril. Se queda el filtro por estrellas; salen el
+  contador de vecinos y la frase del cumpleaños. Al cerrar une f56d7acd5 (sección 1). Comparación: https://claude.ai/artifact/GQqbGwkSBHCKs3YQGGGxTC. Falta su commit final para la 21.
+- **Paquete 20:** Integración ya le sumó `garantia-se-reclama` (fallaba los días 31, era la prueba) y S-153. S-154 está listo y firmado: 1d2e28e69, se toma con cherry-pick; Integración lo tiene.
+- **«Me siento en riesgo»** (Cliente C): va, lo trae el modelo (MJ). Le falta el arreglo del tope diario de casos, firma de Sonnet y lectura corta de Revisión.
