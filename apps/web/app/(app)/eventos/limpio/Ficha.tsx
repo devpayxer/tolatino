@@ -28,7 +28,7 @@ export function FichaLimpia(c: CtxFicha) {
   const mw = agotado ? f.espera?.mia ?? null : null, min = mw ? Math.max(1, Math.ceil(mw.seg / 60)) : 0, espN = f.venta?.espera ?? 0;
   // Las palabras de la barra, en el mismo orden en que FichaEvento.tsx decide el botón (la acción es siempre la suya).
   // Entrada libre y venta en pausa: el botón del dibujo guarda el evento (la misma acción del corazón); «Invita» sigue en Compartir.
-  const guarda = !f.pasado && f.status !== "cancelled" && !mw && (tix ? f.status === "paused" : f.entry === "free");
+  const guarda = !f.pasado && !mw && (tix ? f.status === "paused" : f.entry === "free");
   const [bp, bs, bt] = guarda ? [tix ? barra.p : E2("Gratis", "Free"), tix ? E2("Venta en pausa", "Sales paused") : E2("Entrada libre, sin lista", "Free entry, no list"), c.saved ? E2("Guardado", "Saved") : E2("Guardar", "Save")]
     : f.pasado ? [f.title, E2("Ya pasó", "It is over"), E2("Ver otros eventos", "See other events")]
     : mw?.estado === "offered" ? [barra.p, enFrase(barra.s), barra.cta]

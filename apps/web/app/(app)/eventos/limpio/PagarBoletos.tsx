@@ -28,14 +28,14 @@ export function PagarVista({ laHoja, p, es, seg, mmss, fin, error, ocupado, nomb
             der={<span className="lc-b2">{tarjeta ? E2("Cambiar", "Change") : hayTarjetas ? E2("Elegir", "Choose") : E2("Agregar", "Add")}</span>} al={abrirTarjeta} /></section>
         <section data-screen-label="Pago · antes de pagar"><h2 className="lc-h2c">{E2("Antes de pagar", "Before you pay")}</h2><ul className="lc-regl lc-pun">
           <li>{E2("Tu código es la entrada. No hace falta imprimir y funciona sin señal.", "Your code is your entry. No need to print, and it works without signal.")}</li>
-          <li>{E2("Devolución total si el evento se cancela.", "Full refund if the event is cancelled.")}</li>
+          <li>{E2("Si el evento se cancela, te devolvemos todo.", "If the event is cancelled, we refund everything.")}</li>
           <li>{E2("El precio que ves es el que pagas: cargos incluidos. En la puerta no se venden boletos ni se cobra nada más.", "The price you see is what you pay: fees included. No tickets are sold and nothing extra is charged at the door.")}</li>
           {p.evento.edad >= 18 ? <li>{E2(`Es desde ${p.evento.edad} años: sin identificación no entras.`, `It is ${p.evento.edad} and over: without ID you do not get in.`)}</li> : null}</ul></section>
       </div>
       <aside className="lc-lado lc-sal lc-lsi" data-screen-label="Pago · resumen"><h2>{E2("Tu orden", "Your order")}</h2>
         {p.lineas.map((l, i) => <Kv key={i} k={<>{l.q} {sinPunto(l.n)}{l.k === "m" ? <small>{E2(`Depósito, ${l.seats} entradas incluidas`, `Deposit, ${l.seats} entries included`)}</small> : null}</>} v={dinero(l.unit * l.q)} />)}
         {p.descuento ? <Kv k={E2("Código de descuento", "Discount code")} v={`-${dinero(p.descuento)}`} /> : null}<Kv k={E2("Cargos de servicio", "Service fees")} v={E2("Incluidos", "Included")} /><Kv t k="Total" v={dinero(p.total)} />
-        <p className="lc-gris lc-leg">{E2("Se cobra ahora en tu tarjeta. Nada más en la puerta.", "Charged now to your card. Nothing extra at the door.")}</p><div className="lc-solo-c lc-mt">{boton}</div></aside></div>
+        <div className="lc-solo-c lc-mt">{boton}</div></aside></div>
       <div className="lc-barra lc-solo">{boton}</div>
     </div>{laHoja(TarjetasLimpias)}</div>);
 }

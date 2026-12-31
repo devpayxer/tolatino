@@ -134,7 +134,7 @@ export function PublicarLimpio(c: CtxPublicar) {
               </div>))}
             {f.esp.length < 6 ? <button type="button" className="lc-lnk" onClick={() => up({ esp: [...f.esp, { es: "", hasta: null }] })}><Ic n="mas" s={18} />{E2("Agregar especial", "Add special")}</button> : null}
           </section>
-          <p className="lc-gris lc-leg" data-screen-label="Publica tu evento · si algo cambia">{c.pol}</p>
+          <p className="lc-gris lc-leg" data-screen-label="Publica tu evento · si algo cambia">{c.pol.replace("Si cancelas el evento, avisamos", "Si cancelas, avisamos").replace("If you cancel the event, we let", "If you cancel, we let")}</p>
           <div className="lc-solo lc-mt"><h2 className="lc-h2c">{E2("Así lo ven los vecinos", "How neighbors see it")}</h2>{Vista}</div>
           {error ? <p role="alert" ref={verAviso} className="lc-err">{error}</p> : null}
         </div>

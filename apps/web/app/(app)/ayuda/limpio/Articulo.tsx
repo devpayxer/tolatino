@@ -1,5 +1,6 @@
 "use client";
 /* El artículo en la app nueva. El texto llega ya filtrado por audiencia; un artículo pausado solo dice que se está revisando. */
+import { mesLargo } from "@/lib/mes-largo";
 import "@tolatino/ui/limpio-ayuda.css";
 import { BarraAtras, Grupo, Pildora, Renglon, Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ export function ArticuloVista(c: CtxArticulo) {
         {soloAviso ? null : <><button type="button" className="lc-lnk" onClick={volver}>{tema ? L(tema.label) : E2("Ayuda", "Help")}</button>
         <h1>{en ? a.title.en : a.title.es}</h1>
         <div className="lc-k7ac" data-screen-label="Ayuda · artículo · título">
-          <span>{en ? "Updated" : "Actualizado el"} {c.fecha}</span>
+          <span>{en ? "Updated" : "Actualizado el"} {en ? c.fecha : mesLargo(c.fecha)}</span>
           {paraQuien(a.audience, es) ? <Pildora>{paraQuien(a.audience, es)}</Pildora> : null}
           {a.status === "live" || a.paused_reason ? <button type="button" className="lc-b2" data-idioma={en ? "es" : "en"} onClick={c.cambiarIdioma}>{en ? "Ver en español" : "Ver en inglés"}</button> : null}
         </div>

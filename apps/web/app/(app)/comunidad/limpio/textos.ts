@@ -45,3 +45,5 @@ export function delDibujo(s: string): string {
 }
 /* Lo que pide un rango: «5 comentarios con votos +» → «5 comentarios con votos». */
 export const sinMas = (s: string) => delDibujo(s).replace(/(votos?) \+/g, "$1");
+/* «Se restó · Voto + en tu publicación (borrado)» se lee como una frase: «Se restó: voto a favor en tu publicación». Lo que se quitó por las reglas lo sigue diciendo. */
+export const delPunto = (s: string) => s.replace(/ \((borrado|deleted)\)$/, "").replace(/^([^·]+) · (.+?)( \([^)]*\))?$/, (_, a: string, b: string, c: string | undefined) => { const f = delDibujo(b); return `${a}: ${f.charAt(0).toLowerCase()}${f.slice(1)}${c ?? ""}`; });

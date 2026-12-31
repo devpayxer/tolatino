@@ -5,9 +5,14 @@ import { Ic } from "@tolatino/ui/limpio-cliente";
 import { enFrase } from "@tolatino/ui/limpio-frase";
 import { useState } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { mesLargo } from "@/lib/mes-largo";
 import { PRECIO_PRO } from "@/lib/plan";
 import { foto, type CtxF1 } from "../PasosFH";
 import { Tarjeta } from "./Tarjeta";
+
+/* Lo que trae Pro, dicho como el dibujo. Los topes («Free muestra 5») son los de ../PasosFH.tsx. */
+const deFree = (s: string) => s.replace(/^Free: sin tu equipo$/, "Free: sin equipo").replace(/^Free: después de los pro$/i, "Free: después de Pro");
+const deFotos = (s: string) => s.replace(/^Free muestra (\d+)$/, "Free: $1 fotos").replace(/^Free shows (\d+)$/, "Free: $1 photos");
 
 export function Paso5(c: CtxF1) {
   const { vende, d, es, desk, dw, todas, subiendo, escrito, malo, len, fechas } = c;
@@ -38,9 +43,9 @@ export function Paso5(c: CtxF1) {
       {vende ? (
         <div className="lc-p8pro">
           <div className="lc-p8pct"><h2>{E2(`Pro, ${len} días gratis`, `Pro, ${len} days free`)}</h2><b>{E2("Hoy pagas $0", "You pay $0 today")}</b></div>
-          <ul>{filas.slice(0, todo ? 6 : 3).map((x) => <li key={x.t}><Ic n="ok" s={19} /><span><b>{x.t}</b><small>{enFrase(x.f.replace(/ · /g, ". "))}</small></span></li>)}</ul>
+          <ul>{filas.slice(0, todo ? 6 : 3).map((x) => <li key={x.t}><Ic n="ok" s={19} /><span><b>{x.t}</b><small>{x.icon === "image" ? deFotos(enFrase(x.f)) : deFree(enFrase(x.f.replace(/ · /g, ". ")))}</small></span></li>)}</ul>
           {!todo && filas.length > 3 ? <button type="button" className="lc-lnk" onClick={() => setTodo(true)}>{E2("Ver todo lo que incluye", "See everything it includes")}</button> : null}
-          <p>{vende ? E2(`Sin tarjeta. Te avisamos el ${fechas.aviso}. Si no sigues, tu página pasa a Free y no se borra nada. Seguir en Pro cuesta $${PRECIO_PRO} al mes.`, `No card. We remind you on ${fechas.aviso}. If you don’t continue, your page moves to Free and nothing is deleted. Staying on Pro costs $${PRECIO_PRO} a month.`) : null}</p>
+          <p>{vende ? E2(`Sin tarjeta. Te avisamos el ${mesLargo(fechas.aviso)}. Si no sigues, tu página pasa a Free y no se borra nada. Seguir en Pro cuesta $${PRECIO_PRO} al mes.`, `No card. We remind you on ${fechas.aviso}. If you don’t continue, your page moves to Free and nothing is deleted. Staying on Pro costs $${PRECIO_PRO} a month.`) : null}</p>
         </div>) : null}
       {d.promoOk ? (
         <div className="lc-p8elc"><Ic n="ok" /><b>{vende ? E2(`Con ${d.promo} tienes ${len} días gratis`, `With ${d.promo} you get ${len} days free`) : E2(`Código ${d.promo} aplicado`, `Code ${d.promo} applied`)}</b><button type="button" className="lc-b2" onClick={c.quitarCodigo}>{E2("Quitar", "Remove")}</button></div>

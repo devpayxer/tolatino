@@ -6,14 +6,15 @@ import { useContext, useState } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cap, TILES, X } from "../logica";
 import type { CtxB1 } from "../PasosBC";
-import { Dibujos } from "./dib";
+import { Dibujos, Nombres } from "./dib";
 
 const llano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 export function Paso1({ d, up, ui, setUi, es, dup, onClaim, q, res, cats, top, extra, todas, phNombre, setCat, togSub, elegir, cambiar }: CtxB1) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dib = useContext(Dibujos);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dib = useContext(Dibujos), nombres = useContext(Nombres);
   const [otra, setOtra] = useState(false), [qo, setQo] = useState("");
-  const nombreCat = (k: string) => { const t = TILES.find((x) => x[0] === k); if (t) return es ? t[1] : t[2]; const c = X.cat(k); return c ? (es ? c[1] : c[2]) : ""; };
+  const nombreCat = (k: string) => { const n = nombres.find((x) => x.id === k); if (n) return n.l; const t = TILES.find((x) => x[0] === k); if (t) return es ? t[1] : t[2]; const c = X.cat(k); return c ? (es ? c[1] : c[2]) : ""; };
+  const lugar = (k: string) => { const i = nombres.findIndex((x) => x.id === k); return i < 0 ? nombres.length : i; }, enOrden = [...cats].sort((a, b) => lugar(a[0]!) - lugar(b[0]!));
   const subs = d.subs || [], buscando = res.length > 0;
   return (
     <div data-screen-label="ONB-NEG-B1 · tu negocio" className="lc-p8b1">
@@ -34,7 +35,7 @@ export function Paso1({ d, up, ui, setUi, es, dup, onClaim, q, res, cats, top, e
         <div className="lc-p8elc">{dib[d.cat]}<b>{nombreCat(d.cat)}</b><button type="button" className="lc-b2" onClick={cambiar}>{E2("Cambiar", "Change")}</button></div>
       ) : (
         <div className="lc-p8cats">
-          {cats.map((k) => <button key={k[0]} type="button" onClick={() => setCat(k[0]!)}><i>{dib[k[0]!]}</i><span>{nombreCat(k[0]!)}</span></button>)}
+          {enOrden.map((k) => <button key={k[0]} type="button" onClick={() => setCat(k[0]!)}><i>{dib[k[0]!]}</i><span>{nombreCat(k[0]!)}</span></button>)}
         </div>)}
       {d.cat && !buscando ? (<>
         <h2>{E2("¿Qué haces en ", "What do you do in ")}{nombreCat(d.cat)}?</h2>

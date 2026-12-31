@@ -66,8 +66,10 @@ export function VistaRecuperar(c: CtxRecuperar & { dib: DibujosRec }) {
 
   const como = [...(r.tieneDueno || !r.tel ? [] : [["codigo", E2("Un código al teléfono del negocio", "A code to the business phone"), E2(`Al ${r.tel}. Es lo más rápido`, `To ${r.tel}. It is the fastest`)] as const]), ["documento", E2("Un documento", "A document"), E2("Te contestamos en 48 horas", "We get back to you within 48 hours")] as const];
   const archivo = <input type="file" accept="image/*" onChange={(e) => { const x = e.target.files?.[0]; if (x) c.subirDoc(x); e.target.value = ""; }} />;
+  // Lo que falta lo dice el botón. La foto del documento se sube con la cuenta: sin ella, primero se entra (lo escogido se guarda).
+  const falta = !f.rol ? E2("Escoge qué eres", "Choose your role") : !f.metodo ? E2("Escoge cómo", "Choose how") : c.conSesion && f.metodo === "documento" && (!f.docKind || !c.doc) ? E2("Falta el documento", "The document is missing") : "";
   return marco(barra, <>
-    <NegocioN foto={r.cover} t={<>{E2(`¿${r.nombre} es tuyo?`, `Is ${r.nombre} yours?`)}{r.verificado ? <> <Verificado l={E2("Verificado", "Verified")} /></> : null}</>} d={[r.meta ? enFrase(r.meta) : "", coma(r.direccion)].filter(Boolean).join(", ")} />
+    <NegocioN foto={r.cover} t={<>{E2(`¿${r.nombre} es tuyo?`, `Is ${r.nombre} yours?`)}{r.verificado ? <> <Verificado l={E2("Verificado", "Verified")} /></> : null}</>} d={r.meta ? enFrase(r.meta) : coma(r.direccion)} />
     <p>{c.intro}</p>
     {r.tieneDueno ? <p className="lc-tr-avi"><Ic n="escu" s={20} /><span>{E2("Este negocio ya tiene una cuenta a cargo. Por eso pedimos un documento, y le avisamos a esa cuenta antes de cambiar nada.", "This business already has an account in charge. That is why we ask for a document, and we notify that account before changing anything.")}</span></p> : null}
     <h2 id="rec-rol">{E2("¿Qué eres del negocio?", "What is your role?")}</h2>
@@ -77,10 +79,10 @@ export function VistaRecuperar(c: CtxRecuperar & { dib: DibujosRec }) {
     {f.metodo === "documento" ? <>
       <h2 id="rec-doc">{E2("¿Cuál tienes?", "Which one do you have?")}</h2>
       <div className="lc-opps" role="group" aria-labelledby="rec-doc">{docs.map(([k, t]) => <button key={k} type="button" className={`lc-opp${f.docKind === k ? " lc-si" : ""}`} aria-pressed={f.docKind === k} onClick={() => up({ docKind: k })}>{t}</button>)}</div>
-      {c.doc ? <div className="lc-tr-elc"><FotoN src={c.doc.ver} /><b>{E2("Foto lista", "Photo ready")}</b><label className="lc-b2">{E2("Cambiar", "Change")}{archivo}</label></div>
+      {!c.conSesion ? null : c.doc ? <div className="lc-tr-elc"><FotoN src={c.doc.ver} /><b>{E2("Foto lista", "Photo ready")}</b><label className="lc-b2">{E2("Cambiar", "Change")}{archivo}</label></div>
         : <label className="lc-tr-sub"><Ic n="img" s={26} /><b>{E2("Subir una foto", "Upload a photo")}</b><small>{E2("Tapa los números de cuenta. Solo necesitamos ver el nombre y la dirección", "Cover account numbers. We only need to see the name and address")}</small>{archivo}</label>}</> : null}
     <label className="lc-campo"><b>{E2("Cuéntanos algo más", "Tell us more")}<em className="lc-ln"> {E2("si quieres", "if you like")}</em></b><input maxLength={300} value={f.nota} onChange={(e) => up({ nota: e.target.value.slice(0, 300) })} placeholder={E2("Lo abrí en 2019", "I opened it in 2019")} /></label>
     {c.err ? <ErrorN>{c.err}</ErrorN> : null}
-    <button type="button" className="lc-gde lc-mt" disabled={c.ctaOff} onClick={c.cta}>{!f.rol ? E2("Escoge qué eres", "Choose your role") : !f.metodo ? E2("Escoge cómo", "Choose how") : f.metodo === "documento" && (!f.docKind || !c.doc) ? E2("Falta el documento", "The document is missing") : c.ctaL}</button>
+    <button type="button" className="lc-gde lc-mt" disabled={c.ctaOff || !!falta} onClick={c.cta}>{falta || (f.metodo === "codigo" ? E2("Mandarme el código", "Text me the code") : c.ctaL)}</button>
     <Puntos l={[E2("Manejas la página, las fotos y las respuestas", "You manage the page, photos and replies"), E2("Las reseñas y los seguidores se quedan", "Reviews and followers stay"), E2("Nunca pedimos tu identificación ni tu estatus", "We never ask for your ID or your status")]} /></>);
 }

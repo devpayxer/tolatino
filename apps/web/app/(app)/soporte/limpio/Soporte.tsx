@@ -1,5 +1,6 @@
 "use client";
 /* Soporte en la app nueva (cliente.limpio): la ayuda, escribirnos y el caso. Solo pinta; todo lo decide ../Soporte.tsx. */
+import { mesLargo } from "@/lib/mes-largo";
 import "@tolatino/ui/limpio-ayuda.css";
 import { fotoFondo } from "@tolatino/ui";
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
@@ -40,7 +41,7 @@ export function PaginaVista(c: CtxSoporte) {
   const filas = c.casos.map((x) => {
     const ultimo = x.ultimo.t || (x.ultimo.foto ? E2("Foto", "Photo") : x.titulo);
     return <button key={x.num} type="button" className="lc-k7k" data-caso={x.num} aria-current={c.abierto === x.num ? "true" : undefined} onClick={() => c.verCaso(x.num)}>
-      <span><b>{L(TEMAS[x.tema].form)}</b>{ultimo ? <small className="lc-k7u">{ultimo}</small> : null}<small>{x.num}, {c.ago(x.ultimo.at).toLowerCase()}</small></span>
+      <span><b>{L(TEMAS[x.tema].form)}</b>{ultimo ? <small className="lc-k7u">{ultimo}</small> : null}<small>{x.num}, {mesLargo(c.ago(x.ultimo.at).toLowerCase())}</small></span>
       <Estado e={x.estado} es={c.es} /></button>;
   });
   const tusCasos = negocio ? E2("Los casos de tu negocio", "Your business cases") : E2("Tus casos", "Your cases");

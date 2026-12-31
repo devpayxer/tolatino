@@ -11,7 +11,7 @@ import type { CtxPasar } from "../Pasar";
 
 const OTRA = "otra";
 export function VistaPasar({ es, nombre, aviso, cuando, ajustes, v, foto, que }: CtxPasar & { foto: string | null; que: string }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [hoja, setHoja] = useState(false), [otra, setOtra] = useState<string | null>(null);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dia = (x: string) => cuando(x).replace(/,? (a las|at) .+$/, "").replace(/, \d{1,2}:\d{2}.*$/, ""), [hoja, setHoja] = useState(false), [otra, setOtra] = useState<string | null>(null);
   const marco = (dentro: ReactNode) => (
     <div data-lc="" className="lc-tr" data-screen-label="USR-PASAR"><div className="lc-pag lc-tras lc-tr-cta"><BarraAtras t={E2("Pasar mi negocio", "Hand over my business")} volver={E2("Ajustes", "Settings")} al={ajustes} />{nombre ? <NegocioN foto={foto} t={nombre} d={que} /> : null}{dentro}</div>
       {aviso ? <div role="status" className="lc-avi">{aviso}</div> : null}</div>);
@@ -21,7 +21,7 @@ export function VistaPasar({ es, nombre, aviso, cuando, ajustes, v, foto, que }:
   if (v.k === "no") return marco(<Vacio icono={<Ic n="tienda" s={34} />} t={E2("No se puede abrir", "It can’t be opened")} d={v.porque} b={E2("Ir a Ajustes", "Go to Settings")} al={ajustes} />);
   if (v.k === "terminado") return marco(<>
     <div className="lc-caja lc-tr-est"><Pildora c="ok">{E2("Ya no es tuyo", "It is no longer yours")}</Pildora><p>{E2("Saliste de su panel y tu tarjeta ya no paga su plan.", "You left its dashboard and your card no longer pays for its plan.")}</p>
-      <Pasos l={[{ t: pediste, e: "ya" }, { t: acepta(v.x.a), e: "ya" }, { t: aprueba, d: cuando(v.x.fecha), e: "ya" }]} /></div>
+      <Pasos l={[{ t: pediste, e: "ya" }, { t: acepta(v.x.a), e: "ya" }, { t: aprueba, d: dia(v.x.fecha), e: "ya" }]} /></div>
     <p className="lc-gris lc-leg">{E2("Lo ves aquí por 30 días.", "You can see it here for 30 days.")}</p></>);
 
   if (v.k === "curso") {
@@ -29,9 +29,9 @@ export function VistaPasar({ es, nombre, aviso, cuando, ajustes, v, foto, que }:
     return marco(<>
       <div className="lc-caja lc-tr-est"><Pildora c={acepto ? "vi" : "av"}>{acepto ? E2("Ya lo aceptaron", "They accepted it") : E2("Esperando que lo acepten", "Waiting for them to accept")}</Pildora>
         <p>{acepto ? E2("Falta que el equipo de To'Latino lo revise. Espera 72 horas desde el aviso que te mandamos.", "The To'Latino team still has to review it: they wait 72 hours from the notice we sent you.") : E2("Mandamos un enlace por mensaje. Solo se abre con ese teléfono.", "We sent a link by text. It only opens with that phone.")}</p>
-        <Pasos l={[{ t: pediste, d: cuando(t.pedido), e: "ya" },
-          acepto ? { t: acepta(quien), d: t.acepto ? cuando(t.acepto) : undefined, e: "ya" } : { t: acepta(quien), d: E2(`El enlace vence el ${cuando(t.vence)}`, `The link expires ${cuando(t.vence)}`), e: "aq" },
-          { t: aprueba, d: acepto ? (t.desde ? E2(`Desde el ${cuando(t.desde)}`, `From ${cuando(t.desde)}`) : E2("Cuando te llegue nuestro aviso", "Once our notice reaches you")) : undefined, e: acepto ? "aq" : undefined }]} /></div>
+        <Pasos l={[{ t: pediste, d: dia(t.pedido), e: "ya" },
+          acepto ? { t: acepta(quien), d: t.acepto ? dia(t.acepto) : undefined, e: "ya" } : { t: acepta(quien), d: E2(`El enlace vence el ${dia(t.vence)}`, `The link expires ${dia(t.vence)}`), e: "aq" },
+          { t: aprueba, d: acepto ? (t.desde ? E2(`Desde el ${dia(t.desde)}`, `From ${dia(t.desde)}`) : E2("Cuando te llegue nuestro aviso", "Once our notice reaches you")) : undefined, e: acepto ? "aq" : undefined }]} /></div>
       <p className="lc-gris lc-leg">{E2("Hasta que se apruebe, el negocio sigue siendo tuyo.", "Until it is approved, the business is still yours.")}</p>
       <button type="button" className="lc-b2 lc-anc" disabled={v.busy} onClick={() => setHoja(true)}>{E2("Cancelar", "Cancel")}</button>
       {hoja ? <Pregunta t={E2("¿Cancelar?", "Cancel?")} d={E2("El enlace deja de servir. Si cambias de idea, lo pides otra vez.", "The link stops working. If you change your mind, you ask again.")} si={E2("Sí, cancelar", "Yes, cancel")} no="No" cerrarL={E2("Cerrar", "Close")} alSi={v.cancelar} cerrar={() => setHoja(false)} /> : null}</>);
@@ -41,9 +41,9 @@ export function VistaPasar({ es, nombre, aviso, cuando, ajustes, v, foto, que }:
   const fin = (t: TraspasoDueno | null) => {
     const F: Partial<Record<TraspasoDueno["estado"], string>> = { declined: E2("No lo aceptaron", "It was declined"), canceled: E2("Lo cancelaste", "You canceled it"), expired: E2("Venció sin respuesta", "It expired with no answer"), rejected: E2("El equipo de To'Latino no lo aprobó", "The To'Latino team did not approve it") };
     if (!t || !F[t.estado]) return null;
-    const dia = cuando(t.termino ?? t.vence), no = t.estado === "rejected";
+    const fin = dia(t.termino ?? t.vence), no = t.estado === "rejected";
     return <section className="lc-caja lc-tr-est" aria-label={E2("Tu último traspaso", "Your last handover")}><Pildora c={no ? "ro" : undefined}>{F[t.estado]}</Pildora><p>{E2("El negocio sigue siendo tuyo.", "The business is still yours.")}</p>
-      <Pasos l={[{ t: pediste, d: cuando(t.pedido), e: "ya" }, no ? { t: acepta(t.quien ?? alguien), e: "ya" } : t.estado === "canceled" ? { t: acepta(alguien) } : { t: acepta(alguien), d: t.estado === "declined" ? E2("No quiso", "They said no") : E2("No respondió", "No answer"), e: "mal" }, { t: aprueba, d: no ? `${E2("No lo aprobó", "Not approved")}, ${dia}` : undefined, e: no ? "mal" : undefined }]} /></section>;
+      <Pasos l={[{ t: pediste, d: dia(t.pedido), e: "ya" }, no ? { t: acepta(t.quien ?? alguien), e: "ya" } : t.estado === "canceled" ? { t: acepta(alguien) } : { t: acepta(alguien), d: t.estado === "declined" ? E2("No quiso", "They said no") : E2("No respondió", "No answer"), e: "mal" }, { t: aprueba, d: no ? `${E2("No lo aprobó", "Not approved")}, ${fin}` : undefined, e: no ? "mal" : undefined }]} /></section>;
   };
   if (v.k === "freno") return marco(<>{fin(v.t)}<div className="lc-tr-avi" role="note"><Ic n="cand" s={20} /><span><b>{E2("Ahora no se puede pasar", "It can’t be handed over now")}</b>{v.porque}</span></div>{irAjustes}</>);
 

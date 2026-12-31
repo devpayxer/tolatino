@@ -10,7 +10,7 @@ import { CUANDO_PATIO } from "@/lib/puntos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxRango } from "../rango/Rango";
 import { haceL, Marco, numL } from "./Marco";
-import { delDibujo, sinMas } from "./textos";
+import { delDibujo, delPunto, sinMas } from "./textos";
 
 /* Lo que abre el rango que sigue, en una frase: «Ahí podrás destacar 1 recomendación al mes en Negocios.» */
 function ahi(es: boolean, u: { es: string; en: string }) {
@@ -53,7 +53,7 @@ export function RangoVista({ es, yo, d, ahora, ui, dib }: CtxRango) {
             <small className="lc-gris">{`${x.min ? `${numL(x.min, es)} ${E2("puntos", "points")}. ` : ""}${sinMas(es ? x.req.es : x.req.en)}`}</small><small className="lc-esd">{`${es ? x.unl.es : x.unl.en}${x.patio ? `. ${es ? CUANDO_PATIO.es : CUANDO_PATIO.en}` : ""}`}</small></div></div>))}
       </Grupo>
       {d.log.length > 0 ? <Grupo t={E2("Tus puntos", "Your points")} data-screen-label="Rango · tus puntos">
-        {d.log.map((x, i) => <div className="lc-kvb" key={i}><span><b>{es ? x.t.es : x.t.en}</b><small className="lc-gris">{haceL(x.at, es, ahora)}</small></span><b>{signo(x.v)}</b></div>)}
+        {d.log.map((x, i) => <div className="lc-kvb" key={i}><span><b>{delPunto(delDibujo(es ? x.t.es : x.t.en))}</b><small className="lc-gris">{haceL(x.at, es, ahora)}</small></span><b>{signo(x.v)}</b></div>)}
       </Grupo> : null}
       {d.insignias.length > 0 ? <Grupo t={E2("Insignias", "Badges")} data-screen-label="Rango · insignias">
         {d.insignias.map((b) => <Renglon key={b.k} ic="estr" t={es ? b.t.es : b.t.en} d={es ? b.s.es : b.s.en} />)}

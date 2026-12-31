@@ -50,7 +50,7 @@ const TAG = `[lce ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     ok(await espera(async () => Number(await p1.locator('[data-resultados]').getAttribute('data-resultados')) === quiere), 'tocar un día deja los eventos que ese día decía tener');
     ok(await p1.locator('[data-tl="CarruselDias"] a[data-dia-on]').count() === 1, 'el día marcado se ve, uno solo'); await clic(btn(p1, /^Filtros/)); await clic(p1.getByRole('dialog', { name: 'Filtros' }).getByText('Borrar', { exact: true }));
     ok(await espera(async () => Number(await p1.locator('[data-resultados]').getAttribute('data-resultados')) === total), 'Borrar vuelve a todos');
-    await clic(btn(p1, /^Filtros/)); ok(!!(await vis(p1.getByRole('dialog', { name: 'Filtros' }))), 'los filtros se abren en su hoja');
+    ok(!!(await vis(p1.getByRole('dialog', { name: 'Filtros' }))), 'los filtros se quedan en su hoja');
     const fil = p1.getByRole('dialog', { name: 'Filtros' }).locator('fieldset').first().locator('a').first(), cuantos = Number(await fil.locator('small').innerText()); await fil.click();
     ok(await espera(async () => Number(await p1.locator('[data-resultados]').getAttribute('data-resultados')) === cuantos), 'un filtro deja los que decía su número');
     // 2 · La ficha gratis: personas, RSVP, guardar y arrepentirse

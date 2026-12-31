@@ -13,6 +13,9 @@ type Bi = { es: string; en: string };
 const TRAZO: Record<string, TrazoLc> = { users: "yo", search: "lupa", bag: "bolsa", calendar: "cal", chat: "gente", store: "tienda", grid: "filtro", shield: "escu" };
 export const paraQuien = (a: string, es: boolean) => (a === "equipo" ? (es ? "Solo equipo" : "Team only") : a === "negocio" ? (es ? "Para tu negocio" : "For your business") : a === "portero" ? (es ? "Para la puerta" : "For the door") : null);
 
+/* El trozo del artículo llega en crudo: sin la cabecera de la tabla («Caso Qué pasa») ni la raya de la lista. */
+const limpia = (t: string) => t.replace(/^(Caso Qué pasa( y cuánto vuelve)?|Case What happens)\s+/, "").replace(/^[-–]\s+/, "").replace(/ ([.,;])/g, "$1");
+
 export function CentroVista(c: CtxCentro) {
   const { es, q, t, temas, lista, hallados, v } = c;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en || x.es), router = useRouter();
@@ -34,7 +37,7 @@ export function CentroVista(c: CtxCentro) {
             {hallados.length ? <><p className="lc-gris lc-mt">{nres(hallados.length)}</p>
               {hallados.map((h) => {
                 return <a key={h.slug} className="lc-k7ar" data-ayuda={h.slug} href={`/ayuda/${h.slug}${h.lang !== (es ? "es" : "en") ? `?l=${h.lang}` : ""}`} onClick={(e) => { e.preventDefault(); router.push(`/ayuda/${h.slug}${h.lang !== (es ? "es" : "en") ? `?l=${h.lang}` : ""}`); }}>
-                  <b>{L(h.title)}</b><small className="lc-k7res">{h.snippet}</small>{h.audience === "equipo" ? <small>{E2("Solo equipo", "Team only")}</small> : null}</a>;
+                  <b>{L(h.title)}</b><small className="lc-k7res">{limpia(h.snippet)}</small>{h.audience === "equipo" ? <small>{E2("Solo equipo", "Team only")}</small> : null}</a>;
               })}</>
               : <div className="lc-nada"><span className="lc-nai" aria-hidden="true">{c.dib}</span><h2>{E2("No encontramos nada con eso", "Nothing found for that")}</h2><p>{E2("Prueba con otra palabra, como «cancelar» o «tarjeta».", "Try another word, like “cancel” or “card”.")}</p>
                 <button type="button" className="lc-b2" onClick={() => { c.setV(""); c.buscar(""); }}>{E2("Ver los temas", "See the topics")}</button></div>}
