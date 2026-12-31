@@ -3,12 +3,12 @@
    los que tienen sitio en el dibujo van ahí; los demás siguen debajo, en su orden. */
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { BotonDeFila, frase, IconoLimpio, PanelBloquesLimpio, Trazo, type IconoLimpioId } from "@tolatino/ui/limpio";
-import { usd } from "@/lib/dinero-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { Ctx } from "../Panel";
 import { reqRow } from "../Pedidos";
 import { comoLlega, junta } from "./Pedidos";
 import { Sugeridas } from "./Funciones";
+import { usd2 } from "./nombres";
 
 const HORA = /^\d{1,2}(:\d\d)? (AM|PM)$/;
 /* «Cita #C-12» + «Rosa · Corte · hoy · 3:00 PM» se dice con la persona primero. */
@@ -29,6 +29,8 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
   /* Una fila que pide algo (en su bloque va marcada para actuar) sube a «Te espera»; el resto de su bloque se queda en su sitio. */
   const sube = (x: Fila, msj = false) => { const p = conPersona(x), abrir = () => x.onClick?.(), a = x.acts?.find((z) => z.v === "primary") ?? x.acts?.[0], tg = x.tag && !a && !msj ? frase(x.tag) : "", pide = tg.endsWith("?"); // una pregunta («¿Ya llegaste?») va primero: al final se cortaba en el teléfono
     E.push({ key: x.key ?? `${x.t}|${x.s}`, k: msj ? "msj" : ICONOS[x.icon ?? ""] ?? "pedidos", t: p.t, s: pide ? `${tg} ${p.p.join(", ")}`.trim() : junta(p.p.join(", "), tg), abrir, a: a ?? { l: msj ? E2("Contestar", "Reply") : ver, onClick: abrir } }); };
+  // Lo que el modelo no dibuja aquí y está a un toque en su entrada: los encargos, en Pedidos (el que espera respuesta sí sube a «Te espera»), y las reseñas, en Mi página. Quien no tiene esa entrada lo sigue viendo aquí.
+  const enSuSitio = (b: Bloque) => (c.lim?.entradas ?? []).some((e) => e.k === (b.lim === "enc" ? "pedidos" : b.lim === "resenas" ? "pagina" : ""));
   const agenda: Fila[] = [], avisos: Bloque[] = [], resto: Bloque[] = []; let saludo = "", visto = false;
   for (const b of bs) {
     if (b.lim === "saludo" && b.type === "head") { saludo = b.t; continue; }
@@ -39,7 +41,7 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
       E.push({ key: `vap:${x.id}`, k: "jobs", t: x.name, s: E2(`Pidió el puesto de ${x.title.es} el ${dia("es-US")}.`, `Applied for ${x.title.en || x.title.es} on ${dia("en-US")}.`), abrir, a: { l: ver, onClick: abrir } }); }); continue; }
     visto = true;
     const quedan = b.items.filter((x) => { const va = b.lim === "espera" || b.lim === "msj" || (x.tone === "action" && !!x.tag && !!x.onClick); if (va) sube(x, b.lim === "msj"); return !va; });
-    if (quedan.length) resto.push({ ...b, items: quedan });
+    if (quedan.length && !enSuSitio(b)) resto.push({ ...b, items: quedan });
   }
   const espera = (c.lim?.entradas ?? []).reduce((n, e) => n + (e.n ?? 0), 0), v = c.lim?.ventas ?? 0, antes = c.lim?.antes;
   return (<>
@@ -50,7 +52,7 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
         <span className="lm-tx" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={x.abrir} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); x.abrir(); } }}><b>{x.t}</b><p className="lm-dl">{x.s}</p></span>
         {d.soloVer ? null : <BotonDeFila v="primary" a={x.a} fila={x.key} />}</div></div>))}</div></>
       : espera ? null : <div className="lm-dia" role="status"><Trazo d="listo" n={22} /><b>{E2("Estás al día. No hay nada esperando.", "You are all caught up. Nothing is waiting.")}</b></div>}
-    {c.vendido == null ? null : <div className="lm-vt"><strong>{usd(c.vendido)}</strong><p>{v ? E2(`${v} ${v === 1 ? "venta" : "ventas"} hoy.`, `${v} ${v === 1 ? "sale" : "sales"} today.`) : E2("Todavía no hay ventas hoy.", "No sales yet today.")}{antes ? E2(` El ${diaDe(d.hoy.fecha, true)} pasado a esta hora llevabas ${usd(antes)}.`, ` By this time last ${diaDe(d.hoy.fecha, false)} you had ${usd(antes)}.`) : ""}</p></div>}
+    {c.vendido == null ? null : <div className="lm-vt"><strong>{usd2(c.vendido)}</strong><p>{v ? E2(`${v} ${v === 1 ? "venta" : "ventas"} hoy.`, `${v} ${v === 1 ? "sale" : "sales"} today.`) : E2("Todavía no hay ventas hoy.", "No sales yet today.")}{antes ? E2(` El ${diaDe(d.hoy.fecha, true)} pasado a esta hora llevabas ${usd2(antes)}.`, ` By this time last ${diaDe(d.hoy.fecha, false)} you had ${usd2(antes)}.`) : ""}</p></div>}
     <p className="lm-in">{d.kpis.viewsToday === 1 ? E2("1 vista a tu página hoy.", "1 view of your page today.") : E2(`${d.kpis.viewsToday} vistas a tu página hoy.`, `${d.kpis.viewsToday} views of your page today.`)}</p>
     {agenda.length ? <><h2 className="lm-st">{E2("Lo que falta hoy", "Still to come today")}</h2><div className="lm-ls" role="list">{agenda.map((x, i) => { const p = conPersona(x), h = p.p.find((z) => HORA.test(z)), hoy = E2("hoy", "today"); return (
       <div key={x.key ?? i} role="listitem" className="lm-fi"><div className="lm-es" role="button" tabIndex={0} onClick={x.onClick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); x.onClick?.(); } }}>

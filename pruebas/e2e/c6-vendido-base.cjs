@@ -104,6 +104,7 @@ const NEG = 'sabor-dominicano';
     await antes('lo que se cerró ese día más tarde, no', 1000, async () => { await op({}, DIA7); await op({}, `${H7} + interval '1 second'`); });
     await antes('lo del día antes, no', null, () => op({}, `${DIA7} - interval '1 second'`));
     await antes('con lo devuelto después, y sin los cargos', 540, async () => { await pago(await op({ service_fee_cents: 100 }, DIA7), 1000, { status: 'partially_refunded', refunded_cents: 400 }); });
+    await antes('nadie lo recogió ese día y se cobró: sí; y el que se cerró más tarde, no', 900, async () => { await pago(await nadie({ service_fee_cents: 100 }, DIA7), 1000); await pago(await nadie({}, `${H7} + interval '1 second'`), 1000); });
     { const [o2] = await q(`select id from users where id <> $1 order by created_at, id limit 1`, [b.yo]), cambio = (cuando) => q(`insert into business_owner_changes (business_id, from_owner, to_owner, at) values ($1, $2, $3, ${cuando})`, [NEG, o2.id, b.yo]);
       const vende = async (cuando) => { const id = await op({}, cuando); await W.query(`update operations set sent_at = ${cuando} where id = $1`, [id]); };
       await antes('lo que vendió el dueño anterior no se le dice al de hoy', null, async () => { await vende(DIA7); await cambio(`now() - interval '2 days'`); });
