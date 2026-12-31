@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Pronto } from "@/lib/ciudad";
 import { teselas, vista } from "@/lib/mapa-geo";
 import { elegirUbicacion, esperarCiudad } from "./ciudad/acciones";
-import { KF_CIUDAD } from "./CiudadSelector";
+import { KF_CIUDAD } from "./ciudad-kf";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

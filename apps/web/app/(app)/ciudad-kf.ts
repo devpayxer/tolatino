@@ -1,0 +1,2 @@
+/* 31 dic · Las animaciones de la ciudad, aparte: la página de la ciudad que viene las usa sin bajar el selector entero. */
+export const KF_CIUDAD = "@keyframes cFade{from{opacity:0}to{opacity:1}}@keyframes cUp{from{transform:translateY(64px);opacity:0}to{transform:none;opacity:1}}@keyframes cDrop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}@keyframes cPulse{0%{transform:scale(.5);opacity:.8}100%{transform:scale(2.2);opacity:0}}";
