@@ -11,7 +11,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 - Si es una sesión nueva y no un `/clear`: avisar a los carriles vivos de la dirección nueva.
 
 ## Dónde estamos
-- Sandbox = `main` = `pruebas` = 758a81ba2, 936 migraciones. Corrida de `main` 52919821875 en curso a las 07:33; Productos avisa si cae.
+- Sandbox = `main` = `pruebas` = 432f4b2a8 (paquete 20, servido 09:48 UTC), 936 migraciones. Corrida de `main` 52941510712 en curso; Productos avisa solo si cae.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
 - Siguiente libre: fila **MQ**, migración **1474** (1480 a 1519 son de Comida), número **S-156**. Los da esta sesión.
@@ -24,7 +24,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | ac4b781b3 tiene el SÍ de pantallas y de Revisión con arreglos: dos frases de cobro, lectura de Sonnet, «al revés» repetidos sobre el commit final y ocho puntos (abajo). La 6 va en commits aparte y la 21 no la espera; después, «No ha llegado nadie» |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
-| Integración | `claude/integracion` | la 20 (432f4b2a8), verde (52926378669), la sube Productos. La 21, medio armada en su máquina: solo le falta Cliente B (3) |
+| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21, medio armada en su máquina: solo le falta Cliente B (3) |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
@@ -33,7 +33,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 **Los ocho puntos de Cliente B:** propina con «Nada» primero · cita terminada: no decir $0 si no consta el pago del resto · no prometer llegada mientras el negocio pueda contestar más tarde · «Hoy» y «Ayer» del mismo pedido en Pagos y Pedidos · llamar desde el chat · enlazar «Recuperar mi negocio» · foto del plato en pedidos y del negocio en avisos · captura del mapa «En camino». Las 10 notas informativas quedan fuera, como el modelo. Además lleva seis fallos que vio Cliente A en citas y viajes (enviados a las 07:55). La 6 (c4ceda221): permisos y datos SÍ; dinero, falta un arreglo en el plan de comida por semana (`MiPlan.tsx` y `lib/semana.ts`), que hace Cliente B.
 
 ## Paquetes, uno a la vez
-- **20:** arriba. No espera a nadie.
+- **20:** servida.
 - **21:** ef77d4558 (1), 268b54324 (4 y 7), las finales de 2 y 5 y de 3, el panel, S-155, y de esta rama las filas MN, MO y MP con las líneas de `CLAUDE.md` y `VELOCIDAD.md`. Integración ya tiene la 1 y las 4 y 7. Al unir: conservar e77f9df70 entero, regenerar `pruebas/reparto.json`, `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`; el título de S-154 en la rama de Cliente C no pasa a `main`; `ayuda2i` depende de la hora (LAUNCH). Una verificación completa común (MG).
 - **22:** Comida 3 y 4 y «No ha llegado nadie», y las fechas de los avisos con el mes en letras (LAUNCH) (al unir, repetir `9tdinero` y `LoQueSobra`).
 - Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
