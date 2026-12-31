@@ -6,6 +6,8 @@ const R = ENT.RAIZ, G = 'mesaQrAlCentavo';
 const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
 const L = 'apps/web/lib/', C = L + 'mesa-qr.ts', K = L + 'mesa-qr-cobro.ts', P = L + 'mesa-qr-panel.ts', E = L + 'mesa-qr-equipo.ts', A = 'apps/web/app/panel/acciones-mesa-qr.ts', Y = 'apps/web/app/(app)/mesa-qr/acciones.ts', M = 'packages/db/migrations/1490_mesa_qr_base.sql';
 const casos = [
+  ['apps/web/lib/mesa-qr-panel.ts', 'case when $2::boolean then null else m.codigo end as codigo', 'm.codigo'],
+  ['apps/web/lib/mesa-qr-panel.ts', 'if (soloLectura()) return', 'if (false) return'],
   [U('mesa_pagos_antes'), 'if new.monto_cents > s.falta then raise', 'if false then raise'],
   [U('mesa_pagos_antes'), 'where id = new.cuenta_id for update;\n  if c.estado is null', 'where id = new.cuenta_id;\n  if c.estado is null'],
   [U('mesa_pagos_antes'), ' - ya_fee', ''],
@@ -18,7 +20,8 @@ const casos = [
   [U('mesa_lineas_antes'), "if new.quitada_porque is null or", 'if'],
   [U('mesa_rondas_antes'), "then 'aceptada' else 'nueva' end", "then 'aceptada' else 'aceptada' end"],
   [U('mesa_rondas_antes'), " or new.estado <> 'cancelada') then raise", ') then raise'],
-  [U('mesa_cuentas_antes'), "if new.estado = 'pagada' and not (s.total > 0 and s.falta = 0) then raise", 'if false then raise'],
+  [U('mesa_cuentas_antes'), "if new.estado = 'pagada' and not (s.total > 0 and (s.falta = 0 or s.pagado > 0 and s.falta < 50)) then raise", 'if false then raise'],
+  [U('mesa_lineas_antes'), 'and s.pagado > 0 and s.total - old.total_cents', 'and false and s.total - old.total_cents'],
   [U('mesa_entrar'), 'if mesa_debe(p_persona, m.business_id) is not null then raise', 'if false then raise'],
   [U('mesa_recibe'), ' and a.pausa_equipo is null', ''],
   [M, "like 'sistema:%', false) or exists (select 1 from mesa_rondas r where r.id = mesa_datos.ronda_id and (coalesce(", "like 'sistema:%', false) or acceso_ve_todo() or exists (select 1 from mesa_rondas r where r.id = mesa_datos.ronda_id and (coalesce("],

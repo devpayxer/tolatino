@@ -211,7 +211,7 @@ begin
     if not (old.estado = 'abierta' or old.estado = 'sin_pagar' and new.estado in ('pagada', 'en_persona', 'perdonada')) then raise exception 'mesa: esa cuenta ya se cerró' using hint = 'mesa_cambio'; end if;
     select * into s from mesa_suma(new.id);
     if exists (select 1 from mesa_pagos g where g.cuenta_id = new.id and g.estado = 'en_camino') then raise exception 'mesa: hay un pago en camino' using hint = 'mesa_camino'; end if;
-    if new.estado = 'pagada' and not (s.total > 0 and s.falta = 0) then raise exception 'mesa: todavía falta' using hint = 'mesa_monto'; end if;
+    if new.estado = 'pagada' and not (s.total > 0 and (s.falta = 0 or s.pagado > 0 and s.falta < 50)) then raise exception 'mesa: todavía falta' using hint = 'mesa_monto'; end if;
     if new.estado = 'vacia' and s.total > 0 then raise exception 'mesa: esa cuenta tiene platos' using hint = 'mesa_cambio'; end if;
     if new.estado in ('en_persona', 'sin_pagar', 'perdonada') and s.falta <= 0 then raise exception 'mesa: no falta nada' using hint = 'mesa_cambio'; end if;
     if exists (select 1 from mesa_rondas r where r.cuenta_id = new.id and r.estado = 'nueva') then raise exception 'mesa: hay una ronda sin contestar' using hint = 'mesa_ronda'; end if;
@@ -301,12 +301,17 @@ begin
     new.cuenta_id := r.cuenta_id; new.nombre := i.name; new.tax_pct := t; new.quitada_at := null; new.quitada_por := null; new.quitada_porque := null;
     return new;
   end if;
+  -- La nota del plato es de la persona: se vacía al día siguiente de cerrar o al borrar su cuenta.
+  if old.nota is not null and new.nota is null and (to_jsonb(new) - 'nota') = (to_jsonb(old) - 'nota') and (select acceso_usuario()) is null then return new; end if;
   if (to_jsonb(new) - array['quitada_at', 'quitada_por', 'quitada_porque']) is distinct from (to_jsonb(old) - array['quitada_at', 'quitada_por', 'quitada_porque']) or old.quitada_at is not null then raise exception 'mesa: la línea no se reescribe' using hint = 'mesa_cambio'; end if;
   if new.quitada_at is not null then
     if (select acceso_usuario()) is not null then raise exception 'mesa: un plato lo quita el negocio'; end if;
     if new.quitada_porque is null or (select estado from mesa_cuentas where id = r.cuenta_id) <> 'abierta' then raise exception 'mesa: quitar un plato lleva su motivo y una cuenta abierta' using hint = 'mesa_cambio'; end if;
     select * into s from mesa_suma(r.cuenta_id);
     if r.estado in ('aceptada', 'preparando', 'servida') and s.total - old.total_cents - ceil(old.total_cents * old.tax_pct / 100) < s.pagado then raise exception 'mesa: eso ya se pagó' using hint = 'mesa_pagado'; end if;
+    -- Lo que esa persona ya pagó no pasa a los demás: ese plato se queda en la cuenta y se devuelve su pago.
+    select * into s from mesa_suma(r.cuenta_id, r.user_id);
+    if r.estado in ('aceptada', 'preparando', 'servida') and s.pagado > 0 and s.total - old.total_cents - ceil(old.total_cents * old.tax_pct / 100) < s.pagado then raise exception 'mesa: esa persona ya lo pagó' using hint = 'mesa_pagado'; end if;
     update mesa_cuentas set movida_at = now() where id = r.cuenta_id;
   end if;
   return new;
@@ -354,12 +359,17 @@ begin
   perform 1 from mesa_cuentas where id = k and estado in ('abierta', 'sin_pagar') for update;
   if not found or exists (select 1 from mesa_pagos g where g.cuenta_id = k and g.estado = 'en_camino') or exists (select 1 from mesa_rondas r where r.cuenta_id = k and r.estado = 'nueva') then return null; end if;
   select * into s from mesa_suma(k);
-  if s.total > 0 and s.falta = 0 then update mesa_cuentas set estado = 'pagada' where id = k; end if;
+  -- Lo que queda después de pagar y no llega a 50 centavos no lo cobra ninguna tarjeta: la cuenta se cierra.
+  if s.total > 0 and (s.falta = 0 or s.pagado > 0 and s.falta < 50) then update mesa_cuentas set estado = 'pagada' where id = k; end if;
   return null;
 end $$;
 drop trigger if exists mesa_pagos_cuadra on mesa_pagos; create trigger mesa_pagos_cuadra after update of estado on mesa_pagos for each row execute function mesa_cuadra();
 drop trigger if exists mesa_rondas_cuadra on mesa_rondas; create trigger mesa_rondas_cuadra after update of estado on mesa_rondas for each row execute function mesa_cuadra();
 drop trigger if exists mesa_lineas_cuadra on mesa_lineas; create trigger mesa_lineas_cuadra after update of quitada_at on mesa_lineas for each row execute function mesa_cuadra();
+
+-- Quién estuvo en una mesa no se borra: de ahí sale quién debe.
+create or replace function mesa_personas_antes() returns trigger language plpgsql as $$ begin raise exception 'mesa: nada se borra'; end $$;
+drop trigger if exists mesa_personas_antes on mesa_personas; create trigger mesa_personas_antes before delete on mesa_personas for each row execute function mesa_personas_antes();
 
 -- ── Quién ve qué ── El código de una mesa solo lo leen el negocio y el sistema: quien lo escanea lo manda. De los pagos, cada quien ve los suyos.
 do $$

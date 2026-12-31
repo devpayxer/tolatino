@@ -7,6 +7,14 @@ const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
 const L = 'apps/web/lib/', C = L + 'catering.ts', K = L + 'catering-cobro.ts', P = L + 'catering-panel.ts', E = L + 'catering-equipo.ts', A = 'apps/web/app/panel/acciones-catering.ts', Y = 'apps/web/app/(app)/evento-comida/acciones.ts', M = 'packages/db/migrations/1480_catering_base.sql';
 const W = L + 'chef-semana.ts', N = 'packages/db/migrations/1485_chef_semana_quien_va_y_camion.sql';
 const casos = [
+  [U('catering_propuestas_antes'), 'if e.semana_id is not null then select', 'if false then select'],
+  [U('catering_propuestas_antes'), "if new.kind <> 'change' and not flag_en_ciudad(", 'if false and not flag_en_ciudad('],
+  [U('catering_aceptaciones_antes'), "if q.kind <> 'change' and not flag_en_ciudad(", 'if false and not flag_en_ciudad('],
+  [M, "and (o.status in ('pending', 'change_proposed') or o.status = 'confirmed' and", "and (true or o.status = 'confirmed' and"],
+  [K, "coalesce(last_error, '') not in ('sin_mandar', 'nunca_llego', 'devuelto')`, [intento]", "true`, [intento]"],
+  [K, "greatest(o.scheduled_at - interval '2 hours', now() + interval '1 hour')", 'o.scheduled_at'],
+  [K, "o.scheduled_at <= now() and e.resto in ('por_cobrar', 'fallo')`", 'false`'],
+  [K, "e.resto in ('sin', 'pagado') and ${FIN}", '${FIN}'],
   [U('catering_permiso'), "else permiso_vigente(b.id, 'alimentos', now(), null) end)", 'else true end)'],
   [U('catering_aceptaciones_antes'), "if e.clase = 'camion' and catering_choca(o.business_id, q.starts_at", "if false and catering_choca(o.business_id, q.starts_at"],
   [U('chef_semanas_antes'), 'new.total_cents := q.total_cents;', ''],
@@ -28,7 +36,7 @@ const casos = [
   [E, '!s.ciudadesRol.includes(w.city)', 'false'],
   [U('catering_propuestas_antes'), 'new.total_cents := new.subtotal_cents + new.tax_cents;', ''],
   [U('catering_propuestas_antes'), 'if t is null then raise', 'if false then raise'],
-  [U('catering_propuestas_antes'), 'if new.total_cents < ac.deposit_cents then raise', 'if false then raise'],
+  [U('catering_propuestas_antes'), 'if new.total_cents < ac.deposit_cents or', 'if false or'],
   [U('catering_propuestas_antes'), "if catering_dice_alcohol(l->'l'->>'es') or", 'if'],
   [U('catering_aceptaciones_antes'), 'if o.user_id is distinct from new.user_id then raise exception \'catering: solo acepta', 'if false then raise exception \'catering: solo acepta'],
   [U('catering_aceptaciones_antes'), 'if q.version <> (select max(version) from catering_propuestas where operation_id = o.id) then', 'if false then'],
@@ -48,7 +56,7 @@ const casos = [
   [K, 'catering_comision($2::int) - coalesce(', 'catering_comision($2::int) + coalesce('],
   [K, '|| s.total - s.pagado !== a.monto', ''],
   [K, 'await CF.devolverSinAplicar(a, pi,', 'void (a, pi,'],
-  [K, 'conRegla ? await pierdeAhora(c, s) : 0', 'await pierdeAhora(c, s)'],
+  [K, 'conRegla && !nuncaSeProbo ? await pierdeAhora(c, s) : 0', 'await pierdeAhora(c, s)'],
   [K, 'const w = cargoVisto(x.visto, pierde);', 'const w = cargoVisto(pierde, pierde);'],
   [K, 'kinds: ["deposit", "balance"]', 'kinds: ["deposit"]'],
   [K, 'Math.min(s.tarde, s.pagado)', 's.pagado'],

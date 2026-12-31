@@ -151,6 +151,7 @@ export async function barrerMesas(cuenta: string | null = null): Promise<void> {
     });
     if (q) await decirSinPagar(q);
   });
+  await B.uno("notas", () => qAcceso(SIS, `update mesa_lineas l set nota = null from mesa_cuentas q where q.id = l.cuenta_id and l.nota is not null and q.cerrada_at < now() - interval '1 day' and ($1::bigint is null or q.id = $1::bigint)`, [cuenta]));
   // Lo personal de una ronda se vacía al día siguiente de cerrarse la cuenta.
   await B.uno("vaciar", () => qAcceso(SIS, `update mesa_datos d set alergenos = null, alergia_nota = null, vaciado_at = now() from mesa_rondas r join mesa_cuentas q on q.id = r.cuenta_id where r.id = d.ronda_id and d.vaciado_at is null and q.cerrada_at < now() - interval '1 day' and ($1::bigint is null or q.id = $1::bigint)`, [cuenta]));
   B.fin();

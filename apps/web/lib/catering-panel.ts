@@ -160,6 +160,7 @@ export async function quienVa(negocio: string, numero: string, actorId: string, 
       if (!s) return NO_EXISTE;
       if (s.st !== "confirmed" || s.paso || !["chef", "barra"].includes(s.clase)) return CAMBIO;
       if (!(await c.query(`update catering_eventos set va_member_id = $2::uuid where operation_id = $1::bigint and va_member_id is distinct from $2::uuid`, [s.id, miembro])).rowCount) return { ok: true };
+      await c.query(`update operations set details = details - 'quien_pedido' where id = $1::bigint and details ? 'quien_pedido'`, [s.id]); // si luego sale del equipo, se vuelve a pedir
       v = { s, va: (await c.query<{ n: string }>(`select display_name as n from business_members where id = $1::uuid and business_id = $2`, [miembro, negocio])).rows[0]!.n };
       await ev(c, s.id, "assigned", "member", actorId, { es: `Va ${v.va}`, en: `${v.va} is going` });
       return { ok: true };
@@ -196,7 +197,7 @@ export async function panelCatering(negocio: string, numero: string, cobros: boo
     const x = (await c.query<{ pres: number | null; platos: Bi[] | null; motivo: string | null; hilo: string | null; lugar: PanelCatering["lugar"]; al: string[] | null; an: string | null; nota: string | null; hay: boolean; va: string | null }>(
       `select e.presupuesto_cents as pres, o.details->'platos' as platos, o.details->>'motivo' as motivo, (select t.id::text from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id limit 1) as hilo,
               case when $2::boolean then null else (select jsonb_build_object('calle', l.calle, 'apto', l.apto, 'ciudad', l.ciudad, 'zip', l.zip, 'instrucciones', l.instrucciones) from catering_lugar l where l.operation_id = o.id and l.vaciado_at is null) end as lugar,
-              case when $2::boolean then null else d.alergenos end as al, case when $2::boolean then null else d.alergia_nota end as an, case when $2::boolean then null else d.nota end as nota, d.operation_id is not null and d.vaciado_at is null and not $2::boolean as hay, e.va_member_id::text as va
+              case when $2::boolean then null else d.alergenos end as al, case when $2::boolean then null else d.alergia_nota end as an, case when $2::boolean then null else d.nota end as nota, d.operation_id is not null and d.vaciado_at is null and not $2::boolean as hay, (select m.id::text from business_members m where m.id = e.va_member_id and m.status = 'active' and m.removed_at is null) as va
          from operations o join catering_eventos e on e.operation_id = o.id left join catering_datos d on d.operation_id = o.id where o.id = $1::bigint`, [s.id, solo])).rows[0]!;
     const k = (await c.query<{ personas: number | null; ymd: string | null; m: number | null }>(`select party_size as personas, (starts_at at time zone $2)::date::text as ymd, (extract(hour from starts_at at time zone $2) * 60 + extract(minute from starts_at at time zone $2))::int as m from catering_cambios where operation_id = $1::bigint order by id desc limit 1`, [s.id, s.tz])).rows[0] ?? null;
     const H = (await c.query<{ at: string; kind: string; note: Bi | null }>(`select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, kind, note from operation_events where operation_id = $1::bigint order by id limit 200`, [s.id])).rows;

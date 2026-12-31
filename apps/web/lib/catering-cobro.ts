@@ -101,9 +101,9 @@ async function aplicarNo(numero: string, intento: string): Promise<void> {
   const s = await txAcceso(SIS, async (c): Promise<(Sol & { que: Quien }) | null> => {
     const s = await leer(c, { sistema: "catering" }, numero, true);
     if (s?.st !== "confirmed") return null;
-    const i = (await c.query<{ que: Quien }>(`select detail->>'quien' as que from offsession_charges where id = $1::bigint and kind = 'catering' and purpose = 'resto' and status = 'failed'`, [intento])).rows[0];
+    const i = (await c.query<{ que: Quien }>(`select detail->>'quien' as que from offsession_charges where id = $1::bigint and kind = 'catering' and purpose = 'resto' and status = 'failed' and coalesce(last_error, '') not in ('sin_mandar', 'nunca_llego', 'devuelto')`, [intento])).rows[0];
     if (i?.que === "primera" && s.resto === "por_cobrar") {
-      await c.query(`update catering_eventos e set resto = 'fallo', resto_hasta = least(now() + make_interval(hours => cfg_int('catering_resto_otra_h')), o.scheduled_at) from operations o where o.id = e.operation_id and e.operation_id = $1::bigint`, [s.id]);
+      await c.query(`update catering_eventos e set resto = 'fallo', resto_hasta = least(now() + make_interval(hours => cfg_int('catering_resto_otra_h')), greatest(o.scheduled_at - interval '2 hours', now() + interval '1 hour'), o.scheduled_at) from operations o where o.id = e.operation_id and e.operation_id = $1::bigint`, [s.id]);
       await ev(c, s.id, "payment_failed", "system", null, { es: "La tarjeta no pasó al cobrar el resto", en: "The card failed when charging the balance" });
       return { ...(await leer(c, { sistema: "catering" }, numero))!, que: "primera" };
     }
@@ -135,6 +135,9 @@ export async function cambiarTarjetaCatering(userId: string, numero: string, pm:
   if (typeof pm !== "string" || !PM.test(pm)) return no("Elige una tarjeta.", "Choose a card.", { tarjeta: true });
   const tv = await tarjetaParaCobrar(userId, pm);
   if (!tv.ok) return { ok: false, msg: tv.mensaje, tarjeta: true };
+  // Con un cobro en camino, cambiarla no cambia ese cobro: primero se termina.
+  const CF = await import("./cobro-fuera"), s0 = await leerSuelta(numero);
+  if (s0?.uid === userId && (await CF.enCamino("catering", s0.id))) return { ok: false, msg: CF.EN_CAMINO, camino: true };
   return txAcceso({ usuario: userId }, async (c): Promise<Res> => {
     const s = await leer(c, { usuario: userId }, numero, true);
     if (!s) return NO_EXISTE;
@@ -196,11 +199,13 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
   const r = await txAcceso(SIS, async (c): Promise<Res<{ pierde: number }>> => {
     s = await leer(c, { sistema: "catering" }, numero, true);
     if (s?.st !== "confirmed") return CAMBIO;
-    if (s.paso && x.por !== "equipo") return YA_PASO;
-    if (x.por === "sin_pagar" && s.resto !== "fallo") return CAMBIO;
+    if (s.paso && x.por !== "equipo" && x.por !== "sin_pagar") return YA_PASO;
+    // A la hora del evento, lo que nunca se pudo cobrar tampoco sigue. Si no se llegó a probar su tarjeta, no es culpa de la persona: vuelve todo.
+    const nuncaSeProbo = x.por === "sin_pagar" && s.resto === "por_cobrar";
+    if (x.por === "sin_pagar" && s.resto !== "fallo" && !(nuncaSeProbo && s.paso)) return CAMBIO;
     // Con la fila tomada nadie anota otro cobro; uno que se anotó entre medias se termina primero.
     if ((await c.query(`select 1 from offsession_charges where kind = 'catering' and ref_id = $1 and status = 'pending'`, [s.id])).rowCount) return no("Se está cobrando un pago de este evento. Espera unos minutos y vuelve a intentarlo.", "A payment for this event is being charged. Wait a few minutes and try again.", { camino: true });
-    let pierde = conRegla ? await pierdeAhora(c, s) : 0;
+    let pierde = conRegla && !nuncaSeProbo ? await pierdeAhora(c, s) : 0;
     if (pierde > 0 && s.retenido) {
       const f = (await c.query<{ f: string | null }>(`select failure_code as f from payments where operation_id = $1::bigint and status = 'held' limit 1`, [s.id])).rows[0]?.f ?? "";
       if (!CAPTURA_TERMINAL.has(f)) return no("El banco todavía no confirma tu depósito. Espera unos minutos y vuelve a intentarlo.", "The bank hasn’t confirmed your deposit yet. Wait a few minutes and try again.", { camino: true });
@@ -216,7 +221,7 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
     await ev(c, s.id, "cancelled", x.por === "cliente" ? "user" : x.por === "negocio" ? "member" : x.por === "equipo" ? "admin" : "system", x.por === "cliente" ? x.userId : x.por === "sin_pagar" ? null : x.actorId,
       pierde > 0 ? { es: `Cancelado; el depósito (${usd(pierde)}) se queda`, en: `Cancelled; the deposit (${usd(pierde)}) stays` } : { es: "Cancelado; vuelve todo", en: "Cancelled; everything goes back" });
     // C24 · Dos visitas seguidas que no se pudieron cobrar ponen el plan en pausa.
-    if (x.por === "sin_pagar" && s.semana) await c.query(`update chef_semanas set fallos = fallos + 1, estado = case when fallos + 1 >= 2 then 'pausa' else estado end, motivo = case when fallos + 1 >= 2 then 'tarjeta' else motivo end where id = $1::bigint and estado = 'activo'`, [s.semana]);
+    if (x.por === "sin_pagar" && !nuncaSeProbo && s.semana) await c.query(`update chef_semanas set fallos = fallos + 1, estado = case when fallos + 1 >= 2 then 'pausa' else estado end, motivo = case when fallos + 1 >= 2 then 'tarjeta' else motivo end where id = $1::bigint and estado = 'activo'`, [s.semana]);
     if (x.por === "negocio" || x.por === "equipo") await x.alGuardar?.(c);
     return { ok: true, pierde };
   });
@@ -226,7 +231,7 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
   if (L && (await voyADecirlo(idem))) {
     const queda: Bi | null = r.pierde > 0 ? v.semanal ? { es: `El negocio se queda con ${usd(r.pierde)} por cancelar después del plazo.`, en: `The business keeps ${usd(r.pierde)} for cancelling after the deadline.` } : { es: `El depósito de ${usd(r.pierde)} se queda con el negocio.`, en: `The business keeps the ${usd(r.pierde)} deposit.` } : null;
     const c = L.length || !queda ? dineroCliente(L) : null, n = L.length || !queda ? dineroNegocio(L) : null, une = (a: Bi | null, b: Bi | null): Bi => ({ es: [a?.es, b?.es].filter(Boolean).join(" "), en: [a?.en, b?.en].filter(Boolean).join(" ") });
-    const porque: Bi | null = x.por === "sin_pagar" ? { es: "No se pagó lo que faltaba.", en: "The balance wasn’t paid." } : null, dn = une(porque, une(queda && (v.semanal ? { es: `Te quedas con ${usd(r.pierde)}.`, en: `You keep ${usd(r.pierde)}.` } : { es: `Te quedas con el depósito (${usd(r.pierde)}).`, en: `You keep the deposit (${usd(r.pierde)}).` }), n));
+    const porque: Bi | null = x.por === "sin_pagar" ? v.resto === "por_cobrar" ? { es: "No se pudo cobrar lo que faltaba.", en: "The balance couldn’t be charged." } : { es: "No se pagó lo que faltaba.", en: "The balance wasn’t paid." } : null, dn = une(porque, une(queda && (v.semanal ? { es: `Te quedas con ${usd(r.pierde)}.`, en: `You keep ${usd(r.pierde)}.` } : { es: `Te quedas con el depósito (${usd(r.pierde)}).`, en: `You keep the deposit (${usd(r.pierde)}).` }), n));
     const a = x.por === "negocio" || x.por === "equipo" ? await alCliente(v, "cat_cancelado_negocio", { motivo: x.motivo, dinero: une(queda, c) }) : await alCliente(v, "cat_cancelado", { dinero: une(porque, une(queda, c)) });
     const b = await alNegocio(v, "biz_cat_cx", { dinero: { es: ` ${dn.es}`, en: ` ${dn.en}` } });
     if (a && b) await dicho(idem);
@@ -293,6 +298,8 @@ export async function barrerCatering(numero: string | null = null): Promise<void
   const cobrar = async (num: string, quien: "primera" | "segunda") => { const e = await empezar(num, quien); if (e && "a" in e) await terminar(e.a); };
   await tanda(`o.status = 'confirmed' and o.scheduled_at > now() and e.resto = 'por_cobrar' and e.plazo_at <= now() and e.resto_avisado_at <= now() - make_interval(hours => cfg_int('catering_resto_aviso_h'))`, (x) => cobrar(x.num, "primera"));
   await tanda(`o.status = 'confirmed' and o.scheduled_at > now() and e.resto = 'fallo' and e.resto_hasta <= now()`, (x) => cobrar(x.num, "segunda"));
+  // Llegó la hora y lo que faltaba no se cobró: se cancela. Nunca termina «hecho» con algo por cobrar.
+  await tanda(`o.status = 'confirmed' and o.scheduled_at <= now() and e.resto in ('por_cobrar', 'fallo')`, (x) => cerrarCatering(x.num, { por: "sin_pagar" }));
   // Mañana es el evento (una vez), y lo que ya pasó.
   await tanda(`o.status = 'confirmed' and e.resto = 'pagado' and o.scheduled_at > now() and o.scheduled_at < now() + interval '24 hours' and not o.details ? 'recordado'`, async (x) => {
     if (!(await qAcceso(SIS, `update operations set details = details || '{"recordado":true}'::jsonb where id = $1::bigint and not details ? 'recordado'`, [x.id])).rowCount) return;
@@ -300,12 +307,12 @@ export async function barrerCatering(numero: string | null = null): Promise<void
     if (s) { await alCliente(s, "cat_manana"); await alNegocio(s, "biz_cat_manana"); }
   });
   // C19 · Dos días antes, si el negocio no ha dicho quién va a la casa.
-  await tanda(`o.status = 'confirmed' and e.clase in ('chef', 'barra') and e.va_member_id is null and o.scheduled_at > now() and o.scheduled_at < now() + interval '48 hours' and not o.details ? 'quien_pedido'`, async (x) => {
+  await tanda(`o.status = 'confirmed' and e.clase in ('chef', 'barra') and not exists (select 1 from business_members m where m.id = e.va_member_id and m.status = 'active' and m.removed_at is null) and o.scheduled_at > now() and o.scheduled_at < now() + interval '48 hours' and not o.details ? 'quien_pedido'`, async (x) => {
     const s = await leerSuelta(x.num);
     if (s && (await alNegocio(s, "biz_cat_quien"))) await qAcceso(SIS, `update operations set details = details || '{"quien_pedido":true}'::jsonb where id = $1::bigint`, [x.id]);
   });
   const FIN = `o.scheduled_at + make_interval(mins => o.duration_min) + interval '12 hours' < now()`;
-  await tanda(`o.status = 'confirmed' and ${FIN} and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`, async (x) => {
+  await tanda(`o.status = 'confirmed' and e.resto in ('sin', 'pagado') and ${FIN} and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`, async (x) => {
     const s = await txAcceso(SIS, async (c) => {
       if (!(await c.query(`update operations o set status = 'done', status_detail = null, done_at = now(), updated_at = now() where o.id = $1::bigint and o.status = 'confirmed' and ${FIN}`, [x.id])).rowCount) return null;
       await ev(c, x.id, "done", "system", null, { es: "Pasó el evento", en: "The event is over" });

@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { txAcceso } from "./acceso-db";
 import { tarjetaDe } from "./cobros";
+import { soloLectura } from "./vista-equipo";
 import { decirRonda, decirSinPagar } from "./mesa-qr-cobro";
 import { CAMBIO, deLaBase, leerCuenta, no, NO_EXISTE, rondasDe, type Cuenta, type Res, type Ronda } from "./mesa-qr-lee";
 
@@ -11,11 +12,11 @@ const texto = (x: unknown, lo: number, hi: number) => { const t = String(x ?? ""
 const MOTIVO = no("Escribe el motivo, de 3 a 300 letras.", "Write the reason, 3 to 300 characters.");
 const conBase = async <T>(f: () => Promise<T>): Promise<T | { ok: false; msg: { es: string; en: string } }> => { try { return await f(); } catch (e) { const d = deLaBase(e); if (d) return d; throw e; } };
 
-export type MesaPanel = { id: string; nombre: string; codigo: string; activa: boolean; cuenta: string | null };
+export type MesaPanel = { id: string; nombre: string; codigo: string | null /* null: lo mira el equipo de To'Latino */; activa: boolean; cuenta: string | null };
 export async function mesasDe(negocio: string): Promise<{ activo: boolean; pausa: string | null; pro: boolean; mesas: MesaPanel[] }> {
   return txAcceso({ negocio }, async (c) => {
     const a = (await c.query<{ activo: boolean; pausa: string | null; pro: boolean }>(`select coalesce(a.activo, false) as activo, a.pausa_equipo as pausa, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join mesa_ajustes a on a.business_id = b.id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]!;
-    return { ...a, mesas: (await c.query<MesaPanel>(`select m.id::text, m.nombre, m.codigo, m.activa, (select q.id::text from mesa_cuentas q where q.mesa_id = m.id and q.estado = 'abierta') as cuenta from salon_mesas m where m.business_id = $1 order by m.activa desc, length(m.nombre), m.nombre limit 400`, [negocio])).rows };
+    return { ...a, mesas: (await c.query<MesaPanel>(`select m.id::text, m.nombre, case when $2::boolean then null else m.codigo end as codigo, m.activa, (select q.id::text from mesa_cuentas q where q.mesa_id = m.id and q.estado = 'abierta') as cuenta from salon_mesas m where m.business_id = $1 order by m.activa desc, length(m.nombre), m.nombre limit 400`, [negocio, soloLectura()])).rows };
   });
 }
 export async function encenderMesas(negocio: string, actorId: string, activo: boolean): Promise<Res> {
@@ -61,7 +62,10 @@ export async function cuentaDelNegocio(negocio: string, id: string): Promise<Cue
     const q = await leerCuenta(c, id);
     if (!q || q.biz !== negocio) return null;
     const pagos = (await c.query<CuentaNegocio["pagos"][number]>(`select o.number as op, u.first_name as quien, g.monto_cents as monto, g.tip_cents as propina, g.estado, coalesce((select sum(p.refunded_cents)::int from payments p where p.operation_id = g.operation_id), 0) as devuelto from mesa_pagos g left join operations o on o.id = g.operation_id left join users u on u.id = g.user_id and u.status <> 'deleted' where g.cuenta_id = $1::bigint and g.estado <> 'fallo' order by g.id`, [id])).rows;
-    return { c: q, rondas: await rondasDe(c, id, null), pagos };
+    const R = await rondasDe(c, id, null);
+    // La vista del equipo, solo lectura: ni quiénes, ni sus notas, ni sus alergias.
+    if (soloLectura()) return { c: q, rondas: R.map((r) => ({ ...r, quien: null, alergias: null, lineas: r.lineas.map((l) => ({ ...l, nota: null })) })), pagos: pagos.map((p) => ({ ...p, quien: null })) };
+    return { c: q, rondas: R, pagos };
   });
 }
 const PASO = { aceptar: "aceptada", rechazar: "rechazada", preparar: "preparando", servir: "servida" } as const;

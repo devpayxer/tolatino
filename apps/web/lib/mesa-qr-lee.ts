@@ -51,7 +51,7 @@ export const cuentaSuelta = (id: string): Promise<Cuenta | null> => import("./ac
 export async function rondasDe(c: PoolClient, id: string, yo: string | null): Promise<Ronda[]> {
   return (await c.query<Ronda>(
     `select r.id::text, r.n, r.estado, r.motivo, u.first_name as quien, coalesce(r.user_id = $2::uuid, false) as mia, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
-            coalesce((select jsonb_agg(jsonb_build_object('id', l.id::text, 'nombre', l.nombre, 'opciones', l.opciones, 'nota', l.nota, 'q', l.qty, 'cents', l.total_cents, 'quitada', l.quitada_porque) order by l.id) from mesa_lineas l where l.ronda_id = r.id), '[]'::jsonb) as lineas,
+            coalesce((select jsonb_agg(jsonb_build_object('id', l.id::text, 'nombre', l.nombre, 'opciones', l.opciones, 'nota', case when $2::uuid is null or r.user_id = $2::uuid then l.nota end, 'q', l.qty, 'cents', l.total_cents, 'quitada', l.quitada_porque) order by l.id) from mesa_lineas l where l.ronda_id = r.id), '[]'::jsonb) as lineas,
             (select jsonb_build_object('alergenos', coalesce(d.alergenos, '{}'), 'nota', d.alergia_nota) from mesa_datos d where d.ronda_id = r.id and d.vaciado_at is null and ($2::uuid is null or r.user_id = $2::uuid)) as alergias
        from mesa_rondas r left join users u on u.id = r.user_id and u.status <> 'deleted' where r.cuenta_id = $1::bigint order by r.n`, [id, yo])).rows;
 }

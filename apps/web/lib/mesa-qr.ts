@@ -82,15 +82,15 @@ export async function pedirRonda(userId: string, x: RondaIn): Promise<Res<{ cuen
       await ponerAcceso(c, { usuario: userId });
       const cuenta = (await c.query<{ id: string }>(`select mesa_entrar($1::uuid, $2, true)::text as id`, [userId, x.codigo])).rows[0]!.id;
       const n = (await c.query<{ id: string; e: string }>(`insert into mesa_rondas (cuenta_id, business_id, city_id, user_id, n, clave) select q.id, q.business_id, q.city_id, $2::uuid, 1, $3::uuid from mesa_cuentas q where q.id = $1::bigint returning id::text, estado as e`, [cuenta, userId, x.clave])).rows[0]!;
-      // La cuenta, el nombre y el impuesto de cada línea los pone la base; lo que lleva cuenta de inventario se descuenta ahí, con el plato tomado.
-      for (const l of a.L) await c.query(`insert into mesa_lineas (ronda_id, cuenta_id, item_id, nombre, opciones, nota, qty, unit_cents, total_cents, tax_pct) values ($1::bigint, $2::bigint, $3::bigint, '{}', $4::jsonb, $5, $6::int, $7::int, $6::int * $7::int, $8)`, [n.id, cuenta, l.item, JSON.stringify(l.opciones), l.nota, l.q, l.unit, l.tax]);
+      // La cuenta, el nombre y el impuesto de cada línea los pone la base; lo que lleva cuenta de inventario se descuenta ahí, con el plato tomado, siempre en el mismo orden: dos mesas a la vez no se traban.
+      for (const l of [...a.L].sort((p, q) => Number(p.item) - Number(q.item))) await c.query(`insert into mesa_lineas (ronda_id, cuenta_id, item_id, nombre, opciones, nota, qty, unit_cents, total_cents, tax_pct) values ($1::bigint, $2::bigint, $3::bigint, '{}', $4::jsonb, $5, $6::int, $7::int, $6::int * $7::int, $8)`, [n.id, cuenta, l.item, JSON.stringify(l.opciones), l.nota, l.q, l.unit, l.tax]);
       if (al.length || an.nota) await c.query(`insert into mesa_datos (ronda_id, alergenos, alergia_nota) values ($1::bigint, $2::text[], $3)`, [n.id, al.length ? al : null, an.nota]);
       return { cuenta, ronda: n.id, espera: n.e === "nueva" };
     });
   } catch (e) {
     const otra = await yaPedida(userId, x.clave); // dos toques a la vez: el segundo contesta con la ronda del primero
     if (otra) return otra;
-    if ((e as { code?: string }).code === "23505") return CAMBIO;
+    if (["23505", "40P01"].includes(String((e as { code?: string }).code))) return CAMBIO;
     return deLaBase(e) ?? sinParte("cliente")(e);
   }
   if (r.espera) await alNegocio({ biz: m.negocio.id, mesa: m.mesa }, "biz_mqr_ronda", { cliente: await nombreDe(userId) }, `biz_mqr_ronda:${r.ronda}`).catch(() => false);
@@ -119,7 +119,7 @@ export async function verCuenta(userId: string, id: string): Promise<VistaCuenta
     const mio = (await q.query<{ total: number; pagado: number; falta: number }>(`select total, pagado, falta from mesa_suma($1::bigint, $2::uuid)`, [id, userId])).rows[0]!, R = await rondasDe(q, id, userId);
     const dentro = R.some((r) => r.mia && ["aceptada", "preparando", "servida"].includes(r.estado));
     const pagos = (await q.query<VistaCuenta["pagos"][number]>(`select g.id::text, g.monto_cents as monto, g.tip_cents as propina, g.estado, o.number as op from mesa_pagos g left join operations o on o.id = g.operation_id where g.cuenta_id = $1::bigint and g.user_id = $2::uuid order by g.id`, [id, userId])).rows;
-    return { c, mio, rondas: dentro ? R : R.some((r) => r.mia) ? R.filter((r) => r.mia) : null, pagos };
+    return { c: { ...c, motivo: null } /* el motivo de cerrarla es del negocio */, mio, rondas: dentro ? R : R.some((r) => r.mia) ? R.filter((r) => r.mia) : null, pagos };
   });
 }
 /* Se suma a la cuenta abierta sin pedir nada (para pagar por los demás). null: no hay cuenta abierta. */
@@ -131,5 +131,6 @@ export async function sumarme(userId: string, codigo: string): Promise<Res<{ cue
 /* Q6 · Lo que dejó sin pagar en ese negocio, para llevarlo ahí. */
 export async function loQueDebo(userId: string, negocio: string): Promise<Cuenta | null> {
   const id = (await qAcceso<{ id: string | null }>({ usuario: userId }, `select mesa_debe($1::uuid, $2)::text as id`, [userId, negocio])).rows[0]?.id;
-  return id ? cuentaSuelta(id) : null;
+  const c = id ? await cuentaSuelta(id) : null;
+  return c && { ...c, motivo: null };
 }

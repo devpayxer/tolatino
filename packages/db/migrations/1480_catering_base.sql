@@ -20,7 +20,7 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
     '{"es":"Si el negocio no contesta en este plazo, la solicitud se cierra sola y se le avisa a la persona.","en":"If the business does not reply in this time, the request closes on its own and the customer is told."}', true, null, null, 2430),
   ('catering_propuesta_dias', 1, 14, 5, '{"es":"días","en":"days"}', 'negocios', '{"es":"Catering y chef: cuánto vale una propuesta","en":"Catering and chef: how long a proposal is good"}',
     '{"es":"Los días que la persona tiene para aceptarla. Nunca pasa de la fecha del evento.","en":"The days a customer has to accept it. It never goes past the event date."}', true, null, null, 2431),
-  ('catering_resto_aviso_h', 12, 72, 24, '{"es":"horas","en":"hours"}', 'negocios', '{"es":"Catering y chef: aviso antes de cobrar el resto","en":"Catering and chef: notice before charging the balance"}',
+  ('catering_resto_aviso_h', 12, 24, 24, '{"es":"horas","en":"hours"}', 'negocios', '{"es":"Catering y chef: aviso antes de cobrar el resto","en":"Catering and chef: notice before charging the balance"}',
     '{"es":"Con cuántas horas se le avisa a la persona que se va a cobrar lo que falta.","en":"How many hours ahead the customer is told the balance will be charged."}', true, null, null, 2432),
   ('catering_resto_otra_h', 6, 72, 24, '{"es":"horas","en":"hours"}', 'negocios', '{"es":"Catering y chef: tiempo para pagar con otra tarjeta","en":"Catering and chef: time to pay with another card"}',
     '{"es":"Si la tarjeta no pasa al cobrar el resto, las horas para pagarlo con otra. Después el evento se cancela y el depósito se queda con el negocio.","en":"If the card fails when charging the balance, the hours to pay it with another one. After that the event is cancelled and the business keeps the deposit."}', true, null, null, 2433),
@@ -289,6 +289,8 @@ begin
       raise exception 'catering: ya pasó el plazo de cambios' using hint = 'catering_plazo';
     end if;
   elsif o.status not in ('pending', 'change_proposed') or o.status = 'pending' and o.respond_by <= now() then raise exception 'catering: ya no espera una propuesta' using hint = 'catering_paso'; end if;
+  -- Con el interruptor de la ciudad apagado no se propone ni se acepta nada nuevo. Lo ya confirmado sigue, con sus cambios.
+  if new.kind <> 'change' and not flag_en_ciudad(catering_flag(e.clase), o.city_id) then raise exception 'catering: apagado en esa ciudad' using hint = 'catering_no_ofrece'; end if;
   if new.starts_at <= now() then raise exception 'catering: la fecha ya pasó' using hint = 'catering_fecha'; end if;
   new.version := coalesce((select max(version) from catering_propuestas where operation_id = o.id), 0) + 1;
   if new.version > cfg_int('catering_propuestas_max') then raise exception 'catering: demasiadas propuestas' using hint = 'catering_propuestas'; end if;
@@ -317,13 +319,17 @@ begin
   if new.kind = 'change' then
     -- El depósito y el plazo son los acordados; no se cobra otra vez.
     select q2.* into ac from catering_aceptaciones x join catering_propuestas q2 on q2.id = x.propuesta_id where x.operation_id = o.id order by x.id desc limit 1;
-    if new.total_cents < ac.deposit_cents then raise exception 'catering: el total no baja del depósito pagado' using hint = 'catering_deposito'; end if;
+    if new.total_cents < ac.deposit_cents or new.total_cents - ac.deposit_cents between 1 and 49 then raise exception 'catering: el total no baja del depósito pagado' using hint = 'catering_deposito'; end if;
     new.deposit_pct := ac.deposit_pct; new.deposit_cents := ac.deposit_cents; new.plazo_dias := ac.plazo_dias;
   else
     select * into a from catering_ajustes where business_id = o.business_id and clase = e.clase;
     new.deposit_pct := a.deposito_pct; new.plazo_dias := a.plazo_dias;
+    -- C24 · Una visita de cada semana va con lo que se acordó en el plan, aunque el negocio cambie hoy sus ajustes.
+    if e.semana_id is not null then select q2.deposit_pct, q2.plazo_dias into strict new.deposit_pct, new.plazo_dias from chef_semanas w join catering_propuestas q2 on q2.id = w.propuesta_id where w.id = e.semana_id; end if;
     -- C24 · Cada semana no lleva depósito: la visita se cobra entera en su plazo. El porcentaje queda como lo que se pierde si se cancela tarde.
     new.deposit_cents := case when e.cada_semana then 0 else least(new.total_cents, greatest(100, round(new.total_cents * a.deposito_pct / 100.0)::int)) end;
+    -- Un resto de menos de 50 centavos no lo cobra ninguna tarjeta: entra en el depósito.
+    if not e.cada_semana and new.total_cents - new.deposit_cents between 1 and 49 then new.deposit_cents := new.total_cents; end if;
   end if;
   new.plazo_at := catering_plazo(new.starts_at, new.plazo_dias, o.city_id);
   if e.clase = 'camion' and catering_choca(o.business_id, new.starts_at, new.duration_min) then raise exception 'catering: a esa hora hay una parada publicada' using hint = 'catering_parada'; end if;
@@ -347,6 +353,7 @@ begin
   if q.version <> (select max(version) from catering_propuestas where operation_id = o.id) then raise exception 'catering: hay una propuesta más nueva' using hint = 'catering_nueva'; end if;
   if q.valid_until <= now() then raise exception 'catering: esa propuesta venció' using hint = 'catering_vencida'; end if;
   new.kind := q.kind; new.city_id := o.city_id; new.created_at := now();
+  if q.kind <> 'change' and not flag_en_ciudad(catering_flag(e.clase), o.city_id) then raise exception 'catering: apagado en esa ciudad' using hint = 'catering_no_ofrece'; end if;
   if e.clase = 'camion' and catering_choca(o.business_id, q.starts_at, q.duration_min) then raise exception 'catering: a esa hora hay una parada publicada' using hint = 'catering_parada'; end if;
   if q.kind = 'change' then
     if o.status <> 'confirmed' or coalesce(o.status_detail, '') <> 'change_quote' or e.resto <> 'por_cobrar' or e.plazo_at <= now()
@@ -442,13 +449,15 @@ begin
     mia := format('(select acceso_ve_todo()) or exists (select 1 from operations o where o.id = %I.operation_id and (coalesce(o.user_id = (select acceso_usuario()), false) or coalesce(o.business_id = (select acceso_negocio()), false)))', t);
     execute format('alter table %I enable row level security', t); execute format('alter table %I force row level security', t);
     execute format('drop policy if exists acceso on %I', t);
-    execute format('create policy acceso on %I to tolatino_app using (%s) with check (%s)', t, mia, mia);
+    -- Una propuesta la escribe el negocio (o el sistema), nunca quien la recibe.
+    execute format('create policy acceso on %I to tolatino_app using (%s) with check (%s)', t, mia, case when t = 'catering_propuestas' then '(select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)' else mia end);
   end loop;
 end $$;
--- Lo personal: ni el equipo de To'Latino. El negocio lee las alergias; la dirección, solo con el evento confirmado y hasta 12 horas después de terminar. Escribir, solo la persona.
+-- Lo personal: ni el equipo de To'Latino. El negocio lee las alergias mientras la solicitud está viva y hasta 12 horas después del evento; la dirección, solo con el evento confirmado y hasta 12 horas después de terminar. Escribir, solo la persona.
 alter table catering_datos enable row level security; alter table catering_datos force row level security;
 drop policy if exists lee on catering_datos; create policy lee on catering_datos for select to tolatino_app using (coalesce((select acceso_texto()) like 'sistema:%', false)
-  or exists (select 1 from operations o where o.id = catering_datos.operation_id and (coalesce(o.user_id = (select acceso_usuario()), false) or coalesce(o.business_id = (select acceso_negocio()), false))));
+  or exists (select 1 from operations o where o.id = catering_datos.operation_id and (coalesce(o.user_id = (select acceso_usuario()), false)
+       or coalesce(o.business_id = (select acceso_negocio()), false) and (o.status in ('pending', 'change_proposed') or o.status = 'confirmed' and o.scheduled_at + make_interval(mins => o.duration_min) + interval '12 hours' > now()))));
 drop policy if exists escribe on catering_datos; create policy escribe on catering_datos to tolatino_app
   using (coalesce((select acceso_texto()) like 'sistema:%', false) or exists (select 1 from operations o where o.id = catering_datos.operation_id and coalesce(o.user_id = (select acceso_usuario()), false)))
   with check (coalesce((select acceso_texto()) like 'sistema:%', false) or exists (select 1 from operations o where o.id = catering_datos.operation_id and coalesce(o.user_id = (select acceso_usuario()), false)));

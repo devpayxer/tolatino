@@ -109,6 +109,15 @@ X.correr(async () => {
     ok((await M.cancelarRonda(ana, fl.ronda)).ok && (await hay()) === 2, 'quien pidió la quita antes de que empiecen y vuelve al inventario');
     ok((await P.pasoRonda(k.id, n3.ronda, 'preparar')).ok && !(await M.cancelarRonda(ana, n3.ronda)).ok, 'con la cocina empezada ya no la quita');
     ok(!(await P.quitarPlato(b.id, b.du, lin, 'No había')).ok && (await P.quitarPlato(k.id, k.du, lin, 'Se cayó')).ok && (await cta(n3.cuenta)).total === 0, 'el negocio quita un plato con su motivo');
+    // Lo que uno ya pagó no pasa a los demás
+    { const kk = await local(), mm = await kk.mesa('9'), ra = await pide(ana, mm.cod, [{ item: kk.taco, q: 2, nota: 'Sin cebolla' }]); await P.pasoRonda(kk.id, ra.ronda, 'aceptar'); const rz = await pide(beto, mm.cod, [{ item: kk.taco, q: 3 }]); await P.pasoRonda(kk.id, rz.ronda, 'aceptar'); await paga(ana, ra.cuenta, 'mio', pa);
+      const la = await q1(`select id::text, nota from mesa_lineas where ronda_id = $1::bigint`, [ra.ronda]), q = await P.quitarPlato(kk.id, kk.du, la.id, 'No salió'); ok(!q.ok && (await cta(ra.cuenta)).falta === 3180, `el plato que Ana ya pagó no sale de la cuenta: se devuelve su pago (${J(q)})`);
+      ok(la.nota === 'Sin cebolla' && (await M.verCuenta(ana, ra.cuenta)).rondas[0].lineas[0].nota === 'Sin cebolla' && (await M.verCuenta(beto, ra.cuenta)).rondas.find((x) => !x.mia).lineas[0].nota === null, 'la nota de un plato la ve quien la escribió, no los demás de la mesa');
+      // Un resto que no llega a 50 centavos
+      const lz = (await q1(`select id::text from mesa_lineas where ronda_id = $1::bigint`, [rz.ronda])).id; await quieta(`update mesa_lineas set unit_cents = 10, total_cents = 30 where id = $1::bigint`, [lz]); await quieta(`update mesa_rondas set estado = 'preparando' where id = $1::bigint`, [rz.ronda]); await P.pasoRonda(kk.id, rz.ronda, 'servir');
+      ok((await cta(ra.cuenta)).estado === 'pagada', 'si falta menos de $0.50 la cuenta se cierra: ninguna tarjeta lo cobra');
+      await quieta(`update mesa_cuentas set cerrada_at = now() - interval '2 days' where id = $1::bigint`, [ra.cuenta]); await K.barrerMesas(ra.cuenta); ok((await q1(`select nota from mesa_lineas where id = $1::bigint`, [la.id])).nota === null, 'y su nota se vacía al día siguiente');
+      ok((await pista({ usuario: ana }, `delete from mesa_personas where cuenta_id = $1::bigint`, [ra.cuenta])) !== '', 'nadie se borra de una mesa para no deber'); }
     // El código nuevo
     const vieja = m2.cod; await P.guardarMesa(k.id, k.du, { id: m2.id, codigoNuevo: true }); m2.cod = (await q1(`select codigo as c from salon_mesas where id = $1::bigint`, [m2.id])).c;
     ok(!(await pide(caro, vieja, [{ item: k.taco, q: 1 }])).ok && (await M.mesaDelCodigo(vieja)) === null, 'con el código nuevo, el viejo deja de valer');

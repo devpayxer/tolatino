@@ -49,7 +49,7 @@ begin
     if old.estado = 'terminado' and (new.estado, new.total_cents, new.pm) is distinct from (old.estado, old.total_cents, old.pm) then raise exception 'chef: un plan terminado no vuelve' using hint = 'catering_paso'; end if;
     -- Otro monto, solo cuando la persona lo acepta: al reanudar y con su permiso de nuevo.
     if new.total_cents <> old.total_cents and not (old.estado = 'pausa' and new.estado = 'activo' and new.autorizo_at > old.autorizo_at) then raise exception 'chef: el precio de la visita es el que la persona aceptó' using hint = 'catering_monto'; end if;
-    if old.motivo = 'equipo' and old.estado = 'pausa' and new.estado = 'activo' and coalesce(acceso_texto(), '') not like 'sistema:%' then raise exception 'chef: lo pausó el equipo' using hint = 'catering_paso'; end if;
+    if old.motivo = 'equipo' and old.estado = 'pausa' and new.estado <> 'terminado' and (new.estado = 'activo' or new.motivo is distinct from 'equipo') and coalesce(acceso_texto(), '') not like 'sistema:%' then raise exception 'chef: lo pausó el equipo' using hint = 'catering_paso'; end if;
     if new.estado is distinct from old.estado then new.dicho_at := null; end if;
     if new.estado = 'activo' and old.estado = 'pausa' then new.fallos := 0; end if;
   end if;
