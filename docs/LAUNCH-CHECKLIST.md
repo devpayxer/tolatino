@@ -2770,7 +2770,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` nace apagado y es para todos a la vez. Encenderlo es del fundador, en Super Admin › Sistema, cuando estén servidas las secciones que quiera encender.
 - [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Pedir presupuesto» y «¿Qué carro tienes?».
 - [ ] **→ 9b** · (menor, pantalla de hoy) En Negocios, «Verificados», «Con cita», «A domicilio» y «Pago en línea» abren Buscar sin negocios (visto el 31 dic con el interruptor apagado). La pantalla nueva ya los trae; la de hoy no se toca porque la nueva la sustituye.
-- [ ] **→ 9b** · (menor, Cliente nuevo) El pin gris del dibujo es «cerrado»; aquí es «fuera de tu radio», como hoy. Para pintar cerrado, el mapa tendría que recibir el horario.
+- [ ] **→ 9b** · (menor, Cliente nuevo) En el mapa nuevo, los botones de acercar, alejar y volver tapan a medias las notas que caen debajo al abrir (dos en Comida, 31 dic). Mover el mapa las enseña.
 - [ ] **→ 9b** · (Cliente nuevo) Al encender `cliente.limpio`, 20 pruebas que leen el dibujo de hoy se ponen rojas y hay que pasarlas al nuevo antes (con el interruptor apagado siguen verdes): bus9t, c6-filtros-dieta, cat-auto-fam, cat018, cat019, cat020, cat021, ciu9t, ciudad, ciudad2, ciudad3, cms9f, com5e, hogar-buscar-problema, mapa, nav9t, pat002, tarAK, viajes-pantalla y vid001. No se quita ninguna.
 
 ## 30 dic · Cliente nuevo (LV, MG), secciones 3 y 6 — lo que quedó anotado

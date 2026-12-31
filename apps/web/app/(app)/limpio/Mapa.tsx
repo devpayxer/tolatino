@@ -2,7 +2,7 @@
 /* 30 dic (LV, MF) · El mapa en la app nueva del cliente, del dibujo aprobado: en el teléfono ocupa la pantalla y «Lista» lo cambia por la lista; en la computadora van los dos juntos. Lo que hace es lo
    de mapa/Mapa.tsx (useMapa): mismos pines, filtros, radio, arrastre y teselas propias. */
 import { Foto, fotoFondo } from "@tolatino/ui";
-import { enFrase, Ic, Nota, recoger, seguido, Verificado, SinFoto } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Ic, lineaNegocio, Nota, seguido, Verificado, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -28,15 +28,15 @@ function Fila({ b, v, m, on, alTocar }: { b: Pin; v: VistaMapa; m: M; on?: boole
   const donde = (b: Pin) => (conPin(b) ? (b.mi == null ? "" : E2(`a ${b.mi} mi`, `${b.mi} mi`)) : b.domicilio ? E2("va a tu casa", "comes to you") : E2("sin local", "no venue"));
   return (
     <button type="button" className="lc-filn" data-negocio={b.id} data-on={on ? "" : undefined} onClick={alTocar}><span className="lc-rf0"><SinFoto s={30} />{b.photo ? <Foto src={b.photo} alt="" ancho={192} /> : null}</span>
-      <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{b.reviews >= 5 && b.rating ? <><Nota r={b.rating.toFixed(1)} n={b.reviews} />, </> : null}{[donde(b), seguido(b.sub ?? "", v.lang === "es")].filter(Boolean).join(", ")}</small>{b.eta ? <small>{recoger(enFrase(b.eta), v.lang === "es")}</small> : null}{b.pro ? <small className="lc-abi">{E2("Destacado", "Featured")}</small> : null}</span></button>);
+      <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{b.reviews >= 5 && b.rating ? <><Nota r={b.rating.toFixed(1)} n={b.reviews} />, </> : null}{[donde(b), seguido(b.sub ?? "", v.lang === "es")].filter(Boolean).join(", ")}</small>{b.eta ? <small>{lineaNegocio([enFrase(b.eta)], v.lang === "es")}</small> : null}{b.pro ? <small className="lc-abi">{E2("Destacado", "Featured")}</small> : null}</span></button>);
 }
 function Lienzo({ v, m, med }: { v: VistaMapa; m: M; med: { W: number; H: number } }) {
   const { E2, caja, seleccion } = m;
   const por = useMemo(() => new Map(v.pins.map((b) => [b.id, b])), [v.pins]);
-  // Píldora con la nota si cabe; los destacados y el elegido van primero.
+  // Píldora con la nota si cabe; si no, un punto (el mismo negocio, sin sitio para su nota: acercar o tocarlo la enseña). Los destacados y el elegido van primero.
   const puestos: { x: number; y: number }[] = [], grandes = new Set<string>();
   for (const p of [...m.pins].sort((a, b) => b.z - a.z)) { if (p.on || !puestos.some((q) => Math.abs(q.x - p.x) < ANCHO_PIN && Math.abs(q.y - p.y) < ALTO_PIN)) { puestos.push(p); grandes.add(p.id); } }
-  const nota = (b: Pin) => (b.reviews >= 5 && b.rating ? b.rating.toFixed(1) : b.reviews ? "" : E2("Nuevo", "New"));
+  const nota = (b: Pin) => (b.reviews >= 5 && b.rating ? b.rating.toFixed(1) : E2("Nuevo", "New"));
   return (
           <div ref={caja} className="lc-mapa" data-screen-label="Mapa · pines" data-va={m.arrastrando ? "" : undefined} role="presentation" {...m.gestos} onClick={m.clicMapa}>
             {med.W ? <>
@@ -44,7 +44,7 @@ function Lienzo({ v, m, med }: { v: VistaMapa; m: M; med: { W: number; H: number
               <div className="lc-rad" style={{ left: `calc(50% + ${Math.round(m.rc[0])}px)`, top: `calc(50% + ${Math.round(m.rc[1])}px)`, width: m.rd, height: m.rd }} />
               <span className="lc-yo" aria-hidden="true" style={{ left: `calc(50% + ${Math.round(m.rc[0])}px)`, top: `calc(50% + ${Math.round(m.rc[1])}px)`, pointerEvents: "none" }} />
               {m.pins.map((p) => { const b = por.get(p.id)!, l = nota(b), mudo = !p.on && (!l || !grandes.has(p.id)); return (
-                <button key={p.id} type="button" className="lc-pinb" aria-label={p.name} data-pro={b.pro ? "" : undefined} data-casa={b.casa ? "" : undefined} data-fuera={b.dentro ? undefined : ""} data-mudo={mudo ? "" : undefined} data-on={p.on ? "" : undefined}
+                <button key={p.id} type="button" className="lc-pinb" aria-label={b.open === false ? `${p.name}, ${E2("cerrado", "closed")}` : p.name} data-ce={b.open === false ? "" : undefined} data-casa={b.casa ? "" : undefined} data-mudo={mudo ? "" : undefined} data-on={p.on ? "" : undefined}
                   style={{ left: `calc(50% + ${p.x}px)`, top: `calc(50% + ${p.y}px)`, zIndex: mudo ? p.z - 5 : p.z }} onClick={(e) => { e.stopPropagation(); if (!m.movio.current) m.setSel((mudo && e.detail > 0 && m.cercano(e, p.id)) || p.id); }}><span>{mudo ? null : l || p.name}</span></button>); })}
             </> : null}
             <div className="lc-mbt" onPointerDown={m.parar} onClick={m.parar}><button type="button" aria-label={E2("Acercar", "Zoom in")} onClick={() => m.setDz(Math.min(6, m.d + 1))}><Ic n="mas" s={20} /></button><button type="button" aria-label={E2("Alejar", "Zoom out")} onClick={() => m.setDz(Math.max(-2, m.d - 1))}><Ic n="menos" s={20} /></button>
@@ -72,7 +72,7 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
       <div className="lc-mapg">
         <div className="lc-mapd">
           <Lienzo v={v} m={m} med={med} />
-          {desk ? <p className="lc-ley"><span><i data-pro="" />{E2("Destacado", "Featured")}</span><span><i data-casa="" />{E2("Trabaja desde casa, zona aproximada", "Works from home, approximate area")}</span><span><i data-fuera="" />{E2("Fuera de tu radio", "Outside your radius")}</span></p> : null}
+          {desk ? <p className="lc-ley"><span><i />{E2("Abierto", "Open")}</span><span><i data-ce="" />{E2("Cerrado", "Closed")}</span><span><i data-casa="" />{E2("Trabaja desde casa, zona aproximada", "Works from home, approximate area")}</span></p> : null}
         </div>
         <div className="lc-mapl">
           <div className="lc-st"><p className="lc-gris">{v.total} {v.total === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}, {E2("el más cerca primero", "nearest first")}{v.ctx ? E2(", con tus filtros", ", with your filters") : ""}</p>{m.hayFiltros ? <button type="button" className="lc-lnk" onClick={sinFiltros}>{E2("Quitar filtros", "Clear filters")}</button> : null}</div>

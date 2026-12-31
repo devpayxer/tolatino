@@ -101,7 +101,7 @@ export function ListaNueva(p: ListaNuevaProps) {
         </div>
       </div>
       {movil ? <button type="button" className="lc-flot" data-abre-mapa="" onClick={cambia}><Ic n={mapaI} s={20} />{mapaL}</button> : null}
-      {hoja === "filtros" ? <Hoja t={txt.filters} cerrarL={cerrarL} onCerrar={cerrar} data-tl="HojaFiltros" pie={<>{limpio ? null : <EnlaceCat className="lc-b2" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat>}<button type="button" className="lc-gde" onClick={cerrar}>{p.n ? txt.seeN : txt.sinResultados}</button></>}><Filtros p={p} /></Hoja> : null}
+      {hoja === "filtros" ? <Hoja t={txt.filters} cerrarL={cerrarL} onCerrar={cerrar} data-tl="HojaFiltros" pie={<><EnlaceCat className="lc-b2" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat><button type="button" className="lc-gde" onClick={cerrar}>{p.n ? txt.seeN : txt.sinResultados}</button></>}><Filtros p={p} /></Hoja> : null}
       {hoja && hoja !== "filtros" ? <Hoja t={hoja.name} cerrarL={cerrarL} onCerrar={cerrar}>{hoja.address ? <p className="lc-gris" style={{ marginBottom: 12 }}>{hoja.address}</p> : null}
         {hoja.phone ? <a className="lc-lib" href={`tel:${hoja.phone}`} onClick={() => contarToqueSemilla(hoja.id, "categoria")}><span className="lc-cir"><Ic n="tel" /></span><span><b>{S.llamar}</b><small>{hoja.phone}</small></span><Ic n="sig" s={20} /></a> : null}
         {hoja.address ? <button type="button" className="lc-lib" onClick={() => abrirComoLlegar({ dir: hoja.address, nombre: hoja.name })}><span className="lc-cir"><Ic n="giro" /></span><span><b>{E2("Cómo llegar", "Directions")}</b><small>{hoja.address}</small></span><Ic n="sig" s={20} /></button> : null}

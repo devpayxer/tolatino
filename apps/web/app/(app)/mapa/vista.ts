@@ -30,7 +30,7 @@ export async function vistaMapa(sp: SPMapa, lang: Lang, loc: Awaited<ReturnType<
   const m: FiltroMapa = (["open", "ver", "pro"] as const).find((x) => x === sp.m) ?? "all";
   // 9m · ?caja= (pines por el recuadro visible, L63): solo cuando la pantalla vio el tope; el servidor lo valida.
   const caja = leerCaja(sp.caja);
-  const [res, n] = await Promise.all([negociosMapa(loc, { cat: c?.id ?? null, sub, filtros: fs, f: m, caja, grupos: comoLaLista ?? (comida && c ? pedidoGrupos(c.page, { filtros: comida.f, pais: comida.pais, tipo: comida.tipo, famSubs: comida.famSubs }) : undefined) }, lang), ctx ? Promise.resolve(null) : conteos(loc)]);
+  const [res, n] = await Promise.all([negociosMapa(loc, { cat: c?.id ?? null, sub, filtros: fs, f: m, caja, conHora: limpio, grupos: comoLaLista ?? (comida && c ? pedidoGrupos(c.page, { filtros: comida.f, pais: comida.pais, tipo: comida.tipo, famSubs: comida.famSubs }) : undefined) }, lang), ctx ? Promise.resolve(null) : conteos(loc)]);
   const cat = c ? cats.find((x) => x.id === c.id) ?? null : null;
   return {
     lang, ciudad: loc.c.name, rad: loc.rad, centro: [loc.lat, loc.lng], f: m, ctx, catSlug: cat?.slug ?? null,

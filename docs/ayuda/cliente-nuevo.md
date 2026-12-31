@@ -26,7 +26,8 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 | La foto dice **Cerrado** | Está cerrado ahora. Si se sabe, dice cuándo abre. |
 | No sabes en qué orden salen | En **Relevancia**, los abiertos van primero. Cámbialo en **Ordenar**. |
 | La etiqueta de la foto es muy corta | Es el resumen de la oferta. Entra al negocio para leerla entera. |
-| En el mapa ves puntos sin número | Son negocios sin calificación, o que quedan muy juntos. Toca uno para ver cuál es, o acércate. |
+| En el mapa ves puntos sin número | Son negocios que quedan muy juntos y su nota no cabe. Toca uno para ver cuál es, o acércate. |
+| Unas notas del mapa salen en negro y otras en gris | En negro, los que están abiertos ahora. En gris, los cerrados. |
 
 ## Preguntas frecuentes
 **¿Se pierde algo de lo que ya tenía?** No. Tu cuenta, tus guardados, tus pedidos y tus direcciones son los mismos.

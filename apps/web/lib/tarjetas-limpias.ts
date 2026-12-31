@@ -1,5 +1,5 @@
 import "server-only";
-import { deliveryPrimero, dosDatos, enLinea, horaAbierto, recoger } from "@tolatino/ui/limpio-frase";
+import { enLinea, horaAbierto, lineaNegocio } from "@tolatino/ui/limpio-frase";
 import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
 import { createElement, type ReactNode } from "react";
 import { nombresSub, type Resultado } from "./categoria";
@@ -23,6 +23,6 @@ export function deLista(t: Tarjeta[], cards: DeCategoria[], que: string[], es: b
     /* «Camión» y «Hecho en casa» van sobre la foto; la hora de cierre, solo si no hay delivery, recoger ni otro dato que decir. */
     const tipo = c.pildoras.find((y) => /^(Camión|Food truck|Hecho en casa|Home-made)$/.test(y.texto)), datos = c.pildoras.filter((y) => y !== tipo && y.tono !== "oferta").map((y) => enLinea(y.texto));
     return { ...x, que: q, ...sinFoto({ ...x, video: null }, cat), video: null, donde: c.meta.split(" · ").filter((y) => y !== q && !/^\d+ (años|years)$/i.test(y)).join(" · "), offer: c.pildoras.find((y) => y.tono === "oferta")?.texto ?? (tipo ? tipo.texto : null),
-      linea: recoger(dosDatos(datos.length ? datos : x.chips.length ? deliveryPrimero(x.chips.map((y) => enLinea(y.label))) : dicho, es), es) };
+      linea: lineaNegocio(datos.length ? datos : x.chips.length ? x.chips.map((y) => enLinea(y.label)) : dicho, es) };
   });
 }

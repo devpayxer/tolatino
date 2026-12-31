@@ -26,6 +26,8 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
   const botonPregunta = (clase: string) => <button type="button" className={clase} onClick={preguntar}><Ic n="gente" s={19} />{E2("Pregúntale al barrio", "Ask the neighborhood")}</button>;
   const botonRec = (clase: string) => <button type="button" className={clase} onClick={() => va(recomendar)}><Ic n="tienda" s={19} />{t.rec}</button>;
 
+  // Las otras especialidades de lo buscado; la de la fila de arriba no se repite. Se quedan porque la mayoría no se alcanza desde Negocios (la lista filtra por familias).
+  const arriba = R.tab === "all" && !R.nada ? R.top?.href : undefined, otras = R.subsLado.filter((s) => s.href !== arriba);
   const VER = E2("Ver todo", "See all");
   const vecinos = (lineas: number, n = 99) => <div className="lc-bq-filas">{vecL.slice(0, n).map((x) => <VecinoFila key={x.id} x={x} es={es} lineas={lineas} onIr={va} />)}</div>;
   const lineaFija = <p className="lc-bq-nota">{es ? LINEA_FIJA.es : LINEA_FIJA.en}</p>;
@@ -152,6 +154,6 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
           <div className="lc-bq-otros">{botonAlerta("lc-lnk")}{botonRec("lc-lnk")}</div>
         </div>
       )}
-      {R.subsLado.length > 0 ? <section className="lc-bq-subs"><h2 className="lc-bq-h2">{llano(t.catsU)}</h2><div className="lc-bq-opps">{R.subsLado.map((s) => <button key={s.href} type="button" className="lc-opp" onClick={() => va(s.href)}>{s.l}<small>{llano(s.m)}</small></button>)}</div></section> : null}
+      {otras.length > 0 ? <section className="lc-bq-subs"><h2 className="lc-bq-h2">{llano(t.catsU)}</h2><div className="lc-bq-opps">{otras.map((s) => <button key={s.href} type="button" className="lc-opp" onClick={() => va(s.href)}>{s.l}<small>{llano(s.m)}</small></button>)}</div></section> : null}
     </div>);
 }

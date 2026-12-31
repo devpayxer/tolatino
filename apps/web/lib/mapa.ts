@@ -14,6 +14,7 @@ export const MAPA_MAX = 400;
 export type Pin = {
   id: string; name: string; pro: boolean; verified: boolean; rating: number | null; reviews: number; mi: number | null;
   lat: number | null; lng: number | null; casa: boolean; domicilio: boolean; dentro: boolean; sub: string | null; eta: string | null; photo: string | null;
+  /* Solo la app nueva: abierto a esta hora (la misma regla de toda la app). */ open?: boolean;
 };
 export type FiltroMapa = "all" | "open" | "ver" | "pro";
 
@@ -29,7 +30,7 @@ export function leerCaja(x: unknown): Caja | null {
   return [s, w, n, e];
 }
 
-export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub: Regla | null; filtros: string[]; f: FiltroMapa; caja?: Caja | null; /* C-1 · país, tipo de comida y «Cómo lo quieres» de Comida, como en la lista. */ grupos?: PedidoGrupos }, lang: Lang) {
+export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub: Regla | null; filtros: string[]; f: FiltroMapa; caja?: Caja | null; conHora?: boolean; /* C-1 · país, tipo de comida y «Cómo lo quieres» de Comida, como en la lista. */ grupos?: PedidoGrupos }, lang: Lang) {
   const params: unknown[] = [loc.ciudad, lang];
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const w: string[] = [];
@@ -48,7 +49,7 @@ export async function negociosMapa(loc: Ubicacion, o: { cat: string | null; sub:
             (b.geo_publico is not null and b.works_from_home) as casa, (b.service_radius_mi is not null) as domicilio,
             (b.geo_publico is null or st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)) as dentro,
             (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")}) order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id) limit 1) as sub,
-            b.category_attrs->'tarjeta'->'eta'->>$2 as eta, ${FOTO("b")},
+            b.category_attrs->'tarjeta'->'eta'->>$2 as eta, ${FOTO("b")},${o.conHora ? " negocio_abierto(b.id, t.t) as open," : ""}
             count(*) over () as total,
             count(*) filter (where b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, c.default_radius * 1609.34)) over () as adentro,
             count(*) filter (where b.geo_publico is null) over () as sinpin
