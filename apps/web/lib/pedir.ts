@@ -855,7 +855,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (conTarjeta && T?.cuenta && pm) {
       if (p.pago?.cartera != null) { const w = await carteraVale(b.id, p.pago.cartera, pm, { hoy: !E && !AP && !PCM, alcohol: conAlcohol }); if (!w.ok) { await c.query("rollback"); return no(w.msg.es, w.msg.en, { tarjeta: true }); } cartera = w.cartera; }
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
-      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno, cartera }, c);
+      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, cartera, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
       const retenido: Retenida = { pi: ret.pi, que: { es: "Un pedido de comida que no se guardó", en: "A food order that was not saved" }, monto: total, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {

@@ -7,7 +7,7 @@ set local statement_timeout = '1min';
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
 select v.key, v.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
   from (values
-    ('biz_ajuste_equipo', 'biz', 'biz_enc_cx', '{"es":"To’Latino quitó un ajuste de tus pedidos","en":"To’Latino removed one of your order settings"}', '{"es":"{ajuste}. Motivo: {motivo}. Puedes volver a ponerlo en tu panel.","en":"{ajuste_en}. Reason: {motivo}. You can set it again in your panel."}')
+    ('biz_ajuste_equipo', 'biz', 'biz_enc_cx', '{"es":"To’Latino quitó un ajuste de tus pedidos","en":"To’Latino removed one of your order settings"}', '{"es":"{ajuste}. Motivo: {motivo}. Puedes volver a ponerlo en tu panel.","en":"{ajuste}. Reason: {motivo}. You can set it again in your panel."}')
   ) v(key, grp, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 

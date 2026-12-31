@@ -21182,6 +21182,7 @@ const guardianes = {
       ["apps/web/lib/medida-equipo.ts", "cerrarMedida", N, String.raw`c, s\.id, v\.biz`, /update medidas set/], ["apps/web/lib/medida-equipo.ts", "cerrarMedida", P, String.raw`c, s\.id, v\.uid`, /update medidas set/], // C-7c
       ["apps/web/lib/semana-equipo.ts", "tomado", N, String.raw`c, s\.id, k\.biz`, /return \{ ok: true, k \}/], ["apps/web/lib/semana-equipo.ts", "tomado", P, String.raw`c, s\.id, k\.uid`, /return \{ ok: true, k \}/], // C-10 · las tres que tocan un plan lo toman aquí
       ["apps/web/lib/camion-equipo.ts", "cancelarParadaEquipo", N, String.raw`c, s\.id, p\.biz`, /update camion_paradas set/], ["apps/web/lib/camion-equipo.ts", "cancelarParadaEquipo", P, String.raw`c, s\.id, \.\.\.U`, /update camion_paradas set/], // C-9
+      ["apps/web/lib/admin-comida.ts", "quitarAjusteComida", N, String.raw`c, s\.id, x\.negocio`, /update delivery_settings set/], ["apps/web/lib/admin-comida.ts", "devolverPropinaEquipo", N, String.raw`db\(\), s\.id, p\.negocio`, /devolverPago\(/], ["apps/web/lib/admin-comida.ts", "devolverPropinaEquipo", P, String.raw`db\(\), s\.id, p\.quien`, /devolverPago\(/], // C-7 y C-4b
       ["apps/web/lib/semana-equipo.ts", "devolverSemanaEquipo", N, String.raw`c, s\.id, w\.biz`, /update semanas set/],
       [AN, "paradaLlamada", N, String.raw`c, s\.id, q\.biz`, /marcarLlamada\(c, /], // Doctores · avisar por teléfono de una cita de un consultorio suspendido
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
@@ -21400,6 +21401,7 @@ const guardianes = {
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo", "suspenderSalud", "paradaLlamada"].map((x) => [x, x === "paradaLlamada" ? [] : ["hacer"]])),
       [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] }, [A + "acciones-fogon.ts"]: { ventaCancelar: ["cancelarVentaEquipo"] }, [A + "acciones-medida.ts"]: { medidaCerrar: ["cerrarMedida"] },
       [A + "acciones-camion.ts"]: { camionCancelarEquipo: ["cancelarParadaEquipo"] }, // C-9
+      [A + "acciones-comida.ts"]: { comidaQuitarAjuste: ["quitarAjusteComida"], propinaDevolver: ["devolverPropinaEquipo"] }, // C-7 y C-4b
       [A + "acciones-semana.ts"]: { semanaSaltarPlan: ["saltarProxima"], semanaTerminarPlan: ["terminarPlanEquipo"], semanaDevolverPersona: ["devolverUna"], semanaDevolverTodo: ["devolverSemanaEquipo"] }, // C-10
       [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
       [AD]: { pagosPausar: [], pagosPausarAnterior: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"], pedidoCerrarEquipo: ["cerrarPedidoEquipo"] }, [A + "acciones-viajes-equipo.ts"]: { viajeEquipoAccion: ["viajeEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
@@ -39009,6 +39011,7 @@ const guardianes = {
         simPayoutResultado: [false, (P, x) => P.simPayoutResultado(x.po, "paid")],
         cliente: [false, (P, x) => P.cliente("00000000-0000-4000-8000-000000000001", x.pm)],
         intento: [true, (P, x) => P.intento(x.pi)],
+        carteraDe: [false, (P, x) => P.carteraDe(x.pm)], // C-7b · solo lectura; el simulado lo dice su propio id
         simBanco: [false, (P, x) => P.simBanco(x.pi, true)],
         huella: [false, (P, x) => P.huella(x.pm)],
         subirEvidencia: [false, (P, x) => P.subirEvidencia({ cuerpo: Buffer.from("x"), nombre: "a.pdf", tipo: "application/pdf", idem: "g-ev", sim: x.file })],

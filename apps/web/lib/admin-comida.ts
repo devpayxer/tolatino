@@ -2,8 +2,10 @@ import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { auditar, type Staff } from "./admin";
 import { devolverPago } from "./cobros";
+import { db } from "./db";
 import { motivoDinero, usd } from "./dinero-comun";
 import { CARTERAS, type Cartera } from "./pagos/carteras";
+import { cuantosParaOtra, esParaOtra } from "./recibe-otra";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import type { Tramo } from "./tramos-envio";
 import { tramosTexto } from "./tramos-panel";
@@ -38,34 +40,29 @@ export async function comida360(s: Staff, negocio: string): Promise<Comida360 | 
        from businesses b left join business_stats_cache k on k.business_id = b.id left join delivery_settings d on d.business_id = b.id left join menu_settings m on m.business_id = b.id
       where b.id = $1 and b.category_id = 'NEG-FOOD' and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [negocio, s.ciudadesRol])).rows[0];
   if (!b) return null;
-  const mes = (await qAcceso<{ pedidos: number; otra: number; pn: number; pc: number; car: { k: Cartera; n: number }[] }>({ equipo: s.id },
+  const mes = (await qAcceso<{ pedidos: number; pn: number; pc: number; car: { k: Cartera; n: number }[] }>({ equipo: s.id },
     `select (select count(*)::int from operations o where o.business_id = $1 and o.kind = 'order' and o.sent_at > now() - interval '30 days') as pedidos,
-            (select count(*)::int from operation_recibe r join operations o on o.id = r.operation_id where o.business_id = $1 and o.kind = 'order' and o.sent_at > now() - interval '30 days') as otra,
             count(*) filter (where p.kind = 'tip')::int as pn, coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.kind = 'tip'), 0)::int as pc,
             (select coalesce(json_agg(json_build_object('k', z.k, 'n', z.n) order by z.n desc, z.k), '[]') from (select y.cartera as k, count(*)::int as n from payments y where y.business_id = $1 and y.cartera is not null and y.created_at > now() - interval '30 days' and y.status not in ('failed', 'released') group by 1) z) as car
        from payments p where p.business_id = $1 and p.created_at > now() - interval '30 days' and p.status in ('captured', 'partially_refunded', 'refunded')`, [negocio])).rows[0]!;
-  return { ...b, mes: { pedidos: mes.pedidos, otraPersona: mes.otra, propinas: { n: mes.pn, cents: mes.pc }, carteras: mes.car } };
+  return { ...b, mes: { pedidos: mes.pedidos, otraPersona: await cuantosParaOtra(s.id, negocio), propinas: { n: mes.pn, cents: mes.pc }, carteras: mes.car } };
 }
 
 /* Lo de un pedido, para Transacciones. null = no es un pedido, no está en sus ciudades o su rol no ve dinero. */
 export type PedidoComida = { cartera: { k: Cartera; n: string } | null; otraPersona: boolean; propinaPedido: number; despues: { pago: string; cents: number; devuelto: number; estado: string; at: string | null; repartidor: boolean } | null };
 export async function pedidoComida(s: Staff, numero: string): Promise<PedidoComida | null> {
   if (!s.puede("tx", "ver") || !/^\d{1,12}$/.test(numero)) return null;
-  const f = (await qAcceso<Omit<PedidoComida, "cartera"> & { car: Cartera | null }>({ equipo: s.id },
-    `select (select p.cartera from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as car, exists (select 1 from operation_recibe r where r.operation_id = o.id) as "otraPersona", o.tip_cents as "propinaPedido",
+  const f = (await qAcceso<Omit<PedidoComida, "cartera" | "otraPersona"> & { car: Cartera | null; op: string }>({ equipo: s.id },
+    `select (select p.cartera from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as car, o.id::text as op, o.tip_cents as "propinaPedido",
             (select json_build_object('pago', p.id::text, 'cents', p.amount_cents, 'devuelto', p.refunded_cents, 'estado', p.status, 'at', to_char(coalesce(p.captured_at, p.held_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'repartidor', o.driver_id is not null)
                from payments p where p.operation_id = o.id and p.kind = 'tip' and p.status not in ('released', 'failed') order by p.id desc limit 1) as despues
        from operations o where o.number = $1 and o.kind = 'order' and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.ciudadesRol])).rows[0];
   if (!f) return null;
-  const { car, ...x } = f;
-  return { ...x, cartera: car ? { k: car, n: CARTERAS[car].n } : null };
+  const { car, op, ...x } = f;
+  return { ...x, otraPersona: await esParaOtra(s.id, op), cartera: car ? { k: car, n: CARTERAS[car].n } : null };
 }
 
 /* Quitarle al negocio un ajuste mal puesto: vuelve a lo de fábrica (un solo precio de envío; sin tope). Lo ya pedido no cambia y el negocio puede volver a ponerlo. */
-const QUE = {
-  tramos: { es: "Tu envío por distancia. Vuelve a tu precio único", en: "Your delivery by distance. Back to your single price" },
-  tope: { es: "El tope de tu cocina cada 15 minutos", en: "Your kitchen’s limit every 15 minutes" },
-} as const;
 export async function quitarAjusteComida(s: Staff, x: { negocio: string; que: string; motivo: unknown }): Promise<{ ok: true } | No> {
   if (!s.puede("neg", "retirar")) return no("Tu rol no cambia lo de un negocio.", "Your role does not change a business’s settings.");
   const que = x.que === "tramos" || x.que === "tope" ? x.que : null, m = motivoDinero(x.motivo, { min: 3, max: 200 });
@@ -82,7 +79,7 @@ export async function quitarAjusteComida(s: Staff, x: { negocio: string; que: st
     return { ok: true };
   });
   if (!r.ok) return r;
-  await (await import("./avisos")).avisarNegocio(x.negocio, "biz_ajuste_equipo", { ajuste: QUE[que].es, ajuste_en: QUE[que].en, motivo: m.m }, { href: `/panel/${x.negocio}/negocio` });
+  await (await import("./avisos")).avisarNegocio(x.negocio, "biz_ajuste_equipo", { ajuste: que === "tramos" ? { es: "Tu envío por distancia. Vuelve a tu precio único", en: "Your delivery by distance. Back to your single price" } : { es: "El tope de tu cocina cada 15 minutos", en: "Your kitchen’s limit every 15 minutes" }, motivo: m.m }, { href: `/panel/${x.negocio}/negocio` });
   return { ok: true };
 }
 
@@ -96,8 +93,8 @@ export async function devolverPropinaEquipo(s: Staff, x: { numero: string; motiv
     `select p.id::text, p.amount_cents as n, p.refunded_cents as dev, o.city_id as city, o.id::text as op, o.business_id as negocio, o.user_id::text as quien, cobro_en_disputa(p.id) as disputa
        from operations o join payments p on p.operation_id = o.id and p.kind = 'tip' and p.status in ('captured', 'partially_refunded') where o.number = $1 and o.kind = 'order' and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(x.numero), s.ciudadesRol])).rows[0];
   if (!p) return no("Ese pedido no tiene una propina de después por devolver.", "That order has no later tip to refund.");
-  if (await esSuPersona((await import("./db")).db(), s.id, p.quien)) return no("Ese dinero es para tu cuenta: la devolución la hace otra persona del equipo.", "That money goes to your account: another team member makes the refund.");
-  if (await esSuNegocio((await import("./db")).db(), s.id, p.negocio)) return no("Ese dinero es de un negocio tuyo: lo decide otra persona del equipo.", "That money belongs to a business of yours: another team member decides.");
+  if (await esSuPersona(db(), s.id, p.quien)) return no("Ese dinero es para tu cuenta: la devolución la hace otra persona del equipo.", "That money goes to your account: another team member makes the refund.");
+  if (await esSuNegocio(db(), s.id, p.negocio)) return no("Ese dinero es de un negocio tuyo: lo decide otra persona del equipo.", "That money belongs to a business of yours: another team member decides.");
   if (p.disputa) return no("El banco tiene una disputa de este cobro: no se devuelve desde aquí.", "The bank has a dispute on this charge: it is not refunded from here.");
   const cents = p.n - p.dev;
   const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "admin", actorId: s.id, motivo: m.m, idem: `adm-${x.clave}`, visto: { devuelto: p.dev } },

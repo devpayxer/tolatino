@@ -103,7 +103,7 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
   const cliente = await pasarela.cliente(x.userId, x.pm).catch(() => null);
   // 9k · Con quien paga: si el banco pide 3-D Secure, la verificación queda a su nombre y la pantalla la completa en la hoja (lib/pagos/verificacion.ts).
   const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio },
-    ...(aNombreDe ? { aNombreDe } : {}), ...(x.cartera ? { cartera: x.cartera } : {}), usuario: { id: x.userId, negocio: x.negocio } });
+    ...(x.cartera ? { cartera: x.cartera } : {}), ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });
   // 9al-3 · La pasarela misma contesta a nombre de quién salió (aNombreDe, solo con alcohol): se anota con el resultado (registrarRetencion).
   return { ...r, comision: fee, servicio, llave: base };
 }

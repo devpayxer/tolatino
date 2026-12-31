@@ -7,14 +7,6 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
-alter table payments add column if not exists cartera text;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'payments_cartera') then
-    alter table payments add constraint payments_cartera check (cartera in ('apple', 'google', 'cashapp')) not valid;
-  end if;
-end $$;
-comment on column payments.cartera is 'Con qué cartera se pagó: apple, google o cashapp. Nula: con tarjeta.';
-
 insert into feature_flags (key, enabled, scopable, note) values
   ('pagos.apple_pay', false, true, 'C-7b · Pagar un pedido de Comida con Apple Pay. Antes, en Stripe: registrar el dominio. Por ciudad.'),
   ('pagos.google_pay', false, true, 'C-7b · Pagar un pedido de Comida con Google Pay. Antes, en Stripe: registrar el dominio. Por ciudad.'),
@@ -22,4 +14,11 @@ insert into feature_flags (key, enabled, scopable, note) values
 on conflict (key) do nothing;
 
 select tolatino_privilegios();
+-- La tabla grande, al final: el candado dura lo que tarda el commit.
+alter table payments add column if not exists cartera text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'payments_cartera') then
+    alter table payments add constraint payments_cartera check (cartera in ('apple', 'google', 'cashapp')) not valid;
+  end if;
+end $$;
 commit;

@@ -25,8 +25,10 @@ begin
   if not flag_en_ciudad('comida.propina_despues', o.city_id) then raise exception 'propina: apagada en esta ciudad' using errcode = '23514', hint = 'propina_no_toca'; end if;
   return new;
 end $$;
+-- Va después de payments_sin_propina_drive (la base los corre por nombre): con DoorDash el motivo es ese.
 drop trigger if exists payments_propina_despues on payments;
-create trigger payments_propina_despues before insert or update of kind, operation_id on payments for each row when (new.kind = 'tip') execute function payments_propina_despues();
+drop trigger if exists payments_tip_despues on payments;
+create trigger payments_tip_despues before insert or update of kind, operation_id on payments for each row when (new.kind = 'tip') execute function payments_propina_despues();
 revoke execute on function payments_propina_despues() from public;
 
 insert into feature_flags (key, enabled, scopable, note) values

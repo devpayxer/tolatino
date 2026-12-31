@@ -1,7 +1,7 @@
 # Cocina, cierre del día, informes y clientes · Kitchen, end of day, reports and clients
 
 _Pantallas: panel del negocio de Comida: **Entrega**, **Lo que vendes**, **Hoy**, **Cobros** y **Clientes**, teléfono y escritorio.
-Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Versión: 31 dic 2026. Audiencia: negocio. Tema: pedidos._
+Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Versión: 31 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Combos y platos por libra (Pro):** se piden y se pagan en la app con su precio completo. Cada parte del combo descuenta su inventario.

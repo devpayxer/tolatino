@@ -172,7 +172,7 @@ const simId = (p: string) => `${p}_sim_${randomBytes(9).toString("hex")}`;
    otro cobro: lleva su propia llave (`<idem>-a-<cuenta>`), así un intento (o una verificación del banco) de un vendedor nunca se reusa para otro. Sin él,
    nada cambia: ni un parámetro ni un byte de lo que se manda a Stripe; en el simulador, la misma fila con on_behalf_of null. Quién lo decide:
    lib/cobros.ts › retenerPedido (y lo heredan el extra por peso y la renovación); la base lo exige en payments (0441, payments_alcohol_obo). */
-type InRetener = { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; pago?: string; meta: Record<string, string>; fuera?: boolean; usuario?: Quien; verif?: { kind: "renta"; op: string }; aNombreDe?: string | null; cartera?: Cartera | null /* C-7b · la que ya comprobó carteras › carteraVale */ };
+type InRetener = { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; pago?: string; meta: Record<string, string>; fuera?: boolean; usuario?: Quien; verif?: { kind: "renta"; op: string }; cartera?: Cartera | null /* C-7b · la que ya comprobó carteras › carteraVale */; aNombreDe?: string | null };
 const ACCT = /^acct_[A-Za-z0-9_-]{1,200}$/;
 /* 9al-3 · El vendedor pedido: null (lo de siempre), la cuenta (= el destino), o «malo» (otra cuenta o un id que no es de cuenta: no se manda nada). */
 const vendedor = (aNombreDe: string | null | undefined, destino: string): string | null | "malo" => (aNombreDe == null ? null : ACCT.test(aNombreDe) && aNombreDe === destino ? aNombreDe : "malo");

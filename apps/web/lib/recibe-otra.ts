@@ -65,3 +65,7 @@ export async function recibeDelReparto(userId: string): Promise<Map<string, Reci
   const r = await qAcceso<Recibe & { num: string }>({ usuario: userId }, `select o.number as num, r.nombre, r.telefono, r.nota from recibe_de_reparto($1::uuid) r join operations o on o.id = r.operation_id`, [userId]);
   return new Map(r.rows.map((x) => [x.num, { nombre: x.nombre, telefono: x.telefono, nota: x.nota }]));
 }
+/* Para el Super Admin: solo si lo hay y cuántos, nunca de quién. */
+export const esParaOtra = async (equipo: string, opId: string): Promise<boolean> => !!(await qAcceso({ equipo }, `select 1 from operation_recibe r where r.operation_id = $1::bigint`, [enteroONulo(opId)])).rowCount;
+export const cuantosParaOtra = async (equipo: string, negocio: string): Promise<number> =>
+  (await qAcceso<{ n: number }>({ equipo }, `select count(*)::int as n from operation_recibe r join operations o on o.id = r.operation_id where r.business_id = $1 and o.kind = 'order' and o.sent_at > now() - interval '30 days'`, [negocio])).rows[0]!.n;

@@ -97,7 +97,7 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
       if (rq.method === 'GET') { const id = u.split('/').pop(); return id.startsWith('pm_err') ? fin({ error: { type: 'api_error' } }, 500) : fin(id.startsWith('pm_cash') ? { id, type: 'cashapp' } : { id, type: 'card', card: { brand: 'visa', last4: '4242', wallet: id.startsWith('pm_apple') ? { type: 'apple_pay' } : id.startsWith('pm_google') ? { type: 'google_pay' } : null } }); }
       llego.push(p); fin({ id: `pi_${B.replace('-', '')}${llego.length}`, status: p.get('payment_method').startsWith('pm_cash') ? 'requires_action' : 'requires_capture', amount: Number(p.get('amount')), client_secret: 'x', payment_method: { card: null } }); }); });
     await new Promise((z) => srv.listen(0, '127.0.0.1', z));
-    Object.assign(process.env, { TOLATINO_ENTORNO: 'pruebas', STRIPE_SECRET_KEY: 'sk_test_c7', STRIPE_API_BASE: `http://127.0.0.1:${srv.address().port}` });
+    Object.assign(process.env, { TOLATINO_ENTORNO: 'pruebas', STRIPE_SECRET_KEY: `sk_test_${crypto.randomBytes(9).toString('hex')}`, STRIPE_API_BASE: `http://127.0.0.1:${srv.address().port}` });
     const de = async (pm) => PAS.pasarela.carteraDe(pm), cual = [await de('pm_appleX1'), await de('pm_googleX1'), await de('pm_cashX1'), await de('pm_cardX1'), await de('pm_errX1')];
     ok(cual.join() === 'apple,google,cashapp,,sin_respuesta', 'con cuál se pagó lo dice Stripe; sin respuesta, no se da por buena', cual);
     const ret = (pm, cartera) => PAS.pasarela.retener({ centavos: 2000, comision: 200, destino: 'acct_1C7', pm, cartera, idem: `c7-${crypto.randomUUID()}`, meta: { order: 'X' } });
