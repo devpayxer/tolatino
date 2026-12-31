@@ -47,7 +47,7 @@ const B = ENT.B, BIZ = 'sabor-dominicano', CAP = path.join(ENT.S, 'cap', 'c6f-')
       await q.goto(`${B}/buscar?q=${E('tostones', 'tostones')}&tab=itm`);
       const chip = q.locator('[data-dieta=halal]').locator('visible=true').first(); await chip.waitFor({ timeout: 15000 });
       const filas = () => q.locator('[data-screen-label="APP-BUSCAR · pestaña platos y servicios"]').innerText();
-      const a = await filas(); await ((await q.locator('[data-lc]').count()) ? chip : chip.getByRole('button')).click(); await q.waitForURL(/id=halal/, { timeout: 15000 }); await q.waitForTimeout(500);
+      const a = await filas(); await chip.getByRole('button').click(); await q.waitForURL(/id=halal/, { timeout: 15000 }); await q.waitForTimeout(500);
       const d = await filas(); ok(/Tostones/i.test(d) && d.length <= a.length && !/Pica pollo/i.test(d), `${n}: «Halal» deja solo el plato que lo declara`, d.slice(0, 300));
       { const nums = [...d.matchAll(/^(?:Todos|All|Comida|Food) (\d+)$/gm)].map((x) => +x[1]), pla = (d.match(/Tostones/gi) || []).length; ok(nums.length >= 1 && nums[0] < +(a.match(/^(?:Todos|All) (\d+)$/m)?.[1] ?? 0) && nums.every((x) => x === nums[0]), `${n}: los números cuentan lo filtrado (${nums} de ${a.match(/^(?:Todos|All) (\d+)$/m)?.[1]}; ${pla})`, d.slice(0, 200)); }
       await q.screenshot({ path: `${CAP}${n}-2-buscar.png` });

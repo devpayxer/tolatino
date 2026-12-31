@@ -1,4 +1,3 @@
-import { clienteLimpio } from "@/lib/cliente-limpio";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -22,5 +21,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" && b.dep > 0 ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   const p = sp.p && /^\d{1,2}$/.test(sp.p) ? Number(sp.p) : 2;
-  return <ReservarNoche limpio={await clienteLimpio()} b={b} es={lang === "es"} pago={pago} yo={!!u} pax0={p} />;
+  return <ReservarNoche b={b} es={lang === "es"} pago={pago} yo={!!u} pax0={p} />;
 }

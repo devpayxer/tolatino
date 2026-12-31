@@ -4,7 +4,6 @@
    los más cerca; quien no puede tomarlo dice por qué y no se elige). Con un solo negocio, la pantalla lo dice y no promete comparar. Gratis, no te compromete. Compuesto con el sistema de diseño. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { visitaCero } from "@/lib/oficios-texto";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -20,20 +19,15 @@ import { refrescar } from "@/lib/nativo/senal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd as dinero } from "@/lib/dinero-comun";
 import { fotoFondo } from "@tolatino/ui";
-import { admitePq } from "@/lib/solicitudes-comun";
-import { lleno, TEL_NOTA, type YaAbierta } from "../../../limpio/pedir-comun";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
-// La vista del dibujo aprobado (cliente.limpio): se pide solo con el interruptor encendido.
-const PresupuestoCasaL = dynamic(() => import("./limpio/Vistas").then((m) => m.PresupuestoCasaL), { loading: () => null });
-const HojaL = dynamic(() => import("../limpio/ServOficios").then((m) => m.HojaCasaL), { loading: () => null });
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["techo", E2("Techo", "Roof")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apagado, limpio = false, ya = null }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; plazoH: number; maxN: number; pide: AskServicio | null; apagado: boolean; limpio?: boolean; ya?: YaAbierta }) {
+export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apagado }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; plazoH: number; maxN: number; pide: AskServicio | null; apagado: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -72,22 +66,6 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
   const aviso = apagado ? E2("Por ahora no se puede pedir presupuesto a varios negocios.", "Asking several businesses for an estimate is not available right now.")
     : !puede ? (cands.some((c) => c.motivo === "sin_punto") ? E2("No pudimos ubicar tu casa. Revisa la dirección para ver quién llega.", "We could not locate your home. Check the address to see who can reach you.") : E2("Ahora ningún negocio que hace este trabajo llega hasta tu casa.", "No business that does this job reaches your home right now."))
     : solo ? E2("Por ahora solo un negocio de tu zona hace este trabajo. Le mandas la solicitud a él; no hay otros para comparar.", "Only one business in your area does this job right now. Your request goes to them; there are no others to compare.") : null;
-  const dice = (c: CandPq, full: boolean, y = " · ") => !c.ok ? (c.motivo === "sin_punto" ? E2("No pudimos ubicar tu casa", "We could not locate your home") : c.motivo === "duenos" ? E2("Solo trabaja con dueños de casa", "Only works with homeowners") : E2("No llega hasta tu casa", "Does not reach your home")) : full ? E2(`Ya elegiste ${tope}`, `You already picked ${tope}`)
-                : `${c.visita ? `${E2("Visita ", "Visit ")}${dinero(c.visita)}` : visitaCero({}, es).corto}${c.millas != null ? `${y}${c.millas} mi` : ""}${c.dias ? E2(`${y}${c.dias[0]}–${c.dias[1]} días`, `${y}${c.dias[0]}–${c.dias[1]} days`) : ""}`;
-  const boton = `${E2("Pedir ", "Ask ")}${n || ""}${n === 1 ? E2(" presupuesto", " for an estimate") : E2(" presupuestos", " for estimates")}`, volver = () => router.push(`/n/${op.negocio.id}?tab=svc`);
-  const rangos = E2("Son rangos para comparar; el presupuesto por línea sale en la visita. Apruebas cada parte.", "These are ranges to compare; the line-by-line estimate comes at the visit. You approve each part.");
-  const poner = (id: string, on: boolean) => setSel(on ? sel.filter((x) => x !== id) : [...sel, id]), quitarFoto = (id: string) => setFotos((L) => L.filter((z) => z.id !== id));
-  if (limpio) {
-    // Lo primero que falta, con las palabras del modelo y en el orden de la pantalla: lo dice el botón.
-    const tel = TEL_NOTA.test(`${nota} ${medidas}`), falta = tel ? E2("Quita el teléfono del texto", "Remove the phone number") : !v.casa ? E2("Agrega tu casa", "Add your home") : !puede && !apagado ? E2("No llegan hasta esa casa", "They do not reach that home")
-      : nota.trim().length < 10 ? E2("Cuenta qué necesitas", "Say what you need") : fotosM === "req" && !fotos.length ? E2("Falta una foto", "Add a photo") : !n ? E2("Escoge a quién pedirle", "Choose who to ask") : null;
-    const otro = (id: string) => { if (id === svcId) return; setRps([]); setSeguro(null); setSel([op.negocio.id]); router.replace(`${location.pathname}?s=${id}`, { scroll: false }); };
-    return <PresupuestoCasaL es={es} volver={volver} ya={ya} of={v} cp={cp} alCasa={() => v.setSheet("casa")} trabajos={op.servicios.filter((x) => admitePq(op.rubro, x.k, { cta: x.cta })).map((x) => ({ k: x.id, t: nm(x.name), on: x.id === svcId, al: () => otro(x.id) }))}
-      areas={AREAS(es).map(([k, t]) => ({ k, t, on: areas.includes(k), al: () => setAreas(areas.includes(k) ? areas.filter((z) => z !== k) : [...areas, k]) }))} nota={nota} onNota={setNota} medidas={medidas} onMedidas={setMedidas} tel={tel}
-      pide={pide} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} conFotos={conFotos} fotosOpc={fotosM === "opt"} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={quitarFoto} aviso={aviso} avisoOjo={apagado || !puede}
-      quienes={cands.map((c) => { const on = sel.includes(c.id), full = !on && n >= tope; return { id: c.id, nombre: c.nombre, foto: c.foto, est: !c.ok || full ? null : c.est, millas: !c.ok || full ? null : c.millas, d: !c.ok ? dice(c, false) : full ? lleno(es, tope) : c.visita ? E2(`Visita ${dinero(c.visita)}`, `Visit ${dinero(c.visita)}`) : visitaCero({}, es).corto, on, off: !c.ok || full, al: () => poner(c.id, on) }; })}
-      tope={tope} n={n} horas={horasTxt(plazoH, es)} pie={rangos} falta={falta} error={error} ocupado={ocupado} off={apagado} enviar={() => void enviar()} capas={<HojaL v={v} />} />;
-  }
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>
@@ -129,7 +107,7 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
         <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Fotos", "Photos")}{fotosM === "opt" && <span className="ml-2 font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("OPCIONAL", "OPTIONAL")}</span>}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 6</span></div>
         <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("De todo el espacio y de cerca donde está el problema.", "Of the whole space and close up where the problem is.")}</div>
         <div className="flex flex-wrap gap-2.5">
-          {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => quitarFoto(f.id)} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
+          {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => setFotos((L) => L.filter((z) => z.id !== f.id))} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
           {fotos.length < 6 && <button type="button" disabled={subiendo} onClick={() => (yo ? fileRef.current?.click() : entrar())} className="box-border flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-[13px] border-[1.5px] border-dashed border-ink/[.22] text-ink/60"><Icon name="image" size={18} color="rgba(11,14,18,.6)" /><span className="text-[10.5px] font-bold">{subiendo ? E2("Subiendo…", "Uploading…") : E2("Foto", "Photo")}</span></button>}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
@@ -138,17 +116,18 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{tope === 1 ? E2("¿A quién se lo mandas?", "Who do you send it to?") : E2(`¿A quién se lo mandas? · hasta ${tope}`, `Who do you send it to? · up to ${tope}`)}</div>
         {aviso && <div role="status" className={`text-pretty rounded-[14px] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] ${apagado || !puede ? "bg-pro/20 text-pro-ink" : "bg-ink/5 text-ink/70"}`}>{aviso}</div>}
         {cands.map((c) => { const on = sel.includes(c.id), full = !on && n >= tope, off = !c.ok || full; return (
-          <button key={c.id} type="button" role="checkbox" aria-checked={on} aria-disabled={off} onClick={() => { if (off) return; poner(c.id, on); }}
+          <button key={c.id} type="button" role="checkbox" aria-checked={on} aria-disabled={off} onClick={() => { if (off) return; setSel(on ? sel.filter((x) => x !== c.id) : [...sel, c.id]); }}
             className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"} ${off ? "opacity-55" : ""}`}>
             <span className={`grid h-[22px] w-[22px] flex-none place-items-center rounded-[7px] ${on ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{on && <Icon name="check" size={14} color="var(--tl-white)" strokeWidth={2.6} />}</span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-bold">{c.nombre}</span>
-              <span className="mt-0.5 block text-[12px] font-medium text-ink/60">{dice(c, full)}</span></span>
+              <span className="mt-0.5 block text-[12px] font-medium text-ink/60">{!c.ok ? (c.motivo === "sin_punto" ? E2("No pudimos ubicar tu casa", "We could not locate your home") : c.motivo === "duenos" ? E2("Solo trabaja con dueños de casa", "Only works with homeowners") : E2("No llega hasta tu casa", "Does not reach your home")) : full ? E2(`Ya elegiste ${tope}`, `You already picked ${tope}`)
+                : `${c.visita ? `${E2("Visita ", "Visit ")}${dinero(c.visita)}` : visitaCero({}, es).corto}${c.millas != null ? ` · ${c.millas} mi` : ""}${c.dias ? E2(` · ${c.dias[0]}–${c.dias[1]} días`, ` · ${c.dias[0]}–${c.dias[1]} days`) : ""}`}</span></span>
           </button>); })}
       </div>
       <div className={`p-4 ${caja}`}>
         <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
-        <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{rangos}</div>
+        <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{E2("Son rangos para comparar; el presupuesto por línea sale en la visita. Apruebas cada parte.", "These are ranges to compare; the line-by-line estimate comes at the visit. You approve each part.")}</div>
       </div>
       {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
@@ -156,13 +135,13 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
-      <div className="grid"><Button block disabled={miss.length > 0 || ocupado || apagado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : boton}</Button></div>
+      <div className="grid"><Button block disabled={miss.length > 0 || ocupado || apagado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : `${E2("Pedir ", "Ask ")}${n || ""}${n === 1 ? E2(" presupuesto", " for an estimate") : E2(" presupuestos", " for estimates")}`}</Button></div>
     </div>
   );
   return (
     <div data-screen-label="APP-NEG-HOGAR-PRESUPUESTOS" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={volver} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{tope === 1 ? E2("Pedir presupuesto", "Ask for an estimate") : E2(`Presupuesto a hasta ${tope}`, `Estimates from up to ${tope}`)}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{nm(s.name).toUpperCase()}</div></div>
       </div>

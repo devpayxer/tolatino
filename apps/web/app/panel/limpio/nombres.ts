@@ -1,10 +1,7 @@
 /* 28 dic (LU) · Panel nuevo: cómo se llama cada entrada del menú y cada función, su icono y su frase. Solo palabras: qué sale lo decide el servidor (lib/panel-menu.ts). */
-import { conCentavos, type IconoLimpioId } from "@tolatino/ui/limpio";
-import { usd } from "@/lib/dinero-comun";
+import type { IconoLimpioId } from "@tolatino/ui/limpio";
 import type { ClaveEntrada, FuncionPanel } from "@/lib/panel-menu-comun";
 
-/* En el panel nuevo todo monto lleva sus centavos; el resto de las pantallas sigue con usd. */
-export const usd2 = (c: number) => conCentavos(usd(c));
 type Dos = (a: string, b: string) => string;
 export const nombreDe = (E2: Dos): Record<ClaveEntrada, string> => ({
   inicio: E2("Inicio", "Home"), miscitas: E2("Mis citas", "My bookings"), pedidos: E2("Pedidos", "Orders"), citas: E2("Citas", "Bookings"), menu: E2("Menú", "Menu"), rsv: E2("Reservaciones", "Reservations"),

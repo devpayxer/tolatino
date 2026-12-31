@@ -8,11 +8,8 @@ import type { SeguridadCita } from "@/lib/seguridad-cita";
 import { Hoja } from "../../eventos/Despues";
 import { noMeSientoSeguro } from "./acciones-seguridad";
 import { verAviso } from "@/lib/ver-aviso";
-import dynamic from "next/dynamic";
 
-const SeguridadLimpia = dynamic(() => import("./limpio/Piezas").then((m) => m.SeguridadLimpia), { loading: () => null });
-
-export function NoMeSientoSeguro({ numero, s, es, limpio = false }: { limpio?: boolean; numero: string; s: SeguridadCita; es: boolean }) {
+export function NoMeSientoSeguro({ numero, s, es }: { numero: string; s: SeguridadCita; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [abierta, setAbierta] = useState(false), [ocupado, setOcupado] = useState(false), [caso, setCaso] = useState(s.caso), [error, setError] = useState("");
   if (!s.puede && !caso) return null;
@@ -23,7 +20,6 @@ export function NoMeSientoSeguro({ numero, s, es, limpio = false }: { limpio?: b
     setOcupado(false);
     if (r?.ok) setCaso(r.caso); else setError(r ? E2(r.mensaje.es, r.mensaje.en) : E2("No se pudo enviar. Si estás en peligro, llama al 911.", "It could not be sent. If you are in danger, call 911."));
   };
-  if (limpio) return <SeguridadLimpia es={es} abierta={abierta} ocupado={ocupado} caso={caso} error={error} abrir={() => setAbierta(true)} cerrar={() => setAbierta(false)} avisar={avisar} />;
   return (
     <>
       <button type="button" data-screen-label="Cita · no me siento seguro" onClick={() => setAbierta(true)} className="flex w-full items-center gap-3 rounded-[17px] border border-line bg-white px-3.5 py-[13px] text-left">

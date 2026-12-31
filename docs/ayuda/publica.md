@@ -8,8 +8,6 @@ Publica un negocio en unos 5 minutos, gratis y con Pro 30 días gratis (sin tarj
 preguntas, una lista sugerida de lo que vende, con el precio típico de la zona como guía (el precio lo pones tú), y su horario típico. Mientras
 llenas, ves tu página tal como la verán los vecinos.
 
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
-
 ## Cómo se usa
 1. **Entrar:** tu teléfono y el código de 6 números que te llega por texto. Si eres nuevo, tu nombre y apellido.
 2. **Tu negocio:** la categoría (o búscala: «uñas», «taller»…), hasta 3 cosas que haces y el nombre.
@@ -75,8 +73,6 @@ nuevo en blanco (el primero sigue igual y lo ves en tu panel). Hasta 5 negocios 
 List a business in about 5 minutes, free, with Pro free for 30 days (no card). Each category comes with its own questions, a suggested list of
 what it sells, with the area's typical price as a guide (you set the price), and its typical hours. While you fill it in, you see your page the way
 neighbors will see it.
-
-- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 1. **Sign in:** your phone and the 6-digit code that reaches you by text. If you are new, your first and last name.

@@ -35,18 +35,15 @@ export function AvisoEstadoAlcohol({ a, es }: { a: AlcoholDelPedido; es: boolean
 }
 
 /* La línea de tiempo cuando el alcohol no se entregó (en lugar de «Entregado»). */
-export function pasosAlcohol(a: AlcoholDelPedido, es: boolean, enviado: string): { label: string; time: string; state: string }[] {
+export function PasosAlcoholNoEntregado({ a, es, enviado, horizontal = false }: { a: AlcoholDelPedido; es: boolean; enviado: string; horizontal?: boolean }) {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y);
   const vuelta = a.fase === "vuelta";
-  return a.modo === "delivery"
+  const pasos = a.modo === "delivery"
     ? [{ label: E2("Pedido enviado", "Order sent"), time: enviado, state: "done" }, { label: E2("En camino", "On the way"), time: "", state: "done" },
         { label: E2("No se pudo entregar el alcohol", "The alcohol could not be handed over"), time: E2("Sin identificación verificada", "No ID verified"), state: "done" },
         { label: vuelta ? E2("De vuelta a la tienda", "Back to the store") : E2("Devuelto a la tienda", "Returned to the store"), time: vuelta ? E2("En camino", "On the way") : "", state: vuelta ? "current" : "done" }]
     : [{ label: E2("Pedido enviado", "Order sent"), time: enviado, state: "done" }, { label: E2("Listo para recoger", "Ready for pickup"), time: "", state: "done" },
         { label: E2("No se pudo entregar el alcohol", "The alcohol could not be handed over"), time: E2("Sin identificación verificada", "No ID verified"), state: "done" },
         { label: E2("Se quedó en la tienda", "It stayed at the store"), time: "", state: "done" }];
-}
-export function PasosAlcoholNoEntregado({ a, es, enviado, horizontal = false }: { a: AlcoholDelPedido; es: boolean; enviado: string; horizontal?: boolean }) {
-  const pasos = pasosAlcohol(a, es, enviado);
   return <div data-alcohol-pasos className={horizontal ? "hidden lg:block " + caja : "lg:hidden " + caja}><OrderTracker steps={pasos} horizontal={horizontal} /></div>;
 }

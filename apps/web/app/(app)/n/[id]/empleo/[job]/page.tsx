@@ -5,7 +5,6 @@ import { vacanteDetalle } from "@/lib/jobs";
 import { Vacante } from "./Vacante";
 import { zonaDeNegocio } from "@/lib/zona-servidor";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Vacante · To'Latino", "Opening · To'Latino");
@@ -16,5 +15,5 @@ export default async function Page({ params }: { params: Promise<{ id: string; j
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) notFound();
   const [v, tz] = await Promise.all([vacanteDetalle(id, job, u?.id ?? null, lang), zonaDeNegocio(id)]);
   if (!v) notFound();
-  return <Vacante limpio={await clienteLimpio()} v={v} tz={tz} negocio={id} sesion={!!u} es={lang === "es"} />;
+  return <Vacante v={v} tz={tz} negocio={id} sesion={!!u} es={lang === "es"} />;
 }

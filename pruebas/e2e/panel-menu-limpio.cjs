@@ -8,7 +8,7 @@
 // Todo es propio (negocio, personas y pedido de esta corrida); el interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
-const { hidratado, asentada } = require('../lib/hidratado.cjs');
+const { hidratado } = require('../lib/hidratado.cjs');
 const { execSync } = require('child_process');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const B = ENT.B, ID = String(Date.now()).slice(-7), N = 'menu-limpio-' + ID, P = '/panel/' + N;
@@ -25,14 +25,14 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
   const due = persona('Dora'); let adm = null; const cli = persona('Clara'), eq = {}, br = await chromium.launch(), errores = [];
   sql(`insert into businesses (id, city_id, category_id, name, status, origin, modules_on, owner_user_id) values ('${N}', 'hzl', 'NEG-FOOD', 'Menú Limpio ${ID}', 'hidden', 'self', '{menu,pedidos,jobs}', '${due.u}')`);
   sql(`insert into business_members (business_id, user_id, kind, display_name, status) values ('${N}', '${due.u}', 'owner', 'Dora', 'active')`);
-  const pedido = (st, t = 77131, listo = null) => sql(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, sent_at, ready_at, respond_by, client_key, is_test) values (nextval('operations_order_seq')::text, 'order', 'hzl', '${N}', '${cli.u}', '${st}', 'pickup', 'local', ${t}, ${t}, now(), now() + make_interval(mins => ${listo}), now() + interval '30 minutes', gen_random_uuid(), true) returning number`);
+  const pedido = (st) => sql(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, sent_at, respond_by, client_key, is_test) values (nextval('operations_order_seq')::text, 'order', 'hzl', '${N}', '${cli.u}', '${st}', 'pickup', 'local', 77131, 77131, now(), now() + interval '30 minutes', gen_random_uuid(), true) returning number`);
   const num = pedido('pending');
   for (const [k, partes] of Object.entries({ msg: '{msg}', ord: '{ord}', cat: '{cat}', pay: '{pay}', nada: '{}' })) {
     eq[k] = persona('Eq' + k); sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access, show_on_page) values ('${N}', '${eq[k].u}', 'staff', 'Eq ${k}', 'active', '${partes}', false)`);
   }
   // Lo que quedó pintado y lo que viajó en el HTML (con el flujo de React).
   const abrir = async (p, ruta = '') => {
-    await p.goto(B + P + ruta, { waitUntil: 'load' }); await asentada(p); // un iPad acostado abre con la versión de teléfono y al medir pasa a la de computadora: se lee la que se queda
+    await p.goto(B + P + ruta, { waitUntil: 'load' });
     const nav = await p.$$eval('aside[data-screen-label^="Panel v2 · menú"] [data-nav]', (L) => L.map((x) => x.getAttribute('data-nav')));
     const h = (await p.request.get(p.url())).text().then((t) => t.replace(/\\"/g, '"')); const html = await h, m = html.match(/"lim":(\{"entradas":\[.*?\],"funciones":\[.*?\],"volver":(?:true|false)[^}]*\})/);
     return { url: new URL(p.url()), nav, html, lim: m ? JSON.parse(m[1]) : null, texto: await p.innerText('body') };
@@ -43,24 +43,19 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     cierra(); pedido('pending'); pedido('pending'); await abrir(d, ruta);
     const bt = d.locator('main').getByRole('button', { name: 'Aceptar', exact: true }); await hidratado(bt.first()); ok(await bt.count() === 2, `${cual} ${ruta}: cada pedido nuevo trae su «Aceptar»`);
     const punto = async (l) => { const c = await l.boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; }, a = await punto(bt.first()), b = await punto(bt.nth(1));
-    // El corte y la espera van en el fetch de la página: en WebKit (iPhone SE) la ruta de Playwright no alcanzaba este envío y el servidor contestaba (CI 52917907469: 0 cortadas; lo mismo que en a2-ui-panel).
-    // Antes de cortar se espera a las acciones que el panel manda al abrir: Next las lleva una detrás de otra y se cortaría la equivocada.
-    await d.waitForLoadState('networkidle');
-    await d.evaluate(() => { const f = window.fetch, dormir = () => new Promise((x) => setTimeout(x, 3000)); window.__red = { corta: true, mandadas: 0, suelta: () => { window.fetch = f; } }; window.fetch = async function (u, o) {
-      const h = new Headers(o?.headers ?? (u instanceof Request ? u.headers : undefined));
-      if (h.has('next-action')) { window.__red.mandadas++; if (window.__red.corta) throw new TypeError('Load failed'); } else if (!h.has('rsc')) return f.apply(window, arguments);
-      await dormir(); return f.apply(window, arguments); }; });
-    const mandadas = () => d.evaluate(() => window.__red.mandadas);
+    let corta = true, mandadas = 0;
+    const lento = async (r) => { const q = r.request(); if (q.method() === 'POST' && q.headers()['next-action']) { mandadas++; if (corta) return r.abort(); } else if (!q.headers().rsc) return r.fallback(); await new Promise((x) => setTimeout(x, 3000)); await r.continue().catch(() => {}); };
+    await d.route('**/*', lento);
     try {
-      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }).catch(async (e) => { const m = await mandadas(); throw new Error(`${cual} ${ruta}: ${m ? 'el aviso no sale' : 'el corte no se aplicó'} · mandadas ${m} · aceptados ${aceptados()} · toque en ${a.map(Math.round)}, botón en ${(await punto(bt.first())).map(Math.round)}, ${await bt.first().isEnabled() ? 'encendido' : 'apagado'} · ${e.message.split('\n')[0]}`); }); await d.waitForTimeout(700);
-      ok(await mandadas() === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); await d.evaluate(() => { window.__red.corta = false; });
+      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }); await d.waitForTimeout(700);
+      ok(mandadas === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); corta = false;
       await d.mouse.click(...a); await d.mouse.click(...b); await d.mouse.click(...a);
       for (let i = 0; i < 80 && (await bt.count()) !== 1; i++) { await d.mouse.click(...(i % 9 === 4 ? b : a)); await d.waitForTimeout(100); }
       ok(await bt.count() === 1, `${cual} ${ruta}: la lista se volvió a pintar sin el aceptado`);
       for (let i = 0; i < 6; i++) { await d.mouse.click(...a); await d.waitForTimeout(150); } // sigue tocando el mismo sitio, donde ya está la otra persona
-      await d.waitForTimeout(4000); const M = await mandadas(); ok(M === 2 && aceptados() === 1, `${cual} ${ruta}: tocar sin parar acepta un solo pedido (${M - 1} enviado, ${aceptados()} aceptado)`);
+      await d.waitForTimeout(4000); ok(mandadas === 2 && aceptados() === 1, `${cual} ${ruta}: tocar sin parar acepta un solo pedido (${mandadas - 1} enviado, ${aceptados()} aceptado)`);
       await bt.first().click(); for (let i = 0; i < 40 && aceptados() < 2; i++) await d.waitForTimeout(250); ok(aceptados() === 2, `${cual} ${ruta}: después de la pausa, el otro se acepta con un toque`);
-    } finally { await d.evaluate(() => window.__red?.suelta()).catch(() => {}); }
+    } finally { await d.unroute('**/*', lento); }
   };
   const pagina = async (tel, vp = { width: 1440, height: 900 }) => { const p = await (await br.newContext({ viewport: vp, locale: 'es-US' })).newPage(); p.on('pageerror', (e) => errores.push(e.message)); await entrar(p, tel); return p; };
   try {
@@ -79,9 +74,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
       ok(x.url.pathname === P + tras, `{${k}}: entra a ${tras}`);
       ok(igual(x.nav, [...nav, 'mas', 'volver']), `{${k}}: su menú es ${nav.join(', ') || 'solo Ayuda y ajustes'} (salió ${x.nav.join(', ')})`);
       ok(x.lim && igual(x.lim.entradas.map((e) => e.k), nav.filter((y) => y !== 'agregar')) && igual(x.lim.funciones.map((f) => f.k), funs), `{${k}}: al navegador viaja lo mismo que se pinta`);
-      const viaja = [num, '77131'].flatMap((z) => { const i = x.html.search(new RegExp(`(?<![0-9a-f])${z}(?![0-9a-f])`)); /* entero: 1657 salía también dentro del nombre de un archivo */ return i < 0 ? [] : [x.html.slice(Math.max(0, i - 60), i + 60)]; }), cuantos = x.lim.entradas.filter((e) => e.n).map((e) => `${e.k}=${e.n}`);
-      ok(k === 'ord' || (!cuantos.length && !viaja.length), `{${k}}: ni el pedido ni cuántos esperan viajan a quien no lo tiene${viaja.length || cuantos.length ? ` (${[...cuantos, ...viaja].join(' | ')})` : ''}`);
-      if (k === 'ord') ok(viaja.length > 0, '{ord}: a quien sí lo tiene, el pedido le llega (la búsqueda lo encuentra)');
+      ok(k === 'ord' || (!x.lim.entradas.some((e) => e.n) && !x.html.includes(num) && !x.html.includes('77131')), `{${k}}: ni el pedido ni cuántos esperan viajan a quien no lo tiene`);
       const v = k === 'ord' ? '/cobros' : '/hoy/pedidos'; await p.goto(B + P + v); ok(!new URL(p.url()).pathname.endsWith(v) || /Sin acceso/.test(await p.innerText('body')), `{${k}}: ${v} a mano no abre`);
       if (!funs.length) { await p.goto(B + P + '/agregar'); ok(new URL(p.url()).pathname === P + '/mas', `{${k}}: /agregar lleva a Más`); }
       await p.context().close();
@@ -92,22 +85,9 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const catF = (await abrir(d)).lim.funciones.filter((f) => ['pedidos', 'citas', 'rsv', 'jobs'].includes(f.k)).map((f) => f.k);
     await caso('cat', '/vendes/menu', ['menu', 'jobs', 'agregar'], catF);
     await caso('pay', '/cobros', ['cobros'], []);
-    // Inicio: tocar varias veces «Aceptar» acepta uno solo; sin fecha y con el mismo día de la semana pasada. Pedidos: la lista sin botones, se acepta dentro; quién lo lleva; los cuatro pasos
-    { const lleva = /El (lunes|martes|miércoles|jueves|viernes|sábado|domingo) pasado a esta hora llevabas \$12\.34\./, z0 = pedido('confirmed'), a = await abrir(d, '/hoy'); ok(!/ pasado a esta hora/.test(a.texto) && !/(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de [a-z]+/i.test(a.texto), 'Inicio va sin fecha y, sin ventas ese día, sin comparar');
-      sql(`begin; set local session_replication_role = replica; update operations o set status = 'done', stage = 'picked_up', pay_mode = 'local', service_fee_cents = 0, small_order_fee_cents = 0, total_cents = 1234, done_at = ((now() at time zone c.timezone - interval '7 days') at time zone c.timezone) from cities c where c.id = o.city_id and o.number = '${z0}' and o.business_id = '${N}'; commit`);
-      ok(lleva.test((await abrir(d, '/hoy')).texto), 'Inicio dice lo que llevabas hace una semana a esta hora'); ok(!/"antes":1234\b/.test((await abrir(d, '/hoy/pedidos')).html), 'esa cifra no viaja fuera de Inicio'); }
-    cierra(); pedido('pending'); { const x = (await abrir(d, '/hoy')).texto; ok(/\nRecoger\.(\n|$)/.test(x) && !/(^|\n)\s*\. /.test(x), 'un pedido sin artículos no deja un punto suelto en Inicio'); }
-    await unoSolo(d, '/hoy', 'nuevo');
-    { cierra(); const z = pedido('pending'), bot = (en = 'main') => d.locator(en).getByRole('button', { name: 'Aceptar', exact: true });
-      // En computadora entra con el primer pedido nuevo abierto; solo se mira. «Atrás» del navegador sale de Pedidos, y el teléfono enseña la lista.
-      const fila = () => sql(`select status || ' ' || updated_at || ' ' || (select count(*) from operation_events e where e.operation_id = o.id) from operations o where number = '${z}' and business_id = '${N}'`), f0 = fila();
-      await abrir(d, '/hoy'); await d.goto(B + P + '/hoy/pedidos'); await d.waitForURL((u) => u.searchParams.get('det') === `ped:${z}`, { timeout: 15000 }); await d.locator('main .lm-de .lm-ps').waitFor();
-      ok(await d.locator('main .lm-or[aria-current="true"]').count() === 1 && !/Escoge un pedido/.test(await d.innerText('main')), 'en computadora entra con el primer pedido nuevo abierto');
-      ok(fila() === f0, 'abrirlo así no lo contesta ni lo marca'); await d.goBack(); await d.waitForURL((u) => u.pathname === P + '/hoy', { timeout: 15000 }); ok(true, '«atrás» del navegador sale de Pedidos');
-      await abrir(d, '/hoy/pedidos'); await bot('main .lm-de').waitFor(); ok(await d.locator('main .lm-or').count() === 1 && await bot('main .lm-iz').count() === 0, 'la lista de Pedidos va sin «Aceptar», como el modelo');
-      { const tf0 = await pagina(eq.ord.t, { width: 390, height: 844 }); await abrir(tf0, '/hoy/pedidos'); await tf0.waitForTimeout(1500); ok(!new URL(tf0.url()).searchParams.get('det') && await tf0.locator('main .lm-or').count() === 1, 'en el teléfono, la lista'); await tf0.context().close(); }
-      sql(`update operations set mode = 'delivery' where number = '${z}' and business_id = '${N}'`); const x = await abrir(d, `/hoy/pedidos?det=ped:${z}`); ok(await bot().count() === 1, 'dentro del pedido, sí');
-      ok(/Nuevos\s+Preparando\s+Listos\s+En camino/.test(await d.locator('.lm-ps').innerText()), 'un delivery enseña los cuatro pasos del modelo'); void x; }
+    // Pedidos: «Aceptar» en la fila (un doble toque acepta uno solo), quién lo lleva, y el día en Inicio
+    ok(/(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de [a-z]+/.test((await abrir(d, '/hoy')).texto), 'Inicio dice el día y la fecha');
+    for (const ruta of ['/hoy', '/hoy/pedidos']) await unoSolo(d, ruta, 'nuevo');
     const rep = sql(`insert into delivery_drivers (business_id, display_name, user_id, status, accepted_at) values ('${N}', 'Juan Lleva', '${eq.nada.u}', 'active', now()) returning id`), zd = pedido('confirmed');
     sql(`update operations set mode = 'delivery', stage = 'on_the_way', driver_id = ${rep} where number = '${zd}' and business_id = '${N}'`); ok(/Lo lleva Juan Lleva/.test((await abrir(d, '/hoy/pedidos')).texto), 'Pedidos dice en la fila quién lo lleva');
     // Camión y comida por semana: con Pedidos encendido en el menú, y «Atrás» vuelve a donde toca
@@ -144,32 +124,6 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(/No hay nada pendiente/.test((await abrir(d, '/hoy/pedidos')).texto), 'sin nada que espere, Pedidos lo dice');
     const ze = pedido('pending'); sql(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo) select id, business_id, city_id, current_date + 5, now() + interval '4 days', now() + interval '3 days', 'pickup' from operations where number = '${ze}' and business_id = '${N}'`);
     ok(!/No hay nada pendiente|Nada pendiente/.test((await abrir(d, '/hoy/pedidos')).texto), 'con un encargo por contestar, Pedidos no dice que no hay nada');
-    // 7b · Encargos: el que espera sube a «Te espera»; sin nada por contestar, la agenda está en Pedidos y no en Inicio
-    ok(/Te espera/.test((await abrir(d, '/hoy')).texto) && !/Encargos con fecha/i.test((await abrir(d, '/hoy')).texto.split('Te espera')[0]), 'Inicio: el encargo por contestar está en «Te espera»');
-    sql(`update operations set status = 'confirmed', stage = 'accepted', confirmed_at = now() where number = '${ze}' and business_id = '${N}'`);
-    ok(!/Encargos con fecha/i.test((await abrir(d, '/hoy')).texto) && /Encargos con fecha/i.test((await abrir(d, '/hoy/pedidos')).texto), 'aceptado: los encargos con fecha se ven en Pedidos, no en Inicio');
-    // Los próximos eventos privados, en Reservaciones; el que espera respuesta sí sube a «Te espera»
-    const evp = (st) => { const x = 'EP-' + String(9000000000 + Math.floor(Math.random() * 99999999)); sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, details, pay_mode, respond_by, client_key, is_test) values ('${x}', 'private_event', 'hzl', '${N}', '${cli.u}', '${st}', now() + interval '20 days', 180, 12, '{}'::jsonb, 'app', now() + interval '20 hours', gen_random_uuid(), true)`); return x; };
-    const e1 = evp('confirmed'), e2 = evp('pending'); { const x = (await abrir(d, '/hoy')).texto; ok(!x.includes(e1) && x.includes(e2), 'Inicio: el evento privado confirmado no; el que espera respuesta, sí'); }
-    ok((await abrir(d, '/hoy/reservaciones')).texto.includes(e1), 'y el confirmado está en Reservaciones');
-    cierra();
-    // 7c · Como el modelo: cantidades sin «×» y con el 1, montos con centavos, la hora de quien ya puede recoger, y la barra debajo de los botones
-    const zl = pedido('pending', 2900, 25) /* con su hora prometida, como los de verdad */, ol = sql(`select id from operations where number = '${zl}' and business_id = '${N}'`);
-    sql(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values (${ol}, '{"es":"La bandera","en":"La bandera"}', 2, 1200, 2400, 0), (${ol}, '{"es":"Morir soñando","en":"Morir soñando"}', 1, 500, 500, 0)`);
-    for (const r of ['/hoy', '/hoy/pedidos']) ok((await abrir(d, r)).texto.includes('2 La bandera, 1 Morir soñando'), `${r}: «2 La bandera, 1 Morir soñando»`);
-    const tf = await pagina(eq.ord.t, { width: 390, height: 844 }), xf = await abrir(tf, `/hoy/pedidos?det=ped:${zl}`), caja = (q) => tf.locator(q).first().boundingBox();
-    ok(['$29.00', '$24.00', '$5.00'].every((m) => xf.texto.includes(m)) && !/\$\d+(?![\d.,])/.test(xf.texto), 'la ficha: todos los montos con centavos');
-    const [cp, cb, alto] = [await caja('.lm-pie'), await caja('.lm-bar'), await tf.evaluate(() => window.innerHeight)]; ok(cp && cb && cp.y + cp.height <= cb.y + 1 && Math.abs(cb.y + cb.height - alto) <= 4, `en el teléfono la barra se ve debajo de «No puedo / Aceptar» (${Math.round(cp?.y + cp?.height)} / ${Math.round(cb?.y)})`);
-    // «¿En cuánto está listo?»: el marcado y el que se escoge; en Inicio no se pregunta
-    sql(`update operations set ready_at = now() + interval '24 minutes 30 seconds' where id = ${ol}`); await abrir(tf, `/hoy/pedidos?det=ped:${zl}`);
-    const ch = (m) => tf.getByRole('button', { name: `${m} min`, exact: true }), marca = async () => Promise.all([15, 25, 40].map((m) => ch(m).getAttribute('aria-pressed'))); await hidratado(ch(40));
-    ok(/¿En cuánto está listo\?/.test(await tf.innerText('main')) && igual(await marca(), ['false', 'true', 'false']), 'la ficha: 15, 25 y 40 minutos, con 25 marcado');
-    await ch(40).click(); ok(igual(await marca(), ['false', 'false', 'true']), 'al tocar 40, queda marcado 40');
-    await tf.locator('.lm-pie').getByRole('button', { name: 'Aceptar', exact: true }).click(); for (let i = 0; i < 40 && sql(`select status from operations where id = ${ol}`) !== 'confirmed'; i++) await tf.waitForTimeout(250);
-    const lista = sql(`select extra_min || ' ' || (ready_at between confirmed_at + interval '39 minutes' and confirmed_at + interval '41 minutes') from operations where id = ${ol}`); ok(/^1[56] t/.test(lista), `aceptado con 40: listo en 40 minutos (${lista})`);
-    sql(`update operations set status = 'confirmed', stage = 'ready', confirmed_at = now(), ready_at = ((now() at time zone 'America/New_York')::date + interval '18 hours 50 minutes') at time zone 'America/New_York' where id = ${ol}`);
-    ok((await abrir(tf, '/hoy/pedidos')).texto.includes('Recoger, 6:50 PM') && (await abrir(tf, `/hoy/pedidos?det=ped:${zl}`)).texto.includes('Recoger, 6:50 PM'), 'listo para recoger: «Recoger, 6:50 PM», en la lista y en la ficha');
-    await tf.context().close();
     // 8 · Eventos apagado y uno sin terminar
     const evt = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at, kind, span_days, day_cap) values ('', 'hzl', '${N}', 'noche', '{"es":"Menú ${ID}","en":"Menu ${ID}"}', (now() at time zone 'America/New_York')::date + 20, 1200, 1380, 'free', 'paused', now(), 'single', 1, 0) returning id`), hayEvt = async () => (await abrir(d)).nav.includes('eventos');
     ok(await hayEvt(), 'Eventos apagado con uno en pausa: sigue en el menú');

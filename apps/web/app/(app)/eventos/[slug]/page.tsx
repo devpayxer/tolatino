@@ -11,8 +11,6 @@ import { FichaEvento } from "./FichaEvento";
 import { diaCorto as diaCortoSrv, hora as horaSrv } from "@/lib/evt-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { FichaCanceladaNueva, FichaNueva } from "../limpio/PuertaEventos";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +35,6 @@ export default async function Page({ params, searchParams }: P) {
     // 6e · Un evento cancelado ya no sale en Eventos, pero su enlace (el del SMS o el que alguien guardó) dice que se canceló y qué pasa con el dinero.
     const cx = await (await import("@/lib/evt-cambios")).fichaCancelada(slug, lang === "es");
     if (!cx) notFound();
-    if (await clienteLimpio()) return <FichaCanceladaNueva x={cx} es={lang === "es"} />;
     return <EventoCancelado x={cx} es={lang === "es"} />;
   }
   const ctx = await contexto();
@@ -54,8 +51,7 @@ export default async function Page({ params, searchParams }: P) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      {(await clienteLimpio()) ? <FichaNueva f={f} es={lang === "es"} conSesion={!!u} /> :
-      <FichaEvento f={f} es={lang === "es"} conSesion={!!u} />}
+      <FichaEvento f={f} es={lang === "es"} conSesion={!!u} />
     </>
   );
 }

@@ -5,7 +5,6 @@ _Pantallas: **Comunidad › Conversación** (`/comunidad`, APP-COM-FEED), **Publ
 vecino. Tema: comunidad._
 
 ## Qué hace
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **La línea fija:** «Aquí nada se compra: el orden lo ponen los votos de los vecinos.» Ningún negocio paga por salir arriba;
   To'Latino no ordena nada a mano. La única excepción es la **cuenta oficial de la ciudad** («To'Latino Hazleton»), que puede
   salir **fijada** arriba (una a la vez, hasta 7 días), se ve como cuenta oficial y no compite en votos.
@@ -103,7 +102,6 @@ El Super Admin prende, apaga o mueve el muro del inicio en **Textos › Inicio**
 ## English
 
 ### What it does
-- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **The fixed line:** «Nothing here is bought: neighbors' votes set the order.» No business pays to show up on top; To'Latino orders nothing by
   hand. The only exception is the **city's official account** («To'Latino Hazleton»), which can appear **pinned** on top (one at a time, up to 7
   days), shows as an official account and doesn't compete in votes.

@@ -157,9 +157,9 @@ export function VideoPortada({ src, poster, es, desk = false, abajo = 0, onClick
 }
 
 /* El visor del anillo (pantalla completa / ventana centrada). */
-export function VisorHoy({ h, es, onClose, desde = 0 }: { h: Historia; es: boolean; onClose: () => void; desde?: number }) {
+export function VisorHoy({ h, es, onClose }: { h: Historia; es: boolean; onClose: () => void }) {
   const router = useRouter();
-  const [i, setI] = useState(desde);
+  const [i, setI] = useState(0);
   const [desk, setDesk] = useState(false);
   const ahora = useAhora();
   const caja = useRef<HTMLDivElement | null>(null);

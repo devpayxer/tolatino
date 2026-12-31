@@ -23,23 +23,19 @@ import { cuponPago, edadAlcohol, enviarPedido, fechasDelEncargo, fechasParaOtroD
 import { diaTexto } from "@/lib/encargos-comun";
 import type { HorasParada } from "@/lib/camion";
 import { ParaParada, paradaElegida, guardarParadaElegida } from "../Paradas";
-import { plazoPedidoFrase, antesDe } from "@/lib/plazo-txt";
+import { plazoPedidoFrase } from "@/lib/plazo-txt";
 import type { PlazoPedido } from "@/lib/plazo-negocio";
 import { ofertaDrive } from "./acciones-drive";
 import type { OfertaDrive } from "@/lib/drive-cliente";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
-import { estadoFecha, fechaParaEnviar, salidaDeMotivo, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
+import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
 import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import dynamic from "next/dynamic";
-import { dirPredeterminada } from "../../../cuenta/acciones";
-import type { DatosPagar, DirPagar } from "./limpio/tipos";
 
-const PagarNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PagarNuevo), { loading: () => null }); // 30 dic (LV) · solo se baja con cliente.limpio encendido
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
@@ -59,7 +55,7 @@ const AT = [["timbre", "Toca el timbre", "Ring the bell"], ["noTimbre", "No toqu
 const LB = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { casa: E2("Casa", "Home"), trabajo: E2("Trabajo", "Work"), otra: E2("Otra", "Other") }; };
 
 export type PagoCheckout = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = false, limpio = null }: { alergias?: { atiende: boolean } | null; m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; zona?: string /* la ciudad del negocio: lo que se ve de una cocina en casa antes de que acepte */; acepta?: boolean; limpio?: { dirs: DirPagar[] } | null /* 30 dic (LV) · con cliente.limpio: la vista nueva y las direcciones de la persona */ }) {
+export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = false }: { alergias?: { atiende: boolean } | null; m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; zona?: string /* la ciudad del negocio: lo que se ve de una cocina en casa antes de que acepte */; acepta?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const biz = m.negocio.id, est = m.estado, D = est.dlv, dir = m.dir;
@@ -71,7 +67,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   const [sinRecogerDe, setSinRecogerDe] = useState<string | null>(null); // el carrito para el que el servidor contestó que el negocio no tiene recoger; al cambiarlo se pregunta otra vez
   const kCarro = `${biz}|${(cart ?? []).map((l) => `${l.id}x${l.q}`).join(",")}`, sinRecoger = sinRecogerDe === kCarro;
   // F-1 · Para otro día: lo único que hay con el local cerrado, o lo que se elige si el negocio da más días. Con algo por encargo manda el encargo.
-  const [otroP, setOtroP] = useState(false), [miraDias, setMiraDias] = useState(false) /* la hoja «¿Para cuándo?» nueva enseña los días antes de escoger uno */, [fo, setFo] = useState<FechasOtroDia | null>(null);
+  const [otroP, setOtroP] = useState(false), [fo, setFo] = useState<FechasOtroDia | null>(null);
   // C-9 · Un camión: para cuál de sus paradas. Es lo único que hay si todo lo vende en ellas, o lo que se eligió en su página.
   const paradas = est.camion?.paradas ?? [], [parG, setParG] = useState<string | null>(null), [hp, setHp] = useState<HorasParada | null>(null);
   const par = hayEnc ? null : paradas.find((x) => x.id === parG) ?? (est.camion?.solo ? paradas[0] ?? null : null), enP = !!par;
@@ -93,13 +89,13 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     }).catch(() => { if (vivo) setFe({ ok: false, msg: { es: "No se pudieron cargar los días. Recarga la página.", en: "Could not load the days. Reload the page." } }); });
     return () => { vivo = false; };
   }, [kEnc, vueltaF]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kOtro = paraOtro || (miraDias && !conF && !!est.otroDia) ? `${modo}|${(cart ?? []).map((l) => `${l.id}x${l.q}`).join(",")}` : "";
+  const kOtro = paraOtro ? `${modo}|${(cart ?? []).map((l) => `${l.id}x${l.q}`).join(",")}` : "";
   useEffect(() => {
     if (!kOtro) { setFo(null); return; }
     let vivo = true;
     fechasParaOtroDia(biz, (cart ?? []).map((l) => ({ item: l.id, q: l.q })), modo === "delivery" ? "delivery" : "pickup").then((r) => {
       if (!vivo) return;
-      if (r.ok && r.modo !== modo && paraOtro) setModoG(r.modo);
+      if (r.ok && r.modo !== modo) setModoG(r.modo);
       setFo(r);
       // Lo elegido se conserva si todavía se puede; si no, el primer día con sitio.
       if (r.ok) setDiaE((d) => (r.dias.some((x) => x.fecha === d && !x.lleno) ? d : r.dias.find((x) => !x.lleno)?.fecha ?? null));
@@ -116,9 +112,8 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     return () => { vivo = false; };
   }, [kPar, vueltaF]); // eslint-disable-line react-hooks/exhaustive-deps
   // Las mismas piezas del día y la hora: lo de otro día entra con la forma del encargo, sin días de anticipación.
-  const feO: FechasEncargo | null = fo?.ok ? { ok: true, lead: 0, diasMax: 0, responderH: 24, efectivo: fo.efectivo, tarjeta: fo.tarjeta, modo: fo.modo, recoge: fo.modos.includes("pickup"), entrega: null,
+  const fe: FechasEncargo | null = enP ? (hp?.ok ? { ok: true, lead: 0, diasMax: 0, responderH: 24, efectivo: false, tarjeta: true, modo: "pickup", recoge: true, entrega: null, dias: [{ fecha: hp.parada.dia, dia: diaTexto(hp.parada.dia), lleno: false, quedan: null, horas: hp.horas.filter((h) => !h.llena).map((h) => h.h) }] } : hp) : !paraOtro ? feE : fo?.ok ? { ok: true, lead: 0, diasMax: 0, responderH: 24, efectivo: fo.efectivo, tarjeta: fo.tarjeta, modo: fo.modo, recoge: fo.modos.includes("pickup"), entrega: null,
     dias: fo.dias.map((d) => ({ fecha: d.fecha, dia: d.dia, lleno: d.lleno, quedan: null, horas: d.horas.filter((h) => !h.llena).map((h) => h.h) })) } : fo;
-  const fe: FechasEncargo | null = enP ? (hp?.ok ? { ok: true, lead: 0, diasMax: 0, responderH: 24, efectivo: false, tarjeta: true, modo: "pickup", recoge: true, entrega: null, dias: [{ fecha: hp.parada.dia, dia: diaTexto(hp.parada.dia), lleno: false, quedan: null, horas: hp.horas.filter((h) => !h.llena).map((h) => h.h) }] } : hp) : !paraOtro ? feE : feO;
   const slotsAll = dl ? est.slotsD : est.slots;
   const [cuando, setCuando] = useState<string>("asap");
   const [verHoras, setVerHoras] = useState(false);
@@ -173,10 +168,6 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   }, [kDrive]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCart(limpiar(m, carritoGuardado(biz))); setModoG(modoGuardado(biz)); window.scrollTo(0, 0); }, [m, biz]);
   useEffect(() => { setCuando(est.later ? slotsAll[0]?.v ?? "asap" : "asap"); setVerHoras(false); }, [dl]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 30 dic (LV) · En la vista nueva la dirección se cambia sin salir: lo de cómo entregar es de cada dirección, y lo que depende de ella se vuelve a preguntar.
-  const dirDe = useRef(dir?.id);
-  useEffect(() => { if (!limpio || dirDe.current === dir?.id) return; dirDe.current = dir?.id; setDrop(dp0.drop); setAt(dp0.at); setNota(dp0.note); setVueltaF((v) => v + 1); setError(null); }, [dir?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lines = cart ?? [];
   const alcIds = lines.filter((l) => (m.items[l.id]?.edad ?? 0) > 0).map((l) => l.id), conAlcohol = alcIds.length > 0;
@@ -423,20 +414,13 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
       {dl && <div data-nadie-abre className="mt-2 text-pretty text-[12px] font-bold leading-[1.5]">{E2("Se entrega en la mano. Si nadie abre, el envío y la propina no se devuelven.", "It is handed to you. If nobody answers the door, the delivery fee and tip are not refunded.")}</div>}
     </div>
   );
-  const resumenDe = (l: Linea) => { const it = m.items[l.id]!; return [nombreUnidad(E2, m.mas?.[l.id]?.u), it.grp.flatMap((gk) => (l.ch[gk] || []).map((x) => m.grps[gk]?.o[x]?.l ?? "")).join(" · "), it.encargo && it.encargo.pack > 1 ? `${l.q} ${unidad(E2, it.encargo.pack, l.q)}` : "", it.encargo ? resumenCampos(es, it.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "); };
-  const explicaCargos = E2(`El cargo de servicio es de To’Latino (no del negocio): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${m.cargos.bp / 100} % del pedido, entre ${money(m.cargos.min)} y ${money(m.cargos.max)}, y solo se cobra con tarjeta.${KC.pequeno ? ` Los pedidos de menos de ${money(m.cargos.bajo)} llevan ${money(m.cargos.pequeno)} de pedido pequeño.` : ""} Si te devolvemos todo el pedido, también se devuelve.`,
-            `The service fee is To’Latino’s (not the business’s): it pays for secure card payments, the app and support. It is ${m.cargos.bp / 100}% of the order, between ${money(m.cargos.min)} and ${money(m.cargos.max)}, and is only charged when you pay by card.${KC.pequeno ? ` Orders under ${money(m.cargos.bajo)} carry a ${money(m.cargos.pequeno)} small order fee.` : ""} If we refund the whole order, it is refunded too.`);
-  const noRecogido = `${hayEnc ? E2("Se te guarda hasta el cierre del día siguiente.", "It is held until closing time the next day.") : enP ? E2("Te espera al menos 30 minutos desde tu hora, y hasta que el camión se va.", "It waits at least 30 minutes from your time, and until the truck leaves.") : E2("Se te guarda hasta que cierre el local.", "It is held until the business closes.")} ${E2("Si nadie lo recoge, no se devuelve, porque ya se preparó", "If nobody picks it up, it is not refunded, because it was already prepared")}${conAlcohol ? E2("; solo vuelve lo del alcohol.", "; only the alcohol is refunded.") : "."}`;
-  const corregir = () => { if (!arreglar) return; pedirAbrir({ negocio: biz, id: lines[arreglar.i]!.id, i: arreglar.i, ...(arreglar.campo ? { campo: arreglar.campo } : {}), msg: arreglar.msg }); volver(); };
-  const escribeCupon = (t: string) => { setCupIn(t.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12)); setCupErr(""); };
-  const usarTarjeta = (t: Tarjeta, nueva?: Tarjeta) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); };
   const resumen = (
     <>
       <div className={K}>{E2("RESUMEN", "SUMMARY")}</div>
       <div className="mt-1.5">
         {lines.map((l, i) => {
           const it = m.items[l.id]!;
-          const sum = resumenDe(l);
+          const sum = [nombreUnidad(E2, m.mas?.[l.id]?.u), it.grp.flatMap((gk) => (l.ch[gk] || []).map((x) => m.grps[gk]?.o[x]?.l ?? "")).join(" · "), it.encargo && it.encargo.pack > 1 ? `${l.q} ${unidad(E2, it.encargo.pack, l.q)}` : "", it.encargo ? resumenCampos(es, it.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · ");
           return (
             <div key={i} className={`flex gap-2.5 py-2.5 ${i ? "border-t border-ink/[.07]" : ""}`}>
               <span className="min-w-5 flex-none font-display text-[12px] font-extrabold leading-[1.4]">{l.q}×</span>
@@ -460,7 +444,8 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
         {KC.pequeno > 0 && <div className="flex justify-between" data-pedido-pequeno><button type="button" onClick={() => setVerCargos((x) => !x)} aria-expanded={verCargos} className="flex items-center gap-1.5 text-left">
           <span>{E2("Pedido pequeño", "Small order fee")}</span><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></button><span className="font-mono text-ink">{money(KC.pequeno)}</span></div>}
         {verCargos && (KC.servicio > 0 || KC.pequeno > 0) && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60" data-cargos-info>
-          {explicaCargos}
+          {E2(`El cargo de servicio es de To’Latino (no del negocio): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${m.cargos.bp / 100} % del pedido, entre ${money(m.cargos.min)} y ${money(m.cargos.max)}, y solo se cobra con tarjeta.${KC.pequeno ? ` Los pedidos de menos de ${money(m.cargos.bajo)} llevan ${money(m.cargos.pequeno)} de pedido pequeño.` : ""} Si te devolvemos todo el pedido, también se devuelve.`,
+            `The service fee is To’Latino’s (not the business’s): it pays for secure card payments, the app and support. It is ${m.cargos.bp / 100}% of the order, between ${money(m.cargos.min)} and ${money(m.cargos.max)}, and is only charged when you pay by card.${KC.pequeno ? ` Orders under ${money(m.cargos.bajo)} carry a ${money(m.cargos.pequeno)} small order fee.` : ""} If we refund the whole order, it is refunded too.`)}
         </div>}
         <div className="h-px bg-line" />
         <div className="flex items-baseline justify-between"><span className="text-[13.5px] font-bold text-ink">Total</span><span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em] text-ink">{money(total)}</span></div>
@@ -470,7 +455,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   const notaPago = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
       <span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-pro-ink)" /></span>
-      <span className="text-pretty text-[12.5px] font-medium leading-[1.55] text-pro-ink">{hold}{!dl && conTarjeta && <span data-no-recogido className="mt-1 block">{noRecogido}</span>}</span>
+      <span className="text-pretty text-[12.5px] font-medium leading-[1.55] text-pro-ink">{hold}{!dl && conTarjeta && <span data-no-recogido className="mt-1 block">{hayEnc ? E2("Se te guarda hasta el cierre del día siguiente.", "It is held until closing time the next day.") : enP ? E2("Te espera al menos 30 minutos desde tu hora, y hasta que el camión se va.", "It waits at least 30 minutes from your time, and until the truck leaves.") : E2("Se te guarda hasta que cierre el local.", "It is held until the business closes.")} {E2("Si nadie lo recoge, no se devuelve, porque ya se preparó", "If nobody picks it up, it is not refunded, because it was already prepared")}{conAlcohol ? E2("; solo vuelve lo del alcohol.", "; only the alcohol is refunded.") : "."}</span>}</span>
     </div>
   );
   // 9e · El primer pedido (o el primero después de una versión nueva): «Al enviar aceptas…»; queda anotado en legal_acceptances al enviar.
@@ -480,63 +465,6 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
       {E2(" y la ", " and ")}<a href="/privacidad" target="_blank" rel="noopener" className="font-bold text-action">{E2("Privacidad", "Privacy policy")}</a>{E2(" de To'Latino.", ".")}
     </p>) : null;
   const boton = <Button variant="action" block disabled={enviando || sinPedidos || buscaDrive} onClick={enviar}>{enviando ? E2("Enviando…", "Sending…") : cta}</Button>;
-
-  if (limpio) {
-    const hayTarjeta = conPm, hayEfectivo = conEf && !(pago && conAlcohol), min = (a: number, b: number) => (a === b ? `${a} min` : E2(`${a} a ${b} min`, `${a} to ${b} min`)), ya = !conF && !est.later;
-    // La cantidad se cambia aquí con el mismo tope y el mismo mínimo del menú. Después de un intento de envío, solo desde el menú: la llave del envío va con lo que se mandó.
-    const cantidad = (i: number, d: 1 | -1): string | null => {
-      const l = lines[i]!, it = m.items[l.id]!, q = lines.filter((x) => x.id === l.id).reduce((a, x) => a + x.q, 0), cap = Math.min(it.left ?? 99, it.maxQ || 99);
-      if (d > 0 && q + 1 > cap) return cap >= 99 ? E2("Hasta 99 por pedido.", "Up to 99 per order.") : it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${cap} por pedido.`, `Up to ${cap} per order.`) : E2(`Solo quedan ${cap}.`, `Only ${cap} left.`);
-      const fuera = d < 0 && !!it.encargo && q <= it.encargo.min && lines.filter((x) => x.id === l.id).length === 1;
-      const n = lines.map((x, j) => (j === i ? { ...x, q: fuera ? 0 : x.q + d } : x)).filter((x) => x.q > 0);
-      setCart(n); guardarCarrito(biz, n); setError(null); setArreglar(null);
-      if (cup) { const code = cup.code; setCup(null); setCupErr(""); if (n.length) { setCupBusy(true); void cuponPago(biz, code, calc(m, n).subCupon).then((r) => { if (r.ok) setCup({ code: r.code, off: r.off }); else setCupErr(es ? r.msg.es : r.msg.en); }).catch(() => setCupErr(E2("No se pudo revisar el cupón. Ponlo otra vez.", "Could not check the coupon. Add it again."))).finally(() => setCupBusy(false)); } }
-      return n.some((x) => x.id === l.id) ? null : E2(`Quitaste ${it.name}`, `Removed ${it.name}`);
-    };
-    const rz = alcErr ? { t: textoAlcohol(alcErr.motivo, alcErr.dato, alcErr.msg), s: salidaDeMotivo(alcErr.motivo, alcErr.dato), ids: alcErr.items.length ? alcErr.items : alcIds } : null, conPick = est.modes.includes("pickup");
-    // Lo que el dibujo nuevo dice con sus palabras (la vista de siempre sigue con «hold» y «cta»): los montos, los plazos y cuándo se cobra son los mismos.
-    const quien = m.negocio.nombre, apartado = E2(`${money(total)} quedan apartados en tu tarjeta`, `${money(total)} is held on your card`), sueltan = E2("se sueltan solos", "it is released on its own");
-    const antesDel = hayEnc ? (contesta ? E2(` antes del ${cuandoT(contesta)}`, ` before ${cuandoT(contesta)}`) : E2(" a tiempo", " in time")) : plazo && !conF ? ` ${antesDe(plazo.abre && plazo.abre.ymd === plazo.hasta.ymd ? { ...plazo.hasta, dias: plazo.abre.dias } : plazo.hasta, es)}` : E2(" a tiempo", " in time");
-    const cobraL = conAlergia ? E2("Se cobra cuando el negocio diga que sí.", "You are charged when the business says yes.") : E2("Se cobra cuando el negocio acepte.", "You are charged when the business accepts.");
-    const holdL = !conTarjeta ? (dl ? E2(`Pagas ${money(total)} en efectivo.`, `You pay ${money(total)} in cash.`) : E2(`Pagas ${money(total)} en el local.`, `You pay ${money(total)} at the store.`)) : (enP && !conAlergia) || (auto && !conF) ? hold
-      : `${apartado}${hayEnc && dl ? E2(", con el envío y la propina", ", delivery fee and tip included") : ""}. ${cobraL} ${E2(`Si no ${enP || hayEnc || conAlergia ? "contesta" : "acepta"}${antesDel}, ${sueltan}.`, `If they don’t ${enP || hayEnc || conAlergia ? "answer" : "accept"}${antesDel}, ${sueltan}.`)}`;
-    const ctaL = conAlergia || conF && !paraOtro ? cta : cta.replace(/^Enviar pedido/, "Hacer pedido");
-    const D2: DatosPagar = {
-      es, m, vacio: !!cart && !lines.length, lines, volver, aqui, cantidad: intento.current.total === null && !enviando ? cantidad : null, precioDe: (l) => C.unit(m.items[l.id]!, l.ch) * l.q, resumenDe,
-      dl, modo, hayEnc, paraOtro, enP, conF, conAlcohol, canOrd: est.canOrd,
-      modos: hayEnc ? (encDlv && encPick && !sinRecoger && (!fe?.ok || fe.entrega?.ofrece !== false) ? ["delivery", "pickup"] : []) : paraOtro ? modosO : est.modes, elegirModo: (k) => { cambiaModo(k); if (conF) { setHoraE(null); setErrF(null); } },
-      minutos: { delivery: ya && D ? min(D.d1 + C.extra, D.d2 + C.extra) : null, pickup: ya ? min(est.readyMin + C.extra, est.readyMin + C.extra) : null },
-      soloEntrega: hayEnc && dl && !(encPick && !sinRecoger && (!fe?.ok || fe.entrega?.ofrece !== false)), soloRecoger: hayEnc && !dl && !encDlv, sinEntrega: hayEnc && !dl && !encDlv && est.encargos.entrega && fe?.ok && fe.entrega?.porque ? (es ? fe.entrega.porque.es : fe.entrega.porque.en) : null,
-      dir: dirV ? { id: dirV.id, label: dirV.label, street: dirV.street, apt: dirV.apt ?? null } : null, dirs: limpio.dirs, irDirecciones: (nueva) => router.push(nueva ? `/cuenta/direcciones/nueva?volver=${aqui}` : `/cuenta/direcciones?volver=${aqui}`), editarDir: (id) => router.push(`/cuenta/direcciones/${id}?volver=${aqui}`),
-      elegirDir: async (id) => { const r = await dirPredeterminada(id).catch(() => null); if (!r?.ok) return false; refrescar(router); return true; },
-      local: { t: alConf && paraOtro && zona ? E2(`Zona de ${zona}`, `${zona} area`) : alConf ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : m.negocio.direccion ?? m.negocio.nombre,
-        d: alConf && paraOtro ? E2("La dirección se ve cuando el negocio acepte.", "The address shows once the business accepts.") : m.negocio.pickupNote || E2("Di tu número de pedido.", "Give your order number."),
-        mapa: !alConf && m.negocio.lat != null && m.negocio.lng != null ? { lat: m.negocio.lat, lng: m.negocio.lng } : null, llegar: !alConf && m.negocio.lat != null && m.negocio.lng != null ? () => abrirComoLlegar({ lat: m.negocio.lat, lng: m.negocio.lng }) : null },
-      cuando, whenL: cuando === "asap" ? E2("Lo antes posible", "As soon as possible") : `${E2("Hoy, ", "Today, ")}${hora(hm2m(cuando))}${dl ? ` ${E2("a", "to")} ${hora(hm2m(cuando) + 10)}` : ""}`,
-      whenSub: est.later ? whenSub : cuando === "asap" ? `${dl ? E2("Llega entre ", "Arrives ") : E2("Listo a las ", "Ready at ")}${dl ? E2(`${hora(llega[0]!)} y ${hora(llega[1]!)}`, `between ${hora(llega[0]!)} and ${hora(llega[1]!)}`) : hora(listo)}` : dl ? E2("Te llega a esa hora", "It arrives at that time") : E2("Lo recoges a esa hora", "You pick it up at that time"),
-      chips, elegirCuando: setCuando, hastaL: hasta < 99999 ? E2(`Tu pedido tiene platos que se sirven hasta las ${hora(hasta)}: puedes programar hasta las ${hora(hasta - 30)}.`, `Your order has dishes served until ${hora(hasta)}: you can schedule up to ${hora(hasta - 30)}.`) : null, otroDia: !!est.otroDia,
-      elegirOtro: (on) => { if (on === otroP) return; if (on && fo?.ok && fo.modo !== modo) setModoG(fo.modo); setOtroP(on); setHoraE(null); setErrF(null); setError(null); },
-      hoyF: new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()), mirarDias: setMiraDias, soloAntes: !est.canOrd, millas: dir?.mi ?? null,
-      fechas: { cargando: conF ? !fe : miraDias && !!est.otroDia && !feO, error: (() => { const f = conF ? fe : feO; return f && !f.ok ? (es ? f.msg.es : f.msg.en) : null; })(), dias: conF ? dias : feO?.ok ? feO.dias : [], diaE, diaOk, horaOk, horas: diaOk ? (paraOtro ? llenasO.map((h) => ({ h: h.h, t: franjaE(h.h), llena: h.llena })) : diaOk.horas.map((h) => ({ h, t: franjaE(h), llena: false }))) : [],
-        elegirDia: (x) => { setDiaE(x); setHoraE(null); setErrF(null); setError(null); }, elegirHora: (h) => { setHoraE(h); setErrF(null); setError(null); }, paraE, cancela: cancela ? cuandoT(cancela) : null, contesta: contesta ? cuandoT(contesta) : null, err: errF, mezcla },
-      parada: par ? { par, paradas, hp, local: est.canOrd || !!est.otroDia, elegir: (id) => { setParG(id); guardarParadaElegida(biz, id); setHp(null); setHoraE(null); setErrF(null); setError(null); } } : null,
-      fuera: hayEnc && dirNoE ? dirNoE : null, bloqueo, aviso: bloqueo && !soloP ? bloqueo : ENT.hasFree && dl && !OD && !soloP ? ENT.freeNote : null, pct: ENT.hasFree ? ENT.freePct : null,
-      drop: dropE, setDrop, at, togAt, AT: AT.map(([k, a, b]) => ({ k, l: es ? a : b })), nota, setNota, guardar, setGuardar,
-      propina: tipOn ? { ops: ["0", "15", "18", "20"].map((x) => ({ k: `p${x}`, l: x === "0" ? E2("Nada", "None") : `${x}%`, c: Math.round((C.sub * Number(x)) / 100) })), k: tip, c: tipC, elegir: setTip, otra: tipAmt, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); }, mal: (t) => malEscrito(E2, t, leePropina) ?? null, dd: !!OD } : null,
-      drive: OD ? { acepta: avisosDD, cambia: () => { setAvisosDD(!avisosDD); setErrDD(false); setError(null); }, err: errDD } : null,
-      alergias, alergia, setAlergia: (v) => { setAlergia(v); setError(null); },
-      edad: conAlcohol ? { vigente: vigenteE, fecha: fechaN, setFecha: (v) => { setFechaN(v); setErrEdad(null); }, confirma: confirmaE, setConfirma: (v) => { setConfirmaE(v); setError(null); setErrEdad(null); }, err: errEdad, pagoAlc, quitar: () => quitarAlcohol([]) } : null,
-      rechazo: rz && alcErr ? { t: es ? rz.t.es : rz.t.en, nombres: rz.ids.map((id) => m.items[id]?.name ?? "").filter(Boolean), recoger: rz.s === "pickup" && dl && conPick ? () => { cambiaModo("pickup"); setAlcErr(null); } : null, tarjeta: rz.s === "tarjeta" && pago ? () => { setPayK("card"); setAlcErr(null); } : null,
-        quitar: (rz.s === "quitar" || rz.s === "pickup" || (rz.s === "tarjeta" && !pago)) && rz.ids.length ? () => quitarAlcohol(alcErr.items) : null } : null,
-      error, sinPedidos, cerrado: { t: est.closedT || E2("Este negocio no toma más pedidos en línea este mes.", "This business takes no more online orders this month."), s: est.closedS || null }, corregir: error && arreglar ? corregir : null, soloP, aRecoger: conPick ? () => cambiaModo("pickup") : null,
-      pago: pago ? { modo: pago.modo, pk: pago.pk } : null, conTarjeta, hayTarjeta, hayEfectivo, elegirPago: (k) => { setPayK(k); setError(null); }, tarjetas, tarjeta, declinada, hoja, setHoja,
-      usar: (t, nueva) => { setPayK("card"); usarTarjeta(t, nueva); }, notaTarjeta: auto || (enP && !conAlergia) ? E2("Se cobra al enviar", "Charged when you order") : E2("Se cobra cuando el negocio acepta", "Charged when the business accepts"),
-      cupon: { puesto: cup ? { code: cup.code, off: cupOff } : null, en: cupIn, escribe: escribeCupon, err: cupErr, busca: cupBusy, aplicar: () => aplicarCupon(), quitar: () => { setCup(null); setCupErr(""); } },
-      k: { sub: C.sub, envio: envioC, propina: tipOn ? tipC : null, imp: taxCup, servicio: KC.servicio, pequeno: KC.pequeno, total, explica: explicaCargos },
-      hold: holdL, sinRecogerNadie: !dl && conTarjeta ? noRecogido : null, cta: ctaL, enviando, quieto: enviando || sinPedidos || buscaDrive || cupBusy, enviar: () => void enviar(), acepta, hojas: <>{V.hoja}{llave.hoja}</>,
-    };
-    return cart ? <PagarNuevo {...D2} /> : <div data-pantalla="APP-NEG-CHECKOUT" className="min-h-dvh" />;
-  }
 
   return (
     <div data-pantalla="APP-NEG-CHECKOUT" className="min-h-dvh bg-paper pb-[130px] lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">
@@ -578,7 +506,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
                     {!error && est.closedS && <div className="mt-[3px] text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/[.72]">{est.closedS}</div>}
                   </div>
                 </div>
-                {arreglar && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={corregir}>{E2("Corregir", "Fix it")}</Button></div>}
+                {arreglar && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={() => { pedirAbrir({ negocio: biz, id: lines[arreglar.i]!.id, i: arreglar.i, ...(arreglar.campo ? { campo: arreglar.campo } : {}), msg: arreglar.msg }); volver(); }}>{E2("Corregir", "Fix it")}</Button></div>}
                 {(error?.menu || sinPedidos) && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={volver}>{E2("Volver al menú", "Back to menu")}</Button></div>}
               </div>
             )}
@@ -741,7 +669,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
                   <>
                     <div className="flex gap-2">
                       <div className={`flex h-[42px] min-w-0 flex-1 items-center rounded-[12px] border px-3 ${cupErr ? "border-danger/40" : "border-ink/[.12]"}`}>
-                        <input value={cupIn} onChange={(e) => escribeCupon(e.target.value)} placeholder={E2("Código de cupón", "Coupon code")}
+                        <input value={cupIn} onChange={(e) => { setCupIn(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12)); setCupErr(""); }} placeholder={E2("Código de cupón", "Coupon code")}
                           aria-label={E2("Código de cupón", "Coupon code")} autoCapitalize="characters" className="min-w-0 flex-1 bg-transparent font-mono text-[13px] font-bold tracking-[0.06em] text-ink outline-none" />
                       </div>
                       <Button variant="secondary" size="md" disabled={!cupIn || cupBusy} onClick={() => void aplicarCupon()}>{E2("Aplicar", "Apply")}</Button>
@@ -781,7 +709,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${auto ? E2("Se cobra al enviar.", "Charged when you order.") : E2("Se retiene al enviar.", "Held when you order.")}`}
           onClose={() => setHoja(false)}
-          onUsar={usarTarjeta} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

@@ -5,9 +5,6 @@ import { contexto, evento } from "@/lib/eventos";
 import { idioma } from "@/lib/idioma";
 import { lineaHorario } from "@/lib/soporte";
 import { CompaVecino } from "./CompaVecino";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { CompaNuevo } from "./limpio/Puerta";
-import { dibujosCompa } from "./limpio/dibujos";
 
 /* 7d · La hoja de ayuda (2as) ANTES del formulario de siempre (LAUNCH «El Compa antes de abrir la solicitud»; prototipo: navegar a la ayuda sin
    fromCompa abre la hoja sobre la pantalla de la operación). La llama la página «Ayuda con …» de cada operación con la persona de la sesión:
@@ -30,12 +27,10 @@ export async function hojaAyuda(u: { id: string; first_name: string | null }, nu
     return null;
   }
   const { h, lang, hor } = x;
-  const p = { modo: "sheet" as const, es: lang === "es", nombre: u.first_name, hoja: h, hor, conSesion: true };
-  const nuevo = await clienteLimpio();
   return (
     <>
       {debajo()}
-      {nuevo ? <CompaNuevo {...p} dib={dibujosCompa()} /> : <CompaVecino {...p} />}
+      <CompaVecino modo="sheet" es={lang === "es"} nombre={u.first_name} hoja={h} hor={hor} conSesion />
     </>
   );
 }

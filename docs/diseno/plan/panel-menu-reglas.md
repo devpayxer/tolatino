@@ -62,7 +62,7 @@ Lo que cada categoría ya tiene y no está en la tabla (herramienta, inscripcion
 | Sin interruptor en el servidor (Menú, Servicios, Productos, Cotizaciones, Fogón, Renta, Delivery) | según la tabla | no se finge un interruptor: no sale, o lleva a donde se configura |
 
 - Encender y apagar usa **las acciones de hoy** (`pedidosModulo`, `reservasModulo`, `citasModulo`, `evtModulo`, `novModulo`, `vacModulo`), cada una con su parte y su auditoría. No hay una acción nueva.
-- **Apagar con algo sin terminar (LS; aprobado, MN).** No se apaga de golpe: la pantalla ofrece «Dejar de recibir nuevos». Usa la acción de hoy, sin migración: no entra nada nuevo, lo que hay se termina, y la entrada sigue en el menú y sale sola cuando no queda nada. Prohibirlo dejaría a un negocio con citas a tres semanas sin poder apagar nunca.
+- **Apagar con algo sin terminar (LS): provisional, falta el OK del fundador (REVISION).** No se apaga de golpe: la pantalla ofrece «Dejar de recibir nuevos». Usa la acción de hoy, sin migración: no entra nada nuevo, lo que hay se termina, y la entrada sigue en el menú y sale sola cuando no queda nada. Prohibirlo dejaría a un negocio con citas a tres semanas sin poder apagar nunca.
 - Si el fundador prefiere prohibirlo, qué sería «sin terminar»: Pedidos, Reservaciones y Citas, sus `operations` en `pending`, `change_proposed` o `confirmed`; Eventos, un evento por venir con boletos vendidos; Vacantes, solicitudes sin contestar; Novedades, nada. En la transacción: primero el `update` del negocio, después contar; si hay algo se deshace todo, también la auditoría. El guardián miraría todo sitio que quite algo de `modules_on`.
 
 ## Direcciones

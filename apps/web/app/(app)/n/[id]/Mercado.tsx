@@ -27,7 +27,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 import { usd as money } from "@/lib/dinero-comun";
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
-export const QTY: Record<ProdMerc["k"], number[]> = { peso: [1, 2, 3, 5, 10], unid: [1, 2, 3, 6, 12], plato: [1, 2, 3, 4] };
+const QTY: Record<ProdMerc["k"], number[]> = { peso: [1, 2, 3, 5, 10], unid: [1, 2, 3, 6, 12], plato: [1, 2, 3, 4] };
 
 /* El carrito del mercado: uno a la vez en el teléfono. Una línea = producto + lo elegido (ch: posiciones; k y c: etiqueta y centavos que se vieron; el
    servidor los compara) + su nota. Un carrito de antes trae `o` (una sola opción): se manda igual y, si ya no alcanza, se pide elegir otra vez. */
@@ -240,8 +240,6 @@ function inicial(p: ConOpciones, l: LineaMerc | null): Record<string, number[]> 
 type ProdHoja = ConOpciones & { k: string; nota: boolean; foto: string | null };
 /* La hoja del producto (la ficha la abre para agregar; «Tu pedido», para editar una línea): ¿cuánto? (estimado por libra) o ¿cuántos?, sus grupos,
    la nota para el mostrador, lo que se retiene y la CTA. */
-/* Lo que vale una unidad con lo elegido: la misma cuenta en la hoja de hoy y en la del diseño nuevo. */
-export const unidadMerc = (p: { grp: GrupoMerc[] }, sel: Record<string, number[]>, base: number) => base + p.grp.reduce((a, g) => a + (sel[g.id] ?? []).reduce((x, i) => x + (g.o[i]?.cents ?? 0), 0), 0);
 export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPuede, pieIzq, pieNo, aviso, avisoCaja, otro, cta, onOk, onClose, cantidades, unidadDe }: {
   es: boolean; p: ProdHoja; linea: LineaMerc | null; puede: boolean; foto: string | null; precio: ReactNode; descr?: string; tags?: string[]; noPuede?: ReactNode; pieIzq?: ReactNode; pieNo?: ReactNode;
   aviso?: string | null; avisoCaja?: string | null; otro?: boolean; cta: string; onOk: (x: Omit<LineaMerc, "item">) => void; onClose: () => void;
@@ -251,7 +249,7 @@ export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPue
   const peso = p.k === "peso", base = cantidades ?? QTY[p.k as ProdMerc["k"]] ?? QTY.unid, QS = linea && !base.includes(linea.q) ? [...base, linea.q].sort((a, b) => a - b) : base;
   const [q, setQ] = useState(linea?.q ?? QS[0]!), [sel, setSel] = useState(() => inicial(p, linea)), [nota, setNota] = useState(linea?.nota ?? "");
   const grupos = p.grp.filter((g) => g.o.some((o) => !o.off));
-  const unit = unidadMerc(p, sel, unidadDe ? unidadDe(q) : p.cents), total = unit * q;
+  const unit = (unidadDe ? unidadDe(q) : p.cents) + p.grp.reduce((a, g) => a + (sel[g.id] ?? []).reduce((x, i) => x + (g.o[i]?.cents ?? 0), 0), 0), total = unit * q;
   const titulo = (g: GrupoMerc) => (/^corte$/i.test(g.name.es) ? E2("¿Cómo lo quieres?", "How do you want it?") : /^punto$/i.test(g.name.es) ? E2("¿De qué punto?", "How ripe?") : nm(g.name));
   const faltan = grupos.filter((g) => g.req && !(sel[g.id] ?? []).length);
   const n = p.nota ? notaLinea(nota) : null;

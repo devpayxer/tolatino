@@ -5,18 +5,14 @@
    cuenta el cupo. Con boletos: abre la ficha (la venta en la app llega con 6c). */
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HistoriaEvt } from "@/lib/evt-publico";
 import { evtCompartir, evtRsvp } from "../acciones";
 import { Icon, MONO, useGuardar, useToast } from "../comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Foto } from "@tolatino/ui";
 
-/* 30 dic (MF) · Con cliente.limpio, limpio/PuertaEventos.tsx pone `Vista`: la pantalla nueva pinta con todo lo que esta ya sabe hacer. */
-export type CtxNoche = { es: boolean; ciudad: string; slides: HistoriaEvt[]; i: number; setI: (n: number) => void; on: Record<string, boolean>; guardar: (id: string) => void; aviso: ReactNode; vas: Record<string, boolean>;
-  cerrar: () => void; compartir: (s: HistoriaEvt) => void; cta: (s: HistoriaEvt) => void; ctaL: (s: HistoriaEvt) => string; van: (s: HistoriaEvt) => string; ir: (href: string) => void };
-
-export function EstaNoche({ es, ciudad, slides, inicio, Vista }: { es: boolean; ciudad: string; slides: HistoriaEvt[]; inicio: number; Vista?: ComponentType<CtxNoche> }) {
+export function EstaNoche({ es, ciudad, slides, inicio }: { es: boolean; ciudad: string; slides: HistoriaEvt[]; inicio: number }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), path = usePathname(), { toast, el } = useToast();
   const g = useGuardar(Object.fromEntries(slides.map((x) => [x.id, x.saved])), toast, es);
@@ -43,7 +39,6 @@ export function EstaNoche({ es, ciudad, slides, inicio, Vista }: { es: boolean; 
   const cerrarB = (
     <button type="button" onClick={cerrar} className="flex items-center gap-1.5 text-white/70"><Icon name="close" size={16} /><span style={{ font: `700 10px ${MONO}`, letterSpacing: ".1em" }}>{E2("CERRAR", "CLOSE")}</span></button>
   );
-  if (Vista) return <Vista {...{ es, ciudad, slides, i, setI, on: g.on, vas, cerrar, compartir, cta, ctaL, van }} guardar={(id) => void g.toggle(id)} aviso={el} ir={(h) => router.push(h)} />;
   if (!slides.length) return (
     <div data-pantalla="APP-EVT-NOCHE" className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 bg-ink px-6 text-center text-white">
       <div style={{ font: `700 10px ${MONO}`, letterSpacing: ".18em", color: "var(--tl-mod-events)" }}>{head}</div>

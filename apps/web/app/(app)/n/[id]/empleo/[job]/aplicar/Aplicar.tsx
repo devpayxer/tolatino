@@ -4,7 +4,6 @@
    estatus migratorio ni SSN. El servidor revisa todo y da el número de solicitud. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import type { VacanteDet } from "@/lib/jobs";
@@ -21,9 +20,7 @@ const campo = "flex h-12 items-center rounded-[13px] border border-ink/[.12] bg-
 const inp = "min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none";
 const telL = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
 
-const AplicarL = dynamic(() => import("./AplicarL").then((m) => m.AplicarL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useAplicar)
-export type PropsAplicar = Parameters<typeof useAplicar>[0];
-export function useAplicar({ v, negocio, nombre, tel, es }: { v: VacanteDet; negocio: string; nombre: string; tel: string; es: boolean }) {
+export function Aplicar({ v, negocio, nombre, tel, es }: { v: VacanteDet; negocio: string; nombre: string; tel: string; es: boolean }) {
   const router = useRouter();
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [name, setName] = useState(nombre), [phone, setPhone] = useState(telL(tel)), [exp, setExp] = useState<number | null>(null), [note, setNote] = useState("");
@@ -46,16 +43,6 @@ export function useAplicar({ v, negocio, nombre, tel, es }: { v: VacanteDet; neg
   const tog = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
   const EX = EXP_L(es), DL = DCORTO(es);
 
-  const sum: [string, string][] = [[E2("PUESTO", "JOB"), title], [E2("PAGO", "PAY"), pay], [E2("DÍAS", "DAYS"), diasL(v.days, es)], [E2("HORARIO", "HOURS"), horarioL(v.start, v.end)],
-    [E2("TUS DÍAS", "YOUR DAYS"), days.length ? [...days].sort((a, b) => a - b).map((d) => DL[d]).join(" · ") : "—"]];
-  return { v, negocio, nombre, tel, es, E2, router, name, setName, phone, setPhone, exp, setExp, note, setNote, days, setDays, langs, setLangs, reqs, setReqs, enviando, error, title, pay, meta, fit, miss, volver, enviar, tog, EX, DL, sum };
-}
-
-export function Aplicar({ limpio, ...p }: PropsAplicar & { limpio?: boolean }) {
-  return limpio ? <AplicarL {...p} /> : <AplicarDeSiempre {...p} />;
-}
-function AplicarDeSiempre(p: PropsAplicar) {
-  const { v, negocio, nombre, tel, es, E2, router, name, setName, phone, setPhone, exp, setExp, note, setNote, days, setDays, langs, setLangs, reqs, setReqs, enviando, error, title, pay, meta, fit, miss, volver, enviar, tog, EX, DL, sum } = useAplicar(p);
   const fallo = error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
   const puesto = <div className={caja}><div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{title}</div><div className="mt-1 text-[12.5px] font-medium text-ink/60">{v.bname} · {pay}</div></div>;
   const datos = (
@@ -116,6 +103,8 @@ function AplicarDeSiempre(p: PropsAplicar) {
   );
   const boton = <Button variant="primary" block disabled={!!miss || enviando} onClick={enviar}>{E2("Enviar solicitud", "Send application")}</Button>;
   const nota = <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-ink/60">{miss ? `${E2("FALTA: ", "MISSING: ")}${miss}` : E2("LO VES EN TU SOLICITUD CUANDO RESPONDAN", "YOU SEE IT IN YOUR APPLICATION WHEN THEY REPLY")}</div>;
+  const sum: [string, string][] = [[E2("PUESTO", "JOB"), title], [E2("PAGO", "PAY"), pay], [E2("DÍAS", "DAYS"), diasL(v.days, es)], [E2("HORARIO", "HOURS"), horarioL(v.start, v.end)],
+    [E2("TUS DÍAS", "YOUR DAYS"), days.length ? [...days].sort((a, b) => a - b).map((d) => DL[d]).join(" · ") : "—"]];
   const cuerpo = <>{fallo}{puesto}{datos}{experiencia}{dias}{idiomas}{priv}</>;
 
   return (

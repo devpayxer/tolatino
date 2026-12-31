@@ -6,15 +6,12 @@ const V = 'apps/web/app/(app)/soporte/compa/CompaVecino.tsx', H = 'apps/web/app/
   AD = 'apps/web/lib/compa/admin-compa.ts', M = 'packages/db/migrations/0119_compa_vecinos.sql', C = 'apps/web/lib/compa/conversacion.ts', A = 'apps/web/lib/compa/acciones.ts',
   CITA = 'apps/web/app/(app)/cita/[num]/ayuda/page.tsx', PED = 'apps/web/app/(app)/pedido/[num]/ayuda/page.tsx', BOL = 'apps/web/app/(app)/eventos/orden/[num]/ayuda/page.tsx',
   CU = 'apps/web/app/(app)/cuenta/page.tsx', SOP = 'apps/web/app/(app)/soporte/page.tsx', EV = 'apps/web/lib/eventos.ts', PEDP = 'apps/web/app/(app)/pedido/[num]/Pedido.tsx',
-  LV = 'apps/web/app/(app)/soporte/compa/limpio/Vista.tsx', ADM = 'apps/web/app/admin/ElCompaAdmin.tsx', AC = 'apps/web/app/(app)/soporte/compa/acciones-compa.ts';
+  ADM = 'apps/web/app/admin/ElCompaAdmin.tsx', AC = 'apps/web/app/(app)/soporte/compa/acciones-compa.ts';
 const casos = [
   // compaSiempreIA
   ['compaSiempreIA', V, '"EL COMPA ES UNA IA Y PUEDE EQUIVOCARSE. LO QUE MUEVE DINERO O CAMBIA TU CUENTA LO REVISA UNA PERSONA."', '"El Compa te ayuda."'],
   ['compaSiempreIA', V, '"EL COMPA IS AN AI AND CAN MAKE MISTAKES. ANYTHING THAT MOVES MONEY OR CHANGES YOUR ACCOUNT IS REVIEWED BY A PERSON."', '"El Compa helps you."'],
   ['compaSiempreIA', V, 'href="/ayuda/privacidad-de-el-compa"', 'href="/ayuda"'],
-  ['compaSiempreIA', LV, '      {aviso}\n', '      {sheet ? aviso : null}\n'],
-  ['compaSiempreIA', LV, '<h1>El Compa</h1>{persona}</div>', '<h1>El Compa</h1></div>'],
-  ['compaSiempreIA', LV, '{enFraseNodo(disclaimer)}', '{es ? enFraseNodo(disclaimer) : null}'],
   ['compaSiempreIA', V, 'disclaimer={disc}', 'disclaimer={sheet ? disc : null}'],
   ['compaSiempreIA', V, 'personLabel={E2("Con una persona", "Talk to a person")}', 'personLabel={busy ? null : E2("Con una persona", "Talk to a person")}'],
   ['compaSiempreIA', V, 'person2Label={E2("Hablar con una persona", "Talk to a person")}', 'person2Label={null}'],

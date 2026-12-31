@@ -36,13 +36,13 @@ export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; ta
 /* Cada toque avisa al cliente: se dice antes. */
 export function minutosBloques(c: Ctx, numero: string, x: MasMin | null): Bloque[] {
   if (!x) return [];
-  const { E2 } = c, queda = x.tope - x.extra, cabe = queda >= TOQUES_MIN[0] /* lo escogido al aceptar puede dejar 1 a 4: ya no cabe ni el toque más corto */, hora = x.entrega ? E2(`Llega antes de las ${x.hora}`, `Arrives before ${x.hora}`) : E2(`Listo a las ${x.hora}`, `Ready at ${x.hora}`);
+  const { E2 } = c, queda = x.tope - x.extra, hora = x.entrega ? E2(`Llega antes de las ${x.hora}`, `Arrives before ${x.hora}`) : E2(`Listo a las ${x.hora}`, `Ready at ${x.hora}`);
   const pedidos = x.extra ? E2(` Ya pediste ${x.extra} de ${x.tope} minutos.`, ` You already asked for ${x.extra} of ${x.tope} minutes.`) : "";
   const out: Bloque[] = [{ type: "group", k: E2("¿NECESITAS MÁS TIEMPO?", "NEED MORE TIME?") }];
-  if (cabe) out.push({ type: "chips", k: E2("MÁS MINUTOS", "MORE MINUTES"), items: TOQUES_MIN.filter((m) => m <= queda).map((m) => ({ l: `+${m} min`, v: "filter",
+  if (queda > 0) out.push({ type: "chips", k: E2("MÁS MINUTOS", "MORE MINUTES"), items: TOQUES_MIN.filter((m) => m <= queda).map((m) => ({ l: `+${m} min`, v: "filter",
     onClick: () => { if (!c.pending) c.run(() => pedidoMinutos(c.d.id, numero, m), (r: { hora?: string }) => E2(`Listo: el cliente ya sabe la hora nueva, ${r?.hora ?? ""}.`, `Done: the client knows the new time, ${r?.hora ?? ""}.`)); } })) });
-  out.push({ type: "note", tone: cabe ? "info" : "warn", icon: "clock", t: cabe ? `${hora}.${pedidos} ${E2("Cada toque le avisa al cliente con la hora nueva.", "Each tap tells the client the new time.")}`
-    : `${hora}. ${!x.extra ? E2("A este pedido no le caben más minutos. Si va a tardar más, llama al cliente.", "This order can’t take more minutes. If it will take longer, call the client.") : E2(`Ya pediste ${x.extra} minutos, el máximo. Si va a tardar más, llama al cliente.`, `You already asked for ${x.extra} minutes, the most allowed. If it will take longer, call the client.`)}` });
+  out.push({ type: "note", tone: queda > 0 ? "info" : "warn", icon: "clock", t: queda > 0 ? `${hora}.${pedidos} ${E2("Cada toque le avisa al cliente con la hora nueva.", "Each tap tells the client the new time.")}`
+    : `${hora}. ${E2(`Ya pediste ${x.extra} minutos, el máximo. Si va a tardar más, llama al cliente.`, `You already asked for ${x.extra} minutes, the most allowed. If it will take longer, call the client.`)}` });
   if (x.drive === "pidiendo") out.push({ type: "note", tone: "warn", icon: "truck", t: E2("Se está pidiendo el viaje a DoorDash. Si lo acepta, la hora del repartidor puede ser la de antes: si llega primero, pídele que espere.", "The DoorDash trip is being requested. If they accept it, the driver’s time may be the earlier one: if they arrive first, ask them to wait.") });
   if (x.drive === "pedido") out.push({ type: "note", tone: "warn", icon: "truck", t: E2("Lo lleva DoorDash y su viaje ya está pedido: la hora del repartidor no cambia. Si llega antes, pídele que espere.", "DoorDash is delivering it and the trip is already requested: the driver’s time does not change. If they arrive early, ask them to wait.") });
   return out;

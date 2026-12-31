@@ -4,7 +4,6 @@
    se edita, Editar y Borrar. Todo sale del servidor; la respuesta del negocio solo se ve si el negocio es Pro. */
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import type { MiResena } from "@/lib/resenas";
@@ -18,9 +17,7 @@ type N = "Icon" | "Button" | "ReviewCard";
 const { Icon, Button, ReviewCard } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 
-const TuyaL = dynamic(() => import("./TuyaL").then((m) => m.TuyaL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useTuya)
-export type PropsTuya = Parameters<typeof useTuya>[0];
-export function useTuya({ m, es, nombre, flash }: { m: MiResena; es: boolean; nombre: string; flash: 0 | 1 | 2 }) {
+export function Tuya({ m, es, nombre, flash }: { m: MiResena; es: boolean; nombre: string; flash: 0 | 1 | 2 }) {
   const router = useRouter();
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const b = m.negocio, c = m.card;
@@ -66,14 +63,6 @@ export function useTuya({ m, es, nombre, flash }: { m: MiResena; es: boolean; no
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
   };
 
-  return { m, es, nombre, flash, E2, router, b, c, borrar, setBorrar, ocupado, error, hm, hasta, ficha, st, h, pasos, quitar };
-}
-
-export function Tuya({ limpio, ...p }: PropsTuya & { limpio?: boolean }) {
-  return limpio ? <TuyaL {...p} /> : <TuyaDeSiempre {...p} />;
-}
-function TuyaDeSiempre(p: PropsTuya) {
-  const { m, es, nombre, flash, E2, router, b, c, borrar, setBorrar, ocupado, error, hm, hasta, ficha, st, h, pasos, quitar } = useTuya(p);
   const aviso = flash > 0 && (
     <div className="flex items-center gap-[9px] rounded-[14px] bg-[rgba(0,229,196,.16)] px-3.5 py-[11px]">
       <Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} />

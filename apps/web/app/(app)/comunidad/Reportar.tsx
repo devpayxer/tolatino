@@ -8,11 +8,6 @@ import { useState, type ComponentType } from "react";
 import { MAX_NOTA, REP } from "@/lib/moderacion-comun";
 import { LINE, type ComUi } from "./Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import dynamic from "next/dynamic";
-
-/* 30 dic (MF) · En las pantallas nuevas de Comunidad (limpio/Marco.tsx, cliente.limpio) los mismos tres pasos se pintan con limpio/Reportar.tsx. La hoja solo abre al tocar: el documento ya está. */
-const PasoLimpio = dynamic(() => import("./limpio/Reportar").then((m) => m.PasoReportar));
-const enLimpio = () => typeof document !== "undefined" && !!document.querySelector("[data-comunidad-nueva]");
 
 type N = "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,8 +39,6 @@ function Paso({ es, paso, motivo0, nota0, r, ir, cerrar }: { es: boolean; paso: 
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [m, setM] = useState<string | null>(motivo0), [nota, setNota] = useState(nota0), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const M = r.motivos ?? REP;
-  const ln = enLimpio();
-  if (ln && paso === 1) return <PasoLimpio es={es} paso={1} M={M} m={m} setM={setM} seguir={() => m && ir(2, m, nota)} />;
   if (paso === 1) return (
     <div data-screen-label="Reportar · motivo" role="radiogroup" style={{ marginTop: 12, display: "flex", flexDirection: "column" }}>
       {M.map(([k, l], i) => (
@@ -63,7 +56,6 @@ function Paso({ es, paso, motivo0, nota0, r, ir, cerrar }: { es: boolean; paso: 
       r.alEnviado?.();
       ir(3, m, nota);
     };
-    if (ln) return <PasoLimpio es={es} paso={2} nota={nota} setNota={setNota} err={err} busy={busy} enviar={() => void enviar()} atras={() => ir(1, m, nota)} />;
     return (
       <div data-screen-label="Reportar · detalle" style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, MAX_NOTA))} rows={4} aria-label={E2("Qué pasó (opcional)", "What happened (optional)")} placeholder={E2("Opcional", "Optional")}
@@ -75,7 +67,6 @@ function Paso({ es, paso, motivo0, nota0, r, ir, cerrar }: { es: boolean; paso: 
         <div style={{ display: "flex" }}><Button variant="secondary" block disabled={busy} onClick={() => ir(1, m, nota)}>{E2("Atrás", "Back")}</Button></div>
       </div>);
   }
-  if (ln) return <PasoLimpio es={es} paso={3} despues={es ? r.despues.es : r.despues.en} cerrar={cerrar} />;
   return (
     <div data-screen-label="Reportar · recibido" style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
       <div role="status" style={{ padding: "14px 16px", borderRadius: 16, background: "var(--tl-paper)" }}>

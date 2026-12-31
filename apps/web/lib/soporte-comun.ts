@@ -13,8 +13,8 @@ export const TEMAS: Record<Tema, { form: Bi; corto: Bi }> = {
   sugerencia: { form: { es: "Una idea para To'Latino", en: "An idea for To'Latino" }, corto: { es: "Sugerencia", en: "Suggestion" } },
   seguridad: { form: { es: "Me siento en riesgo o alguien entró a mi cuenta", en: "I feel unsafe or someone got into my account" }, corto: { es: "Seguridad", en: "Safety" } },
 };
-/* Lo que se elige en el formulario: la persona (8; 31 dic: «Me siento en riesgo o alguien entró a mi cuenta») y un negocio desde su panel (hueco #8: pago · cuenta · técnico · sugerencia). */
-export const TEMAS_VECINO: Tema[] = ["pedido", "cita", "pago", "negocio", "cuenta", "tecnico", "seguridad", "sugerencia"];
+/* Lo que se elige en el formulario: la persona (7, como el diseño) y un negocio desde su panel (hueco #8: pago · cuenta · técnico · sugerencia). */
+export const TEMAS_VECINO: Tema[] = ["pedido", "cita", "pago", "negocio", "cuenta", "tecnico", "sugerencia"];
 export const TEMAS_NEGOCIO: Tema[] = ["pago", "cuenta", "tecnico", "sugerencia"];
 /* Temas con «¿CUÁL?» (las operaciones de la persona). */
 export const CON_OPERACION: Tema[] = ["pedido", "cita", "pago"];

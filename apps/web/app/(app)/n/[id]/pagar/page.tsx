@@ -10,9 +10,6 @@ import { llave } from "@/lib/llaves-proveedores";
 import { alergiasDe } from "@/lib/alergia-pedido";
 import { db } from "@/lib/db";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { misDirecciones } from "@/lib/direcciones";
-import type { DirPagar } from "./limpio/tipos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Finalizar pedido · To'Latino", "Checkout · To'Latino");
@@ -32,8 +29,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   // P-2 · El reloj del negocio: los plazos de un encargo se dicen en su hora.
   const { tz, zona } = (await db().query<{ tz: string; zona: string }>(`select c.timezone as tz, c.name as zona from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id])).rows[0]!;
   const al = await alergiasDe(id); // C-6 · la petición de alergia (interruptor «menu_completo» de la ciudad y lo que eligió el negocio)
-  // 30 dic (LV) · Con la app nueva del cliente, las direcciones de la persona para cambiarla sin salir de aquí.
-  const limpio = (await clienteLimpio()) ? { dirs: (await misDirecciones(u.id)).map((d): DirPagar => ({ id: d.id, label: d.label, street: d.street, apt: d.apt, sitio: d.ciudad ? `${d.ciudad.nombre} ${d.zip}` : d.lugar ? `${d.lugar}, ${d.estado ?? ""} ${d.zip}` : d.zip,
-    aviso: !d.ubicada ? { es: "No la encontramos en el mapa: sirve para recoger", en: "We couldn’t find it on the map: fine for pickup" } : !d.ciudad ? { es: "Fuera de la zona de entrega", en: "Outside the delivery area" } : null })) } : null;
-  return <Pagar limpio={limpio} alergias={al.on ? { atiende: al.atiende } : null} tz={tz} zona={zona} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
+  return <Pagar alergias={al.on ? { atiende: al.atiende } : null} tz={tz} zona={zona} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
 }

@@ -1,7 +1,6 @@
 "use client";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { conRed, esFallo } from "@/lib/con-red";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -13,9 +12,7 @@ import { Marco } from "../../[enlace]/Marco";
 import { Aviso, Button, caja, Donde, Icon, K, Reloj, Resumen, tx } from "../../[enlace]/piezas";
 import { useReloj } from "../../[enlace]/reloj";
 
-const PedidoManoLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.PedidoManoLimpio));
-
-export function PedidoMano({ t, x, es, limpio, dib }: { dib?: ReactNode; t: string; x: NonNullable<Awaited<ReturnType<typeof verEnlace>>>; es: boolean; limpio?: boolean }) {
+export function PedidoMano({ t, x, es }: { t: string; x: NonNullable<Awaited<ReturnType<typeof verEnlace>>>; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<string | null>(null);
@@ -31,8 +28,6 @@ export function PedidoMano({ t, x, es, limpio, dib }: { dib?: ReactNode; t: stri
     setMsg(tx(r.msg, es));
   };
   const fecha = tx(diaLargo(x.fecha), es).replace(/^./, (a) => a.toUpperCase()), sub = x.lineas.reduce((a, l) => a + l.unit * l.q, 0);
-  if (limpio) return <PedidoManoLimpio negocioId={x.negocioId} dib={dib} es={es} estado={x.estado} entrega={x.modo === "delivery"} cuando={`${fecha}, ${horaPared(x.hora)}`} negocio={x.negocio} titulo={tx(x.titulo, es)} reloj={txt} lineas={x.lineas.map((l) => ({ q: l.q, n: tx(l.n, es), cents: l.unit * l.q }))} sub={sub} total={x.total} extra={x.total != null && x.total > sub ? x.total - sub : null}
-    msg={msg} ocupado={ocupado} onPagar={pagar} onVer={() => router.push("/cuenta/pedidos")} onVolver={() => router.push(`/n/${x.negocioId}`)} />;
   const izq = x.estado === "vencido" ? (
     <div className="rounded-[22px] border border-line bg-white p-5 lg:p-6">
       <div className="flex items-start gap-3.5">

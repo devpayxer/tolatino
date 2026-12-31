@@ -6,8 +6,6 @@ import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { SemillasComida } from "./SemillasComida";
 import { BuscarEnCategoria } from "./BuscarEnCategoria";
 import { AnchoCorrecto } from "./AnchoCorrecto";
-import { ListaNueva } from "../../limpio/Puerta";
-import type { ExtraLista } from "../../limpio/Lista";
 
 /* C-018 → C-021 · LA CARCASA de la página de categoría (Prototipo APP-NEG-CAT, variante A): una sola vista para las 17 categorías. La columna de filtros
    fija a la izquierda (teléfono: la hoja «Filtros»), el centro limpio —título, cifras, aviso (banda de emergencia), pestañas y fila de iconos—,
@@ -29,23 +27,9 @@ export type ArmazonProps = {
   n: number; rango: string; pagina: number; paginas: number; hrefPagina: (p: number) => string; cards: TarjetaVista[];
   ordenOpciones: { id: string; label: string; href: string }[]; orden: Orden; mapaHref: string; extraAcciones?: ReactNode;
   vacio?: ReactNode; semillas: { items: { id: string; name: string; address: string | null }[]; titulo: string; sub: string; sinReclamar: string; esTuyo: string; reclamalo: string };
-  /* 30 dic (MF) · Con cliente.limpio encendido, lo que la app nueva pinta con sus propias piezas. */ limpio?: ExtraLista;
 };
 
-/* La misma dirección con el mapa abierto. */
-const conMapa = (h: string) => { const [r, a] = h.split("#"); return `${r}${r!.includes("?") ? "&" : "?"}ver=mapa${a ? `#${a}` : ""}`; };
-/* La misma lista con el dibujo aprobado: las funciones y lo que no viaja al navegador se vuelven datos. */
-function enLimpio(p: ArmazonProps, x: ExtraLista) {
-  const { txt: { irA, ...txt }, filtros: { grupos, distancia, precio } } = p, url = (h?: string) => (x.mapa.on && h ? conMapa(h) : h ?? "");
-  const seg = (s: typeof distancia) => (s ? { titulo: s.titulo, opciones: s.opciones.map((o) => ({ id: o.id, label: o.label, activa: o.activa, href: url(o.href) })) } : undefined);
-  return <ListaNueva x={{ ...x, fecha: x.fecha ? { ...x.fecha, href: url(x.fecha.href) } : x.fecha }} clave={p.clave} movil={p.movil} es={p.es} titulo={p.titulo} cifras={p.cifras} volverHref={p.volverHref} buscar={p.buscar} txt={txt} pestanas={(p.pestanas ?? []).map((q) => ({ ...q, href: url(q.href) }))} pestanasAria={p.pestanasAria ?? ""} iconosAria={p.iconosAria}
-    iconos={p.iconos.map((o) => ({ id: o.id, label: o.label, activo: o.activo, href: url(o.href), contador: o.contador, icono: o.icono, redondo: o.redondo }))} grupos={grupos.map((g) => ({ id: g.id, titulo: g.titulo, filas: g.filas.map((f) => ({ ...f, href: url(f.href) })), verMas: g.verMas ? { label: g.verMas.label, href: url(g.verMas.href) } : undefined }))}
-    distancia={seg(distancia)} precio={seg(precio)} chips={p.chips.map((c) => ({ id: c.id, label: c.label, href: url(c.href) }))} limpiarTodo={url(p.limpiarTodo)} atajos={p.atajos.map((a) => ({ ...a, href: url(a.href) }))} n={p.n} rango={p.rango} pagina={p.pagina}
-    paginas={Array.from({ length: p.paginas }, (_, i) => ({ n: i + 1, href: p.hrefPagina(i + 1), aria: irA(i + 1) }))} orden={p.orden} ordenOpciones={p.ordenOpciones.map((o) => ({ ...o, href: url(o.href) }))} mapaHref={conMapa(x.mapa.aqui)} semillas={p.semillas} />;
-}
-
 export function Armazon(p: ArmazonProps) {
-  if (p.limpio) return enLimpio(p, p.limpio);
   const { movil, es, txt } = p, L = (a: string, b: string) => (es ? a : b);
   const tarjetas = p.cards.map((b) => (
     <TarjetaCategoria key={b.id} href={b.href} nombre={b.nombre} foto={b.foto} verificado={b.verificado} verificadoEtiqueta={L("Verificado", "Verified")} calificacion={b.calificacion} resenas={b.resenas}

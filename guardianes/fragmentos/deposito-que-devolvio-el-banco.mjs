@@ -24,7 +24,6 @@ export function depositoDelBanco({ falla, sinComent }) {
   pide(L + "cita-cuenta-db.ts", "x.dep_cobrado - x.deposito - x.banco as despues", "lo que devolvió el banco esconde una devolución de después de terminar");
   pide(L + "cita-cuenta.ts", "if (q.banco) return `", "ni el cliente ni el negocio leen por qué el depósito ya no se descuenta");
   pide(P + "(app)/cita/[num]/EstimadoCliente.tsx", "{bancoL && !cuentaTxt(es, q) && <div", "la hoja del estimado no explica por qué el total va sin descuento");
-  pide(P + "(app)/cita/[num]/limpio/Estimado.tsx", "{T.bancoL && !cuentaTxt(es, p.cuenta) && <p", "la hoja nueva del estimado (cliente.limpio) no explica por qué el total va sin descuento");
   if (/disable trigger (?:operations_dep_banco|all|user)|drop trigger (?:if exists )?operations_dep_banco/i.test(disp.slice(i))) falla(NOMBRE, ft, 0, "una migración apaga el disparador del cierre");
   pide(P + "(app)/cita/[num]/Estado.tsx", "descDep = !!c.dep && !(q?.banco && !q.deposito)", "la cita del cliente dice que se resta un depósito que ya le devolvió el banco");
   pide(P + "(app)/cita/[num]/Estado.tsx", "? 0 : q?.deposito ?? c.dep;", "la cita del cliente dice que se resta un depósito que ya le devolvió el banco");

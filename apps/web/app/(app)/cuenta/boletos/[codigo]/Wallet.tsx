@@ -32,7 +32,7 @@ function Insignia({ marca, es, onClick, href, ocupado }: { marca: "apple" | "goo
     : <button type="button" data-arte="provisional" data-wallet={marca} aria-label={etiqueta} aria-busy={ocupado || undefined} onClick={onClick} style={estilo}>{cuerpo}</button>;
 }
 
-export function WalletBotones({ code, es, d, avisar, limpio = false }: { limpio?: boolean; code: string; es: boolean; d: Disp; avisar: (m: string) => void }) {
+export function WalletBotones({ code, es, d, avisar }: { code: string; es: boolean; d: Disp; avisar: (m: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [quien, setQuien] = useState<"todo" | "ios" | "android">("todo"), [app, setApp] = useState(false), [ocupado, setOcupado] = useState<"apple" | "google" | null>(null);
   useEffect(() => {
@@ -56,13 +56,13 @@ export function WalletBotones({ code, es, d, avisar, limpio = false }: { limpio?
     if (r?.ok) await abrirFuera(r.url, { mismaPestana: !app }); else fallo(r);
   };
   return (
-    <div data-screen-label="Boleto · Wallet" className={limpio ? "lc-wal" : "flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4"}>
-      {limpio ? <h2 className="lc-h2c">{E2("Guárdalo en tu teléfono", "Save it on your phone")}</h2> : <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-ink/60">{E2("GUÁRDALO EN TU TELÉFONO", "SAVE IT ON YOUR PHONE")}</div>}
+    <div data-screen-label="Boleto · Wallet" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
+      <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-ink/60">{E2("GUÁRDALO EN TU TELÉFONO", "SAVE IT ON YOUR PHONE")}</div>
       <div className="flex flex-wrap items-center gap-2.5">
         {apple && (app ? <Insignia marca="apple" es={es} ocupado={ocupado === "apple"} onClick={() => void enApple()} /> : <Insignia marca="apple" es={es} href={`/api/pases/apple/${code}`} />)}
         {google && <Insignia marca="google" es={es} ocupado={ocupado === "google"} onClick={() => void enGoogle()} />}
       </div>
-      <div className={limpio ? "lc-gris lc-leg" : "text-[12px] font-medium leading-[1.5] text-ink/60"}>{E2("El mismo código de esta pantalla. Si lo transfieres, lo devuelves o cambia el evento, se actualiza solo.", "The same code as this screen. If you transfer it, refund it or the event changes, it updates by itself.")}</div>
+      <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("El mismo código de esta pantalla. Si lo transfieres, lo devuelves o cambia el evento, se actualiza solo.", "The same code as this screen. If you transfer it, refund it or the event changes, it updates by itself.")}</div>
     </div>
   );
 }

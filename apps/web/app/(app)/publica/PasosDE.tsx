@@ -3,7 +3,7 @@
    Fuera, por ahora: «Tómale foto a tu lista: El Compa la lee» (el prototipo lo simula e inventa precios; llega con El
    Compa) y las direcciones de ejemplo del prototipo como sugerencias. */
 import * as UI from "@tolatino/ui";
-import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { anfitriones, direccionSeUbica } from "./acciones";
 import { pesos, precioFrase, hayRetenidas, ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, panelDe, puntoBase, puntoObligado, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia, type Fila } from "./logica";
 import { K } from "./PasosBC";
@@ -21,14 +21,7 @@ const MONO = "'JetBrains Mono',monospace";
 type Up = (p: Partial<Borrador> | ((d: Borrador) => Partial<Borrador>)) => void;
 const Mal = ({ p, es }: { p: unknown; es: boolean }) => { const m = precioFrase(p); return m ? <div role="alert" style={{ paddingBottom: 8, font: "600 12px/1.4 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? m.es : m.en}</div> : null; };
 
-/* Lo que reciben las vistas nuevas (cliente.limpio, limpio/Paso3.tsx y Paso4.tsx). Solo pintan: todo se decide aquí. */
-export type CtxD1 = {
-  d: Borrador; es: boolean; R: Fila[]; on: number; enPanel: ReturnType<typeof panelDe>; ph: string;
-  add: { open: boolean; n: string; p: string }; setAdd: (a: { open: boolean; n: string; p: string }) => void; addOk: boolean; agregar: () => void; volver: () => void;
-  setRow: (key: string, patch: Record<string, unknown>) => void; baja: (r: Fila) => void; subeFila: (r: Fila) => void;
-  bajaPropio: (i: number) => void; subePropio: (i: number) => void; ponPropio: (i: number, v: string) => void; quitarPropio: (i: number) => void;
-};
-export function PasoD1({ d, up, es, Vista }: { d: Borrador; up: Up; es: boolean; Vista?: ComponentType<CtxD1> }) {
+export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [add, setAdd] = useState<{ open: boolean; n: string; p: string }>({ open: false, n: "", p: "" });
   const R = rows(d), on = R.filter((r) => r.on).length + (d.cust || []).length;
@@ -38,15 +31,6 @@ export function PasoD1({ d, up, es, Vista }: { d: Borrador; up: Up; es: boolean;
   const addOk = add.n.trim().length >= 2 && !precioFrase(add.p), enPanel = panelDe(d);
   // El primer «+» de algo sin precio pone el más bajo de lo típico (o un paso); el «−» en ese piso lo deja otra vez sin precio.
   const sube = (r: Fila, stp: number) => (r.p > 0 ? Math.round((r.p + stp) * 100) / 100 : r.lo > 0 ? r.lo : stp);
-  if (Vista) return <Vista {...{ d, es, R, on, enPanel, add, setAdd, addOk, setRow }} ph={phDe(d.cat, "ph_item", es, ["Nombre", "Name"])}
-    agregar={() => { if (!addOk) return; up((z) => ({ cust: (z.cust || []).concat([{ n: add.n.trim(), p: add.p.trim() || 0, u: "fijo", dur: 0 }]) })); setAdd({ open: false, n: "", p: "" }); }}
-    volver={() => up({ sel: {}, via: "list" })}
-    baja={(r) => setRow(r.key, { p: Math.max(0, Math.round((r.p - stepOf(r.p, r)) * 100) / 100), on: true, flag: false })}
-    subeFila={(r) => setRow(r.key, { p: sube(r, stepOf(r.p, r)), on: true, flag: false })}
-    bajaPropio={(i) => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: Math.max(0, pesos(y.p) - stepOf(y.p)) } : y) }))}
-    subePropio={(i) => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: pesos(y.p) + stepOf(y.p) } : y) }))}
-    ponPropio={(i, v) => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: v } : y) }))}
-    quitarPropio={(i) => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) }))} />;
   if (enPanel) return (
     <div data-screen-label="ONB-NEG-D1 · en tu panel" style={{ display: "flex", alignItems: "flex-start", gap: 12, marginTop: 4, padding: 16, borderRadius: 16, background: "var(--tl-paper)", animation: "oFade .2s ease-out" }}>
       <span style={{ display: "grid", flex: "none", marginTop: 1 }}><Icon name={d.cat === "NEG-DEALER" ? "car" : "key"} size={20} /></span>
@@ -112,7 +96,7 @@ export function PasoD1({ d, up, es, Vista }: { d: Borrador; up: Up; es: boolean;
 const Nota = ({ k, children }: { k: string; children: string }) => <div data-nota={k} role="status" style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="pin" size={15} color="rgba(11,14,18,.6)" /><span>{children}</span></div>;
 /* Si la dirección no se ubica, se dice aquí y no después de publicar. La misma regla del servidor al publicar: publicar no se detiene por eso,
    salvo el oficio de Hogar que va a la casa del cliente (`obliga`): sin punto no se sabe hasta dónde llega, así que se dice y «Seguir» espera. */
-function SinPunto({ es, addr, zip, pin, entrega, obliga, onFalta, Caja = Nota }: { es: boolean; addr: string; zip: string | null; pin: [number, number] | null; entrega: boolean; obliga: boolean; onFalta: (si: boolean) => void; Caja?: ComponentType<{ k: string; children: string }> }) {
+function SinPunto({ es, addr, zip, pin, entrega, obliga, onFalta }: { es: boolean; addr: string; zip: string | null; pin: [number, number] | null; entrega: boolean; obliga: boolean; onFalta: (si: boolean) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [falta, setFalta] = useState(false), lat = pin?.[0], lng = pin?.[1];
   useEffect(() => {
     setFalta(false); if (addr.length < 4) return;
@@ -122,19 +106,12 @@ function SinPunto({ es, addr, zip, pin, entrega, obliga, onFalta, Caja = Nota }:
   }, [addr, zip, lat, lng]);
   useEffect(() => onFalta(falta), [falta, onFalta]);
   if (!falta) return null;
-  return <Caja k="sin-punto">{E2("No encontramos esta dirección en el mapa. Revisa la calle, el número y el código postal, o elígela de la lista.", "We could not find this address on the map. Check the street, number and ZIP code, or pick it from the list.") + " "
+  return <Nota k="sin-punto">{E2("No encontramos esta dirección en el mapa. Revisa la calle, el número y el código postal, o elígela de la lista.", "We could not find this address on the map. Check the street, number and ZIP code, or pick it from the list.") + " "
     + (obliga ? E2("Sin un punto en el mapa no puedes publicar: con él medimos hasta dónde vas. Corrige la dirección o toca «Usar mi ubicación».", "Without a point on the map you can’t publish: we use it to measure how far you go. Fix the address or tap “Use my location”.")
       : entrega ? E2("Si la dejas así, publicas igual, pero no sales en el mapa ni recibes pedidos a domicilio hasta corregirla en tu panel.", "If you leave it, you can still publish, but you will not show on the map or get delivery orders until you fix it in your dashboard.")
-      : E2("Si la dejas así, publicas igual, pero no sales en el mapa hasta corregirla en tu panel.", "If you leave it, you can still publish, but you will not show on the map until you fix it in your dashboard."))}</Caja>;
+      : E2("Si la dejas así, publicas igual, pero no sales en el mapa hasta corregirla en tu panel.", "If you leave it, you can still publish, but you will not show on the map until you fix it in your dashboard."))}</Nota>;
 }
-export type CtxE1 = {
-  d: Borrador; up: Up; es: boolean; ciudad: string; irA: (p: "C1") => void; op: string; ops: { v: string; icon: string; t: string[]; s: string[] }[] | null; sum: { ic: string; t: string; s: string } | null;
-  rento: boolean; sp: string; hostQ: string; setHostQ: (v: string) => void; hosts: { id: string; name: string; addr: string; foto: string | null }[];
-  hasAddr: boolean; conBase: boolean; aq: string; entrega: boolean; sinPunto: (Caja: ComponentType<{ k: string; children: string }>) => ReactNode;
-  hoy: string; abierto: boolean; plantillas: [string, string][]; usar: (k: string) => void; days: Dia[]; setDay: (i: number, p: Partial<Dia>) => void;
-  ponHoras: (p: { a?: number; b?: number }) => void; igual: (x: Dia) => void; hasZone: boolean; zone: number; zonas: number[];
-};
-export function PasoE1({ d, up, es, ciudad, tz, irA, onSinPunto, Vista }: { d: Borrador; up: Up; es: boolean; ciudad: string; tz: string; irA: (p: "C1") => void; onSinPunto: (si: boolean) => void; Vista?: ComponentType<CtxE1> }) {
+export function PasoE1({ d, up, es, ciudad, tz, irA, onSinPunto }: { d: Borrador; up: Up; es: boolean; ciudad: string; tz: string; irA: (p: "C1") => void; onSinPunto: (si: boolean) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d), zone = zoneOf(d), c = d.cat ? X.CFG[d.cat] : null;
   const [hostQ, setHostQ] = useState(""), [hosts, setHosts] = useState<{ id: string; name: string; addr: string; foto: string | null }[]>([]);
   const [abierto, setAbierto] = useState(-1);
@@ -159,14 +136,6 @@ export function PasoE1({ d, up, es, ciudad, tz, irA, onSinPunto, Vista }: { d: B
   const setDay = (i: number, p: Partial<Dia>) => up((z) => { const D = daysOf(z).map((x) => ({ ...x })); Object.assign(D[i]!, p); return { days: D, tpl: null }; });
   const sp = c && c.sp ? E2(c.sp[0], c.sp[1]) : E2("espacio", "space");
   const entrada: CSSProperties = { flex: 1, minWidth: 0, border: 0, outline: "none", background: "none", font: "600 15px Manrope,sans-serif", color: "var(--tl-ink)" };
-  if (Vista) return <Vista {...{ d, up, es, ciudad, irA, op, sum, rento, sp, hostQ, setHostQ, hosts, hasAddr, conBase, aq, entrega, days, setDay, hasZone, zone }}
-    ops={hasOps ? (OPS || []).filter((x) => !(d.cat === "NEG-BELL" && x.v === "rento")) : null}
-    sinPunto={(Caja) => (op !== "truck" ? <SinPunto es={es} addr={aq} zip={d.zip ?? null} pin={d.pin ?? null} entrega={entrega} obliga={puntoObligado(d)} onFalta={onSinPunto} Caja={Caja} /> : null)}
-    hoy={E2(`Hoy ${DAYS[t.hoy]![2].toLowerCase()}: `, "Today: ") + stt.s.charAt(0).toLowerCase() + stt.s.slice(1)} abierto={stt.k === "open"}
-    plantillas={TPL.map(([k2, l]) => [k2, l])} usar={(k2) => { const fn = TPL.find((x) => x[0] === k2)![2]; up({ tpl: k2, cita: k2 === "cita", days: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ on: !!fn(i), a: base.a, b: base.b, two: false, a2: 17, b2: 21 })) }); }}
-    ponHoras={(p) => up((z) => ({ days: daysOf(z).map((y) => { if (!y.on) return y; const a = p.a ?? y.a; return { ...y, a, b: Math.max(a + 1, Math.min(p.b ?? y.b, a + 20, 30)) }; }), tpl: null }))}
-    igual={(x) => up((z) => ({ days: daysOf(z).map((y) => (y.on ? { ...y, a: x.a, b: x.b } : y)), tpl: null }))}
-    zonas={d.cat === "NEG-AUTO" ? [10, 15, 20, 30] : [5, 10, 20, 30]} />;
   const paso = (lbl: string, val: string, menos: () => void, mas: () => void) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
       <span style={{ font: `700 9px ${MONO}`, letterSpacing: ".12em", color: "rgba(11,14,18,.6)" }}>{lbl}</span>

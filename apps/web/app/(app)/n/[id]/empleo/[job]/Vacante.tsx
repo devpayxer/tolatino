@@ -4,7 +4,6 @@
    tu solicitud y vacantes parecidas. Aplicar pide sesión. */
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import type { VacanteDet } from "@/lib/jobs";
@@ -24,9 +23,7 @@ const { Icon, Button, Chip, Tag } = UI as unknown as Record<N, ComponentType<any
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
-const VacanteL = dynamic(() => import("./VacanteL").then((m) => m.VacanteL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useVacante)
-export type PropsVacante = Parameters<typeof useVacante>[0];
-export function useVacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: string; negocio: string; sesion: boolean; es: boolean }) {
+export function Vacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: string; negocio: string; sesion: boolean; es: boolean }) {
   const router = useRouter();
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [sv, setSv] = useState(v.saved);
@@ -46,14 +43,6 @@ export function useVacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: 
   const cuando = (iso: string) => fechaEn(iso, es, tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
   const meta = `${tipoL(v.kind, es)} · ${haceL(v.ago, es)}`.toUpperCase();
 
-  return { v, tz, negocio, sesion, es, E2, router, sv, title, app, vivo, tg, volver, fallo, guardar, aplicar, compartir, cuando, meta };
-}
-
-export function Vacante({ limpio, ...p }: PropsVacante & { limpio?: boolean }) {
-  return limpio ? <VacanteL {...p} /> : <VacanteDeSiempre {...p} />;
-}
-function VacanteDeSiempre(p: PropsVacante) {
-  const { v, tz, negocio, sesion, es, E2, router, sv, title, app, vivo, tg, volver, fallo, guardar, aplicar, compartir, cuando, meta } = useVacante(p);
   const solicitud = app && tg && (
     <button type="button" onClick={() => router.push(`/solicitud/${app.number}`)} className="flex w-full items-center gap-3 rounded-[18px] border-[1.5px] border-ink bg-white px-4 py-3.5 text-left">
       <div className="min-w-0 flex-1">

@@ -12,21 +12,16 @@ import { AnchoCorrecto } from "../c/[slug]/AnchoCorrecto";
 import { PatrocinadosEventos, type PatFlyer } from "./PatrocinadosEventos";
 import { DISTANCIAS, GRUPOS, ICONOS, ORDENES, alternar, filtrosPuestos, hrefCartelera, type Cartelera, type EstadoCartelera } from "@/lib/evt-cartelera";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import type { ComponentType, ReactNode } from "react";
-import type { CtxCartelera } from "./limpio/Cartelera";
-import type { TarjetaEvt } from "@/lib/evt-publico";
 
 export type FlyerDato = { id: string; href: string; titulo: string; foto: string | null; dia: string; edad: string | null; precio: string; gratis: boolean; hora: string; lugar: string; van: string };
 type Props = {
   es: boolean; movil: boolean; ciudad: string; estado: string; s: EstadoCartelera; c: Cartelera; hoy: string; items: FlyerDato[]; spon: PatFlyer[];
   /* «Mis boletos»: cuántos boletos y RSVP tiene */ bol: number; rsvp: number;
-  /* 30 dic (MF) · Con cliente.limpio, page.tsx pone `Vista` (limpio/Cartelera.tsx) y le pasa las tarjetas completas: pinta lo que aquí ya está armado. */
-  Vista?: ComponentType<CtxCartelera>; tarjetas?: TarjetaEvt[]; patros?: (TarjetaEvt & { sid: string })[]; dib?: ReactNode;
 };
 const SEMANA = (es: boolean) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const diaDe = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay(); };
 
-export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spon, bol, rsvp, Vista, tarjetas, patros, dib }: Props) {
+export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spon, bol, rsvp }: Props) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), n = c.total, hay = filtrosPuestos(s) > 0;
   const href = (cambio: Partial<EstadoCartelera>) => hrefCartelera(s, cambio);
   const limpiarTodo = hrefCartelera({ ...s, dia: null, iconos: [], cuando: [], precio: [], edad: [], lugar: [], dist: "all" });
@@ -124,15 +119,6 @@ export async function Eventos({ es, movil, ciudad, estado, s, c, hoy, items, spo
     </div>);
   const patrocinados = spon.length > 0 && !hay ? <PatrocinadosEventos items={spon} es={es} movil={movil} /> : null;
   const titulo = E2(`Eventos en ${ciudad}`, `Events in ${ciudad}`);
-
-  if (Vista) return <Vista {...{ es, movil, ciudad, estado, hoy, n, hay, verN, limpiarTodo, misHref, bol, rsvp, cifras, sinNada, chips, dib }} nFiltros={filtrosPuestos(s)}
-    dias={dias.map((d) => ({ id: d.id, semana: d.semana, numero: d.numero, n: c.dias.find((x) => x.fecha === d.id)?.n ?? 0, activo: !!d.activo, vacio: !!d.vacio, href: d.href, etiqueta: d.etiqueta! }))}
-    iconos={ICONOS.map((t) => ({ id: t.id, label: nombreIcono[t.id]!, href: href({ iconos: alternar(s.iconos, t.id) }), on: s.iconos.includes(t.id), vacio: (c.iconos[t.id] ?? 0) === 0 && !s.iconos.includes(t.id) }))}
-    grupos={grupos.map((g) => ({ id: g.id, titulo: g.titulo, radio: g.filas.some((f) => !!f.radio), filas: g.filas.map((f) => ({ id: f.id, label: f.label, href: f.href ?? "", on: !!f.marcada, count: f.count ?? 0 })) }))}
-    distancia={{ titulo: distancia.titulo, opciones: distancia.opciones.map((o) => ({ id: o.id, label: o.label, href: o.href!, on: !!o.activa })) }}
-    atajos={atajos} orden={{ valor: s.orden, opciones: ordenOpciones }} pag={{ pagina: c.pagina, paginas: c.paginas, rango, antes: c.pagina > 1 ? pagH(c.pagina - 1) : null, despues: c.pagina < c.paginas ? pagH(c.pagina + 1) : null,
-      cerca: Array.from({ length: c.paginas }, (_, i) => i + 1).filter((p) => p === 1 || p === c.paginas || Math.abs(p - c.pagina) <= 2).map((p) => [p, pagH(p)] as [number, string]) }}
-    items={tarjetas ?? []} spon={patros ?? []} />;
 
   return (
     <div data-pantalla="APP-EVT-BUSQ" data-screen-label={movil ? "APP-EVT-BUSQ · móvil" : "APP-EVT-BUSQ · desktop"} data-vista={movil ? "movil" : "escritorio"} data-hoy={hoy} className="mx-auto w-full max-w-[1440px] bg-white pb-[120px] lg:pb-10">

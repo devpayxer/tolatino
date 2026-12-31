@@ -22,8 +22,6 @@ const casos = [
   [PU, '(h.nuevos || !userId || hist.paciente)', 'h.nuevos', 'la misma regla que el servidor'],
   [ES, 'if (c.noshow) H.done = ["warning"', 'if (false) H.done = ["warning"', 'no lee «Cita terminada'],
   [ES, '{done && !c.noshow && (\n', '{done && (\n', 'no se le piden estrellas'],
-  [ES, '&& done && !c.noshow, verSegOpc', '&& done, verSegOpc', 'tampoco en la pantalla nueva'],
-  ['apps/web/app/(app)/cita/[num]/limpio/Vista.tsx', '{p.verCalificar && <div data-screen-label="Cita · calificar"', '{<div data-screen-label="Cita · calificar"', 'sin mirar verCalificar'],
   [FL, 'await olvidarNoLlego().catch(', 'await Promise.resolve().catch(', 'el barrido de citas borra'],
   [M, "('sp_nollego_meses', 1, 6, 6,", "('sp_nollego_meses', 1, 24, 6,", '6 meses como mucho'],
   ['apps/web/app/panel/acciones-citas.ts', '(paso === "nollego" || paso === "terminada")) return', '(paso === "terminada")) return', 'la auditoría, que no se borra'],

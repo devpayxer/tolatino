@@ -24,8 +24,8 @@ export function estimadoSinRespuesta({ existsSync, falla, sinComent }) {
   if (!no.includes("visit_min = $2 where id = $1::bigint and status = 'sent'`, [id, !siNoCita(o)]")) mal(X, "paga lo mismo que con «No hacer arreglos»");
   // (4)
   if ((e.match(/details = details - 'ee'/g) ?? []).length < 4 || (x.match(/details = details - 'ee'/g) ?? []).length < 3) mal(E, "contestar, mandar otra versión y retirarlo borran el plazo");
-  // (5) En la pantalla: cada contestación, dos veces (la nueva, con cliente.limpio, y la de siempre).
-  if (!e.includes("if (vio.v == null ? !sel.length && e.v > 1 : vio.v !== e.v) return VERSION_NUEVA;") || !e.includes("if (vio.linea != null && vio.linea !== l.id) return OTRO_NUMERO;") || !e.includes('if (vio.retiene != null && vio.retiene !== falta) { await c.query("rollback"); return OTRO_NUMERO; }') || !e.includes("if (si && vio.retiene != null && vio.retiene !== falta) return OTRO_NUMERO;") || (u(A).match(/est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: /g) ?? []).length !== 4 || u(A).split("true, pm, { linea: xt.id, ...(conTarjeta ? { retiene: mas.retiene } : {}), ...vioT(mas.tope) })").length !== 3 || u(A).split("false, null, { linea: xt.id })").length !== 3) mal(E, "el cliente contesta la versión que vio");
+  // (5)
+  if (!e.includes("if (vio.v == null ? !sel.length && e.v > 1 : vio.v !== e.v) return VERSION_NUEVA;") || !e.includes("if (vio.linea != null && vio.linea !== l.id) return OTRO_NUMERO;") || !e.includes('if (vio.retiene != null && vio.retiene !== falta) { await c.query("rollback"); return OTRO_NUMERO; }') || !e.includes("if (si && vio.retiene != null && vio.retiene !== falta) return OTRO_NUMERO;") || (u(A).match(/est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: /g) ?? []).length < 2 || !u(A).includes("true, pm, { linea: xt.id, ...(conTarjeta ? { retiene: mas.retiene } : {}), ...vioT(mas.tope) })") || !u(A).includes("false, null, { linea: xt.id })")) mal(E, "el cliente contesta la versión que vio");
   // (6)
   for (const k of ["est_aviso1_h", "est_aviso2_h", "est_silencio_h"]) if (!x.includes(`cfgSql("${k}")`)) mal(X, `${k} sale de Configuración`);
   if (!u(B).includes('(await import("./estimado-silencio")).barrerEstimadosSinRespuesta(citas.AVISOS)')) mal(B, "el barrido llama al plazo del estimado");
@@ -40,10 +40,6 @@ export function estimadoSinRespuesta({ existsSync, falla, sinComent }) {
   if (!orden(fl, 'const parado = paso === "listo" && ["work", "xtra"].includes(d) && !!(o.det?.sm as { pide?: string } | undefined)?.pide; if (parado) d = "work";', "#- '{sm,pide}'", 'await pasa("ready", "ready")')) mal(F, "terminarlo suelta la petición de parar");
   if (!u(C).includes("`cita_equipo_pide:${x.id}:${x.eq}`")) mal(C, "el aviso de parar lleva la llave de esa vez");
   if (!u(A).includes("{c.parar ? <div")) mal(A, "pidió parar: el cliente no tiene botones que tocar");
-  const AL = "apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx"; // la misma hoja con cliente.limpio
-  if (!u(AL).includes('{c.parar ? <p className="ci-nota">{E2("Por ahora no tienes que contestar')) mal(AL, "pidió parar: el cliente no tiene botones que tocar en la pantalla nueva");
-  // «No hacer arreglos» manda lo que se retiene por no hacer nada (baseHold), en las dos pantallas.
-  if (u(A).split("estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ...(conTarjeta ? { retiene: baseHold } : {}), ...vioT(baseT) })").length !== 3) mal(A, "«No hacer arreglos» manda otro monto que el que se vio");
   // (9)
   if (!orden(no, "for update of o`", "select ${FRENA} as v from operations o where o.id = $1::bigint", "?.v !== false) return null;", "update estimate")) mal(X, "qué frena se vuelve a mirar con la cita ya bloqueada");
 }

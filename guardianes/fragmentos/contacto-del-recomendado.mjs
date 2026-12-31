@@ -1,12 +1,12 @@
 // 31 dic · Guardián contactoDelRecomendado: el contacto que deja quien recomienda un negocio es solo para el equipo.
 //   (1) recommendations.contact_phone lo guarda recomendar/acciones.ts y lo lee lib/admin-colas.ts (el caso del equipo); nadie más lo nombra;
 //   (2) ninguna consulta de la app a seed_listings (los negocios sin reclamar) nombra «phone» ni pide todas las columnas: ni se copia al crearla ni viaja a una página;
-//   (3) las dos pantallas que los pintan (SemillasComida y la Lista nueva) no llaman a nadie: no llevan «phone» ni «tel:».
+//   (3) la pantalla que los pinta (SemillasComida) no llama a nadie: no lleva «phone» ni «tel:».
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesContactoRecomendado.cjs. Lo que pasa de verdad: pruebas/e2e/ana9g.cjs (6) y rec1j.cjs (D).
 const G = "contactoDelRecomendado";
 export const NOMBRE = G;
 const APP = "apps/web/app/(app)/", CON_CONTACTO = new Set([`${APP}recomendar/acciones.ts`, "apps/web/lib/admin-colas.ts"]);
-const PANTALLAS = [`${APP}c/[slug]/SemillasComida.tsx`, `${APP}limpio/Lista.tsx`, `${APP}c/[slug]/Armazon.tsx`];
+const PANTALLAS = [`${APP}c/[slug]/SemillasComida.tsx`, `${APP}c/[slug]/Armazon.tsx`];
 /* Los textos entre acentos graves que nombran la tabla (una consulta con otra adentro cuenta entera). */
 const consultas = (t) => [...t.matchAll(/`[^`]*\bseed_listings\b[^`]*`/g)].map((m) => m[0]);
 

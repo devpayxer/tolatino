@@ -1,6 +1,4 @@
 import { notFound, redirect } from "next/navigation";
-import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
-import { clienteLimpio } from "@/lib/cliente-limpio";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { miSolicitud } from "@/lib/jobs";
@@ -16,5 +14,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/solicitud/${num}`)}`);
   const a = await miSolicitud(decodeURIComponent(num), u.id);
   if (!a) notFound();
-  return <Solicitud a={a} es={lang === "es"} enviada={sp.ok === "1"} dib={(await clienteLimpio()) ? <DibujoCliente k={a.status === "interview" ? "k-citas" : a.status === "contact" ? "k-msj" : "k-persona"} n={92} /> : null} />;
+  return <Solicitud a={a} es={lang === "es"} enviada={sp.ok === "1"} />;
 }

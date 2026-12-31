@@ -5,8 +5,6 @@ import { miBoleto } from "@/lib/boletos";
 import { Boleto } from "./Boleto";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { BoletoNuevo } from "../../../eventos/limpio/PuertaBoletos";
 
 export const generateMetadata = titulo("Tu boleto · To'Latino", "Your ticket · To'Latino", { robots: { index: false } });
 export const dynamic = "force-dynamic";
@@ -19,6 +17,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!b) notFound();
   // 8g · Qué botones de Wallet salen: lo decide el servidor (boleto vivo, sin transferencia pendiente, interruptor y llaves).
   const wallet = await (await import("@/lib/pases/pases")).disponible(u.id, b.b.code).catch(() => ({ apple: false, google: false }));
-  const Pinta = (await clienteLimpio()) ? BoletoNuevo : Boleto;
-  return <Pinta franja={<FranjaSeFue persona={u.id} numero={b.numero} cancela={false} es={lang === "es"} />} x={b} es={lang === "es"} wallet={wallet} walletNo={sp.wallet === "no"} />;
+  return <Boleto franja={<FranjaSeFue persona={u.id} numero={b.numero} cancela={false} es={lang === "es"} />} x={b} es={lang === "es"} wallet={wallet} walletNo={sp.wallet === "no"} />;
 }

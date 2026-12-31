@@ -55,10 +55,6 @@ export function topeAntesDeTerminar({ existsSync, readFileSync, falla, sinComent
   for (const n of ["cerrarNueva", "cerrarSin"]) { const x = de(r, `async function ${n}(`, "async function "), i = x.indexOf("await tomarCita(c, x);"); if (i < 0 || x.indexOf("cierreFijado(c, x)") < i) falla(G, R, 0, `${n} no toma la cita antes que nada`); }
   if (!si(r, "if (x.kind === \"estimado\") await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.negocio]);")) falla(G, R, 0, "la renovación de una cita no espera su candado");
   for (const f of [P1, P2]) if (!si(plano(f), "alAprobar({", "dichoTope(", "seDice(")) falla(G, f, 0, "la pantalla no dice lo que se retiene con el tope y lo que queda en persona");
-  // El aviso del máximo se pinta antes de aprobar: en la hoja de siempre, y en la nueva (cliente.limpio) en la cuenta y en la confirmación.
-  const PL = "apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx";
-  if (!si(plano(P1), '{seDice(selT) && <div data-screen-label="Cita · el máximo del estado"', "{topeL(selT)}</div>}")) falla(G, P1, 0, "la hoja del estimado no dice el máximo del estado antes de aprobar");
-  if (!existsSync(PL) || !si(plano(PL), '{seDice(p.selT) && <p data-screen-label="Cita · el máximo del estado" className="ci-nota">{p.topeL(p.selT)}</p>}', '${seDice(p.selT) ? ` ${p.topeL(p.selT)}` : ""}')) falla(G, PL, 0, "la hoja nueva del estimado no dice el máximo del estado antes de aprobar");
   for (const f of archivos.filter((x) => /^apps\/web\/lib\/[^/]+\.ts$/.test(x) && existsSync(x))) { const t = sinComent(f);
     if (/insert into operations \(number, kind[\s\S]{0,900}?'appointment'/.test(t) && /\brubro: "hogar"|const rubro\b|\brubro, sms/.test(t) && !/await anotarEstados\(c, /.test(t)) falla(G, f, 0, "una cita de Hogar nace sin guardar sus estados (anotarEstados)"); }
 }

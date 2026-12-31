@@ -7,9 +7,7 @@ import { idioma } from "@/lib/idioma";
 import { resumenResenas } from "@/lib/resenas";
 import { textosT } from "@/lib/cms";
 import { ubicacion } from "@/lib/ubicacion";
-import { clienteLimpio } from "@/lib/cliente-limpio";
 import { Ficha } from "../../Ficha";
-import { FichaLimpia } from "../../limpio/Puerta";
 
 export const dynamic = "force-dynamic";
 
@@ -40,12 +38,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     sobre: (s.bio ? (es ? s.bio.es : s.bio.en || s.bio.es) : null) || null, desde: s.since ? L(`EN SU ${puesto.toUpperCase()} DESDE ${s.since}`, `IN THE ${puesto.toUpperCase()} SINCE ${s.since}`) : null,
     quien: null, relacionados: [], oferta: null, ley: null, mensajes: f.mensajes,
   };
-  const silla = { k: `${puesto} ${s.silla}${s.since ? ` · ${L("desde", "since")} ${s.since}` : ""}`.toUpperCase(), name: s.negocio, meta: (s.direccion ?? "").toUpperCase(), logo: s.logo, href: `/n/${id}?tab=svc`, miembro: s.id };
-  const tab = sp.tab === "rev" || sp.tab === "res" ? sp.tab : "svc", resenas = res && res.n ? res : null;
-  if (await clienteLimpio()) return <FichaLimpia f={f2} menu={null} rsv={null} svc={svc} resenas={resenas} novedades={null} jobs={[]} sesion={!!u} es={es} tabInicial={tab} silla={{ ...silla, meta: s.direccion ?? "" }} t={{}} />;
   return (
-    <Ficha f={f2} menu={null} rsv={null} svc={svc} resenas={resenas} novedades={null} jobs={[]} sesion={!!u} es={es} tabInicial={tab}
-      silla={silla}
+    <Ficha f={f2} menu={null} rsv={null} svc={svc} resenas={res && res.n ? res : null} novedades={null} jobs={[]} sesion={!!u} es={es} tabInicial={sp.tab === "rev" || sp.tab === "res" ? sp.tab : "svc"}
+      silla={{ k: `${puesto} ${s.silla}${s.since ? ` · ${L("desde", "since")} ${s.since}` : ""}`.toUpperCase(), name: s.negocio, meta: (s.direccion ?? "").toUpperCase(), logo: s.logo, href: `/n/${id}?tab=svc`, miembro: s.id }}
       t={{ ...t, photosAll: f.nFotos === 1 ? t.photosOne : t.photosN.replace("{n}", String(f.nFotos)), photoCount: f.nFotos === 1 ? t.photoCountOne : t.photoCount.replace("{n}", String(f.nFotos)), relSub: t.relSub.replace("{n}", f.nombre) }} />
   );
 }

@@ -22,7 +22,7 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (13) KG · la visita de un plan ya pagada no se cancela: el servidor dice que no y la pantalla ofrece escribir o pedir ayuda.
   const bt = sinComent(`${L}plan-botones.ts`), ab = bt.slice(bt.indexOf("export async function antesDeCancelar("), bt.indexOf("\n}\n", bt.indexOf("export async function antesDeCancelar(")));
   if (!/if \(!nadie && !lic && typeof o\.det\?\.plan === "string"\) \{ const delPlan = await \(await import\("\.\/plan-botones"\)\)\.antesDeCancelar\(c, o\.id, numero\); if \(delPlan\) return delPlan; \}/.test(t[F]) || !ab.includes("if (!p.filas) return (await visitaYaPagada(c, cita)) ? no(") || !ab.includes('return v.estado === "paid" ? no(')) falla(G, F, 0, "«Cancelar» quita una visita del plan que ya se pagó");
-  if (t[E].split('hoja === "cx" && pagada ?').length !== 3) /* la pantalla nueva y la de siempre */ falla(G, E, 0, "la cita no dice que la visita del plan ya se pagó");
+  if (!t[E].includes('hoja === "cx" && pagada ?')) falla(G, E, 0, "la cita no dice que la visita del plan ya se pagó");
   // (4)
   if (!/perdida = !!s && await \(await import\("\.\/dinero-alertas"\)\)\.anotarNuevaEnTx\(c, "plan_visit_lost"/.test(re)) falla(G, P, 0, "una visita pagada que no se pudo reponer no le llega al equipo de dinero");
   // (5)

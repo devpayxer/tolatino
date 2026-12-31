@@ -10,8 +10,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
-import type { CaraOp } from "@/lib/mi-cuenta";
+import { useEffect, useRef, useState, useTransition, type ComponentType } from "react";
 import type { CasoFila, CasoVecino, MsjVecino, OpSop } from "@/lib/soporte";
 import { CON_OPERACION, ESTADO_VECINO, TEMAS, horarioEquipo, type Tema } from "@/lib/soporte-comun";
 import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";
@@ -33,29 +32,7 @@ function useAncho() {
 const corta = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const nuevaClave = () => (uuid());
 
-/* La app nueva (cliente.limpio): la lógica es esta; la vista nueva recibe lo ya decidido (soporte/limpio/). */
-export type PropsSoporte = Parameters<typeof Soporte>[0];
-export type ExtraSoporte = { dib: { compa: ReactNode; vacio: ReactNode }; temasAyuda: { key: string; label: Bi; icon: string; n: number }[]; caras: Record<string, CaraOp>; preguntan: { slug: string; t: Bi }[] };
-export type CtxSoporte = {
-  es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; compa: boolean; hor: string; casos: CasoFila[]; ops: OpSop[]; temas: Tema[];
-  revs: { hnum: string; num: string; t: Bi; href: string }[]; v: "home" | "new" | "case"; two: boolean; desk: boolean; titulo: string; extra?: ExtraSoporte;
-  atras: () => void; toHome: () => void; toNew: (o?: { tema?: string | null; op?: string | null; otro?: string | null }) => void; verCaso: (n: string) => void; ago: (iso: string) => string;
-  abierto: string | null; detalle: ReactNode;
-};
-export type CtxNuevo = {
-  es: boolean; conSesion: boolean; temas: Tema[]; otro: string | null; hor: string; toHome: () => void; tema: Tema | ""; elegirTema: (k: Tema) => void; op: string; setOp: (v: string) => void;
-  lasOps: OpSop[]; msg: string; setMsg: (v: string) => void; foto: { id: string; url: string } | null; quitarFoto: () => void; subir: (f: File) => void; subiendo: boolean; pend: boolean; err: string; enviar: () => void;
-  /* Llegó a su tope: el caso abierto donde seguir. */ abierto: string; verAbierto: () => void;
-};
-export type CtxCaso = {
-  es: boolean; caso: CasoVecino; negocio: { id: string; name: string } | null; toHome: () => void; abierto: boolean; puede: boolean; ayuda: string; hor: string; abrirUnido: () => void; resuelto: () => void;
-  hilo: { m: MsjVecino; yo: boolean; sistema: string; hace: string }[]; calificar: (si: boolean) => void; otroCaso: () => void; txt: string; setTxt: (v: string) => void;
-  foto: { id: string; url: string } | null; quitarFoto: () => void; subir: (f: File) => void; subiendo: boolean; pend: boolean; enviar: () => void; err: string; aviso: string;
-};
-export type VistasSoporte = { Pagina: ComponentType<CtxSoporte>; Nuevo: ComponentType<CtxNuevo>; Caso: ComponentType<CtxCaso> };
-
-export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horario, caso, casoPedido, pre, compa = false, tz, Vista, extra }: {
-  Vista?: VistasSoporte; extra?: ExtraSoporte;
+export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horario, caso, casoPedido, pre, compa = false, tz }: {
   tz: string;
   es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; temas: Tema[]; casos: CasoFila[]; ops: OpSop[];
   revs: { hnum: string; num: string; t: Bi; href: string }[]; horario: { dias: number; desde: number; hasta: number };
@@ -171,12 +148,6 @@ export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horar
           <div className="mt-1 text-[13px] text-ink/60">{conSesion ? E2("Revisa el número o vuelve a tus casos.", "Check the number or go back to your cases.") : E2("Entra para ver tus casos.", "Sign in to see your cases.")}</div></div></div>)
       : vacio;
 
-  if (Vista) {
-    const detalle = v === "new" ? <Nuevo key={`${pre?.tema}-${pre?.op}-${pre?.otro}`} {...{ es, desk, conSesion, negocio, temas, ops, pre: pre!, toHome, onCreado: (n: string) => ir(`caso=${n}`), Vista: Vista.Nuevo, hor }} />
-      : v === "case" && caso ? <Caso key={caso.num + caso.msjs.length + caso.status} {...{ es, desk, caso, negocio, toHome, ago, toNew, hor, Vista: Vista.Caso }} /> : null;
-    return <Vista.Pagina {...{ es, conSesion, negocio, compa, hor, casos, ops, temas, revs, v, two, desk, titulo, extra, atras, toHome, toNew, ago, detalle }} verCaso={(n) => ir(`caso=${n}`)} abierto={caso?.num ?? null} />;
-  }
-
   return (
     <div data-pantalla="APP-SOPORTE" data-screen-label={`APP-SOPORTE · ${desk ? "desktop" : "móvil"}`} className="min-h-full bg-paper text-ink">
       <div className="mx-auto grid items-start" style={{ maxWidth: desk ? 1180 : "none", padding: desk ? "22px 30px 64px" : "0 16px 110px", gridTemplateColumns: two ? "360px minmax(0,1fr)" : "minmax(0,1fr)", gap: two ? 40 : 0 }}>
@@ -188,14 +159,12 @@ export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horar
 }
 
 /* ── CASO NUEVO ── */
-function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado, Vista, hor = "" }: {
-  Vista?: ComponentType<CtxNuevo>; hor?: string;
+function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado }: {
   es: boolean; desk: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; temas: Tema[]; ops: OpSop[];
   pre: { tema: Tema | null; op: string | null; otro: string | null }; toHome: () => void; onCreado: (n: string) => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en);
   const router = useRouter();
-  const [abierto, setAbierto] = useState("");
   const [tema, setTema] = useState<Tema | "">(pre.tema ?? ""), [op, setOp] = useState(pre.op ?? ""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
   const [foto, setFoto] = useState<{ id: string; url: string } | null>(null), [subiendo, setSubiendo] = useState(false), [clave] = useState(nuevaClave);
   const [pend, start] = useTransition(), file = useRef<HTMLInputElement>(null);
@@ -214,7 +183,6 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
     if (r.ok && r.id && r.url) setFoto({ id: r.id, url: r.url }); else setErr(r.mensaje ? L(r.mensaje) : E2("No se pudo subir la foto.", "The photo could not be uploaded."));
   };
   const enviar = () => {
-    setAbierto("");
     if (!tema) { setErr(E2("Elige sobre qué es.", "Pick what it is about.")); return; }
     if (msg.replace(/\s+/g, "").length < 10) { setErr(E2("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).")); return; }
     if (!conSesion) {
@@ -224,12 +192,10 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
     }
     start(async () => {
       const r = await conRed(() => casoAbrir({ tema, operacion: op || null, texto: msg, foto: foto?.id ?? null, enlazado: pre.otro, clave }, negocio?.id ?? null));
-      if (!r.ok) { setErr(L(r.msg)); setAbierto("abierto" in r && r.abierto ? r.abierto : ""); return; }
+      if (!r.ok) { setErr(L(r.msg)); return; }
       onCreado(r.numero!);
     });
   };
-  if (Vista) return <Vista {...{ es, conSesion, temas, hor, toHome, tema, op, setOp, lasOps, foto, subir, subiendo, pend, err, enviar, msg }} otro={pre.otro} abierto={err ? abierto : ""} verAbierto={() => onCreado(abierto)}
-    elegirTema={(k) => { setTema(k); setOp(""); setErr(""); }} setMsg={(x) => { setMsg(x.slice(0, 800)); setErr(""); }} quitarFoto={() => setFoto(null)} />;
   return (
     <div className="flex flex-col gap-4" data-screen-label="Soporte · caso nuevo">
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />
@@ -244,7 +210,6 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
           {temas.map((k, i) => <div key={k} role="radio" aria-checked={tema === k} tabIndex={0} data-tema={k} onClick={() => { setTema(k); setOp(""); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter") { setTema(k); setOp(""); } }}
             className="flex cursor-pointer items-center gap-3 py-[13px]" style={{ borderTop: i ? "1px solid rgba(11,14,18,.08)" : "none" }}>{radio(tema === k)}<span className="text-[14px] font-bold leading-[1.35]">{L(TEMAS[k].form)}</span></div>)}
         </div>
-        {tema === "seguridad" ? <p role="note" className="text-[13px] font-bold leading-[1.45] text-danger">{E2("Si estás en peligro ahora, llama al 911.", "If you are in danger now, call 911.")}</p> : null}
       </div>
       {lasOps.length ? (
         <div className="flex flex-col gap-2.5">
@@ -271,15 +236,13 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
         <span className="text-[12px] font-medium leading-normal text-ink/60">{E2("No escribas números de tarjeta ni contraseñas. Nunca te los pedimos.", "Do not write card numbers or passwords. We never ask for them.")}</span>
       </div>
       {err ? <span role="alert" ref={verAviso} className="text-[12.5px] font-semibold leading-[1.45] text-danger">{err}</span> : null}
-      {err && abierto ? <C.Button variant="secondary" size="md" block onClick={() => onCreado(abierto)}>{E2(`Abrir ${abierto}`, `Open ${abierto}`)}</C.Button> : null}
       <div className="flex"><C.Button block onClick={enviar} disabled={pend || subiendo}>{pend ? E2("Enviando…", "Sending…") : conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send")}</C.Button></div>
     </div>
   );
 }
 
 /* ── EL CASO ── */
-function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor, Vista }: {
-  Vista?: ComponentType<CtxCaso>;
+function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
   es: boolean; desk: boolean; caso: CasoVecino; negocio: { id: string; name: string } | null; toHome: () => void; ago: (iso: string) => string;
   toNew: (o: { tema?: string | null; op?: string | null; otro?: string | null }) => void; hor: string;
 }) {
@@ -329,11 +292,6 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor, Vista }: {
     setAviso(si ? E2("Gracias por decirnos.", "Thanks for telling us.") : r.reabierto ? E2("Lo reabrimos: el equipo lo vuelve a ver.", "We reopened it: the team will look again.") : E2("Gracias. Si necesitas algo más con esto, abre otro caso.", "Thanks. If you need anything else about it, open another case."));
     refrescar(router);
   });
-  if (Vista) return <Vista {...{ es, caso, negocio, toHome, abierto, puede, hor, calificar, txt, foto, subir, subiendo, pend, enviar, err, aviso }} ayuda={help} quitarFoto={() => setFoto(null)} setTxt={(x) => setTxt(x.slice(0, 600))}
-    abrirUnido={() => router.push(`?${negocio ? `negocio=${negocio.id}&` : ""}caso=${caso.unidoA}`)}
-    resuelto={() => start(async () => { const r = await conRed(() => casoResuelto(caso.num, negocio?.id ?? null)); if (!r.ok) setErr(L(r.msg)); else refrescar(router); })}
-    otroCaso={() => toNew({ tema: caso.tema, op: caso.opNum, otro: caso.num })}
-    hilo={caso.msjs.map((m) => ({ m, yo: m.sender === "user" && m.mio, sistema: m.sender === "system" ? sistema(m) : "", hace: ago(m.at) }))} />;
   return (
     <div className="flex flex-col gap-4" data-screen-label="Soporte · caso" data-caso-abierto={caso.num} data-estado={caso.estado}>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) void subir(f); ev.target.value = ""; }} />

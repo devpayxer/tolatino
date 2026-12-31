@@ -95,20 +95,6 @@ const NEG = 'sabor-dominicano';
     await caso('la de una silla rentada, no', 0, 0, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('renter') }));
     await caso('la de quien rentaba pero cobró el local, sí', 4500, 1, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('renter'), details: JSON.stringify({ cuenta: 'negocio' }) }));
     await caso('un pago soltado o fallido no cuenta como cobrado', 1000, 1, async () => { const id = await op(); await pago(id, 5000, { status: 'released' }); await pago(id, 5000, { status: 'failed', seq: 2 }); });
-
-    console.log('Hace siete días, a esta misma hora de la ciudad (Panel nuevo)');
-    const H7 = `((now() at time zone '${b.tz}' - interval '7 days') at time zone '${b.tz}')`, antes = async (nombre, cents, fn) => { const s = `a_${++SP}`; await W.query(`savepoint ${s}`); await fn(); const r = await V.semanaPasadaHoy(NEG); ok(r === cents, nombre, { espero: cents, r }); await W.query(`rollback to savepoint ${s}`); };
-    const DIA7 = `(((now() at time zone '${b.tz}')::date - 7)::timestamp at time zone '${b.tz}')`; // la primera hora de aquel día
-    await antes('sin ventas ese día: nada con qué comparar', null, async () => { await op(); });
-    await antes('lo cerrado ese día hasta esta hora', 2500, async () => { await op({}, DIA7); await op({ total_cents: 1500 }, H7); });
-    await antes('lo que se cerró ese día más tarde, no', 1000, async () => { await op({}, DIA7); await op({}, `${H7} + interval '1 second'`); });
-    await antes('lo del día antes, no', null, () => op({}, `${DIA7} - interval '1 second'`));
-    await antes('con lo devuelto después, y sin los cargos', 540, async () => { await pago(await op({ service_fee_cents: 100 }, DIA7), 1000, { status: 'partially_refunded', refunded_cents: 400 }); });
-    await antes('nadie lo recogió ese día y se cobró: sí; y el que se cerró más tarde, no', 900, async () => { await pago(await nadie({ service_fee_cents: 100 }, DIA7), 1000); await pago(await nadie({}, `${H7} + interval '1 second'`), 1000); });
-    { const [o2] = await q(`select id from users where id <> $1 order by created_at, id limit 1`, [b.yo]), cambio = (cuando) => q(`insert into business_owner_changes (business_id, from_owner, to_owner, at) values ($1, $2, $3, ${cuando})`, [NEG, o2.id, b.yo]);
-      const vende = async (cuando) => { const id = await op({}, cuando); await W.query(`update operations set sent_at = ${cuando} where id = $1`, [id]); };
-      await antes('lo que vendió el dueño anterior no se le dice al de hoy', null, async () => { await vende(DIA7); await cambio(`now() - interval '2 days'`); });
-      await antes('lo suyo, después del cambio, sí', 1000, async () => { await vende(DIA7); await cambio(`now() - interval '30 days'`); }); }
     ok((await q(`select 1 from pg_indexes where indexname = 'operations_cerradas_idx'`)).length === 1, 'el índice de la 0857 está');
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); } finally { await W.query('rollback').catch(() => {}); W.release(); await POOL.end(); }
   console.log(`\n${checks - fallas}/${checks}`);

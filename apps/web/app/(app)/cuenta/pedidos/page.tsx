@@ -9,8 +9,6 @@ import { misSemanas } from "@/lib/semana";
 import { yoMarco } from "../yo";
 import { Pedidos } from "./Pedidos";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 
 export const generateMetadata = titulo("Pedidos · To'Latino", "Orders · To'Latino");
 export const dynamic = "force-dynamic";
@@ -26,5 +24,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     f === "todo" && !sp.antes ? apartadosActivos(u.id, lang) : Promise.resolve([]),
     f === "todo" && !sp.antes ? misApartados(u.id) : Promise.resolve([]), contarApartados(u.id), (f === "todo" || f === "curso") && !sp.antes ? misMedidas(u.id) : [], (f === "todo" || f === "curso") && !sp.antes ? misSemanas(u.id) : []]);
   // P-3 · Los apartados de puesto también son suyos: el total los cuenta.
-  return <Pedidos dib={(await clienteLimpio()) ? <DibujoCliente k="k-pedidos" n={112} /> : undefined} d={{ ...d, n: { ...d.n, todo: d.n.todo + nPst } }} f={f} es={lang === "es"} yo={me} pagina={!!sp.antes} apartados={apt} puestos={pst} medidas={med} semanas={sem} />;
+  return <Pedidos d={{ ...d, n: { ...d.n, todo: d.n.todo + nPst } }} f={f} es={lang === "es"} yo={me} pagina={!!sp.antes} apartados={apt} puestos={pst} medidas={med} semanas={sem} />;
 }

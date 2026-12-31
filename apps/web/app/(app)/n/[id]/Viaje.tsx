@@ -13,7 +13,6 @@ import type { TransPublico } from "@/lib/trans-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
-import type { Extra, QueHace } from "./limpio/ExtraServ";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -144,8 +143,7 @@ export function ViHoja({ v }: { v: Vi }) {
   );
 }
 
-/* Lo que pinta la vista de siempre y la nueva: los datos, el total, lo que dice la columna y qué hace el botón. */
-export function viDatos(v: Vi): Extra & { lic: string[] } {
+export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: () => void }) {
   const { E2, tp, nm } = v;
   // TR-2 (regla 11) · Cada permiso verificado: de qué estado es, cuándo se revisó y hasta cuándo vale.
   const fechaL = (d: string) => fechaEn(d, v.es, null, { day: "numeric", month: "short", year: "numeric" });
@@ -157,28 +155,13 @@ export function viDatos(v: Vi): Extra & { lic: string[] } {
     ...(tp.h?.bags && tp.servicios.some((x) => x.k === "asiento") ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
     ["card", E2("PAGO", "PAYMENT"), tp.enLugar ? E2("En el lugar · al reservar no se cobra nada", "In person · nothing is charged when you book") : !tp.cobra ? E2("Le pagas directo al negocio · en la app no se cobra nada", "You pay the business directly · nothing is charged in the app") : E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
   ];
-  return { facts, lic, pasos: [] };
-}
-export function viTotal({ E2, tp }: Vi) {
-  return !tp.cobra ? E2("Precio cerrado con lo que dice «incluye». Le pagas directo al negocio.", "Fixed price with what “includes” lists. You pay the business directly.") : E2("Precio cerrado con peajes y lo que incluye. Lo pagas al confirmar; si no sale, se devuelve.", "Fixed price with tolls and what is included. You pay on confirmation; if it does not run, it is refunded.");
-}
-export function viNota({ E2, tp, linea }: Vi) {
-  return `${tp.tope ? E2("Este mes ya no recibe más reservas en línea: llama para tu viaje.", "No more online bookings this month: call about your trip.") : E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${linea}`;
-}
-export function viTexto(v: Vi) {
-  const { E2 } = v;
-  return v.pro && v.tp.booking ? `${v.linea} ${E2("Reservas aquí; el negocio confirma.", "Book here; the business confirms.")}` : `${v.linea} ${E2("Llama para tu viaje.", "Call about your trip.")}`;
-}
-export const viQue = (v: Vi): QueHace => !v.pro || !v.tp.booking ? (v.tp.negocio.telefono ? "llamar" : null) : "cita";
-export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: () => void }) {
-  const { E2 } = v, { facts, lic } = viDatos(v);
   return (
     <div>
       {v.pro && (
         <div data-screen-label="Resumen · cuánto es en total" className="mb-5 rounded-[18px] bg-ink px-4 py-4 text-white">
           <div className="font-mono text-[9px] font-bold tracking-[0.14em] text-white/60">{E2("¿CUÁNTO ES EN TOTAL?", "HOW MUCH IN TOTAL?")}</div>
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-[1.25] tracking-[-0.02em]">{v.linea}</div>
-          <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{viTotal(v)}</div>
+          <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{!tp.cobra ? E2("Precio cerrado con lo que dice «incluye». Le pagas directo al negocio.", "Fixed price with what “includes” lists. You pay the business directly.") : E2("Precio cerrado con peajes y lo que incluye. Lo pagas al confirmar; si no sale, se devuelve.", "Fixed price with tolls and what is included. You pay on confirmation; if it does not run, it is refunded.")}</div>
         </div>)}
       <div className="flex items-baseline justify-between gap-3">
         <div className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{E2("Servicios", "Services")}</div>
@@ -187,7 +170,7 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
       <div data-screen-label={desk ? "Resumen desktop · servicios" : "Resumen · servicios"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div>
-      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{viNota(v)}</div>}
+      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{`${tp.tope ? E2("Este mes ya no recibe más reservas en línea: llama para tu viaje.", "No more online bookings this month: call about your trip.") : E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${v.linea}`}</div>}
       {(v.pro || lic.length > 0) && (
         <div data-screen-label="Resumen · datos del viaje" className="mt-6 rounded-[18px] border border-ink/[.08] bg-white px-4">
           {(v.pro ? facts : facts.filter((x) => x[0] === "shield")).map(([ic, k, val], i) => (
@@ -213,7 +196,7 @@ export function ViRiel({ v, onCta }: { v: Vi; onCta: () => void }) {
       {v.pro && <div className="grid grid-cols-3 gap-2">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>}
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{viTexto(v)}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.pro && v.tp.booking ? `${v.linea} ${E2("Reservas aquí; el negocio confirma.", "Book here; the business confirms.")}` : `${v.linea} ${E2("Llama para tu viaje.", "Call about your trip.")}`}</div>
       <div className="flex"><Cta v={v} onCta={onCta} block /></div>
     </div>
   );

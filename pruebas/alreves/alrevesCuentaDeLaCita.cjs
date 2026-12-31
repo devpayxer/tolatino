@@ -13,8 +13,6 @@ const casos = [
   [PG, 'await cuentaCita({ usuario: u.id }, num)', 'null', 'la cita del cliente no pide'],
   [CP, 'await cuentaCita({ negocio }, numero)', 'null', 'el panel no pide'],
   [ES, 'const rest = q ? q.persona : c.total', 'const rest = Math.max(0, c.total - c.dep)', 'no enseña el número del servidor'],
-  ['apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', '{cuentaTxt(es, q) && <div data-screen-label="Cita · la cuenta"', '{false && <div data-screen-label="Cita · la cuenta"', 'la hoja del estimado no enseña la cuenta'],
-  ['apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx', '{cuentaTxt(es, p.cuenta) && <p data-screen-label="Cita · la cuenta"', '{false && <p data-screen-label="Cita · la cuenta"', 'la hoja nueva del estimado no enseña la cuenta'],
   [ES, 'dinero(faltaCon(q, siNoTot))', 'dinero(Math.max(0, siNoTot - c.dep))', 'resta el depósito por su cuenta'],
   [PC, 'faltaCon(x.cuenta, fin);', 'fin - dep;', 'pregunta por otro monto'],
   [PC, '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}', '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.total - x.dep)}', 'en los dos idiomas'],

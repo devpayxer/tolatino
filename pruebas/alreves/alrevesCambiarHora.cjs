@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'cambiarHoraSuPagina', P = 'apps/web/lib/cambio-cita.ts', V = 'apps/web/lib/visitas-cambio.ts', E = 'apps/web/app/(app)/cita/[num]/Estado.tsx', F = 'apps/web/lib/citas-flujo.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [E, '["edit", E2("Cambiar", "Change"), () => limpio ? setHoja("hora") : router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro))]', '["edit", E2("Cambiar", "Change"), () => limpio ? setHoja("hora") : router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`)]', 'arma a mano'], // el fallo real
+  [E, '["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro))]', '["edit", E2("Cambiar", "Change"), () => router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`)]', 'arma a mano'], // el fallo real
   [P, ': rubro ? "visita" : "cita"}?cambiar=', ': rubro ? "cita" : "cita"}?cambiar=', 'no manda Auto y Hogar'],
   [V, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);", '', 'sin tomar antes el candado'],
   [V, 'await suya(c, userId, negocio, numero, true)', 'await suya(c, userId, negocio, numero, false)', 'sin tomar antes el candado'],

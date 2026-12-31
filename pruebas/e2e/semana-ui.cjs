@@ -33,8 +33,7 @@ X.correr(async () => {
     console.log('1 · La cocina la arma en su panel');
     await ir(du, `/panel/${N.id}/vendes`); await clic(du.getByText('Comida por semana'));
     await du.waitForURL(/\/semana\/ajustes$/); for (const [k, v] of [['3', '39'], ['5', '60'], ['7', '77']]) await (await vis(du.getByRole('textbox', { name: `${k} PLATOS A LA SEMANA` }))).fill(v); await foto(du, 'ajustes-d'); await clic(boton(du, 'Guardar'));
-    // El plan se guarda primero y sus semanas justo después, en otra orden: se espera a las dos cosas; que sean 4 se exige igual.
-    let V; for (let i = 0; i < 40 && !((V = await P.semanaPanel(N.id))?.plan && V.semanas.length); i++) await pausa(250); ok(V?.plan?.dias5 === 6000 && V.semanas.length === 4, 'pone sus tres precios y quedan las 4 semanas'); const sem = V.semanas.map((s) => s.id);
+    let V; for (let i = 0; i < 40 && !(V = await P.semanaPanel(N.id))?.plan; i++) await pausa(250); ok(V?.plan?.dias5 === 6000 && V.semanas.length === 4, 'pone sus tres precios y quedan las 4 semanas'); const sem = V.semanas.map((s) => s.id);
     // El menú: el primer plato por la pantalla, los demás por el motor (la misma puerta que usa la pantalla).
     await ir(dm, `/panel/${N.id}/semana/${sem[0]}`); await clic(boton(dm, 'Agregar un plato')); await (await vis(dm.getByRole('textbox', { name: 'NOMBRE', exact: true }))).fill('Pollo guisado'); await foto(dm, 'plato-m'); await clic(boton(dm, 'Guardar'));
     let l1; for (let i = 0; i < 40 && !(l1 = (await P.unaSemana(N.id, sem[0], null)).lista).length; i++) await pausa(250); ok(l1.length === 1, 'agrega un plato desde el teléfono');

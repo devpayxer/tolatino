@@ -1,12 +1,10 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { candidatosPq, candidatosPz, conNota, pedirPq, pedirPz, type CandPq, type PqIn, type PzIn } from "@/lib/solicitudes";
-import { clienteLimpio } from "@/lib/cliente-limpio";
+import { candidatosPq, candidatosPz, pedirPq, pedirPz, type CandPq, type PqIn, type PzIn } from "@/lib/solicitudes";
 import { entradaLugar } from "@/lib/lugar-auto";
 
 /* Pedir presupuesto a hasta 3. El servidor revisa los negocios (que tengan presupuesto y lleguen a tu casa) y las fotos. */
 type Bi = { es: string; en: string };
-const conSuNota = async (L: CandPq[]) => ((await clienteLimpio()) ? conNota(L) : L);
 export async function pedirPresupuestos(f: PqIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
@@ -28,7 +26,7 @@ export async function negociosPorTamano(negocio: string, svc: string, z: number,
   if (typeof negocio !== "string" || typeof svc !== "string" || ![0, 1, 2].includes(z)) return null;
   if (!(await mismoOrigen())) return null;
   const u = await yo();
-  return conSuNota(await (pieza ? candidatosPz(u?.id ?? null, negocio, svc, z) : candidatosPq(u?.id ?? null, negocio, svc, z)));
+  return pieza ? candidatosPz(u?.id ?? null, negocio, svc, z) : candidatosPq(u?.id ?? null, negocio, svc, z);
 }
 
 /* C-2b · Traslado de un vehículo (perfil 39, ask.pq «traslado»; modo «tr», número Q-). Entrada: dónde se recoge (origen) y a dónde se lleva (destino),
@@ -53,7 +51,7 @@ export async function transportistasPara(negocio: string, svc: string, origen: u
   if (typeof negocio !== "string" || typeof svc !== "string") return null;
   if (!(await mismoOrigen())) return null;
   const u = await yo();
-  return conSuNota(await candidatosPq(u?.id ?? null, negocio, svc, null, { origen: entradaLugar(origen) }));
+  return candidatosPq(u?.id ?? null, negocio, svc, null, { origen: entradaLugar(origen) });
 }
 
 /* C-2b · Flota (perfil 30, ask.pq «flota»). Entrada: flota = { n: 1-200, tipos: ["c" | "s" | "v" | "m" | "d"] (al menos 1), cada: "una" | "sem" | "mes" |
@@ -71,5 +69,5 @@ export async function negociosFlota(negocio: string, svc: string, flota: unknown
   if (typeof negocio !== "string" || typeof svc !== "string") return null;
   if (!(await mismoOrigen())) return null;
   const u = await yo();
-  return conSuNota(await candidatosPq(u?.id ?? null, negocio, svc, null, { flota }));
+  return candidatosPq(u?.id ?? null, negocio, svc, null, { flota });
 }

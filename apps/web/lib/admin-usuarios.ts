@@ -3,7 +3,7 @@ import { DEF_APPS } from "./app-nativa-comun";
 import type { Staff } from "./admin";
 import { anotarLectura, lecturasDe } from "./lecturas-equipo";
 import { db } from "./db";
-import { ABIERTO, alDia, AUDITORIA_DELICADA, CASO_DELICADO, comoAuditoria, llaveOperacion, rotuloReservado, taparAuditoria } from "./delicado-equipo";
+import { ABIERTO, alDia, CASO_DELICADO, llaveOperacion, rotuloReservado } from "./delicado-equipo";
 import { telefonoBonito } from "./panel";
 import { uuidONulo } from "./llave-sql";
 import { qAcceso } from "./acceso-db";
@@ -160,14 +160,12 @@ export async function usuario360(s: Staff, id: string) {
               (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = c.id order by q.opened_at desc limit 1) as caso, c.decision_reason,
               c.status = 'pending' and $2::boolean and cuenta_que_queda(c.requested_by) = cuenta_que_queda($3::uuid) as retira
          from sensitive_changes c left join users a on a.id = c.requested_by where c.target_kind = 'user' and c.target_id = $1 order by c.created_at desc limit 10`, [id, s.puede("usr", "editar"), s.id]),
-    db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null; reservado: boolean }>(
-      `select ${AUDITORIA_DELICADA("e")} as reservado, e.action, e.before, e.after, e.reason, e.at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien
+    db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }>(
+      `select e.action, e.before, e.after, e.reason, e.at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien
          from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
         where e.actor_kind = 'staff' and ((e.target_kind = 'user' and e.target_id = $1) or (e.target_kind = 'session' and e.after->>'user' = $1)) order by e.at desc limit 30`, [id]),
     db().query<{ id: string; name: string; status: string }>(`select id, name, status from cities where status <> 'off' order by (status = 'on') desc, name`),
   ]);
-  const como = await comoAuditoria(s);
-
   const UA = (ua: string | null) => !ua ? "Dispositivo" : /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android" : "Tableta Android") : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Navegador";
   const NAV = (ua: string | null) => !ua ? "" : /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
   return {
@@ -187,7 +185,7 @@ export async function usuario360(s: Staff, id: string) {
     // 8d · Llaves de acceso (Face ID / huella): dispositivo, cuándo se agregó, la última vez y cuántas entradas; revocar con motivo.
     llaves: await (await import("./llaves/llaves")).llavesDe360(id),
     compartidos: compartidos.rows,
-    lecturas, cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows.map((x) => taparAuditoria({ ...x, target_kind: "user", target_id: null }, como)), ciudades: ciudades.rows,
+    lecturas, cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows, ciudades: ciudades.rows,
   };
 }
 export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;

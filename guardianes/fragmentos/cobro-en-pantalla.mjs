@@ -52,8 +52,7 @@ export function cobroEnPantalla({ existsSync, falla, sinComent, archivos }) {
   for (const [f, x] of [["(app)/viaje/[num]/ViajeEstado", "rotuloPago(x.status, st, E2)"], ["(app)/fiesta/[num]/FiestaEstado", "rotuloPago(x.status, x.pago.st, E2)"], ["(app)/noche/[num]/NocheEstado", "rotuloPago(x.status, x.pago.st, E2)"], ["(app)/insc/[num]/InscEstado", "rotuloPago(x.estado, x.pago, E2, true)"]]) si(`${A}${f}.tsx`, "la página dice el cobro con rotuloPago", x);
   for (const [f, x] of [["viajes", "dicho: pagoDicho(o.status, o.pay, o.codigo ?? null)"], ["fiestas-reservas", "pago: { st: pagoDicho(o.status, o.pst, o.codigo)"], ["noche-reservas", "pago: { st: pagoDicho(o.status, o.pst, o.codigo)"], ["inscripciones", "pago: pagoDicho(o.status, o.pay, o.codigo)"], ["evento-privado", "pago: { st: pagoDicho(o.status, o.pst, o.codigo)"]]) si(`apps/web/lib/${f}.ts`, "el servidor manda el pago dicho (pagoDicho)", x);
   // (4)
-  si(`${A}(app)/pago/OtraTarjeta.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "dice={diceOtraTarjeta(monto, cobrado, E2)}");
-  si(`${A}(app)/pago/OtraTarjeta.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", 'text-ink/70">{diceOtraTarjeta(monto, cobrado, E2)}</p>');
+  si(`${A}(app)/pago/OtraTarjeta.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "{diceOtraTarjeta(monto, cobrado, E2)}");
   si(`${A}(app)/mercado/[num]/page.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "cobrado={v.t.cobrado}"); si(`${A}(app)/apartado/[num]/page.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "cobrado={x.cobro.cob}");
   // (5) La tarjeta cayó antes de cobrar: no se promete cobrar al enviar ni al aprobar, y solo a quien puede cancelar o soltar se le manda a hacerlo.
   si(`${A}(app)/mercado/[num]/MercadoEstado.tsx`, "con la tarjeta caída no se promete el cobro", 'sinCobro ? diceEligeOtra(E2) : E2("Revísalo. Se cobra cuando digas que está bien."', "pesado && !v.local && !sinCobro && !t.cobrado");

@@ -17,15 +17,7 @@ const casos = [
   [E, "set status_detail = 'est', details = details - 'ee', updated_at", "set status_detail = 'est', updated_at", "borran el plazo"],
   [E, "if (vio.v == null ? !sel.length && e.v > 1 : vio.v !== e.v) return VERSION_NUEVA;", "", "la versión que vio"],
   [E, "if (si && vio.retiene != null && vio.retiene !== falta) return OTRO_NUMERO;", "", "la versión que vio"],
-  // Cada contestación en la pantalla nueva (masSi, masNo, nada, aprobar) y en la de siempre, por separado.
-  [A, "masNo={() => { if (xt) correr(() => extraDecidir(c.numero, false, null, { linea: xt.id })", "masNo={() => { if (xt) correr(() => extraDecidir(c.numero, false, null)", "la versión que vio"],
-  [A, "disabled={ocupado} onClick={() => correr(() => extraDecidir(c.numero, false, null, { linea: xt.id })", "disabled={ocupado} onClick={() => correr(() => extraDecidir(c.numero, false, null)", "la versión que vio"],
-  [A, "masSi={() => { if (xt) correr(() => extraDecidir(c.numero, true, pm, { linea: xt.id, ", "masSi={() => { if (xt) correr(() => extraDecidir(c.numero, true, pm, { ", "la versión que vio"],
-  [A, "onClick={() => correr(() => extraDecidir(c.numero, true, pm, { linea: xt.id, ", "onClick={() => correr(() => extraDecidir(c.numero, true, pm, { ", "la versión que vio"],
-  [A, "if (est) correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ", "if (est) correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { ", "la versión que vio"],
-  [A, "if (est) correr(() => estimadoDecidir(c.numero, sel, pm, est.minimo, { v: est.v, ", "if (est) correr(() => estimadoDecidir(c.numero, sel, pm, est.minimo, { ", "la versión que vio"],
-  [A, "onClick={() => correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ", "onClick={() => correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { ", "la versión que vio"],
-  [A, "setSeguro(true) : correr(() => estimadoDecidir(c.numero, sel, pm, est.minimo, { v: est.v, ", "setSeguro(true) : correr(() => estimadoDecidir(c.numero, sel, pm, est.minimo, { ", "la versión que vio"],
+  [A, "false, null, { linea: xt.id })", "false, null)", "la versión que vio"],
   [X, "cfgSql(\"est_aviso1_h\")", "\"4\"", "est_aviso1_h sale de Configuración"],
   [B, "barrerEstimadosSinRespuesta(citas.AVISOS)", "nada()", "el barrido llama"],
   [S, "(!o.aprobado && (o.detail === \"est\"", "((o.detail === \"est\"", "el negocio no cancela solo"],
@@ -36,9 +28,6 @@ const casos = [
   [F, " #- '{sm,pide}'", "", "terminarlo suelta"],
   [C, ":${x.eq}`", "`", "la llave de esa vez"],
   [A, "{c.parar ? <div", "{false ? <div", "no tiene botones"],
-  ["apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx", "{c.parar ? <p", "{false ? <p", "en la pantalla nueva"],
-  [A, "nada={() => { if (est) correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ...(conTarjeta ? { retiene: baseHold }", "nada={() => { if (est) correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ...(conTarjeta ? { retiene: selHold }", "otro monto que el que se vio"],
-  [A, "onClick={() => correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ...(conTarjeta ? { retiene: baseHold }", "onClick={() => correr(() => estimadoDecidir(c.numero, [], pm, est.minimo, { v: est.v, ...(conTarjeta ? { retiene: selHold }", "otro monto que el que se vio"],
   [X, "?.v !== false) return null;", "?.v === null) return null;", "con la cita ya bloqueada"],
 ];
 for (const [f, a, b, dice] of casos) {

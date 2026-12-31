@@ -40,7 +40,6 @@ const casos = [
   ['apps/web/lib/admin-colas.ts', '${CITA_DESDE("o")} as desde', 'false as desde', 'dice también si su precio está abierto'],
   ['apps/web/app/admin/Colas.tsx', 'h.desde ? precioCitaL(h.total, h, !en) : usd(h.aprobado ?? h.total)', 'usd(h.total)', 'precioCitaL'],
   ['apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx', 'precioCitaL(c.total, c, es)', 'dinero(c.total)', 'precioCitaL'],
-  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '`${precioCitaL(c.total, c, es)} · `', '`${dinero(c.total)} · `', 'en sus tres sitios'],
   ['apps/web/app/admin/Transacciones.tsx', 'x.desde ? precioCitaL(x.total, x, !en) : !x.total', '!x.total', 'precioCitaL'],
   // HGR-60 · la casa que se cotizó
   [V, 'and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc', 'and ($3::uuid is null or true) order by h.is_default desc', 'va a la casa que se cotizó'],
@@ -49,12 +48,7 @@ const casos = [
   [`${N}visita/page.tsx`, 'if (pre?.casa && op.rubro === "hogar") op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }));', '', 'enseña la casa que se cotizó'],
   [`${N}Oficios.tsx`, 'bad = !casaCot && (', 'bad = (', 'no enseña ni juzga la casa principal'],
   [`${N}visita/Visita.tsx`, 'fijo = vehFijo || !!casaPre', 'fijo = vehFijo', 'enseña la casa que se cotizó'],
-  // La fila de la pantalla de siempre y la de la nueva (cliente.limpio), cada una por separado.
-  [P, 'onClick={() => reservar(z?.svc ?? x.item ?? "", x.negocio.id)', 'onClick={() => reservar(x.item ?? "", x.negocio.id)', 'salen de visitaDe'],
-  [P, '? () => reservar(z?.svc ?? x.item ?? "", x.negocio.id)', '? () => reservar(x.item ?? "", x.negocio.id)', 'salen de visitaDe'],
-  [P, 'escoger={(x) => { const z = visitaDe(x, true);', 'escoger={(x) => { const z = visitaDe(x, false);', 'salen de visitaDe'],
-  [P, 'precio: st === "see" && ver ? (ver.cents ? dinero(ver.cents)', 'precio: st === "see" && ver ? (ver.cents ? dinero(0)', 'salen de visitaDe'],
-  [P, '${ver.cents ? dinero(ver.cents) : dg!.corto.toLowerCase()}', '${dg!.corto.toLowerCase()}', 'salen de visitaDe'],
+  [P, 'reservar(z?.svc ?? x.item ?? "", x.negocio.id)', 'reservar(x.item ?? "", x.negocio.id)', 'salen de visitaDe'],
   ['apps/web/lib/mi-casa.ts', 'import "server-only";\n', 'import "server-only";\nimport { valeCita } from "./oficios-texto";\nexport const otra = () => valeCita({ k: "fijo" }, 1, 0, null);\n', 'y nadie más'],
 ];
 for (const [f, a, b, msg] of casos) {

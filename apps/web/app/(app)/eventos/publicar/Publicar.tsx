@@ -9,7 +9,7 @@ import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { CampoCantidad, CampoDinero } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { bi, diaCorto, hora, sumarDias, type Bi, type FormatoEvt } from "@/lib/evt-comun";
 import { publicarEvento } from "./acciones";
@@ -56,13 +56,7 @@ function Opcion({ on, t, s, img, onClick }: { on: boolean; t: string; s: string;
     </button>);
 }
 
-/* 30 dic (MF) · Con cliente.limpio, limpio/PuertaEventos.tsx pone `Vista`: el mismo borrador, las mismas reglas y el mismo envío con otra cara. */
-export type CtxPublicar = { v: VistaPub; es: boolean; f: F; up: (o: Partial<F>) => void; O: VistaPub["orgs"][number] | null; Fs: FormatoEvt[]; F: FormatoEvt | null; hoy: string; ages: number[]; horas: number[]; hastas: number[]; semana: string[];
-  miss: string[]; error: string | null; enviando: boolean; subiendo: boolean; sent: { id: string; org: string; f: F; at: string; publicado: boolean } | null; enviar: () => void; subir: (file: File | undefined) => void; atras: () => void;
-  precioC: number; pol: string; revS: string; ctaL: string; entL: string; whenL: string; whereL: string; pvRows: [string, string][]; boton?: ReactNode };
-export type BorradorEvt = F;
-
-export function Publicar({ v, Vista }: { v: VistaPub; Vista?: ComponentType<CtxPublicar> }) {
+export function Publicar({ v }: { v: VistaPub }) {
   const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = usePathname(), dw = useAncho(), D = dw >= 1024;
   const [f, setF] = useState<F>(F0), [tried, setTried] = useState(false), [enviando, setEnviando] = useState(false), [error, setError] = useState<string | null>(null), [subiendo, setSubiendo] = useState(false);
@@ -125,7 +119,6 @@ export function Publicar({ v, Vista }: { v: VistaPub; Vista?: ComponentType<CtxP
   const sel: CSSProperties = { height: 44, padding: "0 10px", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.14)", font: "700 14px Manrope,sans-serif", color: "var(--tl-ink)", background: "var(--tl-white)", width: "100%", minWidth: 0 };
   const num: CSSProperties = { ...entrada, height: 44, borderRadius: 13, font: "700 15px Manrope,sans-serif" };
 
-  if (Vista) return <Vista {...{ v, es, f, up, O, Fs, F, hoy, ages, miss, error, enviando, subiendo, sent, enviar, subir, atras, precioC, pol, revS, ctaL, entL, whenL, whereL, pvRows }} horas={HRS} hastas={HASTA} semana={WD(es)} />;
   if (!dw) return <div style={{ minHeight: 600, background: "var(--tl-paper)" }} />;
   return (
     <div data-screen-label={`APP-EVT-EDITAR${sent ? " · en revisión" : ""}${D ? " · desktop" : " · móvil"}`} style={{ minHeight: "100%", background: "var(--tl-paper)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif" }}>

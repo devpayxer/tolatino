@@ -12,7 +12,6 @@ Audiencia: vecino. Tema: cuenta._
 - Junto con tu mensaje se manda un **registro técnico** corto: el modelo del teléfono, la versión de la app y las últimas pantallas que
   abriste (sin números de pedido ni nada de lo que escribiste). Ayuda al equipo a encontrar el problema sin hacerte veinte preguntas.
 - **Nada sale de tu teléfono hasta que tocas «Enviar».** Ni la captura ni el registro.
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Cómo se usa
 1. Abre **Reportar un problema**: en Mi cuenta › Ayuda y soporte («Reportar un problema de la app»); en el panel de tu negocio, Más ›
@@ -59,7 +58,6 @@ tu teléfono ni lo que escribiste. Así se arreglan cosas antes de que nadie las
 - A short **technical log** goes with your message: the phone model, the app version and the last screens you opened (no order numbers and
   nothing you typed). It helps the team find the problem without twenty questions.
 - **Nothing leaves your phone until you tap «Send».** Not the capture, not the log.
-- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 1. Open **Report a problem**: in My account › Help and support («Report an app problem»); in your business dashboard, More › Report a

@@ -219,15 +219,11 @@ process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) pro
       ok((await vis(p.getByRole('button', { name: E('Recomienda un negocio', 'Recommend a business') })).count()) > 0, `${t}: y deja recomendar o pedir aviso`);
       await ir(p, E('huele a gas en la cocina', 'gas smell in the kitchen')); const nota = vis(p.locator('[data-screen-label="APP-BUSCAR · peligro"]')); await nota.waitFor();
       ok((await nota.innerText()).includes('911') && await p.evaluate(() => { const v = (e) => e && e.getClientRects().length ? e.getBoundingClientRect().top : Infinity; const N = [...document.querySelectorAll('[data-screen-label="APP-BUSCAR · peligro"]')].map(v), M = [...document.querySelectorAll('[data-negocio], [data-screen-label="APP-BUSCAR · sin resultados"]')].map(v); return Math.min(...N) < Math.min(...M); }), `${t}: el 911 va antes que cualquier negocio`); await cabe(p, t); await foto(p, `peligro-${t}`);
-      if (!en) { await nota.getByRole('button', { name: 'Emergencia en casa' }).click(); await p.waitForURL(/\/emergencia/); await p.getByText(/911/).filter({ visible: true }).first().waitFor({ timeout: 15000 }).catch(() => {}); ok(/911/.test(await texto(p)), `${t}: y lleva a Emergencia en casa`); }
+      if (!en) { await nota.getByRole('button', { name: 'Emergencia en casa' }).click(); await p.waitForURL(/\/emergencia/); ok(/911/.test(await texto(p)), `${t}: y lleva a Emergencia en casa`); }
       // Sugerencias: en el teléfono, en la página; en la computadora, el desplegable del encabezado.
       if (n === 'tel') await p.goto(B + '/buscar');
-      // En la app nueva no hay desplegable en la computadora: el buscador de arriba abre la página de Buscar y se escribe en su caja.
-      const nueva = (await p.locator('[data-lc]').count()) > 0;
-      if (n === 'pc') { await p.goto(B + '/negocios'); await p.waitForLoadState('networkidle').catch(() => {});
-        if (nueva) { await vis(p.locator('[data-abre-buscar]')).click(); await p.waitForURL(/\/buscar/); }
-        else { await vis(p.getByText(E('Buscar negocios', 'Search businesses'), { exact: false })).click(); await vis(p.locator('[data-screen-label="APP-BUSCAR · desplegable desktop"]')).waitFor(); } }
-      if (n === 'tel' || nueva) await vis(p.locator('[data-foco="caja"]')).click(); await p.keyboard.type(E('chispas del enchufe', 'sparks from outlet'), { delay: 20 });
+      if (n === 'pc') { await p.goto(B + '/negocios'); await p.waitForLoadState('networkidle').catch(() => {}); await vis(p.getByText(E('Buscar negocios', 'Search businesses'), { exact: false })).click(); await vis(p.locator('[data-screen-label="APP-BUSCAR · desplegable desktop"]')).waitFor(); }
+      if (n === 'tel') await vis(p.locator('[data-foco="caja"]')).click(); await p.keyboard.type(E('chispas del enchufe', 'sparks from outlet'), { delay: 20 });
       await vis(p.locator('[data-screen-label="APP-BUSCAR · peligro"]')).waitFor({ timeout: 15000 }); ok((await texto(p)).includes(E('Electricista', 'Electrician')), `${t}: escribiendo, el 911 y el oficio`); await foto(p, `sugerencias-${t}`);
       await p.context().close();
     }

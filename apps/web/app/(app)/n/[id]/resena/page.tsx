@@ -5,7 +5,6 @@ import { idioma } from "@/lib/idioma";
 import { esDelNegocio, paraEscribir } from "@/lib/resenas";
 import { Escribir } from "./Escribir";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Escribir reseña · To'Latino", "Write a review · To'Latino");
@@ -24,5 +23,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (d.mia && !d.mia.puede) redirect(`/n/${id}/resena/tuya`);
   const e = Number(sp.e);
   const nombre = `${u.first_name}${u.last_name ? ` ${u.last_name.slice(0, 1).toUpperCase()}.` : ""}`;
-  return <Escribir limpio={await clienteLimpio()} d={d} es={lang === "es"} nombre={nombre} estrellas={Number.isInteger(e) && e >= 1 && e <= 5 ? e : 0} />;
+  return <Escribir d={d} es={lang === "es"} nombre={nombre} estrellas={Number.isInteger(e) && e >= 1 && e <= 5 ? e : 0} />;
 }

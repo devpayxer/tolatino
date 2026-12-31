@@ -24,13 +24,6 @@ export const fechaHora = (iso: string, tz: string, es: boolean) => {
   return `${diaCorto(`${p.year}-${p.month}-${p.day}`, es)} · ${hora((Number(p.hour) % 24) * 60 + Number(p.minute))}`;
 };
 const nuevaClave = () => (uuid());
-/* 30 dic (MF) · Con cliente.limpio encendido, cada hoja recibe su `Vista` (limpio/HojasBoletos.tsx): cambia lo que se pinta, no lo que se pide ni lo que se confirma. */
-type BoletoHoja = { code: string; tipo: string; nombre?: string | null; hasta?: string };
-export type CtxTransferir = { es: boolean; boletos: BoletoHoja[]; horas: number; tz: string; hasta?: string; code: string; setCode: (c: string) => void; tel: string; setTel: (t: string) => void; error: string; ocupado: boolean; enviar: () => Promise<void>; onClose: () => void };
-export type CtxCancelar = { es: boolean; tz: string; p: PrevioCancelar | null | "cargando"; sel: string[]; setSel: (f: (l: string[]) => string[]) => void; suma: number; total: number; todos: boolean; error: string; ocupado: boolean; cancelar: () => Promise<void>; onClose: () => void };
-export type CtxAyudaOrden = { es: boolean; items: { icon: string; label: string; sub: string; danger?: boolean; onClick: () => void }[]; onClose: () => void };
-export type CtxNombre = { es: boolean; horas: number; boletos: BoletoHoja[]; code: string; setCode: (c: string) => void; n: string; setN: (n: string) => void; error: string; ocupado: boolean; guardar: () => Promise<void>; onClose: () => void };
-export type VistasHojas = { Tr: ComponentType<CtxTransferir>; Cx: ComponentType<CtxCancelar>; Ay: ComponentType<CtxAyudaOrden>; No: ComponentType<CtxNombre> };
 
 export function Hoja({ titulo, label, onClose, children, es, fondo = "bg-white" }: { titulo: string; label: string; onClose: () => void; children: ReactNode; es: boolean; fondo?: string }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
@@ -50,8 +43,8 @@ export function Hoja({ titulo, label, onClose, children, es, fondo = "bg-white" 
 }
 
 /* Transferir: uno o varios boletos de la orden (se elige cuál) a un teléfono. */
-export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone, Vista }: {
-  Vista?: ComponentType<CtxTransferir>; es: boolean; boletos: { code: string; tipo: string; hasta: string }[]; horas: number; tz: string; onClose: () => void; onDone: (msg: string) => void;
+export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone }: {
+  es: boolean; boletos: { code: string; tipo: string; hasta: string }[]; horas: number; tz: string; onClose: () => void; onDone: (msg: string) => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [code, setCode] = useState(boletos[0]?.code ?? ""), hasta = boletos.find((b) => b.code === code)?.hasta, [tel, setTel] = useState(""), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
@@ -64,7 +57,6 @@ export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone, Vista 
     if (r?.ok) { onDone(E2(`Boleto enviado a ${r.a}. Lo puedes deshacer mientras nadie lo reciba.`, `Ticket sent to ${r.a}. You can undo it until someone receives it.`)); return; }
     setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  if (Vista) return <Vista {...{ es, boletos, horas, tz, hasta, code, setCode, tel, setTel, error, ocupado, enviar, onClose }} />;
   return (
     <Hoja titulo={E2("Transferir boletos", "Transfer tickets")} label="Orden · transferir" onClose={onClose} es={es}>
       <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Le avisamos a ese teléfono con el enlace para recibir su boleto y su QR en To'Latino. Puedes transferir hasta ${horas} h antes del día del boleto${hasta ? ` (${fechaHora(hasta, tz, es)})` : ""}.`, `We notify that phone with the link to receive the ticket and its QR on To'Latino. You can transfer up to ${horas} h before the ticket's day${hasta ? ` (${fechaHora(hasta, tz, es)})` : ""}.`)}</div>
@@ -83,12 +75,12 @@ export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone, Vista 
 }
 
 /* Cancelar mis boletos: lo que se devuelve (precio − cargo de servicio) y hasta cuándo, según el servidor; confirmar = el servidor lo vuelve a calcular. */
-export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista?: ComponentType<CtxCancelar>; es: boolean; numero: string; tz: string; onClose: () => void; onDone: (msg: string) => void }) {
+export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean; numero: string; tz: string; onClose: () => void; onDone: (msg: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [p, setP] = useState<PrevioCancelar | null | "cargando">("cargando"), [sel, setSel] = useState<string[]>([]), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
   const clave = useRef(nuevaClave());
-  useEffect(() => { void bolPrevioCancelar(numero).then((x) => { setP(x); setSel(x && !Vista ? x.boletos.map((b) => b.code) : []); /* app nueva: nada marcado al entrar */ }).catch(() => setP(null)); }, [numero]);
+  useEffect(() => { void bolPrevioCancelar(numero).then((x) => { setP(x); setSel(x ? x.boletos.map((b) => b.code) : []); }).catch(() => setP(null)); }, [numero]);
   const todos = p && p !== "cargando" && sel.length === p.boletos.length;
   const suma = p && p !== "cargando" ? p.boletos.filter((b) => sel.includes(b.code)).reduce((s, b) => s + b.devuelve, 0) + (todos && p.extras ? p.extras.devuelve : 0) : 0;
   // 24 dic · Si ya le volvió algo de esta compra, vuelve lo que queda del cobro (el servidor hace la misma cuenta).
@@ -108,7 +100,6 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista
       : E2(`Listo, tus boletos quedaron cancelados. La devolución de ${dinero(r.monto)} va en camino a tu tarjeta: la seguimos mandando sola.`, `Done, your tickets are cancelled. The ${dinero(r.monto)} refund is on its way to your card: we keep sending it automatically.`)); return; }
     setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  if (Vista) return <Vista {...{ es, tz, p, sel, setSel, suma, total, todos: !!todos, error, ocupado, cancelar, onClose }} />;
   return (
     <Hoja titulo={E2("Cancelar mis boletos", "Cancel my tickets")} label="Orden · cancelar" onClose={onClose} es={es}>
       {p === "cargando" ? <div className="mt-4 text-[13px] text-ink/60">{E2("Calculando lo que se devuelve…", "Working out the refund…")}</div>
@@ -151,8 +142,8 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista
 }
 
 /* Ayuda con esta orden (HelpReasonList del sistema). */
-export function HojaAyuda({ es, numero, horas, puedeCancelar, devuelto, onClose, onCancelar, onNombre, toast, Vista }: {
-  Vista?: ComponentType<CtxAyudaOrden>; es: boolean; numero: string; horas: number; puedeCancelar: boolean; devuelto: boolean; onClose: () => void; onCancelar: () => void; onNombre: (() => void) | null; toast: (t: string) => void;
+export function HojaAyuda({ es, numero, horas, puedeCancelar, devuelto, onClose, onCancelar, onNombre, toast }: {
+  es: boolean; numero: string; horas: number; puedeCancelar: boolean; devuelto: boolean; onClose: () => void; onCancelar: () => void; onNombre: (() => void) | null; toast: (t: string) => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -163,7 +154,6 @@ export function HojaAyuda({ es, numero, horas, puedeCancelar, devuelto, onClose,
     { icon: "card", label: E2("Un problema con el pago", "A payment problem"), sub: E2("Lo revisa To’Latino", "To’Latino reviews it"), onClick: () => { onClose(); router.push(`/eventos/orden/${numero}/ayuda`); } },
     { icon: "trash", label: E2("Cancelar mis boletos", "Cancel my tickets"), sub: devuelto ? E2("Devolución en camino", "Refund on the way") : puedeCancelar ? E2("Se devuelve menos el cargo de servicio", "Refunded minus the service fee") : E2("Ya solo se puede transferir", "Now you can only transfer"), danger: true, onClick: () => { onClose(); onCancelar(); } },
   ];
-  if (Vista) return <Vista {...{ es, items, onClose }} />;
   return (
     <Hoja titulo={E2("¿Qué pasó?", "What happened?")} label="Orden · ayuda" onClose={onClose} es={es} fondo="bg-paper">
       <div className="mt-3 grid"><HelpReasonList items={items} /></div>
@@ -172,7 +162,7 @@ export function HojaAyuda({ es, numero, horas, puedeCancelar, devuelto, onClose,
 }
 
 /* Cambiar el nombre en un boleto (no va en el QR). */
-export function HojaNombre({ es, horas, boletos, onClose, onDone, Vista }: { Vista?: ComponentType<CtxNombre>; es: boolean; horas: number; boletos: { code: string; tipo: string; nombre: string | null }[]; onClose: () => void; onDone: (msg: string) => void }) {
+export function HojaNombre({ es, horas, boletos, onClose, onDone }: { es: boolean; horas: number; boletos: { code: string; tipo: string; nombre: string | null }[]; onClose: () => void; onDone: (msg: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [code, setCode] = useState(boletos[0]?.code ?? ""), [n, setN] = useState(boletos[0]?.nombre ?? ""), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
   const guardar = async () => {
@@ -182,7 +172,6 @@ export function HojaNombre({ es, horas, boletos, onClose, onDone, Vista }: { Vis
     if (r?.ok) { onDone(E2("Nombre cambiado. Tu QR sigue igual.", "Name changed. Your QR stays the same.")); return; }
     setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  if (Vista) return <Vista {...{ es, horas, boletos, code, setCode, n, setN, error, ocupado, guardar, onClose }} />;
   return (
     <Hoja titulo={E2("Cambiar un nombre", "Change a name")} label="Boleto · nombre" onClose={onClose} es={es}>
       {boletos.length > 1 && <div className="mt-3 flex flex-wrap gap-2">{boletos.map((b) => <Chip key={b.code} variant={b.code === code ? "selected" : "filter"} onClick={() => { setCode(b.code); setN(b.nombre ?? ""); }}>{`${b.tipo} · ${b.code}`}</Chip>)}</div>}

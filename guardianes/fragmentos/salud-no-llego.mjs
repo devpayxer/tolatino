@@ -21,9 +21,6 @@ export function saludNoLlego({ readFileSync, existsSync, falla, sinComent, ultim
   if (!/\(h\.nuevos \|\| !userId \|\| hist\.paciente\) && !hist\.debeLlamar/.test(pu)) falla(G, PU, 0, "la ficha ofrece pedir cita con la misma regla que el servidor");
   if (!/if \(c\.noshow\) H\.done = \["warning"[^\n]*No llegaste a tu cita/.test(es)) falla(G, ES, 0, "quien no llegó no lee «Cita terminada. Pagaste en la consulta»");
   if (!/\{done && !c\.noshow && \(\s*<div data-screen-label="Cita · calificar"/.test(es)) falla(G, ES, 0, "a quien no llegó no se le piden estrellas");
-  if (!/verCalificar: !\(prof && prof\.disputa && !prof\.total\) && done && !c\.noshow,/.test(es)) falla(G, ES, 0, "a quien no llegó no se le piden estrellas tampoco en la pantalla nueva");
-  const VN = "apps/web/app/(app)/cita/[num]/limpio/Vista.tsx";
-  if (!sinComent(VN).includes('{p.verCalificar && <div data-screen-label="Cita · calificar"')) falla(G, VN, 0, "la pantalla nueva pide estrellas sin mirar verCalificar");
   if (!/await olvidarNoLlego\(\)\.catch\(/.test(fl)) falla(G, FL, 0, "el barrido de citas borra los «No llegó» que cumplieron su plazo");
   if (!/\('sp_nollego_meses', 1, 6, 6,/.test(m)) falla(G, M, 0, "un «No llegó» se guarda 6 meses como mucho: es lo que promete la ayuda");
   if (!/if \(a\.negocio\.category_id === "NEG-SALUD" && \(paso === "nollego" \|\| paso === "terminada"\)\) return auditar\(c, a, "cita\.cerrada", \{ cita: numero, estado: "Cerrada" \}\);/.test(sinComent(AC))) falla(G, AC, 0, "la auditoría, que no se borra, no dice quién no llegó a su cita de Doctores");

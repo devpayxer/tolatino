@@ -80,7 +80,7 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
     await llenar(m.getByLabel('A dónde va'), '120 Alter St, Hazleton, PA · 2.º piso');
     if (shot) await m.screenshot({ path: OUT + 'z5-mudanza-paso1-m.png', fullPage: true });
     await clic(m.getByRole('button', { name: 'Continuar' })); await diaHora(m, d2, '9:00 AM');
-    await clic(m.getByRole('button', { name: 'Continuar' })); await m.getByText(/Nada se agrega ese día/).first().waitFor();
+    await clic(m.getByRole('button', { name: 'Continuar' })); await m.getByText(/Nada se agrega el día de la mudanza/).first().waitFor();
     if (shot) await m.screenshot({ path: OUT + 'z6-mudanza-paso3-m.png', fullPage: true });
     await clic(m.getByRole('button', { name: 'Pedir precio cerrado' })); await m.waitForURL(/\/viaje\/V-\d+/, { timeout: 20000 });
     return m.url().match(/V-\d+/)[0];

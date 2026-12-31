@@ -12,7 +12,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { subirFotoMensaje } from "@/lib/subir-foto";
 import { LineaTr, useTraducir } from "../../../Traducir";
 import { MAX_MENSAJE } from "@/lib/comunidad-filtro";
@@ -35,14 +35,7 @@ const { Icon, Button, IconButton } = UI as unknown as Record<N, ComponentType<an
 type Bi = { es: string; en: string };
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 
-export type PropsChat = { es: boolean; yo: YoCom; ciudad: string; c: Conversacion | null };
-type FotoChat = { id: string; url: string; revision: boolean } | null;
-/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../../limpio/Chat.tsx). */
-export type CtxChat = { es: boolean; yo: YoCom; ciudad: string; ui: ComUi } & ({ c: null } | {
-  c: Conversacion; ahora: number; msjs: MsjV[]; mas: unknown; t: string; setT: (x: string) => void; err: string | null; setErr: (x: string | null) => void; busy: boolean; tr: ReturnType<typeof useTraducir>;
-  fin: RefObject<HTMLDivElement | null>; file: RefObject<HTMLInputElement | null>; foto: FotoChat; setFoto: (x: FotoChat) => void; subiendo: boolean; subir: (f: File) => unknown; enviar: () => Promise<unknown>; anteriores: () => Promise<void>; menu: () => void;
-});
-export function Chat({ es, yo, ciudad, c, Vista }: PropsChat & { Vista?: ComponentType<CtxChat> }) {
+export function Chat({ es, yo, ciudad, c }: { es: boolean; yo: YoCom; ciudad: string; c: Conversacion | null }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
@@ -75,7 +68,6 @@ export function Chat({ es, yo, ciudad, c, Vista }: PropsChat & { Vista?: Compone
   useMensajesVivo({ apagado: !c, on: (x) => { if (x.k === "dm" && x.con === c?.otro.id) traer.current(); }, listo: () => traer.current() });
 
   if (!c) {
-    if (Vista) return <Vista es={es} yo={yo} ciudad={ciudad} ui={ui} c={null} />;
     return (
       <Marco es={es} yo={yo} ui={ui} code="APP-COM-CHAT" titulo={E2("Mensajes", "Messages")} sub={ciudad.toUpperCase()} back="/comunidad/mensajes">
         <div data-screen-label="APP-COM-CHAT · no está" style={{ margin: D ? 0 : "14px 16px", maxWidth: 720, borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 18 }}>
@@ -115,7 +107,6 @@ export function Chat({ es, yo, ciudad, c, Vista }: PropsChat & { Vista?: Compone
       despues: { es: "Lo revisamos en 48 h. Solo con tu reporte el equipo puede leer esta conversación. Si te sientes en peligro, bloquéala.", en: "We review it within 48 h. Only with your report can the team read this conversation. If you feel unsafe, block them." } }) },
     { t: E2(`Bloquear a ${primero(o.nombre)}`, `Block ${primero(o.nombre)}`), s: E2("No te ve ni te puede escribir.", "They can't see you or message you."), ic: "ban", peligro: true, on: () => vec.bloquear(o.id, o.nombre, () => router.push("/comunidad/mensajes"), () => router.push(`/comunidad/mensajes/${o.id}`)) },
   ] });
-  if (Vista) return <Vista {...{ es, yo, ciudad, ui, c, ahora, msjs, mas, t, setT, err, setErr, busy, tr, fin, file, foto, setFoto, subiendo, subir, enviar, anteriores, menu }} />;
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-CHAT" titulo={o.nombre} sub={meta} back="/comunidad/mensajes">
       <div data-screen-label="APP-COM-CHAT · conversación" style={{ padding: D ? 0 : "14px 16px", maxWidth: 720, display: "flex", flexDirection: "column", gap: 10 }}>

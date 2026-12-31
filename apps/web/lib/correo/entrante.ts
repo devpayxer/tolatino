@@ -151,20 +151,18 @@ export async function recibirCorreo(snsId: string, msg: unknown): Promise<Result
   }
   // ¿Contesta un caso suyo abierto? (el número en el asunto)
   const tk = /\bTK-\d{4,12}\b/.exec(asunto)?.[0];
-  const conAsunto = asunto ? `${asunto}\n\n${texto}` : texto;
-  const anexar = async (num: string, cuerpo: string): Promise<ResultadoEntrada | null> => {
+  if (tk) {
     const { escribirCaso } = await import("../soporte");
-    if (!(await escribirCaso({ userId: u.id }, num, cuerpo)).ok) return null;
-    const k = (await db().query<{ id: string }>(`select id::text from support_cases where number = $1`, [num])).rows[0];
-    await fila("mensaje", null, k?.id ?? null);
-    return { estado: "mensaje", numero: num };
-  };
-  if (tk) { const e = await anexar(tk, texto); if (e) return e; }
+    const e = await escribirCaso({ userId: u.id }, tk, texto);
+    if (e.ok) {
+      const k = (await db().query<{ id: string }>(`select id::text from support_cases where number = $1`, [tk])).rows[0];
+      await fila("mensaje", null, k?.id ?? null);
+      return { estado: "mensaje", numero: tk };
+    }
+  }
   const { abrirCaso } = await import("../soporte");
-  const a = await abrirCaso({ userId: u.id }, { tema: "cuenta", texto: conAsunto, clave: null },
+  const a = await abrirCaso({ userId: u.id }, { tema: "cuenta", texto: asunto ? `${asunto}\n\n${texto}` : texto, clave: null },
     { origen: "correo", resumen: null, dispositivo: { device: "Correo", version: "correo" } });
-  // Ya tiene varios urgentes abiertos: el correo entra en uno de ellos, con el mismo acuse (número y cómo seguir).
-  if (!a.ok && a.abierto) { const e = await anexar(a.abierto, conAsunto); if (e) { await acuseCaso(u.id, de, a.abierto, `-${huella(`ses:${n.mail.messageId}`).slice(0, 32)}`); return e; } }
   if (!a.ok || !a.numero) { await fila("sin_cuenta", "tope", null); return { estado: "sin_cuenta" }; }
   const k = (await db().query<{ id: string }>(`select id::text from support_cases where number = $1`, [a.numero])).rows[0];
   await fila("caso", null, k?.id ?? null);
@@ -172,8 +170,8 @@ export async function recibirCorreo(snsId: string, msg: unknown): Promise<Result
   return { estado: "caso", numero: a.numero };
 }
 
-/* El acuse por correo: «Recibimos tu correo · caso TK-…» (al mismo correo confirmado). Uno por caso; el que entra en un caso que ya estaba abierto trae el suyo (`cual`). */
-async function acuseCaso(userId: string, para: string, numero: string, cual = "") {
+/* El acuse por correo: «Recibimos tu correo · caso TK-…» (al mismo correo confirmado). */
+async function acuseCaso(userId: string, para: string, numero: string) {
   const { BASE_URL, encolar } = await import("./index"), { marco } = await import("./plantillas");
   const u = (await db().query<{ lang: string; city: string | null }>(`select coalesce(lang, 'es') as lang, home_city_id as city from users where id = $1`, [userId])).rows[0];
   const es = u?.lang !== "en";
@@ -181,7 +179,7 @@ async function acuseCaso(userId: string, para: string, numero: string, cual = ""
     intro: es ? "Una persona del equipo de Soporte lo lee y te contesta. Para seguir, contesta este correo (sin cambiar el asunto) o entra a To'Latino › Soporte." : "A person on the Support team reads it and replies. To continue, reply to this email (keep the subject) or go to To'Latino › Support.",
     nota: es ? "Nunca te pedimos números de tarjeta ni de seguro social. Si los escribiste, los tapamos." : "We never ask for card or social security numbers. If you wrote them, we covered them.",
     cta: { l: es ? "Ver mi caso" : "See my case", href: `${BASE_URL()}/soporte?caso=${encodeURIComponent(numero)}` } });
-  await encolar({ userId, city: u?.city ?? null, to: para, tpl: "support_ack", subject: es ? `Recibimos tu correo · ${numero}` : `We got your email · ${numero}`, html, text, ref: ["support", numero], idem: `sop-ack-${numero}${cual}` }).catch(() => null);
+  await encolar({ userId, city: u?.city ?? null, to: para, tpl: "support_ack", subject: es ? `Recibimos tu correo · ${numero}` : `We got your email · ${numero}`, html, text, ref: ["support", numero], idem: `sop-ack-${numero}` }).catch(() => null);
 }
 /* Sin cuenta con ese correo confirmado: cómo escribirnos (una vez al día por remitente; solo a quien pasó SPF o DKIM). */
 async function acuseSinCuenta(para: string, h: string) {

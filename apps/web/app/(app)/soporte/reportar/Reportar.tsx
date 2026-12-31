@@ -10,7 +10,7 @@
 import { conRed } from "@/lib/con-red";
 import { IconButton, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { esApp } from "@/lib/nativo/puente";
 import { capturaGuardada, registro } from "@/lib/nativo/reporte";
 import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";
@@ -20,14 +20,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Foto, fotoFondo } from "@tolatino/ui";
 
 type Bi = { es: string; en: string };
-export type PropsReportar = Parameters<typeof Reportar>[0];
-export type CtxReportar = {
-  es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; horario: Bi; hecho: string | null; dib?: ReactNode; txt: string; setTxt: (v: string) => void;
-  cap: { url: string; origen: "agitar" | "archivo" } | null; elegir: (f: File) => void; quitar: () => void; grande: boolean; setGrande: (v: boolean) => void;
-  lineas: string[] | null; ver: () => void; err: string; pend: boolean; atras: () => void; verCaso: () => void;
-  /* los dos botones de abajo («Enviar» y «Cancelar»), los mismos de la pantalla de siempre */ acciones: { l: string; off?: boolean; onClick: () => void }[];
-};
-export function Reportar({ es, conSesion, negocio, agitado, horario, Vista, dib }: { Vista?: ComponentType<CtxReportar>; dib?: ReactNode; es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; agitado: boolean; horario: Bi }) {
+export function Reportar({ es, conSesion, negocio, agitado, horario }: { es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; agitado: boolean; horario: Bi }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [txt, setTxt] = useState(""), [cap, setCap] = useState<{ blob: Blob; url: string; origen: "agitar" | "archivo" } | null>(null), [grande, setGrande] = useState(false);
@@ -88,12 +81,6 @@ export function Reportar({ es, conSesion, negocio, agitado, horario, Vista, dib 
     { type: "acts", items: [{ l: pend ? E2("Enviando…", "Sending…") : conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send"), v: "primary", icon: "check", off: pend, onClick: enviar },
       { l: E2("Cancelar", "Cancel"), v: "secondary", off: pend, onClick: atras }] },
   ].filter(Boolean) as Bloque[];
-
-  if (Vista) {
-    const ultimo = B[B.length - 1] as unknown as { items: CtxReportar["acciones"] };
-    return <Vista {...{ es, conSesion, negocio, horario, hecho, dib, txt, cap, elegir, quitar, grande, setGrande, lineas, ver, err, pend, atras }} acciones={ultimo.items}
-      setTxt={(x) => { setTxt(x); setErr(""); }} verCaso={() => router.push(`/soporte?caso=${hecho}${negocio ? `&negocio=${negocio.id}` : ""}`)} />;
-  }
 
   return (
     <div data-pantalla="APP-REPORTAR" data-screen-label={`Reportar un problema · ${desk ? "desktop" : "móvil"}`} className="min-h-full bg-paper text-ink">

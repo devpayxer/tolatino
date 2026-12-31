@@ -9,20 +9,15 @@
    - 20 nov · En cuanto la dirección cambia, se pinta la página nueva en ese mismo render (no un instante después, en el efecto): antes había
      unos milisegundos con la dirección nueva y todavía el esqueleto (pq4e lo cazó en la confirmación 44755954339: contó 0 casillas). */
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EsqAdmin, EsqFicha, EsqLista, EsqMuro, EsqNegocios } from "./_esqueletos";
 
 type Tipo = "ficha" | "muro" | "admin" | "lista" | "negocios";
 const tipoDe = (ruta: string): Tipo => (/^\/n\/[^/]+/.test(ruta) ? "ficha" : /^\/comunidad\/?$/.test(ruta) ? "muro" : /^\/admin(\/|$)/.test(ruta) ? "admin" : /^\/(negocios|buscar)\/?$|^\/c\/[^/]+\/?$/.test(ruta) ? "negocios" : "lista");
 
-// 30 dic (MF) · Con la app nueva del cliente, las pantallas que ya son nuevas traen su propio esqueleto (de limpio/Marco.tsx; lo da el marco de la app).
-export const EsqueletoCliente = createContext<ComponentType | null>(null);
-const esNueva = (ruta: string) => /^\/$|^\/(comunidad|eventos|cuenta\/boletos)(\/|$)|^\/(negocios|buscar|mapa)\/?$|^\/c\/[^/]+\/?$/.test(ruta);
-
 export function Pendiente({ children }: { children: ReactNode }) {
   const ruta = usePathname();
   const [tipo, setTipo] = useState<Tipo | null>(null);
-  const Nuevo = useContext(EsqueletoCliente), va = useRef("");
   const tics = useRef<number[]>([]);
   const origen = useRef(ruta); // la pantalla desde la que se empezó a navegar: el esqueleto solo vale mientras se siga en ella
   const limpiar = () => { for (const t of tics.current) window.clearTimeout(t); tics.current = []; };
@@ -34,7 +29,7 @@ export function Pendiente({ children }: { children: ReactNode }) {
       try { destino = new URL(url, location.href).pathname; } catch { return; }
       if (destino === location.pathname) return; // misma pantalla (cambia solo ?tab= u otro filtro): la barra basta
       limpiar();
-      origen.current = location.pathname; va.current = destino;
+      origen.current = location.pathname;
       // Fuera de la transición de Next (un setState aquí adentro esperaría a la página nueva): un temporizador.
       tics.current.push(window.setTimeout(() => setTipo(tipoDe(destino)), 120));
       tics.current.push(window.setTimeout(() => setTipo(null), 12000));
@@ -47,6 +42,5 @@ export function Pendiente({ children }: { children: ReactNode }) {
   useEffect(() => { limpiar(); setTipo(null); }, [ruta]);
 
   if (!tipo || origen.current !== ruta) return <>{children}</>;
-  if (Nuevo && esNueva(va.current)) return <Nuevo />;
   return tipo === "ficha" ? <EsqFicha /> : tipo === "muro" ? <EsqMuro /> : tipo === "admin" ? <EsqAdmin /> : tipo === "negocios" ? <EsqNegocios /> : <EsqLista />;
 }

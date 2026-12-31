@@ -6,9 +6,6 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { DiasFija } from "@/lib/plan-botones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cambiarFijaAccion, diasFijaAccion } from "./acciones";
-import dynamic from "next/dynamic";
-
-const DiaFijaLimpio = dynamic(() => import("./limpio/Piezas").then((m) => m.DiaFijaLimpio), { loading: () => null });
 
 type N = "Button" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,7 +14,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
 const RED = { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } };
 
-export function DiaFija({ cita, es, listo, cerrar, limpio = false }: { limpio?: boolean; cita: string; es: boolean; listo: (dicho: string) => void; cerrar: () => void }) {
+export function DiaFija({ cita, es, listo, cerrar }: { cita: string; es: boolean; listo: (dicho: string) => void; cerrar: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = es ? "es-US" : "en-US";
   const [D, setD] = useState<DiasFija | null>(null), [dia, setDia] = useState<string | null>(null), [m, setM] = useState<number | null>(null), [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   const pon = (r: DiasFija) => { setD(r); if (r.ok) setDia((d) => d ?? r.dias.find((x) => x.sl.some((h) => h.free))?.ymd ?? null); };
@@ -32,7 +29,6 @@ export function DiaFija({ cita, es, listo, cerrar, limpio = false }: { limpio?: 
     if (r.ok) return listo(es ? r.dicho.es : r.dicho.en);
     setError(es ? r.msg.es : r.msg.en); setM(null); void diasFijaAccion(cita).catch(() => RED).then(pon);
   };
-  if (limpio) return <DiaFijaLimpio es={es} D={D} G={G} dia={dia} m={m} ocupado={ocupado} error={error} sl={sl} f={f} elegirDia={(id) => { setDia(id); setM(null); }} elegirHora={setM} enviar={() => void enviar()} cerrar={cerrar} />;
   return (
     <div data-pieza="plan-dia-fija">
       <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("Cambiar el día", "Change the day")}</div>

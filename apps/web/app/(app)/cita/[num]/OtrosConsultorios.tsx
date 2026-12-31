@@ -6,16 +6,12 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { OtroConsultorio } from "@/lib/salud-parada";
-import dynamic from "next/dynamic";
-
-const OtrosLimpio = dynamic(() => import("./limpio/Piezas").then((m) => m.OtrosLimpio), { loading: () => null });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { InfoCard, Icon, Button } = UI as unknown as Record<"InfoCard" | "Icon" | "Button", ComponentType<any>>;
 
-export function OtrosConsultorios({ p, volver, es, limpio = false }: { limpio?: boolean; p: { activo: boolean; otros: OtroConsultorio[] }; volver: string; es: boolean }) {
+export function OtrosConsultorios({ p, volver, es }: { p: { activo: boolean; otros: OtroConsultorio[] }; volver: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
-  if (limpio) return <OtrosLimpio p={p} es={es} volver={() => router.push(volver)} ir={(r) => router.push(r)} />;
   return (
     <div data-parada="1" className="flex flex-col gap-2.5">
       {p.activo && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(volver)}>{E2("Pedirla otra vez", "Request it again")}</Button></div>}

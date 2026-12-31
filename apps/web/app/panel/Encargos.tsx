@@ -31,7 +31,7 @@ export function filaEncargos(c: Ctx, donde: "hoy" | "vendes"): Bloque | null {
   const s = [e.pend ? E2(`${e.pend} ${e.pend === 1 ? "espera" : "esperan"} tu respuesta`, `${e.pend} waiting for your reply`) : "",
     e.futuros ? E2(`${e.futuros} ${e.futuros === 1 ? "aceptado" : "aceptados"} para otros días`, `${e.futuros} accepted for later days`) : ""].filter(Boolean).join(" · ");
   const vacio = donde === "vendes" ? E2("Pasteles, tamales y lo que se pide con días de anticipación", "Cakes, tamales and anything ordered days ahead") : E2("Tu agenda por fecha", "Your calendar by date");
-  return { type: "rows", lim: donde === "hoy" ? "enc" : undefined, k: donde === "hoy" ? E2("ENCARGOS CON FECHA", "SPECIAL ORDERS BY DATE") : undefined, items: [{ icon: "calendar", t: E2("Encargos", "Special orders"), s: s || vacio,
+  return { type: "rows", k: donde === "hoy" ? E2("ENCARGOS CON FECHA", "SPECIAL ORDERS BY DATE") : undefined, items: [{ icon: "calendar", t: E2("Encargos", "Special orders"), s: s || vacio,
     tag: e.pend ? E2("POR RESPONDER", "TO ANSWER") : null, tone: "action", chev: true, bd: e.pend ? "1.5px solid var(--tl-ink)" : undefined,
     onClick: () => c.nav(`/panel/${c.d.id}/${donde === "vendes" && puede(c, "cat") ? "vendes/encargos" : "encargos"}`) }] };
 }

@@ -110,13 +110,13 @@ function conFoto(L: FilaMsj[], yo: string | null): Msj[] {
   });
 }
 
-export type Conversacion = { id: string | null; negocio: { id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean; telefono: string | null }; ctx: Bi | null; msjs: Msj[]; bloqueado: boolean; puede: boolean; motivo: Bi | null;
+export type Conversacion = { id: string | null; negocio: { id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean }; ctx: Bi | null; msjs: Msj[]; bloqueado: boolean; puede: boolean; motivo: Bi | null;
   compaEscribe: boolean;
   emergencia: boolean; salud: boolean; borra: string | null };   // la línea fija del 911 y el 988: Doctores, abogados y Profesionales (donde El Compa no contesta solo)
 /* La conversación del vecino con un negocio (aunque todavía no exista: se crea al primer mensaje). Marca leído. */
 export async function conversacionCliente(userId: string, negocio: string, opId?: string | null, srv?: unknown, seguir = false): Promise<Conversacion | null> {
-  const b = (await db().query<{ id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean; activo: boolean; dueño: boolean; salud: boolean; tel: string | null }>(
-    `select b.id, b.name as nombre, b.phone as tel, b.category_id = 'NEG-SALUD' as salud, coalesce(c.name ->> 'es', b.category_id) as cat, s.rating_avg::float as rating, b.status = 'active' as activo,
+  const b = (await db().query<{ id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean; activo: boolean; dueño: boolean; salud: boolean }>(
+    `select b.id, b.name as nombre, b.category_id = 'NEG-SALUD' as salud, coalesce(c.name ->> 'es', b.category_id) as cat, s.rating_avg::float as rating, b.status = 'active' as activo,
             coalesce(negocio_abierto(b.id, now() at time zone ci.timezone), false) as abierto,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as "dueño",
             ${FOTO_NEG("b")} as foto
@@ -137,7 +137,7 @@ export async function conversacionCliente(userId: string, negocio: string, opId?
   // Si la lectura falla, la conversación abre igual y la línea sale: de más no hace daño.
   const emergencia = await (await import("./compa/respuesta-auto")).lineaEmergencia(b.id, t?.id ?? null).catch(() => true);
   return {
-    id: t?.id ?? null, negocio: { id: b.id, nombre: b.nombre, foto: b.foto, cat: b.cat, rating: b.rating, abierto: b.abierto, telefono: b.activo ? b.tel : null }, ctx, msjs, bloqueado: !!t?.blocked, puede, compaEscribe: !!t?.escribe, salud: b.salud, borra: t?.borra ?? null, emergencia,
+    id: t?.id ?? null, negocio: { id: b.id, nombre: b.nombre, foto: b.foto, cat: b.cat, rating: b.rating, abierto: b.abierto }, ctx, msjs, bloqueado: !!t?.blocked, puede, compaEscribe: !!t?.escribe, salud: b.salud, borra: t?.borra ?? null, emergencia,
     motivo: puede ? null : t?.blocked ? { es: "Este negocio no recibe mensajes tuyos.", en: "This business does not take messages from you." }
       : !b.dueño ? { es: "Este negocio todavía no está en To’Latino: llámalo.", en: "This business is not on To’Latino yet: call them." }
       : { es: "Este negocio no recibe mensajes ahora.", en: "This business is not taking messages now." },

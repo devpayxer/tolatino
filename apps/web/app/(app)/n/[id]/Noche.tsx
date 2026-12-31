@@ -234,10 +234,6 @@ export function NoHoja({ v }: { v: No }) {
   );
 }
 
-/* Lo que se puede hacer desde aquí (lista, mesa) y la noche que sigue: vista de siempre y nueva. */
-export function noInvita({ E2, np, linea }: Pick<No, "E2" | "np" | "linea">, hay: boolean) {
-  return `${np.lista && np.mesas ? E2("Anótate en la lista o pide mesa aquí. ", "Join the list or request a table here. ") : np.lista ? E2("Anótate en la lista aquí. ", "Join the list here. ") : np.mesas ? E2("Pide mesa aquí. ", "Request a table here. ") : ""}${hay ? linea : ""}`;
-}
 export function NoResumen({ v, desk, onAll }: { v: No; desk: boolean; onAll?: () => void }) {
   const { E2, np, nm } = v, e = np.noche;
   const facts: [string, string, string][] = np.porFecha ? [] : [
@@ -250,7 +246,7 @@ export function NoResumen({ v, desk, onAll }: { v: No; desk: boolean; onAll?: ()
     <div>
       {v.pro && !np.porFecha && (
         <div data-screen-label="Resumen · cover y fila" className="mb-4 flex flex-col gap-2.5">
-          <div className="text-pretty text-[13px] font-semibold leading-[1.5] text-ink/70">{noInvita(v, !!e)}</div>
+          <div className="text-pretty text-[13px] font-semibold leading-[1.5] text-ink/70">{`${np.lista && np.mesas ? E2("Anótate en la lista o pide mesa aquí. ", "Join the list or request a table here. ") : np.lista ? E2("Anótate en la lista aquí. ", "Join the list here. ") : np.mesas ? E2("Pide mesa aquí. ", "Request a table here. ") : ""}${e ? v.linea : ""}`}</div>
           <NoNoche v={v} />
         </div>)}
       {v.top.length > 0 && <>
