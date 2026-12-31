@@ -90,11 +90,19 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     console.log('La base');
     let e = null; try { await q(`update payments set cartera = 'venmo' where id = $1::bigint`, [T.id]); } catch (y) { e = y.constraint; } ok(e === 'payments_cartera', 'una cartera que no existe no entra', e);
 
+    console.log('Guardar una tarjeta');
+    const G1 = await persona('Guarda'), ACC = cargarApp('apps/web/app/(app)/pago/acciones.ts', { ...S, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: G1 }) } });
+    const guardadas = () => q(`select stripe_pm_id as pm, brand from payment_methods where user_id = $1::uuid order by created_at, id`, [G1]);
+    const g = []; for (const x of [APPLE, GOOGLE, CASH]) g.push(await ACC.guardarTarjeta(x, '12/30'));
+    ok(g.every((x) => !x.ok && /no se puede guardar/.test(x.msg.es) && x.msg.en) && !(await guardadas()).length, 'ninguna cartera se guarda, aunque la pantalla la mande', g);
+    const gv = await ACC.guardarTarjeta(VISA, '12/30'); ok(gv.ok && (await guardadas()).length === 1, 'una tarjeta normal se guarda como siempre', gv);
+
     console.log('Hacia Stripe');
     // Un Stripe de mentira en este proceso (STRIPE_API_BASE): se mira lo que le llega. Cash App, con su método y a dónde volver; las otras, como una tarjeta.
-    const llego = [], srv = require('http').createServer((rq, rs) => { const c = []; rq.on('data', (d) => c.push(d)); rq.on('end', () => {
+    const llego = [], rutas = [], srv = require('http').createServer((rq, rs) => { const c = []; rq.on('data', (d) => c.push(d)); rq.on('end', () => {
       const p = new URLSearchParams(Buffer.concat(c).toString('utf8')), u = rq.url.split('?')[0], fin = (j, st = 200) => { rs.writeHead(st, { 'content-type': 'application/json' }); rs.end(JSON.stringify(j)); };
       if (rq.method === 'GET') { const id = u.split('/').pop(); return id.startsWith('pm_err') ? fin({ error: { type: 'api_error' } }, 500) : fin(id.startsWith('pm_cash') ? { id, type: 'cashapp' } : { id, type: 'card', card: { brand: 'visa', last4: '4242', wallet: id.startsWith('pm_apple') ? { type: 'apple_pay' } : id.startsWith('pm_google') ? { type: 'google_pay' } : null } }); }
+      rutas.push(u); if (/\/customers$/.test(u)) return fin({ id: `cus_${B.replace('-', '')}` }); if (/\/attach$/.test(u)) return fin({ id: u.split('/').at(-2), card: { brand: 'visa', last4: '1881', exp_month: 5, exp_year: 2031, fingerprint: null } });
       llego.push(p); fin({ id: `pi_${B.replace('-', '')}${llego.length}`, status: p.get('payment_method').startsWith('pm_cash') ? 'requires_action' : 'requires_capture', amount: Number(p.get('amount')), client_secret: 'x', payment_method: { card: null } }); }); });
     await new Promise((z) => srv.listen(0, '127.0.0.1', z));
     Object.assign(process.env, { TOLATINO_ENTORNO: 'pruebas', STRIPE_SECRET_KEY: `sk_test_${crypto.randomBytes(9).toString('hex')}`, STRIPE_API_BASE: `http://127.0.0.1:${srv.address().port}` });
@@ -105,6 +113,9 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     ok(a.ok && a.estado === 'retenido' && llego[0].get('automatic_payment_methods[allow_redirects]') === 'never' && !llego[0].has('return_url'), 'Apple Pay: como una tarjeta, sin salir de la app', { a, p: String(llego[0]) });
     ok(c.ok && c.estado === 'accion' && llego[1].get('payment_method_types[0]') === 'cashapp' && /^https?:/.test(llego[1].get('return_url') ?? '') && !llego[1].has('automatic_payment_methods[enabled]'), 'Cash App: su método y a dónde volver', { c, p: String(llego[1]) });
     ok(llego.length === 2 && llego.every((p) => p.get('capture_method') === 'manual' && p.get('application_fee_amount') === '200' && p.get('transfer_data[destination]') === 'acct_1C7' && !p.has('setup_future_usage')), 'las dos se retienen, con la comisión, para el negocio y sin guardarse');
+    rutas.length = 0; const gs = []; for (const x of ['pm_appleX1', 'pm_googleX1', 'pm_cashX1', 'pm_errX1']) gs.push(await ACC.guardarTarjeta(x, ''));
+    ok(gs.every((x) => !x.ok) && /otra vez/.test(gs[3].msg.es) && !rutas.length && (await guardadas()).length === 1, 'guardar una cartera: Stripe dice qué es y no se adjunta nada; sin respuesta, tampoco', { gs, rutas });
+    const gt = await ACC.guardarTarjeta('pm_cardX1', ''); ok(gt.ok && gt.tarjeta.ultimos4 === '1881' && rutas.some((x) => x.endsWith('/pm_cardX1/attach')) && (await guardadas()).length === 2, '…y una tarjeta de verdad sí se adjunta y se guarda', { gt, rutas });
     srv.close();
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); }
   finally {
