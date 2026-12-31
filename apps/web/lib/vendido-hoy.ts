@@ -16,7 +16,11 @@ const ALCOHOL_NO_COBRADO = `(select coalesce(sum(l.line_total_cents) + case when
               from operation_lines l where l.operation_id = o.id and l.returned_at is not null)`;
 const SIN_VENTA = "(o.status_detail in ('noshow', 'nollegaron', 'noid', 'sinterminar') or o.status_detail = 'nohire' and o.details->>'rubro' is distinct from 'pro')"; // Profesionales: «no contrató» llega después de la consulta, y la consulta sí se dio
 /* S-104 y S-134 · Un depósito detenido todavía no es una venta (la regla entera, en ayuda-etapa › DETENIDO_SQL). */
-const CUENTA_SQL = `
+/* 31 dic (Panel nuevo) · $2 = cuántos días atrás. 0 es hoy, como siempre. 7 es el mismo día de la semana pasada hasta esta misma hora de la ciudad («El lunes pasado a esta hora llevabas…»), con lo que
+   se haya devuelto después; de ese día, lo que vendió un dueño anterior no se le dice al de hoy. */
+const HASTA = "((now() at time zone c.timezone - make_interval(days => $2::int)) at time zone c.timezone)";
+const SUYO = "(not (select negocio_tuvo_otro_dueno($1)) or not coalesce(operacion_de_dueno_anterior($1, o.id), true))";
+export const VENDIDO_SQL = `
   select coalesce(sum(greatest(0, x.total - x.dev - case when x.pagado > 0 then round(x.cargos::numeric * greatest(0, x.pagado - x.dev) / x.pagado) else x.cargos end)), 0)::int as cents, count(*)::int as n
     from (select case when ${SIN_VENTA} or o.status = 'cancelled' then p.pagado when o.status_detail = 'devuelto' and p.pagado = 0 then greatest(0, o.total_cents - ${ALCOHOL_NO_COBRADO}) else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
             from operations o join cities c on c.id = o.city_id
@@ -25,18 +29,13 @@ const CUENTA_SQL = `
                                   from payments y where y.operation_id = o.id and y.status in ('captured', 'partially_refunded', 'refunded')) p
            where o.business_id = $1 and o.kind not in ('plan', 'quote', 'tickets') and (${SIN_VENTA} is not true or p.pagado > 0) and not ${DETENIDO_SQL}
              and not (o.kind = 'appointment' and coalesce(o.details->>'cuenta', (select 'silla' from business_members m where m.id = o.member_id and m.kind = 'renter'), '') = 'silla')
-             and `;
-export const VENDIDO_SQL = `${CUENTA_SQL}(o.status = 'done' and o.done_at > now() - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date
-               or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and not o.mayoreo and p.pagado > 0 and o.cancelled_at > now() - interval '26 hours' and (o.cancelled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date)) x`;
+             and (o.status = 'done' and o.done_at > now() - make_interval(days => $2::int) - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date - $2::int
+               or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and not o.mayoreo and p.pagado > 0 and o.cancelled_at > now() - make_interval(days => $2::int) - interval '26 hours' and (o.cancelled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date - $2::int)
+             and ($2::int = 0 or case when o.status = 'done' then o.done_at else o.cancelled_at end <= ${HASTA} and ${SUYO})) x`;
 export async function vendidoHoy(negocio: string): Promise<{ cents: number; n: number }> {
-  return (await qAcceso<{ cents: number; n: number }>({ negocio }, VENDIDO_SQL, [negocio])).rows[0] ?? { cents: 0, n: 0 };
+  return (await qAcceso<{ cents: number; n: number }>({ negocio }, VENDIDO_SQL, [negocio, 0])).rows[0] ?? { cents: 0, n: 0 };
 }
-/* 31 dic (Panel nuevo) · Lo mismo, de hace siete días y hasta esta misma hora de la ciudad (el cambio de hora no la mueve): «El lunes pasado a esta hora llevabas…». La cuenta es la de arriba,
-   con lo que se haya devuelto después. Si ese día no se había vendido nada a esta hora, no hay con qué comparar (null). */
-const HACE_7 = "((now() at time zone c.timezone - interval '7 days') at time zone c.timezone)";
-const SUYO = "(not (select negocio_tuvo_otro_dueno($1)) or not coalesce(operacion_de_dueno_anterior($1, o.id), true))"; // lo que vendió un dueño anterior no se le dice al de hoy
+/* null: aquel día no se había vendido nada a esta hora, no hay con qué comparar. */
 export async function semanaPasadaHoy(negocio: string): Promise<number | null> {
-  return (await qAcceso<{ cents: number }>({ negocio }, `${CUENTA_SQL}(o.status = 'done' and o.done_at > ${HACE_7} - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (${HACE_7} at time zone c.timezone)::date
-               or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and not o.mayoreo and p.pagado > 0 and o.cancelled_at > ${HACE_7} - interval '26 hours' and (o.cancelled_at at time zone c.timezone)::date = (${HACE_7} at time zone c.timezone)::date)
-             and (o.status = 'done' and o.done_at > now() - interval '9 days' or o.status = 'cancelled' and o.cancelled_at > now() - interval '9 days') and case when o.status = 'done' then o.done_at else o.cancelled_at end <= ${HACE_7} and ${SUYO}) x`, [negocio])).rows[0]?.cents || null;
+  return (await qAcceso<{ cents: number }>({ negocio }, VENDIDO_SQL, [negocio, 7])).rows[0]?.cents || null;
 }
