@@ -13,8 +13,12 @@ export const recoger = (s: string, es: boolean): string => (es ? s.replace(/\bpi
 export const seguido = (s: string, es: boolean): string => (es && /^\p{Lu}(\p{Ll}| )/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 /* Un dato suelto dentro de una línea, sin puntos medios: «Sáb · 8–10 AM» es una sola cosa («Sáb 8–10 AM»); lo demás, con coma. */
 export const enLinea = (s: string): string => s.replace(/^(\p{L}+(?: \d+)?) · (?=\d)/u, "$1 ").replace(/ · /g, ", ");
-/* Los datos de un negocio en el orden del modelo: primero el delivery. */
-export const deliveryPrimero = (L: readonly string[]): string[] => [...L.filter((x) => /delivery/i.test(x)), ...L.filter((x) => !/delivery/i.test(x))];
+/* Los datos de un negocio en el orden del modelo: primero el delivery, con su precio y su tiempo en un solo dato («Delivery $5, 45 min»). */
+export function deliveryPrimero(L: readonly string[]): string[] {
+  const d = L.filter((x) => /delivery/i.test(x)), otros = L.filter((x) => !/delivery/i.test(x)), min = d.find((x) => /^delivery \d+ min$/i.test(x)), cobro = d.find((x) => /^(?:delivery )?\$[\d.]+(?: delivery)?$/i.test(x));
+  if (!min || !cobro) return [...d, ...otros];
+  return [`Delivery ${/\$[\d.]+/.exec(cobro)![0]}, ${/\d+ min/.exec(min)![0]}`, ...d.filter((x) => x !== min && x !== cobro), ...otros];
+}
 /* La última línea de una tarjeta: uno o dos datos enteros que quepan; lo demás está en su página. */
 export function dosDatos(datos: readonly string[], es: boolean, cabe = 38): string {
   const L = datos.filter(Boolean), uno = L[0] ?? "", dos = L.slice(1).find((x) => uno.length + 2 + x.length <= cabe);
