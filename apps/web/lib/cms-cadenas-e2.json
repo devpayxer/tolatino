@@ -6793,7 +6793,7 @@
   {"id":"ADM-NEGOCIOS.e2-de22527ba515","es":"Menos filtros","en":"Fewer filters","max_len":40,"locked":false,"n":2,"donde":["app/admin/Negocios.tsx","app/admin/Usuarios.tsx"]},
   {"id":"ADM-NEGOCIOS.e2-e50a9fac5dbe","es":"Posibles duplicados","en":"Possible duplicates","max_len":40,"locked":false,"n":1,"donde":["app/admin/Negocios.tsx"]},
   {"id":"ADM-NEGOCIOS.e2-e7e1ece7ad92","es":"Abrir el negocio","en":"Open the business","max_len":40,"locked":false,"n":1,"donde":["app/admin/Negocios.tsx"]},
-  {"id":"ADM-NEGOCIOS.e2-e98b9f890c48","es":"Lista","en":"List","max_len":40,"locked":false,"n":4,"donde":["app/(app)/limpio/Mapa.tsx","app/admin/Negocios.tsx","app/admin/Transacciones.tsx"]},
+  {"id":"ADM-NEGOCIOS.e2-e98b9f890c48","es":"Lista","en":"List","max_len":40,"locked":false,"n":5,"donde":["app/(app)/limpio/Lista.tsx","app/(app)/limpio/Mapa.tsx","app/admin/Negocios.tsx","app/admin/Transacciones.tsx"]},
   {"id":"ADM-NEGOCIOS.e2-efd3c3e44482","es":"YA CAMBIÓ","en":"CHANGED SINCE","max_len":40,"locked":false,"n":1,"donde":["app/admin/Negocios.tsx"]},
   {"id":"ADM-NEGOCIOS.e2-f3c27030ec53","es":"Pro primero","en":"Pro first","max_len":40,"locked":false,"n":1,"donde":["app/admin/Negocios.tsx"]},
   {"id":"ADM-NEGOCIOS.e2-f504b03af313","es":"Pro sin sello","en":"Pro without seal","max_len":40,"locked":false,"n":1,"donde":["app/admin/Negocios.tsx"]},

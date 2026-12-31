@@ -32,14 +32,16 @@ export type ArmazonProps = {
   /* 30 dic (MF) · Con cliente.limpio encendido, lo que la app nueva pinta con sus propias piezas. */ limpio?: ExtraLista;
 };
 
+/* La misma dirección con el mapa abierto. */
+const conMapa = (h: string) => { const [r, a] = h.split("#"); return `${r}${r!.includes("?") ? "&" : "?"}ver=mapa${a ? `#${a}` : ""}`; };
 /* La misma lista con el dibujo aprobado: las funciones y lo que no viaja al navegador se vuelven datos. */
 function enLimpio(p: ArmazonProps, x: ExtraLista) {
-  const { txt: { irA, ...txt }, filtros: { grupos, distancia, precio } } = p, url = (h?: string) => h ?? "";
+  const { txt: { irA, ...txt }, filtros: { grupos, distancia, precio } } = p, url = (h?: string) => (x.mapa.on && h ? conMapa(h) : h ?? "");
   const seg = (s: typeof distancia) => (s ? { titulo: s.titulo, opciones: s.opciones.map((o) => ({ id: o.id, label: o.label, activa: o.activa, href: url(o.href) })) } : undefined);
-  return <ListaNueva x={x} clave={p.clave} movil={p.movil} es={p.es} titulo={p.titulo} cifras={p.cifras} volverHref={p.volverHref} buscar={p.buscar} txt={txt} pestanas={p.pestanas ?? []} pestanasAria={p.pestanasAria ?? ""} iconosAria={p.iconosAria}
+  return <ListaNueva x={{ ...x, fecha: x.fecha ? { ...x.fecha, href: url(x.fecha.href) } : x.fecha }} clave={p.clave} movil={p.movil} es={p.es} titulo={p.titulo} cifras={p.cifras} volverHref={p.volverHref} buscar={p.buscar} txt={txt} pestanas={(p.pestanas ?? []).map((q) => ({ ...q, href: url(q.href) }))} pestanasAria={p.pestanasAria ?? ""} iconosAria={p.iconosAria}
     iconos={p.iconos.map((o) => ({ id: o.id, label: o.label, activo: o.activo, href: url(o.href), contador: o.contador, icono: o.icono, redondo: o.redondo }))} grupos={grupos.map((g) => ({ id: g.id, titulo: g.titulo, filas: g.filas.map((f) => ({ ...f, href: url(f.href) })), verMas: g.verMas ? { label: g.verMas.label, href: url(g.verMas.href) } : undefined }))}
-    distancia={seg(distancia)} precio={seg(precio)} chips={p.chips.map((c) => ({ id: c.id, label: c.label, href: url(c.href) }))} limpiarTodo={p.limpiarTodo} atajos={p.atajos} n={p.n} rango={p.rango} pagina={p.pagina}
-    paginas={Array.from({ length: p.paginas }, (_, i) => ({ n: i + 1, href: p.hrefPagina(i + 1), aria: irA(i + 1) }))} orden={p.orden} ordenOpciones={p.ordenOpciones} mapaHref={p.mapaHref} semillas={p.semillas} />;
+    distancia={seg(distancia)} precio={seg(precio)} chips={p.chips.map((c) => ({ id: c.id, label: c.label, href: url(c.href) }))} limpiarTodo={url(p.limpiarTodo)} atajos={p.atajos.map((a) => ({ ...a, href: url(a.href) }))} n={p.n} rango={p.rango} pagina={p.pagina}
+    paginas={Array.from({ length: p.paginas }, (_, i) => ({ n: i + 1, href: p.hrefPagina(i + 1), aria: irA(i + 1) }))} orden={p.orden} ordenOpciones={p.ordenOpciones.map((o) => ({ ...o, href: url(o.href) }))} mapaHref={conMapa(x.mapa.aqui)} semillas={p.semillas} />;
 }
 
 export function Armazon(p: ArmazonProps) {
