@@ -4,7 +4,7 @@ _Para la sesión nueva que organiza. El repo es público: aquí no hay datos pri
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, respuestas cortas, una pregunta a la vez), repartes, revisas, dibujas lo que falta y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Trabaja en `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Lee: `CLAUDE.md`, las filas LP a ML de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
+Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
 
 ## Quién construye qué
 | Carril | Rama | Qué lleva |
@@ -22,13 +22,13 @@ Lee: `CLAUDE.md`, las filas LP a ML de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - Comida 4 va primero en `lib/pedir.ts`, `lib/cobros.ts` y `lib/pagos/pasarela.ts`; Comida 3 espera su aviso. `cobro-fuera.ts`, `devolver-equipo.ts` y `evento-privado.ts` son de Comida 3.
 - Las pantallas de Comida 3 y 4 están paradas: sus dibujos no están aprobados (MJ). Cuando él las pida, van sobre la pantalla de pagar nueva.
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
-- `cliente.limpio` y `panel.limpio` siguen apagados hasta que el fundador los vea en el sandbox y dé su OK.
+- `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
-- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MM, número S-153. Los da esta sesión.
+- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MN, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
-1. Panel: se le pregunta si se enciende `panel.limpio` en el sandbox para probarlo (comparado con su modelo: igual, salvo cinco detalles que lleva el carril Panel). Con él encendido, contarle «Dejar de recibir nuevos».
+1. Panel: encenderlo en el sandbox con el bloque de `contenido.sql` (MM), comprobarlo servido y decirle qué mirar. Cinco detalles los lleva el carril Panel. Después, contarle «Dejar de recibir nuevos».
 2. Cerrar secciones 1 a 4 del cliente (la 1, 5753fc500, comparada el 31 dic: Inicio y Negocios casi iguales, Buscar y textos no; volvió con 17 puntos y el criterio ML), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
 3. Repartir los rojos que queden en la nocturna: archivo-oculto, entrada-panel, equipo-un-dia, vi4b, adm4y, ana4z, ayu4z, res4z.
 4. Paquetes 2 a 4 del panel; luego Belleza (KY, dos partes).
