@@ -874,3 +874,63 @@ begin
   end loop;
 end $planes$;
 commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '120s';
+-- 31 dic (cliente nuevo, sección 1) · Lo que el modelo aprobado enseña y a la muestra le faltaba: la nota de los negocios (casi todos decían «Nuevo»), el horario y la foto de los dos de auxilio
+-- 24/7, y dos negocios de comida sin dueño para «También en Hazleton». Solo donde está vacío: un negocio con una reseña no se toca, y otra vuelta no cambia nada. Los planes gratis y uno de cada
+-- ocho Pro se quedan sin reseñas a propósito, para que «Nuevo» también se vea; los negocios «To'Latino Demo», igual.
+do $cliente_nuevo$
+declare
+  vecinos uuid[]; b record; n int; cincos int; meta numeric; h int; rid bigint; s record;
+  frases constant text[] := array[
+    'Muy buen trato y todo salió como lo pedí. Vuelvo seguro.', 'Me atendieron en español de principio a fin y sin apuro.', 'Llegué sin conocer el sitio y me explicaron todo con paciencia.',
+    'Puntuales y con buen precio. Se lo recomendé a mi hermana.', 'Todo limpio y ordenado, y la gente muy amable.', 'Es la tercera vez que voy y siempre quedo contento.',
+    'Me resolvieron el mismo día y me dijeron el precio antes de empezar.', 'Buen servicio. Los sábados se llena, mejor ir temprano.', 'Se nota que les importa hacer las cosas bien.',
+    'Lo encontré aquí en la app y no me equivoqué. Muy recomendado.', 'Fácil de encontrar y contestan rápido los mensajes.', 'Cumplieron con lo que dijeron, sin sorpresas al pagar.',
+    'Mi familia y yo quedamos muy a gusto. Gracias por el trato.', 'Calidad de verdad y cerca de la casa. No busco más.'];
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); las reseñas de muestra no corren aqui';
+  end if;
+  -- Los 14 vecinos de ejemplo de la semilla 0007 (555-0201 a 0214).
+  select array_agg(id order by phone) into vecinos from users where phone between '+15705550201' and '+15705550214';
+  if coalesce(cardinality(vecinos), 0) < 14 then return; end if;
+  for b in
+    select z.id, z.city_id, (select x.nota from (values ('barberia-el-primo', 4.9), ('panaderia-la-espiga', 4.9), ('cafe-quisqueya', 4.8), ('pollo-don-lucho', 4.6), ('tacos-el-guero', 4.7), ('mariscos-la-bahia', 4.5),
+        ('jugos-tropical', 4.6), ('salon-glamour', 4.8), ('trenzas-yaritza', 4.9), ('taller-hermanos-pena', 4.8), ('llantera-el-cibao', 4.8), ('plomeria-rodriguez', 4.7), ('clinica-esperanza', 4.7),
+        ('dental-sonrisa', 4.7), ('meal-prep-yuli', 4.9), ('taquiza-don-chuy', 4.6), ('chimi-el-primo', 4.7)) x(id, nota) where x.id = z.id) as nota
+      from businesses z left join business_stats_cache c on c.business_id = z.id
+     where z.is_demo and z.status = 'active' and z.id not like 'demo-%' and not exists (select 1 from reviews r where r.business_id = z.id) order by z.id
+  loop
+    h := abs(hashtext(b.id) % 1000);
+    continue when b.nota is null and (h % 8 = 0 or not exists (select 1 from business_stats_cache c where c.business_id = b.id and c.plan = 'pro'));
+    n := 8 + h % 7; meta := coalesce(b.nota, 4.4 + (h % 6) / 10.0); if b.nota is not null then n := 14; end if;
+    cincos := round((meta - 4) * n);
+    insert into reviews (business_id, city_id, user_id, src, stars, body, lang, created_at)
+    select b.id, b.city_id, vecinos[1 + (h + i) % 14], 'vis', case when (i * 5) % n < cincos then 5 else 4 end, frases[1 + (h + i * 3) % 14], 'es', now() - make_interval(days => 3 + i * 9 + h % 7)
+      from generate_series(0, n - 1) i
+     where not exists (select 1 from businesses z where z.id = b.id and z.owner_user_id = vecinos[1 + (h + i) % 14])
+       and not exists (select 1 from business_members m where m.business_id = b.id and m.user_id = vecinos[1 + (h + i) % 14] and m.status = 'active');
+    perform reviews_stats(b.id);
+  end loop;
+  -- Auxilio y grúas de la semilla 0069: se llaman «24/7» y no tenían horario ni foto. Son de ejemplo (sin dueño y con teléfono 555), aunque no lleven la marca is_demo.
+  for s in select z.id, x.foto from (values ('auxilio-movil-rivera', '18863497'), ('gruas-el-primo', '17429097'), ('gruas-don-pepe', '8931961')) x(id, foto)
+             join businesses z on z.id = x.id and z.owner_user_id is null and z.phone like '+1570555%' loop
+    if s.id <> 'gruas-don-pepe' then
+      insert into business_hours (business_id, module, weekday, open, ranges) select s.id, '', d, true, '[["00:00", "24:00"]]'::jsonb from generate_series(0, 6) d
+       where not exists (select 1 from business_hours w where w.business_id = s.id) on conflict do nothing;
+    end if;
+    insert into media (owner_kind, owner_id, url, status, sort) select 'business', s.id, format('https://images.pexels.com/photos/%s/pexels-photo-%s.jpeg', s.foto, s.foto), 'visible', 0
+     where not exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = s.id);
+  end loop;
+  -- Dos negocios de comida que un vecino recomendó y todavía no tienen dueño.
+  for s in select * from (values ('Colmado y Comida Doña Altagracia', '215 W Diamond Ave, Hazleton PA', '+15705550271'), ('Pastelitos de la 15', '34 E 15th St, Hazleton PA', '+15705550272')) x(nombre, dir, tel) loop
+    continue when exists (select 1 from seed_listings l where l.name = s.nombre);
+    insert into recommendations (by_user_id, city_id, business_name, category_id, "where", address, contact_phone) values (vecinos[1], 'hzl', s.nombre, 'NEG-FOOD', 'address', s.dir, s.tel) returning id into rid;
+    insert into seed_listings (recommendation_id, city_id, category_id, name, "where", address, phone, created_by) values (rid, 'hzl', 'NEG-FOOD', s.nombre, 'address', s.dir, s.tel, vecinos[1]);
+    update recommendations set status = 'seeded', seed_id = (select l.id from seed_listings l where l.recommendation_id = rid), decided_at = now(), decision_reason = 'Muestra del sandbox' where id = rid;
+  end loop;
+end $cliente_nuevo$;
+commit;
