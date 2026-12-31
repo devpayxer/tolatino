@@ -42,7 +42,7 @@ export function AyudaForm(p: Form) {
         <FilaLf t={p.svc} d={<>{p.con}<br />{p.linea.replace(/ · /g, ", ")}</>} onClick={p.volver} der={<span className="lc-lnk">{E2("Ver", "See")}</span>} />
       </div>
       <div data-screen-label="Ayuda con la cita · qué pasó">
-        <h2 className="lf-gran ci-sec-e">{E2("¿Qué pasó?", "What happened?")}</h2>
+        <h2 className="lf-gran ci-mas">{E2("¿Qué pasó?", "What happened?")}</h2>
         <p className="ci-nota">{E2("Cuéntalo con calma: qué pediste y qué pasó.", "Take your time: what you asked for and what happened.")}</p>
         <div>{p.motivos.map((m) => <button key={m.k} type="button" aria-pressed={p.motivo === m.k} className="ci-motivo" onClick={() => p.elegirMotivo(m.k)}><i aria-hidden="true" /><span>{m.t}</span></button>)}</div>
       </div>
@@ -52,7 +52,7 @@ export function AyudaForm(p: Form) {
       </div>}
       <div>
         <span className="ci-etq" aria-hidden="true">{E2("Cuéntalo con tus palabras", "Tell it in your own words")}</span>
-        <div className="lf-campo"><textarea value={p.texto} onChange={(e) => p.escribir(e.target.value)} aria-label={E2("Qué pasó", "What happened")} placeholder={p.ph} rows={3} /><small className="ci-nota">{p.texto.length} / 500</small></div>
+        <div className="lf-campo"><textarea value={p.texto} onChange={(e) => p.escribir(e.target.value)} aria-label={E2("Qué pasó", "What happened")} placeholder={p.ph} rows={3} />{p.texto.length > 450 && <small className="ci-nota">{p.texto.length} / 500</small>}</div>
         {p.ley && <AvisoLf t={p.ley} />}
         {p.monto && <div className="ci-deci">{p.monto}</div>}
       </div>
@@ -63,7 +63,6 @@ export function AyudaForm(p: Form) {
           {p.fotos.length < 4 && <button type="button" className="lc-b2" disabled={p.subiendo} onClick={() => file.current?.click()}><Ico n="img" s={19} />{p.subiendo ? "…" : E2("Foto", "Photo")}</button>}
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { p.subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
-        <p className="ci-nota">{p.fotos.length} / 4</p>
       </div>
       <div data-screen-label="Ayuda con la cita · cómo funciona" className="lf-caja ci-caja">
         <h3 className="ci-h3">{E2("Cómo funciona", "How it works")}</h3>

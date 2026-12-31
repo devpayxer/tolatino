@@ -136,7 +136,7 @@ export function HojaLimpia(d: HojaDatos) {
         </div>; })}
       {p.piezas ? <div className="es-ops" data-sabores>
         <h3>{E2(`Escoge ${p.piezas}`, `Choose ${p.piezas}`)}<small>{E2(`${d.van} de ${p.piezas}`, `${d.van} of ${p.piezas}`)}</small></h3>
-        {d.sabores.map((x) => <div key={x.id} data-sabor={x.id} className="es-sab"><span>{tx(x.nombre, es)}</span><CantidadLf q={d.s[x.id] ?? 0} menosL={E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} onMenos={() => d.sabor(x.id, -1)} onMas={() => d.sabor(x.id, 1)} /></div>)}
+        {d.sabores.map((x) => <div key={x.id} data-sabor={x.id} className="es-sab"><span>{tx(x.nombre, es)}</span><CantidadLf q={d.s[x.id] ?? 0} menosL={E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} offMenos={!d.s[x.id]} onMenos={() => d.sabor(x.id, -1)} onMas={() => d.sabor(x.id, 1)} /></div>)}
         {d.sabores.length ? <button type="button" className="lc-lnk" onClick={igual}>{E2("Repartir igual", "Split evenly")}</button> : null}
       </div> : null}
       <CampoLf l={E2("Nota para la cocina", "Note for the kitchen")} placeholder={E2("Bien envueltos, por favor", "Well wrapped, please")} value={d.nota} maxLength={200} onChange={(e) => d.setNota(e.target.value)} />

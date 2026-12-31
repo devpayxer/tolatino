@@ -18,7 +18,7 @@ type P = { es: boolean; n: string; num: string; yo: Yo; foto: string | null; mes
   otra: { t: string; d: string; no: string; onSi: Do; onNo: Do } | null; cambio: { no: boolean; t: string; d: string; visto: Do } | null;
   horas: { t: string; on: Do }[]; otros: { id: string; t: string; d: string; foto: string | null; h: string; on: Do }[]; espera: { d: string; on: Do } | null;
   tarde: { avisado: string; hold: string; min: number; elegir: (k: number) => void; avisar: Do } | null;
-  filas: [string, string][]; reglas: string[]; acciones: { i: string; l: string; on: Do }[]; sifui: Do | null; otraVez: Do | null; llamar: Do | null; escribir: Do | null;
+  filas: [string, string][]; reglas: string[]; acciones: { i: string; l: string; on: Do }[]; sifui: Do | null; otraVez: Do | null; llamar: Do | null; escribir: Do | null; ayuda: Do;
   cambiar: { t: string; on: Do } | null; cancelar: { d: string; on: Do } | null;
   hoja: { x: string; cargo: string; d: string; motivos: { k: string; t: string }[]; why: string; elegir: (k: string) => void; error: string; si: string; onSi: Do; cerrar: Do } | null };
 
@@ -62,6 +62,7 @@ export function ReservaNueva(p: P) {
           {p.llamar && <FilaLf i="tel" t={E2("Llamar", "Call")} onClick={p.llamar} />}
           {p.cambiar && <FilaLf i="cal" t={p.cambiar.t} onClick={p.cambiar.on} />}
           {p.acciones.filter((a) => a.i === "calendar").map((a) => <FilaLf key={a.i} i="comp" t={E2("Agregar a mi calendario", "Add to my calendar")} onClick={a.on} />)}
+          <FilaLf i="ayu" t={E2("Ayuda", "Help")} onClick={p.ayuda} />
           {p.cancelar && <FilaLf i="x" t={E2("Cancelar la cita", "Cancel the booking")} d={p.cancelar.d} onClick={p.cancelar.on} />}
           {p.acciones.filter((a) => a.i !== "calendar").map((a) => <FilaLf key={a.i} i="comp" t={a.l} onClick={a.on} />)}
         </div>

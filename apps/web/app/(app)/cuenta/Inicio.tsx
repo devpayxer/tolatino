@@ -123,7 +123,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
        Los avisos de la cuenta van de primero. */
     const N = (b: string, t = "") => negs[b]?.n ?? t, menor = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
     const L: Bloque[] = [];
-    if (borrar) L.push({ type: "note", tone: "danger", t: E2(`Tu cuenta se borra el ${dia(borrar)}`, `Your account is deleted on ${dia(borrar)}`), s: E2("Si cambias de idea, cancélalo antes.", "If you change your mind, cancel it before then."), a: E2("Ver", "View"), onA: () => ir("/cuenta/ajustes/borrar") });
+    if (borrar) L.push({ type: "note", tone: "danger", t: E2(`Tu cuenta se borra el ${dia(borrar)}`, `Your account is deleted on ${dia(borrar)}`), s: E2("Si cambias de idea, cancélalo antes.", "If you change your mind, cancel it before then."), a: E2("No borrar mi cuenta", "Keep my account"), onA: () => ir("/cuenta/ajustes/borrar") });
     L.push(...B.filter((b) => b.type === "note").slice(borrar ? 1 : 0, (borrar ? 1 : 0) + sanciones.length));
     L.push({ type: "hero", name: nombre, photo: c.foto ?? undefined, ini: yo.ini, city: `${city.replace(/, [A-Z]{2}$/, "")}${E2(", teléfono verificado", ", phone verified")}`, onMe: () => ir("/cuenta/perfil"),
       cells: [{ label: E2("Rango", "Rank"), value: com ? (es ? com.nombre.es : com.nombre.en) : E2("Únete", "Join"), onClick: () => ir(com ? "/comunidad/rango" : "/comunidad") },
@@ -131,11 +131,13 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
         { label: E2("Reseñas", "Reviews"), value: String(c.resenas), onClick: () => ir("/cuenta/resenas") }] } as Bloque);
     if (hechos < cp.length) L.push({ type: "prog", k: E2("Completa tu cuenta", "Complete your account"), t: "", items: cp.map(([label, done, href]) => ({ label, done, onClick: !done && href ? () => ir(href) : undefined })) } as Bloque);
     const luego = (x: Resumen["agenda"][number]) => x.dia > 0 || Date.parse(x.at) > ahora;
-    const vivos = r.agenda.filter((x) => x.kind === "ped" && !luego(x));
+    const enCurso = r.agenda.filter((x) => x.kind === "ped" && !luego(x));
+    /* El dibujo pinta UNA tarjeta del pedido y UNA del carro: el que va en camino o el que pide algo, primero; los demás salen en «Tu semana». */
+    const vivos = [enCurso.find((x) => x.st === "camino") ?? enCurso[0]].filter((x) => !!x), carro = r.taller.find((x) => x.st === "est" || x.st === "xtra") ?? r.taller.find((x) => x.st === "ready") ?? r.taller[0];
     const tarjeta = (key: string, d: ReactNode, t: string, s2: string, h: string, tl = false) => <button key={key} type="button" className="cl-vivo" data-tl={tl ? "" : undefined} onClick={() => ir(h)}><span aria-hidden="true">{d}</span><span className="cl-rt"><b>{t}</b><small>{s2}</small></span><Ic n="sig" s={20} /></button>;
-    if (vivos.length || r.taller.length) L.push({ type: "pieza", el: <div className="cl-vivos">
+    if (vivos.length || carro) L.push({ type: "pieza", el: <div className="cl-vivos">
       {vivos.map((x) => tarjeta(x.href, dib?.moto, x.st === "camino" ? E2("Tu pedido va en camino", "Your order is on the way") : E2("Tu pedido está en curso", "Your order is in progress"), x.t, x.href))}
-      {r.taller.map((x) => tarjeta(x.num, dib?.taller, x.st === "ready" ? E2("Tu carro está listo", "Your car is ready") : x.st === "est" || x.st === "xtra" ? E2("Tu carro espera tu sí", "Your car needs your OK") : E2("Trabajando en tu carro", "Working on your car"),
+      {(carro ? [carro] : []).map((x) => tarjeta(x.num, dib?.taller, x.st === "ready" ? E2("Tu carro está listo", "Your car is ready") : x.st === "est" || x.st === "xtra" ? E2("Tu carro espera tu sí", "Your car needs your OK") : E2("Trabajando en tu carro", "Working on your car"),
         `${x.t}${x.eta && x.st !== "ready" ? `, ${E2("listo", "ready")} ${x.dia === 0 ? "" : `${elDia(diaL(x.eta, x.tz, es, ahora, true), es)} `}${E2("a las", "at")} ${horaDe(x.eta, x.tz, es)}` : ""}`, `/cita/${x.num}`, true))}</div> });
     const tile = (k: keyof NonNullable<typeof dib>, l: string, ic: string, h: string) => ({ l, ic, dib: dib?.[k], on: () => ir(h) });
     const fila = (ic: string, t: string, s2: string, h: string): Fila => ({ key: h, ic, t, lin: [s2], forma: "cir", chev: true, on: () => ir(h) });
@@ -154,8 +156,8 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sancio
         ver: p.kind === "iv" ? E2("Confirmar", "Confirm") : p.kind === "rev" ? E2("Opinar", "Review") : E2("Ver", "View"), on: () => ir(p.href) }; });
     if (espera.length) L.push({ type: "rows", titulo: E2("Te espera", "Waiting on you"), tope: 4, rows: espera });
     const sem = r.agenda.filter((x) => !vivos.includes(x)).sort((a, b) => Math.max(a.dia, 0) - Math.max(b.dia, 0) || a.at.localeCompare(b.at)).slice(0, 6).map((x) => {
-      const hora = horaDe(x.at, x.tz, es), nm = N(x.biz, x.t), tit = (!es && x.ten) || x.t;
-      const v = x.kind === "ped" ? [x.extra ? E2("Tu pedido", "Your order") : E2("Tu encargo", "Your special order"), nm, hora]
+      const hora = horaDe(x.at, x.tz, es), nm = N(x.biz, x.t), tit = ((!es && x.ten) || x.t).replace(/ → /g, E2(" a ", " to "));
+      const v = enCurso.includes(x) ? [E2("Tu pedido", "Your order"), nm, x.st === "camino" ? E2("En camino", "On the way") : E2("En curso", "In progress")] : x.kind === "ped" ? [x.extra ? E2("Tu pedido", "Your order") : E2("Tu encargo", "Your special order"), nm, hora]
         : x.kind === "bol" ? [tit, nm, `${x.extra} ${x.extra === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")}, ${hora}`] : x.kind === "rsvp" ? [tit, nm, `${x.extra} ${x.extra === 1 ? E2("persona", "person") : E2("personas", "people")}, ${hora}`]
         : x.kind === "evp" ? [E2("Tu evento privado", "Your private event"), nm, `${x.extra} ${E2("personas", "people")}, ${hora}`] : x.kind === "iv" ? [E2("Entrevista", "Interview"), nm, `${hora}, ${x.st === "ok" ? E2("confirmada", "confirmed") : E2("falta que confirmes", "you still need to confirm")}`]
         : [x.kind === "mesa" ? E2(`Mesa para ${x.extra}`, `Table for ${x.extra}`) : tit.startsWith(`${nm} · `) ? tit.slice(nm.length + 3) : tit === nm ? E2("Tu cita", "Your appointment") : tit, nm,

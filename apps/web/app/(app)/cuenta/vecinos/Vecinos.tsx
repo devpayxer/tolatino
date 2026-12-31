@@ -53,7 +53,7 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
         ? [[E2("Deshacer", "Undo"), "secondary", () => void hacer(() => (blk ? vecBloquear(x.id) : vecSilenciar(x.id)), blk ? E2(`Bloqueaste a ${n} otra vez.`, `You blocked ${n} again.`) : E2(`Silenciaste a ${n} otra vez.`, `You muted ${n} again.`), () => poner(x.id, (y) => ({ ...y, hecho: false })))]]
         : [[blk ? E2("Desbloquear", "Unblock") : E2("Quitar silencio", "Unmute"), "secondary", () => void hacer(() => vecDeshacer(x.id, b.kind), blk ? E2(`Desbloqueaste a ${n}.`, `You unblocked ${n}.`) : E2(`Ya ves lo que publica ${n}.`, `You see ${n}'s posts again.`), () => poner(x.id, (y) => ({ ...y, hecho: true })))]];
     }
-    return { key: x.id, forma: "cir" as const, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, s: sub, tag, acts, on: l === "bloqueados" ? undefined : () => router.push(`/comunidad/v/${x.id}`), chev: l !== "bloqueados" };
+    return { key: x.id, forma: "cir" as const, gente: true, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, s: sub, tag, acts, on: l === "bloqueados" ? undefined : () => router.push(`/comunidad/v/${x.id}`), chev: l !== "bloqueados" };
   };
   const nota: Bi = l === "siguiendo" ? { es: "Ves lo que publican en Comunidad › Siguiendo, aunque vivan en otra ciudad. Seguir no da puntos.", en: "You see their posts in Community › Following, even if they live in another city. Following earns no points." }
     : l === "seguidores" ? { es: "Quien te sigue te puede escribir y tú le puedes escribir. Si alguien te molesta, bloquéalo: no se entera.", en: "People who follow you can message you and you can message them. If someone bothers you, block them: they won't know." }
@@ -70,7 +70,7 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
     const filaL = (x: Item) => { const v = fila(x), a = v.acts[0], b = x as PersonaB & { hecho?: boolean }, sig = l !== "bloqueados" && x.yoSigo, n = primero(x.nombre);
       const der: [string, () => void, "negro"?] | undefined = l === "bloqueados" ? (b.hecho ? [b.kind === "block" ? E2("Bloquear", "Block") : E2("Silenciar", "Mute"), a![2]] : [a![0], a![2]]) : sig ? [E2("Siguiendo", "Following"), () => void hacer(() => vecSeguir(x.id, false), E2(`Dejaste de seguir a ${n}`, `You unfollowed ${n}`), () => poner(x.id, (y) => ({ ...y, yoSigo: false })))]
         : [E2("Seguir", "Follow"), () => void hacer(() => vecSeguir(x.id, true), E2(`Sigues a ${n}`, `You follow ${n}`), () => poner(x.id, (y) => ({ ...y, yoSigo: true }))), "negro"];
-      return { key: x.id, forma: "cir" as const, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, lin: [marcaAnfitrion(x.anfitrion, es), x.lugar?.replace(/ · /g, ", ")], der, on: v.on }; };
+      return { key: x.id, forma: "cir" as const, gente: true, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, lin: [marcaAnfitrion(x.anfitrion, es), x.lugar?.replace(/ · /g, ", ")], der, on: v.on }; };
     return <Marco es={es} code="USR-VECINOS" t={E2("Vecinos", "Neighbors")} s="" yo={yo} ui={ui} blocks={[chips, { type: "note", s: es ? NL.es : NL.en }, items.length ? { type: "rows", rows: items.map(filaL) } : B[2]!, B[3] ?? null]} />;
   }
   return <Marco es={es} code="USR-VECINOS" t={E2("Vecinos", "Neighbors")} s={E2("SIGUIENDO · SEGUIDORES · BLOQUEADOS", "FOLLOWING · FOLLOWERS · BLOCKED")} yo={yo} ui={ui} blocks={B} />;

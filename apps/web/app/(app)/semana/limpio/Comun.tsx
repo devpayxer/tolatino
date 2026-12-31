@@ -37,8 +37,8 @@ export function Escoger({ es, platos, dias, cuantos, alergenos, onCambio, onLlen
     <div className="sm-pls">{platos.map((p) => {
       const lleva = p.alergenos.flatMap((k) => { const n = NOMBRES[k as Clave]?.n; return n ? [tx(n, es)] : []; }), cer = p.alergenos.some((k) => alergenos.includes(k)), q = cuantos[p.id] ?? 0;
       return (
-        <div key={p.id} className="lf-ren"><FotoPlato src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b>{tx(p.descr, es) ? <small>{tx(p.descr, es)}</small> : null}
-          <small className={cer ? "sm-cer" : undefined}>{E2("Incluido", "Included")}{lleva.length ? `. ${cer ? E2("Lleva algo de tu alergia: ", "Has something you’re allergic to: ") : E2("Lleva ", "Contains ")}${lleva.join(", ").toLowerCase()}` : ""}</small></div>
+        <div key={p.id} className="lf-ren"><FotoPlato src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b>
+          {lleva.length ? <small className={cer ? "sm-cer" : undefined}>{`${cer ? E2("Lleva algo de tu alergia: ", "Has something you’re allergic to: ") : E2("Lleva ", "Contains ")}${lleva.join(", ").toLowerCase()}`}</small> : null}</div>
           <div className="lf-cant" data-toque="agregar"><button type="button" role="button" aria-label={E2("Uno menos", "One less")} disabled={!q} onClick={() => poner(p.id, -1)}><Ico n="menos" s={18} /></button><b>{q}</b><button type="button" role="button" aria-label={`${E2("Agregar", "Add")}: ${tx(p.nombre, es)}`} onClick={() => poner(p.id, 1)}><Ico n="mas" s={18} /></button></div></div>);
     })}</div>);
 }
@@ -48,16 +48,17 @@ export function Lista({ es, platos }: { es: boolean; platos: { nombre: Bi; foto:
   return <>{platos.map((p, i) => <div className="lf-ren" key={i}><FotoPlato src={p.foto} /><div><b className="sm-n">{tx(p.nombre, es)}</b><small>{p.n === 1 ? dosIdiomas(es, "1 plato", "1 meal") : dosIdiomas(es, `${p.n} platos`, `${p.n} meals`)}</small></div></div>)}</>;
 }
 
-const DE_FRENTE = ["leche", "huevo", "nueces", "trigo"] as const;
-export function Alergias({ es, negocio, atiende, al, onCambio }: { es: boolean; negocio: string; atiende: boolean; al: AlergiaEscrita; onCambio: (x: AlergiaEscrita) => void }) {
+const DE_FRENTE = ["mani", "nueces", "leche", "huevo"] as const;
+export function Alergias({ es, negocio, atiende, al, onCambio, yaPlan }: { yaPlan?: boolean; es: boolean; negocio: string; atiende: boolean; al: AlergiaEscrita; onCambio: (x: AlergiaEscrita) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), av = alergiaValida(al), [otra, setOtra] = useState(() => !!al.nota || al.alergenos.some((k) => !(DE_FRENTE as readonly string[]).includes(k)));
   const marcar = (k: (typeof NUEVE)[number]) => onCambio({ ...al, alergenos: al.alergenos.includes(k) ? al.alergenos.filter((y) => y !== k) : NUEVE.filter((y) => y === k || al.alergenos.includes(y)) });
   if (!atiende) return <div className="lf-gru" data-alergia="no-atiende"><FilaLf i="ale" t={E2(`${negocio} no atiende peticiones de alergia por la app.`, `${negocio} does not take allergy requests in the app.`)} d={E2("Si tienes una alergia, llama al negocio antes de pedir. No la escribas en la nota del plato: puede que nadie la lea a tiempo.", "If you have an allergy, call the business before ordering. Do not write it in the dish note: it may not be read in time.")} /></div>;
   return (
-    <section><h2>{E2("¿Alguna alergia?", "Any allergies?")} <small className="lc-gris lf-junto">{E2("si quieres", "optional")}</small></h2>
+    <section><h2>{E2("¿Alguna alergia?", "Any allergies?")}{yaPlan ? null : <> <small className="lc-gris lf-junto">{E2("si quieres", "optional")}</small></>}</h2>
       <div className="lf-pils">{(otra ? NUEVE : DE_FRENTE).map((k) => <PildoraLf key={k} on={al.alergenos.includes(k)} onClick={() => marcar(k)}>{tx(NOMBRES[k].n, es)}</PildoraLf>)}
         {otra ? null : <PildoraLf on={false} onClick={() => setOtra(true)}>{E2("Otra", "Other")}</PildoraLf>}</div>
-      {otra ? <CampoLf area rows={2} l={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} aria-label={E2("Nota de alergia para la cocina", "Allergy note for the kitchen")} value={al.nota} autoComplete="off" onChange={(e) => onCambio({ ...al, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} error={av.ok ? null : tx(av.msg, es)} /> : null}
-      {al.alergenos.length || al.nota.trim() ? <p className="lf-leg">{E2(`${negocio} te dice si puede prepararlo así. Si no contesta o no puede, no se cobra. No escribas nombres ni edades.`, `${negocio} tells you if it can make it that way. If it doesn’t reply or can’t, you aren’t charged. Don’t write names or ages.`)}</p> : null}
+      {otra ? <CampoLf l={E2("Otra alergia o un detalle", "Another allergy or a detail")} placeholder={E2("Sin nada frito en el mismo aceite", "Nothing fried in the same oil")} value={al.nota} autoComplete="off" onChange={(e) => onCambio({ ...al, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} error={av.ok ? null : tx(av.msg, es)} /> : null}
+      {yaPlan ? <p className="lf-leg">{E2("Si la cambias, la cocina tiene que contestarte otra vez. No escribas nombres ni edades.", "If you change it, the kitchen has to answer you again. Don’t write names or ages.")}</p> : null}
+      {al.alergenos.length || al.nota.trim() ? <p className="lf-leg">{E2(`${negocio} te dice si puede prepararlo así. Si no contesta o no puede, no se cobra.${yaPlan ? "" : " No escribas nombres ni edades."}`, `${negocio} tells you if it can make it that way. If it doesn’t reply or can’t, you aren’t charged.${yaPlan ? "" : " Don’t write names or ages."}`)}</p> : null}
     </section>);
 }

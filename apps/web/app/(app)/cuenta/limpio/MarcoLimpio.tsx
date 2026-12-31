@@ -2,7 +2,7 @@
 /* 30 dic (LV, MG) · Mi cuenta y /avisos con el dibujo aprobado. Recibe los mismos bloques que el marco de hoy (../Marco.tsx) y solo los pinta: los textos, los
    montos, lo que se puede hacer y lo que pasa al tocar siguen en cada pantalla. En el teléfono, «‹ Título»; en la computadora, el menú de Mi cuenta a la izquierda. */
 import * as UI from "@tolatino/ui";
-import { enFrase, Hoja, Ic } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Hoja, Ic, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { BarraLf, CampoLf, EstadoLf, Ico, PildoraLf, VacioLf, type TonoLf, type TrazoLf } from "@tolatino/ui/limpio-formas";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
@@ -39,8 +39,8 @@ function Lado({ r, grande }: { r: Fila; grande: boolean }) {
   if (r.izq) return <span className="cl-foto cl-ilus" aria-hidden="true">{r.izq}</span>;
   if (r.forma === "avi") return <span className="cl-foto cl-favi" aria-hidden="true"><Ik n={r.ic ?? "bell"} s={26} /></span>;
   if (r.date) return <span className="cl-fecha" data-si={r.dbg ? "" : undefined}><small>{frase(r.date.mo)}</small><b>{r.date.dd}</b></span>;
-  if (r.ph !== undefined) return <span className={grande ? "cl-foto" : "cl-cir"}>
-    <span aria-hidden="true">{r.phIc ? <Ico n="img" /> : r.ini ?? ""}</span>{r.ph ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: UI.fotoFondo(r.ph, grande ? 72 : 46) }} /> : null}</span>;
+  if (r.ph !== undefined) return <span className={grande ? "cl-foto" : "cl-cir"} data-gente={r.gente ? "" : undefined}>
+    {r.gente || r.phIc ? <span aria-hidden="true">{r.phIc ? <Ico n="img" /> : r.ini ?? ""}</span> : <SinFoto s={grande ? 34 : 22} />}{r.ph ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: UI.fotoFondo(r.ph, grande ? 72 : 46) }} /> : null}</span>;
   if (r.ic) return <span className="cl-cir" data-tono={r.ifg?.includes("danger") ? "ro" : r.ifg?.includes("open") ? "ok" : undefined}><Ik n={r.ic} /></span>;
   return null;
 }
@@ -53,7 +53,7 @@ function Renglon({ r, es }: { r: Fila; es: boolean }) {
         <div className="cl-rt">
           {r.tag && r.forma !== "cir" ? <Pastilla tag={r.tag} /> : null}
           <b>{r.t?.replace(/ · /g, ", ")}</b>
-          {r.lin?.map((x, j) => (x ? <small key={j}>{junto(x)}</small> : null))}{r.s ? <small>{frase(r.s)}</small> : null}
+          {r.lin?.map((x, j) => (x ? <small key={j}>{junto(x).replace(/ · /g, ", ")}</small> : null))}{r.s ? <small>{frase(r.s)}</small> : null}
           {r.pie?.length || r.pago ? <small>{(r.pie ?? []).map((x, j) => <span key={j}>{j ? ", " : ""}<span className="cl-nb">{frase(x)}</span></span>)}{r.pago ? <span data-como-se-pago="">{r.pie?.length ? ", " : ""}{r.pie?.length ? frase(r.pago).toLowerCase() : frase(r.pago)}</span> : null}</small> : null}
           {r.x ? <small>{r.x.replace(/ · /g, ", ")}</small> : null}{r.forma === "avi" && r.vs ? <small>{r.vs}</small> : null}
         </div>
@@ -112,7 +112,7 @@ function Formulario({ b, es }: { b: Extract<Bloque, { type: "form" }>; es: boole
   return (
       <div data-screen-label="Mi cuenta · formulario" className="cl-form">
         {b.fields.map((f, i) => {
-          const comun = { l: frase(f.k) + (f.opt ? (/^(opcional|optional)$/i.test(f.opt) ? dosIdiomas(es, ", si quieres", ", if you want") : `, ${frase(f.opt).toLowerCase()}`) : ""), error: f.err, ayuda: f.h && !f.err ? f.h : undefined };
+          const comun = { l: frase(f.k) + (f.opt ? (/^(opcional|optional)$/i.test(f.opt) ? (/\?$/.test(f.k) ? dosIdiomas(es, " Si quieres", " If you want") : dosIdiomas(es, ", si quieres", ", if you want")) : `, ${frase(f.opt).toLowerCase()}`) : ""), error: f.err, ayuda: f.h && !f.err ? f.h : undefined };
           return <div key={i} data-medio={f.medio ? "" : undefined} ref={f.err ? verAviso : undefined}>
             {f.chips ? <div className="lf-campo"><label>{comun.l}</label><div className="lf-pils cl-pils">{f.chips.map((c, j) => <PildoraLf key={j} on={c.on} onClick={c.onClick}>{c.l}</PildoraLf>)}</div>{f.err ? <p role="alert" className="lf-err">{f.err}</p> : f.h ? <small>{f.h}</small> : null}</div>
               : f.ta ? <CampoLf {...comun} area value={f.v} onChange={(e) => f.onV(e.target.value.slice(0, f.max ?? 60))} placeholder={f.ph} />
@@ -127,6 +127,7 @@ export function PiezaLimpia({ b, es }: { b: Bloque; es: boolean }): ReactNode {
     case "sec": return <div className="cl-st"><div><h2>{frase(b.t)}</h2></div>{b.a ? <button type="button" className="lc-lnk" onClick={b.onA}>{b.a}</button> : null}</div>;
     case "rows": return <Filas b={b} es={es} />;
     case "note": {
+      if (b.tone === "danger" && b.a && !b.fallo) return <div className="cl-peli"><p><Ic n="ale" /><span>{b.t ? <><b>{b.t}</b><br /></> : null}{b.s}</span></p><div><button type="button" className="lc-b1" onClick={b.onA}>{b.a}</button></div></div>;
       if ((b.tone ?? "info") === "info" && !b.t && !b.a && !b.fallo) return <p className="cl-gris">{b.s}</p>;
       const tono = ({ info: undefined, ok: "ok", warn: "av", danger: "ro" } as const)[b.tone ?? "info"];
       return <div {...(b.fallo ? { role: "alert", ref: verAviso } : {})} className="lf-aviso" data-tono={tono}>{b.t ? <b>{b.t}</b> : null}<p>{b.s}</p>{b.a ? <div className="lf-acts"><button type="button" className="lc-b2" onClick={b.onA}>{b.a}</button></div> : null}</div>;
@@ -164,7 +165,7 @@ export function PiezaLimpia({ b, es }: { b: Bloque; es: boolean }): ReactNode {
     case "biz": return (
       <div data-screen-label="Mi cuenta · negocios" className="cl-filas">
         {b.items.map((x, i) => <div key={i} className="cl-r" data-pulsa="" {...toque(x.on)}><div className="cl-rm">
-          <span className="cl-foto"><span aria-hidden="true">{x.name.slice(0, 1)}</span>{x.img ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: UI.fotoFondo(x.img, 72) }} /> : null}</span>
+          <span className="cl-foto"><SinFoto s={34} />{x.img ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: UI.fotoFondo(x.img, 72) }} /> : null}</span>
           <div className="cl-rt">{x.slot ? <EstadoLf tono={/^(abierto|open)$/i.test(x.slot) ? "ok" : ""}>{x.slot}</EstadoLf> : null}<b>{x.name}</b><small>{frase(x.meta)}{x.ver ? dosIdiomas(es, ", verificado", ", verified") : ""}</small></div>
           <span className="cl-sig"><Ic n="sig" s={20} /></span></div></div>)}
       </div>);
@@ -183,7 +184,7 @@ export function PiezaLimpia({ b, es }: { b: Bloque; es: boolean }): ReactNode {
       const rojo = (x: (typeof b.btns)[number]) => x[1] !== "primary" && ["close", "trash"].includes(x[2]) && b.btns.length > 1;
       const main = b.btns.filter((x) => !rojo(x)), dg = b.btns.filter(rojo);
       return (
-        <div data-screen-label="Mi cuenta · acciones" className="cl-botones">
+        <div data-screen-label="Mi cuenta · acciones" className="cl-botones" data-dos={b.cols === "dos" ? "" : undefined}>
           {main.map(([l, v, , on, dis], i) => <button key={i} type="button" className={v === "primary" ? "lc-gde" : "lc-b2"} disabled={!!dis} onClick={on}>{l}</button>)}
           {dg.map(([l, , , on], i) => <button key={`r${i}`} type="button" className="cl-rojo" onClick={on}>{l}</button>)}
         </div>);

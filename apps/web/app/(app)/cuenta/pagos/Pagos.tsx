@@ -102,7 +102,7 @@ export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: nul
     { type: "sec", t: E2("Movimientos", "Activity") },
     mov.items.length ? { type: "rows", rows: mov.items.map((m) => {
       const e = m.tipo === "cobro" ? E2("Cobrado", "Charged") : m.tipo === "retenido" ? E2("Retenido, sin cobrar", "Held, not charged") : m.tipo === "liberado" ? E2("Se soltó, sin cobrar", "Released, not charged") : m.tipo === "fallo" ? E2("No pasó", "Did not go through") : m.estado === "done" ? E2("Devuelto", "Refunded") : m.estado === "failed" ? E2("Devolución sin hacer", "Refund not made") : E2("Devolución en camino", "Refund on the way");
-      return { key: m.id, t: m.negocio || e, lin: [diaL(m.at, yo.tz, es, ahora), [m.numero ? `${/^#/.test(m.numero) ? "" : "#"}${m.numero}` : "", m.tarjeta ? m.tarjeta.replace(/\s*[·•]+\s*/g, " ").replace(/^./, (x) => x.toUpperCase()) : ""].filter(Boolean).join(", ")], v: usd2(m.centavos), vs: e, verde: m.tipo === "devolucion" && m.estado === "done", on: m.href ? () => router.push(m.href!) : undefined };
+      return { key: m.id, t: m.negocio || e, lin: [[diaL(m.at, yo.tz, es, ahora), m.numero ? `${/^#/.test(m.numero) ? "" : "#"}${m.numero}` : "", m.tarjeta ? m.tarjeta.replace(/\s*[·•]+\s*/g, " ").trim().replace(/^\S+(?= )/, marcaL) : ""].filter(Boolean).join(", ")], v: usd2(m.centavos), vs: e, verde: m.tipo === "devolucion" && m.estado === "done", on: m.href ? () => router.push(m.href!) : undefined };
     }) } : { type: "note", s: E2("Todavía no hay movimientos.", "No activity yet.") },
     ...B.filter((b) => b.type === "more"),
     { type: "note", s: E2("Tus tarjetas las guarda Stripe. To'Latino nunca ve el número completo.", "Stripe keeps your cards. To'Latino never sees the full number.") },

@@ -26,7 +26,7 @@ const MarcoNuevo = dynamic(() => import("./limpio/MarcoLimpio").then((m) => m.Ma
 const HojaNueva = dynamic(() => import("./limpio/MarcoLimpio").then((m) => m.HojaLimpia), { loading: () => null });
 
 export type Fila = {
-  t: string; s?: string; x?: string; ic?: string; ibg?: string; ifg?: string; ph?: string | null; phIc?: boolean; ini?: string; date?: { dd: string; mo: string }; dbg?: string; dfg?: string; al?: "center" | "flex-start"; tag?: [string, string] | null;
+  t: string; s?: string; x?: string; ic?: string; ibg?: string; ifg?: string; ph?: string | null; phIc?: boolean; ini?: string; gente?: boolean /* dibujo nuevo: es una persona, sin foto van sus iniciales; un negocio lleva el dibujo de la tienda */; date?: { dd: string; mo: string }; dbg?: string; dfg?: string; al?: "center" | "flex-start"; tag?: [string, string] | null;
   v?: string; vs?: string; chev?: boolean;
   /* Solo el dibujo nuevo las lee: foto redonda chica con su pastilla a la derecha, el botón que se ve a la derecha de una fila que ya abre algo y la fila en morado suave. */
   forma?: "cir" | "avi"; ver?: string; neo?: boolean; pie?: string[] /* la línea de cuándo y cuánto */; pago?: string /* cómo se pagó, en esa línea */; der?: [string, Fn, "negro"?] /* un botón a la derecha, en la misma fila si cabe */; lin?: (string | false | null | undefined)[] /* dibujo nuevo: sus líneas, tal cual */; izq?: ReactNode /* una ilustración en vez de la foto */; fijo?: string /* una palabra a la derecha («Siempre», la hora) */; nuevo?: boolean /* el punto de lo que no has leído */; una?: boolean /* su texto en una sola línea */; verde?: boolean /* su estado de dinero, en verde */; on?: Fn; acts?: [string, string, Fn][]; tog?: boolean; onTog?: Fn; key?: string;

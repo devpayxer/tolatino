@@ -5,7 +5,7 @@ import { Estrella } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, FilaLf, Ico, Kv, PasosLf, type TrazoLf } from "@tolatino/ui/limpio-formas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
-import { plata } from "../../../limpio/dinero";
+import { plata, sinPuntos } from "../../../limpio/dinero";
 import { BorrarNino } from "../../../BorrarNino";
 import { UrgenciaEnCita } from "../../../emergencia/UrgenciaEstado";
 import { QueTraer } from "../../../n/[id]/QueTraer";
@@ -29,7 +29,7 @@ const barras = (p: DatosCita, E2: (a: string, b: string) => string): [string[], 
 };
 /* Tu dinero: lo cobrado, lo retenido y lo que falta, tal como lo dice la base. */
 export function DineroCita({ p }: { p: DatosCita }) {
-  return <>{p.plata.map(([, k, v, fg, sub]) => <div key={k} className="ci-dinero" data-tono={TONO[fg]}><span><b>{k}</b><small>{sub.replace(/ · /g, ", ").replace(/^, /, "")}</small></span><b>{v}</b></div>)}
+  return <>{p.plata.map(([, k, v, fg, sub]) => <div key={k} className="ci-dinero" data-tono={TONO[fg]}><span><b>{k}</b><small>{sinPuntos(sub).replace(/ · /g, ", ").replace(/^, /, "")}</small></span><b>{v}</b></div>)}
     {p.c.est?.dinero.recibo && (p.c.est.dinero.recibo.pagado > 0 || p.c.est.dinero.recibo.porPagar > 0) && <ReciboLimpio es={p.es} r={p.c.est.dinero.recibo} como={p.c.enPersona?.como ?? null} negocio={p.c.negocio.nombre} nota={false} rebaja={p.c.est.dinero.rebaja} />}</>;
 }
 

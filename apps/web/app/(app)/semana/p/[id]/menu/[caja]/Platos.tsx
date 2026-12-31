@@ -11,7 +11,7 @@ import { Marco } from "../../../../../venta/[enlace]/Marco";
 import { Aviso, Button, H2 } from "../../../../../venta/[enlace]/piezas";
 import { escogerPlatos, saltarSemana } from "../../../../acciones";
 import type { AlergiaEscrita } from "../../../../../n/[id]/pagar/AlergiaPedido";
-import { AvisoAlergia, CajaAlergias, Escogidos, fecha, FOTO_SEMANA, Lleva, momento, Suelto, useHacer } from "../../../../piezas";
+import { AvisoAlergia, CajaAlergias, Escogidos, fecha, fechaL, FOTO_SEMANA, Lleva, momento, momentoL, Suelto, useHacer } from "../../../../piezas";
 import { NOMBRES, type Clave } from "@/lib/dieta";
 
 const Tarde = dynamic(() => import("../../../../limpio/Platos").then((m) => m.Tarde), { loading: () => null });
@@ -44,9 +44,10 @@ export function Platos({ m, es, limpio }: { m: NonNullable<Awaited<ReturnType<ty
       : E2("La cocina no dejó platos puestos para tu plan. Si no escoges, esta semana se salta y no pagas nada.", "The kitchen didn’t set meals for your plan. If you don’t choose, this week is skipped and you pay nothing.") } : null;
   if (limpio) {
     const marcas = [...al.alergenos.flatMap((k) => { const n = NOMBRES[k as Clave]?.n; return n ? [es ? n.es : n.en] : []; }), ...(al.nota.trim() ? [al.nota.trim()] : [])].join(", ").toLowerCase();
-    return <PlatosLimpios es={es} titulo={titulo} negocio={m.negocio.nombre} volver={volver} atras={E2("Mi plan", "My plan")} semana={E2(`Semana del ${fecha(m.dia, true)}`, `Week of ${fecha(m.dia, false)}`)} corte={E2(`${m.negocio.nombre}. Cambias hasta el ${momento(m.corte, true)}.`, `${m.negocio.nombre}. Change until ${momento(m.corte, false)}.`)}
-      suma={suma} dias={m.dias} platos={m.platos} cuantos={cuantos} onCuantos={setCuantos} onLleno={() => setAviso(E2(`Ya tienes ${m.dias} platos.`, `You already have ${m.dias} meals.`))} al={al} setAl={setAl} atiende={m.alergias} falta={textoFalta}
-      avisoAlergia={marcas ? E2(`Marcaste una alergia: ${marcas}`, `You marked an allergy: ${marcas}`) : null} boton={{ t: rotulo, off: ocupado || falta, on: () => void guardar() }} saltar={() => void saltar()} ocupado={ocupado} aviso={aviso} />;
+    const faltan = m.dias - suma, rotuloL = ocupado ? E2("Guardando", "Saving") : falta && faltan > 0 ? E2(`Faltan ${faltan} ${faltan === 1 ? "plato" : "platos"}`, `${faltan} ${faltan === 1 ? "meal" : "meals"} to go`) : rotulo;
+    return <PlatosLimpios es={es} titulo={titulo} negocio={m.negocio.nombre} volver={volver} atras={E2("Mi plan", "My plan")} semana={E2(`Para el ${fechaL(m.dia, true)}`, `For ${fechaL(m.dia, false)}`)} corte={E2(`Cambias hasta el ${momentoL(m.corte, true)}.`, `Change until ${momentoL(m.corte, false)}.`)}
+      suma={suma} dias={m.dias} platos={m.platos} cuantos={cuantos} onCuantos={setCuantos} onLleno={() => setAviso(E2(`Ya tienes ${m.dias} platos`, `You already have ${m.dias} meals`))} al={al} setAl={setAl} atiende={m.alergias} falta={textoFalta}
+      avisoAlergia={marcas ? E2(`Marcaste una alergia: ${marcas}`, `You marked an allergy: ${marcas}`) : null} boton={{ t: rotuloL, off: ocupado || falta, on: () => void guardar() }} aviso={aviso} />;
   }
   const b = <Button variant="action" block disabled={ocupado || falta} onClick={() => void guardar()}>{rotulo}</Button>;
   const salta = <Suelto off={ocupado} on={() => void saltar()}>{E2("Saltar esta semana", "Skip this week")}</Suelto>;

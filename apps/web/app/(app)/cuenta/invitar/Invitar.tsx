@@ -39,10 +39,10 @@ export function Invitar({ es, yo, nombre, ciudad, code, invitados, dib }: { dib?
     const cabeza: Bloque = { type: "pieza", el: <div className="cl-invita">{dib}<h2>{E2("Trae a tu gente", "Bring your people")}</h2><p>{E2("Ellos ponen tu código al crear su cuenta.", "They enter your code when they sign up.")}</p>
       {code ? <div className="lf-cod"><span>{E2("Tu código", "Your code")}</span><b>{code}</b></div> : null}</div> };
     /* 31 dic (MJ) · WhatsApp y Mensaje salen en la hoja de «Compartir» del teléfono. */
-    const orden: Bloque[] = [cabeza, { type: "acts", btns: [[E2("Compartir", "Share"), "primary", "", () => void compartir()], [E2("Copiar enlace", "Copy link"), "secondary", "", () => void copiar()]] },
+    const orden: Bloque[] = [cabeza, { type: "acts", cols: "dos", btns: [[E2("Compartir", "Share"), "primary", "", () => void compartir()], [E2("Copiar enlace", "Copy link"), "secondary", "", () => void copiar()]] },
       { type: "note", s: E2("Con 3 vecinos que participen puedes llegar a Capitán. No hay premios en dinero.", "With 3 neighbors taking part you can reach Captain. No cash rewards.") },
       { type: "sec", t: E2("Tus invitados", "Your invitees") },
-      invitados.length ? { type: "rows", rows: invitados.map((x) => ({ key: x.id, forma: "cir" as const, ph: x.foto, ini: x.ini, t: x.nombre, lin: [x.activo ? E2("Participa, ya cuenta", "Takes part, already counts") : E2("Cuenta cuando publique o pida", "Counts when they post or order")], tag: (x.activo ? [E2("Participa", "Active"), "signal"] : [E2("Se unió", "Joined"), ""]) as [string, string] })) }
+      invitados.length ? { type: "rows", rows: invitados.map((x) => ({ key: x.id, forma: "cir" as const, gente: true, ph: x.foto, ini: x.ini, t: x.nombre, lin: [x.activo ? E2("Participa, ya cuenta", "Takes part, already counts") : E2("Cuenta cuando publique o pida", "Counts when they post or order")], tag: (x.activo ? [E2("Participa", "Active"), "signal"] : [E2("Se unió", "Joined"), ""]) as [string, string] })) }
         : { type: "note", s: E2("Todavía no invitas a nadie.", "No invitees yet.") }];
     return <Marco es={es} code="USR-INVITAR" back="/cuenta" t={E2("Invita vecinos", "Invite neighbors")} s="" blocks={orden} yo={yo} ui={ui} />;
   }

@@ -32,12 +32,13 @@ type Borrador = { porciones: number; sabor: number | null; relleno: number | nul
 
 const PedirLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.PedirLimpio));
 
-export function Pedir({ h, v, es, sesion, limpio }: { h: HojaPastel; v: MedidaVista | null; es: boolean; sesion: boolean; limpio?: boolean }) {
+export type PastelCorto = { id: string; nombre: { es: string; en: string }; desde: number; foto: string | null };
+export function Pedir({ h, v, es, sesion, limpio, lista = [], donde }: { h: HojaPastel; v: MedidaVista | null; es: boolean; sesion: boolean; limpio?: boolean; lista?: PastelCorto[]; donde?: { dir: string | null; envio: number | null } }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), desk = useAncho() >= 1024, P = h.pastel, LL = `tl-pastel:${P.id}`;
   // El precio sigue valiendo y solo se llenó el día: aquí no se cambia nada más.
   const soloFecha = v?.estado === "precio" && v.lleno;
   const busca = (L: { es: string }[], x: { es: string } | null | undefined) => { const i = x ? L.findIndex((o) => o.es === x.es) : -1; return i < 0 ? null : i; };
-  const [por, setPor] = useState(v ? Math.min(P.max, Math.max(P.min, v.porciones)) : P.min);
+  const [por, setPor] = useState(v ? Math.min(P.max, Math.max(P.min, v.porciones)) : limpio ? Math.min(P.max, Math.max(P.min, 20)) : P.min);
   const [sabor, setSabor] = useState<number | null>(v ? busca(P.sabores, v.sabor) : P.sabores.length === 1 ? 0 : null), [relleno, setRelleno] = useState<number | null>(v ? busca(P.rellenos, v.relleno) : P.rellenos.length === 1 ? 0 : null);
   const [idea, setIdea] = useState(v?.idea ?? ""), [fotos, setFotos] = useState<string[]>(v?.fotoIds ?? []), [subiendo, setSubiendo] = useState(false);
   const [al, setAl] = useState<AlergiaEscrita>(v ? { alergenos: NUEVE.filter((k) => v.alergenos.includes(k)), nota: v.alergiaNota ?? "" } : ALERGIA_VACIA), [otra, setOtra] = useState(() => !!v && (!!v.alergiaNota || v.alergenos.some((k) => !(DE_FRENTE as readonly string[]).includes(k))));
@@ -48,6 +49,15 @@ export function Pedir({ h, v, es, sesion, limpio }: { h: HojaPastel; v: MedidaVi
   const [aviso, setAviso] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const input = useRef<HTMLInputElement>(null), clave = useRef(h.clave), enCurso = useRef(false);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 5000); return () => clearTimeout(t); }, [aviso]);
+  const [mal, setMal] = useState<"sa" | "re" | "id" | "cu" | null>(null), antes = useRef(P);
+  // Escogió otro pastel del mismo negocio: se queda lo escrito; el sabor y el relleno, si también los hay; el día se vuelve a escoger.
+  useEffect(() => {
+    const A = antes.current; if (A.id === P.id) return;
+    antes.current = P; clave.current = h.clave; setMal(null); setFecha(""); setHora("");
+    setPor((n) => Math.max(P.min, Math.min(P.max, n)));
+    setSabor((i) => P.sabores.length === 1 ? 0 : busca(P.sabores, i == null ? null : A.sabores[i])); setRelleno((i) => P.rellenos.length === 1 ? 0 : busca(P.rellenos, i == null ? null : A.rellenos[i]));
+    if (!h.dias[modo].length) setModo(h.dias.pickup.length ? "pickup" : "delivery");
+  }, [P.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Lo que escribió antes de entrar, una vez.
   useEffect(() => {
     if (v || !sesion) return;
@@ -69,8 +79,12 @@ export function Pedir({ h, v, es, sesion, limpio }: { h: HojaPastel; v: MedidaVi
     if (r?.ok && r.id) setFotos((L) => [...L, r.id!].slice(0, 3)); else setAviso(r?.mensaje ? tx(r.mensaje, es) : E2("No se pudo subir la foto. Prueba de nuevo.", "Could not upload the photo. Try again."));
   };
   const falta = () => soloFecha ? null : P.sabores.length && sabor == null ? E2("Elige el sabor.", "Pick the flavor.") : P.rellenos.length && relleno == null ? E2("Elige el relleno.", "Pick the filling.") : !idea.trim() ? E2("Cuenta tu idea para que te pongan precio.", "Tell them your idea so they can set a price.") : null;
+  /* La app nueva dice qué falta en su sitio y lleva hasta ahí. */
+  const faltaL = () => { const m = soloFecha ? null : P.sabores.length && sabor == null ? "sa" as const : P.rellenos.length && relleno == null ? "re" as const : !idea.trim() ? "id" as const : null, k = m ?? (!fecha || !hora ? "cu" as const : null); if (!k) return false;
+    setMal(k); setAviso({ sa: E2("Escoge el sabor", "Pick the flavor"), re: E2("Escoge el relleno", "Pick the filling"), id: E2("Cuenta tu idea para que te pongan precio", "Tell them your idea so they can set a price"), cu: E2("Escoge el día y la hora", "Pick the day and time") }[k]);
+    document.getElementById(`p-${k}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); return true; };
   const mandar = async () => {
-    if (enCurso.current) return;
+    if (enCurso.current || (limpio && faltaL())) return;
     const m = falta() ?? (!fecha || !hora ? E2("Elige el día y la hora.", "Pick the day and time.") : null), a = alergiaValida(al);
     if (m) return setAviso(m);
     if (!a.ok) return setAviso(tx(a.msg, es));
@@ -136,9 +150,9 @@ export function Pedir({ h, v, es, sesion, limpio }: { h: HojaPastel; v: MedidaVi
   const der = desk ? (
     <div className={caja}>{foto ? <Foto src={foto} w={480} className="h-[190px] rounded-[14px]" /> : null}<div className={`${foto ? "mt-3.5" : ""} flex items-baseline justify-between gap-3`}><span className="font-display text-[18px] font-extrabold tracking-[-0.03em]">{nombre}</span><span className="flex-none text-[13.5px] font-bold">{soloFecha && v?.precio ? usd(v.precio.cents) : desde}</span></div>
       <div className="mt-2.5">{resumen.map(([a, b]) => <Dato key={a} a={a} b={b} />)}</div></div>) : null;
-  if (limpio) return <PedirLimpio h={h} es={es} soloFecha={!!soloFecha} precio={soloFecha && v?.precio ? usd(v.precio.cents) : null} volver={volver} resumen={resumen} por={por} porciones={(d) => setPor((n) => Math.min(P.max, Math.max(P.min, n + d)))}
+  if (limpio) return <PedirLimpio h={h} es={es} soloFecha={!!soloFecha} volver={volver} mal={mal} lista={lista.length ? lista : [{ id: P.id, nombre: P.nombre, desde: P.desde, foto: P.fotos[0] ?? null }]} escoge={(x) => { if (x !== P.id) router.replace(`?p=${x}`, { scroll: false }); }} donde={donde ?? { dir: null, envio: null }} por={por} porciones={(d) => setPor((n) => Math.min(P.max, Math.max(P.min, n + d)))}
     sabor={sabor} setSabor={setSabor} relleno={relleno} setRelleno={setRelleno} idea={idea} setIdea={setIdea} fotos={fotos} quitarFoto={(f) => setFotos((L) => L.filter((x) => x !== f))} subir={(f) => void subir(f)} agregarFoto={() => (sesion ? input.current?.click() : irEntrar())} input={input} subiendo={subiendo}
-    al={al} setAl={setAl} marcar={marcar} otra={otra} ponOtra={() => setOtra(true)} frente={DE_FRENTE} modo={modo} hayModos={!!(h.entrega && h.dias.pickup.length && !soloFecha)} setModo={(k) => { setModo(k); setFecha(""); setHora(""); }} dias={dias} fecha={fecha} setFecha={(f) => { setFecha(f); setHora(""); }} horas={(del?.horas ?? []).map((x) => ({ id: x, t: horaT(x) }))} hora={hora} setHora={setHora}
+    al={al} setAl={setAl} marcar={marcar} otra={otra} ponOtra={() => setOtra(true)} frente={["mani", "nueces", "leche", "huevo"]} modo={modo} hayModos={!!(h.entrega && h.dias.pickup.length && !soloFecha)} setModo={(k) => { setModo(k); setFecha(""); setHora(""); }} dias={dias} fecha={fecha} setFecha={(f) => { setFecha(f); setHora(""); }} horas={(del?.horas ?? []).map((x) => ({ id: x, t: horaT(x) }))} hora={hora} setHora={setHora}
     ocupado={ocupado} aviso={aviso} mandar={() => void mandar()} />;
   const plazo = E2(P.lead === 1 ? "PIDE CON 1 DÍA" : `PIDE CON ${P.lead} DÍAS`, P.lead === 1 ? "ORDER 1 DAY AHEAD" : `ORDER ${P.lead} DAYS AHEAD`);
   return (
