@@ -230,7 +230,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               o.mayoreo and o.status = 'confirmed' or coalesce(o.kind in ('order', 'market_order') and not o.mayoreo and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (o.kind <> 'market_order' or coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado', 'listo'))
                 and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null)
                 or (o.kind = 'hold' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)), false) as "cxPuede", ${FOGON_SIN_MARCAR_SQL} as "sinMarcar",
-              coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
+              coalesce(o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'nadie_vino'), false) as "noLlego",
               case when o.kind = 'appointment' then (select to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD"T"HH24:MI') from cities ci where ci.id = o.city_id) end as para,
               case when o.kind in ('appointment', 'visit') and o.status = 'cancelled' then jsonb_build_object('por', o.cancelled_by, 'razon', o.cancel_reason, 'motivo', o.details->>'motivoNeg',
                 'cuando', to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),

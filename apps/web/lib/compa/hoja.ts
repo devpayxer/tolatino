@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "../db";
 import { disponible } from "./interruptores";
 import { alTope } from "./tope";
-import { CITA_A_MEDIAS, PUEDE_NO_ATENDIDA } from "../ayuda-etapa";
+import { CITA_A_MEDIAS, PUEDE_NADIE_LLEGO, PUEDE_NO_ATENDIDA } from "../ayuda-etapa";
 import { SIN_LLEGAR_SQL } from "../entrega-tarde-comun";
 import { comoCambia, type ComoCambia } from "../como-cambia";
 
@@ -20,7 +20,7 @@ export type RazonK = "cancel" | "alt" | "late" | "wrong" | "money" | "pay" | "ot
 export type OpHoja = {
   cambio?: ComoCambia; // HGR-56 · visitas de Auto y Hogar: el botón que de verdad hay para moverla (lib/cambio-cita.ts); sin valor = como las demás citas
   numero: string; kind: string; grupo: Grupo; negocio: string; negocioId: string; ciudad: string; titulo: Bi; estado: { l: Bi; tone: string }; cuando: Bi;
-  enCamino: boolean; momento: "media" | "noatendio" | null;   // una cita sin terminar en la que ya se puede pedir ayuda (las reglas de lib/ayuda-etapa.ts)
+  enCamino: boolean; momento: "media" | "nadie" | "noatendio" | null;   // una cita sin terminar en la que ya se puede pedir ayuda (las reglas de lib/ayuda-etapa.ts)
   sinLlegar: boolean;   // un envío en camino y fuera de plazo: ya se puede decir «No me llegó» (lib/entrega-tarde.ts)
   vivo: boolean; cancelableGratis: boolean; retenido: boolean; opHref: string; ayudaHref: string | null; cancelarHref: string; f: boolean;
   razones?: Razon[];   // solo en la lista de los pasos guiados (las decide el servidor; se vuelven a decidir al tocar)
@@ -72,7 +72,7 @@ const SQL_OPS = (extra: string) => `
          exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda,
          case when o.kind = 'tickets' then (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') end as vigentes,
          o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar') and o.status in ('pending', 'confirmed', 'change_proposed') as "seMira",
-         case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento,
+         case when ${PUEDE_NADIE_LLEGO} then 'nadie' when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento,
          o.kind = 'hold' and exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as "enPlan",
          o.kind in ('order', 'market_order', 'hold') and ${SIN_LLEGAR_SQL} as "sinLlegar"
     from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
@@ -118,6 +118,8 @@ export function razonesDe(op: OpHoja): Razon[] {
   // 23 dic · La cita pasó de su hora sin que la atendieran, o está en marcha (Auto y Hogar): primero la ayuda, y nada de «Voy tarde» ni «Pedir otra hora».
   if (op.momento === "noatendio" && op.ayudaHref)
     return [r("wrong", { es: "No me atendieron", en: "They did not see me" }, { es: `Se lo dices a ${op.negocio}`, en: `You tell ${op.negocio}` }, "warning"), cancelar, otra];
+  if (op.momento === "nadie" && op.ayudaHref)
+    return [r("wrong", { es: "No ha llegado nadie", en: "Nobody has come" }, { es: `Se lo dices a ${op.negocio}`, en: `You tell ${op.negocio}` }, "warning"), otra];
   if (op.momento === "media" && op.ayudaHref) return [...mal, ...(op.enCamino ? [cancelar] : []), otra];
   const mesaOCita = op.kind === "appointment" || op.kind === "table";
   return [cancelar,

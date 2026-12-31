@@ -2,6 +2,7 @@ import "server-only";
 import { soloCobros } from "./aviso-dinero";
 import { txAcceso } from "./acceso-db";
 import { DISPUTA_ABIERTA, DOM_SQL, EQ_NUEVO, EQUIPO_RESOLVIO, FIN_SQL, LA_TIENE_EL_EQUIPO, LIMITE_SQL, PREGUNTA_MIN, REVISA_EQUIPO, SIN_OTRO_DUENO, SM_NUEVO, type Avisos } from "./citas-salidas";
+import { LLEGO_SIN_MAS } from "./ayuda-etapa";
 import { cfgSql } from "./config";
 import { PLAN_PARADO_SQL } from "./plan-parada";
 import { tx } from "./db";
@@ -60,11 +61,13 @@ export async function preguntar(a: Avisos, numero: string | null): Promise<void>
 /* El estimado o «Algo más» que espera al cliente tiene su plazo propio (lib/estimado-silencio.ts); pasada una semana sin que se cumpla, sí la toma el equipo. */
 const ESPERA_AL_CLIENTE = `(exists (select 1 from estimates e where e.operation_id = o.id and e.status = 'sent' and o.status_detail = 'est' and e.created_at > now() - interval '7 days')
          or exists (select 1 from estimate_lines l where l.operation_id = o.id and l.is_extra and l.decision is null and o.status_detail = 'xtra' and l.created_at > now() - interval '7 days') or coalesce((o.details #>> '{ee,hasta}')::timestamptz > now() - interval '1 day', false))`;
+/* «No ha llegado nadie» sin contestar, o ya con el equipo: su solicitud decide y no se abre otro caso. Contestada («Sí estuve») y sin moverse, sí pasa. */
+const NADIE_POR_DECIDIR = `(${LLEGO_SIN_MAS} and exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.status in ('open', 'escalated')))`;
 export async function pasarAlEquipo(a: Avisos, numero: string | null): Promise<void> {
   const H = cfgSql("cita_sinmarcar_h");
   await txAcceso({ sistema: "barrido-citas" }, (c) => c.query(
     `update operations o set details = jsonb_set(o.details, '{sm}', coalesce(o.details->'sm', '{}'::jsonb) || ${EQ_NUEVO})
-      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra') and ${DOM_SQL} and ($1::text is null or o.number = $1) and not ${LA_TIENE_EL_EQUIPO} and not ${ESPERA_AL_CLIENTE}
+      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra') and ${DOM_SQL} and ($1::text is null or o.number = $1) and not ${LA_TIENE_EL_EQUIPO} and not ${ESPERA_AL_CLIENTE} and not ${NADIE_POR_DECIDIR}
         and o.scheduled_at < now() - make_interval(hours => 2 * ${H}) and o.scheduled_at > now() - make_interval(hours => 2 * ${H} + 240)
         and not exists (select 1 from operation_events e where e.operation_id = o.id and e.actor = 'member' and e.at > now() - make_interval(hours => 2 * ${H}))`, [numero]));
   const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; city: string; queda: number; ep: string; no: boolean; si: boolean; pide: string | null; eq: string; disputa: boolean }>(
