@@ -8,7 +8,7 @@
 // Todo es propio (negocio, personas y pedido de esta corrida); el interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
-const { hidratado } = require('../lib/hidratado.cjs');
+const { hidratado, asentada } = require('../lib/hidratado.cjs');
 const { execSync } = require('child_process');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const B = ENT.B, ID = String(Date.now()).slice(-7), N = 'menu-limpio-' + ID, P = '/panel/' + N;
@@ -32,7 +32,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
   }
   // Lo que quedó pintado y lo que viajó en el HTML (con el flujo de React).
   const abrir = async (p, ruta = '') => {
-    await p.goto(B + P + ruta, { waitUntil: 'load' });
+    await p.goto(B + P + ruta, { waitUntil: 'load' }); await asentada(p); // un iPad acostado abre con la versión de teléfono y al medir pasa a la de computadora: se lee la que se queda
     const nav = await p.$$eval('aside[data-screen-label^="Panel v2 · menú"] [data-nav]', (L) => L.map((x) => x.getAttribute('data-nav')));
     const h = (await p.request.get(p.url())).text().then((t) => t.replace(/\\"/g, '"')); const html = await h, m = html.match(/"lim":(\{"entradas":\[.*?\],"funciones":\[.*?\],"volver":(?:true|false)[^}]*\})/);
     return { url: new URL(p.url()), nav, html, lim: m ? JSON.parse(m[1]) : null, texto: await p.innerText('body') };
@@ -45,9 +45,12 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const punto = async (l) => { const c = await l.boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; }, a = await punto(bt.first()), b = await punto(bt.nth(1));
     let corta = true, mandadas = 0;
     const lento = async (r) => { const q = r.request(); if (q.method() === 'POST' && q.headers()['next-action']) { mandadas++; if (corta) return r.abort(); } else if (!q.headers().rsc) return r.fallback(); await new Promise((x) => setTimeout(x, 3000)); await r.continue().catch(() => {}); };
+    // Al abrir, el panel manda sus propias acciones y Next las lleva una detrás de otra: el toque espera a que contesten. Se corta la red cuando ya contestaron; si no, se corta la equivocada.
+    const envios = [], anota = (que) => (q) => { if (q.method() === 'POST' && q.headers()['next-action']) envios.push(`${Date.now() % 1e6} ${que}`); }, oyen = [['request', anota('sale')], ['requestfinished', anota('contesta')], ['requestfailed', anota('se corta')]];
+    await d.waitForLoadState('networkidle'); for (const [e, f] of oyen) d.on(e, f);
     await d.route('**/*', lento);
     try {
-      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }); await d.waitForTimeout(700);
+      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }).catch(async (e) => { throw new Error(`${cual} ${ruta}: el aviso no sale · mandadas ${mandadas} · ${envios.join(', ') || 'ningún envío'} · toque en ${a.map(Math.round)}, botón en ${(await punto(bt.first())).map(Math.round)}, ${await bt.first().isEnabled() ? 'encendido' : 'apagado'} · ${e.message.split('\n')[0]}`); }); await d.waitForTimeout(700);
       ok(mandadas === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); corta = false;
       await d.mouse.click(...a); await d.mouse.click(...b); await d.mouse.click(...a);
       for (let i = 0; i < 80 && (await bt.count()) !== 1; i++) { await d.mouse.click(...(i % 9 === 4 ? b : a)); await d.waitForTimeout(100); }
@@ -74,7 +77,9 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
       ok(x.url.pathname === P + tras, `{${k}}: entra a ${tras}`);
       ok(igual(x.nav, [...nav, 'mas', 'volver']), `{${k}}: su menú es ${nav.join(', ') || 'solo Ayuda y ajustes'} (salió ${x.nav.join(', ')})`);
       ok(x.lim && igual(x.lim.entradas.map((e) => e.k), nav.filter((y) => y !== 'agregar')) && igual(x.lim.funciones.map((f) => f.k), funs), `{${k}}: al navegador viaja lo mismo que se pinta`);
-      ok(k === 'ord' || (!x.lim.entradas.some((e) => e.n) && !x.html.includes(num) && !x.html.includes('77131')), `{${k}}: ni el pedido ni cuántos esperan viajan a quien no lo tiene`);
+      const viaja = [num, '77131'].flatMap((z) => { const i = x.html.search(new RegExp(`(?<![0-9a-f])${z}(?![0-9a-f])`)); /* entero: 1657 salía también dentro del nombre de un archivo */ return i < 0 ? [] : [x.html.slice(Math.max(0, i - 60), i + 60)]; }), cuantos = x.lim.entradas.filter((e) => e.n).map((e) => `${e.k}=${e.n}`);
+      ok(k === 'ord' || (!cuantos.length && !viaja.length), `{${k}}: ni el pedido ni cuántos esperan viajan a quien no lo tiene${viaja.length || cuantos.length ? ` (${[...cuantos, ...viaja].join(' | ')})` : ''}`);
+      if (k === 'ord') ok(viaja.length > 0, '{ord}: a quien sí lo tiene, el pedido le llega (la búsqueda lo encuentra)');
       const v = k === 'ord' ? '/cobros' : '/hoy/pedidos'; await p.goto(B + P + v); ok(!new URL(p.url()).pathname.endsWith(v) || /Sin acceso/.test(await p.innerText('body')), `{${k}}: ${v} a mano no abre`);
       if (!funs.length) { await p.goto(B + P + '/agregar'); ok(new URL(p.url()).pathname === P + '/mas', `{${k}}: /agregar lleva a Más`); }
       await p.context().close();
@@ -152,7 +157,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     for (const r of ['/hoy', '/hoy/pedidos']) ok((await abrir(d, r)).texto.includes('2 La bandera, 1 Morir soñando'), `${r}: «2 La bandera, 1 Morir soñando»`);
     const tf = await pagina(eq.ord.t, { width: 390, height: 844 }), xf = await abrir(tf, `/hoy/pedidos?det=ped:${zl}`), caja = (q) => tf.locator(q).first().boundingBox();
     ok(['$29.00', '$24.00', '$5.00'].every((m) => xf.texto.includes(m)) && !/\$\d+(?![\d.,])/.test(xf.texto), 'la ficha: todos los montos con centavos');
-    const [cp, cb] = [await caja('.lm-pie'), await caja('.lm-bar')]; ok(cp && cb && cp.y + cp.height <= cb.y + 1 && cb.y + cb.height <= 845 && cb.y + cb.height >= 840, `en el teléfono la barra se ve debajo de «No puedo / Aceptar» (${Math.round(cp?.y + cp?.height)} / ${Math.round(cb?.y)})`);
+    const [cp, cb, alto] = [await caja('.lm-pie'), await caja('.lm-bar'), await tf.evaluate(() => window.innerHeight)]; ok(cp && cb && cp.y + cp.height <= cb.y + 1 && Math.abs(cb.y + cb.height - alto) <= 4, `en el teléfono la barra se ve debajo de «No puedo / Aceptar» (${Math.round(cp?.y + cp?.height)} / ${Math.round(cb?.y)})`);
     // «¿En cuánto está listo?»: el marcado y el que se escoge; en Inicio no se pregunta
     sql(`update operations set ready_at = now() + interval '24 minutes 30 seconds' where id = ${ol}`); await abrir(tf, `/hoy/pedidos?det=ped:${zl}`);
     const ch = (m) => tf.getByRole('button', { name: `${m} min`, exact: true }), marca = async () => Promise.all([15, 25, 40].map((m) => ch(m).getAttribute('aria-pressed'))); await hidratado(ch(40));
