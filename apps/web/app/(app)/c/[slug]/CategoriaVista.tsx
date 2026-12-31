@@ -62,7 +62,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const limpia = await clienteLimpio();
   const todas = grupos.flatMap((g) => g.opciones.map((o) => ({ g: g.id, o })));
   const [res, cf, todo, porGrupo, subsTodas, subsAhora, vit] = await Promise.all([
-    resultados({ abiertosPrimero: limpia, punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina }),
+    resultados({ punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina, abiertosPrimero: limpia }),
     cifras(loc, cat, P.stats_tag),
     contar(loc, cat, null, [], todas.map((x) => x.o.pred)),
     Promise.all(colGrupos.map((g) => contar(loc, cat, regla, condsDe(g.id), g.opciones.map((o) => o.pred)))),
