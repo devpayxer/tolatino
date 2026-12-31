@@ -1,3 +1,4 @@
+import { PIDIO_SQL } from "./pedido-minutos";
 import { decideAceptarSolo, type TopeAuto } from "./aceptar-solo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
@@ -947,7 +948,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     `select o.id::text, o.number, o.business_id, b.name, c.name as zona, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
-            o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
+            ${PIDIO_SQL} as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
             case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
             o.customer_note, o.subtotal_cents, o.tax_cents, ${totalPagaSql("o")} as total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
             o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} - least(o.small_order_fee_cents, ${cargosAppSql("o")}) as service_fee_cents, least(o.small_order_fee_cents, ${cargosAppSql("o")}) as small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,

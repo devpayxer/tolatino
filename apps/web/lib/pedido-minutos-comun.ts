@@ -2,6 +2,8 @@
 export const TOQUES_MIN = [5, 10, 15, 30] as const;
 /* 31 dic (Panel nuevo) · «¿En cuánto está listo?» al aceptar, como en el modelo (y como DoorDash Merchant al confirmar). */
 export const MIN_ACEPTAR = [15, 25, 40] as const;
+/* Lo más que se puede quedar por debajo de lo que calcula la cocina (decisión del 31 dic): prometer mucho menos deja al cliente esperando con una hora pasada. */
+export const MENOS_MAX = 30;
 /* Lo que el panel enseña antes de aceptar: los tiempos que caben y cuánto falta, en minutos, para la hora que ya se calculó. */
 export type EnCuanto = { falta: number; min: number[] };
 /* El que sale marcado: el más cercano a lo que falta (a la par, el más largo). Si faltan más de 45 minutos, 0: se acepta con la hora ya calculada, para no prometer de menos sin que nadie lo haya escogido. */

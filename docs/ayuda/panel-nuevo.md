@@ -41,7 +41,7 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 - **El detalle** muestra los pasos (Nuevos, Preparando y Listos; en un delivery, también En camino). Un delivery que lleva tu equipo no se marca listo aparte: al salir en camino quedan hechos los dos. Muestra también lo que pidió, la nota del cliente si la hay y la cuenta.
 - Un pedido nuevo de comida tiene **Aceptar** y **No puedo**, y el tiempo que te queda para contestar. Con **No puedo** escoges el motivo, que lee el cliente, y confirmas con **Rechazar pedido**.
 - **¿En cuánto está listo?** Al abrir un pedido nuevo escoges 15, 25 o 40 minutos antes de **Aceptar**. Sale marcado el más cercano al tiempo que ya se calculó con tu preparación. El cliente ve esa hora, y es la que usan los avisos y DoorDash.
-  - Si tu preparación pasa de 45 minutos, sale primero y marcado tu tiempo de siempre.
+  - Si tu preparación pasa de 45 minutos, sale primero y marcado tu tiempo de siempre. No se ofrece un tiempo que quede más de 30 minutos por debajo del calculado; si ninguno vale, no se pregunta y se acepta con el tiempo calculado.
   - Si aceptas desde **Inicio**, no se pregunta: queda la hora ya calculada.
   - No sale en un pedido con hora o fecha pedida ni con una petición de alergia por contestar.
   - Lo que escojas de más cuenta en el tope de **Más minutos** (60 en total si To'Latino no lo cambia); un tiempo que lo pase no se ofrece. Escoger menos no adelanta cuándo el pedido se considera tarde. Si la hora que escogiste ya pasó y pides más minutos, cuentan desde ese momento.
@@ -126,7 +126,7 @@ Ya no es una entrada del menú. Cada cosa está así:
 - **The detail** shows the steps (New, Preparing and Ready; on a delivery, also On the way). A delivery your team carries is not marked ready separately: when it goes out, both are done. It also shows what they ordered, the client's note if there is one and the totals.
 - A new food order has **Accept** and **I can’t**, plus the time you have left to reply. With **I can’t** you pick a reason, which the client reads, and confirm with **Decline order**.
 - **How soon is it ready?** When you open a new order, pick 15, 25 or 40 minutes before **Accept**. The one closest to the time already worked out from your prep time comes selected. The client sees that time, and notices and DoorDash use it.
-  - If your prep time is over 45 minutes, your usual time comes first and selected.
+  - If your prep time is over 45 minutes, your usual time comes first and selected. A time more than 30 minutes under the one worked out is not offered; if none fits, it is not asked and the order is accepted with the time worked out.
   - If you accept from **Home**, it is not asked: the time already worked out stays.
   - It does not show on an order with a requested time or date, or with an allergy request to answer.
   - Any extra time you pick counts toward the **More minutes** limit (60 in total unless To'Latino changes it); a time over the limit is not offered. Picking less does not make the order count as late any sooner. If the time you picked has passed and you ask for more minutes, they count from that moment.
