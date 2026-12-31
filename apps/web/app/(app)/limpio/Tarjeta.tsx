@@ -18,7 +18,7 @@ import { VideoTarjeta } from "../VideoNegocio";
 const dondeDe = (b: TarjetaL, es: boolean) => (b.donde ? seguido(aMillas(bajito(b.donde).replace(/ · /g, ", "), es), es) : "");
 export const FotoFila = ({ src }: { src: string | null }) => <span className="lc-rf0"><SinFoto s={30} />{src ? <Foto src={src} alt="" ancho={192} /> : null}</span>;
 export function FilaLimpia({ b, es }: { b: TarjetaL; es: boolean }) {
-  const dato = lineaNegocio(b.chips.map((c) => enLinea(c.label)), es), d = dondeDe(b, es);
+  const dato = b.razon ? enLinea(b.razon) : lineaNegocio(b.chips.map((c) => enLinea(c.label)), es), d = dondeDe(b, es);
   return <Link className="lc-filn" href={`/n/${b.id}`} prefetch={false} data-negocio={b.id} data-plan={b.plan}><FotoFila src={b.photo ?? b.video?.poster ?? null} />
     <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={dosIdiomas(es, "Verificado", "Verified")} /> : null}</span><small><Nota r={b.rating} n={b.reviews} />{d ? `, ${d}` : ""}</small>{dato ? <small className="lc-una">{dato}</small> : null}<small className={b.open ? "lc-abi" : "lc-cer"}>{enFrase(b.status).replace(/^Abierto, hasta (?:la[s]? )?(1(?::\d\d)? .M)$/, "Cierra a la $1").replace(/^Abierto, hasta (?:las )?(\d.*M)$/, "Cierra a las $1").replace(/^Open, until (\d.*M)$/, "Closes at $1")}</small></span></Link>;
 }

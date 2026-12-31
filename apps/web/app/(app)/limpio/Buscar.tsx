@@ -35,7 +35,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
         <button type="button" className="lc-red" aria-label={E2("Volver", "Back")} onClick={() => router.back()}><Ic n="atras" /></button>
         <form className="lc-bq-caja" role="search" onSubmit={(e) => { e.preventDefault(); buscar(q); }}>
           <Ic n="lupa" s={20} />
-          <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 150)}
+          <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => { if (document.activeElement !== inRef.current) setFoco(false); }, 150)}
             onKeyDown={(e) => { if (e.key === "Escape") { setQ(v.q); inRef.current?.blur(); } }} placeholder={v.cat ? placeholder : E2("Negocio, plato o servicio", "Business, dish or service")} enterKeyHint="search" autoComplete="off" aria-label={t.search} />
           {q ? <button type="button" aria-label={t.clear} onClick={() => { setQ(""); inRef.current?.focus(); }}><Ic n="x" s={18} /></button>
             : mic ? <button type="button" aria-label={E2("Buscar hablando", "Search by voice")} onClick={hablar}><Ic n="mic" s={20} /></button> : null}
