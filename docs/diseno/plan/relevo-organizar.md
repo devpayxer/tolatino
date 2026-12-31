@@ -69,3 +69,4 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
   Falta que Revisión lea el cambio del correo de ese commit. Para la 21 siguen abiertas: 2 y 5, 3 y la prueba de Panel. Las sesiones de Cliente y Cliente C quedan quietas hasta que salga la 21.
 - **Panel nuevo: el fundador lo recorrió y lo ve bien (MO, 31 dic).** Sus ajustes los dará al final, en una tanda; no preguntárselos antes. La fila MO va a `main` con la 21.
 - Cliente C añade el asunto al correo que entra en un caso abierto (lo pidió Revisión) con lectura de Sonnet: su punta nueva sustituye a c54aa9a85 en la 21; avisar a Integración.
+- **Cambio de sesión (fundador, 31 dic):** abre la sesión nueva de mandatos cuando terminen las que trabajan (Cliente A, B y C, Autos y Hogar, Integración, Panel, Productos). Quien organiza le avisa en ese momento, con este relevo al día; la sesión nueva avisa su dirección a los carriles que sigan vivos.
