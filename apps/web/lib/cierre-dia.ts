@@ -29,7 +29,7 @@ type Base = { on: boolean; pro: boolean; tz: string; empieza: number; hoy: strin
 const base = async (negocio: string, flag: "comida.cierre" | "comida.informes"): Promise<Base | null> => (await qAcceso<Base>({ negocio },
   `select b.category_id = 'NEG-FOOD' and flag_en_ciudad($2, b.city_id) as on, coalesce(s.plan = 'pro', false) as pro, c.timezone as tz, coalesce(m.dia_empieza, 4)::int as empieza,
           to_char((now() at time zone c.timezone) - make_interval(hours => coalesce(m.dia_empieza, 4)), 'YYYY-MM-DD') as hoy,
-          to_char(comida_dueno_desde(b.id) at time zone c.timezone, 'YYYY-MM-DD') as desde
+          to_char((comida_dueno_desde(b.id) at time zone c.timezone) - make_interval(hours => coalesce(m.dia_empieza, 4)), 'YYYY-MM-DD') as desde
      from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id left join menu_settings m on m.business_id = b.id where b.id = $1`, [negocio, flag])).rows[0] ?? null;
 
 /* Los pedidos que se cerraron entre $2 y $3 (días del negocio, los dos incluidos): $1 negocio, $4 zona, $5 hora en que empieza. */
@@ -77,7 +77,7 @@ export async function cierreDe(negocio: string, dia: string | null): Promise<{ o
          from operations o where o.kind = 'order' and ${MIO} and o.status in ('cancelled', 'declined', 'expired') and o.sent_at >= ${INI} - interval '120 days' and o.sent_at < ${FIN}`, v),
     qAcceso<{ n: number; c: number }>({ negocio }, `select count(*)::int as n, coalesce(sum(greatest(0, o.total_cents - ${CARGOS})), 0)::int as c from operations o
         where o.kind = 'order' and ${MIO} and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now()) and ${ENTRE("coalesce(o.scheduled_at, o.ready_at, o.sent_at)")}`, v),
-    efectivoDecidido(negocio, d),
+    efectivoDecidido(negocio, d, true),
   ]);
   const p = ped.rows[0]!, t = tar.rows[0]!, r = dev.rows[0]!, tip = tips.rows[0]!.c, x = per.rows[0]!, a = abi.rows[0]!;
   const rep = new Map(efe.map((y) => [y.id, { nombre: y.nombre, cents: y.c }]));

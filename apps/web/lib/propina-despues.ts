@@ -26,7 +26,7 @@ const NO_TOCA = no("En este pedido ya no se puede dejar propina.", "You can no l
 type Fila = { id: string; negocio: string; nombre: string; city: string; sub: number; puede: boolean; hasta: string; monto: number | null; estado: string | null; reparto: string | null };
 const FILA = `select o.id::text, o.business_id as negocio, b.name as nombre, o.city_id as city, o.subtotal_cents - o.discount_cents as sub, t.monto, t.estado, d.display_name as reparto,
        to_char(o.done_at + make_interval(days => ${cfgSql("propina_despues_dias")}::int), 'YYYY-MM-DD"T"HH24:MI:SSOF') as hasta,
-       (o.status = 'done' and o.pay_mode = 'app' and clock_timestamp() <= o.done_at + make_interval(days => ${cfgSql("propina_despues_dias")}::int) and flag_en_ciudad('comida.propina_despues', o.city_id)
+       (o.status = 'done' and o.pay_mode = 'app' and clock_timestamp() <= o.done_at + make_interval(days => ${cfgSql("propina_despues_dias")}::int) and flag_en_ciudad('comida.propina_despues', o.city_id) and not operacion_de_dueno_anterior(o.business_id, o.id)
          and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and not cobro_en_disputa(p.id))
          and not exists (select 1 from drive_deliveries x where x.operation_id = o.id and x.accepted_at is not null)) as puede
   from operations o join businesses b on b.id = o.business_id left join delivery_drivers d on d.id = o.driver_id
