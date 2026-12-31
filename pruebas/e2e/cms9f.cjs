@@ -15,6 +15,9 @@ const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino 
 const sqlErr = (q) => { try { sql(q); return ''; } catch (e) { return String(e.stderr ?? e.message); } };
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
+// 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. Se comprueba lo mismo en los dos.
+const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
+const espera = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const RUN = Date.now().toString(36), TAG = `c9f${RUN}`;
 const ADM = '5705550199', LUCIA = '5705550693', DUENO = '5705550133', BIZ = 'sabor-dominicano';
 const ctxTel = (b, extra = {}) => b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ...extra });
@@ -167,7 +170,19 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     await pa.getByLabel('INGLÉS', { exact: true }).fill(`Beauty ${TAG}`); await motivo(pa, 'Más claro cms9f'); await pa.getByText('Guardar el rótulo', { exact: true }).last().click();
     await toast(pa, /Los vecinos ya lo ven/);
     ok(sql(`select name->>'en' from categories where id = 'NEG-BELL'`) === `Beauty ${TAG}` && sql(`select count(*) from audit_entries where action = 'cms.rotulo' and target_id = 'NEG-BELL.name' and actor_id = '${UA}' and reason like '%${RUN}'`) === '1', 'el rótulo cambió y quedó en la auditoría');
-    await pe.goto(B + '/negocios'); ok((await texto(pe)).includes(`Beauty ${TAG}`), 'el vecino lo ve en inglés en Negocios');
+    await pe.goto(B + '/negocios'); await pe.locator('main, [data-pantalla]').first().waitFor();
+    // En el diseño nuevo, Negocios dice el nombre CORTO de cada categoría (el dibujo aprobado): el equipo lo cambia con «Editar nombre corto» y el vecino lo ve ahí.
+    if (await esNuevo(pe)) {
+      const cortoAntes = sql(`select short->>'en' from categories where id = 'NEG-BELL'`);
+      try {
+        await pa.getByText('Editar nombre corto', { exact: true }).nth(iBell).click();
+        await pa.locator('textarea, input').first().waitFor();
+        await pa.getByLabel('INGLÉS', { exact: true }).fill(`Beauty ${TAG}`); await motivo(pa, 'Más claro cms9f'); await pa.getByText('Guardar el rótulo', { exact: true }).last().click();
+        ok(await espera(() => sql(`select short->>'en' from categories where id = 'NEG-BELL'`) === `Beauty ${TAG}`), 'el nombre corto cambió');
+        await pe.goto(B + '/negocios'); await pe.locator('[data-pantalla], [data-cat="NEG-BELL"]').first().waitFor();
+        ok((await texto(pe)).includes(`Beauty ${TAG}`), 'el vecino lo ve en inglés en Negocios');
+      } finally { sql(`update categories set short = jsonb_set(short, '{en}', to_jsonb('${cortoAntes.replace(/'/g, "''")}'::text)) where id = 'NEG-BELL'`); }
+    } else ok((await texto(pe)).includes(`Beauty ${TAG}`), 'el vecino lo ve en inglés en Negocios');
     sql(`update categories set name = jsonb_set(name, '{en}', to_jsonb('${nombreAntes.replace(/'/g, "''")}'::text)) where id = 'NEG-BELL'`);
 
     // ── 5 · Home por ciudad: aviso, bloques y orden ──
@@ -199,14 +214,18 @@ const toast = (p, re) => p.getByRole('status').filter({ hasText: re }).first().w
     ok(sql(`select string_agg(e->>'key', ',' order by o) from city_home_config, jsonb_array_elements(blocks) with ordinality as t(e, o) where city_id = 'hzl'`) === 'categorias,comunidad,hoy,abierto,semana,publica', 'el orden queda guardado');
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
     const orden = await pp.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-bloque]')].map((e) => [e.getAttribute('data-bloque'), getComputedStyle(e).order])));
-    ok(orden.comunidad === '2' && orden.publica === '99', `en el Inicio Comunidad ocupa el lugar 2 (order ${orden.comunidad}) y Publica queda al final`);
+    // El diseño nuevo pinta los bloques en el orden del documento (no con `order` de CSS).
+    if (await esNuevo(pp)) {
+      const L = await pp.locator('[data-bloque]').evaluateAll((X) => X.map((e) => e.getAttribute('data-bloque')));
+      ok(L[1] === 'comunidad' && L.at(-1) === 'publica', `en el Inicio Comunidad ocupa el lugar 2 y Publica queda al final (${L.join(', ')})`);
+    } else ok(orden.comunidad === '2' && orden.publica === '99', `en el Inicio Comunidad ocupa el lugar 2 (order ${orden.comunidad}) y Publica queda al final`);
     // Teléfono: categorías apagadas.
     await pa.goto(B + '/admin/textos/home?c=hzl'); await pa.locator('[data-home-ciudad="hzl"]').waitFor();
     await pa.getByRole('switch', { name: 'Categorías' }).click();
     await pa.getByText('Guardar el Inicio de la ciudad', { exact: true }).first().click(); await motivo(pa, 'Sin categorías cms9f'); await pa.getByText('Guardar', { exact: true }).last().click();
     await toast(pa, /Listo/);
     await pt.goto(B + '/'); await pt.locator('[data-pantalla="APP-HOME"]').waitFor();
-    ok(await pt.locator('[data-bloque="categorias-movil"]').count() === 0, 'en el teléfono (390), sin el mosaico de categorías'); await shot(pt, 'inicio-sin-categorias-390');
+    ok(await pt.locator((await esNuevo(pt)) ? '[data-bloque="categorias"]' : '[data-bloque="categorias-movil"]').count() === 0, 'en el teléfono (390), sin el mosaico de categorías'); await shot(pt, 'inicio-sin-categorias-390');
     await pp.goto(B + '/'); await pp.locator('[data-pantalla="APP-HOME"]').waitFor();
     ok(await pp.locator('[data-bloque="categorias"]').count() === 0, 'y en escritorio, sin la columna de categorías');
 
