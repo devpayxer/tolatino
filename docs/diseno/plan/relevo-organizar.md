@@ -20,7 +20,7 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 | Servicios, Revisión, Panel, Fogón | sus ramas | esperan encargo; Revisión lee lo sensible |
 
 ## Reglas de reparto en vuelo
-- Motor de Comida 4 terminado, apagado y sin pantallas: `b95528b2e`, migraciones 1500 a 1510, sin choque con main; sube junto con Comida 3 tras el 21. `lib/pedir.ts`, `lib/cobros.ts` y `lib/pagos/pasarela.ts` pasan a Comida 3 (mesa con QR), con `cobro-fuera.ts`, `devolver-equipo.ts` y `evento-privado.ts`.
+- Motores de Comida 3 y 4 terminados, apagados y sin pantallas: unidos en `claude/carril-comida-3` (`39416983a`), migraciones 1480 a 1510, sin CI todavía. Son el paquete 22, después del 21.
 - Las pantallas de Comida 3 y 4 están paradas: sus dibujos no están aprobados (MJ). Cuando él las pida, van sobre la pantalla de pagar nueva.
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
@@ -39,6 +39,8 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al panel por el botón nuevo · lista de 66 pantallas · correo del dominio y después la cuenta de Apple.
 
 ## Decidido con la opción segura en Comida 3 y 4, se le cuenta con los dibujos
+- Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado.
+- Mesa con QR: una cuenta sin pagar no deja pedir de nuevo en ese negocio hasta que se cierre · un resto de menos de $0.50 se perdona.
 - Pedir para otra persona: no se le escribe, y sus datos se borran a los 30 días de cerrado el pedido.
 - Cash App: hecha y apagada; no se enciende sin probarla con la cuenta real de Stripe.
 24 h para pagar con otra tarjeta si el resto no pasa · con el resto ya pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · la mesa paga al final · quien se va sin pagar no abre otra cuenta ahí hasta resolverlo · los datos de «otra persona» se borran a los 30 días · propina después, hasta 7 días · Cash App, solo si sirve con el reparto al negocio.
