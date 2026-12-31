@@ -619,7 +619,7 @@ export async function busquedasSinResultado(s: Alcance, dias: number) {
       group by lower(trim(x.query)) having count(distinct x.user_id) + (count(*) filter (where x.user_id is null) > 0)::int >= 2 order by 3 desc, 2 desc limit 20`, [s.cities, dias])).rows;
 }
 
-/* Contactos desde semillas (L175) y vistas sin repetidos (L127): los toques de «Llamar» en un negocio que aún no reclamó su página y las vistas de las
+/* Contactos desde semillas (L175) y vistas sin repetidos (L127): los toques de «Reclamar» en un negocio que aún no reclamó su página y las vistas de las
    fichas (todas, y una por persona o teléfono y día). */
 export async function contactosYVistas(s: Alcance, dias: number) {
   const [sem, top, vis] = await Promise.all([

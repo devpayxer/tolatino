@@ -7,7 +7,7 @@ import { Foto } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { abrirComoLlegar } from "@/lib/como-llegar";
-import { contarToqueSemilla, contarEntradaPatrocinio } from "@/lib/contar-toque";
+import { contarEntradaPatrocinio, contarToqueSemilla } from "@/lib/contar-toque";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { TarjetaL } from "@/lib/tarjetas-limpias";
 import { AnchoCorrecto } from "../c/[slug]/AnchoCorrecto";
@@ -18,7 +18,7 @@ import { TarjetaLimpia } from "./Tarjeta";
 
 type Fila = { id: string; label: string; count?: number; marcada?: boolean; href: string; radio?: boolean };
 type Segmento = { titulo: string; opciones: { id: string; label: string; activa: boolean; href: string }[] };
-type Semilla = { id: string; name: string; address: string | null; phone: string | null };
+type Semilla = { id: string; name: string; address: string | null };
 type Op = { id: string; l: string };
 /* Lo que solo trae la app nueva, ya decidido por el servidor. */
 export type ExtraLista = {
@@ -40,7 +40,7 @@ export type ListaNuevaProps = {
   grupos: { id: string; titulo: string; filas: Fila[]; verMas?: { label: string; href: string } }[]; distancia?: Segmento; precio?: Segmento;
   chips: { id: string; label: string; href: string }[]; limpiarTodo: string; atajos: { id: string; label: string; on: boolean; href: string }[];
   n: number; rango: string; pagina: number; paginas: { n: number; href: string; aria: string }[]; orden: string; ordenOpciones: { id: string; label: string; href: string }[]; mapaHref: string;
-  semillas: { items: Semilla[]; titulo: string; sub: string; sinReclamar: string; esTuyo: string; reclamalo: string; llamar: string }; x: ExtraLista;
+  semillas: { items: Semilla[]; titulo: string; sub: string; sinReclamar: string; esTuyo: string; reclamalo: string }; x: ExtraLista;
 };
 
 /* Una opción de filtro: enlace con casilla o círculo. La que daría cero (y no está marcada) no se puede tocar, y lo dice. */
@@ -103,9 +103,8 @@ export function ListaNueva(p: ListaNuevaProps) {
       {movil ? <button type="button" className="lc-flot" data-abre-mapa="" onClick={cambia}><Ic n={mapaI} s={20} />{mapaL}</button> : null}
       {hoja === "filtros" ? <Hoja t={txt.filters} cerrarL={cerrarL} onCerrar={cerrar} data-tl="HojaFiltros" pie={<>{limpio ? null : <EnlaceCat className="lc-b2" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat>}<button type="button" className="lc-gde" onClick={cerrar}>{p.n ? txt.seeN : txt.sinResultados}</button></>}><Filtros p={p} /></Hoja> : null}
       {hoja && hoja !== "filtros" ? <Hoja t={hoja.name} cerrarL={cerrarL} onCerrar={cerrar}>{hoja.address ? <p className="lc-gris" style={{ marginBottom: 12 }}>{hoja.address}</p> : null}
-        {hoja.phone ? <a className="lc-lib" href={`tel:${hoja.phone}`} onClick={() => contarToqueSemilla(hoja.id, "categoria")}><span className="lc-cir"><Ic n="tel" /></span><span><b>{S.llamar}</b><small>{hoja.phone}</small></span><Ic n="sig" s={20} /></a> : null}
         {hoja.address ? <button type="button" className="lc-lib" onClick={() => abrirComoLlegar({ dir: hoja.address, nombre: hoja.name })}><span className="lc-cir"><Ic n="giro" /></span><span><b>{E2("Cómo llegar", "Directions")}</b><small>{hoja.address}</small></span><Ic n="sig" s={20} /></button> : null}
-        <div className="lc-invt"><p><b>{S.esTuyo}</b><small>{enFrase(S.reclamalo)}</small></p><EnlacePagina className="lc-b1" href={`/publica?semilla=${hoja.id}`}>{E2("Reclamar", "Claim it")}</EnlacePagina></div></Hoja> : null}
+        <div className="lc-invt"><p><b>{S.esTuyo}</b><small>{enFrase(S.reclamalo)}</small></p><EnlacePagina className="lc-b1" href={`/publica?semilla=${hoja.id}`} onClick={() => contarToqueSemilla(hoja.id, "categoria")}>{E2("Reclamar", "Claim it")}</EnlacePagina></div></Hoja> : null}
     </div>);
 }
 
