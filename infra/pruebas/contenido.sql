@@ -1016,24 +1016,3 @@ begin
   end;
 end $cliente_nuevo$;
 commit;
-
-begin;
-set local lock_timeout = '10s';
--- 31 dic · La app nueva del cliente (cliente.limpio) encendida en el SANDBOX para que el fundador la pruebe (MQ: «Enciendelas tu»), igual que el panel (MM). En producción nace apagada (1471) y la
--- enciende una persona en Super Admin > Sistema > Interruptores. UNA sola vez: con un renglón de auditoría (de aquí o de una persona) no se toca. Vuelta atrás: apagarla ahí.
-do $clientelimpio$
-begin
-  if legal_entorno() <> 'pruebas' then
-    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
-  end if;
-  perform 1 from feature_flags where key = 'cliente.limpio' and not enabled for update;
-  if not found or exists (select 1 from audit_entries where target_kind = 'feature_flag' and target_id = 'cliente.limpio' and action = 'sistema.flag') then
-    return;
-  end if;
-  update feature_flags set enabled = true, updated_at = now(), updated_by = null where key = 'cliente.limpio';
-  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
-  values ('system', null, 'sistema.flag', 'feature_flag', 'cliente.limpio', '{"encendido":"no","alcance":"todas las ciudades"}', '{"encendido":"sí","alcance":"todas las ciudades"}',
-    'Encendido en el sandbox para que el fundador pruebe la app nueva del cliente (31 dic)');
-end $clientelimpio$;
-
-commit;
