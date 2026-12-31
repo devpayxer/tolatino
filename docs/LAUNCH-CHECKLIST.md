@@ -2784,3 +2784,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, ya estaba) Mayoreo: «Cancelas gratis hasta …» puede enseñar una hora que ya pasó si recoges a menos de 24 horas.
 - [ ] **→ 9b** · (menor, ya estaba, textos) «Elige el sesión» y «Elige el temporada» en inscripción, «1 semanas», «Faltan 1 días» en la fiesta de hoy, y la guardería con beca que dice «$0 al mes» junto a «Total gratis».
 - [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.
+- [ ] **→ 9b** · (latente, 28 dic) Si un negocio se quedara sin dueño y después recibiera otro, la base no anota el cambio y lo vendido antes contaría como del nuevo. Hoy no pasa: la app siempre pone a una persona. Se cubre antes de que algo pueda dejar un negocio sin dueño.
+- [ ] **→ 9b** · (pruebas, 28 dic) `com5ciudad` salió inestable en 52268433266: miraba la llamada capturada antes de que llegara su aviso. Ahora la espera; si vuelve a salir, la causa es otra.

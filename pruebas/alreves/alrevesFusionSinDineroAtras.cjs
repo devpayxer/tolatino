@@ -41,6 +41,8 @@ const casos = [
   [D, ' and not tarjeta_ajena(s.payment_method, u.id)', '', 'DINERO.plan: un plan activo'],
   [D, 'from rentals r where r.user_id in', 'from users r where r.id in', 'DINERO.renta: ya no mira rentals'],
   [D, 'Dile: «Entra con la cuenta que vas a dejar, abre tu plan', '«Entra con la cuenta que vas a dejar, abre tu plan', 'DINERO.plan: solo la persona puede cerrarlo'],
+  [D, "'patrocinio_evento', 'semana')", "'patrocinio_evento')", 'el cobro de una comida por semana en camino'],
+  [D, "w.estado <> 'terminado'", "w.estado = 'activo'", 'DINERO.comida: una comida por semana sin terminar'],
   [D, 'Dile: «Entra con la cuenta que vas a dejar, abre tu comida', '«Entra con la cuenta que vas a dejar, abre tu comida', 'DINERO.comida: solo la persona puede cerrarlo'],
   ['apps/web/app/admin/ColasFusion.tsx', 'x.es.includes("Dile: «")', 'x.es === ""', 'la hoja dice qué contarle a la persona'],
   ['apps/web/app/admin/ColasFusion.tsx', ' solo si escribe con la cuenta que se va', '', 'solo se le cuenta a quien escribe con ella'],
