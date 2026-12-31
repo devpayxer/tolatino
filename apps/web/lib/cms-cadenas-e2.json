@@ -21233,6 +21233,7 @@
   {"id":"NEG-PANEL-COCINA.e2-335ddf481a03","es":"¿NECESITAS MÁS TIEMPO?","en":"NEED MORE TIME?","max_len":40,"locked":false,"n":1,"donde":["app/panel/Cocina.tsx"]},
   {"id":"NEG-PANEL-COCINA.e2-344fcb527567","es":"MÁS MINUTOS","en":"MORE MINUTES","max_len":40,"locked":false,"n":1,"donde":["app/panel/Cocina.tsx"]},
   {"id":"NEG-PANEL-COCINA.e2-4ba02ff077d9","es":"Cada toque le avisa al cliente con la hora nueva.","en":"Each tap tells the client the new time.","max_len":80,"locked":false,"n":1,"donde":["app/panel/Cocina.tsx"]},
+  {"id":"NEG-PANEL-COCINA.e2-5b23b51db5f0","es":"A este pedido no le caben más minutos. Si va a tardar más, llama al cliente.","en":"This order can’t take more minutes. If it will take longer, call the client.","max_len":120,"locked":false,"n":1,"donde":["app/panel/Cocina.tsx"]},
   {"id":"NEG-PANEL-COCINA.e2-5f2248be9f7a","es":"EN COCINA","en":"COOKING","max_len":40,"locked":false,"n":2,"donde":["app/panel/Cocina.tsx","app/repartidor/Repartidor.tsx"]},
   {"id":"NEG-PANEL-COCINA.e2-7ba123bd9456","es":"El cliente recibe el aviso con el motivo. No se puede deshacer.","en":"The client gets the notice with the reason. This cannot be undone.","max_len":100,"locked":false,"n":1,"donde":["app/panel/Cocina.tsx"]},
   {"id":"NEG-PANEL-COCINA.e2-8045ba9526cf","es":"Ya no entran pedidos nuevos. Termina estos como siempre: nada se cancela solo.","en":"No new orders come in. Finish these as usual: nothing is cancelled automatically.","max_len":130,"locked":false,"n":1,"donde":["app/panel/Cocina.tsx"]},
