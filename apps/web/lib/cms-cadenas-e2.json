@@ -17621,6 +17621,7 @@
   {"id":"APP-LIMPIO-BUSCAR.e2-0a00405504d5","es":"Todas (17)","en":"All (17)","max_len":40,"locked":false,"n":1,"donde":["app/(app)/limpio/Buscar.tsx"]},
   {"id":"APP-LIMPIO-BUSCAR.e2-2d09af2efb18","es":"Negocio, plato o servicio","en":"Business, dish or service","max_len":40,"locked":false,"n":1,"donde":["app/(app)/limpio/Buscar.tsx"]},
   {"id":"APP-LIMPIO-BUSCAR.e2-6be0ef675813","es":"Buscar hablando","en":"Search by voice","max_len":40,"locked":false,"n":2,"donde":["app/(app)/limpio/Buscar.tsx"]},
+  {"id":"APP-LIMPIO-BUSCAR.e2-81f8bb2ae3cb","es":"Sugerencias","en":"Suggestions","max_len":40,"locked":false,"n":1,"donde":["app/(app)/limpio/Buscar.tsx"]},
   {"id":"APP-LIMPIO-BUSCAR.e2-8bdb48eac5b6","es":"Te escucho","en":"Listening","max_len":40,"locked":false,"n":1,"donde":["app/(app)/limpio/Buscar.tsx"]},
   {"id":"APP-LIMPIO-BUSCAR.e2-8cc928876fda","es":"Lo último que buscaste","en":"Your recent searches","max_len":40,"locked":false,"n":1,"donde":["app/(app)/limpio/Buscar.tsx"]},
   {"id":"APP-LIMPIO-BUSCAR.e2-ee31e2701761","es":"Parar","en":"Stop","max_len":40,"locked":false,"n":1,"donde":["app/(app)/limpio/Buscar.tsx"]},
