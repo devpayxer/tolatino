@@ -34,7 +34,7 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Qué mirar:** con la app nueva encendida en el sandbox, abre Sabor Dominicano, Barbería El Primo, Autos El Cibao, Rentas Hazleton Latino y Supermercado La Cosecha, en el teléfono y en la computadora, y pide algo en cada uno.
 
 ## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
-- **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
+- **Apagar una función con algo sin terminar (aprobado por el fundador, MN):** no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
 
 ## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
 - **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.
