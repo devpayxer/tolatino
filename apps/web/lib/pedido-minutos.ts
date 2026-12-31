@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { cfgSql } from "./config";
 import { db, txAuditada, type AlGuardar } from "./db";
 import { verNumero, VIGENTE_SQL } from "./pedido-tarde-comun";
-import { TOQUES_MIN, type MasMin } from "./pedido-minutos-comun";
+import { MIN_ACEPTAR, TOQUES_MIN, type EnCuanto, type MasMin } from "./pedido-minutos-comun";
 
 /* C-4a (K1, regla 1) · «Más minutos» en un pedido de Comida o Mercados ya aceptado, todavía no listo y antes de la hora prometida. Comparado con DoorDash Merchant (sumar minutos de cinco en
    cinco) y Uber Eats Manager (el cliente ve la hora nueva al momento). Lo decide el servidor:
@@ -20,7 +20,37 @@ const NO_ENCARGO = `not exists (select 1 from operation_encargos e where e.opera
 const PROMETE = VIGENTE_SQL;
 /* Solo ANTES de la hora prometida vigente: pasada esa hora ya no se suman minutos (se propone otra hora). La misma en el servidor y en lo que enseña el panel. */
 const A_TIEMPO = `coalesce(${PROMETE} > clock_timestamp(), false)`;
-const HORA = `to_char(${PROMETE} at time zone c.timezone, 'FMHH12:MI AM')`;
+/* Lo que se adelantó al aceptar (listo_antes, abajo) se le quita solo a la hora que se DICE; las reglas de tardanza siguen contando desde la promesa. */
+const HORA = `to_char((${PROMETE} - make_interval(mins => coalesce(entero_o_nulo(o.details->>'listo_antes'), 0)::int)) at time zone c.timezone, 'FMHH12:MI AM')`;
+
+/* 31 dic (Panel nuevo; plan: docs/diseno/plan/panel-minutos-al-aceptar.md) · «¿En cuánto está listo?» al aceptar. Solo un pedido de Comida sin fecha ni hora pedida y sin petición de alergia por
+   contestar: los demás ya tienen su hora. Corre dentro de cambiarPaso, con el pedido ya bloqueado y antes de aceptarlo.
+   · La diferencia con la hora que ya se calculó es UNA, en minutos enteros y hacia arriba, y se suma a la hora de estar listo y a la de llegada.
+   · Si es más tiempo, cuenta como minutos de más (extra_min), con el mismo tope que «Más minutos». Si es menos, extra_min se queda en 0 y se anota aparte: la primera promesa no cambia y nada de lo que
+     se cuenta desde ella (ir tarde, cancelarse sola) llega antes por haber prometido menos. */
+const ELIGE = `(o.kind = 'order' and not o.mayoreo and o.status = 'pending' and o.scheduled_at is null and o.ready_at is not null and alergia_espera(o.id) is null and not exists (select 1 from operation_encargos e where e.operation_id = o.id))`;
+const TOPE = `least(60, ${cfgSql("pedido_extra_max_min")})`;
+export async function listoEn(c: PoolClient, opId: string, min: number): Promise<{ es: string; en: string } | null> {
+  if (!(MIN_ACEPTAR as readonly number[]).includes(min)) return { es: "Escoge 15, 25 o 40 minutos.", en: "Pick 15, 25 or 40 minutes." };
+  const o = (await c.query<{ puede: boolean; d: number; tope: number }>(
+    `select ${ELIGE} as puede, ceil(extract(epoch from clock_timestamp() + make_interval(mins => $2::int) - o.ready_at) / 60)::int as d, ${TOPE} as tope from operations o where o.id = $1::bigint`, [opId, min])).rows[0];
+  if (!o?.puede) return { es: "Este pedido ya tiene su hora: acéptalo sin escoger los minutos.", en: "This order already has its time: accept it without picking the minutes." };
+  if (o.d > o.tope) return { es: `Son más de ${o.tope} minutos de lo que se le dijo al cliente. Escoge menos.`, en: `That is over ${o.tope} minutes more than the client was told. Pick less.` };
+  await c.query(
+    `update operations o set ready_at = o.ready_at + make_interval(mins => $2::int), extra_min = greatest(0, $2::int), updated_at = now(),
+            details = o.details || case when $2::int < 0 then jsonb_build_object('listo_antes', -$2::int) else '{}'::jsonb end
+              || case when jsonb_typeof(o.details->'eta'->'d1') = 'number' and jsonb_typeof(o.details->'eta'->'d2') = 'number'
+                      then jsonb_build_object('eta', (o.details->'eta') || jsonb_build_object('d1', (((o.details->'eta'->>'d1')::int + $2::int) % 1440 + 1440) % 1440, 'd2', (((o.details->'eta'->>'d2')::int + $2::int) % 1440 + 1440) % 1440)) else '{}'::jsonb end
+      where o.id = $1::bigint`, [opId, o.d]);
+  return null;
+}
+/* Lo que el panel enseña (null: este pedido no los escoge). Solo los que caben en el tope, para no ofrecer uno que el servidor va a rechazar. */
+export async function enCuantoDe(negocio: string, opId: string): Promise<EnCuanto | null> {
+  const o = (await db().query<{ falta: number; tope: number }>(
+    `select ceil(extract(epoch from o.ready_at - now()) / 60)::int as falta, ${TOPE} as tope from operations o where o.id = $1::bigint and o.business_id = $2 and ${ELIGE}`, [opId, negocio])).rows[0];
+  const min = o ? MIN_ACEPTAR.filter((m) => m - o.falta < o.tope) : [];
+  return o && min.length ? { falta: o.falta, min } : null;
+}
 
 export async function pedirMinutos(x: { negocio: string; numero: string; min: number; actorId: string }, alGuardar?: AlGuardar): Promise<ResMin> {
   if (!/^(?:M-)?\d{1,12}$/.test(x.numero)) return no("Ese pedido no existe.", "That order does not exist.");

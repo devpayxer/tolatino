@@ -308,6 +308,7 @@ export type DetallePed = Fila & {
   tarde: boolean; // A-1 · lleva en camino más que su plazo
   sinQuien: "apagada" | "sin_repartidor" | null; // P-2b · un encargo con entrega por aceptar y hoy nadie que lo lleve
   masMin: import("./pedido-minutos-comun").MasMin | null; // C-4a · «Más minutos»: cuántos lleva y hasta cuántos (null = no se le pueden pedir)
+  enCuanto: import("./pedido-minutos-comun").EnCuanto | null; // panel nuevo · «¿En cuánto está listo?» antes de aceptar (null = ya tiene su hora)
   personal: Array<import("./encargos").Personalizado>; // P-2 · lo que pidió el cliente en un encargo (texto y foto), por línea (lineas[].id)
   resena: import("./resena-pedir").EstadoPedir | null; // 9n-2 · «Pedir reseña» (solo en un pedido entregado)
   // 9n · El código de recogida (solo el negocio lo ve), la prueba de la entrega, la oferta abierta y los mensajes del repartidor al cliente.
@@ -426,6 +427,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
         cierreTarde: o.status === "cancelled" ? (await T.cierreTarde({ negocio }, numero))?.negocio ?? null : null }; })()),
     sinQuien: o.enc && o.mode === "delivery" && o.status === "pending" ? await (await import("./encargo-no-entregado")).sinQuienLoLleve(negocio) : null,
     ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null, driveNo: await P.drivePorQueNo(negocio, numero) }; })() : { drive: null, driveAntes: null, driveNo: null }),
+    enCuanto: o.status === "pending" && !o.enc && !soloVer ? await (await import("./pedido-minutos")).enCuantoDe(negocio, o.id) : null,
     masMin: o.status === "confirmed" && !o.enc ? await (await import("./pedido-minutos")).masMinDe(negocio, o.id) : null,
     personal: o.enc ? await (await import("./encargos")).leerPersonalizado(o.id, { negocio }) : [],
     resena: o.status === "done" ? await (await import("./resena-pedir")).estadoPedirResena(negocio, numero) : null,
@@ -445,7 +447,7 @@ export type ResPaso = { ok: true; soltada?: import("./devolucion-cancelar").Solt
 export type Recoge = { codigo?: string | null; identificacion?: boolean };
 /* C-6 · peticion: quien toca «Aceptar» lo hace desde la petición de alergia, que tiene delante. cliente: quien pidió aprueba el cambio que le propuso el negocio (solo vale para aceptar
    y solo si hay un cambio esperándolo). */
-export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar, x: { peticion?: boolean; cliente?: boolean; motivo?: { m: string; t: string | null } | null; recoge?: Recoge /* F-2 · el código o la identificación, al entregar uno del Fogón */ } = {}): Promise<ResPaso> {
+export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar, x: { peticion?: boolean; cliente?: boolean; motivo?: { m: string; t: string | null } | null; recoge?: Recoge /* F-2 · el código o la identificación, al entregar uno del Fogón */; min?: number /* en cuánto está listo, al aceptar */ } = {}): Promise<ResPaso> {
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
@@ -481,6 +483,11 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (paso === "entregado" && o.alcohol) {
       if (o.mode === "pickup" && o.stage !== "ready") return { ok: false, msg: { es: "Este pedido lleva alcohol: márcalo listo y revisa la identificación antes de entregarlo.", en: "This order has alcohol: mark it ready and check the ID before handing it over." } };
       const m = await (await import("./alcohol-entrega")).motivoEntrega(c, o.id);
+      if (m) return { ok: false, msg: m };
+    }
+    // 31 dic · «¿En cuánto está listo?»: con el pedido bloqueado y antes de aceptarlo; si no vale, no se acepta. El tiempo lo escoge el negocio, nunca el cliente que aprueba un cambio.
+    if (x.min !== undefined) {
+      const m = paso !== "aceptar" || x.cliente ? { es: "Este pedido ya cambió. Actualiza la pantalla.", en: "This order already changed. Refresh the screen." } : await (await import("./pedido-minutos")).listoEn(c, o.id, x.min);
       if (m) return { ok: false, msg: m };
     }
     // C-6 · La petición de alergia se contesta con el pedido, en esta transacción: entran los dos pasos o ninguno. Sin contestarla, «Aceptar» no acepta (la base lo repite).

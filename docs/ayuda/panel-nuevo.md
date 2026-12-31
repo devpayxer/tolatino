@@ -40,6 +40,11 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 - La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Toca un pedido para abrirlo y contestarlo; los nuevos también se aceptan desde **Inicio**. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla, con el menú de abajo a la vista. Uno listo para recoger dice la hora que se le dio al cliente.
 - **El detalle** muestra los pasos (Nuevos, Preparando y Listos; en un delivery, también En camino). Un delivery que lleva tu equipo no se marca listo aparte: al salir en camino quedan hechos los dos. Muestra también lo que pidió, la nota del cliente si la hay y la cuenta.
 - Un pedido nuevo de comida tiene **Aceptar** y **No puedo**, y el tiempo que te queda para contestar. Con **No puedo** escoges el motivo, que lee el cliente, y confirmas con **Rechazar pedido**.
+- **¿En cuánto está listo?** Al abrir un pedido nuevo escoges 15, 25 o 40 minutos antes de **Aceptar**. Sale marcado el más cercano al tiempo que ya se calculó con tu preparación. El cliente ve esa hora, y es la que usan los avisos y DoorDash.
+  - Si tu preparación pasa de 45 minutos, sale primero y marcado tu tiempo de siempre.
+  - Si aceptas desde **Inicio**, no se pregunta: queda la hora ya calculada.
+  - No sale en un pedido con hora o fecha pedida ni con una petición de alergia por contestar.
+  - Lo que escojas de más cuenta en el tope de **Más minutos** (60 en total si To'Latino no lo cambia); un tiempo que lo pase no se ofrece. Escoger menos no adelanta cuándo el pedido se considera tarde.
 - **Más minutos** se piden **después de aceptar**, mientras no esté listo. Cada toque le avisa al cliente la hora nueva.
 - **La cuenta:** comida, delivery, propina, cupón, impuesto, cargo de To'Latino y total. Quien lleva Cobros y plan ve además lo que le queda al negocio: a lo que pagó el cliente se le resta lo devuelto, el cargo de To'Latino (no es tuyo) y la **comisión**, y da **Te queda**.
 - **¿Quién lo lleva?** En un delivery que lleva tu equipo ves quién lo tiene, o escoges a un repartidor tuyo u ofreces a los que están en línea. **Repartidor de To'Latino** dice «Todavía no está en tu ciudad» y no se puede tocar.
@@ -120,6 +125,11 @@ Ya no es una entrada del menú. Cada cosa está así:
 - The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Tap an order to open it and answer it; new ones can also be accepted from **Home**. On a delivery you see who is taking it. On a computer the order opens beside it; on a phone, on its own screen, with the bottom menu still in view. One ready for pickup shows the time the client was given.
 - **The detail** shows the steps (New, Preparing and Ready; on a delivery, also On the way). A delivery your team carries is not marked ready separately: when it goes out, both are done. It also shows what they ordered, the client's note if there is one and the totals.
 - A new food order has **Accept** and **I can’t**, plus the time you have left to reply. With **I can’t** you pick a reason, which the client reads, and confirm with **Decline order**.
+- **How soon is it ready?** When you open a new order, pick 15, 25 or 40 minutes before **Accept**. The one closest to the time already worked out from your prep time comes selected. The client sees that time, and notices and DoorDash use it.
+  - If your prep time is over 45 minutes, your usual time comes first and selected.
+  - If you accept from **Home**, it is not asked: the time already worked out stays.
+  - It does not show on an order with a requested time or date, or with an allergy request to answer.
+  - Any extra time you pick counts toward the **More minutes** limit (60 in total unless To'Latino changes it); a time over the limit is not offered. Picking less does not make the order count as late any sooner.
 - **More minutes** are asked **after accepting**, while it is not ready. Each tap tells the client the new time.
 - **Totals:** food, delivery, tip, coupon, tax, To'Latino fee and total. Whoever has Payouts and plan also sees what the business keeps: from what the client paid it takes off refunds, the To'Latino fee (not yours) and the **commission**, and gives **You keep**.
 - **Who takes it?** On a delivery your team handles, you see who has it, or you pick one of your drivers or offer it to those online. **To'Latino driver** says “Not in your city yet” and cannot be tapped.

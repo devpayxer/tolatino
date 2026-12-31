@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AvanceLimpio, BotonLimpio, conCentavos, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { abre } from "@/lib/equipo-partes";
+import { marcadoDe } from "@/lib/pedido-minutos-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { FilaViva } from "@/lib/pedidos";
 import type { Ctx } from "../Panel";
@@ -80,6 +81,13 @@ function Contesta({ c, va }: { c: Ctx; va: [string, string] }) {
   return <AvanceLimpio ambar pct={100 - avance(va, t)} t={s >= 3600 ? c.E2(`Contesta antes de las ${l}`, `Reply before ${l}`) : c.E2(`Contesta en ${l}`, `Reply within ${l}`)} />;
 }
 
+/* «¿En cuánto está listo?»: como en el modelo. Si faltan más de 45 minutos sale primero el tiempo que ya se calculó, marcado. */
+function EnCuantoEsta({ c }: { c: Ctx }) {
+  const x = c.ped!.det!, q = x.enCuanto; if (!q) return null;
+  const k = `min:${x.numero}`, m = marcadoDe(q), on = (c.ui[k] as number | undefined) ?? m;
+  return <PanelBloquesLimpio bloques={[{ type: "chips", k: c.E2("¿En cuánto está listo?", "How soon is it ready?"), items: [...(m ? [] : [0]), ...q.min].map((n) => ({ l: `${n || q.falta} min`, v: on === n ? "selected" : "filter", onClick: () => c.setUi({ [k]: n }) })) }]} atras="" />;
+}
+
 const clic = (a: Accion | undefined, c: Ctx) => ({ disabled: c.pending || a?.off, onClick: () => a?.onClick?.() });
 /* «Quién lo lleva»: quien ya lo tiene, la oferta abierta o a quién dárselo. */
 function Quien({ c, bs }: { c: Ctx; bs: Bloque[] }) {
@@ -122,6 +130,7 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
         <p className="lm-in">{!del && !x.encargo && v ? comoLlega(c, v) : del ? `Delivery${mi != null ? `, ${mi} mi` : ""}` : E2("Recoger", "Pickup")}. {x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}. ` : ""}#{x.numero}</p></div>
       {vivo ? <PasosLimpio pasos={pasos} ya={ya} l={E2("Cómo va el pedido", "Order progress")} /> : <div className="lm-nt"><span>{es ? x.s.es : x.s.en}</span></div>}
       {x.st === "pend" && v?.va ? <Contesta c={c} va={v.va} /> : x.st === "ok" && v?.va ? <AvanceLimpio pct={avance(v.va, c.ahora)} t={E2(`Listo a las ${horaDe(c, v.va[1])}`, `Ready at ${horaDe(c, v.va[1])}`)} /> : null}
+      {x.st === "pend" && !pieF ? <EnCuantoEsta c={c} /> : null}
       <PanelBloquesLimpio bloques={antes} atras={at} />
       <Quien c={c} bs={bs} />
       <div>{items.map((l, i) => l.img ? <PanelBloquesLimpio key={i} bloques={[{ type: "rows", items: [l] }]} atras={at} /> : <div key={i} className="lm-li"><span>{l.t.replace(" × ", " ")}{l.s ? <small>{l.s}</small> : null}</span><span>{conCentavos(String(l.r ?? ""))}</span></div>)}</div>
