@@ -131,7 +131,7 @@ export function barraMercado(v: Me, ver: () => void): BarraD {
   if (may && (may.C.n || !v.mp.prods.length)) return { t: may.C.n ? usd(may.C.sub) : E2("Por caja", "By the case"), s: may.cat.minimo ? `${E2("Mínimo", "Minimum")} ${usd(may.cat.minimo)}` : E2("Sin mínimo", "No minimum"), cta: E2("Ordenar", "Order"), al: may.C.n ? may.ordenar : ver };
   if (v.mio && v.tot.n) return { t: `${E2("Estimado", "Estimate")} ${usd(v.tot.est)}`, s: v.tot.lb > 0 ? E2("Se cobra lo que pese", "You pay what it weighs") : `${v.tot.n} ${v.tot.n === 1 ? E2("producto", "item") : E2("productos", "items")}`, cta: E2("Ver pedido", "View order"), al: v.verPedido };
   const d = datosDe(v)[0]!;
-  return v.ord ? { t: v.h.env && v.h.pk ? E2("Delivery o recoger", "Delivery or pickup") : v.h.env ? "Delivery" : E2("Para recoger", "For pickup"), s: v.h.pk ? `${d.k}: ${d.v}` : undefined, cta: E2("Comprar", "Shop"), al: ver } : { t: E2("Compras en el local", "Shop in store"), s: v.mp.negocio.direccion ?? undefined, cta: E2("Cómo llegar", "Directions"), al: v.llegar };
+  return v.ord ? { t: v.h.env && v.h.pk ? E2("Delivery o recoger", "Delivery or pickup") : v.h.env ? "Delivery" : E2("Para recoger", "For pickup"), s: v.h.pk ? (v.h.env ? `${d.k}: ${d.v.charAt(0).toLowerCase()}${d.v.slice(1)}` : d.v) : undefined, cta: E2("Comprar", "Shop"), al: ver } : { t: E2("Compras en el local", "Shop in store"), s: v.mp.negocio.direccion ?? undefined, cta: E2("Cómo llegar", "Directions"), al: v.llegar };
 }
 export function LadoMercado({ v, ver, estado, abierto }: { v: Me; ver: () => void; estado: string; abierto: boolean }) {
   const b = barraMercado(v, ver);

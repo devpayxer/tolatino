@@ -73,9 +73,14 @@ function Pide({ v }: { v: CtlResenas }) {
 }
 const Escribir = ({ v }: { v: CtlResenas }) => v.r.propio ? null : <button type="button" className="lc-b2 lcr-anc" onClick={v.escribir}>{v.r.tengo ? E(v.es)("Ver tu reseña", "See your review") : E(v.es)("Escribir una reseña", "Write a review")}</button>;
 
+/* Cuántas son de alguien que compró, reservó o visitó. En su pestaña y en el Resumen, con 5 reseñas o más. */
+function Verif({ v }: { v: CtlResenas }) {
+  const { r, es } = v, T = E(es), vl = r.negocio.verL, okVer = r.ver > 0 && (!vl || vl.ok != null);
+  return <p className="lcr-ver" data-si={okVer ? "" : undefined}><Ic n={okVer ? "ok" : "gente"} s={17} />{vl ? (okVer ? `${r.ver} ${bajito(vl.ok ?? "")}` : enFrase(vl.no)) : okVer ? T(`${r.ver} verificadas por pedido o reserva`, `${r.ver} verified by order or booking`) : T("Reseñas de visitantes, aún sin pedidos verificados", "Visitor reviews, no verified orders yet")}</p>;
+}
 /* En el Resumen, debajo de las notas: «tu pedido de hoy», las primeras (dos; tres en Free, como las manda el servidor) y el botón (sin reseñas, el botón ya lo pone la página). */
 export function ResenasDeResumen({ v }: { v: CtlResenas }) {
-  return <>{<Pide v={v} />}{v.r.destacadas.map((c) => <Resena key={c.id} v={v} c={c} corta />)}{v.r.n > 0 ? <Escribir v={v} /> : null}</>;
+  return <>{v.r.n >= 5 && v.r.avg != null ? <Verif v={v} /> : null}<Pide v={v} />{v.r.destacadas.map((c) => <Resena key={c.id} v={v} c={c} corta />)}{v.r.n > 0 ? <Escribir v={v} /> : null}</>;
 }
 
 export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMenu: () => void }) {
@@ -94,7 +99,7 @@ export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean;
   };
   useEffect(() => { if (r.n > 0) void pedir(q, null, false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cambiar = (o: Partial<typeof q>) => { const nq = { ...q, ...o }; setQ(nq); void pedir(nq, null); };
-  const filt = q.f !== "all" || !!q.star, rich = r.n >= 5 && r.avg != null, asp = aspectos(v).map((x) => ({ k: enFrase(x.k), v: x.v })), vl = r.negocio.verL, okVer = r.ver > 0 && (!vl || vl.ok != null);
+  const filt = q.f !== "all" || !!q.star, rich = r.n >= 5 && r.avg != null, asp = aspectos(v).map((x) => ({ k: enFrase(x.k), v: x.v })), vl = r.negocio.verL;
   const FL: [string, string][] = [["all", T("Todas", "All")], ...(vl && vl.ok == null ? [] : [["ver", T("Confirmadas", "Verified")] as [string, string]]), ["ph", T("Con fotos", "With photos")],
     ...(r.negocio.pro ? [["reply", T("Con respuesta", "Replied")] as [string, string]] : []), ["crit", T("Críticas, 1 a 3 ★", "Critical, 1 to 3 ★")]];
   const SO: [string, string][] = [["rec", T("Más recientes", "Newest")], ["help", T("Más útiles", "Most helpful")], ["hi", T("Más altas", "Highest")], ["lo", T("Más bajas", "Lowest")]];
@@ -111,7 +116,7 @@ export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean;
       {rich ? <Notas nota={r.avg!} n={r.n} l={cuantas(r.n)} datos={asp} />
         : r.n ? <div className="lcr-vac"><b>{T(`${r.n} ${r.n === 1 ? "reseña" : "reseñas"} en To'Latino`, `${r.n} ${r.n === 1 ? "review" : "reviews"} on To'Latino`)}</b><p className="lc-gris">{T("Con menos de 5 reseñas no mostramos promedio.", "With fewer than 5 reviews we show no average.")}</p></div>
         : <div className="lcr-vac"><b>{T("Aún sin reseñas", "No reviews yet")}</b><p className="lc-gris">{T("¿Ya fuiste? Cuéntanos cómo te fue.", "Been there? Tell us how it went.")}</p></div>}
-      {rich ? <p className="lcr-ver" data-si={okVer ? "" : undefined}><Ic n={okVer ? "ok" : "gente"} s={17} />{vl ? (okVer ? `${r.ver} ${bajito(vl.ok ?? "")}` : enFrase(vl.no)) : okVer ? T(`${r.ver} verificadas por pedido o reserva`, `${r.ver} verified by order or booking`) : T("Reseñas de visitantes, aún sin pedidos verificados", "Visitor reviews, no verified orders yet")}</p> : null}
+      {rich ? <Verif v={v} /> : null}
       {asp.length ? <p className="lcr-nota">{rich ? null : <><b>{enFrase(aspTit(v))}: </b>{asp.map((a) => `${a.k} ${a.v}`).join(", ")}. </>}{aspNota(v)}</p> : null}
       {rich ? <div className="lcr-barras" role="group" aria-label={T("Filtrar por estrellas", "Filter by stars")}>{r.bars.map(([n, p]) => <button key={n} type="button" aria-pressed={q.star === n} aria-label={T(`${n} estrellas, ${p}%`, `${n} stars, ${p}%`)} onClick={() => cambiar({ star: q.star === n ? 0 : n })}><span>{n} ★</span><i><i style={{ width: `${p}%` }} /></i><span>{p}%</span></button>)}</div> : null}
       {r.temas?.length ? <div data-bloque="temas"><h3>{T("Lo que más mencionan", "What people mention most")}</h3><ul className="lcr-temas">{r.temas.map((x) => <li key={x.k}>{enFrase(es ? x.es : x.en)}, {x.n}</li>)}</ul><p className="lcr-nota">{T("Cuántas reseñas lo mencionan. Sale de lo que escriben los clientes.", "How many reviews mention it. Taken from what customers write.")}</p></div> : null}

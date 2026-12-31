@@ -82,3 +82,6 @@
 .lcn-ext{margin-top:26px}.lcn-ext>p{margin-top:6px;line-height:1.5}[data-lc] .lcn-dts{margin-top:10px}[data-lc] .lcn-dts div{padding:13px 0;border-bottom:1px solid var(--l)}[data-lc] .lcn-dts dt{color:var(--g);font-size:14.5px}[data-lc] .lcn-dts dd{margin:2px 0 0;font-weight:600;line-height:1.45}
 [data-lc] .lcn-como{display:grid;gap:14px;margin-top:14px;counter-reset:n}[data-lc] .lcn-como li{display:flex;gap:12px;line-height:1.45;counter-increment:n}[data-lc] .lcn-como li::before{content:counter(n);flex:none;width:28px;height:28px;border-radius:50%;background:var(--vs);color:var(--vt);font-weight:700;font-size:14px;display:grid;place-items:center}
 [data-lc] .lcn-leg{margin-top:18px;font-size:15px;line-height:1.5}[data-lc] .lct-has{margin:14px 0 0;font-size:15.5px}
+.lcn-arr:not(:empty){margin-top:14px}
+[data-lc] .lc-hoja section>h3:first-child{margin-top:22px}
+[data-lc] .lcn-cab h1 .lcn-logo{display:inline-block;width:1.45em;height:1.45em;border-radius:50%;object-fit:cover;vertical-align:-.36em;margin-right:.35em}

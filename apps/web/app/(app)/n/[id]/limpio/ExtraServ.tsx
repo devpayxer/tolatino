@@ -1,3 +1,4 @@
+"use client";
 /* 30 dic (MG) · Lo que va debajo de «Hoy» en el Resumen de Salud, Profesionales, Fiestas y Transporte: los datos y «Cómo funciona».
    Los textos salen de cada categoría (saDatos, prDatos, fiDatos, viDatos): los mismos de la vista de siempre. */
 import { recoger } from "@tolatino/ui/limpio-cliente";
