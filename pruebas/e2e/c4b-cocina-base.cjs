@@ -34,7 +34,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     console.log('Quién puede');
     const otro = await persona('Ajeno'); ok((await C.cocinaDe(B, otro)) === null && !(await hecha(p.numero, G.id, true, otro)).ok && (await C.ticketDe(B, otro, p.numero)) === null, 'quien no atiende pedidos ahí, nada');
     const mal = async (s, v) => { try { await q(s, v); return null; } catch (e) { return e.hint; } };
-    const E2 = (await q1(`select id::text from cocina_estaciones where business_id <> $1 limit 1`, [B]))?.id; ok((await mal(`insert into operation_estaciones (operation_id, estacion_id) values ($1::bigint, $2::bigint)`, [id, E2 ?? '9999999999'])) === 'estacion_ajena', 'la base no deja una estación ajena');
+    const E2 = (await q1(`select id::text from cocina_estaciones where business_id <> $1 limit 1`, [B]))?.id; ok((await mal(`insert into operation_estaciones (operation_id, estacion_id) values ($1::bigint, $2::bigint)`, [id, E2 ?? '999999999'])) === 'estacion_ajena', 'la base no deja una estación ajena');
     r = await tx((c) => C.quitarEstacion(c, B, FR.id)); ok(r.ok, 'se quita una estación'); o = (await C.cocinaDe(B, DU)).pedidos.find((x) => x.numero === p.numero); ok(de(null).includes('Ensalada'), 'y sus platos pasan a General', o.piezas);
 
     console.log('El ticket');

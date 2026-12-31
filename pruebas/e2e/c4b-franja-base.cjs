@@ -13,7 +13,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     r = await pideYAcepta(L(1)); ok(r.ok && !(await lo(r.numero)).franja, 'sin tope, un pedido no apunta franja', r);
     await flag('comida.tope_franja', ['hzl']);
     for (const [a, b] of [[0, null], [201, null], [1.5, null], [null, 1001], ['2', null]]) { r = await pon(a, b); ok(!r.ok && !!r.msg.en, `no vale ${JSON.stringify([a, b])}`, r); }
-    await q(`update business_stats_cache set plan = 'free' where business_id = $1`, [B]); r = await pon(1, null); ok(!r.ok && /Pro/.test(r.msg.es), 'es de Pro', r); r = await pon(null, null); ok(r.ok, 'quitarlo se puede sin Pro', r); await q(`update business_stats_cache set plan = 'pro' where business_id = $1`, [B]);
+    await q(`update business_stats_cache set plan = 'free' where business_id = $1`, [B]); r = await pon(1, null); ok(!r.ok && /plan/.test(r.msg.es), 'es de Pro', r); r = await pon(null, null); ok(r.ok, 'quitarlo se puede sin Pro', r); await q(`update business_stats_cache set plan = 'pro' where business_id = $1`, [B]);
 
     console.log('Por pedidos');
     r = await pon(1, null); ok(r.ok && r.v.pedidos === 1, 'uno cada 15 minutos', r);

@@ -104,6 +104,15 @@ const traducir = (codigo: string | null): { es: string; en: string } => { const 
 /* ── Simulador (solo sandbox): tarjetas de prueba como las de Stripe. El número nunca llega al servidor: el navegador
    manda pm_sim_<marca>_<últimos4>. 0002 = rechazada · 9995 = sin fondos · 0069 = vencida · el resto, aprobada. ── */
 const SIM_PM = /^pm_sim_(visa|mc|amex|disc)_(\d{4})(?:_[0-9a-f]{8})?$/;
+/* C-7b · Las carteras del simulador: pm_sim_apple_visa_4242, pm_sim_google_mc_4444 (una tarjeta detrás, con sus mismos números de prueba) y pm_sim_cashapp_0000
+   (sin tarjeta: siempre se aprueba en su app, como en Stripe). Solo entran en un pago que declara su cartera (retener › cartera). */
+export type Cartera = "apple" | "google" | "cashapp";
+const SIM_CARTERA = /^pm_sim_(?:(apple|google)_(visa|mc|amex|disc)|(cashapp))_(\d{4})$/;
+const leerSim = (pm: string): { marca: string | null; l4: string | null; n: string; cartera: Cartera | null } | null => {
+  const m = SIM_PM.exec(pm), w = m ? null : SIM_CARTERA.exec(pm);
+  if (m) return { marca: m[1]!, l4: m[2]!, n: m[2]!, cartera: null };
+  return !w ? null : w[3] ? { marca: null, l4: null, n: w[4]!, cartera: "cashapp" } : { marca: w[2]!, l4: w[4]!, n: w[4]!, cartera: w[1] as Cartera };
+};
 function simRechazo(l4: string) { return l4 === "0002" ? "card_declined" : l4 === "9995" ? "insufficient_funds" : l4 === "0069" ? "expired_card" : null; }
 /* 9k · 4000 0027 6000 3184: el banco SIEMPRE pide 3-D Secure (como la tarjeta de prueba de Stripe). 28 nov · También en el cobro fuera de sesión con
    captura automática (cobrarFuera: el cobro de la renta al recoger, el plan del Hogar), como Stripe con esa tarjeta en todo cobro. */
@@ -118,6 +127,7 @@ const SIN_RESPUESTA_SIM = { es: "Tu banco no respondió. Prueba de nuevo en un m
 /* 9k · La huella simulada (card.fingerprint): la misma marca y los mismos 4 dan la misma huella en cualquier cuenta, como una tarjeta física. */
 export const huellaSim = (marca: string, l4: string) => `fpsim${createHash("sha256").update(`tl-sim-card:${marca}:${l4}`).digest("hex").slice(0, 20)}`;
 const huellaDePm = (pm: string) => { const m = SIM_PM.exec(pm); return m ? huellaSim(m[1]!, m[2]!) : null; };
+const VOLVER = () => `${(process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "")}/cuenta`;
 const secretoSim = (pi: string) => `${pi}_secret_sim`;
 
 /* 9k · La verificación pendiente o hecha de este cobro (por la llave que manda el flujo). */
@@ -162,7 +172,7 @@ const simId = (p: string) => `${p}_sim_${randomBytes(9).toString("hex")}`;
    otro cobro: lleva su propia llave (`<idem>-a-<cuenta>`), así un intento (o una verificación del banco) de un vendedor nunca se reusa para otro. Sin él,
    nada cambia: ni un parámetro ni un byte de lo que se manda a Stripe; en el simulador, la misma fila con on_behalf_of null. Quién lo decide:
    lib/cobros.ts › retenerPedido (y lo heredan el extra por peso y la renovación); la base lo exige en payments (0441, payments_alcohol_obo). */
-type InRetener = { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; pago?: string; meta: Record<string, string>; fuera?: boolean; usuario?: Quien; verif?: { kind: "renta"; op: string }; aNombreDe?: string | null };
+type InRetener = { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; pago?: string; meta: Record<string, string>; fuera?: boolean; usuario?: Quien; verif?: { kind: "renta"; op: string }; aNombreDe?: string | null; cartera?: Cartera | null /* C-7b · la que ya comprobó carteras › carteraVale */ };
 const ACCT = /^acct_[A-Za-z0-9_-]{1,200}$/;
 /* 9al-3 · El vendedor pedido: null (lo de siempre), la cuenta (= el destino), o «malo» (otra cuenta o un id que no es de cuenta: no se manda nada). */
 const vendedor = (aNombreDe: string | null | undefined, destino: string): string | null | "malo" => (aNombreDe == null ? null : ACCT.test(aNombreDe) && aNombreDe === destino ? aNombreDe : "malo");
@@ -298,26 +308,26 @@ export const pasarela = {
     // 9 dic (modo por cuenta) · El modo es el de la cuenta del negocio (destino): acct_sim_ al simulador aunque haya clave; una real, a Stripe.
     const modo = modoDe(x.destino);
     if (modo === "simulador") {
-      const m = SIM_PM.exec(x.pm);
-      if (!m) return { ok: false, codigo: "card_declined", mensaje: { es: "Esa tarjeta no es de prueba. En el sandbox usa 4242 4242 4242 4242.", en: "That is not a test card. In the sandbox use 4242 4242 4242 4242." }, definitivo: true };
-      const id = `pi_sim_${idem}`, h = huellaSim(m[1]!, m[2]!);
+      const m = leerSim(x.pm);
+      if (!m || m.cartera !== (x.cartera ?? null)) return { ok: false, codigo: "card_declined", mensaje: { es: "Esa tarjeta no es de prueba. En el sandbox usa 4242 4242 4242 4242.", en: "That is not a test card. In the sandbox use 4242 4242 4242 4242." }, definitivo: true };
+      const id = `pi_sim_${idem}`, h = m.marca && m.l4 ? huellaSim(m.marca, m.l4) : null, ve = { marca: m.marca, ultimos4: m.l4, huella: h };
       const ya = (await db().query<{ id: string; status: string; monto: number }>(`select id, status, amount_cents as monto from sim_intents where id = $1`, [id])).rows[0];
       if (ya && ya.monto !== x.centavos) return { ok: false, codigo: "idempotency_error", mensaje: traducir(null), otraLlave: true }; // S-100 · como Stripe: la misma llave con otro monto es un error
       if (ya?.status === "canceled") return otraVez(ya.id);
-      if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido", marca: m[1]!, ultimos4: m[2]!, huella: h };
+      if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido", ...ve };
       // 9t6 · La renovación fuera de sesión (fuera) ensaya «sin respuesta» como los cobros: ···· 0404 nada sale; ···· 0408 la retención sale y la respuesta
       // se pierde (el siguiente intento con la misma llave dice «retenido», como Stripe con Idempotency-Key).
-      if (x.fuera && m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
-      const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
+      if (x.fuera && m.n === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
+      const r = simRechazo(m.n), pide = m.n === SIM_3DS || m.cartera === "cashapp";
       // 9al-3 · Con el vendedor como Stripe (on_behalf_of; null sin alcohol).
       if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta), obo]);
-      if (x.fuera && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
-      if (!x.fuera && !ya && m[2] === SIM_RETIENE_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM }; // S-144
+      if (x.fuera && m.n === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
+      if (!x.fuera && !ya && m.n === SIM_RETIENE_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM }; // S-144
       if (r) return { ok: false, codigo: r, mensaje: traducir(r), definitivo: true };
-      if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
+      if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), ...ve,
         verificar: x.usuario ? await registrarAccion({ pi: id, base: x.idem, idem, quien: x.usuario, kind: x.verif?.kind ?? "en_sesion", op: x.verif?.op, monto: x.centavos, pm: x.pm, secreto: secretoSim(id) }) : undefined };
-      return { ok: true, pi: id, estado: "retenido", marca: m[1]!, ultimos4: m[2]!, huella: h };
+      return { ok: true, pi: id, estado: "retenido", ...ve };
     }
     if (modo === "apagado") return { ok: false, codigo: "apagado", mensaje: { es: "El pago con tarjeta no está disponible. Paga en el local.", en: "Card payment is not available. Pay at the store." } };
     if (modoPm(x.pm) !== "stripe") return { ok: false, codigo: "modo", mensaje: MEZCLA }; // nunca una tarjeta simulada hacia Stripe
@@ -326,7 +336,9 @@ export const pasarela = {
       const pi = await stripe<{ id: string; status: string; amount?: number; client_secret: string; payment_method?: { card?: { brand?: string; last4?: string; fingerprint?: string } } }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", capture_method: "manual", confirm: true, payment_method: x.pm, customer: x.cliente ?? undefined, off_session: x.fuera ? true : undefined,
         // Tarjeta y billeteras, sin salir de la app. El dinero va al negocio (destino) y To'Latino cobra su comisión.
-        automatic_payment_methods: { enabled: true, allow_redirects: "never" }, application_fee_amount: x.comision, transfer_data: { destination: x.destino },
+        // C-7b · Cash App se aprueba en su app: Stripe la saca de «allow_redirects: never» y pide a dónde volver.
+        ...(x.cartera === "cashapp" ? { payment_method_types: ["cashapp"], return_url: VOLVER() } : { automatic_payment_methods: { enabled: true, allow_redirects: "never" } }),
+        application_fee_amount: x.comision, transfer_data: { destination: x.destino },
         // 9al-3 · Con alcohol, a nombre del negocio (la misma cuenta que el destino); sin alcohol, undefined: el formulario no lo manda (lo de siempre).
         on_behalf_of: obo ?? undefined, metadata: x.meta, expand: ["payment_method"],
       }, { idem: `ret-${idem}`, eco });
@@ -935,8 +947,8 @@ export const pasarela = {
     if (pi.startsWith("pi_sim_")) {
       const s = (await db().query<{ status: string; amount_cents: number; captured_cents: number; card: string }>(`select status, amount_cents, captured_cents, card from sim_intents where id = $1`, [pi])).rows[0];
       if (!s) return null;
-      const m = SIM_PM.exec(s.card);
-      return { estado: s.status, monto: s.amount_cents, capturado: s.captured_cents, secreto: secretoSim(pi), marca: m?.[1] ?? null, ultimos4: m?.[2] ?? null, huella: huellaDePm(s.card) };
+      const m = leerSim(s.card);
+      return { estado: s.status, monto: s.amount_cents, capturado: s.captured_cents, secreto: secretoSim(pi), marca: m?.marca ?? null, ultimos4: m?.l4 ?? null, huella: m?.marca && m.l4 ? huellaSim(m.marca, m.l4) : null };
     }
     try {
       const x = await stripe<{ status: string; amount: number; amount_received: number; client_secret: string; payment_method?: { card?: { brand?: string; last4?: string; fingerprint?: string } } }>(
@@ -944,6 +956,16 @@ export const pasarela = {
       const c = x.payment_method?.card;
       return { estado: x.status, monto: x.amount, capturado: x.amount_received, secreto: x.client_secret, marca: c?.brand ?? null, ultimos4: c?.last4 ?? null, huella: c?.fingerprint ?? null };
     } catch { return null; }
+  },
+  /* C-7b · Con qué cartera se hizo este método de pago, según la pasarela (nunca la pantalla). Nula: una tarjeta escrita. */
+  async carteraDe(pm: string): Promise<Cartera | null | "sin_respuesta"> {
+    if (modoPm(pm) === "simulador") return leerSim(pm)?.cartera ?? null;
+    if (modoPm(pm) !== "stripe") return null;
+    try {
+      const x = await stripe<{ type?: string; card?: { wallet?: { type?: string } | null } }>("GET", `/v1/payment_methods/${encodeURIComponent(pm)}`);
+      const w = x.card?.wallet?.type;
+      return x.type === "cashapp" ? "cashapp" : w === "apple_pay" ? "apple" : w === "google_pay" ? "google" : null;
+    } catch (e) { return e instanceof ErrorStripe && e.estado >= 400 && e.estado < 500 && e.estado !== 429 ? null : "sin_respuesta"; }
   },
   /* Sandbox: el «banco» del simulador contesta la verificación (la hoja la muestra como la de un banco). Solo pasa de requires_action a retenido
      (o cobrado, si era un cobro automático) o a rechazado; nunca en producción ni con Stripe de verdad. */

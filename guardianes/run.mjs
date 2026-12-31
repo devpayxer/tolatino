@@ -31468,6 +31468,7 @@ const guardianes = {
     };
     // [archivo (o «fn:<función de la base>»), fragmento único del texto, por qué vale para fijo e independiente]
     const SITIOS = [
+      ["apps/web/lib/cobro-tardio.ts", "sum(${negocioDeSql(\"k.dado\")})::int as c from operations o join delivery_drivers d on d.id = o.driver_id", "31 dic (C-4b) · el efectivo que dio quien llevó ESE pedido (o.driver_id), fijo o independiente, en el cierre del día del negocio del pedido (o.business_id = $1)"],
       ["apps/web/lib/propina-despues.ts", "from operations o join businesses b on b.id = o.business_id left join delivery_drivers d on d.id = o.driver_id", "30 dic (C-7a) · el nombre de quien llevó ESE pedido (o.driver_id), fijo o independiente, para decir de quién es la propina; el negocio sale del pedido"],
       ["apps/web/lib/propina-despues.ts", "join users u on u.id = o.user_id left join delivery_drivers d on d.id = o.driver_id where p.id = $1::bigint and p.kind = 'tip'", "30 dic (C-7a) · a quien llevó ESE pedido (o.driver_id) se le avisa su propina, fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/pedidos.ts", "(select r.display_name from delivery_drivers r where r.id = o.driver_id) as rep", "28 dic (LU) · el nombre de quien lleva ESE pedido (o.driver_id), fijo o independiente, en la fila del panel nuevo: el mismo que ya dice su detalle; el negocio sale del pedido"],

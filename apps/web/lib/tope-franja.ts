@@ -8,7 +8,8 @@ import { qAcceso } from "./acceso-db";
 type Q = Pool | PoolClient;
 type Bi = { es: string; en: string };
 export type TopeFranja = { pedidos: number | null; platos: number | null };
-export const FRANJA_COCINA = 15, PEDIDOS_MAX = 200, PLATOS_MAX = 1000;
+export const FRANJA_COCINA = 15;
+export const PEDIDOS_MAX = 200, PLATOS_MAX = 1000;
 const BUSCA = 240; // «lo antes posible» no se corre más de cuatro horas
 
 const cabe = (t: TopeFranja, u: { pedidos: number; platos: number } | undefined, n: number): boolean =>
@@ -70,7 +71,7 @@ export async function guardarTope(c: PoolClient, negocio: string, x: unknown): P
   const b = (await c.query<{ on: boolean; pro: boolean; pedidos: number | null; platos: number | null }>(`select b.category_id = 'NEG-FOOD' and flag_en_ciudad('comida.tope_franja', b.city_id) as on, coalesce(s.plan = 'pro', false) as pro, t.pedidos::int, t.platos::int
       from businesses b left join business_stats_cache s on s.business_id = b.id left join cocina_topes t on t.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
   if (!b?.on) return { ok: false, msg: { es: "El tope por franja todavía no está en tu ciudad.", en: "The time-slot limit isn’t available in your city yet." } };
-  if (!b.pro && (pedidos || platos)) return { ok: false, msg: { es: "El tope por franja es parte de Pro.", en: "The time-slot limit is part of Pro." } }; // quitarlo se puede siempre
+  if (!b.pro && (pedidos || platos)) return { ok: false, msg: { es: "El tope por franja no está en tu plan.", en: "The time-slot limit isn’t in your plan." } }; // quitarlo se puede siempre
   await c.query(`insert into cocina_topes (business_id, city_id, pedidos, platos) select id, city_id, $2, $3 from businesses where id = $1 on conflict (business_id) do update set pedidos = excluded.pedidos, platos = excluded.platos, updated_at = now()`, [negocio, pedidos, platos]);
   return { ok: true, antes: { pedidos: b.pedidos, platos: b.platos }, v: { pedidos: pedidos as number | null, platos: platos as number | null } };
 }

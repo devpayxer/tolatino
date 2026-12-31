@@ -88,7 +88,7 @@ export async function estacionHecha(c: PoolClient, negocio: string, persona: str
 async function abre(c: PoolClient, negocio: string): Promise<No | null> {
   const b = (await c.query<{ on: boolean; pro: boolean }>(`select ${PUEDE} from businesses b where b.id = $1`, [negocio])).rows[0];
   if (!b?.on) return no("Las estaciones todavía no están en tu ciudad.", "Stations aren’t available in your city yet.");
-  return b.pro ? null : no("La pantalla por estación es parte de Pro.", "Station screens are part of Pro.");
+  return b.pro ? null : no("La pantalla por estación no está en tu plan.", "Station screens aren’t in your plan.");
 }
 const deLaBase = (e: unknown): No | null => {
   const y = e as { hint?: string; constraint?: string } | null;
@@ -99,11 +99,13 @@ export async function guardarEstacion(c: PoolClient, negocio: string, x: { id: s
   const nombre = String(x?.nombre ?? "").replace(/\s+/g, " ").trim();
   if ([...nombre].length < 2 || [...nombre].length > 24) return no("El nombre va de 2 a 24 letras.", "The name goes from 2 to 24 characters.");
   try {
-    if (x.id === null) return { ok: true, nombre, antes: null, id: (await c.query<{ id: string }>(`insert into cocina_estaciones (business_id, city_id, nombre, sort) select b.id, b.city_id, $2, (select coalesce(max(e.sort), 0) + 1 from cocina_estaciones e where e.business_id = b.id) from businesses b where b.id = $1 returning id::text`, [negocio, nombre])).rows[0]!.id };
-    const a = (await c.query<{ n: string }>(`select nombre as n from cocina_estaciones where id = $2::bigint and business_id = $1 and removed_at is null for update`, [negocio, enteroONulo(x.id)])).rows[0];
-    if (!a) return no("Esa estación ya no está.", "That station is no longer there.");
-    await c.query(`update cocina_estaciones set nombre = $3 where id = $2::bigint and business_id = $1`, [negocio, enteroONulo(x.id), nombre]);
-    return { ok: true, id: x.id, nombre, antes: a.n };
+    if (x.id !== null) {
+      const a = (await c.query<{ n: string }>(`select nombre as n from cocina_estaciones where id = $2::bigint and business_id = $1 and removed_at is null for update`, [negocio, enteroONulo(x.id)])).rows[0];
+      if (!a) return no("Esa estación ya no está.", "That station is no longer there.");
+      await c.query(`update cocina_estaciones set nombre = $3 where id = $2::bigint and business_id = $1`, [negocio, enteroONulo(x.id), nombre]);
+      return { ok: true, id: x.id, nombre, antes: a.n };
+    }
+    return { ok: true, nombre, antes: null, id: (await c.query<{ id: string }>(`insert into cocina_estaciones (business_id, city_id, nombre, sort) select b.id, b.city_id, $2, (select coalesce(max(e.sort), 0) + 1 from cocina_estaciones e where e.business_id = b.id) from businesses b where b.id = $1 returning id::text`, [negocio, nombre])).rows[0]!.id };
   } catch (e) { const m = deLaBase(e); if (m) return m; throw e; }
 }
 export async function quitarEstacion(c: PoolClient, negocio: string, id: string): Promise<{ ok: true; nombre: string } | No> {

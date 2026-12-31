@@ -40,6 +40,7 @@ import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaBoton, diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorFranja, franjaPara, franjasHoy, guardarFranja, LLENA_HORA, LLENA_HOY } from "./tope-franja";
 import { envioPara, zonaDe, type Tramo } from "./tramos-envio";
+import { APRUEBA_CASHAPP, carteraVale, type Cartera } from "./pagos/carteras";
 import { errorRecibe, guardarRecibe, leerRecibe, RECIBE_ALCOHOL, RECIBE_APAGADO, RECIBE_DOORDASH } from "./recibe-otra";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
@@ -572,7 +573,7 @@ export type PedidoIn = {
   listo?: number;                                          // C-4b · los minutos del día en que la pantalla dijo que estaría listo; solo se mira si la cocina está llena y se corre (lib/tope-franja.ts)
   recibe?: unknown;                                         // C-7a · «Es para otra persona»: nombre, teléfono y nota (lib/recibe-otra.ts); sin esto, lo recibe quien pide
   modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref & { guardar?: boolean };
-  pago?: { tipo: "tarjeta" | "efectivo"; pm?: string };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
+  pago?: { tipo: "tarjeta" | "efectivo"; pm?: string; cartera?: string /* C-7b · apple, google o cashapp */ };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
   cupon?: string;                                           // 9n-21 · el código que escribió; el servidor decide si vale y cuánto
   regla: string | null;                                     // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto. Con tarjeta es
                                                             // obligatoria: si falta o ya no rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
@@ -850,10 +851,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (listoMin > listoPide && !(Number(p.listo) >= listoMin)) { await c.query("rollback"); return no(`La cocina está llena: estaría listo a las ${hora(listoMin)}. Confírmalo o elige otra hora.`, `The kitchen is full: it would be ready at ${hora(listoMin)}. Confirm or pick another time.`, { listo: listoMin }); }
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
     // Tarjeta: se retiene el total antes de guardar el pedido (si el banco la rechaza, no hay pedido).
-    let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null;
+    let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null, cartera: Cartera | null = null;
     if (conTarjeta && T?.cuenta && pm) {
+      if (p.pago?.cartera != null) { const w = await carteraVale(b.id, p.pago.cartera, pm, { hoy: !E && !AP && !PCM, alcohol: conAlcohol }); if (!w.ok) { await c.query("rollback"); return no(w.msg.es, w.msg.en, { tarjeta: true }); } cartera = w.cartera; }
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
-      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
+      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno, cartera }, c);
       if (!ret.ok) { await c.query("rollback"); if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
       const retenido: Retenida = { pi: ret.pi, que: { es: "Un pedido de comida que no se guardó", en: "A food order that was not saved" }, monto: total, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {
@@ -861,6 +863,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         // retención verificada se reusa: nada se cobra dos veces). Sin verificación a su nombre, como antes: se suelta y se pide otra tarjeta.
         await c.query("rollback");
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
+        if (v && cartera === "cashapp") return no(APRUEBA_CASHAPP.es, APRUEBA_CASHAPP.en, { tarjeta: true, ...v });
         if (v) { return no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...v }); }
         await soltarSuelta(ret.pi, retenido); return no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el local.", "Your bank asks for an extra verification. Try another card or pay at the store.", { tarjeta: true });
       }
@@ -908,7 +911,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
     if (cup) await c.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`,
       [cup.post, b.id, b.city, userId, opId, cup.code, desc]);
-    if (ret?.ok) await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
+    if (ret?.ok) await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined, cartera });
     // 9dd-2 · El reparto de DoorDash queda congelado con el pedido (la regla que rigió, lo que pagó el cliente, la propina entera y el tope del negocio).
     if (RD && ret?.ok) await congelarDrive(c, opId, RD);
     const lineasId: string[] = [];
