@@ -48,12 +48,12 @@ La persona cuenta su evento. El negocio manda una propuesta. La acepta con el de
 | C18 | Alcohol | Nada: ni barra, ni bartender, ni una línea de propuesta con alcohol | decidido |
 | C19 | Quién va (chef y barra) | Nombre y foto antes del evento, y «No me siento seguro» para los dos | decidido |
 | C20 | Propina | Opcional, al terminar y hasta 7 días después; entera para el negocio | decidido; 7 días, propuesta |
-| C21 | Plan gratis | Cuenta como un pedido del mes al pagar el depósito, no al preguntar | decidido (LL) |
+| C21 | Plan gratis | Cuenta como un pedido del mes **al pedir**, igual que el evento en el local (S-43). El plan decía «al pagar el depósito», pero eso (LL) se decidió para el pastel | construido así; **por decidir** si se pasa al depósito |
 | C22 | Impuesto | La tasa de comida preparada donde es el evento, sobre toda la propuesta. Si no hay tasa cargada, no se propone | propuesta; al contador |
 | C23 | Camión para un evento | Igual, con horas y mínimo de personas. Ese día y hora no puede tener una parada publicada | propuesta |
-| C24 | Chef cada semana | Precio por visita, sin depósito. Cada visita se cobra en su plazo, con aviso 24 horas antes; saltar es gratis hasta ahí. Dos cobros seguidos que no pasan lo ponen en pausa | propuesta (reglas LM de la semana) |
+| C24 | Chef cada semana | Precio por visita, sin depósito. Cada visita se cobra en su plazo, con aviso 24 horas antes; saltar es gratis hasta ahí. Dos cobros seguidos que no pasan lo ponen en pausa. Cancelar tarde una visita ya cobrada pierde solo el porcentaje de depósito del negocio | propuesta (reglas LM); lo que se pierde, **por decidir** |
 
-**Los 15 «se cotiza»:** se encienden 12. Las 3 barras con alcohol (cócteles, micheladas y coquito) siguen apagadas. De los 12, el pastel de boda y el de figura van por «Pastel a la medida», que ya existe; los otros 10, por aquí.
+**Los 15 «se cotiza»:** van 12, **todavía apagados**: sin pantallas no llevarían a ningún sitio; se encienden con ellas. Las 3 barras con alcohol (cócteles, micheladas y coquito) siguen apagadas. De los 12, el pastel de boda y el de figura van por «Pastel a la medida», que ya existe; los otros 10, por aquí.
 
 ## C-11b · El QR de la mesa
 Se escanea, se ve la carta sin cuenta, se pide por rondas y se paga desde el teléfono. Solo Pro.
@@ -65,7 +65,10 @@ Se escanea, se ve la carta sin cuenta, se pide por rondas y se paga desde el tel
 | Q3 | Cuándo se paga | Al final, una cuenta abierta por mesa, como en Toast. Pagar cada ronda al pedir es la otra opción | **por decidir** (recomendada: al final) |
 | Q4 | Pagar entre varios | Todo, lo mío, o partes iguales. Nunca se cobra más que la cuenta, aunque dos paguen a la vez | técnica |
 | Q5 | Cancelar | Solo lo que la cocina no ha empezado | decidido |
-| Q6 | Se fue sin pagar | La app no cobra sola. El negocio la cierra como «se fue sin pagar» o «pagó en persona»; esa persona no abre otra cuenta ahí hasta que se resuelva | **por decidir** |
+| Q6 | Se fue sin pagar | La app no cobra sola. El negocio la cierra como «se fue sin pagar» o «pagó en persona»; a las 6 horas sin movimiento queda «sin pagar» sola, para que la mesa de ayer no se junte con la de hoy. Quien pidió y no pagó lo suyo no pide otra vez en ese negocio hasta que pague tarde, pague en persona o el equipo la perdone | **por decidir** |
+| Q11 | Una ronda que nadie acepta | A los 15 minutos se cierra, se avisa y el inventario vuelve | propuesta |
+| Q12 | Quitar un plato | Solo el negocio, con motivo, y nunca por debajo de lo ya pagado: eso se devuelve | propuesta |
+| Q13 | Un resto de menos de $0.50 | No se deja: con tarjeta no se puede cobrar; va en ese pago | técnica |
 | Q7 | Alguien pide desde su casa con una foto del QR | La primera ronda la acepta el personal. El código se cambia en un toque y el viejo deja de valer | propuesta |
 | Q8 | Propina | Opcional, al pagar; entera para el negocio, sin comisión. Nunca obligatoria | decidido; lo obligatorio, al contador |
 | Q9 | Alcohol, combos | No se piden desde la mesa | decidido / no existe aún |
@@ -118,11 +121,14 @@ Se escanea, se ve la carta sin cuenta, se pide por rondas y se paga desde el tel
 ## Cómo y en qué orden
 | Pieza | Qué | Migración |
 |---|---|---|
-| 1 | Base de catering: clase, ajustes, dirección con su permiso, tasa, propuesta y plazos | 1480 a 1482 |
-| 2 | Motor: pedir, proponer, aceptar, resto, cambios, cancelar, propina, avisos y barrido | 1483 a 1484 |
-| 3 | Chef, barra y camión: quién va, visitas de cada semana, los 12 sugeridos | 1485 a 1488 |
+| 1 | Base de catering: clase, ajustes, dirección con su permiso, tasa, propuesta y plazos | 1480 y 1481 |
+| 2 | Motor: pedir, proponer, aceptar, resto, cambios, cancelar, propina, avisos y barrido | 1481 |
+| 3 | Chef, barra y camión: quién va, visitas de cada semana, los 12 sugeridos | 1485 |
 | 4 | Espejo en el Super Admin, exportar, unir cuentas, ayuda ES/EN | – |
-| 5 | Mesa con QR, al final: espera a que la parte 4 suelte el cobro común | 1490 a 1494 |
+| 5 | Mesa con QR: cobra con la tarjeta guardada (`lib/cobro-fuera.ts`), sin tocar el cobro común. Cada pago es un recibo propio (`MQ-`) de quien pagó | 1490 |
 | 6 | Conectar pantallas, sobre la de pagar nueva, con el OK del fundador | – |
 
 Dinero, permisos y datos nacen con su guardián y su «al revés». **Costo:** el de EA, 19 a 21 horas y 43 % de los tokens de una semana. Como H-4a, H-5 y las mesas no existían, puede pasarse.
+
+## Estado (31 dic)
+Reglas, dinero, permisos y pruebas: hechos y apagados. Pantallas: ninguna conectada, esperan el diseño. Lo que falta para encender está en LAUNCH-CHECKLIST, «Comida, parte 3».

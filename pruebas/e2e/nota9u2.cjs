@@ -213,6 +213,9 @@ const ADM = '5705550199';
     R(`insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm, estado, terminado_por, terminado_at, preguntado_at, fallos) select p.id, p.business_id, p.city_id, '${UA}', 5, 'pm_sim_n9u2_${RUN}', 'terminado', 'persona', now(), now(), 1 from semana_planes p order by p.id limit 1`);
     // C-8b (1485) · Un chef de cada semana suyo (terminado, suelto), con sus dos columnas internas llenas (fallos, dicho_at): chef_de_cada_semana.json.
     R(`insert into chef_semanas (origen_id, propuesta_id, user_id, business_id, city_id, total_cents, pm, estado, motivo, fallos, dicho_at) values (${LEG}, ${LEG}, '${UA}', '${NEG.id}', 'hzl', 5000, 'pm_sim_n9u2_${RUN}', 'terminado', 'tarjeta', 1, now())`);
+    // C-11b (1490) · Una ronda y un pago suyos en una mesa (sueltos, sin sus disparadores), con sus columnas internas llenas (clave, dicha_at, fee_cents): rondas_en_la_mesa.json y lo_que_pagaste_en_la_mesa.json.
+    R(`begin; set local session_replication_role = replica; insert into mesa_rondas (cuenta_id, business_id, city_id, user_id, n, estado, motivo, clave, dicha_at) values (${LEG}, '${NEG.id}', 'hzl', '${UA}', 1, 'rechazada', 'No hay pan', gen_random_uuid(), now());
+      insert into mesa_pagos (cuenta_id, business_id, city_id, user_id, modo, monto_cents, sub_cents, tax_cents, fee_cents, pm, estado, clave) values (${LEG}, '${NEG.id}', 'hzl', '${UA}', 'todo', 1060, 1000, 60, 100, 'pm_sim_n9u2_${RUN}', 'fallo', gen_random_uuid()); commit`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);
@@ -419,7 +422,7 @@ const ADM = '5705550199';
   } finally {
     // 27 dic · Las filas que esta prueba pone sin su operación (LEG, con las llaves apagadas) se van con ella: un plan sin operación cortaba la lista de plan-meses-colas en 200 de 214.
     if (LEG) R(`delete from leg_charge_refunds where charge_id in (select id from leg_charges where leg_id = ${LEG}); delete from leg_charges where leg_id = ${LEG}; delete from mandao_recurrences where source_operation_id = ${LEG};
-      delete from mandao_orders where operation_id = ${LEG}; delete from reservation_guarantees where operation_id = ${LEG}; delete from chef_semanas where origen_id = ${LEG}; delete from plan_subscriptions where operation_id = ${LEG}; delete from driver_background_checks where invitation_ref = 'inv_sim_n9u2${RUN}'`);
+      delete from mandao_orders where operation_id = ${LEG}; delete from reservation_guarantees where operation_id = ${LEG}; delete from chef_semanas where origen_id = ${LEG}; set session_replication_role = replica; delete from mesa_rondas where cuenta_id = ${LEG} and user_id = '${UA}'; delete from mesa_pagos where cuenta_id = ${LEG} and user_id = '${UA}'; set session_replication_role = origin; delete from plan_subscriptions where operation_id = ${LEG}; delete from driver_background_checks where invitation_ref = 'inv_sim_n9u2${RUN}'`);
     for (const f of restaurar) { try { f(); } catch (e) { console.error('no pude devolver', e.message); } }
     await b.close();
   }

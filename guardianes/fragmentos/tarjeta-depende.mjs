@@ -27,6 +27,7 @@ const COLUMNAS = {
   "offsession_charges.pm": "from offsession_charges q where q.pm = $2",
   "subscription_charges.pm": "from subscription_charges k where k.pm = $2",
   "payment_actions.pm": "from payment_actions pa where pa.user_id = $1::uuid and pa.pm = $2 and pa.status = 'pendiente' and pa.expires_at > now()",
+  "mesa_pagos.pm": null, // C-11b · con la persona delante y se cobra en ese momento; el que quedó en camino lo mira offsession_charges.pm
   "card_attempts.pm": null, // un intento con la persona delante: se retiene en ese momento y no se vuelve a cobrar; lo que quedó retenido lo mira payments
   "payment_methods.stripe_pm_id": null, // la tarjeta misma
 };

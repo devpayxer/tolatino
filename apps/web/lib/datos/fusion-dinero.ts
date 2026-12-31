@@ -60,7 +60,7 @@ const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from payments p where p.user_id = u.id and p.status = 'held') or exists (select 1 from leg_charges l where l.payer_user = u.id and l.status in ('pending', 'held'))
        or exists (select 1 from card_attempts k where k.user_id = u.id and k.status in ('enviado', 'sin_respuesta', 'revisar') and k.sent_at > now() - interval '7 days')
       then 'retencion' end,
-    case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta', 'patrocinio_negocio', 'patrocinio_evento', 'semana', 'catering') and f.status = 'pending')
+    case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta', 'patrocinio_negocio', 'patrocinio_evento', 'semana', 'catering', 'mesa_qr') and f.status = 'pending')
        or exists (select 1 from subscription_charges f where f.payer_user_id = u.id and f.status = 'pending')
       then 'cobro' end,
     ${CON_TARJETA},

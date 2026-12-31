@@ -38,7 +38,7 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
-  if (!/^([ACFVNIRT]-|EP-|PL-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
+  if (!/^([ACFVNIRT]-|EP-|PL-|MQ-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
   // 11 dic (QA6) · El motivo y el monto, con la regla de lib/dinero-comun ANTES de mirar nada: el motivo es obligatorio (lo ve el cliente), sin caracteres de
   // control y hasta lo que guarda la devolución; el monto, estricto («-5», «0», «5.001» o texto: no). Guardián dineroEntradaEstricta.
   const mo = motivoDinero(motivo, { max: MOTIVO_DEVOLUCION_MAX });
@@ -49,7 +49,7 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
   // lo decide su flujo): L455. La devolución se reparte entre los cobros (devolverOperacion), una vez por llave.
   const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null; cerrada: boolean }>(
-    `select ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$3", "o.id::text")} as cerrada, o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental', 'table')
+    `select ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$3", "o.id::text")} as cerrada, o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental', 'table', 'dine_in')
         and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities, s.id])).rows[0];
   if (!o) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
   // Seguridad · S-99 · Una operación reservada se devuelve con el caso abierto por quien devuelve (su motivo, 10 minutos).

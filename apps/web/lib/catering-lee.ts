@@ -85,6 +85,6 @@ export async function alCliente(s: Sol, tpl: string, extra: Extra = {}, unaVez?:
 }
 export async function alNegocio(s: Sol, tpl: string, extra: Extra & { dinero?: Bi } = {}, unaVez?: string): Promise<boolean> {
   const { avisarNegocio } = await import("./avisos"), { dinero, ...resto } = extra;
-  return avisarNegocio(s.biz, tpl, { ...comunes(s), ...resto, dinero: dinero && "sin" in dinero ? (dinero as DineroEquipo) : soloCobros(dinero ?? "") }, { href: hrefNegocio(s.biz, s.num), ref: ["private_event", s.num], unaVez: unaVez ?? `${tpl}:${s.num}` }).catch(() => false);
+  return avisarNegocio(s.biz, tpl, { ...comunes(s), ...resto, dinero: dinero && "sin" in dinero ? (dinero as DineroEquipo) : soloCobros(dinero ?? { es: "", en: "" }) }, { href: hrefNegocio(s.biz, s.num), ref: ["private_event", s.num], unaVez: unaVez ?? `${tpl}:${s.num}` }).catch(() => false);
 }
 export type { Acceso };
