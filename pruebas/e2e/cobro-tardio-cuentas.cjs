@@ -147,7 +147,7 @@ const suelto = async (uid, n, efectivo) => R.pasoRepartidor(uid, n, 'entregado',
 
     console.log('11 · El cierre del día: solo lo decidido de los pedidos del dueño de hoy');
     { const S11 = async (u) => (await CT.efectivoDecidido(B, null, u)).length, t = await S11(false); ok(t > 0 && await S11(true) === t, 'sin cambio de dueño, todo', t);
-      const U2 = await q(`select id::text from users where purged_at is null order by created_at desc, id limit 2`); await mueve((c) => c.query(`update businesses set owner_user_id = $2::uuid where id = $1`, [B, U2[1].id]));
+      const U2 = await q(`select u.id::text from users u where u.purged_at is null order by u.created_at desc, u.id limit 2`); await mueve((c) => c.query(`update businesses set owner_user_id = $2::uuid where id = $1`, [B, U2[1].id]));
       await q(`insert into business_owner_changes (business_id, from_owner, to_owner) values ($1, $2::uuid, $3::uuid)`, [B, U2[0].id, U2[1].id]);
       ok(await S11(true) === 0 && await S11(false) === t, 'tras el cambio, lo de los pedidos de antes no; el corte sigue igual', [await S11(true), await S11(false)]); }
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack?.slice(0, 1500)); }
