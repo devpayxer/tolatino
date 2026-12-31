@@ -26,6 +26,7 @@ Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
   Lo enciende e77f9df70 al servirse. Su completa 52872581052 falló solo en dos pruebas ajenas (`panel-guarda`, `semana-motor`); Integración las arregla y repasa. El fundador dijo que espera: avisarle al servirse, con Sabor Dominicano y capturas. Los retoques y los minutos al aceptar (claude/carril-panel 6d56301fb, SÍ de Revisión y lectura de otro modelo, capturas comparadas) van en la 21.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
+- **Ahorro de tokens (pedido del fundador, 31 dic):** desde aquí no se puede compactar otra sesión. Al cerrar un carril su mandato: deja su relevo escrito y empujado, y lo siguiente se da a una sesión NUEVA con encargo corto, no a la vieja. No se corta un carril a mitad de una pieza. Mensajes entre sesiones: solo si cambian lo que el otro hace. Al encenderse el panel, el fundador abre una sesión nueva para organizar («Eres la que organiza, retoma»): avisar a los carriles vivos de la dirección nueva.
 - Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MO, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
