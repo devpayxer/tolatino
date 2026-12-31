@@ -46,7 +46,9 @@ export function MiPlan({ p, pago, es, hoy, manana, limpio }: { p: Plan; pago: Pa
   const boton = (l: string, on: () => void, variant = "action", icon?: string) => limpio ? <button type="button" className={variant === "action" ? "lc-gde" : "lc-b2"} disabled={ocupado} onClick={on}>{l}</button> : <Button variant={variant} block icon={icon} disabled={ocupado} onClick={on}>{l}</Button>;
   // Con la vista nueva la cabecera es otra, con los mismos textos y botones; la foto solo se ve en la primera (semana.css). Se escoge el componente, no se crea uno en cada pintada.
   const Cab = (limpio ? CabPlan : Encabezado) as typeof CabPlan, deQuien = limpio ? { de: E2(`${n}, ${p.dias} platos`, `${n}, ${p.dias} meals`), foto: FOTO_SEMANA } : {};
-  const total = esta?.total || p.tope;
+  const total = esta?.total || p.paga?.total || p.tope;
+  // Comida y «Servicio e impuesto» salen de la misma cuenta que el total: lo máximo que aceptó (tope) no es lo que se cobra.
+  const cuenta = (x: { cents: number; total: number } | null | undefined) => (x?.total ? { kv: [[E2("Comida", "Food"), plata(x.cents)], [E2("Servicio e impuesto", "Service and tax"), plata(x.total - x.cents)]] as [string, string][], total: ["Total", plata(x.total)] as [string, string] } : { kv: [[E2("Comida", "Food"), plata(p.cents)]] as [string, string][], total: null });
 
   const escribir = <div className="flex">{boton(E2("Escribir al negocio", "Message the business"), () => router.push(`/cuenta/mensajes/${p.negocio.id}`), "secondary", "chat")}</div>;
   const filaTarjeta = pago ? <FilaTarjeta es={es} t={p.tarjeta ? { marca: p.tarjeta.marca, ultimos4: p.tarjeta.l4 } : null} off={ocupado} on={() => setHoja("cambiar")} /> : null;
@@ -118,7 +120,7 @@ export function MiPlan({ p, pago, es, hoy, manana, limpio }: { p: Plan; pago: Pa
     const siL = det ? b : <button type="button" className="lc-gde" disabled={ocupado} onClick={() => void hacer(() => conRed(() => seguirPlan(p.id, null), { repetible: true }))}>{p.pregunta ? E2("Sí, seguir", "Yes, continue") : E2("Seguir ahora", "Continue now")}</button>;
     if (limpio) return <PlanLimpio {...base(det ? "SEMANA-DOS" : "SEMANA-PAUSA")} cabs={cabL} deci={<>{siL}{p.pregunta ? <button type="button" className="lc-b2" disabled={ocupado} onClick={() => setSeguro(true)}>{E2("No, terminar", "No, end it")}</button> : null}</>} tarjeta={det ? null : tarjetaLc} terminar={{ etiqueta: E2("Terminar mi plan", "End my plan"), on: () => setSeguro(true) }}
       listas={pagadas.map((x) => ({ key: x.semana, t: E2(`Ya pagada: ${fecha(x.dia, true)}`, `Already paid: ${fecha(x.dia, false)}`), platos: x.platos, ver: null }))}
-      lado={{ t: E2(`${p.dias} platos`, `${p.dias} meals`), kv: [[E2("Comida", "Food"), plata(p.cents)], [E2("Servicio e impuesto", "Service and tax"), plata(Math.max(0, p.tope - p.cents))]], total: ["Total", plata(p.tope)], notas: [] }} />;
+      lado={{ t: E2(`${p.dias} platos`, `${p.dias} meals`), ...cuenta(p.paga), notas: [] }} />;
     return pintar(<>{cab}{tuPlan}{pagoCaja}{pagadas.map((x) => <Lleva key={x.semana} es={es} t={E2(`Ya pagada: ${fecha(x.dia, true)}`, `Already paid: ${fecha(x.dia, false)}`)} platos={x.platos} />)}</>,
       <div className="grid gap-2">{desk && b ? b : null}{escribir}{confirmar}{terminarS}</div>, b, det ? "SEMANA-DOS" : "SEMANA-PAUSA");
   }
@@ -222,7 +224,7 @@ export function MiPlan({ p, pago, es, hoy, manana, limpio }: { p: Plan; pago: Pa
       listas={sem ? [{ key: sem.semana, t: E2("Tus platos", "Your meals"), platos: sem.platos, ver: null, nota: notaAl }] : []}
       semanas={resto.map(filaL)}
       pausar={() => { setAviso(null); setPausando(true); }} tarjeta={tarjetaLc} terminar={{ etiqueta: E2("Terminar", "End plan"), on: () => setSeguro(true) }}
-      lado={{ t: E2(`${p.dias} platos`, `${p.dias} meals`), kv: [[E2("Comida", "Food"), plata(p.cents)], [E2("Servicio e impuesto", "Service and tax"), plata(Math.max(0, total - p.cents))]], total: ["Total", plata(total)], notas: sem ? [E2(`Recoges el ${fechaL(sem.dia, true)}. ${p.negocio.zona}.`, `Pick up on ${fechaL(sem.dia, false)}. ${p.negocio.zona}.`), E2(`Después del ${dowL} a las ${hr(sem.corte)} no se devuelve: la cocina ya compró.`, `After ${dowL} at ${hr(sem.corte)} it isn’t refunded: the kitchen already bought the food.`)] : [] }}
+      lado={{ t: E2(`${p.dias} platos`, `${p.dias} meals`), ...cuenta(esta ?? p.paga), notas: sem ? [E2(`Recoges el ${fechaL(sem.dia, true)}. ${p.negocio.zona}.`, `Pick up on ${fechaL(sem.dia, false)}. ${p.negocio.zona}.`), E2(`Después del ${dowL} a las ${hr(sem.corte)} no se devuelve: la cocina ya compró.`, `After ${dowL} at ${hr(sem.corte)} it isn’t refunded: the kitchen already bought the food.`)] : [] }}
       pausa={pausando ? { n: cuantas, max: PAUSA_MAX, rango: !siguiente ? E2("Desde la próxima semana", "Starting next week") : cuantas === 1 ? E2(`La semana del ${fechaL(siguiente.dia, true)}`, `The week of ${fechaL(siguiente.dia, false)}`) : E2(`Del ${fechaL(siguiente.dia, true)} al ${fechaL(finP(siguiente.dia), true)}`, `${fechaL(siguiente.dia, false)} to ${fechaL(finP(siguiente.dia), false)}`), onN: (d) => setCuantas((x) => Math.max(1, Math.min(PAUSA_MAX, x + d))), cerrar: () => setPausando(false),
         boton: boton(E2(cuantas === 1 ? "Pausar 1 semana" : `Pausar ${cuantas} semanas`, cuantas === 1 ? "Pause for 1 week" : `Pause for ${cuantas} weeks`), () => void hacer(() => conRed(() => pausarPlan(p.id, cuantas), { repetible: true })).then((r) => { if (r) setPausando(false); })) } : null} />;
   }
@@ -231,7 +233,7 @@ export function MiPlan({ p, pago, es, hoy, manana, limpio }: { p: Plan; pago: Pa
     <>{precio}{sube}{devolvio}{cab}{desk ? null : lleva}{semanas}</>,
     <>
       {desk ? lleva : null}
-      <div className={caja}><div className={K}>{E2("TU PLAN", "YOUR PLAN")}</div><div className="mt-2.5 flex items-baseline justify-between gap-3"><span className="text-[14px] font-bold">{platosSemana(p.dias, es)}</span><span className="text-[14px] font-bold">{usd(p.cents)}</span></div>
+      <div className={caja}><div className={K}>{E2("TU PLAN", "YOUR PLAN")}</div><div className="mt-2.5 flex items-baseline justify-between gap-3"><span className="text-[14px] font-bold">{platosSemana(p.dias, es)}</span><span className="text-[14px] font-bold">{usd(esta?.cents ?? p.cents)}</span></div>
         <div className="mt-1 text-[12px] font-medium text-ink/60">{E2(`Con impuesto y cargos: ${usd(total)}`, `With tax and fees: ${usd(total)}`)}{sem && sem.estado === "abierta" ? E2(` · cierra a las ${horaPared(sem.corte.slice(11))}`, ` · closes at ${horaPared(sem.corte.slice(11))}`) : ""}</div>
         {p.alergenos.length || p.nota ? <div className="mt-1 break-words text-[12px] font-medium text-ink/60">{rec ? E2("La cocina no puede con tu alergia", "The kitchen can’t work with your allergy") : esp ? E2("Tu alergia espera la respuesta de la cocina", "Your allergy is waiting for the kitchen’s answer") : E2("La cocina puede prepararlo con tu alergia", "The kitchen can make it with your allergy")}</div> : null}
         {filaTarjeta ? <div className="mt-3">{filaTarjeta}</div> : null}</div>

@@ -20424,7 +20424,7 @@
   {"id":"APP-SEMANA-MI-PLAN.e2-7594b29dac2d","es":"El menú todavía no sale","en":"The menu isn’t out yet","max_len":40,"locked":false,"n":2,"donde":["app/(app)/semana/p/[id]/MiPlan.tsx"]},
   {"id":"APP-SEMANA-MI-PLAN.e2-77edabe31349","es":"Te avisamos cuando esté lista.","en":"We’ll let you know when it’s ready.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/semana/p/[id]/MiPlan.tsx"]},
   {"id":"APP-SEMANA-MI-PLAN.e2-7d77b1691d89","es":"Menos semanas","en":"Fewer weeks","max_len":40,"locked":false,"n":2,"donde":["app/(app)/semana/limpio/Plan.tsx","app/(app)/semana/p/[id]/MiPlan.tsx"]},
-  {"id":"APP-SEMANA-MI-PLAN.e2-813d3ef83363","es":"Servicio e impuesto","en":"Service and tax","max_len":40,"locked":false,"n":4,"donde":["app/(app)/pastel/p/[id]/limpio/Vista.tsx","app/(app)/semana/p/[id]/MiPlan.tsx","app/(app)/venta/p/[t]/limpio/Vista.tsx"]},
+  {"id":"APP-SEMANA-MI-PLAN.e2-813d3ef83363","es":"Servicio e impuesto","en":"Service and tax","max_len":40,"locked":false,"n":3,"donde":["app/(app)/pastel/p/[id]/limpio/Vista.tsx","app/(app)/semana/p/[id]/MiPlan.tsx","app/(app)/venta/p/[t]/limpio/Vista.tsx"]},
   {"id":"APP-SEMANA-MI-PLAN.e2-840d0994dbe3","es":"No se te cobra más.","en":"You won’t be charged again.","max_len":50,"locked":false,"n":2,"donde":["app/(app)/semana/limpio/Plan.tsx","app/(app)/semana/p/[id]/MiPlan.tsx"]},
   {"id":"APP-SEMANA-MI-PLAN.e2-85667ce46c06","es":"No hay una semana por cobrar","en":"No week is coming up to be charged","max_len":60,"locked":false,"n":1,"donde":["app/(app)/semana/p/[id]/MiPlan.tsx"]},
   {"id":"APP-SEMANA-MI-PLAN.e2-8f43e2d4a4e8","es":"Ya no se te cobra más.","en":"You won’t be charged again.","max_len":50,"locked":false,"n":1,"donde":["app/(app)/semana/p/[id]/MiPlan.tsx"]},
