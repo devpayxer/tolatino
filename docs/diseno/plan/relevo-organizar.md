@@ -20,7 +20,7 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 | Servicios, Revisión, Panel, Fogón | sus ramas | esperan encargo; Revisión lee lo sensible |
 
 ## Reglas de reparto en vuelo
-- Motor de Comida 4 terminado, apagado y sin pantallas: `274d1ae51`, migraciones 1500 a 1510, sin choque con main; sube junto con Comida 3 tras el 21. `lib/pedir.ts`, `lib/cobros.ts` y `lib/pagos/pasarela.ts` pasan a Comida 3 (mesa con QR), con `cobro-fuera.ts`, `devolver-equipo.ts` y `evento-privado.ts`. Falta que `guardarTarjeta` rechace una cartera (Comida 4).
+- Motor de Comida 4 terminado, apagado y sin pantallas: `b95528b2e`, migraciones 1500 a 1510, sin choque con main; sube junto con Comida 3 tras el 21. `lib/pedir.ts`, `lib/cobros.ts` y `lib/pagos/pasarela.ts` pasan a Comida 3 (mesa con QR), con `cobro-fuera.ts`, `devolver-equipo.ts` y `evento-privado.ts`.
 - Las pantallas de Comida 3 y 4 están paradas: sus dibujos no están aprobados (MJ). Cuando él las pida, van sobre la pantalla de pagar nueva.
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
