@@ -110,7 +110,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
       const t0 = await p.locator('.lf-raiz').innerText(); ok(t0.includes('Pagas en el local al recoger.') && !/en efectivo/.test(t0), 'al recoger dice «en el local», nunca «en efectivo»'); await p.context().close(); });
 
     await parte('4b · Contestan después de la hora', async () => { const c = await db.connect(), pon = async (q) => { try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, [uno]); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } };
-      try { const p = await pagina(390), dice = async () => { await p.goto(`${B}/pedido/${uno}`); await p.locator('.lf-raiz h2').first().waitFor(); return p.locator('.lf-raiz').innerText(); }, LL = /Llega (entre|a)/;
+      try { const p = await pagina(390), dice = async () => { await p.goto(`${B}/pedido/${uno}`); await p.locator('.lf-raiz h2').first().waitFor(); await hasta(async () => await p.locator('.lf-raiz').count() === 1, 'una sola página'); return p.locator('.lf-raiz').innerText(); }, LL = /Llega (entre|a)/;
         await pon(`update operations set respond_by = ready_at - interval '1 minute' where number = $1`); ok(LL.test(await dice()), 'si contestan antes, dice cuándo llega');
         await pon(`update operations set respond_by = ready_at + interval '20 minutes' where number = $1`); const x = await dice(); ok(!LL.test(x) && x.includes('Esperando que el negocio acepte'), 'si pueden contestar después, no promete cuándo llega'); await p.context().close(); } finally { c.release(); } });
 
@@ -120,7 +120,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
       ok((await fila('Cuerpo del mio').innerText()).includes(nom), 'el aviso de su pedido dice el negocio'); ok((await fila('Cuerpo sin orden').innerText()).includes('Sin orden suya'), 'el de un pedido que no es suyo no dice de quién es');
       const tel1 = (await q1(`select phone from businesses where id = $1`, [biz])).phone, llama = p.locator('.lf-raiz a[href^="tel:"]');
       const chat = async (n) => { await db.query(`update businesses set phone = $2 where id = $1`, [biz, n]); await p.goto(`${B}/cuenta/mensajes/${biz}`); await p.getByRole('textbox', { name: /^Escribe a / }).waitFor(); return llama.count(); };
-      try { ok(await chat('570-555-0199') === 1, 'con teléfono publicado, el chat deja llamar'); ok(await chat(null) === 0, 'sin teléfono, no hay botón'); } finally { await db.query(`update businesses set phone = $2 where id = $1`, [biz, tel1]); }
+      try { ok(await chat('+15705550199') === 1, 'con teléfono publicado, el chat deja llamar'); ok(await chat(null) === 0, 'sin teléfono, no hay botón'); } finally { await db.query(`update businesses set phone = $2 where id = $1`, [biz, tel1]); }
       await p.goto(`${B}/cuenta/ajustes`); await toca(p.getByText('Recuperar mi negocio')); await p.waitForURL(/\/recuperar\/buscar/); ok(true, 'Ajustes lleva a recuperar un negocio');
       await p.context().close(); });
 
