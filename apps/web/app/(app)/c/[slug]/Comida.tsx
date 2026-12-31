@@ -76,7 +76,11 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
   const spon0: Tarjeta[] = vit.length ? await (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : [];
-  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
+  /* Lo mismo que dirá su tarjeta en la lista de abajo: delivery y recoger salen de lo que el negocio tiene encendido, no de su frase escrita. */
+  const datosDe = (en: { delivery: boolean; pickup: boolean; feeCents: number; prepMin: number } | undefined) => [
+    ...(en?.delivery ? [en.feeCents > 0 ? `Delivery ${usd(en.feeCents)}` : lang === "en" ? "Free delivery" : "Delivery gratis"] : []), ...(en?.pickup ? [lang === "en" ? `Pickup, ${en.prepMin} min` : `Para recoger, ${en.prepMin} min`] : [])];
+  const entregasSpon = limpia && vit.length ? await entregasDe(vit.map((x) => x.id)) : null;
+  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, ...(datosDe(entregasSpon?.get(vit[i]!.id)).length ? { chips: datosDe(entregasSpon?.get(vit[i]!.id)).map((label) => ({ variant: "feature", label })) } : {}), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctx.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctx.dev));
 
   // C-9 · Los camiones de hoy: sin filtros, en la primera página.
@@ -179,8 +183,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     /* «Hoy»: abierto ahora o abre más tarde hoy («Cerrado · abre 11 AM», sin día ni «mañana»). */
     const hoy = b.open || /(abre|opens) \d/.test(tj.status);
     if (limpia) {
-      if (en?.delivery) pildoras.push(pil({ texto: en.feeCents > 0 ? `Delivery ${usd(en.feeCents)}` : L("Delivery gratis", "Free delivery"), tono: "verde" }));
-      if (en?.pickup) pildoras.push(pil({ texto: L(`Para recoger, ${en.prepMin} min`, `Pickup, ${en.prepMin} min`), tono: "verde" }));
+      for (const texto of datosDe(en)) pildoras.push(pil({ texto, tono: "verde" }));
     } else if (hoy && en?.delivery) pildoras.push(pil({ texto: L("Entrega hoy", "Delivery today"), tono: "verde" }));
     else if (hoy && en?.pickup) pildoras.push(pil({ texto: L(`Recoge en ${en.prepMin} min`, `Pickup in ${en.prepMin} min`), tono: "verde" }));
     if (b.oferta) pildoras.push(pil({ texto: b.oferta, tono: "oferta" }));

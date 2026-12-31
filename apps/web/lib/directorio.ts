@@ -65,9 +65,10 @@ export async function abiertoAhora(p: Punto, lang: Lang, n: number): Promise<Fil
     [p.ciudad, lang],
   );
   const out: Fila[] = [];
-  for (const cat of ORDEN_ABIERTO) {
+  // El más cercano de cada categoría; si a esta hora no alcanza (de noche cierran varias), el segundo de cada una, y así: la fila no queda con huecos.
+  const porCat = ORDEN_ABIERTO.map((cat) => r.rows.filter((x) => x.cat === cat)), vueltas = n > 4 ? n : 1;
+  for (const b of Array.from({ length: vueltas }, (_, i) => porCat.map((l) => l[i])).flat()) {
     if (out.length >= n) break;
-    const b = r.rows.find((x) => x.cat === cat);
     if (!b) continue;
     const sub = (b.sub ?? "").toUpperCase();
     out.push({

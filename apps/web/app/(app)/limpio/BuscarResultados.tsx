@@ -1,6 +1,6 @@
 "use client";
 /* 30 dic (MF) · Los resultados del Buscar nuevo: lo entendido, las pestañas por tipo, orden y filtros, cada sección, sin resultados y «¿No es lo que buscas?». */
-import { enFrase, Hoja, Ic, recoger } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Hoja, Ic, mayu, recoger } from "@tolatino/ui/limpio-cliente";
 import { useState, type ReactNode } from "react";
 import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
@@ -66,7 +66,7 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
         <div className="lc-oculto"><small>{E2("Búsqueda en", "Search in")} {v.ciudad}{v.cat ? `, ${v.cat.label}` : ""}</small><h1>{recoger(R.titulo, es).replace(/ · /g, ", ")}</h1></div>
         {R.mostrarEntendido ? (
           <div className="lc-bq-ente"><span>{llano(t.und)}</span>
-            {R.palabras.map((w) => { const i = v.q.indexOf(w), sin = i < 0 ? null : (v.q.slice(0, i) + v.q.slice(i + w.length)).replace(/\s+/g, " ").trim(), l = w.length > 24 ? `${w.slice(0, 23)}…` : w;
+            {R.palabras.map((w) => { const i = v.q.indexOf(w), sin = i < 0 ? null : (v.q.slice(0, i) + v.q.slice(i + w.length)).replace(/\s+/g, " ").trim(), l = mayu(w.length > 24 ? `${w.slice(0, 23)}…` : w);
               return sin == null ? <i key={w} className="lc-chip">{l}</i> : <button key={w} type="button" className="lc-chip" data-si="" aria-label={`${E2("Quitar", "Remove")} ${w}`} onClick={() => (sin ? B.buscar(sin) : va(B.ruta))}>{l}<Ic n="x" s={15} /></button>; })}
             {R.intenciones.map((i) => <button key={i.k} type="button" className="lc-chip" data-si="" aria-label={`${E2("Quitar", "Remove")} ${recoger(i.label, es)}`} onClick={() => va(i.quitar)}>{recoger(i.label, es)}<Ic n="x" s={15} /></button>)}
           </div>) : null}
