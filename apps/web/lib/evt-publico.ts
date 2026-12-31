@@ -1,6 +1,7 @@
 import "server-only";
 import { hoyEn } from "./fecha-local";
 import { FOTO_EVENTO } from "./foto-se-ve";
+import { foto } from "./directorio";
 import { valor } from "./config";
 import { db } from "./db";
 import { bi, dinero, diaCorto, hora, mesCorto, repL, spanL, sumarDias, type Bi, type Boleto, type Entrada, type FormatoEvt, type FormatoKey, type HorarioDia, type Mesa, type Repite } from "./evt-comun";
@@ -91,7 +92,7 @@ function tarjeta(x: FilaT, es: boolean, D: Dias, destacado = false): TarjetaEvt 
   const cuando = x.kind === "span" ? `${spanL(x.inicio, x.span, es).toUpperCase()} · ${x.span} ${E2("DÍAS", "DAYS")}` : `${g === "hoy" ? E2("HOY", "TODAY") : diaCorto(x.ldate, es).toUpperCase()} · ${hora(x.h0)}`;
   const serie = x.kind === "series" && x.rep ? `${repL(x.inicio, x.rep, es).toUpperCase()}${x.mas ? E2(` · +${x.mas} ${x.mas === 1 ? "FECHA" : "FECHAS"}`, ` · +${x.mas} ${x.mas === 1 ? "DATE" : "DATES"}`) : ""}` : null;
   return {
-    id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: x.img, bm: mesCorto(x.ldate, es), bd: Number(x.ldate.slice(8, 10)), title: bi(x.title, es),
+    id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: foto(x.img, 650), bm: mesCorto(x.ldate, es), bd: Number(x.ldate.slice(8, 10)), title: bi(x.title, es),
     meta: `${x.venue} · ${hora(x.h0)}`.toUpperCase(), price: free ? E2("Gratis", "Free") : x.desde != null ? `${E2("Desde ", "From ")}${dinero(x.desde)}` : E2("Con boletos", "Ticketed"),
     tag, dark: x.dark, saved: x.saved, going: x.going, g, cuando, venue: x.venue, mi: x.mi, edad: x.edad, free, fmt: x.fmt, van: x.van, desde: x.desde, serie, destacado,
     ldate: x.ldate < D.hoy ? D.hoy : x.ldate, h0: x.h0,
@@ -294,7 +295,7 @@ export async function eventosSemana(p: Punto, viewer: string | null, es: boolean
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const corto = (iso: string) => { const t = diaCorto(iso, es).split(" "); return `${t[0]} ${es ? t[1] : t[2]}`.toUpperCase(); };
   const items: SemanaEvt[] = r.rows.map((x) => ({
-    id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: x.img, title: bi(x.title, es), venue: x.venue, addr: x.addr, mi: x.mi, ldate: x.ldate,
+    id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: foto(x.img, 650), title: bi(x.title, es), venue: x.venue, addr: x.addr, mi: x.mi, ldate: x.ldate,
     hoy: x.ldate <= D.hoy, ayer: x.ldate < D.hoy, dia: x.ldate <= D.hoy ? E2("HOY", "TODAY") : corto(x.ldate), rep: x.kind === "series" && x.rep ? repL(x.inicio, x.rep, es).toUpperCase() || null : null,
     h0: x.h0, h1: x.h1, desc: bi(x.descr, es), esp: especialesDe(x.esp), tel: x.tel, gs: x.gs, saved: x.saved,
     precio: x.entry === "free" ? E2("Entrada libre", "Free entry") : x.entry === "rsvp" ? E2("Gratis, aparta tu lugar", "Free, save your spot") : x.desde != null ? E2(`Desde ${dinero(x.desde)}`, `From ${dinero(x.desde)}`) : E2("Con boletos", "Ticketed"),
@@ -433,7 +434,7 @@ export async function fichaEvento(slug: string, fecha: string | null, viewer: st
   const zona = r.venue_mode === "own" && r.casa ? E2(`Zona de ${r.ciudad} · la dirección exacta te la da el organizador`, `${r.ciudad} area · the organizer gives you the exact address`) : null;
   return {
     id: r.eid, fecha: r.fid, slug: r.slug, href: `/eventos/${r.slug}?fecha=${r.fid}`, fmt: r.fmt, F, dark: r.dark, status: r.status,
-    title: nm(r.title), desc: nm(r.description), img: G.rows[0]?.url ?? null, gal: G.rows.slice(1).map((x) => x.url), dia: diaCorto(r.ldate, es).toUpperCase(), ldate: r.ldate,
+    title: nm(r.title), desc: nm(r.description), img: foto(G.rows[0]?.url ?? null, 900), gal: G.rows.slice(1).map((x) => foto(x.url, 900) ?? x.url), dia: diaCorto(r.ldate, es).toUpperCase(), ldate: r.ldate,
     h0: r.h0, h1: r.h1, doors: r.dmin > 0 ? r.h0 - r.dmin : null, hoy: r.ldate === r.hoyL, pasado: r.pasado,
     venue: r.venue, addr: r.addr, zona, lat: r.lat, lng: r.lng, mi: r.mi, ciudad: r.ciudad, estado: r.estado,
     edad: r.edad, pideId: r.pide, vest: nm(r.vest), kids: r.kids, comidaLocal: r.comida, antes: (r.antes ?? []).map(nm).filter(Boolean),
