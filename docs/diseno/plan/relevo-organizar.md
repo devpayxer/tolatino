@@ -65,3 +65,5 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
 - **Al empezar la sesión nueva:** avisar a los carriles vivos de la dirección nueva.
 - **Sección 3, comparada con el modelo (25 de 92 pares, https://claude.ai/artifact/5LPqKQ9mUfnQK1HQkzQ7gc):** SÍ con ocho puntos pedidos a Cliente B (propina «Nada», el dinero de la cita terminada, horas que se contradicen, «Hoy»/«Ayer»
   en Pagos, llamar en el chat, fotos, mapa) y los «al revés» repetidos sobre el commit final. Las 10 notas informativas quedan fuera, como el modelo. La sección 6 va en commits aparte; la 21 no la espera.
+- **Secciones 4 y 7: CERRADAS en c54aa9a85** (`claude/carril-cliente-comunidad`), con el SÍ de quien organiza tras mirar las capturas cambiadas de teléfono. Dadas a Integración para la 21 junto con la sección 1 (ef77d4558).
+  Falta que Revisión lea el cambio del correo de ese commit. Para la 21 siguen abiertas: 2 y 5, 3 y la prueba de Panel. Las sesiones de Cliente y Cliente C quedan quietas hasta que salga la 21.
