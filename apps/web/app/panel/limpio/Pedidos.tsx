@@ -2,6 +2,7 @@
 /* 28 dic (LU) · Panel nuevo › Pedidos: la lista de lo que está en marcha y el pedido al lado (en el teléfono, uno u otro). Todo lo que se puede hacer sale de los bloques de siempre
    (Pedidos.tsx, MercadoPanel.tsx, Apartados.tsx), con sus permisos y sus condiciones: aquí solo se colocan. */
 import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AvanceLimpio, BotonLimpio, conCentavos, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { abre } from "@/lib/equipo-partes";
@@ -51,8 +52,9 @@ function lineas(c: Ctx): Linea[] {
   return L;
 }
 
+const BUSCANDO = /[?&](h|q|m|l|p|antes)=/;
 export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
-  const { E2 } = c, H = c.ped?.hoy, tablero = !!H && /[?&](h|q|m|l|p|antes)=/.test(c.consulta ?? ""), L = lineas(c), ya = L.filter((x) => x.g === "ya");
+  const { E2 } = c, H = c.ped?.hoy, tablero = !!H && BUSCANDO.test(c.consulta ?? ""), L = lineas(c), ya = L.filter((x) => x.g === "ya");
   const nom: Record<Grupo, string> = { nuevos: E2("Nuevos", "New"), preparando: E2("Preparando", "Preparing"), listos: E2("Listos", "Ready"), camino: E2("En camino", "On the way") };
   const Fila1 = (x: Linea) => (
     <button key={x.det} type="button" className="lm-or" data-nuevo={x.g === "nuevos" ? "" : undefined} aria-current={c.ruta.det === x.det ? "true" : undefined} onClick={() => c.det(x.det)}>
@@ -152,12 +154,15 @@ export function DetalleLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cer
   return <div className="lm-rueda">{cerrar}<PanelBloquesLimpio bloques={bloques.map((b) => (b?.type === "head" ? { ...b, onBack: undefined } : b))} atras={c.E2("Atrás", "Back")} /></div>;
 }
 export function PantallaPedidos({ c, extra, D, tras }: { c: Ctx; extra: Bs; D: Bs | null; tras: ReactNode }) {
+  // En computadora se entra con el primer pedido nuevo ya abierto, como en el modelo. Solo se mira: reemplaza la dirección (así «atrás» del navegador sale de Pedidos) y no contesta nada. Buscando o viendo los terminados, y a To'Latino mirando el panel, no.
+  const router = useRouter(), path = usePathname(), con = c.consulta ?? "", primero = c.desk && !D && !c.ruta.det && !c.d.soloVer && !BUSCANDO.test(con) ? lineas(c).find((x) => x.g === "nuevos")?.det ?? null : null;
+  useEffect(() => { if (!primero) return; const q = new URLSearchParams(con); q.set("det", primero); router.replace(`${path}?${q}`, { scroll: false }); }, [primero, con, path, router]);
   const { E2 } = c, titulo = E2("Pedidos", "Orders"), puedeAj = abre(c.d, "cat");
   const cerrar = c.desk ? null : <button type="button" className="lm-vol" onClick={c.closeDet}><Trazo d="atras" /> {titulo}</button>;
   return (
     <div className="lm-dos">
       {c.desk || !D ? <div className="lm-iz"><div className="lm-cb"><div><h1 className="lm-h1">{titulo}</h1></div>{puedeAj ? <button type="button" className="lm-lk" onClick={() => c.go("mod", "pedidos")}>{E2("Ajustes", "Settings")}</button> : null}</div>{tras}<ListaPedidos c={c} extra={extra} /></div> : null}
       {D ? <aside className="lm-de" data-screen-label="Panel v2 · detalle"><DetalleLimpio c={c} bloques={D} cerrar={cerrar} /></aside>
-        : c.desk ? <div className="lm-de"><div className="lm-vac" style={{ margin: "auto" }}><IconoLimpio k="pedidos" n={64} /><b>{E2("Escoge un pedido", "Pick an order")}</b><p>{E2("Aquí ves lo que pidió y lo que sigue.", "Here you see what they ordered and what comes next.")}</p></div></div> : null}
+        : c.desk ? <div className="lm-de">{primero ? null : <div className="lm-vac" style={{ margin: "auto" }}><IconoLimpio k="pedidos" n={64} /><b>{E2("Escoge un pedido", "Pick an order")}</b><p>{E2("Aquí ves lo que pidió y lo que sigue.", "Here you see what they ordered and what comes next.")}</p></div>}</div> : null}
     </div>);
 }

@@ -91,7 +91,14 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
       ok(lleva.test((await abrir(d, '/hoy')).texto), 'Inicio dice lo que llevabas hace una semana a esta hora'); ok(!/"antes":1234\b/.test((await abrir(d, '/hoy/pedidos')).html), 'esa cifra no viaja fuera de Inicio'); }
     cierra(); pedido('pending'); { const x = (await abrir(d, '/hoy')).texto; ok(/\nRecoger\.(\n|$)/.test(x) && !/(^|\n)\s*\. /.test(x), 'un pedido sin artículos no deja un punto suelto en Inicio'); }
     await unoSolo(d, '/hoy', 'nuevo');
-    { cierra(); const z = pedido('pending'), bot = () => d.locator('main').getByRole('button', { name: 'Aceptar', exact: true }); await abrir(d, '/hoy/pedidos'); ok(await d.locator('main .lm-or').count() === 1 && await bot().count() === 0, 'la lista de Pedidos va sin «Aceptar», como el modelo');
+    { cierra(); const z = pedido('pending'), bot = (en = 'main') => d.locator(en).getByRole('button', { name: 'Aceptar', exact: true });
+      // En computadora entra con el primer pedido nuevo abierto; solo se mira. «Atrás» del navegador sale de Pedidos, y el teléfono enseña la lista.
+      const fila = () => sql(`select status || ' ' || updated_at || ' ' || (select count(*) from operation_events e where e.operation_id = o.id) from operations o where number = '${z}' and business_id = '${N}'`), f0 = fila();
+      await abrir(d, '/hoy'); await d.goto(B + P + '/hoy/pedidos'); await d.waitForURL((u) => u.searchParams.get('det') === `ped:${z}`, { timeout: 15000 }); await d.locator('main .lm-de .lm-ps').waitFor();
+      ok(await d.locator('main .lm-or[aria-current="true"]').count() === 1 && !/Escoge un pedido/.test(await d.innerText('main')), 'en computadora entra con el primer pedido nuevo abierto');
+      ok(fila() === f0, 'abrirlo así no lo contesta ni lo marca'); await d.goBack(); await d.waitForURL((u) => u.pathname === P + '/hoy', { timeout: 15000 }); ok(true, '«atrás» del navegador sale de Pedidos');
+      await abrir(d, '/hoy/pedidos'); await bot('main .lm-de').waitFor(); ok(await d.locator('main .lm-or').count() === 1 && await bot('main .lm-iz').count() === 0, 'la lista de Pedidos va sin «Aceptar», como el modelo');
+      { const tf0 = await pagina(eq.ord.t, { width: 390, height: 844 }); await abrir(tf0, '/hoy/pedidos'); await tf0.waitForTimeout(1500); ok(!new URL(tf0.url()).searchParams.get('det') && await tf0.locator('main .lm-or').count() === 1, 'en el teléfono, la lista'); await tf0.context().close(); }
       sql(`update operations set mode = 'delivery' where number = '${z}' and business_id = '${N}'`); const x = await abrir(d, `/hoy/pedidos?det=ped:${z}`); ok(await bot().count() === 1, 'dentro del pedido, sí');
       ok(/Nuevos\s+Preparando\s+Listos\s+En camino/.test(await d.locator('.lm-ps').innerText()), 'un delivery enseña los cuatro pasos del modelo'); void x; }
     const rep = sql(`insert into delivery_drivers (business_id, display_name, user_id, status, accepted_at) values ('${N}', 'Juan Lleva', '${eq.nada.u}', 'active', now()) returning id`), zd = pedido('confirmed');
@@ -134,6 +141,10 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(/Te espera/.test((await abrir(d, '/hoy')).texto) && !/Encargos con fecha/i.test((await abrir(d, '/hoy')).texto.split('Te espera')[0]), 'Inicio: el encargo por contestar está en «Te espera»');
     sql(`update operations set status = 'confirmed', stage = 'accepted', confirmed_at = now() where number = '${ze}' and business_id = '${N}'`);
     ok(!/Encargos con fecha/i.test((await abrir(d, '/hoy')).texto) && /Encargos con fecha/i.test((await abrir(d, '/hoy/pedidos')).texto), 'aceptado: los encargos con fecha se ven en Pedidos, no en Inicio');
+    // Los próximos eventos privados, en Reservaciones; el que espera respuesta sí sube a «Te espera»
+    const evp = (st) => { const x = 'EP-' + String(9000000000 + Math.floor(Math.random() * 99999999)); sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, details, pay_mode, respond_by, client_key, is_test) values ('${x}', 'private_event', 'hzl', '${N}', '${cli.u}', '${st}', now() + interval '20 days', 180, 12, '{}'::jsonb, 'app', now() + interval '20 hours', gen_random_uuid(), true)`); return x; };
+    const e1 = evp('confirmed'), e2 = evp('pending'); { const x = (await abrir(d, '/hoy')).texto; ok(!x.includes(e1) && x.includes(e2), 'Inicio: el evento privado confirmado no; el que espera respuesta, sí'); }
+    ok((await abrir(d, '/hoy/reservaciones')).texto.includes(e1), 'y el confirmado está en Reservaciones');
     cierra();
     // 7c · Como el modelo: cantidades sin «×» y con el 1, montos con centavos, la hora de quien ya puede recoger, y la barra debajo de los botones
     const zl = pedido('pending', 2900, 25) /* con su hora prometida, como los de verdad */, ol = sql(`select id from operations where number = '${zl}' and business_id = '${N}'`);
