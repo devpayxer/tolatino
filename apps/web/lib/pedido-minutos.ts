@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { cfgSql } from "./config";
 import { db, txAuditada, type AlGuardar } from "./db";
-import { verNumero, VIGENTE_SQL } from "./pedido-tarde-comun";
+import { PIDIO_SQL, verNumero, VIGENTE_SQL } from "./pedido-tarde-comun";
 import { MENOS_MAX, MIN_ACEPTAR, TOQUES_MIN, type EnCuanto, type MasMin } from "./pedido-minutos-comun";
 
 /* C-4a (K1, regla 1) · «Más minutos» en un pedido de Comida o Mercados ya aceptado, todavía no listo y antes de la hora prometida. Comparado con DoorDash Merchant (sumar minutos de cinco en
@@ -27,9 +27,8 @@ const HORA = `to_char(${DICHA} at time zone c.timezone, 'FMHH12:MI AM')`;
 /* Lo que hay que correr la hora DICHA para que el cliente tenga esos minutos: si la dicha ya pasó y la promesa todavía no (se prometió menos al aceptar), cuentan desde AHORA; nunca se le avisa una hora que
    ya pasó. Se compara con la dicha y no con ready_at: en una entrega, ready_at es la salida y puede haber pasado. Lo que se corre gasta primero lo adelantado (listo_antes); solo lo que sobra es de más. */
 const PASADA = `greatest(0, ceil(extract(epoch from clock_timestamp() - ${DICHA}) / 60))::int`;
-/* Cuántos minutos se pueden pedir todavía, y cuántos pidió el negocio DESPUÉS de aceptar (lo escogido al aceptar no es «pidió más»; un pedido aceptado sin escoger los lleva en extra_min, como siempre). */
+/* Cuántos minutos se pueden pedir todavía. */
 const QUEDA = `(greatest(0, least(60, ${cfgSql("pedido_extra_max_min")}) - o.extra_min) + ${ANTES} - ${PASADA})`;
-export const PIDIO_SQL = "coalesce(entero_o_nulo(o.details->>'pidio_min')::int, o.extra_min::int)";
 
 /* 31 dic (Panel nuevo; plan: docs/diseno/plan/panel-minutos-al-aceptar.md) · «¿En cuánto está listo?» al aceptar. Solo un pedido de Comida sin fecha ni hora pedida y sin petición de alergia por
    contestar: los demás ya tienen su hora. Corre dentro de cambiarPaso, con el pedido ya bloqueado y justo antes de aceptarlo (un rechazo que se agregue después de esto dejaría la hora cambiada sin aceptar: van antes).

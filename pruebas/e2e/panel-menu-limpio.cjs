@@ -25,7 +25,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
   const due = persona('Dora'); let adm = null; const cli = persona('Clara'), eq = {}, br = await chromium.launch(), errores = [];
   sql(`insert into businesses (id, city_id, category_id, name, status, origin, modules_on, owner_user_id) values ('${N}', 'hzl', 'NEG-FOOD', 'Menú Limpio ${ID}', 'hidden', 'self', '{menu,pedidos,jobs}', '${due.u}')`);
   sql(`insert into business_members (business_id, user_id, kind, display_name, status) values ('${N}', '${due.u}', 'owner', 'Dora', 'active')`);
-  const pedido = (st, t = 77131) => sql(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, sent_at, respond_by, client_key, is_test) values (nextval('operations_order_seq')::text, 'order', 'hzl', '${N}', '${cli.u}', '${st}', 'pickup', 'local', ${t}, ${t}, now(), now() + interval '30 minutes', gen_random_uuid(), true) returning number`);
+  const pedido = (st, t = 77131, listo = null) => sql(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, sent_at, ready_at, respond_by, client_key, is_test) values (nextval('operations_order_seq')::text, 'order', 'hzl', '${N}', '${cli.u}', '${st}', 'pickup', 'local', ${t}, ${t}, now(), now() + make_interval(mins => ${listo}), now() + interval '30 minutes', gen_random_uuid(), true) returning number`);
   const num = pedido('pending');
   for (const [k, partes] of Object.entries({ msg: '{msg}', ord: '{ord}', cat: '{cat}', pay: '{pay}', nada: '{}' })) {
     eq[k] = persona('Eq' + k); sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access, show_on_page) values ('${N}', '${eq[k].u}', 'staff', 'Eq ${k}', 'active', '${partes}', false)`);
@@ -136,7 +136,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     ok(!/Encargos con fecha/i.test((await abrir(d, '/hoy')).texto) && /Encargos con fecha/i.test((await abrir(d, '/hoy/pedidos')).texto), 'aceptado: los encargos con fecha se ven en Pedidos, no en Inicio');
     cierra();
     // 7c · Como el modelo: cantidades sin «×» y con el 1, montos con centavos, la hora de quien ya puede recoger, y la barra debajo de los botones
-    const zl = pedido('pending', 2900), ol = sql(`select id from operations where number = '${zl}' and business_id = '${N}'`);
+    const zl = pedido('pending', 2900, 25) /* con su hora prometida, como los de verdad */, ol = sql(`select id from operations where number = '${zl}' and business_id = '${N}'`);
     sql(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values (${ol}, '{"es":"La bandera","en":"La bandera"}', 2, 1200, 2400, 0), (${ol}, '{"es":"Morir soñando","en":"Morir soñando"}', 1, 500, 500, 0)`);
     for (const r of ['/hoy', '/hoy/pedidos']) ok((await abrir(d, r)).texto.includes('2 La bandera, 1 Morir soñando'), `${r}: «2 La bandera, 1 Morir soñando»`);
     const tf = await pagina(eq.ord.t, { width: 390, height: 844 }), xf = await abrir(tf, `/hoy/pedidos?det=ped:${zl}`), caja = (q) => tf.locator(q).first().boundingBox();

@@ -1,5 +1,5 @@
 // 31 dic (Panel nuevo) · «¿En cuánto está listo?» al aceptar (15, 25 o 40), por la acción real del panel y con el rol real de la app. Las reglas y su número: docs/diseno/plan/panel-minutos-al-aceptar.md.
-// Cada comprobación la imprime y la cuenta pruebas/lib/c4a-comun.cjs, que también termina con error si falla una o si la prueba se cae.
+// Cada comprobación (✓ / ✗) la imprime y la cuenta pruebas/lib/c4a-comun.cjs, que también termina con error si falla una o si la prueba se cae.
 require('../lib/c4a-comun.cjs')('AceptarMin').then((T) => T.correr(async () => {
   const ve = async (x) => (await T.L('pedir').pedidoDe(U, x.num, 'es')).masMin; const { P, PED, ok, q, q1, op, avisos } = T, DU = await T.persona('Duena'), U = await T.persona('Clienta'), F = await T.negocio('NEG-FOOD', DU), K = T.L('pedido-tarde-comun'), PM = T.L('pedido-minutos'), C = T.L('pedido-minutos-comun');
   const acepta = (x, min, pet = false) => PED.pedidoPaso(F, x.num, 'aceptar', pet, null, undefined, min), min = (a, b) => (+a - +b) / 60000, nuevo = (o = {}) => T.pedido(F, U, { st: 'pending', hace: 0, listo: 25, ...o });
