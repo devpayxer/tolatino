@@ -42,9 +42,11 @@ y Resy (mesa), Peerspace y The Bash (eventos y fiestas), Discotech y TablelistPr
 - Horario, idiomas y beneficios de un empleo: en la página de la vacante. Modo y hora del menú: en «Tu pedido».
 - «Por servicio / Por barbero»: se escoge la persona en Equipo o en «Con quién» de la hoja de la cita.
 - «¿Cuántos van?» en noche: en la página de pedir. Las iniciales alrededor del logo ya no salen; el logo sí, si el negocio lo tiene.
-- Sin otro sitio, por ser solo adorno: el contador de vecinos de una novedad, tocar una barra de estrellas para filtrar (quedan «De 5», «Con fotos» y las demás pastillas) y «Si es cumpleaños, algunos locales traen algo».
+- Sin otro sitio, por ser solo adorno (visto bueno del 31 dic): el contador de vecinos de una novedad y «Si es cumpleaños, algunos locales traen algo».
+- Filtrar reseñas por estrellas: antes se tocaban las barras; ahora son las pastillas «5 estrellas» a «1 estrella» (las barras del modelo son de otra cosa: «Sale caliente», «Listo a la hora»).
 
 ## Lo que cambia al usarla
+- Nada sale escogido de antemano en noche, fiesta, trámite, viaje e inscripción: las horas salen al tocar el día y el botón dice lo que falta. Un día que no se puede conserva su nombre arriba y dice el motivo debajo.
 - En la computadora las opciones bajan a su parte de la página; ya no cambian el contenido. «Hacer cita» abre la hoja de servicio, persona y hora.
 - Un grupo lleno de un curso se puede escoger y el botón pasa a «Lista de espera» (la misma acción de siempre).
 - En la compra del mercado la cantidad se cambia ahí mismo, con los mismos pasos por libra o unidad de la hoja del producto.
@@ -53,3 +55,12 @@ y Resy (mesa), Peerspace y The Bash (eventos y fiestas), Discotech y TablelistPr
 Con el interruptor apagado siguen igual y no se quita ninguna. Antes de encenderlo hay que pasar al dibujo nuevo las que buscan: «Continuar» y los pasos en el teléfono,
 el precio dentro del botón («Agregar · $…», «Ir a pagar · $…»), rótulos en mayúsculas, «Ficha · barra», «Elige…» en el botón y las filas del menú en lista.
 El dibujo nuevo lo cubre `cliente-limpio-negocio`.
+
+Lista (31 dic), sacada por búsqueda de esos textos en las pruebas que abren `/n/…`; puede sobrar alguna:
+a11y9c, adm4ig, app8a, apt4f, apt4q, ayu4f, ayu4if, barr, belleza-catalogo, c11-garantia-ui, c2a-cliente-cot, cambio2k, camion-ui, cho4y, cit3b, cit3c, cit3e,
+cobros-para-todos, control-permisos, din9n4, dlv2f4, doc-catalogo, doc-espera, doc-no-llego, doc-que-traer, doc-sesiones, doc-sin-precio, doc-visitas, env4q,
+error-a-la-vista, escrito-antes, evt6i, fi1a-politica, fi1a-visto, fic005, fic4id, fic9cab, fich8i, ficha-elegir-escritorio, fie4v, fogon-f1-ui, gratis-motores,
+hogar-catalogo, hogar-cierre-ui, hogar-opciones-ui, ins4e, insc-condiciones, insc-lo-que-vio, lay4r, llanta-cantidad-ui, llanta-medida-ui, menu2b, ninos-datos,
+ninos-puerta, noc4c, noche-monto, ofe9n, pastel-medida-ui, pq4e, prd1-pagar-ui, prd2-comida-ui, prd2-tiendas-ui, prd2b-ui, pre4e, precio-visto-al-reservar, pro-alta,
+pro-caminos, pro4l, pro4l2, res4s, rsv2e, rsvpanel, s48-tienda, sal4j, sal4j2, sal4j3, silla3d, tarjeta-fila, tie0-agotado-ui, tie1-encender, tie1b-cita, tra4y,
+tra4y2, vec9m, veh4y, verificacion-cambio-dueno, vi-auto-dom-ui, vi-auto-pantalla, vi4b, viajes-pantalla, vis4ie, visita-sin-cargo, zona-al-elegir, zona-promesas-ui.
