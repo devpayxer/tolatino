@@ -10,7 +10,7 @@ import { diaCorto, TURNOS, usePedirEvp, type PropsPedirEvp } from "./PedirEvp";
 
 export function PedirEvpL(pr: PropsPedirEvp) {
   const v = usePedirEvp(pr), { x, es, E2, a, p } = v, area = (k: string) => (es ? AREAS_EVP[k]?.es : AREAS_EVP[k]?.en) ?? k, menu = v.menuSel, dir = x.negocio.direccion ?? (x.negocio.alConfirmar ? E2("la dirección se ve al confirmar", "the address shows once confirmed") : "");
-  const que = <div className="lcpa-neg"><span aria-hidden="true">{x.negocio.foto ? <Foto src={x.negocio.foto} alt="" ancho={76} /> : <Ico n="tienda" s={26} />}</span><div><h2>{v.B}</h2><p className="lc-gris">{[x.negocio.ciudad, dir].filter(Boolean).join(", ")}</p></div></div>;
+  const que = <div className="lcpa-neg"><span aria-hidden="true">{x.negocio.foto ? <Foto src={x.negocio.foto} alt="" ancho={76} /> : <Ico n="tienda" s={26} />}</span><div><h2>{v.B}</h2><p className="lc-gris">{[x.negocio.direccion ? null : x.negocio.ciudad, dir].filter(Boolean).join(", ")}</p></div></div>;
   const occT = E2("¿Qué celebran?", "What are you celebrating?"), areaT = E2("¿Dónde los sientan?", "Where do you sit?"), diaT = E2("Escoge la fecha", "Choose the date"), menuT = E2("¿Qué van a comer?", "What will you eat?");
   const izq = <>{que}{v.llenoT ? <AvisoLf tono="av" t={v.llenoT} /> : null}
     <Tramo t={occT}><div className="lf-pils" role="group" aria-label={occT}>{OCASIONES(es).map(([k, l]) => <PildoraLf key={k} on={v.occ === k} onClick={() => { v.setOcc(k); v.setError(null); }}>{l}</PildoraLf>)}</div></Tramo>
