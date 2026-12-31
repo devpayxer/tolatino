@@ -121,14 +121,14 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [~] PA-02 · Hoja de El Compa ANTES del formulario, sobre la pantalla del pedido (?de=compa la salta) · El Compa encendido, sin solicitud: igual, sobre la pantalla nueva
 - [x] PA-03 · Cabecera móvil con Volver (paso anterior o pedido); escritorio «Volver al pedido» + h1 · móvil/escritorio
 - [~] PA-04 · «La ayuda se pide cuando ya recibiste el pedido, hasta 7 días» + llama al negocio · !puede (habla con el negocio, «Escribir al negocio» y llamar; pasados 7 días, escribir o ayuda de To'Latino)
-- [ ] PA-05 · Nota «Todo es una solicitud a {negocio}: responde en {N} h» · paso home (ya no sale en la ayuda el plazo de respuesta del negocio)
+- [~] PA-05 · Nota «Todo es una solicitud a {negocio}: responde en {N} h» · paso home (el plazo de respuesta sale encima de «Enviar», con el motivo escogido)
 - [x] PA-06 · Motivos: Falta algo, Llegó algo equivocado, frío, dañado, Llegó tarde, No me llegó, No estaba listo, Problema con el pago, Otro (lista según delivery/soloNoLlego/soloNoListo/noEntregado/noRecogido) · paso home
 - [~] PA-07 · Paso «¿QUÉ PLATOS?» con Menos/Más por línea; «Seguir» · motivo por plato: todo en una página: marcas el plato y, si hay más de uno, la cantidad
 - [~] PA-08 · Resumen «LOS PLATOS» · det con platos: se ve marcado en la misma página
 - [~] PA-09 · «¿QUÉ TE GUSTARÍA?»: reponer / devolver (texto según tarjeta, plazo 3–5 días) / solo avisar · motivo distinto de pago/otro (opciones sin ninguna marcada; con tarjeta ya no se dice el plazo de 3 a 5 días hábiles)
 - [~] PA-10 · Detalle 300 letras (obligatorio en «Otro») · det (sin contador de 300 ni «obligatorio» a la vista; el botón se apaga)
 - [x] PA-11 · Foto opcional de cómo llegó (quién la ve), bloquea enviar mientras sube · encargo (conFoto) y motivo dañado/equivocado/falta
-- [ ] PA-12 · Plazo: «responde en N h… To'Latino revisa» · det (ya no sale «responde en N h… To'Latino revisa» antes de enviar; el pedido muestra «responde antes de…» después)
+- [~] PA-12 · Plazo: «responde en N h… To'Latino revisa» · det (sale encima de «Enviar»: en cuánto responde el negocio y que To'Latino revisa si no)
 - [~] PA-13 · «Enviar solicitud» («Enviando…»), al terminar vuelve al pedido; barra fija móvil, botón inline escritorio · det (botón «Enviar»)
 - [x] PA-14 · Error de envío o conexión · fallo
 - [x] PC-01 · Sin sesión → entrar; 404 si no es suyo · u/p
@@ -268,7 +268,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 
 ### Estimado (auto/hogar: EstimadoCliente, ok o done)
 - [~] C-75 · «Hasta cuándo contestas» · est abierto o extra (el plazo va bajo el botón)
-- [~] C-76 · «Algo más»: foto, precio, piezas, mano de obra, qué retiene, «Sí, hazlo» / «No, déjalo así»; en revisión sin botones · extra pendiente («No, sigue sin eso» con confirmación; del extra solo totales: ya no se ven nombres de piezas ni horas por tarifa)
+- [~] C-76 · «Algo más»: foto, precio, piezas, mano de obra, qué retiene, «Sí, hazlo» / «No, déjalo así»; en revisión sin botones · extra pendiente («No, sigue sin eso» con confirmación; las piezas y la mano de obra, en «Ver el detalle»)
 - [~] C-77 · Estimado/Precio completo por categorías (ahora/pronto/puede esperar), líneas marcables con foto, «APROBADA/NO APROBADA», bajó de precio · est (nombres de piezas en la hoja de detalle; sin descripción de categorías; ya decidido, sin agrupar)
 - [~] C-78 · Comparación con tu pre-estimado · c.pre (la comparación solo mientras puedes contestar)
 - [x] C-79 · Aviso «cambiaron el estimado» (nueva versión) · v cambia
@@ -552,7 +552,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [~] KV-03 · botones Millaje, Editar, Usar este (no principal), Quitar · por carro · cuenta/vehiculos/Vehiculos.tsx:60 · textos («Poner millaje» y «Más» (Editar, Usar primero, Quitar))
 - [x] KV-04 · hoja «¿Quitar el …?» · Quitar · cuenta/vehiculos/Vehiculos.tsx:52 · role=dialog
 - [x] KV-05 · vacío «Sin vehículos» + «Agregar vehículo» · 0 · cuenta/vehiculos/Vehiculos.tsx:62 · texto
-- [ ] KV-06 · nota privacidad · siempre · cuenta/vehiculos/Vehiculos.tsx:63 · texto (no sale la nota de privacidad (el taller solo ve el vehículo de su cita))
+- [~] KV-06 · nota privacidad · siempre · cuenta/vehiculos/Vehiculos.tsx:63 · texto (la nota sale en la hoja de agregar o editar un vehículo)
 - [~] KV-07 · «Agregar» (escritorio) / «Agregar vehículo» al final · hay carros · cuenta/vehiculos/Vehiculos.tsx:68 · textos («Agregar» arriba)
 - [x] KV-08 · hoja agregar/editar; pie «Falta: …», «Guardar vehículo»/«Guardando…», error arriba o bajo placa/VIN · hoja veh · cuenta/vehiculos/Vehiculos.tsx:69 · data-screen-label="Mis vehículos · vehículo", [data-te-falta]
 - [x] KV-09 · hoja «Millaje de hoy» (MILLAS EN EL TABLERO) «Guardar millaje»; «Revisa el millaje.» · hoja mi · cuenta/vehiculos/Vehiculos.tsx:75 · #veh-mi
