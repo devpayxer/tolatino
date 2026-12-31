@@ -8,7 +8,7 @@ Nada abierto a medias. Los tres últimos encargos están entregados a Integraci�
 | Pieza | Commit | Paquete | Migraciones |
 |---|---|---|---|
 | Seguridad · S-153 | `9cd2ba8b2aa8af65a297aeb4706adaa5424cab3b` | 20 | ninguna |
-| Seguridad · S-155 (va encima de S-153) | `db436ccf9a9edef2e84cfbe4265c0f8a85f2d6e5` | 21 | ninguna |
+| Seguridad · S-155 (va encima de S-153) | `930c820fbcf86ac531e955edaa4653e49c9b2d09` (sustituye a `db436ccf9`) | 21 | ninguna |
 | «No ha llegado nadie» (Hogar y Auto a domicilio) | `f75836673c32fe1ee8e4fa3ce6c4be3c88cdcfb1` | 22 | 1472 |
 
 - Cada pieza se toma por su número de commit, no por la punta de la rama. La 1473 estaba reservada y no se usó.
@@ -19,11 +19,11 @@ Un renglón de auditoría de una clase nueva (`target_kind`) no sube sin clasifi
 - Con regla: un `when` en `AUDITORIA_DELICADA` (`apps/web/lib/delicado-equipo.ts`), y su fila en la función `renglones` de `pruebas/e2e/s99-delicado.cjs`.
 - Sin nada reservado: en la lista `LIBRES_…` que le toque del mismo archivo; cada lista lleva su porqué en `SIN_RESERVA`.
 - Si la clase se calcula en vez de estar escrita: en `CALCULADAS`, dentro del guardián, diciendo de dónde sale y en cuántos renglones.
-- Una alerta de dinero nueva que hable de una operación añade su sujeto a `OPERACION_DE_LA_ALERTA`; si habla de un cobro, a `COBRO_DE_LA_ALERTA`.
+- Una alerta de dinero con un sujeto nuevo tampoco sube sin clasificar: va en `OPERACION_DE_LA_ALERTA` o `COBRO_DE_LA_ALERTA`, con su fila en `ALERTAS` de la prueba, o en `SUJETO_SIN_OPERACION` (dentro del guardián) con su porqué. Si el sujeto no lleva su nombre escrito, en `SUJETO_SUELTO`. `money_alerts` se escribe solo desde `lib/dinero-alertas.ts`.
 - La regla no lee tablas con permisos por fila (cobros, mensajes): usa `cobro_reservado()` e `hilo_reservado()`. Por eso un renglón `chat_message` lleva `hilo` en `after`; sin él sale tapado.
 
 ## Probado y no probado
-- **S-155:** tipos y guardianes enteros en verde; «al revés» 181 de 181; `s99-delicado` 705 de 705, también sobre base recién sembrada; 25 pruebas vecinas en verde. Regla vieja contra nueva en 5238 renglones: ninguno deja de taparse. Unida a `main` en `758a81ba2`, sus tres guardianes pasan. Tras el «al revés» y las vecinas solo cambió una línea de `s99-delicado`.
+- **S-155:** tipos y guardianes en verde; «al revés» 191 de 191; `s99-delicado` 910 de 910, también sobre base recién sembrada; 25 pruebas vecinas en verde (`din9t10`, a la segunda: la primera tropezó con una devolución que otra prueba dejó en esta base). Regla vieja contra nueva en 6625 renglones: ninguno deja de taparse. Las vecinas corrieron en `f11bc195f`; después cambió una línea del guardián. Leída por otro modelo hasta el commit final.
 - **S-153 y «No ha llegado nadie»:** comprobadas en esta máquina; el detalle está en su commit y en su plan.
 - **Sin probar:** ninguna de las tres ha pasado por el CI ni se ha visto servida. `s99-delicado` mira lo que contesta el servidor, no la pantalla.
 
@@ -35,5 +35,6 @@ Un renglón de auditoría de una clase nueva (`target_kind`) no sube sin clasifi
 
 ## Después, sin empezar
 - Los menores de Autos están en LAUNCH, con «Autos» al principio de la línea.
+- Colas › Disputas de un cobro del reparto: su línea está en LAUNCH (31 dic).
 - `docs/ayuda/servicios-citas.md` (líneas 63 y 143): repasar que diga lo mismo que la app.
 - Stripe de verdad antes de abrir.
