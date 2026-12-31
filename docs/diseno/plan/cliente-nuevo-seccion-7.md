@@ -2,6 +2,22 @@
 
 Lista de lo que la app hace hoy, marcada línea por línea contra la pantalla nueva (`cliente.limpio`). `[x]` está igual; `[~]` está, pero cambia de sitio o de forma (se dice cuál). Nada se quitó sin decirlo.
 
+## 31 dic · Igualada al modelo «Lo que ve el cliente» (MJ, ML)
+Orden, textos, iconos y navegación son los del modelo, palabra por palabra. Manda esta lista sobre las líneas de abajo cuando no coincidan.
+
+**Se aparta porque el servidor no lo da (no se inventa):**
+- Ayuda: fotos y estado de lo reciente; «Lo que más nos preguntan»; los 4 artículos fijos; el tema «Tu panel»; «Puedes reabrirlo por 7 días»; «Duran 30 minutos».
+- El menú de Mi cuenta a la izquierda en Ayuda y El Compa (computadora): es del carril Cliente.
+- Publicar: la foto de ejemplo y la barbería de muestra; «Cierro al mediodía» (dos turnos). Las categorías, tipos y preguntas son los de la base.
+- Recomendar: «Le mandamos un solo mensaje» se dice solo si el mensaje está encendido.
+
+**Se conserva, aunque el modelo no lo dibuja (función o aviso de hoy):**
+- El Compa: el mensaje con un dato que no se comparte sale tapado entero; sin cuenta siguen «Con una persona» y la privacidad.
+- Reportar: la línea que dice qué se envía. Publicar: el texto legal, la caja de Pro solo si está a la venta y «Para empezar a recibir clientes».
+- Recuperar: «Solo necesitamos ver el nombre y la dirección» y «Mandar otro código». Recomendar: «¿Por qué lo recomiendas?».
+
+**No se agrega, por decisión:** «Me siento en riesgo».
+
 **Con quién se comparó (BU, de lo que ya se sabe de ellas, sin volver a abrirlas):** la ayuda, con Uber y DoorDash (primero lo tuyo reciente, luego los temas, y una persona siempre a mano); pasar el negocio, con Google Business Profile (`cta2-borrar-y-traspaso.md`: nada cambia hasta que la otra persona acepta).
 
 ### El Compa en cliente.limpio: lista marcada
@@ -130,13 +146,6 @@ Vistas: R=recuperar/limpio/Vista.tsx · P=pasar/limpio/Vista.tsx · T=traspaso/[
 ### F-I (D1, E1, F1, H1)
 [x] D1, E1, F1 y H1: abajo, en la segunda mitad
 
-### Diferencias con el dibujo
-- Sin foto/tarjeta de ejemplo en la entrada ni atajo «Mi negocio ya sale en To'Latino» (no hay pantalla de búsqueda de recuperar).
-- Subtítulo de entrada sin «te compran desde el primer día». Viñetas de hoy (no la del estatus: ya va en la línea legal).
-- Títulos de los pasos: los de hoy («¿Qué tipo de negocio tienes?», no «¿Qué haces?»), con su subtítulo.
-- «Rento silla» sigue en el paso 2 (hoy), no como interruptor en el paso 1. Número y dinero con − + (no píldoras ni campo).
-- Computadora: rail desde 1200; entre 1024 y 1199 barra «Paso n de 5». Página en vivo de hoy (BusinessPreview) bajo «Así te ven los vecinos». Vista previa mini y página viva conservan su letra de antes.
-- Etiquetas de datos con « · » (p. ej. «Para llevar · recoger») se conservan: las buscan pruebas.
 ### Textos que cambian (solo con cliente.limpio encendido) y quién los busca
 - Teléfono detrás de «Empezar»: publica.cjs, entrar-sin-senal y a11y9c necesitarían ese toque.
 - Sin «Todas» (alta-hasta-d1, alta-catalogo, cat9n). «Otra» → «Buscar otra» y lista con casillas en hoja (alta-hasta-d1: placeholder «Busca lo que haces» igual).
@@ -186,12 +195,6 @@ Marcas: [x] hecho, [~] distinto o con el paso de hoy, [ ] no.
 - [x] «Ver como cliente» (/n/id) y «Compartir» («Link copiado. limpio/Publicada.tsx, limpio/Marco.tsx
 - [x] «LO QUE SIGUE EN TU PANEL» con % y hasta 6 tareas → /panel/{id}/pagina/{parte}. limpio/Publicada.tsx: 4 filas y «Ver las N» (máx 6)
 - [x] Bloque «Para empezar a recibir clientes», «Faltan N», filas Listo/Pendiente. limpio/Publicada.tsx (lo arma SigueAuto)
-
-### Apuntado (el dibujo lo trae y no se construyó)
-- «Cierro al mediodía» (dos turnos): la pantalla de hoy no lo ofrece.
-- «Usar una foto de ejemplo»; «Seguir en Pro cuesta $14.99 al mes» (el precio no llega a la vista); «Volver a mi cuenta» en publicada.
-- Títulos y botón del dibujo («Tu página», «Publicar mi negocio», «Abrir mi panel», «¿Dónde atiendes?»): se dejan los de Publica.tsx.
-- Confirmación «Hazleton, PA 18201» y aviso de calle sin número: los pinta DireccionCampo a su manera.
 
 ### Hallazgo
 - PasosFH.tsx, caja «Hoy no se cobra nada… tu página pasa a Free»: hoy sale aunque vende sea falso. No se arregló en la de hoy; la nueva la pinta solo con vende.

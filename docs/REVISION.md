@@ -9,12 +9,14 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
 ## 30 dic · Cliente nuevo, sección 7: Ayuda, El Compa y tu negocio (sin servir todavía, detrás de `cliente.limpio`, apagado)
 - **Qué trae:** Ayuda, Escríbenos, tus casos, reportar, «Creo que me discriminaron», el Centro de ayuda y El Compa; publicar un negocio (los 5 pasos), recuperar, pasar y recibir un negocio, y recomendar. La lista marcada está en `docs/diseno/plan/cliente-nuevo-seccion-7.md`.
-- **Elegido mientras tanto (se puede cambiar):** donde el dibujo trae «Lo que más nos preguntan», salen los temas y artículos de verdad; Recomienda un negocio conserva «Cómo funciona» y «Por qué lo recomiendas».
+- **31 dic:** igualada al modelo palabra por palabra (MJ, ML). Lo que se aparta, y por qué, está al principio de la lista marcada.
+- **Elegido mientras tanto (se puede cambiar):** «Lo que más nos preguntan» no sale (el servidor no lo da); Recomienda un negocio conserva «¿Por qué lo recomiendas?».
 - **Qué mirar:** con la app nueva encendida en el sandbox: pregúntale algo a El Compa y pide una persona; publica un negocio de prueba entero; pásalo a otro teléfono y acéptalo; ponlo todo en inglés.
 - Comparado con (BU, de lo que ya se sabe de ellas, sin volver a abrirlas): Uber y DoorDash para la ayuda (primero lo tuyo reciente, luego los temas, y una persona siempre a mano); Google Business Profile para pasar el negocio (nada cambia hasta que la otra persona acepta).
 
 ## 30 dic · Cliente nuevo, sección 4: Comunidad y Eventos (sin servir todavía, detrás de `cliente.limpio`, apagado)
 - **Qué trae:** el muro, el hilo, publicar, el vecino, el rango, la tabla, las monedas, los mensajes y «Hoy en el barrio»; la cartelera, el evento, escoger, pagar, la orden, transferir, cancelar, Mis boletos y publicar un evento. La lista marcada está en `docs/diseno/plan/cliente-nuevo-seccion-4.md`.
+- **31 dic:** igualada al modelo palabra por palabra (MJ, ML). Lo que se aparta, y por qué, está al principio de la lista marcada.
 - **Elegido mientras tanto (se puede cambiar):** la escalera de rangos enseña 4 y «Ver los 10»; en computadora, Hoy y los mensajes van sin la columna de la derecha, como el dibujo.
 - **Qué mirar:** con la app nueva encendida en el sandbox: abre una pregunta y contesta un comentario; compra dos boletos y una mesa; transfiere uno y cancela otro; ponlo todo en inglés.
 - Comparado con (BU): Nextdoor y Reddit para Comunidad; Eventbrite y Dice para Eventos.
