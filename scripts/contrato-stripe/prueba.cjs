@@ -19,6 +19,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   // lo mandó en cuentaCrear y cuentaPagos; aquí, que de verdad va y que la especificación no lo deja pasar con otra palabra.
   ok(formulario({ settings: { payouts: CALENDARIO(false) } }).includes('settings%5Bpayouts%5D%5Bschedule%5D%5Bdelay_days%5D=minimum'), 'el calendario semanal lleva delay_days=minimum');
   let malo = ''; try { await require(process.env.CONTRATO_OUT + '/pagos/stripe.js').stripe('POST', `/v1/accounts/${acct}`, { settings: { payouts: { schedule: { interval: 'weekly', weekly_anchor: 'tuesday', delay_days: 'pronto' } } } }); } catch (x) { malo = String(x && x.message); }
+  const cde = await pasarela.carteraDe('pm_card_visa'); ok(cde !== 'sin_respuesta', 'C-7b · con qué cartera es un método de pago (payment_methods/{id}) · ' + cde);
   ok(/delay_days/.test(malo), 'y la especificación rechaza otra palabra en delay_days (el contrato de verdad la mira)');
   // 9w-2 · El repartidor independiente: su cuenta Express de PERSONA (solo transfers, pagos manuales), su estado (con el pago al momento) y el payout que
   // To'Latino manda desde su cuenta (Stripe-Account): el del lunes (standard) y «Cobrar ahora» (instant).

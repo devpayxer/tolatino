@@ -27,6 +27,7 @@ if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/ba
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 const hex = () => crypto.randomBytes(6).toString('hex');
+let serie = 0; // cada pedido, su número: cuatro cifras al azar se repetían alguna vez dentro de la misma corrida
 const RUN = hex().slice(0, 8), CIU = 'hzl';
 
 const D = cargar('apps/web/lib/db.ts');
@@ -87,7 +88,7 @@ async function pedido(B, u, o = {}) {
   const R = o.R ?? await DR.reglaDriveDe(db, B.id, B.city);
   const envio = o.envio ?? K.cargoDrive(R, sub);
   const total = sub + TAX + envio + tip + v.servicio + v.pequeno;
-  const num = o.num ?? `D${RUN}${hex().slice(0, 4)}`.toUpperCase();
+  const num = o.num ?? `D${RUN}${(++serie).toString(16).padStart(4, '0')}`.toUpperCase();
   const op = await enTx(async (c) => {
     const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test,
                                  delivery_cents, tip_cents, discount_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
@@ -789,7 +790,7 @@ async function main() {
           '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false, exigirCola: async () => null }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined } });
   // S-141 · la pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
   const decideSop = async (id, m, monto, clave) => AC.decidirSop(id, m, monto, clave, null, null, (await q1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [id]))?.v);
-        const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), './ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+        const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './visto-colas': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/visto-colas.ts', {}), './ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), './ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
           './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos,
           './entrega-tarde': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/entrega-tarde.ts', { 'apps/web/lib/db.ts': D }) });
         const cola = async (suf) => {

@@ -33,7 +33,7 @@ const PIEZA = new Set([
   "rentas.ts:fijarCierre",
   "mandao-barrido.ts:retenerVuelta", "mandao-cliente.ts:cobrarSemana", "mandao-cliente.ts:terminarCancelacion",
   // El monto lo escribe la persona (la propina de después) o es el que ya aceptó (Pro: porCobrar, guardián proPrecioAceptado).
-  "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar",
+  "catering-cobro.ts:propinaCatering" /* C-8a · la propina la escribe la persona */, "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar",
 ]);
 const SIN_PASAR = 5;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
@@ -43,12 +43,14 @@ const CANCELA = new Set([
   "fiestas-reservas.ts:fiestaCliente", // S-62 · fiestas
   "inscripciones.ts:inscCliente",
   "citas-flujo.ts:citaCliente", // S-62 · citas de servicios
+  "catering-cobro.ts:cerrarCatering", // C-8a
   "viajes.ts:viajeCliente", "noche-reservas.ts:nocheCliente", // S-117
 ]);
 // S-117 · La clase entera: toda función de lib/ que deja algo cancelado por la persona (cancelled_by = 'user') está en CANCELA o aquí, con su razón. Una nueva sin clasificar falla.
 const OTRO_CARGO = { "reservas.ts:rsvCliente": /const cargo = await cargoSiCancela\(c, o\.id\);\s+if \(cargo !== null && visto !== cargo\) return no\(/, // la garantía de la mesa: un monto fijo o nada
 };
 const SIN_CARGO = new Set([
+  "catering.ts:cancelarCatering" /* solo una solicitud o una propuesta sin pagar; lo pagado va por cerrarCatering, que compara */,
   "apartados.ts:apartadoCliente" /* solo retenido o en la caja: se suelta; un plan que ya empezó va por cancelarPlan */, "encargos.ts:cancelarEncargo" /* hasta que empieza la preparación, todo vuelve; después no se cancela */,
   "envios.ts:rechazarPrecio" /* «No, gracias» a un precio: nada cobrado */, "evento-privado.ts:noGraciasEvp" /* ídem */, "fiestas-dia.ts:cancelarNoLlego" /* no llegó el negocio: todo vuelve */,
   "inscripciones.ts:confirmarBaja" /* la confirma el lugar; no cobra */, "mercado.ts:cancelarMercado" /* solo antes de que acepten */, "pedidos.ts:cancelarDelCliente" /* ídem */, "planes.ts:planCliente" /* la visita ya pagada sigue en pie; el mes por cobrar no se cobra */,

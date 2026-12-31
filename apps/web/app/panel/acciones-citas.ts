@@ -182,12 +182,12 @@ export async function citaCancelar(id: string, numero: string, motivo: string): 
 
 /* Ayuda con la cita (3e): responder en 24 h con una decisión (acepta, propone un monto o no puede) y un mensaje que el
    cliente ve. Devolver dinero a su tarjeta pide además el permiso de Cobros (solo el dueño). */
-export async function citaAyudaResponder(id: string, numero: string, decision: "ok" | "alt" | "no", texto: string, monto: string | null, clave: string): Promise<Res & { cerrar?: "enc_no_llevado" }> {
+export async function citaAyudaResponder(id: string, numero: string, decision: "ok" | "alt" | "no", texto: string, monto: string | null, clave: string, visto?: string | null): Promise<Res & { cerrar?: "enc_no_llevado" }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));
   const resv = await reservado(a.negocio.id);
-  const r = respuestaDePedido(String(numero ?? ""), await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
+  const r = respuestaDePedido(String(numero ?? ""), await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? ""), visto: visto == null ? null : String(visto) }, a.yo.id, pagar,
     (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: resv ? null : monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" || resv ? {} : { respuesta: String(texto).trim().slice(0, 120) }) })));
   if (!r.ok) return respuestaSegunCobros(a, { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) });
   return { ok: true, ...(r.mensaje ? { aviso: r.mensaje } : {}) }; // HGR-3: la fecha de la visita sin cargo, o que no se pudo poner

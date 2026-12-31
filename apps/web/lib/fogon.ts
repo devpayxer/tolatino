@@ -17,6 +17,7 @@ import { notaLinea } from "./nota-linea";
 import { pasarela } from "./pagos/pasarela";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, sinEntregaEncargo, topeFree, type Base, type DirEntrega, type DropPref } from "./pedir";
+import { envioPara } from "./tramos-envio";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import { topePersona } from "./tope-persona";
 
@@ -225,8 +226,9 @@ async function cuentaDe(c: Q, b: Base, a: Apartado, userId: string, x: EntregaIn
     if (!dir) return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to.");
     if (dir.mi == null) return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones.", "We couldn't find your address on the map. Check the street and number in My addresses.");
     if (!dir.dentro) return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${b.zone_mi} mi.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${b.zone_mi} mi.`);
-    if (b.min_order_cents && a.sub < b.min_order_cents) return no(`A domicilio desde ${usd(b.min_order_cents)}.`, `Delivery from ${usd(b.min_order_cents)}.`, { menu: true });
-    envio = b.free_over_cents && a.sub >= b.free_over_cents ? 0 : b.fee_cents;
+    const W = envioPara({ fee: b.fee_cents, min: b.min_order_cents, tramos: b.tramos }, dir.mi); // C-7a · según la distancia
+    if (W.min && a.sub < W.min) return no(`A domicilio desde ${usd(W.min)}.`, `Delivery from ${usd(W.min)}.`, { menu: true });
+    envio = b.free_over_cents && a.sub >= b.free_over_cents ? 0 : W.fee;
     if (b.ask_tip && x.propina && typeof x.propina === "object") {
       const k = String(x.propina.k), otra = k === "otro" && String(x.propina.texto ?? "").trim() ? leerDinero(x.propina.texto, LIM_NUM.propina) : null;
       if (otra && !otra.ok) return no(`Propina: ${otra.msg.es}`, `Tip: ${otra.msg.en}`);

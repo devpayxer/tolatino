@@ -156,7 +156,7 @@ const CAP = process.env.CAPTURAS || path.join(process.env.PRUEBAS_SALIDA || '/tm
     const PEDIR = idDe('ayudaCitaPedir', 'ayuda/acciones'), NEG = idDe('citaAyudaResponder', 'acciones-citas'), RESPONDE = idDe('ayudaCitaResponder', 'ayuda/acciones'), uuid = () => require('crypto').randomUUID();
     for (const [num, neg, pg, reason] of [[m, A.id, A.p, 'medias'], [m2, BAR, Z, 'noatendio']]) {
       await ir(c, ayuda(num)); bien(await accion(c, PEDIR, [num, { reason, wants: 'rev', body: CTA, amount: reason === 'medias' ? '30' : null, fotos: [] }]), 'pedir');
-      await ir(pg, det(neg, num)); bien(await accion(pg, NEG, [neg, num, 'no', 'No estamos de acuerdo.', null, uuid()]), 'no'); await ir(c, ayuda(num)); bien(await accion(c, RESPONDE, [num, 'revisar', uuid()]), 'revisar');
+      await ir(pg, det(neg, num)); bien(await accion(pg, NEG, [neg, num, 'no', 'No estamos de acuerdo.', null, uuid(), sql(`select extract(epoch from updated_at)::text from help_requests where operation_id = (select id from operations where number = '${num}')`)]), 'no'); await ir(c, ayuda(num)); bien(await accion(c, RESPONDE, [num, 'revisar', uuid()]), 'revisar');
     }
     const caso = (num) => `/admin/colas?caso=${sql(`select id from queue_items where subject_kind = 'help_request' and status = 'open' and subject_id = (select h.id::text from help_requests h join operations o on o.id = h.operation_id where o.number = '${num}') order by id desc limit 1`)}`;
     await ir(S, caso(m)); await ve(S, /hoy no se devuelve nada/, 'Colas: la misma regla en marcha'); await ve(S, 'Resolver y rebajar'); await noVe(S, 'Resolver y devolver', 'sin devolver a media cita'); await foto(S, caso(m), 'a1-media'); await foto(S, caso(m), 'a1-media', 'en');

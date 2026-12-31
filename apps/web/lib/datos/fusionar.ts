@@ -93,6 +93,10 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "fogon_avisame.user_id": { columnas: { business_id: NEGOCIO_PASA } },
   "medidas.user_id": { columnas: { business_id: NEGOCIO_PASA, pastel_id: NEGOCIO_PASA, operation_id: SUYO, cerrada_por: EQUIPO } },
   "semana_espera.user_id": { columnas: { plan_id: NEGOCIO_PASA } },
+  "chef_semanas.user_id": { columnas: { business_id: NEGOCIO_PASA, origen_id: SUYO, propuesta_id: SUYO } },
+  "mesa_personas.user_id": { columnas: { cuenta_id: NEGOCIO_PASA } },
+  "mesa_rondas.user_id": { columnas: { cuenta_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
+  "mesa_pagos.user_id": { columnas: { cuenta_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA, operation_id: SUYO } },
   "semana_clientes.user_id": { columnas: { business_id: NEGOCIO_PASA, plan_id: NEGOCIO_PASA } },
   "job_saves.user_id": { columnas: { job_id: NEGOCIO_PASA } },
   "post_saves.user_id": { columnas: { post_id: NEGOCIO_PASA } },
@@ -123,6 +127,10 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
     vehicle_id: SUYO } },
   // C-6 (0855) · La petición de alergia es de su pedido, que también se mueve; la contestó alguien del negocio (o quien pidió, si aprobó un ajuste: su cuenta de entonces queda en el registro).
   "operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },
+  // C-7a (1502) · Quién recibe un pedido para otra persona va con su pedido.
+  "operation_recibe.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA } },
+  // C-12 (1508) · La nota de un negocio sobre su cliente sigue a la persona; quien la escribió es del equipo.
+  "cliente_notas.user_id": { columnas: { business_id: NEGOCIO_PASA, escrita_por: EQUIPO, dueno: EQUIPO } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
   "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, said_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
@@ -253,6 +261,7 @@ async function candadosDeLoVivo(c: PoolClient, desde: string): Promise<void> {
   await c.query(`select id from reservation_holds where user_id = $1::uuid and expires_at > now() order by id for update`, [desde]);
   await c.query(`select id from coupon_redemptions where user_id = $1::uuid and status = 'issued' order by id for update`, [desde]);
   await c.query(`select id from semana_clientes where user_id = $1::uuid and estado <> 'terminado' order by id for update`, [desde]); // C-10 · el que sigue vivo frena la fusión (DINERO.comida)
+  await c.query(`select id from chef_semanas where user_id = $1::uuid and estado <> 'terminado' order by id for update`, [desde]); // C-8b · lo mismo (DINERO.evento)
   // 25 dic · Un plan o una renta que la persona está cambiando (reanudar, otra tarjeta): se espera y se mira como quedó.
   await c.query(`select id from plan_subscriptions where user_id = $1::uuid and status <> 'cancelled' order by id for update`, [desde]);
   await c.query(`select id from rentals where user_id = $1::uuid and status in ('held', 'out', 'back') order by id for update`, [desde]);
