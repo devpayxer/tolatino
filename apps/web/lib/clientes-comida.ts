@@ -59,12 +59,14 @@ export async function guardarNotaCliente(c: PoolClient, negocio: string, persona
   if (soloLectura() || !uuidONulo(persona) || !uuidONulo(cliente) || !(await c.query(`select 1 from businesses b where b.id = $1 and ${PUEDE}`, [negocio, persona])).rowCount) return no;
   if (!(await c.query(`select 1 from operations o where o.kind = 'order' and ${DE_AQUI} and o.user_id = $2::uuid limit 1`, [negocio, cliente])).rowCount) return no;
   // Se escribe siempre en la del dueño de hoy; la de otro dueño no se toca.
-  const antes = (await c.query<{ si: boolean }>(`select t.nota is not null as si from cliente_notas t where t.business_id = $1 and t.user_id = $2::uuid and cuenta_que_queda(t.dueno) is not distinct from negocio_dueno_al($1, now()) for update`, [negocio, cliente])).rows[0]?.si ?? false;
-  if (!nota && !antes) return { ok: true, habia: false, hay: false };
+  const antes = (await c.query<{ si: boolean }>(`select t.nota is not null as si from cliente_notas t where t.business_id = $1 and t.user_id = $2::uuid and cuenta_que_queda(t.dueno) is not distinct from negocio_dueno_al($1, now()) for update`, [negocio, cliente])).rows, habia = antes.some((y) => y.si);
+  if (!nota && !habia) return { ok: true, habia: false, hay: false };
   try {
-    await c.query(`insert into cliente_notas (business_id, user_id, city_id, nota, escrita_por) select b.id, $2::uuid, b.city_id, $3, $4::uuid from businesses b where b.id = $1
+    // Si ese dueño juntó sus dos cuentas puede haber dos filas suyas: cambian las dos.
+    if (antes.length) await c.query(`update cliente_notas t set nota = $3, escrita_por = $4::uuid where t.business_id = $1 and t.user_id = $2::uuid and cuenta_que_queda(t.dueno) is not distinct from negocio_dueno_al($1, now())`, [negocio, cliente, nota || null, persona]);
+    else await c.query(`insert into cliente_notas (business_id, user_id, city_id, nota, escrita_por) select b.id, $2::uuid, b.city_id, $3, $4::uuid from businesses b where b.id = $1
       on conflict (business_id, user_id, dueno) do update set nota = excluded.nota, escrita_por = excluded.escrita_por`, [negocio, cliente, nota || null, persona]);
   } catch (e) { if (["nota_sin_pedido", "nota_quien", "nota_cuenta_borrada"].includes((e as { hint?: string }).hint ?? "") || (e as { code?: string }).code === "23503") return no; throw e; }
-  return { ok: true, habia: antes, hay: !!nota };
+  return { ok: true, habia, hay: !!nota };
 }
 export const clienteValido = (id: unknown): string | null => uuidONulo(String(id ?? ""));

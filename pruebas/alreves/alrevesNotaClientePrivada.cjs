@@ -14,6 +14,7 @@ const bien = require('../lib/alreves-casos.cjs')('notaClientePrivada', [
   [L, 'nota: `cuenta_que_queda(t.dueno) is not distinct from negocio_dueno_al($1, now())`', 'nota: "true"', 'con una sola condición'],
   [L, 'and ${DE_HOY.nota} order by', 'order by', 'con una sola condición'],
   [L, ' and cuenta_que_queda(t.dueno) is not distinct from negocio_dueno_al($1, now()) for update', ' for update', 'no se toca la de otro dueño'],
+  [L, 'escrita_por = $4::uuid where t.business_id = $1 and t.user_id = $2::uuid and cuenta_que_queda(t.dueno) is not distinct from negocio_dueno_al($1, now())`', 'escrita_por = $4::uuid where t.business_id = $1 and t.user_id = $2::uuid`', 'no se toca la de otro dueño'],
   [L, "where o.kind = 'order' and ${DE_AQUI} and o.user_id = $2::uuid limit 1", 'where o.user_id = $2::uuid limit 1', 'de su lista'],
   [N, 'new.dueno := negocio_dueno_al(new.business_id, now());', '', 'le pone su dueño'],
   [N, 'if cuenta_que_queda(new.dueno) is distinct from cuenta_que_queda(old.dueno) then raise', 'if false then raise', 'le pone su dueño'],
