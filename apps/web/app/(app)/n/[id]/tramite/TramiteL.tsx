@@ -26,7 +26,7 @@ export function TramiteL(p: PropsTramite) {
   const pago = <Tramo t={E2("Precio y cómo se paga", "Price and how you pay")}><Kv k={<>{nm(s.name)}{P.s ? <small>{enFrase(P.s)}</small> : null}</>} v={P.l} />{v.como.map(([k, x]) => <Kv key={k} k={k} v={x} />)}</Tramo>;
   const bueno = <><NotasL titulo={E2("Bueno saber", "Good to know")} l={v.saber.map((t) => ["ok", t])} /><Tramo><SwitchLf t={E2("Avisos", "Alerts")} d={E2("Te avisamos cuando confirmen y el día antes.", "We let you know when confirmed and the day before.")} on={v.sms} onCambio={() => v.setSms(!v.sms)} /></Tramo></>;
   const cta = v.ocupado ? E2("Enviando…", "Sending…") : v.enviarL, hoy = { k: E2("Hoy pagas", "Today you pay"), v: s.gratis ? E2("Gratis", "Free") : "$0" };
-  return <Flujo es={es} pantalla="APP-NEG-PRO-BOOKING" etiqueta={et} barraEtiqueta="Booking · barra" titulo={una ? E2("Pedir cita", "Book") : E2("Pedir consulta", "Book a consultation")} sub={`${neg.nombre}, ${nm(s.name)}`} volver={v.volver} paso={v.paso} irA={v.setPaso} error={v.error}
-    pasos={[{ t: v.T[0]!, c: cuentas }, { t: v.T[1]!, c: hora }, { t: v.T[2]!, c: <>{resumen}{antes}{pago}{bueno}</> }]} izq={<>{cuentas}{hora}{bueno}</>} lado={<>{resumen}{antes}{pago}</>}
-    barra={{ ...hoy, cta: fin ? cta : E2("Continuar", "Continue"), al: v.sigue, off: !v.okPaso || v.ocupado, falta: !v.okPaso ? v.falta : null }} barraLado={{ ...hoy, cta, al: () => void v.enviar(), off: !v.listo || v.ocupado, falta: !v.listo ? v.falta : null }} />;
+  return <Flujo es={es} pantalla="APP-NEG-PRO-BOOKING" etiqueta={et} barraEtiqueta="Booking · barra" titulo={una ? E2("Pedir cita", "Book") : E2("Pedir consulta", "Book a consultation")} sub={`${neg.nombre}, ${nm(s.name)}`} volver={v.volver} error={v.error}
+    izq={<>{cuentas}{hora}{bueno}</>} lado={<>{resumen}{antes}{pago}</>}
+     barra={{ ...hoy, cta, al: () => void v.enviar(), off: !v.listo || v.ocupado, falta: !v.listo ? v.falta : null }} />;
 }

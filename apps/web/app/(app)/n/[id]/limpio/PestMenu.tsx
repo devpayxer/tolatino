@@ -6,6 +6,7 @@ import { fotoFondo } from "@tolatino/ui";
 import { Hoja, Ic, recoger, Riel } from "@tolatino/ui/limpio-cliente";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
+import { usd } from "@/lib/dinero-comun";
 import { flechas } from "@/lib/tec";
 import type { BuscaMn } from "../BuscaMenu";
 import { CamposEncargo } from "../encargo";
@@ -15,8 +16,13 @@ import type { Mn } from "../MenuCliente";
 import { enFrase } from "./Comun";
 
 type Card = Mn["cats"][number]["items"][number];
+/* Los precios de la carta llevan siempre sus centavos: «$12» → «$12.00» (solo cómo se escribe; el número es el del gancho). */
+const cts = (x: string) => x.replace(/\$(\d{1,3}(?:,\d{3})+|\d+)(?!\d|,\d|\.\d)/g, "$$$1.00");
+/* El agotado lo dice en el sitio del precio; «Popular» ya está en el Resumen: ninguno de los dos se repite como etiqueta. */
+const AGO = /^(AGOTADO HOY|SOLD OUT TODAY)$/, agotado = (L: { label: string }[]) => L.find((t) => AGO.test(t.label));
+const Antes = ({ id, mn }: { id: string; mn: Mn }) => { const w = mn.m.items[id]?.was; return w == null ? null : <s><span className="lc-oculto">{mn.E2("Antes ", "Was ")}</span><span data-precio-antes="">{cts(usd(w))}</span></s>; };
 const fondo = (u: string | null | undefined, w: number) => (u ? { backgroundImage: fotoFondo(u, w) } : undefined);
-const Etiquetas = ({ L }: { L: { label: string; tone: string }[] }) => (L.length ? <span className="lcm-ets">{L.map((t) => <span key={t.label} className="lcm-et" data-tono={t.tone}>{enFrase(t.label)}</span>)}</span> : null);
+const Etiquetas = ({ L }: { L: { label: string; tone: string }[] }) => { const V = L.filter((t) => t.label !== "POPULAR" && !AGO.test(t.label)); return V.length ? <span className="lcm-ets">{V.map((t) => <span key={t.label} className="lcm-et" data-tono={t.tone}>{enFrase(t.label)}</span>)}</span> : null; };
 
 /* El «+» sobre la foto: sin nada, agrega; con algo, la cantidad; abierto, «−», cuántos y «+» (los mismos nombres de siempre para el lector de pantalla). */
 function Mas({ c, desk, mn }: { c: Card; desk: boolean; mn: Mn }) {
@@ -31,9 +37,10 @@ function Mas({ c, desk, mn }: { c: Card; desk: boolean; mn: Mn }) {
 }
 
 function Fila({ c, desk, mn }: { c: Card; desk: boolean; mn: Mn }) {
+  const ago = agotado(c.tags);
   return (
-    <div className="lcm-pl" data-plato={c.id} data-off={c.off ? "" : undefined} data-sel={c.selected ? "" : undefined} onMouseEnter={desk ? c.onEnter : undefined} onMouseLeave={desk ? c.onLeave : undefined}>
-      <button type="button" className="lcm-plt" onClick={() => (desk ? c.onDesk() : c.onOpen())}><b>{c.name}</b>{c.desc ? <small>{c.desc}</small> : null}<em>{c.price}{c.was ? <s>{c.was}</s> : null}{c.forms ? <span className="lcm-formas">{enFrase(c.forms)}</span> : null}</em><Etiquetas L={c.tags} /></button>
+    <div className="lcm-pl" data-plato={c.id} data-off={c.off ? "" : undefined} data-ago={ago ? "" : undefined} data-sel={c.selected ? "" : undefined} onMouseEnter={desk ? c.onEnter : undefined} onMouseLeave={desk ? c.onLeave : undefined}>
+      <button type="button" className="lcm-plt" onClick={() => (desk ? c.onDesk() : c.onOpen())}><b>{c.name}</b>{c.desc ? <small>{c.desc}</small> : null}<em>{ago ? enFrase(ago.label) : <>{cts(c.price)}<Antes id={c.id} mn={mn} /></>}{c.forms ? <span className="lcm-formas">{enFrase(c.forms)}</span> : null}</em><Etiquetas L={c.tags} /></button>
       <span className="lcm-ph"><span aria-hidden="true" style={fondo(c.image, 118)} /><Mas c={c} desk={desk} mn={mn} /></span>
     </div>
   );
@@ -43,7 +50,7 @@ function Fila({ c, desk, mn }: { c: Card; desk: boolean; mn: Mn }) {
 const Tira = ({ c, desk, mn }: { c: Card; desk: boolean; mn: Mn }) => (
   <div className="lcm-pop" data-off={c.off ? "" : undefined} data-sel={c.selected ? "" : undefined} onMouseEnter={desk ? c.onEnter : undefined} onMouseLeave={desk ? c.onLeave : undefined}>
     <span className="lcm-popf"><span aria-hidden="true" style={fondo(c.image, 172)} /><Mas c={c} desk={desk} mn={mn} /></span>
-    <button type="button" onClick={() => (desk ? c.onDesk() : c.onOpen())}><b>{c.name}</b><em>{c.price}{c.was ? <s>{c.was}</s> : null}</em></button>
+    <button type="button" onClick={() => (desk ? c.onDesk() : c.onOpen())}><b>{c.name}</b><em>{cts(c.price)}<Antes id={c.id} mn={mn} /></em></button>
   </div>
 );
 
@@ -62,10 +69,10 @@ export function LoMasPedido({ mn, ver }: { mn: Mn; ver: () => void }) {
 
 /* C-6 · Buscar dentro del menú y sus filtros de dieta. */
 function Busca({ b, mn }: { b: BuscaMn; mn: Mn }) {
-  const E2 = mn.E2, l = E2("Busca en el menú", "Search the menu");
+  const E2 = mn.E2, l = E2("Buscar en el menú", "Search the menu"), n = mn.m.negocio.nombre;
   return (
     <div data-busca-menu="" className="lcm-busca">
-      <div className="lcm-bmen"><Ic n="lupa" s={20} /><input value={b.q} onChange={(e) => b.onQ(e.target.value.slice(0, 60))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} enterKeyHint="search" autoComplete="off" placeholder={l} aria-label={l} />
+      <div className="lcm-bmen"><Ic n="lupa" s={20} /><input value={b.q} onChange={(e) => b.onQ(e.target.value.slice(0, 60))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} enterKeyHint="search" autoComplete="off" placeholder={E2(`Buscar en ${n}`, `Search ${n}`)} aria-label={l} />
         {b.q ? <button type="button" className="lc-red" aria-label={E2("Borrar", "Clear")} onClick={() => b.onQ("")}><Ic n="x" s={18} /></button> : null}</div>
       {b.ofrece.length ? <div className="lcn-chips">{FILTROS_DIETA.filter((f) => b.ofrece.includes(f.id)).map((f) => { const n = NOMBRES[f.clave][f.v]; return <span key={f.id} data-dieta={f.id} className="lcm-cw"><button type="button" className="lcn-chip" aria-pressed={b.filtros.includes(f.id)} onClick={() => b.onFiltro(f.id)}>{E2(n.es, n.en)}</button></span>; })}</div> : null}
       {b.filtros.length ? <p data-dieta-nota="" className="lcm-nota">{E2("Solo sale lo que el negocio declaró. Si tienes una alergia, pregúntale antes de pedir.", "Only what the business declared is shown. If you have an allergy, ask before ordering.")}</p> : null}
@@ -75,13 +82,13 @@ function Busca({ b, mn }: { b: BuscaMn; mn: Mn }) {
   );
 }
 
-/* Recoger o entrega, y para cuándo sale. */
+/* En «Tu pedido» · Recoger o entrega (solo si hay más de una forma) y para cuándo sale. /pagar lo vuelve a preguntar. */
 function Modo({ mn }: { mn: Mn }) {
   const E2 = mn.E2, caja = (t: string, p: Record<`data-${string}`, string>) => <div className="lcm-info" {...p}><Ic n="bolsa" s={18} /><span>{t}</span></div>;
   return (
     <div className="lcm-modo">
       {mn.hayEnc ? (mn.encargos.entrega ? caja(E2("Lleva algo por encargo: al pagar eliges el día y si lo recoges o te lo llevan.", "Has something made to order: at checkout you pick the day, and pickup or delivery."), { "data-encargo-como": "" }) : caja(E2("Lleva algo por encargo: solo para recoger en el negocio.", "Has something made to order: pickup at the business only."), { "data-solo-recoger": "" }))
-        : mn.modes.length ? <div role="tablist" className="lcm-modos" onKeyDown={flechas}>{mn.modes.map((x) => <button key={x.k} type="button" role="tab" aria-selected={x.on} onClick={x.onClick}>{x.l}</button>)}</div> : null}
+        : mn.modes.length > 1 ? <div role="tablist" className="lcm-modos" onKeyDown={flechas}>{mn.modes.map((x) => <button key={x.k} type="button" role="tab" aria-selected={x.on} onClick={x.onClick}>{x.l}</button>)}</div> : null}
       <p className="lcm-eta"><Ic n="hora" s={16} />{enFrase(recoger(mn.etaCaps, mn.es))}</p>
     </div>
   );
@@ -99,19 +106,15 @@ function Avisos({ mn }: { mn: Mn }) {
 
 /* La carta. En la computadora, dos columnas y las secciones quedan bajo la barra pegada (su margen está en menu.css). */
 export function PestMenu({ mn, desk }: { mn: Mn; desk: boolean }) {
-  const p = desk ? "d-" : "m-";
+  const p = desk ? "d-" : "m-", K = mn.chips.filter((c) => c.k !== "pop"), hay = K.some((c) => c.on);
   return (
     <div className="lcm-menu" data-screen-label={desk ? "Ficha · menú · desktop" : "Ficha · menú"}>
       <Avisos mn={mn} />
-      {mn.canOrd ? <Modo mn={mn} /> : null}
       {mn.busca ? <Busca b={mn.busca} mn={mn} /> : null}
-      {mn.chips.length > 1 ? (
+      {K.length > 1 && !mn.busca?.q ? (
         <div className="lcm-tira" {...(desk ? {} : { "data-mchips": "" })}>
-          <div>{mn.chips.map((c) => <span key={c.k} data-chip={c.k} className="lcm-cw"><button type="button" className="lcn-chip" aria-pressed={c.on} onClick={desk ? c.onDesk : c.onClick}>{c.l}</button></span>)}</div>
+          <div>{K.map((c, i) => <span key={c.k} data-chip={c.k} className="lcm-cw"><button type="button" className="lcn-chip" aria-pressed={hay ? c.on : !i} onClick={desk ? c.onDesk : c.onClick}>{c.l}</button></span>)}</div>
         </div>
-      ) : null}
-      {mn.pop.length ? (
-        <div className="lcm-sec" data-msec={`${p}pop`}><h3>{mn.lbl.pop}</h3><div data-pieza="tira-populares"><Riel className="lcm-riel" antes={mn.E2("Anteriores", "Previous")} despues={mn.E2("Más platos", "More dishes")}>{mn.pop.map((c) => <Tira key={c.id} c={c} desk={desk} mn={mn} />)}</Riel></div></div>
       ) : null}
       {mn.cats.map((s) => (
         <div key={s.k} className="lcm-sec" data-msec={`${p}${s.k}`}><h3>{s.title}{s.note ? <small>{enFrase(s.note)}</small> : null}</h3><div className="lcm-filas">{s.items.map((c) => <Fila key={c.id} c={c} desk={desk} mn={mn} />)}</div></div>
@@ -124,7 +127,7 @@ const Cant = ({ q, menos, mas, menosL, masL }: { q: number; menos: () => void; m
   <span className="lcm-cant"><button type="button" aria-label={menosL} onClick={menos}><Ic n="menos" s={18} /></button><b aria-live="polite">{q}</b><button type="button" aria-label={masL} onClick={mas}><Ic n="mas" s={18} /></button></span>;
 
 /* «Agregar · $14.00» se dibuja como «Agregar» a un lado y el precio al otro. */
-const Cta = ({ t }: { t: string }) => { const i = t.lastIndexOf(" · "), m = i > 0 && /^\$/.test(t.slice(i + 3)); return m ? <><span>{t.slice(0, i)}</span><span>{t.slice(i + 3)}</span></> : <span>{t.replace(/ · /g, ", ")}</span>; };
+const Cta = ({ t }: { t: string }) => { const i = t.lastIndexOf(" · "), m = i > 0 && /^\$/.test(t.slice(i + 3)); return m ? <><span>{t.slice(0, i)}</span><span>{cts(t.slice(i + 3))}</span></> : <span>{t.replace(/ · /g, ", ")}</span>; };
 
 /* La hoja del plato. */
 function Plato({ mn }: { mn: Mn }) {
@@ -138,7 +141,7 @@ function Plato({ mn }: { mn: Mn }) {
       <span className="lcm-cta" data-no-se-pide={sh.no ? "" : undefined}><button type="button" className="lc-gde" disabled={sh.disabled} onClick={sh.onAdd}><Cta t={sh.cta} /></button></span>
     </>}>
       {sh.fotos.length ? <div className="lcm-pgr"><FotosPlato fotos={sh.fotos} alto={alto} es={mn.es} nombre={sh.name} /></div> : sh.img ? <div className="lcm-pgr" style={{ height: alto, ...fondo(sh.img, 540) }} /> : null}
-      <p className="lcm-precio"><b>{sh.price}</b><Etiquetas L={sh.tags} /></p>
+      <p className="lcm-precio"><b>{cts(sh.price)}</b><Etiquetas L={sh.tags} /></p>
       {sh.desc ? <p className="lcm-des">{sh.desc}</p> : null}
       <Lleva d={sh.dieta} tags={sh.lleva} contiene={sh.contiene} es={mn.es} elegidas={sh.elegidas} />
       {sh.isCustom ? <div className="lcm-info" data-tono="v"><Ic n="ok" s={18} /><span>{sh.customNote}</span></div> : null}
@@ -149,7 +152,7 @@ function Plato({ mn }: { mn: Mn }) {
         <fieldset key={g.k} className="lcm-ops">
           <legend><span>{g.title}</span>{g.required ? <i data-listo={g.done ? "" : undefined}>{enFrase(g.done ? mn.lbl.ready : mn.lbl.req)}</i> : null}</legend>
           <small>{enFrase(g.meta)}</small>
-          {g.options.map((o, i) => <label key={i} className="lcm-opc" data-off={o.disabled ? "" : undefined}><input type={g.multi ? "checkbox" : "radio"} name={`lcm-${g.k}`} checked={o.selected} disabled={o.disabled} onChange={() => g.onToggle(i)} /><span>{o.label.replace(/ · /g, ", ")}</span>{o.price ? <b>{o.price}</b> : null}</label>)}
+          {g.options.map((o, i) => <label key={i} className="lcm-opc" data-off={o.disabled ? "" : undefined}><input type={g.multi ? "checkbox" : "radio"} name={`lcm-${g.k}`} checked={o.selected} disabled={o.disabled} onChange={() => g.onToggle(i)} /><span>{o.label.replace(/ · /g, ", ")}</span>{o.price ? <b>{cts(o.price)}</b> : null}</label>)}
         </fieldset>
       ))}
       {sh.enc ? <CamposEncargo campos={sh.enc.campos} valores={sh.enc.valores} onValor={sh.enc.onValor} error={sh.enc.error} es={mn.es} sesion={mn.sesion} volver={`/n/${mn.m.negocio.id}?tab=menu`} onSubiendo={mn.onSubiendo} /> : null}
@@ -169,9 +172,9 @@ function Pregunta({ mn }: { mn: Mn }) {
       <div className="lcm-cab"><span aria-hidden="true" style={fondo(a.img, 56)} /><span><b>{a.title}</b><small>{enFrase(a.meta)}</small></span></div>
       {otra ? <p className="lcm-rot">{enFrase(a.sameK)}</p> : null}
       {a.rows.map((x, k) => ("onAdd" in x ? (
-        <button key={k} type="button" className="lcm-otra" onClick={x.onAdd}><span><b>{x.sum.replace(/ · /g, ", ")}</b><small>{enFrase(x.inL)}</small></span><i><Ic n="mas" s={16} />{x.price}</i></button>
+        <button key={k} type="button" className="lcm-otra" onClick={x.onAdd}><span><b>{x.sum.replace(/ · /g, ", ")}</b><small>{enFrase(x.inL)}</small></span><i><Ic n="mas" s={16} />{cts(x.price)}</i></button>
       ) : (
-        <div key={k} className="lcm-ren"><span><b>{x.sum.replace(/ · /g, ", ")}</b><small>{x.price}</small></span><Cant q={x.q} menos={x.onMinus} mas={x.onPlus} menosL={E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} /></div>
+        <div key={k} className="lcm-ren"><span><b>{x.sum.replace(/ · /g, ", ")}</b><small>{cts(x.price)}</small></span><Cant q={x.q} menos={x.onMinus} mas={x.onPlus} menosL={E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} /></div>
       )))}
       {otra ? <>
         <button type="button" className="lcm-otra" onClick={a.onCustom}><span><b>{mn.lbl.customT}</b><small>{mn.lbl.customS}</small></span><Ic n="sig" s={20} /></button>
@@ -183,17 +186,17 @@ function Pregunta({ mn }: { mn: Mn }) {
 
 /* Las líneas del pedido, el envío gratis y los totales (los mismos en la hoja y en la columna). */
 function Cuerpo({ mn, desk }: { mn: Mn; desk: boolean }) {
-  const E2 = mn.E2, e = mn.ENT, kv = (k: string, v: string) => <div className="lcm-kv"><span>{k}</span><b>{v}</b></div>;
+  const E2 = mn.E2, e = mn.ENT, kv = (k: string, v: string) => <div className="lcm-kv"><span>{k}</span><b>{cts(v)}</b></div>;
   return (
     <>
       {mn.lines.map((l) => (
         <div key={l.i} className="lcm-ren" data-linea="">{l.img ? <span className="lcm-mini" aria-hidden="true" style={fondo(l.img, 58)} /> : null}
-          <span><b>{l.name}</b>{l.sum ? <small>{l.sum.replace(/ · /g, ", ")}</small> : null}<small>{l.price}</small><button type="button" className="lc-lnk" aria-label={`${mn.lbl.edit}: ${l.name}`} onClick={() => l.onEdit(desk)}>{mn.lbl.edit}</button></span>
+          <span><b>{l.name}</b>{l.sum ? <small>{l.sum.replace(/ · /g, ", ")}</small> : null}<small>{cts(l.price)}</small><button type="button" className="lc-lnk" aria-label={`${mn.lbl.edit}: ${l.name}`} onClick={() => l.onEdit(desk)}>{mn.lbl.edit}</button></span>
           <Cant q={l.q} menos={l.onDec} mas={l.onInc} menosL={l.q === 1 ? E2("Quitar", "Remove") : E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} />
         </div>
       ))}
-      {e.hasFree ? <div className="lcm-envio" data-mal={e.freeFg.includes("danger") ? "" : undefined}><p role={e.freeFg.includes("danger") ? "alert" : undefined}>{e.freeNote}</p><u><i style={{ width: e.freePct }} /></u></div> : null}
-      <div className="lcm-tot">{kv(mn.lbl.sub, mn.sub)}{mn.dl ? kv(mn.lbl.fee, mn.fee) : null}{kv(mn.taxL, mn.tax)}<div className="lcm-kv" data-t=""><span>{mn.lbl.total}</span><b>{mn.total}</b></div></div>
+      {e.hasFree ? <div className="lcm-envio" data-mal={e.freeFg.includes("danger") ? "" : undefined}><p role={e.freeFg.includes("danger") ? "alert" : undefined}>{cts(e.freeNote)}</p><u><i style={{ width: e.freePct }} /></u></div> : null}
+      <div className="lcm-tot">{kv(mn.lbl.sub, mn.sub)}{mn.dl ? kv(mn.lbl.fee, mn.fee) : null}{kv(mn.taxL, mn.tax)}<div className="lcm-kv" data-t=""><span>{mn.lbl.total}</span><b>{cts(mn.total)}</b></div></div>
     </>
   );
 }
@@ -219,7 +222,7 @@ export function PlCapas({ mn, nombre }: { mn: Mn; nombre: string }) {
     <>
       {mn.has && !mn.cartOpen && !mn.sh ? (
         <div className="lcn-barra lcm-barra" data-screen-label="Ficha · barra del pedido">
-          <button type="button" className="lc-gde" onClick={mn.openCart}><span><b>{mn.E2("Ver mi pedido", "View my order")}</b><small>{mn.countL}, {enFrase(recoger(mn.etaCaps, mn.es)).replace(/^\p{Lu}(?=\p{Ll}| )/u, (c) => c.toLowerCase())}</small></span><span>{mn.total}</span></button>
+          <button type="button" className="lc-gde" onClick={mn.openCart}><span><b>{mn.E2("Ver mi pedido", "View my order")}</b><small>{mn.countL}, {enFrase(recoger(mn.etaCaps, mn.es)).replace(/^\p{Lu}(?=\p{Ll}| )/u, (c) => c.toLowerCase())}</small></span><span>{cts(mn.total)}</span></button>
         </div>
       ) : null}
       {t ? <div role="status" className="lc-avi lcm-avi" data-arriba={mn.sh || mn.ask || mn.cartOpen ? "" : undefined}><span>{t.msg.replace(/ · /g, ", ")}</span>{t.undo ? <button type="button" onClick={mn.onUndo}>{mn.lbl.undo}</button> : null}</div> : null}

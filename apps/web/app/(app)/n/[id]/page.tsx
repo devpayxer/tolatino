@@ -1,3 +1,5 @@
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -309,6 +311,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {/* 30 dic (LV, MG) · La página nueva (Pro y Free), solo con cliente.limpio encendido; se baja aparte (limpio/Puerta.tsx). Apagado, las dos de siempre. */}
     {limpio ? <FichaLimpia secciones={secciones} fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
       noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
+      dib={ofi ? { fotos: <DibujoCliente k="k-recibo" n={44} />, compara: <DibujoCliente k={ofi.rubro === "auto" ? "i-ac-taller" : "i-hc-handy"} n={44} />, pieza: <DibujoCliente k="i-ac-piezas" n={44} />, mover: <DibujoCliente k="i-truck" n={44} /> } : merc ? { compra: <IconoCliente k="mercado" n={92} /> } : menu ? { compra: <DibujoCliente k="k-pedidos" n={92} /> } : undefined}
       sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial} t={{}} /> : null}
     {limpio ? null : <>{f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
       <FichaNueva fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}

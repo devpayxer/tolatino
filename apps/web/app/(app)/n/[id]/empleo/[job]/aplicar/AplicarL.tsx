@@ -30,7 +30,7 @@ export function AplicarL(props: PropsAplicar) {
     {v.req.length > 0 ? <Tramo t={E2("Confirma que cumples", "Confirm you meet")}>{v.req.map((q, i) => <OpcionLf key={i} tipo="checkbox" on={reqs[i] ?? false} onCambio={() => setReqs((x) => x.map((y, j) => (j === i ? !y : y)))} t={es ? q[0] : q[1] || q[0]} />)}</Tramo> : null}
     <NotasL l={[["cand", E2(`Tu teléfono solo lo ve ${v.bname}. No se pide CV, estatus migratorio ni SSN.`, `Only ${v.bname} sees your phone. No resume, immigration status or SSN.`)]]} />
   </>;
-  return <Flujo es={es} pantalla="APP-NEG-JOB-APLICAR" etiqueta="APP-NEG-JOB-APLICAR" barraEtiqueta="Aplicar · barra" titulo={t} sub={`${v.bname}, ${title}`} volver={volver} error={error || undefined}
-    pasos={[{ t, c: cuerpo }]} izq={cuerpo} lado={<section className="lcf-tr"><h2>{E2("Resumen", "Summary")}</h2><ResumenL filas={sum} /></section>}
+  return <Flujo es={es} pantalla="APP-NEG-JOB-APLICAR" etiqueta="APP-NEG-JOB-APLICAR" barraEtiqueta="Aplicar · barra" titulo={t} volver={volver} error={error || undefined}
+    izq={cuerpo} lado={<section className="lcf-tr"><h2>{E2("Resumen", "Summary")}</h2><ResumenL filas={sum} /></section>}
     barra={{ cta: E2("Enviar solicitud", "Send application"), al: enviar, off: !!miss || enviando, falta: miss ? `${E2("Falta: ", "Missing: ")}${enFrase(miss).replace(/^./, (c) => c.toLowerCase())}` : null, nota: miss ? undefined : E2("Lo ves en tu solicitud cuando respondan", "You see it in your application when they reply") }} />;
 }

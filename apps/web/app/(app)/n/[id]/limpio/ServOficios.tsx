@@ -2,7 +2,8 @@
 /* 30 dic (MG) · Talleres y servicios del hogar en la página nueva. El gancho (useOficio), las reglas del botón (modoDe, etiquetaBase), el total y el depósito son los de Oficios.tsx;
    aquí solo cambia el dibujo. El servidor recalcula todo al enviar. */
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Ic } from "@tolatino/ui/limpio-cliente";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
 import { usd as dinero, enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
@@ -30,15 +31,39 @@ function Mio({ v, sz, cp = v.cp }: { v: Of; sz?: boolean; cp?: Of["cp"] }) {
     accion={tiene ? E2("Cambiar", "Change") : E2("Agregar", "Add")} al={() => v.setSheet(auto ? "veh" : "casa")} />;
 }
 
-export function OfTabL({ v, desk }: { v: Of; desk: boolean }) {
+/* «Hasta 5 cuartos, con filtro. 30 min»: lo que escribió el negocio y cuánto dura. Sin descripción, el detalle de siempre. Lo que cambia el precio (mínimo, recargo) sigue en su hoja. */
+export function metaOficio(v: Of, id: string, meta?: string) {
+  const s = v.op.servicios.find((x) => x.id === id), d = s ? v.nm(s.desc).trim().replace(/\.$/, "") : "";
+  return !d || /TODAVÍA NO|NOT YET|NO HOME/.test(meta ?? "") ? meta : `${d}.${s?.dur ? ` ${s.dur} min` : ""}`;
+}
+export function OfTabL({ v, desk, dib }: { v: Of; desk: boolean; dib?: DibujosPrecio }) {
   const { E2 } = v;
   const fila = (it: Of["top"][number]): FilaD => {
     const llama = !v.op.can || it.llama || (it.k === "grua" && !it.desp) || it.k === "emer";
     const cta = it.emer && it.lbl ? it.lbl : llama ? E2("Llamar", "Call") : it.walk ? E2("Ver", "See") : it.lbl && !/^(Reservar|Book)$/.test(it.lbl) ? it.lbl : E2("Escoger", "Choose");
-    return { id: it.id, nombre: it.name, meta: it.meta, precio: it.pm ? E2("Pregunta el precio", "Ask for the price") : it.price, foto: it.foto, cta, al: () => v.abrir(it.id),
+    return { id: it.id, nombre: it.name, meta: metaOficio(v, it.id, it.meta), precio: it.pm ? E2("Pregunta el precio", "Ask for the price") : it.price, foto: null, cta, al: () => v.abrir(it.id),
       extra: it.pm ? <u data-pm="">{E2("El precio depende de la medida", "The price depends on the tire size")}</u> : null };
   };
-  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} arriba={<Mio v={v} />} notas={v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))} />;
+  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} notas={v.notes.filter(([ic]) => ic === "emergency")} secs={[{ title: "", items: v.secs.flatMap((s) => s.items).map(fila) }]} despues={desk ? null : <SabePrecio v={v} dib={dib} />} />;
+}
+
+/* «Sabe el precio antes» y la emergencia, como en el dibujo. Cada entrada sale solo si algún servicio la admite (las mismas reglas de su hoja) y abre su página con ese servicio. */
+export type DibujosPrecio = Partial<Record<"fotos" | "compara" | "pieza" | "mover" | "compra", ReactNode>>;
+export function SabePrecio({ v, dib }: { v: Of; dib?: DibujosPrecio }) {
+  const router = useRouter(), { op, E2, auto } = v, S = op.servicios.map((s) => ({ s, m: modoDe(op, s, !!v.tienda) })), b = op.negocio.id;
+  const urge = S.find((x) => x.m.emer || x.m.desp), abre = op.can && !op.cotOff;
+  const pre = abre ? S.find(({ s, m }) => (PRE_K[op.rubro] ?? []).includes(s.k) && !m.nodom && !m.pm) : undefined;
+  const pq = abre && !op.solOff.pq ? S.find(({ s, m }) => admitePq(op.rubro, s.k, { cta: s.cta }) && !m.nodom) : undefined;
+  const pz = abre && auto && !op.solOff.pz ? S.find(({ s }) => admitePz({ cta: s.cta })) : undefined;
+  if (!urge && !pre && !pq && !pz) return null;
+  const F = ({ d, t, x, al }: { d: ReactNode; t: string; x: string; al: () => void }) => <button type="button" className="lcn-con lcs-antes" onClick={al}><span aria-hidden="true">{d}</span><span><b>{t}</b><small>{x}</small></span><Ic n="sig" s={20} /></button>;
+  return <section className="lcn-blq" data-screen-label="Resumen · sabe el precio antes">
+    {urge ? <button type="button" className="lcs-emer" onClick={() => router.push(auto ? `/emergencia?r=auto&b=${b}` : `/emergencia?b=${b}`)}><Ic n="rayo" s={24} lleno /><span><b>{auto ? E2("¿Te quedaste en la carretera?", "Stuck on the road?") : E2("¿Es una emergencia?", "Is it an emergency?")}</b><small>{E2("Pide ayuda ahora, a toda hora", "Get help now, any time")}</small></span><Ic n="sig" s={20} /></button> : null}
+    {pre || pq || pz ? <><div className="lc-st"><h2>{E2("Sabe el precio antes", "Know the price first")}</h2></div>
+      {pre ? <F d={dib?.fotos} t={E2("Manda fotos", "Send photos")} x={E2("Te dan un precio, gratis", "They give you a price, free")} al={() => router.push(`/n/${b}/preestimado?s=${pre.s.id}`)} /> : null}
+      {pq ? <F d={dib?.compara} t={E2("Compara", "Compare")} x={auto ? E2("La misma pregunta a hasta tres talleres", "The same question to up to three shops") : E2("La misma pregunta a hasta tres negocios", "The same question to up to three businesses")} al={() => router.push(`/n/${b}/presupuestos?s=${pq.s.id}`)} /> : null}
+      {pz ? <F d={dib?.pieza} t={E2("Pregunta por una pieza", "Ask about a part")} x={E2("Te dicen si la tienen y te la guardan", "They tell you if they have it and hold it")} al={() => router.push(`/n/${b}/pieza?s=${pz.s.id}`)} /> : null}</> : null}
+  </section>;
 }
 
 /* La hoja del servicio. */

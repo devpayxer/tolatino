@@ -11,7 +11,7 @@ import { OCC, useReservarNoche, type PropsReservarNoche } from "./Reservar";
 export function NocheL(pr: PropsReservarNoche) {
   const v = useReservarNoche(pr), { b, es, E2, s, lista, N, dep, pago, nota, cuentaN } = v;
   const linea = <AvisoLf t={v.linea} />;
-  const que = <QueEs foto={s.foto} t={v.nm(s.name)} d={[v.P.l, v.P.s].filter(Boolean).map((x) => enFrase(x)).join(", ")} l={dep ? `${E2("Depósito", "Deposit")} ${v.usdN(dep)}` : undefined} cambiar={v.volver} cambiarL={E2("Cambiar", "Change")} ic="cal" />;
+  const que = <QueEs foto={s.foto} neg={b.negocio.nombre} t={v.nm(s.name)} d={[v.P.l, v.P.s].filter(Boolean).map((x) => enFrase(x)).join(", ")} l={dep ? `${E2("Depósito", "Deposit")} ${v.usdN(dep)}` : undefined} ic="cal" />;
   const noche = <><Tramo t={E2("¿Cuántos van?", "How many are going?")}><div className="lf-pils" role="radiogroup" aria-label={E2("Cuántos van", "How many are going")}>{Array.from({ length: v.maxP }, (_, i) => i + 1).map((n) => <button key={n} type="button" role="radio" aria-checked={v.pax === n} aria-label={String(n)} className="lcf-num" onClick={() => v.setPax(n)}>{n}</button>)}</div>{v.puertaT ? <p className="lf-leg">{v.puertaT}</p> : null}</Tramo>
     <Tramo t={E2("Ocasión, si quieres", "Occasion, if you want")}><div className="lf-pils">{OCC(es).map(([k, t]) => <PildoraLf key={k} on={v.occ === k} onClick={() => v.setOcc(v.occ === k ? "" : k)}>{t}</PildoraLf>)}</div><p className="lf-leg">{E2("Si es cumpleaños, algunos locales traen algo a la mesa.", "If it is a birthday, some venues bring something to the table.")}</p></Tramo>
     <CampoLf area l={E2("Nota", "Note")} value={nota} onChange={(e) => v.setNota(e.target.value.slice(0, 200))} ayuda={`${nota.length}/200`} placeholder={E2("Ej.: somos 6, llegamos juntos…", "E.g. there are 6 of us, arriving together…")} /></>;
@@ -23,11 +23,11 @@ export function NocheL(pr: PropsReservarNoche) {
   const sal = v.salidas ? <SalidasL {...v.salidas} /> : null, bueno = <NotasL titulo={E2("Bueno saber", "Good to know")} data-screen-label="Reserva · bueno saber" l={v.buenoL.map((t) => ["ok", t])} />;
   const avisos = <SwitchLf t={E2("Avisos", "Alerts")} d={E2("Si sube el cover de esa noche, te avisamos en Avisos. La fila la ves en la página del local.", "If that night's cover goes up, we let you know in Alerts. The line shows on the venue page.")} on={v.sms} onCambio={() => v.setSms(!v.sms)} />;
   const fin = v.paso === 2, st = v.soloTarjeta, cta = v.ocupado ? E2("Enviando…", "Sending…") : st ? v.tarjetaL2 : v.enviarL, abre = () => v.setHoja(true);
-  return <Flujo es={es} pantalla="APP-NEG-NOCHE-RESERVA" etiqueta="APP-NEG-NOCHE-RESERVA" barraEtiqueta="Reserva · barra" titulo={lista ? E2("Anotarme en la lista", "Join the list") : E2("Pedir la mesa", "Request the table")} sub={`${b.negocio.nombre}, ${v.nm(s.name)}`} volver={v.volver} paso={v.paso} irA={v.setPaso} error={v.error}
-    pasos={[{ t: v.TT[0]!, c: <>{que}{noche}{linea}</> }, { t: v.TT[1]!, c: <>{hora}{linea}</> }, { t: v.TT[2]!, c: <>{resumen}{cuenta}<PagoL {...v.pay} />{sal}{bueno}{avisos}</> }]}
+  return <Flujo es={es} pantalla="APP-NEG-NOCHE-RESERVA" etiqueta="APP-NEG-NOCHE-RESERVA" barraEtiqueta="Reserva · barra" titulo={lista ? E2("Anotarme en la lista", "Join the list") : E2("Pedir la mesa", "Request the table")} volver={v.volver} error={v.error}
+    
     izq={<>{que}{noche}{hora}{linea}{sal}{bueno}{avisos}</>} lado={<>{resumen}{cuenta}<PagoL {...v.pay} /></>}
-    barra={{ k: v.payK, v: v.usdN(dep), cta: fin ? cta : E2("Continuar", "Continue"), al: fin && st ? abre : v.sigue, off: (!v.okPaso && !(fin && st)) || v.ocupado, nota: v.barFrase, falta: !v.okPaso && !(fin && st) ? v.falta : null }}
-    barraLado={{ k: v.payK, v: v.usdN(dep), cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, nota: v.barFrase, falta: !v.listo && !st ? v.falta : null }}
+    
+    barra={{ k: v.payK, v: v.usdN(dep), cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, nota: v.barFrase, falta: !v.listo && !st ? v.falta : null }}
     capas={<>{v.V.hoja}{v.llave.hoja}{v.hoja && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={v.tarjetas} sel={v.tarjeta?.pm ?? null} declinada={v.declinada} modo={pago.modo} pk={pago.pk} nota={`${E2("Para tu depósito de ", "For your ")}${v.usdN(dep)}${E2(". ", " deposit. ")}${E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}
       onClose={() => v.setHoja(false)} onUsar={(t, nueva) => { if (nueva && !v.tarjetas.some((x) => x.pm === nueva.pm)) v.setTarjetas((L) => [nueva, ...L]); v.setTarjeta(t); v.setHoja(false); if (t.pm !== v.tarjeta?.pm) v.setError(null); }} /> : null}</>} />;
 }

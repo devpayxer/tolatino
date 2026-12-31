@@ -26,8 +26,8 @@ export function PedirEvpL(pr: PropsPedirEvp) {
       d={x.yo ? E2(`Teléfono que termina en ${x.yo.tel4}. Te avisamos en tus avisos.`, `Phone ending in ${x.yo.tel4}. We notify you in your notifications.`) : E2("Te mandamos un código por SMS. Lo que llenaste se queda igual.", "We text you a code. What you filled in stays the same.")} /></>;
   const T = [E2("Tu evento", "Your event"), E2("Fecha y hora", "Date and time"), E2("Menú y presupuesto", "Menu and budget")], n = v.paso - 1, off = v.ocupado || v.lleno;
   return <Flujo es={es} pantalla="APP-NEG-EVENTO-PRIVADO" etiqueta="APP-NEG-EVENTO-PRIVADO" titulo={E2("Pide tu evento privado", "Request your private event")} sub={E2(`${B} atiende grupos de ${a.minParty} o más como evento privado. Cuéntales qué necesitas y te mandan una propuesta con el precio total.`, `${B} hosts groups of ${a.minParty} or more as a private event. Tell them what you need and they send a proposal with the full price.`)}
-    volver={atras} paso={n} irA={(k) => { v.setPaso(k + 1); v.setError(null); }} error={v.error} pasos={[s1, s2, s3].map((c, i) => ({ t: T[i]!, c: <>{lleno}{c}</> }))} izq={<>{lleno}{s1}{s2}{s3}</>}
+    volver={atras} error={v.error} izq={<>{lleno}{s1}{s2}{s3}</>}
     lado={<><FilaLf i="tienda" foto={x.negocio.foto} t={B} d={[x.negocio.ciudad, x.negocio.direccion ?? (x.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")].filter(Boolean).join(", ")} /><Tramo t={E2("Tu evento", "Your event")}><ResumenL filas={v.resumen.map(([, t], i) => [[E2("Ocasión", "Occasion"), E2("Grupo", "Group"), E2("Cuándo", "When"), E2("Menú", "Menu")][i]!, t])} /></Tramo></>}
-    barra={{ k: `${diaCorto(v.dia, es)}${v.h != null ? `, ${horaL(v.h)}` : ""}`, v: `${p} ${E2("personas", "guests")}`, cta: v.paso === 3 ? v.sendL : E2("Continuar", "Continue"), al: v.sigue, off: v.ocupado || (v.paso === 3 && v.lleno) }}
-    barraLado={{ cta: v.sendL, al: () => void v.enviar(), off, nota: v.respL }} capas={v.llave.hoja} />;
+    
+    barra={{ cta: v.sendL, al: () => void v.enviar(), off, nota: v.respL }} capas={v.llave.hoja} />;
 }

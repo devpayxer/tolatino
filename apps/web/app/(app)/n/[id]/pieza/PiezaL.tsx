@@ -55,7 +55,7 @@ export function PiezaL(props: PropsPieza) {
     <Tramo t={E2("Cómo funciona", "How it works")}><ol className="lcf-como">{como.map((t, i) => <li key={i}>{t}</li>)}</ol></Tramo>
   </>;
   return <Flujo es={es} pantalla="APP-NEG-AUTO-PIEZA" etiqueta="APP-NEG-AUTO-PIEZA" barraEtiqueta="Pieza · barra" titulo={titulo} sub={nm(s.name)} volver={() => router.push(`/n/${op.negocio.id}?tab=svc`)} error={error}
-    pasos={[{ t: titulo, c: cuerpo }]} izq={cuerpo}
+    ladoEsc izq={cuerpo}
     lado={<section className="lcf-tr"><h2>{nm(s.name)}</h2><p className="lc-gris">{n ? E2(`Se lo mandas a ${n} de ${maxN}`, `Sending to ${n} of ${maxN}`) : E2(`Elige hasta ${maxN} negocios`, `Pick up to ${maxN} businesses`)}</p></section>}
     barra={{ cta: ocupado ? E2("Enviando…", "Sending…") : ll ? E2("Preguntar precio", "Ask for the price") : E2("Preguntar por la pieza", "Ask about the part"), al: enviar, off: miss.length > 0 || ocupado || apagado, falta: miss.length > 0 ? `${E2("Te falta: ", "Still needed: ")}${miss.map((x) => x.replace(/^./, (c) => c.toLowerCase())).join(", ")}` : null }}
     capas={<HojaVehiculoL v={v} vin={pideVin} />} />;

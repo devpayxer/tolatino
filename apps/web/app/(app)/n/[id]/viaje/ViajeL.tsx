@@ -15,7 +15,7 @@ export function ViajeL(p: PropsViajeBooking) {
   const v = useViajeBooking(p), { b, es, pago, yo, E2, s, asiento, esCaja, cot, nota, dest } = v, ed = (x: string) => x.replace(/ · /g, ", ");
   const etiqueta = useAncho() >= 1024 ? "APP-NEG-TRANS-RESERVA" : "APP-NEG-TRANS-RESERVA · móvil";
   const linea = <AvisoLf tono="vi" t={v.linea} />;
-  const que = <QueEs foto={s.foto} t={v.nm(s.name)} l={v.metaL} cambiar={v.volver} cambiarL={E2("Cambiar", "Change")} ic="carro" />;
+  const que = <QueEs foto={s.foto} neg={b.negocio.nombre} t={v.nm(s.name)} l={v.metaL} ic="carro" />;
   const cuantos = (t: string, c: (typeof v.cant)["adultos"], q: number) => <div className="lcf-cta"><span><b>{t}</b>{c.d ? <small>{ed(c.d)}</small> : null}</span><CantidadLf q={q} menosL={`${E2("Uno menos", "One less")}: ${t}`} masL={`${E2("Uno más", "One more")}: ${t}`} onMenos={c.menos} onMas={c.mas} offMenos={c.min} offMas={c.max} /></div>;
   const gente = asiento ? <><Tramo t={E2("¿Cuántos viajan?", "How many are traveling?")}>{cuantos(E2("Adultos", "Adults"), v.cant.adultos, v.adults)}{cuantos(E2("Niños", "Children"), v.cant.ninos, v.kids)}
       {b.aj.nino && v.kids > 0 ? <SwitchLf t={E2("Asiento de niño", "Child seat")} d={E2("Sin costo.", "Free.")} on={v.ninoSeat} onCambio={() => v.setNinoSeat(!v.ninoSeat)} /> : null}</Tramo>
@@ -43,10 +43,10 @@ export function ViajeL(p: PropsViajeBooking) {
   const avisos = <NotasL data-avisos-viaje="" l={[["camp", <><b>{E2("Te avisamos", "We keep you posted")}</b><br />{E2("En Avisos: cuando confirman, cuando sale y si va tarde.", "In Alerts: when they confirm, when it leaves and if it is late.")}</>]]} />;
   const cuenta = <PagoL {...v.pay} lines={v.pay.lines.map((x) => ({ ...x, label: ed(x.label) }))} />;
   const fin = v.paso === 2, st = v.soloTarjeta, cta = v.ocupado ? E2("Enviando…", "Sending…") : st ? v.tarjetaL2 : v.cta, abre = () => v.setHoja(true), monto = { k: v.payK, v: v.dinero(v.tot), nota: enFrase(v.barSub) };
-  return <Flujo es={es} pantalla="APP-NEG-TRANS-RESERVA" etiqueta={etiqueta} barraEtiqueta="Reserva · barra" titulo={E2("Reservar", "Book")} sub={`${b.negocio.nombre}, ${v.nm(s.name)}`} volver={v.volver} paso={v.paso} irA={v.setPaso} error={v.error}
-    pasos={[{ t: v.TT[0]!, c: <>{que}{viaje}{linea}</> }, { t: v.TT[1]!, c: <>{hora}{linea}</> }, { t: v.TT[2]!, c: <>{resumen}{cuenta}{sal}{avisos}</> }]}
+  return <Flujo es={es} pantalla="APP-NEG-TRANS-RESERVA" etiqueta={etiqueta} barraEtiqueta="Reserva · barra" titulo={E2("Reservar", "Book")} volver={v.volver} error={v.error}
+    
     izq={<>{que}{viaje}{hora}{linea}{sal}{avisos}</>} lado={<>{resumen}{cuenta}</>}
-    barra={{ ...monto, cta: fin ? cta : E2("Continuar", "Continue"), al: fin && st ? abre : v.sigue, off: (!v.okPaso && !(fin && st)) || v.ocupado, falta: !v.okPaso && !(fin && st) ? v.falta : null }}
-    barraLado={{ ...monto, cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, falta: !v.listo && !st ? v.falta : null }}
+    
+    barra={{ ...monto, cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, falta: !v.listo && !st ? v.falta : null }}
     capas={<>{v.V.hoja}{v.llave.hoja}{v.hoja && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={v.tarjetas} sel={v.tarjeta?.pm ?? null} declinada={v.declinada} modo={pago.modo} pk={pago.pk} nota={v.notaTarjeta} onClose={() => v.setHoja(false)} onUsar={v.usar} /> : null}</>} />;
 }

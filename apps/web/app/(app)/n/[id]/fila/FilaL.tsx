@@ -12,5 +12,5 @@ export function FilaL(q: PropsFila) {
     {m ? (v.sale ? <AvisoLf tono="av" t={E2("¿Salir de la fila? Pierdes tu lugar.", "Leave the list? You lose your place.")}><button type="button" className="lc-b2" disabled={v.ocupado} onClick={() => v.contestar("salir")}>{E2("Sí, salir", "Yes, leave")}</button><button type="button" className="lc-b2" onClick={() => v.setSale(false)}>{E2("Quedarme", "Stay")}</button></AvisoLf>
       : <p className="lcf-salir"><button type="button" className="lc-b2" disabled={v.ocupado} onClick={() => v.setSale(true)}>{E2("Salir de la fila", "Leave the list")}</button></p>) : null}</>;
   const b = puede ? { v: P(p), cta: E2("Anotarme", "Join"), al: v.anotar, off: v.ocupado } : call && m ? { cta: E2("Voy", "On my way"), al: () => v.contestar("voy"), off: v.ocupado } : null;
-  return <Flujo es={es} pantalla="APP-NEG-FILA" etiqueta="APP-NEG-FILA" titulo={E2("Fila de hoy", "Today's list")} sub={v.n} volver={() => v.router.push(`/n/${id}`)} pasos={[{ t: "", c }]} izq={c} barra={b} error={v.error || null} />;
+  return <Flujo es={es} pantalla="APP-NEG-FILA" etiqueta="APP-NEG-FILA" titulo={E2("Fila de hoy", "Today's list")} sub={v.n} volver={() => v.router.push(`/n/${id}`)} izq={c} barra={b} error={v.error || null} />;
 }

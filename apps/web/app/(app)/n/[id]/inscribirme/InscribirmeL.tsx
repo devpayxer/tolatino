@@ -21,7 +21,7 @@ export function InscribirmeL(p: PropsInscribirme) {
   const v = useInscribirme(p), { b, es, pago, E2, s, nm, V, para, nota } = v, ed = (x: string) => x.replace(/ · /g, ", ");
   const etiqueta = useAncho() >= 1024 ? "APP-NEG-EDU-INSCRIPCION" : "APP-NEG-EDU-INSCRIPCION · móvil";
   const linea = <AvisoLf tono="vi" t={v.linea} />;
-  const que = <QueEs foto={s.foto} t={nm(s.name)} l={v.metaL} cambiar={v.volver} cambiarL={E2("Cambiar", "Change")} ic="cal" />;
+  const que = <QueEs foto={s.foto} neg={b.negocio.nombre} t={nm(s.name)} l={v.metaL} ic="cal" />;
   const pils = (l: string, L: { k: string; t: string; on: boolean; al: () => void }[]) => <div role="radiogroup" aria-label={l} className="lf-pils">{L.map((x) => <button key={x.k} type="button" role="radio" aria-checked={x.on} className="lf-pil lcf-pil" onClick={x.al}>{x.t}</button>)}</div>;
   const quien = <>{b.para.length > 1 ? <Tramo t={E2("¿Para quién es?", "Who is it for?")}><div role="radiogroup" aria-label={E2("Para quién", "Who it is for")}>{b.para.map((x) => <OpcionLf key={x} tipo="radio" nombre="para" on={para === x} onCambio={() => v.setPara(x)} t={v.PARA[x]} />)}</div></Tramo> : null}
     {para === "hijo" ? <Tramo t={E2("Tu niño o niña", "Your child")}><CampoLf l={E2("Nombre de pila", "First name")} value={v.nNombre} onChange={(e) => v.setNNombre(e.target.value.slice(0, 30))} autoComplete="off" />
@@ -47,10 +47,10 @@ export function InscribirmeL(p: PropsInscribirme) {
   const avisos = <div className="lf-aire"><SwitchLf t={E2("Avisos", "Alerts")} d={E2("Te avisamos en Avisos cuando te confirmen, si cambia el grupo y el día antes de empezar.", "We let you know in Alerts when you are confirmed, if the group changes and the day before you start.")} on={v.sms} onCambio={() => v.setSms(!v.sms)} /></div>;
   const tope = b.tope ? <AvisoLf tono="av" alerta t={v.topeL} /> : null;
   const fin = v.paso === 2, st = v.soloTarjeta, cta = v.ocupado ? E2("Enviando…", "Sending…") : st ? v.tarjetaL2 : v.enviarL, abre = () => v.setHoja(true), monto = { k: v.payK, v: v.usdI(v.mat), nota: enFrase(v.barSub) };
-  return <Flujo es={es} pantalla="APP-NEG-EDU-INSCRIPCION" etiqueta={etiqueta} barraEtiqueta="Inscripción · barra" titulo={v.titulo} sub={`${b.negocio.nombre}, ${nm(s.name)}`} volver={v.volver} paso={v.paso} irA={v.setPaso} error={v.error ? <span data-insc-error="">{v.error}</span> : null}
-    pasos={[{ t: v.TT[0]!, c: <>{que}{quien}{linea}{tope}</> }, { t: b.necesitaGrupo && !b.fecha && !v.usaBanda ? E2("Fecha de inicio", "Start date") : v.TT[1]!, c: <>{grupo}{linea}{tope}</> }, { t: v.TT[2]!, c: <>{resumen}<PagoL {...v.pay} />{sal}{plan}{bueno}{avisos}{tope}</> }]}
+  return <Flujo es={es} pantalla="APP-NEG-EDU-INSCRIPCION" etiqueta={etiqueta} barraEtiqueta="Inscripción · barra" titulo={v.titulo} volver={v.volver} error={v.error ? <span data-insc-error="">{v.error}</span> : null}
+    
     izq={<>{que}{quien}{grupo}{linea}{sal}{plan}{bueno}{avisos}</>} lado={<>{resumen}<PagoL {...v.pay} />{tope}</>}
-    barra={{ ...monto, cta: fin ? cta : E2("Continuar", "Continue"), al: fin && st ? abre : v.sigue, off: (!v.okPaso && !(fin && st)) || v.ocupado, falta: !v.okPaso && !(fin && st) ? v.falta : null }}
-    barraLado={{ ...monto, cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, falta: !v.listo && !st ? v.falta : null }}
+    
+    barra={{ ...monto, cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, falta: !v.listo && !st ? v.falta : null }}
     capas={<>{v.VB.hoja}{v.llave.hoja}{v.hoja && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={v.tarjetas} sel={v.tarjeta?.pm ?? null} declinada={v.declinada} modo={pago.modo} pk={pago.pk} nota={v.notaTarjeta} onClose={() => v.setHoja(false)} onUsar={v.usar} /> : null}</>} />;
 }

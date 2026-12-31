@@ -71,7 +71,7 @@ export function useRentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; 
   }
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && o.tarjeta && !tarjeta && !!pick, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
-  return { o, es, yo, pago, E2, router, nm, dias, setDias, pick, setPick, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, a, llave, name, cost, pickL, pickS, miss, entrar, enviar, how, sinDep, soloTarjeta, tarjetaL2 };
+  return { o, es, yo, pago, E2, router, nm, dias, setDias, pick, setPick, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, a, llave, name, cost, pickL, pickS, miss, entrar, enviar, how, sinDep, soloTarjeta, tarjetaL2, backL: back ? fL(back) : "" };
 }
 
 export function Rentar({ limpio, ...p }: PropsRentar & { limpio?: boolean }) {

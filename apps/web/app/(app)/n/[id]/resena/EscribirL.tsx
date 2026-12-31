@@ -49,7 +49,7 @@ export function EscribirL(props: PropsEscribir) {
     <NotasL l={[["cand", reglas]]} />
   </>;
   return <Flujo es={es} pantalla="APP-NEG-RESENA" etiqueta="APP-NEG-RESENA" barraEtiqueta="Reseña · barra" titulo={title} volver={volver} error={error}
-    pasos={[{ t: title, c: <div data-screen-label="APP-NEG-RESENA · móvil">{cuerpo}</div> }]} izq={cuerpo}
+    ladoEsc izq={cuerpo}
     lado={<section className="lcf-tr"><h2>{E2("Así la van a ver", "How others will see it")}</h2><VistaResena c={borrador} es={es} negocio={b.name} /></section>}
     barra={{ cta: editar ? E2("Guardar cambios", "Save changes") : E2("Publicar reseña", "Post review"), al: publicar, off: !!miss || enviando || subiendo, falta, nota: miss ? undefined : E2("Se publica al instante", "Posts instantly") }} />;
 }

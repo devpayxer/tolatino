@@ -2,13 +2,13 @@
 /* 30 dic (MG) · Fiestas en la página nueva: «¿Está libre tu fecha?», las filas, la hoja del servicio y la de «Tu fecha». El gancho (useFiesta), el calendario y el guardado son los de Fiesta.tsx.
    Guardar tu fecha no aparta nada; la fecha es tuya cuando te la confirman. */
 import { useEffect, useState, useTransition } from "react";
+import { fiDatos, fiNota, usd, type Fi } from "../Fiesta";
 import { diaFiesta, dispoFiesta, EVT, findes, GUESTS, metaFiesta, precioFiesta, sumarDias, WHERE } from "@/lib/fiestas-comun";
 import { verAviso } from "@/lib/ver-aviso";
-import { usd, type Fi } from "../Fiesta";
-import { enFrase } from "./Comun";
-import { Aviso, Caja, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo, type FilaD } from "./PestServicio";
+import { enLinea, Incluye, juntar, Kaj, PieServ, trasPrecio } from "./ExtraServ";
+import { Aviso, HojaSvc, Pildoras, PestServicio, Precio, Tuyo, type FilaD } from "./PestServicio";
 
-export function TuFecha({ v, cap }: { v: Fi; cap?: number | null }) {
+function TuFecha({ v, cap }: { v: Fi; cap?: number | null }) {
   const { E2, fecha, fp, es } = v;
   if (!v.pro) return null;
   const d = cap !== undefined ? dispoFiesta(fp.cal, fecha, es, cap) : v.dispo;
@@ -16,11 +16,31 @@ export function TuFecha({ v, cap }: { v: Fi; cap?: number | null }) {
     t={fecha ? `${v.diaF}${fecha.g ? E2(`, ${fecha.g} invitados`, `, ${fecha.g} guests`) : ""}` : E2("Agrega tu fecha", "Add your date")} s={fecha ? "" : d.t} estado={fecha ? { t: d.t, tono: d.ok ? "ok" : "mal" } : null}
     accion={fecha ? E2("Cambiar", "Change") : E2("Agregar", "Add")} al={() => v.setFechaHoja(true)} />;
 }
+/* Lo primero del Resumen: los próximos fines de semana del calendario del negocio, lo ocupado apagado, y «Pedir esta fecha». */
+export function FechaDeFiesta({ v, ir }: { v: Fi; ir: (tab: string) => void }) {
+  const { E2, es, fp, fecha } = v, { cal } = fp, [el, setEl] = useState<string | null>(null), [err, setErr] = useState(""), [busy, start] = useTransition();
+  if (!v.pro || fp.soloTienda) return null;
+  const D = (ymd: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { ...o, timeZone: "UTC" }).format(new Date(`${ymd}T12:00:00Z`)), may = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const mia = fecha && fecha.day >= cal.hoy && fecha.day <= cal.hasta ? fecha.day : null, fines = findes(cal.hoy, 10).filter((d) => d <= cal.hasta), dias = mia && !fines.includes(mia) ? [...fines, mia].sort() : fines;
+  const x = el ?? mia, d = x ? dispoFiesta(cal, { e: fecha?.e ?? "", g: fecha?.g ?? null, w: fecha?.w ?? "", day: x }, es) : null, px = cal.libres[0], largo = (y: string) => D(y, { weekday: "long", day: "numeric", month: "long" }).replace(",", es ? "" : ",");
+  if (!dias.length) return null;
+  const L = fp.servicios.filter((s) => s.k !== "visita"), pedir = () => { if (!x || busy) return; setErr(""); start(async () => { const e = await v.guardar({ e: fecha?.e ?? "", g: fecha?.g ?? null, w: fecha?.w ?? "", day: x }); if (e) setErr(e); else if (L.length === 1 && !(L[0]!.k === "cotiza" && fp.cotOff)) v.router.push(`/n/${fp.negocio.id}/fiesta?s=${L[0]!.id}&d=${x}`); else ir("cat"); }); };
+  return <div className="lcs-pz"><Kaj pantalla="Ficha · ¿Está libre tu fecha?" t={E2("¿Está libre tu fecha?", "Is your date free?")} x={px ? E2(`${may(D(dias[0]!, { month: "long" }))}. La próxima libre es el ${D(px, { weekday: "long" })} ${D(px, { day: "numeric" })}.`, `${D(dias[0]!, { month: "long" })}. The next free date is ${D(px, { weekday: "long" })}, ${D(px, { month: "long", day: "numeric" })}.`) : E2("Pregunta por fechas.", "Ask for dates.")}>
+    <div className="lcs-dias" role="group" aria-label={E2("Fechas", "Dates")}>{dias.map((y) => { const no = cal.ocupadas.includes(y); return <button key={y} type="button" disabled={no && y !== mia} aria-pressed={x === y} aria-label={`${may(largo(y))}${no ? E2(", ocupado", ", booked") : ""}`} onClick={() => { setErr(""); setEl(y); }}><small>{may(D(y, { weekday: "short" }).replace(".", ""))}</small><b>{D(y, { day: "numeric" })}</b>{no ? <small>{E2("Ocupado", "Booked")}</small> : null}</button>; })}</div>
+    {x && d ? <div className="lcs-res" role="status"><p><b>{d.ok ? E2(`${may(largo(x))}, libre`, `${largo(x)}, free`) : d.t.replace(/ · /g, ", ")}</b><small>{d.ok ? E2("No aparta nada todavía", "Nothing is held yet") : E2("Escoge otra fecha", "Choose another date")}</small></p>
+      {!d.ok ? null : fp.booking ? <button type="button" className="lc-b1" disabled={busy} onClick={pedir}>{E2("Pedir esta fecha", "Request this date")}</button> : fp.negocio.telefono ? <button type="button" className="lc-b1" onClick={v.llamar}>{E2("Llamar", "Call")}</button> : null}</div> : null}
+    {err ? <div role="alert" ref={verAviso} className="lcn-err">{err}</div> : null}
+    <p className="lc-gris lcs-leg">{v.linea}</p>
+  </Kaj></div>;
+}
+/* Una fila como el modelo; si ya hay fecha, dice si ese servicio está libre ese día. */
+export const filaFiesta = (v: Fi) => (it: Fi["top"][number]): FilaD => { const { fp, es, nm, fecha } = v, s = fp.servicios.find((x) => x.id === it.id)!, P = precioFiesta(s, es), des = nm(s.desc), d = fecha && v.pro && s.k !== "visita" ? dispoFiesta(fp.cal, fecha, es, s.cap, s.dias) : null;
+  return { id: it.id, nombre: it.name, foto: it.foto, precio: s.min && P.s ? `${P.l}, ${trasPrecio(P.s)}` : P.l, desc: juntar(des, enLinea(metaFiesta(des ? { ...s, h: null, mont: false } : s, es))), al: v.pro ? () => v.abrir(it.id) : undefined,
+    extra: d ? <span className="lcs-est" data-tono={d.ok ? "ok" : "mal"}>{d.t.replace(/ · /g, ", ")}</span> : undefined }; };
 export function FiTabL({ v, desk }: { v: Fi; desk: boolean }) {
   const { E2 } = v;
-  const fila = (it: Fi["top"][number]): FilaD => ({ id: it.id, nombre: it.name, meta: it.meta, precio: it.price, foto: it.foto, cta: v.pro ? (it.visita ? E2("Pedir visita", "Request tour") : E2("Escoger", "Choose")) : undefined, al: v.pro ? () => v.abrir(it.id) : undefined });
-  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} arriba={<TuFecha v={v} />} notas={v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
-    despues={!v.pro ? <p className="lc-gris">{v.fp.soloTienda ? E2("Tienda: ve directo, no hace falta cita.", "Store: just walk in, no appointment needed.") : `${E2("No toma reservas en To’Latino: llama para preguntar por tu fecha.", "No To’Latino bookings: call to ask about your date.")} ${v.linea}`}</p> : null} />;
+  return <div className="lcs-fotos"><PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(filaFiesta(v)) }))}
+    despues={<PieServ es={v.es} leg={E2("Lo que no está escrito en el paquete, no está incluido.", "What is not written in the package is not included.")} notas={[...(v.pro ? [] : [fiNota(v)]), ...v.notes.map(([, t]) => t)]} d={v.pro ? fiDatos(v) : undefined} />} /></div>;
 }
 
 export function FiHojaL({ v }: { v: Fi }) {
@@ -41,12 +61,12 @@ export function FiHojaL({ v }: { v: Fi }) {
     const q = new URLSearchParams({ s: s.id }); if (fecha && !visita) q.set("d", fecha.day);
     v.router.push(`/n/${fp.negocio.id}/fiesta?${q.toString()}`);
   };
-  const cta = visita ? E2("Pedir visita", "Request tour") : otra ? E2("Ver otra fecha", "Pick another date") : sinApp ? E2("Llama para tu fecha", "Call about your date") : E2("Pedir la fecha", "Request the date");
+  const cta = visita ? E2("Apartar la visita", "Book the tour") : otra ? E2("Ver otra fecha", "Pick another date") : sinApp ? E2("Llama para tu fecha", "Call about your date") : E2("Pedir la fecha", "Request the date");
   return (
-    <HojaSvc es={es} pantalla="Servicio · Fiestas" t={nm(s.name)} foto={s.foto ?? fp.negocio.foto} cerrar={v.cerrar} pie={{ k: P.s ? enFrase(P.s) : E2("Precio", "Price"), v: P.l, cta, al: go, ic: otra ? "dateFree" : sinApp && !visita ? "phone" : "calendar" }}>
-      <Precio v={P.l} s={meta ? enFrase(meta) : null} />
-      {nm(s.desc) ? <p className="lc-gris">{nm(s.desc)}</p> : null}
-      {s.inc.length > 0 ? <Caja t={E2("Incluye", "Includes")} pantalla="Servicio · incluye"><Puntos L={s.inc.map((z) => nm(z))} /><p className="lc-gris">{E2("Lo que no está escrito en el paquete, no está incluido.", "If it is not written in the package, it is not included.")}</p></Caja> : null}
+    <HojaSvc es={es} pantalla="Servicio · Fiestas" t={nm(s.name)} foto={s.foto ?? fp.negocio.foto} cerrar={v.cerrar} pie={{ cta, al: go, ic: otra ? "dateFree" : sinApp && !visita ? "phone" : "calendar" }}>
+      {nm(s.desc) ? <p className="lcs-des">{nm(s.desc)}</p> : null}
+      <Precio v={P.l} s={[P.s, meta].filter(Boolean).map(enLinea).join(". ") || null} />
+      {s.inc.length > 0 ? <><Incluye t={E2("Incluye", "Includes")} L={s.inc.map((z) => nm(z))} /><p className="lc-gris">{E2("Lo que no está escrito en el paquete, no está incluido.", "What is not written in the package is not included.")}</p></> : null}
       {!visita ? <TuFecha v={v} cap={s.cap} /> : null}
       <Aviso ic={visita ? "pin" : "dollar"} t={`${pago} ${v.linea}`} />
     </HojaSvc>

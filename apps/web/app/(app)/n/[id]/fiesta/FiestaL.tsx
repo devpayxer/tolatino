@@ -15,7 +15,7 @@ export function FiestaL(p: PropsBookingFiestaV) {
   const v = useBookingFiestaV(p), { b, es, pago, E2, s, vis, nota } = v, ed = (x: string) => x.replace(/ · /g, ", ");
   const etiqueta = useAncho() >= 1024 ? "APP-NEG-FIESTA-BOOKING" : "APP-NEG-FIESTA-BOOKING · móvil";
   const linea = <AvisoLf tono="vi" t={v.linea} />;
-  const que = <QueEs foto={s.foto} t={v.nm(s.name)} l={v.metaL} cambiar={v.volver} cambiarL={E2("Cambiar", "Change")} ic="cal" />;
+  const que = <QueEs foto={s.foto} neg={b.negocio.nombre} t={v.nm(s.name)} l={v.metaL} ic="cal" />;
   const cuantos = (t: string, d: string, q: number, c: (typeof v.cant)["horas"]) => <div className="lcf-cta lcf-aire"><span><b>{t}</b>{d ? <small>{d}</small> : null}</span><CantidadLf q={q} menosL={E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} onMenos={c.menos} onMas={c.mas} offMenos={c.min} offMas={c.max} /></div>;
   const fiesta = <>{vis ? <p className="lf-leg">{v.visitaL}</p> : <><Tramo t={E2("¿Qué celebras?", "What are you celebrating?")}><div className="lf-pils" role="group" aria-label={E2("Evento", "Event")}>{EVT.map(([k, a, z]) => <PildoraLf key={k} on={v.ev === k} onClick={() => v.setEv(v.ev === k ? "" : k)}>{es ? a : z}</PildoraLf>)}</div></Tramo>
       <Tramo t={E2("¿Cuántos invitados?", "How many guests?")}><div role="radiogroup" aria-label={E2("Cuántos invitados", "How many guests")} className="lcf-inv">{GUESTS.map((n) => <button key={n} type="button" role="radio" aria-checked={v.g === n} onClick={() => v.setG(n)}><b>{n === 300 ? "300+" : n}</b><small>{E2(" invitados", " guests")}</small>{v.precioDe(n) ? <small>{v.precioDe(n)}</small> : null}</button>)}</div>
@@ -39,10 +39,10 @@ export function FiestaL(p: PropsBookingFiestaV) {
   const avisos = <div className="lf-aire"><SwitchLf t={E2("Recordatorio", "Reminder")} d={E2("Te avisamos en Avisos cuando confirmen y una semana antes.", "We let you know in Alerts when they confirm and a week before.")} on={v.sms} onCambio={() => v.setSms(!v.sms)} /></div>;
   const cuenta = <PagoL {...v.pay} lines={v.pay.lines.map((x) => ({ ...x, label: ed(x.label) }))} />;
   const fin = v.paso === 2, st = v.soloTarjeta, cta = v.ocupado ? E2("Enviando…", "Sending…") : st ? v.tarjetaL2 : v.enviarL, abre = () => v.setHoja(true), monto = { k: v.payK, v: v.dinero(v.dep), nota: enFrase(v.barSub) };
-  return <Flujo es={es} pantalla="APP-NEG-FIESTA-BOOKING" etiqueta={etiqueta} barraEtiqueta="Booking · barra" titulo={vis ? E2("Pedir visita", "Request a tour") : E2("Pedir la fecha", "Request the date")} sub={`${b.negocio.nombre}, ${v.nm(s.name)}`} volver={v.volver} paso={v.paso} irA={() => history.back()} error={v.error}
-    pasos={[{ t: v.TT[0]!, c: <>{que}{fiesta}{linea}</> }, { t: v.TT[1]!, c: <>{hora}{donde}{linea}</> }, { t: v.TT[2]!, c: <>{resumen}{cuenta}{sal}{bueno}{avisos}</> }]}
+  return <Flujo es={es} pantalla="APP-NEG-FIESTA-BOOKING" etiqueta={etiqueta} barraEtiqueta="Booking · barra" titulo={vis ? E2("Pedir visita", "Request a tour") : E2("Pedir la fecha", "Request the date")} volver={v.volver} error={v.error}
+    
     izq={<>{que}{fiesta}{hora}{donde}{linea}{sal}{bueno}{avisos}</>} lado={<>{resumen}{cuenta}</>}
-    barra={{ ...monto, cta: fin ? cta : E2("Continuar", "Continue"), al: fin && st ? abre : v.sigue, off: (!v.okPaso && !(fin && st)) || v.ocupado, falta: !v.okPaso && !(fin && st) ? v.falta : null }}
-    barraLado={{ ...monto, cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, falta: !v.listo && !st ? v.falta : null }}
+    
+    barra={{ ...monto, cta, al: () => (st ? abre() : void v.enviar()), off: (!v.listo && !st) || v.ocupado, falta: !v.listo && !st ? v.falta : null }}
     capas={<>{v.V.hoja}{v.llave.hoja}{v.hoja && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={v.tarjetas} sel={v.tarjeta?.pm ?? null} declinada={v.declinada} modo={pago.modo} pk={pago.pk} nota={v.notaTarjeta} onClose={() => v.setHoja(false)} onUsar={v.usar} /> : null}</>} />;
 }

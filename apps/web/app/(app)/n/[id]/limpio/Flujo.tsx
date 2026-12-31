@@ -1,6 +1,6 @@
 "use client";
-/* 30 dic (MG) · El marco de lo que se reserva o se pide desde la página de un negocio (cita, visita, mesa, viaje, fiesta, inscripción, consulta…): en el teléfono, un paso a la vez con su barra
-   abajo; en la computadora, todo en una página con el pago a la derecha. Como Fresha y Booksy (paso a paso) y DoorDash (el botón con el monto siempre a la mano).
+/* 30 dic (MG) · El marco de lo que se reserva o se pide desde la página de un negocio (cita, visita, mesa, viaje, fiesta, inscripción, consulta…): todo en una página, con el botón y su monto abajo;
+   en la computadora, el total a la derecha. Como Instacart y Airbnb (una página, y el botón dice lo que falta).
    Solo pinta: los montos, los plazos, lo que falta y lo que se envía llegan ya resueltos de la pantalla de siempre, con las mismas props de ResumenPago y SalidasDeposito. */
 import { Foto } from "@tolatino/ui";
 import "./ficha.css";
@@ -21,26 +21,27 @@ const hay = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== f
 export const fr = (x: ReactNode): ReactNode => (typeof x === "string" ? (x === x.toUpperCase() ? enFrase(x) : x.replace(/ · /g, ", ")) : x); // solo lo que viene EN MAYÚSCULAS: «PUC» o «USDOT» en medio de una frase se quedan
 
 export type BarraFlujo = { k?: string; v?: string; cta: string; al: () => void; off?: boolean; nota?: string; falta?: string | null };
-/* El pie: el monto, el botón, y debajo lo que falta o cómo se cobra. `enLado`: en la columna de la computadora. */
-export function PieFlujo({ b, enLado }: { b: BarraFlujo; enLado?: boolean }) {
-  return <div className="lcf-pie" data-lado={enLado ? "" : undefined}>{b.falta ? <p data-te-falta="" className="lcf-falta" role="status">{b.falta}</p> : null}
-    <div>{hay(b.v) ? <span><b>{b.v}</b>{b.k ? <small>{enFrase(b.k)}</small> : null}</span> : null}<button type="button" className="lc-gde" disabled={b.off} onClick={b.al}>{b.cta}</button></div>{b.nota ? <p className="lcf-nota">{b.nota}</p> : null}</div>;
+/* El botón de siempre: a la izquierda lo que hace (o lo que falta), a la derecha el monto. */
+export function PieFlujo({ b, es, enLado }: { b: BarraFlujo; es: boolean; enLado?: boolean }) {
+  const falta = b.falta?.replace(/^Elegir las opciones de .*/, "Escoge las opciones").replace(/^Choose the options for .*/, "Choose the options").replace(/^Confirmar /, "Confirma ").replace(/^Aceptar /, "Acepta ").replace(/^(Elige|Escoge) (el )?día y (la )?hora$/, "Escoge la hora").replace(/^(Pick the|Choose) day and time$/, "Choose the time").replace(/^Elige /, "Escoge ") ?? "";
+  const cero = b.v === "$0" || b.v === "$0.00", v = cero ? (falta ? "" : dosIdiomas(es, "Hoy $0", "Today $0")) : b.v && /^(Unos |About )?\$/.test(b.v) ? b.v : "";
+  return <div className="lcf-pie" data-lado={enLado ? "" : undefined}><button type="button" className="lc-gde" data-monto={v ? "" : undefined} disabled={b.off} onClick={b.al}><span data-te-falta={falta ? "" : undefined}>{falta || b.cta}</span>{v ? <span>{v}</span> : null}</button></div>;
 }
-export type PasoFlujo = { t: string; c: ReactNode };
-/* pasos: lo del teléfono, uno a la vez · izq y lado: la computadora. barra: la del paso; barraLado: la del final (en la computadora siempre se envía). */
-export function Flujo({ es, pantalla, etiqueta, titulo, sub, pasos, paso = 0, irA, volver, izq, lado, barra, barraLado, capas, error, barraEtiqueta }: { es: boolean; pantalla: string; etiqueta: string; titulo: string; sub?: string; pasos: PasoFlujo[]; paso?: number; irA?: (n: number) => void; volver: () => void; izq: ReactNode; lado?: ReactNode; barra: BarraFlujo | null; barraLado?: BarraFlujo | null; capas?: ReactNode; error?: ReactNode; barraEtiqueta?: string }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), desk = useAncho() >= 1024, P = pasos[paso] ?? pasos[0]!, bl = barraLado === undefined ? barra : barraLado, mal = error ? <AvisoLf tono="ro" alerta data-pieza="error-envio" caja={verAviso} t={error} /> : null;
-  return <div data-lc="" className="lf-raiz" data-pantalla={pantalla} data-flujo="limpio">{desk ? <div className="lf-pag" data-screen-label={`${etiqueta} · desktop`}>
-      <BarraLf t={titulo} atrasL={E2("Volver", "Back")} onAtras={volver} />{sub ? <p className="lcf-sub">{sub}</p> : null}
-      <div className="lf-dosc"><div className="lf-izq lcf-izq">{izq}</div>{lado || bl || mal ? <aside className="lf-lado lcf-lado" data-solo={lado ? undefined : ""}>{lado}{mal}{bl ? <PieFlujo b={bl} enLado /> : null}</aside> : null}</div></div>
-    : <><div className="lf-pag lcf-tel" data-screen-label={etiqueta} data-conpie={barra ? "" : undefined}><BarraLf t={pasos.length > 1 ? P.t : titulo} atrasL={E2("Volver", "Back")} onAtras={() => { if (paso > 0 && irA) { irA(paso - 1); window.scrollTo({ top: 0 }); } else volver(); }} />
-        {pasos.length > 1 ? <div className="lcf-pasos" role="img" aria-label={E2(`Paso ${paso + 1} de ${pasos.length}`, `Step ${paso + 1} of ${pasos.length}`)}>{pasos.map((x, i) => <i key={x.t} data-si={i <= paso ? "" : undefined} />)}</div> : null}
-        {sub && pasos.length === 1 ? <p className="lcf-sub">{sub}</p> : null}<div className="lcf-izq" key={paso}>{P.c}{mal}</div></div>{barra ? <div className="lf-barra" data-screen-label={barraEtiqueta ?? `${etiqueta} · barra`}><PieFlujo b={barra} /></div> : null}</>}{capas}</div>;
+/* Todo en una página. izq: lo que se escoge; lado: el total (en la computadora, a la derecha; en el teléfono, al final). ladoEsc: el lado solo sale en la computadora. */
+export function Flujo({ es, pantalla, etiqueta, titulo, sub, volver, izq, lado, ladoEsc, barra, capas, error, barraEtiqueta }: { es: boolean; pantalla: string; etiqueta: string; titulo: string; sub?: string; volver: () => void; izq: ReactNode; lado?: ReactNode; ladoEsc?: boolean; barra: BarraFlujo | null; capas?: ReactNode; error?: ReactNode; barraEtiqueta?: string }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), desk = useAncho() >= 1024, mal = error ? <AvisoLf tono="ro" alerta data-pieza="error-envio" caja={verAviso} t={error} /> : null, cab = <BarraLf t={titulo} atrasL={E2("Volver", "Back")} onAtras={volver} />, nota = barra?.nota ? <p className="lf-leg">{barra.nota}</p> : null;
+  return <div data-lc="" className="lf-raiz" data-pantalla={pantalla} data-flujo="limpio">{desk ? <div className="lf-pag" data-screen-label={`${etiqueta} · desktop`}>{cab}
+      <div className="lf-dosc"><div className="lf-izq lcf-izq">{sub ? <p className="lcf-pn">{sub}</p> : null}{izq}</div>{lado || barra || mal ? <aside className="lf-lado lcf-lado" data-solo={lado ? undefined : ""}>{lado}{nota}{mal}{barra ? <PieFlujo b={barra} es={es} enLado /> : null}</aside> : null}</div></div>
+    : <><div className="lf-pag lcf-tel" data-screen-label={etiqueta} data-conpie={barra ? "" : undefined}>{cab}<div className="lcf-izq">{sub ? <p className="lcf-pn">{sub}</p> : null}{izq}{ladoEsc ? null : lado}{nota}{mal}</div></div>{barra ? <div className="lf-barra" data-screen-label={barraEtiqueta ?? `${etiqueta} · barra`}><PieFlujo b={barra} es={es} /></div> : null}</>}{capas}</div>;
 }
 /* Un bloque con su título. */
 export const Tramo = ({ t, d, children, ...p }: { t?: ReactNode; d?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | undefined }) => <section className="lcf-tr" {...p}>{t ? <h2>{fr(t)}</h2> : null}{d ? <p className="lc-gris">{d}</p> : null}{children}</section>;
-/* Lo que se reserva: foto, nombre, tiempo y precio, con su «Cambiar». */
-export const QueEs = ({ foto, t, d, l, cambiar, cambiarL, ic = "cal" }: { foto?: string | null; t: string; d?: ReactNode; l?: string; cambiar?: () => void; cambiarL?: string; ic?: TrazoLf }) => <FilaLf foto={foto} i={ic} t={t} d={<>{d ? <span className="lcf-l">{d}</span> : null}{l ? <span className="lcf-l">{enFrase(l)}</span> : null}</>} der={cambiar ? <button type="button" className="lc-b2" onClick={cambiar}>{cambiarL}</button> : null} />;
+/* Lo que se reserva: foto, nombre, el negocio y el precio. */
+export const QueEs = ({ foto, t, neg, d, l, ic = "cal" }: { foto?: string | null; t: string; neg?: string; d?: ReactNode; l?: string; ic?: TrazoLf }) => <div className="lcf-que"><span aria-hidden="true">{foto ? <Foto src={foto} alt="" ancho={64} /> : <Ico n={ic} s={26} />}</span><div><b>{t}</b>{neg ? <small>{neg}</small> : null}{d ? <small>{d}</small> : null}{l ? <small>{enFrase(l)}</small> : null}</div></div>;
+/* El total, renglón por renglón, con su línea fuerte y lo que hay que saber del cobro en gris. */
+export const TotalL = ({ t, d, filas, total, tras, leg, children, ...p }: { t: ReactNode; d?: ReactNode; filas: ([string, ReactNode] | null | false | undefined)[]; total?: [string, ReactNode]; tras?: [string, ReactNode] | null | false; leg?: ReactNode; children?: ReactNode; [k: `data-${string}`]: string | undefined }) => <section className="lcf-tr lcf-tot" {...p}><h2>{t}</h2>{d ? <p className="lc-gris">{d}</p> : null}{filas.filter((x) => !!x).map(([k, v]) => <div key={k} className="lf-kv"><span>{k}</span><b>{v}</b></div>)}{total ? <div className="lf-kv" data-total=""><span>{total[0]}</span><b>{total[1]}</b></div> : null}{tras ? <div className="lf-kv"><span>{tras[0]}</span><b>{tras[1]}</b></div> : null}{children}{leg ? <p className="lf-leg">{leg}</p> : null}</section>;
+/* «Nota si quieres»: una línea para escribir. El tope se dice solo cuando se acerca. */
+export const NotaL = ({ l, es, value, onCambio, tope, ph, ayuda, ...p }: { l: string; es: boolean; value: string; onCambio: (x: string) => void; tope: number; ph?: string; ayuda?: ReactNode; [k: `data-${string}`]: string | undefined }) => <label className="lcf-nta" {...p}><b>{l} <em>{dosIdiomas(es, "si quieres", "optional")}</em></b>{ayuda ? <small>{ayuda}</small> : null}<input value={value} maxLength={tope} aria-label={l} placeholder={ph} onChange={(e) => onCambio(e.target.value.slice(0, tope))} />{value.length > tope * 0.8 ? <small role="status">{value.length}/{tope}</small> : null}</label>;
 /* Una nota con su icono (políticas, reglas, avisos suaves). */
 export const NotasL = ({ l, titulo, ...p }: { l: [TrazoLf, ReactNode][]; titulo?: ReactNode; [k: `data-${string}`]: string | undefined }) => <section className="lcf-tr" {...p}>{titulo ? <h2>{fr(titulo)}</h2> : null}<ul className="lcf-nts">{l.map(([i, x], n) => <li key={n}><Ico n={i} s={20} /><span>{x}</span></li>)}</ul></section>;
 /* El resumen de lo elegido, línea por línea. */

@@ -22,5 +22,5 @@ export function FilaSaludL(p: PropsFilaSalud) {
         : <AvisoLf t={E2("Ahora no se puede apartar un lugar aquí. Llama o ve directo.", "You can’t save a spot here right now. Call or just walk in.")} />}
     {negocio.telefono ? <FilaLf i="tel" t={E2("Llamar", "Call")} d={negocio.nombre} onClick={() => { location.href = `tel:${negocio.telefono}`; }} /> : null}</>;
   const b = ya && mio.st === "coming" ? { cta: E2("Ya llegué", "I’m here"), al: () => v.mover("llegue"), off: v.ocupado } : !vivo && on ? { cta: v.ocupado ? E2("Apartando…", "Saving…") : v.yo ? E2("Apartar mi lugar", "Save my spot") : E2("Entra y aparta tu lugar", "Sign in and save your spot"), al: v.apartar, off: v.ocupado || !svc } : null;
-  return <Flujo es={es} pantalla="APP-NEG-FILA-SALUD" etiqueta="Fila de hoy" titulo={E2("Sin cita, hoy", "Walk-in, today")} sub={negocio.nombre} volver={() => v.router.push(`/n/${negocio.id}`)} pasos={[{ t: "", c }]} izq={c} barra={b} error={v.error} />;
+  return <Flujo es={es} pantalla="APP-NEG-FILA-SALUD" etiqueta="Fila de hoy" titulo={E2("Sin cita, hoy", "Walk-in, today")} sub={negocio.nombre} volver={() => v.router.push(`/n/${negocio.id}`)} izq={c} barra={b} error={v.error} />;
 }
