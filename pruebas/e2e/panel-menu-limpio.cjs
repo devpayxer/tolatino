@@ -85,9 +85,14 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     const catF = (await abrir(d)).lim.funciones.filter((f) => ['pedidos', 'citas', 'rsv', 'jobs'].includes(f.k)).map((f) => f.k);
     await caso('cat', '/vendes/menu', ['menu', 'jobs', 'agregar'], catF);
     await caso('pay', '/cobros', ['cobros'], []);
-    // Pedidos: «Aceptar» en la fila (un doble toque acepta uno solo), quién lo lleva, y el día en Inicio
-    ok(/(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de [a-z]+/.test((await abrir(d, '/hoy')).texto), 'Inicio dice el día y la fecha');
-    for (const ruta of ['/hoy', '/hoy/pedidos']) await unoSolo(d, ruta, 'nuevo');
+    // Inicio: tocar varias veces «Aceptar» acepta uno solo; sin fecha y con el mismo día de la semana pasada. Pedidos: la lista sin botones, se acepta dentro; quién lo lleva; los cuatro pasos
+    { const lleva = /El (lunes|martes|miércoles|jueves|viernes|sábado|domingo) pasado a esta hora llevabas \$12\.34\./, z0 = pedido('confirmed'), a = await abrir(d, '/hoy'); ok(!/ pasado a esta hora/.test(a.texto) && !/(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de [a-z]+/i.test(a.texto), 'Inicio va sin fecha y, sin ventas ese día, sin comparar');
+      sql(`begin; set local session_replication_role = replica; update operations o set status = 'done', stage = 'picked_up', pay_mode = 'local', service_fee_cents = 0, small_order_fee_cents = 0, total_cents = 1234, done_at = ((now() at time zone c.timezone - interval '7 days') at time zone c.timezone) from cities c where c.id = o.city_id and o.number = '${z0}' and o.business_id = '${N}'; commit`);
+      ok(lleva.test((await abrir(d, '/hoy')).texto), 'Inicio dice lo que llevabas hace una semana a esta hora'); ok(!/"antes":/.test((await abrir(d, '/hoy/pedidos')).html), 'esa cifra no viaja fuera de Inicio'); }
+    await unoSolo(d, '/hoy', 'nuevo');
+    { cierra(); const z = pedido('pending'), bot = () => d.locator('main').getByRole('button', { name: 'Aceptar', exact: true }); await abrir(d, '/hoy/pedidos'); ok(await d.locator('main .lm-or').count() === 1 && await bot().count() === 0, 'la lista de Pedidos va sin «Aceptar», como el modelo');
+      sql(`update operations set mode = 'delivery' where number = '${z}' and business_id = '${N}'`); const x = await abrir(d, `/hoy/pedidos?det=ped:${z}`); ok(await bot().count() === 1, 'dentro del pedido, sí');
+      ok(/Nuevos\s+Preparando\s+Listos\s+En camino/.test(await d.locator('.lm-ps').innerText()), 'un delivery enseña los cuatro pasos del modelo'); void x; }
     const rep = sql(`insert into delivery_drivers (business_id, display_name, user_id, status, accepted_at) values ('${N}', 'Juan Lleva', '${eq.nada.u}', 'active', now()) returning id`), zd = pedido('confirmed');
     sql(`update operations set mode = 'delivery', stage = 'on_the_way', driver_id = ${rep} where number = '${zd}' and business_id = '${N}'`); ok(/Lo lleva Juan Lleva/.test((await abrir(d, '/hoy/pedidos')).texto), 'Pedidos dice en la fila quién lo lleva');
     // Camión y comida por semana: con Pedidos encendido en el menú, y «Atrás» vuelve a donde toca

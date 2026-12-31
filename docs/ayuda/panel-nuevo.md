@@ -28,16 +28,17 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 - Al entrar al panel llegas a la primera pantalla de tu menú: Inicio, Mis citas, Mi página, Mensajes, una función, Clientes, Cobros o Equipo, en ese orden. Sin ninguna, abre Más.
 
 ## Inicio
-- **Te espera:** los pedidos nuevos (con **Aceptar** cuando se puede desde ahí), los que no tienen quién los lleve (**Escoger**) y lo demás que pide una acción tuya, con su botón.
+- **Te espera:** los pedidos nuevos (con **Aceptar** cuando se puede desde ahí), los que no tienen quién los lleve (**Escoger**) y lo demás que pide una acción tuya, con su botón. Mientras se guarda un **Aceptar**, los demás botones esperan, para que un segundo toque no acepte el pedido de otra persona.
 - Si no hay nada: «Estás al día. No hay nada esperando.»
-- **Lo vendido hoy**, con el número de ventas. Lo ve quien lleva Hoy y pedidos.
+- **Lo vendido hoy**, con el número de ventas y lo que llevabas a esta misma hora el mismo día de la semana pasada. Si aquel día no habías vendido nada a esa hora, no sale la comparación. Lo ve quien lleva Hoy y pedidos.
+- **Las vistas de hoy** a tu página.
 - **Lo que falta hoy:** tu agenda.
 - Debajo siguen los avisos y acciones de Hoy, como **Cerrar por hoy**.
 - **Todavía no lo usas:** hasta tres funciones apagadas que puedes prender, con **Agregar**.
 
 ## Pedidos
-- La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Un pedido nuevo se acepta ahí mismo con **Aceptar**; un encargo o uno con petición de alergia se abre primero. Mientras se guarda, los demás botones de la lista esperan, para que un segundo toque no acepte el pedido de otra persona. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla.
-- **El detalle** muestra los pasos (Nuevo, Preparando y Listo; el delivery que lleva tu equipo pasa de Preparando a En camino), lo que pidió, la nota del cliente si la hay y la cuenta.
+- La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Toca un pedido para abrirlo y contestarlo; los nuevos también se aceptan desde **Inicio**. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla.
+- **El detalle** muestra los pasos (Nuevos, Preparando y Listos; en un delivery, también En camino). Un delivery que lleva tu equipo no se marca listo aparte: al salir en camino quedan hechos los dos. Muestra también lo que pidió, la nota del cliente si la hay y la cuenta.
 - Un pedido nuevo de comida tiene **Aceptar** y **No puedo**, y el tiempo que te queda para contestar. Con **No puedo** escoges el motivo, que lee el cliente, y confirmas con **Rechazar pedido**.
 - **Más minutos** se piden **después de aceptar**, mientras no esté listo. Cada toque le avisa al cliente la hora nueva.
 - **La cuenta:** comida, delivery, propina, cupón, impuesto, cargo de To'Latino y total. Quien lleva Cobros y plan ve además lo que le queda al negocio: a lo que pagó el cliente se le resta lo devuelto, el cargo de To'Latino (no es tuyo) y la **comisión**, y da **Te queda**.
@@ -107,16 +108,17 @@ Ya no es una entrada del menú. Cada cosa está así:
 - Opening the dashboard takes you to the first screen of your menu: Home, My bookings, My page, Messages, a feature, Clients, Payouts or Team, in that order. With none, More opens.
 
 ### Home
-- **Waiting on you:** new orders (with **Accept** when it can be done there), orders with nobody to take them (**Pick**) and anything else that needs your action, each with its button.
+- **Waiting on you:** new orders (with **Accept** when it can be done there), orders with nobody to take them (**Pick**) and anything else that needs your action, each with its button. While an **Accept** is saving, the other buttons wait, so a second tap never accepts someone else’s order.
 - With nothing: “You are all caught up. Nothing is waiting.”
-- **Sold today**, with the number of sales. Whoever has Today and orders sees it.
+- **Sold today**, with the number of sales and what you had by this same time on the same day last week. If you had sold nothing by then, there is no comparison. Whoever has Today and orders sees it.
+- **Today's views** of your page.
 - **Still to come today:** your schedule.
 - Below come Today's notices and actions, such as **Close for today**.
 - **Not using it yet:** up to three features that are off and you can turn on, with **Add**.
 
 ### Orders
-- The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Accept a new order right there with **Accept**; a special order or one with an allergy request opens first. While it saves, the other buttons on the list wait, so a second tap never accepts someone else’s order. On a delivery you see who is taking it. On a computer the order opens beside it; on a phone, on its own screen.
-- **The detail** shows the steps (New, Preparing and Ready; a delivery your team carries goes from Preparing to On the way), what they ordered, the client's note if there is one and the totals.
+- The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Tap an order to open it and answer it; new ones can also be accepted from **Home**. On a delivery you see who is taking it. On a computer the order opens beside it; on a phone, on its own screen.
+- **The detail** shows the steps (New, Preparing and Ready; on a delivery, also On the way). A delivery your team carries is not marked ready separately: when it goes out, both are done. It also shows what they ordered, the client's note if there is one and the totals.
 - A new food order has **Accept** and **I can’t**, plus the time you have left to reply. With **I can’t** you pick a reason, which the client reads, and confirm with **Decline order**.
 - **More minutes** are asked **after accepting**, while it is not ready. Each tap tells the client the new time.
 - **Totals:** food, delivery, tip, coupon, tax, To'Latino fee and total. Whoever has Payouts and plan also sees what the business keeps: from what the client paid it takes off refunds, the To'Latino fee (not yours) and the **commission**, and gives **You keep**.
