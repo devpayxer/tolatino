@@ -24,7 +24,7 @@ Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - Las pantallas de Comida 3 y 4 están paradas: sus dibujos no están aprobados (MJ). Cuando él las pida, van sobre la pantalla de pagar nueva.
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
-  Lo enciende e77f9df70 al servirse. Su completa 52872581052 falló solo en dos pruebas ajenas (`panel-guarda`, `semana-motor`); Integración las arregla y repasa. El fundador dijo que espera: avisarle al servirse, con Sabor Dominicano y capturas.
+  Lo enciende e77f9df70 al servirse. Su completa 52872581052 falló solo en dos pruebas ajenas (`panel-guarda`, `semana-motor`); Integración las arregla y repasa. El fundador dijo que espera: avisarle al servirse, con Sabor Dominicano y capturas. Los retoques y los minutos al aceptar (claude/carril-panel 6d56301fb, SÍ de Revisión y lectura de otro modelo, capturas comparadas) van en la 21.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
 - Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MO, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
