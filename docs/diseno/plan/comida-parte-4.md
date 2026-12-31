@@ -65,5 +65,5 @@ la cartera se cierra a mitad: no hay pedido ni dinero retenido · estación borr
 **Super Admin:** (14) ajustes de pedidos y entrega de un negocio; (15) interruptores y topes; (16) Transacciones: propina de después y cartera usada.
 
 ## Piezas, en serie
-1. Combos y libras en el cobro (1500). 2. Propinas (1501, 1502). 3. Otra persona y repetir (1503). 4. Tramos de envío (1504). 5. Estaciones, ticket y tope (1505, 1506). 6. Cierre, informes y notas (1507, 1508). 7. Carteras (1509). 8. Super Admin, ayuda ES/EN y revisión de dos miradas.
-Guardianes, cada uno con su «al revés»: combo cobrado completo, propina una sola vez, datos de otra persona, tope sin pasarse, cartera sin pedido suelto, nota del cliente privada.
+1. Combos y libras en el cobro (1500). 2. Propinas (1501, 1503). 3. Otra persona y repetir (1502). 4. Tramos de envío (1504). 5. Estaciones, ticket y tope (1505, 1506). 6. Cierre, informes y notas (1507, 1508). 7. Carteras (1509). 8. Super Admin (1510), ayuda ES/EN y revisión de dos miradas.
+Guardianes, cada uno con su «al revés»: comboCobradoCompleto, propinaUnaVez, recibePrivado, envioPorDistancia, cocinaSinDatos, carteraSinPedidoSuelto, notaClientePrivada. El tope sin pasarse lo cierra la base (1506) y lo prueba c4b-franja-base.

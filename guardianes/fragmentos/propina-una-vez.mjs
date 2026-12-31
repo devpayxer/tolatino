@@ -2,9 +2,9 @@
    app. Y la llave del cobro sale del toque: repetirlo no cobra dos veces. Al revés: pruebas/alreves/alrevesPropinaUnaVez.cjs. */
 const G = "propinaUnaVez";
 export const NOMBRE = G;
-const PE = "apps/web/lib/pedir.ts", PD = "apps/web/lib/propina-despues.ts", BA = "apps/web/lib/barrido.ts";
+const PE = "apps/web/lib/pedir.ts", PD = "apps/web/lib/propina-despues.ts", BA = "apps/web/lib/barrido.ts", AC = "apps/web/lib/admin-comida.ts";
 export function propinaUnaVez({ existsSync, falla, sinComent, ultimaFn }) {
-  for (const f of [PE, PD, BA]) if (!existsSync(f)) return falla(G, f, 0, "ya no está: el guardián se quedó sin qué mirar");
+  for (const f of [PE, PD, BA, AC]) if (!existsSync(f)) return falla(G, f, 0, "ya no está: el guardián se quedó sin qué mirar");
   const no = (f, m) => falla(G, f, 0, m), pe = sinComent(PE), pd = sinComent(PD), base = ultimaFn("payments_propina_despues");
   if (!pe.includes(`(modo === "delivery" ? D?.tip : b.tip_pick && conTarjeta)`)) no(PE, "al recoger, la propina solo va con tarjeta y donde el negocio y la ciudad la tienen encendida");
   if (!pe.includes(`flag_en_ciudad('comida.propina_recoger', b.city_id) as tip_pick`)) no(PE, "la propina al recoger ya no mira el interruptor de SU ciudad");
@@ -16,6 +16,8 @@ export function propinaUnaVez({ existsSync, falla, sinComent, ultimaFn }) {
   if (!/where o\.user_id = \$1::uuid and o\.number = \$2 and o\.kind = 'order'`/.test(pd)) no(PD, "solo se ve y se deja en un pedido suyo");
   if (!pd.includes("idem: `prd-${x.id}`")) no(PD, "lo que vuelve con el pedido devuelto entero va con una sola llave por propina");
   if (!sinComent(BA).includes(`["propinas",`)) no(BA, "el barrido ya no termina las propinas que quedaron retenidas");
+  const ac = sinComent(AC), eq = ac.slice(ac.indexOf("export async function devolverPropinaEquipo")), pasos = [`!s.puede("tx", "aprobar")`, "p.kind = 'tip'", "esSuPersona(", "esSuNegocio(", "if (p.disputa) return no(", "devolverPago({ paymentId: p.id"].map((t) => eq.indexOf(t));
+  if (pasos.some((n, i) => n < 0 || (i && n < pasos[i - 1])) || !eq.includes("cardinality($2::text[]) = 0 or o.city_id = any($2::text[])") || !eq.includes("idem: `adm-${x.clave}`") || !eq.includes("(c, y) => auditar(c,")) no(AC, "el equipo devuelve una propina con permiso de dinero, en su ciudad, sin ser suya ni de su negocio, sin disputa, una vez por toque y con auditoría");
   if (!base) return no(PD, "la base ya no tiene payments_propina_despues");
   for (const [t, m] of [["o.user_id <> new.user_id", "que el pedido sea suyo"], ["new.fee_cents <> 0", "que vaya sin comisión"], ["o.status <> 'done' or o.pay_mode <> 'app'", "que esté hecho y pagado en la app"], ["cfg_int('propina_despues_dias')", "el plazo"], ["not between 100 and 10000", "el monto"]])
     if (!String(base).includes(t)) no("packages/db/migrations", `payments_propina_despues ya no exige ${m}`);
