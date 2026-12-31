@@ -17,6 +17,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 8. **El corazón** guarda un negocio. Si no has entrado, te pide entrar y lo guarda al volver.
 
 ## Qué pasa en cada caso
+- **Escribes en Buscar desde una computadora:** las flechas arriba y abajo recorren las sugerencias, Enter abre la elegida y Escape las cierra.
 | Caso | Qué pasa |
 |---|---|
 | Un filtro sale apagado | Con lo que ya marcaste no queda ningún negocio ahí. Quita otro filtro. |
@@ -53,6 +54,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 8. **The heart** saves a business. If you are not signed in, it asks you to sign in and saves it when you come back.
 
 ### What happens in each case
+- **You type in Search on a computer:** the up and down arrows move through the suggestions, Enter opens the chosen one and Escape closes them.
 | Case | What happens |
 |---|---|
 | A filter is grayed out | With what you already picked, no business is left there. Remove another filter. |

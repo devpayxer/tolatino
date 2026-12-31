@@ -80,7 +80,7 @@ const cerca = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
       // guardar ni llamar). Se comprueba la fila, y que lo que ya no lleva sigue en la página del negocio.
       const F = (t) => pv.locator(`a.lc-filn[data-negocio="${NEG[t]}"]`), TODOS = Object.keys(NEG);
       ok(await espera(async () => (await Promise.all(TODOS.map((t) => F(t).count()))).every((x) => x === 1)), `nueva: los ${TODOS.length} negocios de la prueba salen, uno por fila`);
-      for (const t of TODOS) ok(await F(t).locator('video, button, a, [data-guardar], [data-llamar], [data-oferta]').count() === 0 && await F(t).locator('img').count() <= 1, `nueva: «${t}» es un solo enlace, con una foto como mucho`);
+      for (const t of TODOS) ok(await F(t).locator('video, button, [role=button], a, [data-guardar], [data-llamar], [data-oferta]').count() === 0 && await F(t).locator('img').count() <= 1, `nueva: «${t}» es un solo enlace, con una foto como mucho`);
       ok(/Cerrado/i.test(await F('cerrado').innerText()) && !/Cerrado/i.test(await F('tres').innerText()), 'nueva: el cerrado lo dice y el abierto no');
       ok(/4\.6/.test(await F('tres').innerText()) && !/4\.6/.test(await F('uno').innerText()), 'nueva: con 20 reseñas sale la nota; con 2, no');
       const orden = await pv.locator('a.lc-filn').evaluateAll((L, T) => L.filter((e) => e.dataset.negocio.startsWith(T)).map((e) => e.dataset.plan), T);

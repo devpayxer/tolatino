@@ -100,7 +100,7 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
       // Decisión del 31 dic: como el modelo, la fila lleva la portada quieta y no trae video, «HOY» ni botones; el video sigue en la página del negocio (abajo).
       ok(await fila.locator('video').count() === 0 && await fila.locator('img').count() === 1, 'el resultado de Buscar lleva una foto quieta, sin video');
       ok(await fila.locator('[data-anillo]').count() === 0, 'la tarjeta ya no lleva el anillo del logo');
-      ok(await pv.locator('button[data-oferta]').count() === 0 && await fila.locator('button').count() === 0, 'la fila es un solo enlace: sin caja HOY ni botones');
+      ok(await pv.locator('button[data-oferta]').count() === 0 && await fila.locator('button, [role=button]').count() === 0, 'la fila es un solo enlace: sin caja HOY ni botones');
       const VP = await nueva(390, 844); await VP.goto(B + '/n/' + BB); await VP.locator('video').first().waitFor({ state: 'attached', timeout: 15000 }); ok(await VP.locator('video').count() > 0, 'el video sigue en la página del negocio');
     } else {
       const cartaV = pv.locator('article[data-vitrina="pro"]', { has: pv.locator('video[data-video-tarjeta]'), hasText: NOMBREBB }).first(); // `has` se busca DENTRO de la tarjeta: no puede empezar por `article`
