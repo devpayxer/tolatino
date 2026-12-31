@@ -23,7 +23,7 @@ export function HoraL({ es, dias, sel, onDia, tope, espera, ocupada, slots, hora
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const lasH = <>{espera ? <div className="lcf-espera" data-alto="" /> : slots.some((x) => !x.taken) ? <div aria-busy={ocupada}><HorasLf l={titulo} dos={dos} horas={slots.map((x) => ({ id: x.t, t: x.t, off: x.taken }))} sel={hora} onSel={(t) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) onHora(x.m); }} /></div>
       : <div aria-busy={ocupada}><AvisoLf t={vacio} d={nota}>{sig ? <button type="button" className="lc-b2" onClick={sig.al}>{sig.t}</button> : null}</AvisoLf></div>}{children}</>;
-  const losD = <>{dias.length ? <DiasLf l={E2("Qué día", "Which day")} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow ?? ""), num: String(d.num), nota: d.off ? d.nota ?? motivoDia(es, undefined) : undefined }))} sel={sel} onSel={(id) => onDia(Number(id.slice(1)))} /> : <div className="lcf-espera" />}{tope ? <p className="lf-leg">{tope}</p> : null}</>;
+  const losD = <>{dias.length ? <DiasLf bajo l={E2("Qué día", "Which day")} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow ?? ""), num: String(d.num), nota: d.off ? d.nota ?? motivoDia(es, undefined) : undefined }))} sel={sel} onSel={(id) => onDia(Number(id.slice(1)))} /> : <div className="lcf-espera" />}{tope ? <p className="lf-leg">{tope}</p> : null}</>;
   return junto ? <Tramo t={junto}>{losD}{sel === null ? null : <div className="lf-aire">{lasH}</div>}</Tramo> : <><Tramo t={E2("¿Qué día?", "What day?")}>{losD}</Tramo>{sel === null ? null : <Tramo t={titulo}>{lasH}</Tramo>}</>;
 }
 export const sigL = (es: boolean, h: string) => dosIdiomas(es, `Ver el siguiente día libre, desde las ${h}`, `See the next open day, from ${h}`);
