@@ -29,7 +29,7 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 | 4 | En una urgencia no se ofrece: allí está «Buscar a otro». |
 | 5 | Lo dice solo quien reservó. Contesta quien lleva las citas; aceptar cuando hay dinero cobrado pide el permiso de Cobros. |
 | 6 | Con el reclamo abierto o en revisión, el negocio no manda estimado, no empieza, no cambia la hora y no marca «No había nadie». |
-| 7 | «Sí estuve» libera los pasos, pero no «No había nadie»: nadie se queda el depósito por esa vía. Si la visita no se mueve en el doble de `cita_sinmarcar_h`, pasa sola al equipo, como toda visita empezada. |
+| 7 | «Sí estuve» libera los pasos, pero no «No había nadie»: nadie se queda el depósito por esa vía, tampoco si la persona lo retira o el equipo cierra el caso (el negocio puede cancelar). Si la visita no se mueve en el doble de `cita_sinmarcar_h`, pasa sola al equipo, como toda visita empezada. |
 | 8 | Aceptar o callar cancela y devuelve **todo**, una sola vez. La llave es la de la cita (`cx-<cita>`): si dos pasos coinciden, el candado de la cita deja pasar a uno y la llave impide otra devolución. |
 | 9 | Si el negocio contesta en el mismo momento en que vence, gana quien tomó la cita primero; el otro no escribe nada. |
 | 10 | Con una disputa del banco abierta no sale dinero de aquí y callar no cancela: espera al banco. Si el negocio acepta, la visita se cancela y el dinero lo decide el banco, como hoy en «No me atendieron». |

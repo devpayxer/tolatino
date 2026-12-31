@@ -68,7 +68,8 @@ export const APROBADO_SQL = `(coalesce(o.status_detail, '') in ('work', 'xtra', 
    hasta que se marcó «Llegué» (menos de 0 = antes). prometio: los mismos minutos hasta la hora que prometió quien tomó una urgencia (operations.arrive_by); null en las demás. */
 export const LLEGADA_SQL = `case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio, ${APROBADO_SQL} as aprobado, least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")}) as lleg_tope, ${cfgSql("cita_camino_min")} as cam_min, ${cfgSql("nadie_espera_min")} as nadie_min,
        ceil(extract(epoch from coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'arrived'), o.updated_at) - o.scheduled_at) / 60)::int as llego_tras,
-       exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as ayuda_viva`;
+       exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as ayuda_viva,
+       exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio') as esperaba`;
 /* El negocio marca «Llegué» desde estos minutos antes de la hora; y se le avisa que lo esperan a estos minutos de terminar la franja. */
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;
@@ -87,7 +88,7 @@ const VA_SQL = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.detai
 /* ── La llegada ── */
 /* La hora prometida de una urgencia (operations.arrive_by), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
 export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);
-export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; prometio: number | null };
+export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; esperaba?: boolean /* dijo «No ha llegado nadie», aunque ya esté resuelto */; prometio: number | null };
 const APROBADA: Bi = { es: "El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", en: "The client already approved work on this visit: finish it or settle it with them in Help." };
 /* null: se puede marcar ahora. Si no, por qué. Quien llama ya vio que la cita es a domicilio y está confirmada. */
 export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie"): Bi | null {
@@ -110,6 +111,8 @@ export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie")
   if (o.detail !== "in" && o.prometio == null && o.fin >= o.lleg_tope) return { es: "Ya pasó el tiempo para marcarlo. Si fuiste y no había nadie, toca «No se hizo» y lo revisa el equipo de To'Latino.", en: "The time to mark it has passed. If you went and nobody was home, tap “It did not happen” and the To'Latino team reviews it." };
   if (o.detail !== "in") return { es: "Primero marca «Llegué». «No había nadie» es para cuando ya estás ahí.", en: "Mark “I arrived” first. “Nobody home” is for when you are already there." };
   if (o.ayuda_viva) return { es: "Esta visita tiene una Ayuda sin resolver: lo que pasó se decide ahí.", en: "This visit has an open help request: what happened is settled there." };
+  // 31 dic · Quien dijo «No ha llegado nadie» estaba esperando: aunque lo haya retirado o el caso esté cerrado, por aquí no se queda su depósito.
+  if (o.esperaba) return { es: "El cliente dijo que estaba esperando: «No había nadie» ya no se puede marcar. Si la visita no se hizo, cancélala.", en: "The client said they were waiting: “Nobody home” can no longer be marked. If the visit did not happen, cancel it." };
   // Desde esa hora el cliente puede decir «No llegó»: quien no lo marcó a tiempo cancela, y vuelve lo pagado. En una urgencia no hay depósito que perder y, después de «Llegué», la persona
   // puede buscar a otro cuando quiera: ahí solo cuenta la espera.
   if (o.prometio == null && o.fin >= o.nl_min) return { es: `Eso se marca antes de ${laHora(o.nl_h)}. Si no se dio la visita, cancélala; si fuiste y no había nadie, escríbele a Soporte.`, en: `That is marked before ${o.nl_h}. If the visit did not happen, cancel it; if you went and nobody was home, contact Support.` };
