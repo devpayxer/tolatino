@@ -63,6 +63,61 @@ async function panelEquipo(V) {
   }
   const x = V.find((y) => !y.del), h = await (await pide(`/panel/${x.id}/hoy?equipo=1`)).text(); ok(!h.includes('Esta parte es reservada') && h.includes(x.num), 'normal: el panel del equipo, como siempre');
 }
+/* S-155 · Toda clase de renglón de la auditoría, con lo que tiene detrás. Las filas se arman y se deshacen en la misma transacción: nada queda en la base. Pregunta el rol de la app, sin decir quién pide: una regla que
+   leyera una tabla con permisos por fila diría aquí que nada es reservado. Las dos mitades: lo
+   reservado, tapado; lo normal, a la vista. El dealer es un negocio normal con una operación reservada: lo que mira solo el negocio falla ahí. */
+function renglones(DE, v, i) {
+  const Z = 8e12 + i * 100, id = (k) => Z + k, b = v.id, R = v.del, ND = uno(`select negocio_delicado('${b}')`) === 't', X = (t, cols, vals) => `insert into ${t} (${cols}) overriding system value values (${vals});`;
+  const arma = [
+    X('rentals', 'id, operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method', `${id(1)}, ${v.op}, '${b}', '${v.U}', 'hzl', 1, '{}'::jsonb, 100, 0, 1, 100, current_date, current_date, now(), 'pm_zzz'`),
+    X('drive_deliveries', 'id, city_id, business_id, operation_id, attempt, external_delivery_id, status', `${id(2)}, 'hzl', '${b}', ${v.op}, 1, 'tl-zz${S}-${i}', 'cancelled'`),
+    X('delivery_legs', 'id, operation_id, seq, city_id, pickup_kind, dropoff_kind, dropoff_party_id, status', `${id(3)}, ${v.op}, 1, 'hzl', 'business', 'party', 1, 'cancelled'`),
+    X('leg_charges', 'id, leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key', `${id(4)}, ${id(3)}, 'leg', 'hzl', ${v.op}, '${v.U}', 1, 100, 80, 20, 'leg-${id(3)}', 'zz${S}${i}'`),
+    X('shipment_links', 'id, operation_id, city_id, role, token_hash, expires_at', `${id(5)}, ${v.op}, 'hzl', 'follow', md5('a${S}${i}') || md5('b${S}${i}'), now() + interval '1 day'`),
+    X('refunds', 'id, payment_id, amount_cents, initiated_by, idem_key', `${id(6)}, ${v.pago}, 100, 'admin', 'zzrf${S}${i}'`),
+    X('service_requests', 'id, number, mode, user_id, city_id, category_id, rubro, form, respond_by', `${id(7)}, 'P-9${String(Date.now()).slice(-7)}${i}', 'pre', '${v.U}', 'hzl', 'NEG-HOGAR', 'hogar', '{}'::jsonb, now()`),
+    `update service_requests set operation_id = ${v.op} where id = ${id(7)};`,
+    X('recon_diffs', 'id, run_id, day, kind, problem, diff_key, ledger_ref', `${id(8)}, 1, current_date, 'payment_intent', 'monto', 'payment_intent:monto:zz${S}${i}', 'payment:${v.pago}'`),
+    X('drive_reconciliation_diffs', 'id, run_id, day, city_id, diff_key, clase, external_delivery_id, diff_cents, delivery_id', `${id(9)}, 1, current_date, 'hzl', 'fee:tl-zz${S}-${i}', 'fee', 'tl-zz${S}-${i}', 5, ${id(2)}`),
+    X('plan_subscriptions', 'id, operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, payment_method', `${id(10)}, ${v.op}, '${b}', '${v.U}', 'hzl', 1, 100, 1, 1, 60, 1, current_date, 'pm_zzz'`),
+    X('delivery_incidents', 'id, operation_id, driver_user, business_id, city_id, kind, note', `${id(11)}, ${v.op}, '${D}', '${b}', 'hzl', 'ubicacion', '{}'::jsonb`),
+    X('hold_renewals', 'id, payment_id, kind, operation_id, business_id, amount_cents, idem_key, old_held_at', `${id(12)}, ${v.pago}, 'renta', ${v.op}, '${b}', 100, 'zzzzhold${S}${i}', now()`),
+    X('offsession_charges', 'id, kind, ref_id, purpose, operation_id, business_id, payer_user_id, amount_cents, pm, idem_key', `${id(13)}, 'plan', '1', 'x', ${v.op}, '${b}', '${v.U}', 100, 'pm_zzz', 'zzzzoffs${S}${i}'`),
+    X('gateway_refunds', 'id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, idem_key', `${id(14)}, 'offsession_charges', ${id(13)}, 'refund', false, 're_zzz${i}', 100, 'zzzzgref${S}${i}'`),
+    X('mandao_recurrences', 'id, city_id, user_id, source_operation_id, weekday, window_start, window_end, status', `${id(15)}, 'hzl', '${v.U}', ${v.op}, 1, '10:00', '12:00', 'paused'`),
+    X('door_incidents', 'id, event_date_id, event_id, business_id, city_id, kind, by_user', `${id(16)}, 1, 1, '${b}', 'hzl', 'otro', '${D}'`),
+    X('chat_messages', 'id, thread_id, sender, sender_user_id, body', `${id(17)}, ${v.hilo}, 'user', '${v.U}', 'zz'`),
+    ...[['renta', 'rental', 1], ['entrega', 'delivery_incident', 11], ['firmar', 'drive_delivery', 2]].map(([q, k, x], j) => X('queue_items', 'id, queue, subject_kind, subject_id, city_id', `${id(20 + j)}, '${q}', '${k}', '${id(x)}', 'hzl'`)),
+    ...[['sop', 'help_request', v.hid], ['ticket', 'support_case', v.kid], ['disputa', 'dispute', v.dis]].map(([q, k, x], j) => X('queue_items', 'id, queue, subject_kind, subject_id, city_id, status, decision, decided_at', `${id(23 + j)}, '${q}', '${k}', '${x}', 'hzl', 'decided', 'x', now()`)),
+    ...[['dispute_due', v.dis], ['hold_stuck', `liberar:${v.pago}`], ['entrega_stuck', `abierto:${v.op}`], ['refund_stuck', id(6)], ['hold_stuck', id(12)], ['refund_failed', `leg_charge_refunds:${id(18)}`], ['refund_stuck', `tope:${v.op}`], ['refund_stuck', 'cancelacion:zz', v.num]].map(([k, x, num], j) => X('money_alerts', 'id, kind, subject_id, city_id, amount_cents, detail', `${id(30 + j)}, '${k}', '${x}', 'hzl', 1, ${J(num ? { es: `Cita ${num}: revisa`, en: '' } : {})}`)),
+    X('leg_charge_refunds', 'id, charge_id, city_id, amount_cents, reason, idem_key', `${id(18)}, ${id(4)}, 'hzl', 10, 'zz prueba', 'zzlcr${S}${i}'`),
+  ];
+  const ay = `AY-${v.k}${S}`;
+  /* [clase, id del renglón, después, acción, antes, ¿tapado?] */
+  const F = [
+    ['rental', v.num, {}, 'renta.dano_descontar', null, R], ['rental', id(1), {}, '', null, R], ['drive_delivery', id(2), {}, 'drive.decidir', null, R], ['delivery_leg', id(3), {}, 'reparto.rebuscar', null, R],
+    ['leg_charge', id(4), {}, 'repartidor.devolver_tramo', null, R], ['leg_charge', id(3), {}, 'repartidor.devolucion_hecha', null, R], ['leg_charges', id(4), {}, 'dinero.consulta.cerrar', null, R], ['leg_charge_refunds', id(18), {}, 'dinero.consulta.cerrar', null, R],
+    ['shipment_link', id(5), {}, 'reparto.link.revocar', null, R], ['refund', id(6), {}, 'dinero.devolucion.ya_la_tiene', null, R], ['refunds', id(6), {}, 'dinero.consulta.cerrar', null, R], ['service_request', id(7), {}, 'solicitud.cerrar', null, R],
+    ['recon_diff', `payment_intent:monto:zz${S}${i}`, {}, 'conciliacion.resuelta', null, R], ['drive_reconciliation_diff', `hzl:2026-12-30:fee:tl-zz${S}-${i}`, {}, '', null, R], ['plan_subscription', id(10), {}, 'plan.periodo_al_dia', null, R],
+    ['hold_renewals', id(12), {}, '', null, R], ['offsession_charges', id(13), {}, '', null, R], ['gateway_refunds', id(14), {}, '', null, R], ['mandao_recurrence', id(15), {}, '', null, R], ['door_incident', id(16), {}, 'puerta.incidencia', null, ND],
+    ['chat_message', id(17), { mensaje: 'oculto', hilo: v.hilo }, 'mensaje.ocultar', null, R], ['chat_message', id(17), { mensaje: 'oculto' }, 'mensaje.ocultar', null, true], ['support_thread', v.tk, {}, 'mensajes.leer', null, R], ['queue_item', id(20), {}, 'cola.tomado_vencio', null, R],
+    ['case', id(20), {}, 'cola.tomar', null, R], ['case', id(21), {}, 'cola.tomar', null, R], ['case', id(22), {}, 'cola.tomar', null, R], ['case', id(23), {}, 'cola.tomar', null, R], ['case', id(24), {}, 'cola.tomar', null, R], ['case', id(25), {}, 'cola.tomar', null, R],
+    ...[30, 31, 32, 33, 34, 35, 36, 37].map((x) => ['money_alert', id(x), {}, 'dinero.alerta.resuelta', null, R]),
+    ['user', D, { incidencia: String(id(11)) }, 'repartidor.incidencia.resolver', null, R], ['user', D, { incidencia: String(id(11)), pedido: v.num }, 'repartidor.incidencia.abrir', null, R], ['user', D, { sancion: 'aviso', incidencia: String(id(11)) }, 'repartidor.sancion.aviso', null, R],
+    ['user', D, { monto: 'x', tramo: String(id(3)) }, 'repartidor.reclamo', null, R], ['user', D, { estado: 'activa' }, 'usuario.levantar', null, false], ['user', D, { pedido: v.op, monto: 'x' }, 'repartidor.ajuste_pedido', null, false],
+    ['media', 'zz', { cola: 'renta', caso: `rental:${id(1)}` }, 'fotos.privada.ver', null, R], ['media', 'zz', { cola: 'sop', caso: `help_request:${v.hid}` }, 'fotos.privada.ver', null, R], ['media', 'zz', { cola: 'cot', caso: `service_request:${id(7)}` }, 'fotos.privada.ver', null, R],
+    ['media', 'zz', null, 'ayuda.fotos.purga', { ayuda: ay }, R], ['media', 'zz', { foto: 'quitada', negocio: b }, 'negocio.foto.quitar', null, false],
+    ['business', b, { cita: v.num }, 'cita.llamar', null, R], ['business', b, null, 'cita.llamar', { cita: v.num }, R], ['business', b, { horario: 'nuevo' }, 'panel.horario', null, false],
+    ['semana_cliente', '1', { pedido: `#${v.num}` }, 'semana.devolver_una', null, R], ['dispute', v.dis, { orden: v.num }, 'disputa.devuelta', null, R],
+    ['business', b, null, 'pago.revision.dejar', { pago: v.num, estado: 'pendiente' }, R], ['business', b, { seccion: 'hoy', detalle: `cit:${v.num}` }, 'negocio.ver_panel', null, R], ['business', b, { seccion: 'hoy', detalle: null }, 'negocio.ver_panel', null, false],
+    ['file', 'zz', { nota: `Es por ${v.num}, la de ayer` }, 'zz', null, R], ['file', 'zz', { nota: 'Es por la de ayer' }, 'zz', null, false], ['file', 'zz', {}, 'zz.motivo', null, R, `Lo pidió por ${v.num}`],
+    ['category', 'NEG-SALUD', { estado: 'encendida' }, 'catalogo.cat', null, false], ['event', '1', { venta: 'abierta' }, 'evento.venta', null, false], ['staff', E, { role: 'admin' }, 'equipo.miembro', null, false], ['zz_clase_nueva', '1', { estado: 'x' }, 'zz', null, true],
+  ];
+  const lit = (x) => (x === null ? 'null::jsonb' : J(x));
+  const r = sql(`begin; set local session_replication_role = replica; delete from money_alerts where kind = 'dispute_due' and subject_id = '${v.dis}'; ${arma.join(' ')} set local role tolatino_app; select 'R' || a.n || '=' || coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (values ${F.map((x, j) => `(${j}, '${x[0]}'::text, '${x[1]}'::text, ${lit(x[2])}, '${x[3]}'::text, ${lit(x[4])}, '${x[6] ?? ''}')`).join(', ')}) a (n, target_kind, target_id, after, action, before, reason) order by a.n; rollback;`);
+  const m = new Map([...r.matchAll(/^R(\d+)=(true|false)$/gm)].map((x) => [Number(x[1]), x[2] === 'true']));
+  F.forEach((x, j) => ok(m.get(j) === x[5], `${v.k}: la auditoría de ${x[0]} (${x[3] || 'sin acción'}${x[4] ? ', en lo de antes' : ''}), ${x[5] ? 'tapada' : 'a la vista'}`));
+}
 const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20; pag++) { const r = await C.listaCasos(eqx, { cola, pag }); v.push(...r.casos); if (pag * r.porPagina >= r.hay) break; } return v; };
 
 (async () => {
@@ -106,7 +161,7 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     // Una entrega y una firma en la lista de Colas, y la alerta de la disputa
     { const inc = uno(`insert into delivery_incidents (operation_id, driver_user, business_id, city_id, kind, note) values (${v.op}, '${D}', '${v.id}', 'hzl', 'otro', ${J({ es: v.TXT, en: v.TXT })}) returning id`), qE = uno(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('entrega', 'delivery_incident', '${inc}', '${v.id}', 'hzl') returning id`);
       const x = (await Cola(C, eq, 'entrega')).find((y) => y.id === qE); q(!!x && dice(x, v.num) === !R, 'Colas › entrega, la lista: el número'); q(!!x && dice(x, v.TXT) === !R && dice(x.en, v.TXT) === !R && dice(x, v.nombre) === !R, 'Colas › entrega, la lista: la nota (ES y EN) y el negocio');
-      q(uno(`select coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (select 'case'::text as target_kind, '${qE}'::text as target_id, ''::text as action, '{}'::jsonb as after) a`) === (R ? 't' : 'f'), 'la auditoría de un caso de entrega'); }
+      q(uno(`select coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (select 'case'::text as target_kind, '${qE}'::text as target_id, ''::text as action, '{}'::jsonb as after, null::jsonb as before, null::text as reason) a`) === (R ? 't' : 'f'), 'la auditoría de un caso de entrega'); }
     { sql(`insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) values ('dispute_due', '${v.dis}', '${v.id}', 'hzl', 9243, ${J({ es: `Disputa del pedido ${v.num} sin responder`, en: `Dispute for order ${v.num} unanswered` })})`);
       const a = (await AL.alertasDinero(eq, true, null, 200)).filas.find((y) => y.kind === 'dispute_due' && dice(y, v.id)); q(!!a && (R ? !dice(a, v.num) && a.detalle.es.includes(`cobro ${v.pago}`) : dice(a, v.num)), 'la alerta de la disputa'); }
     const fd = (await DP.datosDisputas(eq, 'abiertas', null)).filas.find((x) => x.id === v.dis); q(!!fd && (R ? fd.num === null : fd.num === v.num), 'Disputas');
@@ -115,11 +170,17 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     const no = await SO.notaInterna(eq, v.tk, 'Nota de la prueba'); q(no.ok === !R, R ? 'contestar pide abrir el caso' : 'contestar, como siempre');
     q(DE.taparAuditoria({ action: 'transacciones.devolver', target_kind: 'operation', before: null, after: { monto: v.TXT }, reason: v.TXT, target_id: v.num, reservado: uno(`select ${DE.AUDITORIA_DELICADA('a')} from audit_entries a where a.reason = '${v.TXT}' limit 1`) === 't' }, COMO).reason === (R ? 'Reservado' : v.TXT), 'la auditoría');
     // Un cobro y una conversación en la auditoría: solo si el negocio o el servicio es reservado
-    for (const [tk, tid] of [['payment', v.pago], ['chat_thread', v.hilo]]) q(uno(`select coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (select '${tk}'::text as target_kind, '${tid}'::text as target_id, ''::text as action, '{}'::jsonb as after) a`) === (R ? 't' : 'f'), `la auditoría de ${tk}`);
+    for (const [tk, tid] of [['payment', v.pago], ['chat_thread', v.hilo]]) q(uno(`select coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (select '${tk}'::text as target_kind, '${tid}'::text as target_id, ''::text as action, '{}'::jsonb as after, null::jsonb as before, null::text as reason) a`) === (R ? 't' : 'f'), `la auditoría de ${tk}`);
     // El Compa: lo que no supo
     const cp = `CP-${uno(`select nextval('compa_conversation_seq')`)}`, cv = uno(`insert into compa_conversations (number, use, channel, surface, user_id, city_id, lang, operation_id, business_id) values ('${cp}', 'neighbor', 'app', 'support_page', '${v.U}', 'hzl', 'es', ${v.op}, '${v.id}') returning id`);
     const antes = (await CO.resumenCompa(eq)).noSupoReservadas; sql(`insert into compa_unknowns (conversation_id, city_id, audience, query_tapada) values (${cv}, 'hzl', 'vecino', '${v.TXT}')`);
     const rc = await CO.resumenCompa(eq); q(R ? !dice(rc, v.TXT, cp) && rc.noSupoReservadas === antes + 1 : dice(rc, v.TXT) && rc.noSupoReservadas === antes, 'El Compa: las preguntas sin respuesta');
+    // S-155 · Los otros dos historiales que leen la auditoría: el de Usuario 360 y el de El Compa (sus 15 últimos).
+    for (const [tk, tid, ac, d] of [['user', v.U, 'repartidor.incidencia.abrir', { cita: v.num, nota: v.TXT }], ['user', v.U, 'usuario.nota', { nota: `libre${v.TXT}` }], ['compa_conversation', cp, 'compa.marcar', { nota: v.TXT }]])
+      sql(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', '${E}', '${ac}', '${tk}', '${tid}', 'hzl', ${J(d)}, '${v.TXT}')`);
+    { const h = (await US.usuario360(eq, v.U)).historial, x = h.find((y) => y.action === 'repartidor.incidencia.abrir'), z = h.find((y) => y.action === 'usuario.nota');
+      q(!!x && dice(x, v.num, v.TXT) === !R, 'Usuario 360, el historial: lo reservado'); q(!!z && dice(z, `libre${v.TXT}`), 'Usuario 360, el historial: lo demás, a la vista');
+      const c = (await CO.datosCompaAdmin(eq, { uso: null, resultado: null, antes: null })).historial.filter((y) => y.accion === 'compa.marcar'); q(c.length > 0 && c.some((y) => dice(y, v.TXT, cp)) === !R, 'El Compa, el historial'); }
     q((await VI.operacionCerrada(E, v.num)) === R, 'llamadas y recorrido piden la operación abierta');
     // Reparto: la ficha con personas va sin el negocio
     q((await DE.envioConPersonas({ negocio: v.nombre }, uno(`select ${DE.OPERACION_DELICADA('o')} from operations o where id = ${v.op}`) === 't')).negocio === (R ? 'Reservado' : v.nombre), 'la ficha de un envío');
@@ -203,6 +264,8 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     const vv = await vivo(DR, dd); ok(!!vv && (R ? vv.reservado && vv.seguir === null && vv.creada.endsWith('T12:00:00Z') && !dice(vv, num) : vv.numero === num), `Transacciones › DoorDash, ${que}`);
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where id = ${op}`);
   }
+  console.log('· cada clase de renglón de la auditoría');
+  V.forEach((v, i) => renglones(DE, v, i));
   // Un Mandao no tiene negocio: no es reservado
   ok(uno(`select ${DE.OPERACION_DELICADA('o')} from (select null::text as business_id, '{}'::jsonb as details) o`) === 'f', 'un Mandao, sin negocio, no se tapa');
   // Fila 30: en una pestaña que dice el rubro no se encuentra a una persona
