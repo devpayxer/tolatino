@@ -1326,7 +1326,7 @@ export async function chatOcultarMensaje(id: string, mensaje: string, motivo: st
       `update chat_messages set hidden_at = now(), hidden_reason = $3, hidden_by = $4 where id = $1::bigint and thread_id = $2::bigint and hidden_at is null
        returning id::text, sender_user_id::text as autor, sender as de`, [String(mensaje ?? "0").replace(/\D/g, "") || "0", q.subject_id, m, s.id])).rows[0];
     if (!x) return E2("Ese mensaje no está en esta conversación o ya está oculto.", "That message is not in this conversation or is already hidden.");
-    await auditar(c, { actor: s.id, action: "mensaje.ocultar", targetKind: "chat_message", targetId: x.id, city: q.city_id, before: { mensaje: "visible" }, after: { mensaje: "oculto" }, reason: m });
+    await auditar(c, { actor: s.id, action: "mensaje.ocultar", targetKind: "chat_message", targetId: x.id, city: q.city_id, before: { mensaje: "visible" }, after: { mensaje: "oculto", hilo: q.subject_id }, reason: m });
     return x;
   });
   if (typeof r === "string") return no(r);
