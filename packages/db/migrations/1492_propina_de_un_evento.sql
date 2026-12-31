@@ -3,6 +3,7 @@
 -- compatible: un disparador sobre una clase de cobro que hoy nadie escribe en un evento. Repetible.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 create or replace function payments_propina_catering() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare o operations;
 begin
@@ -13,7 +14,7 @@ begin
   return new;
 end $$;
 revoke execute on function payments_propina_catering() from public;
-select tolatino_privilegios();
 drop trigger if exists payments_propina_catering on payments;
 create trigger payments_propina_catering before insert on payments for each row when (new.kind = 'tip') execute function payments_propina_catering();
+select tolatino_privilegios();
 commit;
