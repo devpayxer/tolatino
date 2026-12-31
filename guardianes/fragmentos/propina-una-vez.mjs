@@ -14,7 +14,7 @@ export function propinaUnaVez({ existsSync, falla, sinComent, ultimaFn }) {
   if (!/comision: 0,/.test(deja) || !/pasarela\.cobrar\(p\.pi, p\.n, 0\)/.test(pd)) no(PD, "la propina va sin comisión, al retener y al cobrar");
   if (!deja.includes("idem: `prop-${x.clave}-${x.pm.slice(-24)}`")) no(PD, "la llave del cobro sale del toque: con otra, repetirlo cobra dos veces");
   if (!/where o\.user_id = \$1::uuid and o\.number = \$2 and o\.kind = 'order'`/.test(pd)) no(PD, "solo se ve y se deja en un pedido suyo");
-  if (!pd.includes("and not operacion_de_dueno_anterior(o.business_id, o.id)")) no(PD, "si el negocio cambió de dueño, en un pedido del anterior ya no se deja propina");
+  if (!pd.includes("and not operacion_de_banco_anterior(o.business_id, o.id)")) no(PD, "si el negocio cambió de dueño, en un pedido del anterior ya no se deja propina");
   if (!pd.includes("idem: `prd-${x.id}`")) no(PD, "lo que vuelve con el pedido devuelto entero va con una sola llave por propina");
   if (!sinComent(BA).includes(`["propinas",`)) no(BA, "el barrido ya no termina las propinas que quedaron retenidas");
   // La propina de después no es «el cobro» del pedido: ni Soporte ni Colas la eligen para devolver, ni cambia si el pedido está pagado.

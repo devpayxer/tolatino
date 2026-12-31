@@ -85,10 +85,10 @@ begin
       left join lateral (select c.user_id as uid, c.decided_at as at from claims c where c.business_id = f.negocio and c.status = 'approved' and c.decided_at > f.salio and (f.sigue is null or c.decided_at < f.sigue)
                           order by c.decided_at, c.id limit 1) c on true;
   -- Sin dueño hoy: quién fue el último.
-  insert into business_owner_exits (business_id, owner, at, reconstruida) select a.negocio, a.era, a.salio, true from lo_de_antes a where a.n = 1 and a.limpia and a.hoy is null and not a.sabido;
-  get diagnostics salidas = row_count;
+  with n as (insert into business_owner_exits (business_id, owner, at, reconstruida) select a.negocio, a.era, a.salio, true from lo_de_antes a where a.n = 1 and a.limpia and a.hoy is null and not a.sabido returning 1)
+  select count(*) into salidas from n;
   -- Los que llegaron, si toda su cadena consta (la última salida de un negocio sin dueño no espera a nadie).
-  insert into business_owner_changes (business_id, from_owner, to_owner, at, reconstruida)
+  with n as (insert into business_owner_changes (business_id, from_owner, to_owner, at, reconstruida)
   select a.negocio, a.era, a.llega, a.llego, true from lo_de_antes a
    where a.llega is not null and not a.sabido and cuenta_que_queda(a.era) <> cuenta_que_queda(a.llega)
      and not exists (select 1 from lo_de_antes z where z.negocio = a.negocio and not z.sabido
@@ -96,10 +96,10 @@ begin
      and not exists (select 1 from negocio_traspasos t where t.business_id = a.negocio and t.status = 'applied')
      and not exists (select 1 from event_settlements s where s.business_id = a.negocio)
      and not exists (select 1 from fogon_liquidaciones l where l.business_id = a.negocio)
-   order by a.negocio, a.llego;
-  get diagnostics cambios = row_count;
+   order by a.negocio, a.llego returning 1)
+  select count(*) into cambios from n;
   -- Lo dudoso no se inventa: queda en la lista, con su porqué. Se mira al final, sobre lo que ya hay anotado: una salida sin su cambio, o un negocio sin dueño del que no consta el último.
-  insert into business_owner_dudas (business_id, motivo)
+  with n as (insert into business_owner_dudas (business_id, motivo)
   select distinct a.negocio, case when exists (select 1 from event_settlements s where s.business_id = a.negocio) or exists (select 1 from fogon_liquidaciones l where l.business_id = a.negocio) then 'liquidacion'
                                   when exists (select 1 from negocio_traspasos t where t.business_id = a.negocio and t.status = 'applied') or exists (select 1 from lo_de_antes z where z.negocio = a.negocio and not z.limpia) then 'traspaso'
                                   else 'sin_papel' end
@@ -107,10 +107,9 @@ begin
    where a.limpia and a.queda is not null and cuenta_que_queda(a.queda) <> cuenta_que_queda(a.era)
          and not exists (select 1 from business_owner_changes o where o.business_id = a.negocio and o.at >= a.salio and cuenta_que_queda(o.from_owner) = cuenta_que_queda(a.era))
       or a.n = 1 and a.hoy is null and not exists (select 1 from business_owner_exits x where x.business_id = a.negocio)
-  on conflict (business_id) do nothing;
-  get diagnostics quedan = row_count;
+  on conflict (business_id) do nothing returning 1)
+  select count(*) into quedan from n;
   raise notice '1474: % salidas y % cambios de dueño anotados; % negocios dudosos, en business_owner_dudas', salidas, cambios, quedan;
-  drop table lo_de_antes;
 end $$;
 -- (fin 4)
 
