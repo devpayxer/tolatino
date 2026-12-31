@@ -919,12 +919,18 @@ begin
   for s in select z.id, x.foto from (values ('auxilio-movil-rivera', '18863497'), ('gruas-el-primo', '17429097'), ('gruas-don-pepe', '8931961')) x(id, foto)
              join businesses z on z.id = x.id and z.owner_user_id is null and z.phone like '+1570555%' loop
     if s.id <> 'gruas-don-pepe' then
-      insert into business_hours (business_id, module, weekday, open, ranges) select s.id, '', d, true, '[["00:00", "24:00"]]'::jsonb from generate_series(0, 6) d
+      insert into business_hours (business_id, module, weekday, open, ranges) select s.id, '', d, true, '[["00:00", "00:00"]]'::jsonb from generate_series(0, 6) d
        where not exists (select 1 from business_hours w where w.business_id = s.id) on conflict do nothing;
     end if;
     insert into media (owner_kind, owner_id, url, status, sort) select 'business', s.id, format('https://images.pexels.com/photos/%s/pexels-photo-%s.jpeg', s.foto, s.foto), 'visible', 0
      where not exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = s.id);
   end loop;
+  -- «To'Latino Demo · Comida» llevaba la misma portada que Sabor Dominicano y salía a su lado: su cuarta foto pasa a ser la portada, y se corre a unas 9 millas, fuera de las 5 con que abre la
+  -- lista. Su página y su panel siguen igual. Una sola vez: después ya no comparten portada.
+  if exists (select 1 from media d join media o on o.url = d.url and o.owner_kind = 'business' and o.owner_id = 'sabor-dominicano' and o.sort = 0 where d.owner_kind = 'business' and d.owner_id = 'demo-food' and d.sort = 0) then
+    update media set sort = sort + 100 where owner_kind = 'business' and owner_id = 'demo-food' and url = (select url from media where owner_kind = 'business' and owner_id = 'sabor-dominicano' and sort = 0 order by id limit 1);
+    update businesses set geo = st_setsrid(st_makepoint(-76.12, 41.04), 4326)::geography where id = 'demo-food' and is_demo;
+  end if;
   -- Dos negocios de comida que un vecino recomendó y todavía no tienen dueño.
   for s in select * from (values ('Colmado y Comida Doña Altagracia', '215 W Diamond Ave, Hazleton PA', '+15705550271'), ('Pastelitos de la 15', '34 E 15th St, Hazleton PA', '+15705550272')) x(nombre, dir, tel) loop
     continue when exists (select 1 from seed_listings l where l.name = s.nombre);
