@@ -3,7 +3,7 @@ import { qAcceso } from "../acceso-db";
 import { auditar, type Staff } from "../admin";
 import { cambiarConfig } from "../config";
 import { db, tx } from "../db";
-import { ABIERTO, CASO_DELICADO } from "../delicado-equipo";
+import { ABIERTO, AUDITORIA_DELICADA, CASO_DELICADO, comoAuditoria } from "../delicado-equipo";
 import { titulosVisibles } from "./ayuda-indice";
 import { estadoInterruptores, type EstadoInterruptores } from "./interruptores";
 import { motorActivo, type Motor, type Uso } from "./modelo";
@@ -38,13 +38,14 @@ export async function datosCompaAdmin(s: Staff, f: { uso: string | null; resulta
   const canal = f.canal && CANALES.has(f.canal) ? f.canal : null, numero = f.numero && /^CP-\d{4,12}$/.test(f.numero.trim().toUpperCase()) ? f.numero.trim().toUpperCase() : null;
   // Cursor «fecha|id» (la lista va de la más nueva a la más vieja).
   const cur = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z\|\d{1,12}$/.test(f.antes ?? "") ? f.antes!.split("|") : null;
+  const como = await comoAuditoria(s);
   const [gasto, inter, M, H, C, K, P] = await Promise.all([
     gastoDelMes(), estadoInterruptores(),
     db().query<DatosCompaAdmin["modelos"][number]>(
       `select id, label, role, input_per_mtok_microusd::float8 / 1000000 as entrada, output_per_mtok_microusd::float8 / 1000000 as salida, geo_pct as geo, to_char(priced_at, 'YYYY-MM-DD') as "precioDe"
          from compa_models where status = 'on' and id <> 'simulador' order by role nulls last, id`),
-    db().query<Historial>(
-      `select e.action as accion, coalesce(e.target_id, '') as objetivo, e.before as antes, e.after as despues, e.reason as motivo,
+    db().query<Historial & { reservado: boolean }>(
+      `select ${AUDITORIA_DELICADA("e")} as reservado, e.action as accion, coalesce(e.target_id, '') as objetivo, e.before as antes, e.after as despues, e.reason as motivo,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, ${ISO("e.at")} as at
          from audit_entries e left join users u on u.id = uuid_o_nulo(e.actor_id)
         where e.action like 'compa.%' or (e.action = 'config.cambiar' and e.target_id like 'compa\\_%')
@@ -70,7 +71,7 @@ export async function datosCompaAdmin(s: Staff, f: { uso: string | null; resulta
   // 7e · Cifras de 7 días por resultado (del filtro DÓNDE si hay uno) y por nivel (vecinos, panel…).
   for (const x of K.rows) { porUso[x.u] = (porUso[x.u] ?? 0) + x.n; if (!uso || x.u === uso) porResultado[x.r] = (porResultado[x.r] ?? 0) + x.n; }
   return {
-    gasto, interruptores: inter, motor: motorActivo(), modelos: M.rows, historial: H.rows, copiloto: P.rows[0]!,
+    gasto, interruptores: inter, motor: motorActivo(), modelos: M.rows, historial: H.rows.map(({ reservado, ...h }) => (reservado ? { ...h, objetivo: como.rot, antes: null, despues: null, motivo: null } : h)), copiloto: P.rows[0]!,
     conv: { filas: filas.map(({ sid: _a, sat: _b, ...x }) => { void _a; void _b; return x; }), sig: ult ? `${ult.sat}|${ult.sid}` : null,
       total7d: K.rows.filter((x) => !uso || x.u === uso).reduce((s, x) => s + x.n, 0), porResultado, porUso },
   };
