@@ -52,7 +52,7 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
       await dormir(); return f.apply(window, arguments); }; });
     const mandadas = () => d.evaluate(() => window.__red.mandadas);
     try {
-      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }).catch(async (e) => { throw new Error(`${cual} ${ruta}: el aviso no sale · mandadas ${await mandadas()} · aceptados ${aceptados()} · toque en ${a.map(Math.round)}, botón en ${(await punto(bt.first())).map(Math.round)}, ${await bt.first().isEnabled() ? 'encendido' : 'apagado'} · ${e.message.split('\n')[0]}`); }); await d.waitForTimeout(700);
+      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }).catch(async (e) => { const m = await mandadas(); throw new Error(`${cual} ${ruta}: ${m ? 'el aviso no sale' : 'el corte no se aplicó'} · mandadas ${m} · aceptados ${aceptados()} · toque en ${a.map(Math.round)}, botón en ${(await punto(bt.first())).map(Math.round)}, ${await bt.first().isEnabled() ? 'encendido' : 'apagado'} · ${e.message.split('\n')[0]}`); }); await d.waitForTimeout(700);
       ok(await mandadas() === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); await d.evaluate(() => { window.__red.corta = false; });
       await d.mouse.click(...a); await d.mouse.click(...b); await d.mouse.click(...a);
       for (let i = 0; i < 80 && (await bt.count()) !== 1; i++) { await d.mouse.click(...(i % 9 === 4 ? b : a)); await d.waitForTimeout(100); }
