@@ -151,18 +151,19 @@ export async function recibirCorreo(snsId: string, msg: unknown): Promise<Result
   }
   // ¿Contesta un caso suyo abierto? (el número en el asunto)
   const tk = /\bTK-\d{4,12}\b/.exec(asunto)?.[0];
-  if (tk) {
+  const anexar = async (num: string): Promise<ResultadoEntrada | null> => {
     const { escribirCaso } = await import("../soporte");
-    const e = await escribirCaso({ userId: u.id }, tk, texto);
-    if (e.ok) {
-      const k = (await db().query<{ id: string }>(`select id::text from support_cases where number = $1`, [tk])).rows[0];
-      await fila("mensaje", null, k?.id ?? null);
-      return { estado: "mensaje", numero: tk };
-    }
-  }
+    if (!(await escribirCaso({ userId: u.id }, num, texto)).ok) return null;
+    const k = (await db().query<{ id: string }>(`select id::text from support_cases where number = $1`, [num])).rows[0];
+    await fila("mensaje", null, k?.id ?? null);
+    return { estado: "mensaje", numero: num };
+  };
+  if (tk) { const e = await anexar(tk); if (e) return e; }
   const { abrirCaso } = await import("../soporte");
   const a = await abrirCaso({ userId: u.id }, { tema: "cuenta", texto: asunto ? `${asunto}\n\n${texto}` : texto, clave: null },
     { origen: "correo", resumen: null, dispositivo: { device: "Correo", version: "correo" } });
+  // Ya tiene varios urgentes abiertos: el correo entra en uno de ellos, con el mismo acuse (número y cómo seguir).
+  if (!a.ok && a.abierto) { const e = await anexar(a.abierto); if (e) { await acuseCaso(u.id, de, a.abierto); return e; } }
   if (!a.ok || !a.numero) { await fila("sin_cuenta", "tope", null); return { estado: "sin_cuenta" }; }
   const k = (await db().query<{ id: string }>(`select id::text from support_cases where number = $1`, [a.numero])).rows[0];
   await fila("caso", null, k?.id ?? null);

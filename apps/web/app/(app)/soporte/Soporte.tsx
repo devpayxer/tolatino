@@ -214,6 +214,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
     if (r.ok && r.id && r.url) setFoto({ id: r.id, url: r.url }); else setErr(r.mensaje ? L(r.mensaje) : E2("No se pudo subir la foto.", "The photo could not be uploaded."));
   };
   const enviar = () => {
+    setAbierto("");
     if (!tema) { setErr(E2("Elige sobre qué es.", "Pick what it is about.")); return; }
     if (msg.replace(/\s+/g, "").length < 10) { setErr(E2("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).")); return; }
     if (!conSesion) {
