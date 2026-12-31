@@ -7,8 +7,8 @@
 [data-lc] *{font-family:Figtree,sans-serif}
 /* :where y no :is: así el cero pesa menos que cualquier regla con su elemento y no depende de qué hoja llega después. */
 [data-lc] :where(h1,h2,h3,p,ul,ol,dl,dd){margin:0;padding:0;list-style:none}
-/* Los avisos del cliente son naranjas, como el modelo; el panel conserva los suyos. */
-[data-lc]{--tl-lim-ambar-suave:var(--tl-lim-naranja-suave);--tl-lim-ambar-tinta:var(--tl-lim-naranja-tinta)}
+/* Los avisos naranjas y el rojo del cliente son los del modelo; el panel conserva los suyos. */
+[data-lc]{--tl-lim-rojo:var(--tl-lim-rojo-tinta);--tl-lim-rojo-suave:var(--tl-lim-rojo-claro);--tl-lim-ambar-suave:var(--tl-lim-naranja-suave);--tl-lim-ambar-tinta:var(--tl-lim-naranja-tinta)}
 [data-lc] :is(h1,h2,h3){letter-spacing:-.02em;line-height:1.18;text-wrap:balance}
 [data-lc] h2{font-size:21px;font-weight:800}
 [data-lc] :where(button,a){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left;text-decoration:none;-webkit-tap-highlight-color:transparent}
