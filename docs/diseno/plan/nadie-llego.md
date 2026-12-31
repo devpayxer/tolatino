@@ -39,7 +39,7 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 | 14 | **«Ya llegaron»:** la persona lo retira mientras no se haya cancelado. La visita sigue y el negocio recibe el aviso. Si ya había otra Ayuda, vuelve como estaba (la del equipo, en su cola; la que esperaba al negocio, con su plazo entero). No se vuelve a decir, y «No había nadie» ya no se puede marcar. Contra el barrido o el negocio, gana quien tomó la cita primero. |
 | 15 | Se le cuenta al negocio como falta suya, igual que «No llegó», también en la ficha del negocio del Super Admin. |
 | 16 | Con este reclamo abierto o en revisión, la visita sin marcar no abre otro caso en el equipo. |
-| 17 | Si el negocio dijo «Sí estuve» y nadie retiró el reclamo, **«Entregado» no cierra la visita al momento**: va por el cierre con aviso previo que ya existe para una visita lista con Ayuda contestada (`avisarCierre`, `cita_sinmarcar_h` horas). Si la persona no dice nada, se cierra sola; si pide revisión, espera al equipo. La persona la puede cerrar antes con «Todo bien». Retirado con «Ya llegaron», cerrado por ella o por el equipo, sigue como cualquier visita. |
+| 17 | Si el negocio dijo «Sí estuve» y nadie retiró el reclamo, **«Entregado» no cierra la visita al momento**: va por el cierre con aviso previo que ya existe para una visita lista con Ayuda contestada (`avisarCierre`, `cita_sinmarcar_h` horas). Si la persona no dice nada, se cierra sola; si pide revisión, espera al equipo. La persona la puede cerrar antes con «Todo bien». Retirado con «Ya llegaron», o cerrado el caso por el equipo, sigue como cualquier visita. |
 
 ## Las tres puntas
 - **Persona:** Tu cita, Ayuda, El Compa y el aviso de cómo terminó.

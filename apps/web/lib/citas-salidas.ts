@@ -88,7 +88,7 @@ const VA_SQL = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.detai
 /* ── La llegada ── */
 /* La hora prometida de una urgencia (operations.arrive_by), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
 export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);
-export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; esperaba?: boolean /* dijo «No ha llegado nadie», aunque ya esté resuelto */; prometio: number | null };
+export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; esperaba: boolean /* dijo «No ha llegado nadie», aunque ya esté resuelto */; prometio: number | null };
 const APROBADA: Bi = { es: "El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", en: "The client already approved work on this visit: finish it or settle it with them in Help." };
 /* null: se puede marcar ahora. Si no, por qué. Quien llama ya vio que la cita es a domicilio y está confirmada. */
 export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie"): Bi | null {
