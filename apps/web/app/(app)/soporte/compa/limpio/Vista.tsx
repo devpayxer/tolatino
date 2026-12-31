@@ -1,6 +1,7 @@
 "use client";
 /* El Compa en la app nueva (cliente.limpio), como el dibujo: el marco y las piezas de la conversación, con las mismas props que las de siempre.
    Solo pinta. Qué se dice, cuándo y adónde lleva lo deciden CompaVecino.tsx y EnlaceCompa.tsx. */
+import "@tolatino/ui/limpio-mas"; // solo por su hoja de estilos (barra, renglones, vacío)
 import "@tolatino/ui/limpio-compa.css";
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { cloneElement, createContext, isValidElement, useContext, type ComponentType, type ReactNode, type Ref } from "react";
@@ -104,7 +105,7 @@ const Escribiendo = () => <div className="lc-glo lc-cp-t" role="status" aria-lab
 const Hueco = ({ children, stack }: { children: ReactNode; stack?: boolean }) => <div className={stack ? "lc-cp-r" : "lc-cp-h"}>{children}</div>;
 
 function Fila({ icono, dibujo, t, d, al }: { icono: TrazoLc; dibujo?: ReactNode; t: string; d?: string; al?: Fn }) {
-  return <button type="button" className="lc-fcon" disabled={!al} onClick={al}><span className="lc-cir">{dibujo ?? <Ic n={icono} />}</span><span><b>{t}</b>{d ? <small>{d}</small> : null}</span><Ic n="sig" s={20} /></button>;
+  return <button type="button" className="lc-fcon" disabled={!al} onClick={al}><span className="lc-cir">{dibujo ?? <Ic n={icono} />}</span><span><b>{t}</b>{d ? <small>{sinPunto(d)}</small> : null}</span><Ic n="sig" s={20} /></button>;
 }
 function Razones({ items }: { items: { label: string; sub?: string; icon?: string; onClick?: Fn }[] }) {
   return <div className="lc-cp-r">{items.map((r) => <Fila key={r.label} icono={TRAZO[r.icon ?? ""] ?? "msj"} t={r.label} d={r.sub} al={r.onClick} />)}</div>;

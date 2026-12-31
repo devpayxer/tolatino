@@ -15,6 +15,7 @@ import { Paso3Auto } from "./Paso3Auto";
 import { Paso4 } from "./Paso4";
 import { Paso5 } from "./Paso5";
 import { Publicada } from "./Publicada";
+import { Ciudad } from "./Tarjeta";
 
 /* F1 y H1 llegan armados desde ../Publica.tsx: aquí solo se les pasa la vista. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,5 +29,5 @@ export function PublicaVista(c: CtxPublica) {
   if (st === "C1") cuerpo = <div className="lc-p8c1"><PasoC1 d={d} up={up} es={es} Vista={Paso2} />{d.cat === "NEG-AUTO" ? <PreguntasAuto d={d} up={up} es={es} auto={c.auto} Vista={Paso2Auto} /> : null}</div>;
   if (st === "D1") cuerpo = c.conCat ? <PasoD1Auto d={d} up={up} es={es} auto={c.auto} Vista={Paso3Auto} /> : <PasoD1 d={d} up={up} es={es} Vista={Paso3} />;
   if (st === "E1") cuerpo = <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} tz={v.tz} irA={c.go} onSinPunto={c.setSinPunto} Vista={Paso4} />;
-  return <Marco c={c}>{cuerpo}{vestir(c.cuerpoF1, Paso5)}{vestir(c.cuerpoH1, Publicada)}</Marco>;
+  return <Ciudad.Provider value={v.ciudad}><Marco c={c}>{cuerpo}{vestir(c.cuerpoF1, Paso5)}{vestir(c.cuerpoH1, Publicada)}</Marco></Ciudad.Provider>;
 }

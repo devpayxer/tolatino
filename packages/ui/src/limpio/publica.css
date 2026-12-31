@@ -12,8 +12,8 @@
 /* Buscar y rejilla */
 [data-lc] .lc-p8bus{display:flex;align-items:center;gap:10px;height:50px;border-radius:25px;background:var(--s);padding:0 6px 0 18px;box-sizing:border-box}.lc-p8bus:focus-within{box-shadow:0 0 0 2px var(--t)}
 [data-lc] .lc-p8bus input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font:inherit;color:inherit;padding:0}.lc-p8bus input::placeholder{color:var(--g);opacity:1}
-[data-lc] .lc-p8cats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 10px;margin-top:20px}
-[data-lc] .lc-p8cats button{text-align:center;font-size:14.5px;font-weight:600;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+[data-lc] .lc-p8cats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 6px;margin-top:20px;align-items:start}
+[data-lc] .lc-p8cats button{text-align:center;font-size:13px;font-weight:600;line-height:1.2;min-width:0}
 .lc-p8cats i{width:64px;height:64px;border-radius:22px;background:var(--s);display:grid;place-items:center;margin:0 auto 7px}[data-lc] .lc-p8cats button[aria-pressed=true] i{box-shadow:0 0 0 2px var(--t)}
 [data-lc] .lc-p8res{margin-top:8px}[data-lc] .lc-p8fila{display:flex;align-items:center;gap:14px;width:100%;padding:14px 0;border-bottom:1px solid var(--l)}
 [data-lc] .lc-p8fila>span:nth-child(2){flex:1;min-width:0}.lc-p8fila b{display:block;line-height:1.3}
@@ -62,6 +62,7 @@
 [data-lc] .lc-p8rail li[data-si] button>span:first-child{background:var(--t);color:var(--b)}[data-lc] .lc-p8rail li[data-ya] button>span:first-child{background:var(--tl-lim-verde-tinta);color:var(--b)}
 [data-lc] .lc-p8rail b,[data-lc] .lc-p8rail small{display:block;line-height:1.3}
 [data-lc] .lc-p8vis{border:1px solid var(--l);border-radius:22px;padding:14px}[data-lc] .lc-p8visc{display:flex;align-items:center;justify-content:space-between;gap:10px}[data-lc] .lc-p8visc small{font-weight:600}[data-lc] .lc-p8visc .lc-p8tag{margin:0}
+[data-lc] .lc-p8tar{margin-top:10px;min-width:0;overflow-wrap:anywhere}[data-lc] .lc-p8tar>div{aspect-ratio:1.6;border-radius:14px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--g);margin-bottom:12px}[data-lc] .lc-p8tar>div>svg{width:46px;height:46px}[data-lc] .lc-p8tar>b{display:block;font-size:17px;font-weight:800;line-height:1.25}[data-lc] .lc-p8tar>p{color:var(--g);font-size:14.5px;line-height:1.35;margin:3px 0 0}[data-lc] .lc-p8tar+:is(.lc-gris,.lc-lnk){margin-top:10px}
 .lc-p8viv{max-height:calc(100vh - 300px);overflow-y:auto;scrollbar-width:none;border-radius:16px;border:1px solid var(--l);margin:10px 0}.lc-p8viv::-webkit-scrollbar{display:none}[data-lc] .lc-p8vis>.lc-gris{font-size:13.5px}
 @media(max-width:1023px){body:has([data-publica-nueva]) :is([data-cabecera-nueva],.lc-nav){display:none}}
 @media(min-width:700px) and (max-width:1023px){[data-lc] .lc-p8pag{max-width:680px;padding-left:24px;padding-right:24px}[data-lc] .lc-p8cats{grid-template-columns:repeat(5,1fr)}[data-lc] .lc-p8barra{padding-left:max(24px,calc(50% - 316px));padding-right:max(24px,calc(50% - 316px))}}
@@ -98,6 +99,7 @@
 [data-lc] .lc-p8e1>.lc-p8campo{margin-top:18px}[data-lc] .lc-p8e1>.lc-p8campo:first-child{margin-top:0}
 [data-lc] .lc-p8dir{margin-top:18px}[data-lc] .lc-p8dir [data-pieza=direccion]{border:0!important;padding:0!important;border-radius:0!important;background:none!important;gap:14px!important}
 [data-lc] .lc-p8dir [data-pieza=direccion] label{display:block;font-family:inherit!important;font-size:16px!important;font-weight:700!important;line-height:1.3!important;letter-spacing:0!important;color:var(--t)!important}
+[data-lc] .lc-p8dir [data-pieza=direccion] input:not(:focus){border:1.5px solid var(--tl-lim-pildora)!important}
 [data-lc] .lc-p8dir [data-pieza=direccion] input{height:52px!important;border-radius:14px!important;font:inherit!important}
 [data-lc] .lc-p8dir [data-accion=mi-ubicacion]{font-family:inherit!important;font-size:15px!important;font-weight:700!important;color:var(--v)!important;min-height:44px}
 [data-lc] .lc-p8nota{display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--g);font-size:15px;line-height:1.4}[data-lc] .lc-p8nota svg{flex:none}

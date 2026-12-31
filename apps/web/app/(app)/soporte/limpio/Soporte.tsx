@@ -24,7 +24,7 @@ const PILDORA: Record<EstadoVecino, { c?: "av" | "vi" | "ok"; es: string; en: st
 const Estado = ({ e, es }: { e: EstadoVecino; es: boolean }) => <Pildora c={PILDORA[e].c}>{es ? PILDORA[e].es : PILDORA[e].en}</Pildora>;
 const TRAZO_TEMA: Record<Tema, TrazoLc> = { pedido: "bolsa", cita: "cal", pago: "tarj", negocio: "tienda", cuenta: "yo", tecnico: "tel", sugerencia: "estr", seguridad: "escu" };
 /* El icono de un tema del Centro de ayuda (el nombre del sistema de siempre → el trazo del dibujo). */
-const TRAZO_AYUDA: Record<string, TrazoLc> = { users: "gente", search: "lupa", bag: "bolsa", calendar: "cal", ticket: "tarj", chat: "msj", store: "tienda", grid: "filtro", shield: "escu" };
+const TRAZO_AYUDA: Record<string, TrazoLc> = { users: "yo", search: "lupa", bag: "bolsa", calendar: "cal", ticket: "tarj", chat: "gente", store: "tienda", grid: "filtro", shield: "escu" };
 
 export function SinAccesoVista({ es }: { es: boolean }) {
   return <div data-lc="" data-ayn="" className="lc-pag"><div className="lc-ayp"><div className="lc-nada"><h1 className="lc-hola">{es ? "Sin acceso a este negocio" : "No access to this business"}</h1>
@@ -34,7 +34,7 @@ export function SinAccesoVista({ es }: { es: boolean }) {
 export function PaginaVista(c: CtxSoporte) {
   const E2 = (a: string, b: string) => dosIdiomas(c.es, a, b), L = (x: Bi) => (c.es ? x.es : x.en), router = useRouter();
   const [q, setQ] = useState("");
-  const { negocio, v, two, extra } = c;
+  const { negocio, v, extra } = c;
   const lista = (
     <div data-screen-label="Soporte · lista">
       <BarraAtras t={negocio ? c.titulo : E2("Ayuda", "Help")} volver={E2("Volver", "Back")} al={c.atras} h1={v === "home"} />
@@ -43,12 +43,12 @@ export function PaginaVista(c: CtxSoporte) {
         <span className="lc-k7yd" aria-hidden="true">{extra?.dib.compa}</span>
         <div>
           <h2>{c.compa ? E2("El Compa te ayuda al instante", "El Compa helps you right away") : E2("Escríbenos", "Write to us")}</h2>
-          <p>{c.compa ? E2(`El Compa es el asistente de IA de To'Latino. Lo que mueve dinero o cambia tu cuenta pasa a una persona del equipo: ${c.hor}.`, `El Compa is To'Latino's AI assistant. Anything that moves money or changes your account goes to a person on the team: ${c.hor}.`)
+          <p>{c.compa ? E2("Pregúntale por un pedido, una cita o un pago.", "Ask about an order, a booking or a payment.")
             : negocio ? E2(`Sobre tus cobros, tu cuenta, la app o una idea. Te contesta una persona del equipo: ${c.hor}.`, `About your payouts, your account, the app or an idea. A person on the team replies: ${c.hor}.`)
               : E2(`Te contesta una persona del equipo: ${c.hor}.`, `A person on the team replies: ${c.hor}.`)}</p>
         </div>
         <div className="lc-k7ya">
-          {c.compa ? <><button type="button" className="lc-b1" onClick={() => router.push("/soporte/compa")}>{E2("Pregúntale al Compa", "Ask El Compa")}</button><button type="button" className="lc-b2" onClick={() => c.toNew()}>{E2("Escríbenos", "Write to us")}</button></>
+          {c.compa ? <><button type="button" className="lc-b1" onClick={() => router.push("/soporte/compa")}>{E2("Pregúntale a El Compa", "Ask El Compa")}</button><button type="button" className="lc-b2" onClick={() => c.toNew()}>{E2("Escríbenos", "Write to us")}</button></>
             : <button type="button" className="lc-b1" onClick={() => c.toNew()}>{E2("Escríbenos", "Write to us")}</button>}
         </div>
       </div>
@@ -68,32 +68,35 @@ export function PaginaVista(c: CtxSoporte) {
             <span><b>{L(TEMAS[x.tema].form)}</b>{x.titulo && x.titulo !== u.t ? <small className="lc-k7u">{corta(x.titulo, 80)}</small> : null}<small className="lc-k7u">{quien}{corta(ultimo, 70)}</small><small>{x.num}, {c.ago(u.at).toLowerCase()}</small></span>
             <Estado e={x.estado} es={c.es} /></button>;
         })}
-        {!c.casos.length ? <p className="lc-gris">{c.conSesion ? E2("Todavía no tienes casos.", "You have no cases yet.") : E2("Entra para ver tus casos.", "Sign in to see your cases.")}</p> : null}
+        {!c.casos.length ? (c.conSesion ? <p className="lc-gris">{E2("Todavía no tienes casos.", "You have no cases yet.")}</p>
+          : <div className="lc-k7in"><p>{E2("Entra para ver tus casos.", "Sign in to see your cases.")}</p><button type="button" className="lc-b2" onClick={() => router.push(`/entrar?volver=${encodeURIComponent("/soporte")}`)}>{E2("Entrar", "Sign in")}</button></div>) : null}
       </Grupo>
       {!negocio ? (
         <Grupo t={E2("Centro de ayuda", "Help center")} ver={E2("Ver todo", "See all")} al={() => router.push("/ayuda")}>
           <form role="search" className="lc-bmen" onSubmit={(e) => { e.preventDefault(); const s = q.trim(); router.push(s ? `/ayuda?q=${encodeURIComponent(s)}` : "/ayuda"); }}>
             <Ic n="lupa" s={20} /><input value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} name="q" enterKeyHint="search" autoComplete="off" aria-label={E2("Buscar en la ayuda", "Search help")} placeholder={E2("Busca: devolución, cancelar, boletos", "Search: refund, cancel, tickets")} />
           </form>
-          {extra?.temasAyuda.map((t) => <Renglon key={t.key} ic={TRAZO_AYUDA[t.icon] ?? "lista"} t={L(t.label)} al={() => router.push(`/ayuda?t=${t.key}`)} />)}
+          {extra?.temasAyuda.map((t) => <Renglon key={t.key} {...(t.icon === "ticket" ? { cara: <span className="lc-cir"><Ico n="bol" /></span> } : { ic: TRAZO_AYUDA[t.icon] ?? "lista" })} t={L(t.label)} al={() => router.push(`/ayuda?t=${t.key}`)} />)}
         </Grupo>) : null}
       <Grupo t={E2("Lo demás", "Everything else")} data-reportar="">
         <Renglon ic="tel" t={E2("Reportar un problema de la app", "Report an app problem")} d={E2("Con una captura, si quieres", "With a capture, if you like")} al={() => router.push(negocio ? `/soporte/reportar?negocio=${encodeURIComponent(negocio.id)}` : "/soporte/reportar")} />
       </Grupo>
     </div>
   );
-  const detalle = v === "home" ? <div className="lc-nada"><h2>{E2("Elige un caso o escríbenos", "Pick a case or write to us")}</h2><p>{E2("Lo que nos escribas queda aquí, con cada respuesta del equipo.", "What you write stays here, with every reply from the team.")}</p></div>
-    : c.detalle ?? <><BarraAtras t={E2("Tu caso", "Your case")} volver={E2("Volver", "Back")} al={c.toHome} />
+  /* Una sola columna también en la computadora (el dibujo): la lista, o solo el caso o «Escríbenos», con su atrás. */
+  const detalle = c.detalle ?? <><BarraAtras t={E2("Tu caso", "Your case")} volver={E2("Volver", "Back")} al={c.toHome} />
       <Vacio chico={false} icono={extra?.dib.vacio} t={E2("Ese caso no existe", "That case does not exist")} d={c.conSesion ? E2("Revisa el número o vuelve a tus casos.", "Check the number or go back to your cases.") : E2("Entra para ver tus casos.", "Sign in to see your cases.")} b={E2("Ver mis casos", "See my cases")} al={c.toHome} /></>;
   return (
     <div data-lc="" data-ayn="" data-pantalla="APP-SOPORTE" data-screen-label={`APP-SOPORTE · ${c.desk ? "desktop" : "móvil"}`} className="lc-pag">
-      {two ? <div className="lc-dosc"><div>{lista}</div><div className="lc-col2">{detalle}</div></div> : <div className="lc-ayp">{v === "home" ? lista : detalle}</div>}
+      <div className="lc-ayp">{v === "home" ? lista : detalle}</div>
     </div>
   );
 }
 
 export function NuevoVista(c: CtxNuevo) {
   const E2 = (a: string, b: string) => dosIdiomas(c.es, a, b), L = (x: Bi) => (c.es ? x.es : x.en), file = useRef<HTMLInputElement>(null);
+  /* El botón dice lo que falta; el mínimo de letras es el de ../Soporte.tsx. */
+  const falta = !c.tema ? E2("Escoge de qué se trata", "Pick what it is about") : c.msg.replace(/\s+/g, "").length < 10 ? E2("Cuéntanos qué pasó", "Tell us what happened") : null;
   return (
     <div data-screen-label="Soporte · caso nuevo">
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) c.subir(f); e.target.value = ""; }} />
@@ -118,7 +121,7 @@ export function NuevoVista(c: CtxNuevo) {
       <p className="lc-gris lc-baj">{E2("No escribas números de tarjeta ni contraseñas. Nunca te los pedimos.", "Do not write card numbers or passwords. We never ask for them.")}</p>
       <div className="lc-barra">
         {c.err ? <p role="alert" ref={verAviso} className="lc-err">{c.err}</p> : null}
-        <button type="button" className="lc-gde" onClick={c.enviar} disabled={c.pend || c.subiendo}>{c.pend ? E2("Enviando…", "Sending…") : c.conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send")}</button>
+        <button type="button" className="lc-gde" onClick={c.enviar} disabled={c.pend || c.subiendo || !!falta}>{c.pend ? E2("Enviando…", "Sending…") : falta ?? (c.conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send"))}</button>
       </div>
     </div>
   );

@@ -31,6 +31,8 @@
 [data-lc][data-ayn] .lc-k7k small{overflow-wrap:anywhere}
 [data-lc][data-ayn] .lc-k7k .lc-k7u{color:var(--t);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:2px}
 [data-lc][data-ayn] .lc-k7k[aria-current]{background:var(--vs);border-radius:14px;padding:14px 12px;border-bottom-color:transparent}
+[data-lc][data-ayn] .lc-k7in{display:flex;align-items:center;justify-content:space-between;gap:12px}
+[data-lc][data-ayn] .lc-k7in .lc-b2{flex:none}
 /* Escríbenos */
 [data-lc][data-ayn] .lc-k7j{display:flex;align-items:center;gap:13px;min-height:56px;border-bottom:1px solid var(--l);cursor:pointer;font-weight:600;line-height:1.25}
 [data-lc][data-ayn] .lc-k7j>span{flex:1;min-width:0;padding:6px 0}
@@ -85,6 +87,7 @@
 [data-lc][data-ayn] .lc-k7ar:last-child{border-bottom:0}
 [data-lc][data-ayn] .lc-k7ar b{display:block;line-height:1.25}
 [data-lc][data-ayn] .lc-k7ar small{margin-top:3px;font-size:15px}
+[data-lc][data-ayn] .lc-k7ar small.lc-k7res{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 [data-lc][data-ayn] .lc-chipx{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--t);color:var(--b);font-weight:600;font-size:15px}
 [data-lc][data-ayn] .lc-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
 [data-lc][data-ayn] .lc-k7at>h1{font-size:30px;font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:4px 0 10px}
@@ -92,20 +95,12 @@
 [data-lc][data-ayn] .lc-k7s2>h2{font-size:21px;margin:26px 0 10px}
 [data-lc][data-ayn] .lc-k7s2>h3{margin:18px 0 8px}
 [data-lc][data-ayn] .lc-k7s2 :is(p,span,td,li){font-size:16px}
-[data-lc][data-ayn] .lc-cml2{display:none}
-@media(min-width:700px){[data-lc][data-ayn] .lc-k7te{grid-template-columns:repeat(4,1fr)}}
-@media(min-width:960px){
-  [data-lc][data-ayn] .lc-dosc{display:grid;grid-template-columns:360px minmax(0,1fr);gap:40px;align-items:start;max-width:1140px;margin:0 auto}
-  [data-lc][data-ayn] .lc-dosc>.lc-col2{border-left:1px solid var(--l);padding-left:40px;min-width:0}
-  [data-lc][data-ayn] .lc-dosc .lc-barra{position:sticky;bottom:0;border:0;padding:16px 0}
-}
+/* la tabla trae su letra en el propio elemento (../md.tsx, compartido con la app de hoy): aquí, en frase */
+[data-lc][data-ayn] .lc-k7at th{font-family:inherit!important;font-size:14px!important;letter-spacing:0!important;text-transform:none!important}
 @media(min-width:1024px){
   [data-lc][data-ayn].lc-pag{padding-bottom:64px}
   [data-lc][data-ayn] .lc-hola{font-size:30px}
   [data-lc][data-ayn] .lc-k7pc{margin:0;border-top:0;padding:12px 0 18px}
   [data-lc][data-ayn] .lc-barra .lc-b2{width:100%}
-  [data-lc][data-ayn] .lc-k7y{grid-template-columns:72px minmax(0,1fr)}
-  [data-lc][data-ayn] .lc-conc{display:grid;grid-template-columns:minmax(0,760px) 260px;gap:48px;justify-content:center;align-items:start}
-  [data-lc][data-ayn] .lc-cml2{display:block;position:sticky;top:90px}
-  [data-lc][data-ayn] .lc-conc .lc-enm{display:none}
+  [data-lc][data-ayn] .lc-k7te{grid-template-columns:repeat(4,1fr)}
 }

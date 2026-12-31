@@ -1,16 +1,13 @@
 "use client";
 /* El marco del recorrido (dibujo aprobado, «Publicar»): arriba volver, «Paso n de 5», «Seguir después» y la barra; abajo fijo el botón, con lo que falta dicho encima. En computadora,
    las tres zonas de siempre: los pasos, el paso y la página en vivo. */
-import * as UI from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { enFrase } from "@tolatino/ui/limpio-frase";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { SEQ } from "../logica";
 import type { CtxPublica } from "../Publica";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { BusinessPreview } = UI as unknown as Record<"BusinessPreview", ComponentType<any>>;
+import { Tarjeta } from "./Tarjeta";
 
 export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
   const { v, es, desk, dw, st, idx, flow, H, d } = c;
@@ -19,7 +16,7 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
   const DESC = [E2("Qué haces y cómo se llama", "What you do and its name"), E2("Lo propio de tu categoría", "Your category’s details"), E2("Marca y pon el precio", "Check and set the price"), E2("Dirección y horario", "Address and hours"), E2("Foto y publicar", "Photo and publish")];
   const paso = `${E2("Paso ", "Step ")}${idx + 1}${E2(" de 5", " of 5")}`;
   const sinPunto = (t: string) => t.replace(/ · /g, ", "), fin = st === "H1";
-  const nota = c.note ? <p className="lc-p8falta" data-mal={c.goB.disabled ? "" : undefined}>{sinPunto(enFrase(c.note))}</p> : null;
+  const nota = c.note ? <p className="lc-p8falta" data-mal={c.ui.err ? "" : undefined}>{sinPunto(enFrase(c.note))}</p> : null;
   const boton = <button type="button" className="lc-gde" disabled={c.goB.disabled} onClick={c.goB.onClick}>{sinPunto(c.goB.label)}</button>;
   return (
     <div data-lc="" data-publica-nueva="" data-screen-label={`ONB-NEG-${st}${desk ? " · desktop" : " · móvil"}`} className="lc-p8raiz">
@@ -47,13 +44,13 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
             {H.show ? (<div className="lc-p8tit">{H.tag ? <span className="lc-p8tag">{enFrase(H.tag)}</span> : null}<h1>{H.t}</h1>{H.s ? <p>{H.s}</p> : null}</div>) : null}
             {fin ? <div className="lc-p8abre">{boton}{nota}</div> : null}
             {children}
-            {desk && !fin ? <div className="lc-p8bot">{nota}{boton}{d.started && flow ? <p className="lc-gris">{E2("Se guarda solo.", "It saves itself.")}</p> : null}</div> : null}
+            {desk && !fin ? <div className="lc-p8bot">{nota}{boton}{flow ? <p className="lc-gris">{E2("Se guarda solo.", "It saves itself.")}</p> : null}</div> : null}
           </main>
           {vivo ? (
             <aside data-screen-label="Publica tu negocio · tu página en vivo" className="lc-p8lado">
               <div className="lc-p8vis">
                 <div className="lc-p8visc"><small>{E2("Así te ven los vecinos", "This is how neighbors see you")}</small>{v.vende ? <span className="lc-p8tag">Pro</span> : null}</div>
-                <div className="lc-p8viv"><BusinessPreview pv={c.pv} mode="page" view="pro" lang={v.lang} /></div>
+                <Tarjeta pv={c.pv} d={d} es={es} />
                 <p className="lc-gris">{st === "H1" ? E2(`Así la ven hoy los vecinos de ${v.ciudad}.`, `This is how ${v.ciudad} neighbors see it today.`) : v.vende ? E2("Se arma con lo que llenas. Así te verán los vecinos con Pro.", "It builds as you fill it in. This is how neighbors will see you with Pro.") : E2("Se arma con lo que llenas. Así te verán los vecinos.", "It builds as you fill it in. This is how neighbors will see you.")}</p>
               </div>
             </aside>) : null}

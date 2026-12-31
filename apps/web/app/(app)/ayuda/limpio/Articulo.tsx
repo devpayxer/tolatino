@@ -18,8 +18,8 @@ export function ArticuloVista(c: CtxArticulo) {
   const mas = mismos.length ? <Grupo t={`${E2("Más de ", "More in ")}${tema ? L(tema.label).toLowerCase() : ""}`}>{mismos.map((x) => <Renglon key={x.slug} t={L(x.title)} al={() => router.push(`/ayuda/${x.slug}`)} />)}</Grupo> : null;
   const otra = <Pie es={es} t={E2("¿No es lo que buscabas?", "Not what you were looking for?")} conSesion={c.conSesion} dib={c.dib} buscar label="Ayuda · ¿no es lo que buscabas?" />;
   return (
-    <div data-lc="" data-ayn="" data-pantalla="WEB-AYUDA-ARTICULO" data-ayuda={a.slug} className="lc-pag"><div className="lc-conc">
-      <article className="lc-ayp lc-k7at" lang={ver} style={{ width: "100%" }}>
+    <div data-lc="" data-ayn="" data-pantalla="WEB-AYUDA-ARTICULO" data-ayuda={a.slug} className="lc-pag">
+      <article className="lc-ayp lc-k7at" lang={ver}>
         <BarraAtras t={E2("Centro de ayuda", "Help center")} volver={E2("Volver", "Back")} al={volver} h1={false} />
         <button type="button" className="lc-lnk" onClick={volver}>{tema ? L(tema.label) : E2("Ayuda", "Help")}</button>
         <h1>{en ? a.title.en : a.title.es}</h1>
@@ -43,9 +43,8 @@ export function ArticuloVista(c: CtxArticulo) {
               </div>;
             })}
           </section>))}
-        <div className="lc-enm">{mas}{otra}</div>
+        {mas}{otra}
       </article>
-      <aside className="lc-cml2">{mas}{otra}</aside>
-    </div></div>
+    </div>
   );
 }

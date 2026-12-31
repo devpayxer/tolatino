@@ -9,6 +9,7 @@ import { Soporte } from "./Soporte";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { audienciasDe, temasAyuda } from "@/lib/compa/ayuda-indice";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 import { SinAccesoNuevo, SoporteNuevo } from "./limpio/Puerta";
 
@@ -52,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     const ayuda = negocio ? [] : await audienciasDe(u?.id ?? null).then(temasAyuda).catch(() => []);
     return <SoporteNuevo es={es} conSesion={!!u} negocio={negocio} temas={temas} casos={datos?.casos ?? []} ops={datos?.ops ?? []} revs={datos?.revs ?? []} horario={h}
       caso={caso} casoPedido={sp.caso ? String(sp.caso).slice(0, 20) : null} pre={pre} compa={compa} tz={tz}
-      extra={{ temasAyuda: ayuda.map((x) => ({ key: x.key, label: x.label, icon: x.icon, n: x.n })), dib: { compa: <IconoCliente k="k-msj" n={72} />, vacio: <IconoCliente k="k-gente" n={120} /> } }} />;
+      extra={{ temasAyuda: ayuda.map((x) => ({ key: x.key, label: x.label, icon: x.icon, n: x.n })), dib: { compa: compa ? <DibujoCliente k="k-compa" n={72} /> : <IconoCliente k="k-msj" n={72} />, vacio: <IconoCliente k="k-gente" n={120} /> } }} />;
   }
   return <Soporte es={es} conSesion={!!u} negocio={negocio} temas={temas} casos={datos?.casos ?? []} ops={datos?.ops ?? []} revs={datos?.revs ?? []} horario={h}
     caso={caso} casoPedido={sp.caso ? String(sp.caso).slice(0, 20) : null} pre={pre} compa={compa} tz={tz} />;

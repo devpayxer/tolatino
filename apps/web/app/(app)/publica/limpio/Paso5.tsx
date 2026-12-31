@@ -7,6 +7,7 @@ import { enFrase } from "@tolatino/ui/limpio-frase";
 import { useState, type ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { foto, type CtxF1 } from "../PasosFH";
+import { Tarjeta } from "./Tarjeta";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { BusinessPreview } = UI as unknown as Record<"BusinessPreview", ComponentType<any>>;
@@ -41,7 +42,7 @@ export function Paso5(c: CtxF1) {
       {!desk || dw < 960 ? (
         <div className="lc-p8vis lc-p8veo">
           <div className="lc-p8visc"><small>{E2("Así te ven los vecinos", "This is how neighbors see you")}</small>{vende ? <span className="lc-p8tag">Pro</span> : null}</div>
-          <div className="lc-p8viv" data-todo={full ? "" : undefined}><BusinessPreview pv={c.pv} mode="page" view="pro" lang={es ? "es" : "en"} /></div>
+          {full ? <div className="lc-p8viv" data-todo=""><BusinessPreview pv={c.pv} mode="page" view="pro" lang={es ? "es" : "en"} /></div> : <Tarjeta pv={c.pv as Parameters<typeof Tarjeta>[0]["pv"]} d={d} es={es} />}
           <button type="button" className="lc-lnk" onClick={() => setFull(!full)}>{full ? E2("Ver menos", "Show less") : E2("Ver tu página completa", "See your whole page")}</button>
         </div>) : null}
       {vende ? (

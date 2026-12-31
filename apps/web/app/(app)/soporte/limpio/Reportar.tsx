@@ -10,6 +10,7 @@ import type { CtxReportar } from "../reportar/Reportar";
 
 export function ReportarVista(c: CtxReportar) {
   const E2 = (a: string, b: string) => dosIdiomas(c.es, a, b), file = useRef<HTMLInputElement>(null), [envia, cancela] = c.acciones;
+  const falta = c.txt.replace(/\s+/g, "").length < 10; // el mismo mínimo de ../reportar/Reportar.tsx
   return (
     <div data-lc="" data-ayn="" data-pantalla="APP-REPORTAR" data-screen-label="Reportar un problema" className="lc-pag"><div className="lc-ayp">
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) c.elegir(f); e.target.value = ""; }} />
@@ -37,7 +38,7 @@ export function ReportarVista(c: CtxReportar) {
           : <p className="lc-gris">{E2("Todavía no hay pantallas anotadas en este teléfono.", "No screens noted on this phone yet.")}</p>) : null}
         <div className="lc-barra">
           {c.err ? <p role="alert" className="lc-err">{c.err}</p> : null}
-          {envia ? <button type="button" className="lc-gde" disabled={envia.off} onClick={envia.onClick}>{envia.l}</button> : null}
+          {envia ? <button type="button" className="lc-gde" disabled={envia.off || falta} onClick={envia.onClick}>{falta && !c.pend ? E2("Cuéntanos qué pasó", "Tell us what happened") : envia.l}</button> : null}
           {cancela ? <button type="button" className="lc-b2" disabled={cancela.off} onClick={cancela.onClick}>{cancela.l}</button> : null}
         </div>
       </>}

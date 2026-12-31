@@ -7,8 +7,8 @@
 [data-lc][data-compa-n] .lc-cp-per{min-height:44px;padding:0 14px;font-size:14.5px;flex:none}
 [data-lc][data-compa-n] .lc-cp-m{display:flex;flex-direction:column;gap:12px;padding:8px 0 6px}
 [data-lc][data-compa-n] .lc-cp-m p{margin:0}
-[data-lc][data-compa-n] .lc-glo{font-size:16px;line-height:1.4;max-width:92%;overflow-wrap:anywhere}
-[data-lc][data-compa-n] .lc-glo.lc-mio{max-width:84%}
+[data-lc][data-compa-n] .lc-glo{align-self:flex-start;background:var(--s);border-radius:20px 20px 20px 6px;padding:10px 15px;font-size:16px;line-height:1.4;max-width:92%;overflow-wrap:anywhere}
+[data-lc][data-compa-n] .lc-glo.lc-mio{align-self:flex-end;background:var(--v);color:var(--b);border-radius:20px 20px 6px 20px;max-width:84%}
 [data-lc][data-compa-n] .lc-cp-e{display:flex;flex-direction:column;gap:8px}
 [data-lc][data-compa-n] .lc-cp-e>.lc-glo{align-self:flex-start}
 [data-lc][data-compa-n] .lc-glo.lc-cp-ok{display:flex;gap:10px;background:var(--tl-lim-verde-suave,var(--s));color:var(--tl-lim-verde-tinta)}
@@ -85,3 +85,6 @@
   [data-lc][data-compa-n] .lc-cp-p{margin:0;padding:12px 0 18px;border-top:0}
   [data-lc][data-compa-n] .lc-cp-hoja{left:auto;top:0;width:440px;height:auto;border-radius:0}
 }
+/* Los renglones de la portada: el dibujo a color va en su redondel y el detalle no se pega */
+[data-lc][data-compa-n] .lc-fcon small{display:block}
+[data-lc][data-compa-n] .lc-fcon .lc-cir svg{max-width:30px;max-height:30px}
