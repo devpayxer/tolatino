@@ -23,8 +23,8 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | CERRADAS en 605b1e0f7, dada a Integración (09:16). Quieta |
 | Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | ac4b781b3 tiene el SÍ de pantallas y de Revisión con arreglos: dos frases de cobro, lectura de Sonnet, «al revés» repetidos sobre el commit final y ocho puntos (abajo). La 6 va en commits aparte y la 21 no la espera; después, «No ha llegado nadie» |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
-| Panel del negocio nuevo | `claude/carril-panel` | a55f30624 más el arreglo de la prueba `panel-menu-limpio` en iPhone SE (falla la prueba, no la app) y su corrida corta; va en la 21 |
-| Integración | `claude/integracion` | la 20 (432f4b2a8: S-153, S-154, `garantia-se-reclama`; sin migraciones) en su completa 52926378669 desde las 07:49, acaba hacia las 09:15; en verde, la sube Integración |
+| Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
+| Integración | `claude/integracion` | la 20 (432f4b2a8), verde (52926378669), la sube Productos. La 21, medio armada en su máquina: solo le falta Cliente B (3) |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
