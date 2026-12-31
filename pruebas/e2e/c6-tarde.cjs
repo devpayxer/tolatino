@@ -37,7 +37,9 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     br = await chromium.launch();
     const abre = async (u, movil, lang = 'es') => { const c = await br.newContext(movil ? devices['iPhone 13'] : { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 }); await c.addCookies([{ name: 'tl_lang', value: lang, url: U }]);
       const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); await p.goto(`${U}/entrar`); await q('delete from otp_codes where phone = $1', [u.tel]); const t = u.tel.replace(/^\+1/, ''), a = await api(p, '/api/cuenta/codigo', { telefono: t }); await api(p, '/api/cuenta/verificar', { telefono: t, codigo: a.codigoPrueba }); return p; };
-    const foto = async (p, n, l) => { if (l) await l.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await p.screenshot({ path: `${CAP}${n}.png` }); };
+    // La página se refresca sola: si repinta justo al desplazarse, ese elemento ya no está y se busca otra vez el de ahora.
+    const verla = async (l, v = 5) => { try { await l.scrollIntoViewIfNeeded(); } catch (e) { if (!v || !/not attached/.test(String(e?.message))) throw e; await l.waitFor(); await verla(l, v - 1); } };
+    const foto = async (p, n, l) => { if (l) await verla(l); await p.waitForTimeout(400); await p.screenshot({ path: `${CAP}${n}.png` }); };
     const ct = await abre(cli, true), cc = await abre(cli, false, 'en'), nt = await abre(dueno, true), nc = await abre(dueno, false, 'en'), P = `${U}/panel/${B}/hoy`;
 
     let n = await pide(); await era(n, 16); await ct.goto(`${U}/pedido/${n}`); await vis(ct, 'Tu pedido se está tardando').waitFor();
