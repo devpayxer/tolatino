@@ -63,3 +63,5 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
 - **La 20** (5e83d7932, con S-153, S-154 y `garantia-se-reclama`): sale hacia las 07:45 UTC si las fechas acaban en verde. La prueba del menú en iPhone SE la arregla Panel y va en la 21; la 20 no la espera.
 - **Sección 3 (Cliente B, ac4b781b3):** SÍ de Revisión con dos frases de cobro por corregir; falta lectura de Sonnet, tres «al revés» y su comparación con el modelo.
 - **Al empezar la sesión nueva:** avisar a los carriles vivos de la dirección nueva.
+- **Sección 3, comparada con el modelo (25 de 92 pares, https://claude.ai/artifact/5LPqKQ9mUfnQK1HQkzQ7gc):** SÍ con ocho puntos pedidos a Cliente B (propina «Nada», el dinero de la cita terminada, horas que se contradicen, «Hoy»/«Ayer»
+  en Pagos, llamar en el chat, fotos, mapa) y los «al revés» repetidos sobre el commit final. Las 10 notas informativas quedan fuera, como el modelo. La sección 6 va en commits aparte; la 21 no la espera.
