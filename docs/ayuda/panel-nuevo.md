@@ -33,11 +33,11 @@ _Pantallas: Panel del negocio con el interruptor `panel.limpio` encendido (`/pan
 - **Lo vendido hoy**, con el número de ventas y lo que llevabas a esta misma hora el mismo día de la semana pasada. Si aquel día no habías vendido nada a esa hora, no sale la comparación. Lo ve quien lleva Hoy y pedidos.
 - **Las vistas de hoy** a tu página.
 - **Lo que falta hoy:** tu agenda.
-- Debajo siguen los avisos y acciones de Hoy, como **Cerrar por hoy**. Los **encargos con fecha** están en Pedidos (el que espera tu respuesta sale en «Te espera») y las **reseñas sin responder**, en Mi página › Reseñas. Si no llevas esa pantalla, los ves aquí.
+- Debajo siguen los avisos y acciones de Hoy, como **Cerrar por hoy**. Los **encargos con fecha** están en Pedidos (el que espera tu respuesta sale en «Te espera») y las **reseñas sin responder**, en Mi página › Reseñas; los **próximos eventos privados**, en Reservaciones. Si no llevas esa pantalla, los ves aquí.
 - **Todavía no lo usas:** hasta tres funciones apagadas que puedes prender, con **Agregar**.
 
 ## Pedidos
-- La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Toca un pedido para abrirlo y contestarlo; los nuevos también se aceptan desde **Inicio**. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado; en el teléfono, en su propia pantalla, con el menú de abajo a la vista. Uno listo para recoger dice la hora que se le dio al cliente.
+- La lista va en grupos: **Nuevos**, **Preparando**, **Listos** y **En camino**, con su número. Toca un pedido para abrirlo y contestarlo; los nuevos también se aceptan desde **Inicio**. En un delivery ves quién lo lleva. En la computadora, el pedido se abre al lado, y al entrar ya ves abierto el primero nuevo (verlo no lo acepta); en el teléfono, en su propia pantalla, con el menú de abajo a la vista. Uno listo para recoger dice la hora que se le dio al cliente.
 - **El detalle** muestra los pasos (Nuevos, Preparando y Listos; en un delivery, también En camino). Un delivery que lleva tu equipo no se marca listo aparte: al salir en camino quedan hechos los dos. Muestra también lo que pidió, la nota del cliente si la hay y la cuenta.
 - Un pedido nuevo de comida tiene **Aceptar** y **No puedo**, y el tiempo que te queda para contestar. Con **No puedo** escoges el motivo, que lee el cliente, y confirmas con **Rechazar pedido**.
 - **¿En cuánto está listo?** Al abrir un pedido nuevo escoges 15, 25 o 40 minutos antes de **Aceptar**. Sale marcado el más cercano al tiempo que ya se calculó con tu preparación. El cliente ve esa hora, y es la que usan los avisos y DoorDash.
@@ -118,11 +118,11 @@ Ya no es una entrada del menú. Cada cosa está así:
 - **Sold today**, with the number of sales and what you had by this same time on the same day last week. If you had sold nothing by then, there is no comparison. Whoever has Today and orders sees it.
 - **Today's views** of your page.
 - **Still to come today:** your schedule.
-- Below come Today's notices and actions, such as **Close for today**. **Special orders by date** are in Orders (one waiting for your reply shows in “Waiting on you”) and **unanswered reviews** in My page › Reviews. If you do not have that screen, you see them here.
+- Below come Today's notices and actions, such as **Close for today**. **Special orders by date** are in Orders (one waiting for your reply shows in “Waiting on you”) and **unanswered reviews** in My page › Reviews; **upcoming private events** are in Reservations. If you do not have that screen, you see them here.
 - **Not using it yet:** up to three features that are off and you can turn on, with **Add**.
 
 ### Orders
-- The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Tap an order to open it and answer it; new ones can also be accepted from **Home**. On a delivery you see who is taking it. On a computer the order opens beside it; on a phone, on its own screen, with the bottom menu still in view. One ready for pickup shows the time the client was given.
+- The list is grouped: **New**, **Preparing**, **Ready** and **On the way**, with a count. Tap an order to open it and answer it; new ones can also be accepted from **Home**. On a delivery you see who is taking it. On a computer the order opens beside it, and the first new one is already open when you come in (seeing it does not accept it); on a phone, on its own screen, with the bottom menu still in view. One ready for pickup shows the time the client was given.
 - **The detail** shows the steps (New, Preparing and Ready; on a delivery, also On the way). A delivery your team carries is not marked ready separately: when it goes out, both are done. It also shows what they ordered, the client's note if there is one and the totals.
 - A new food order has **Accept** and **I can’t**, plus the time you have left to reply. With **I can’t** you pick a reason, which the client reads, and confirm with **Decline order**.
 - **How soon is it ready?** When you open a new order, pick 15, 25 or 40 minutes before **Accept**. The one closest to the time already worked out from your prep time comes selected. The client sees that time, and notices and DoorDash use it.
