@@ -15,6 +15,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     let r = await est('parrilla'); ok(!r.ok && /ese nombre/.test(r.msg.es), 'no hay dos con el mismo nombre', r); r = await est('x'); ok(!r.ok, 'ni de una letra');
     for (let i = 0; i < 6; i++) await est(`Otra ${i}`); r = await est('Nueve'); ok(!r.ok && /Hasta 8/.test(r.msg.es), 'hasta 8', r);
     ok((await a([T], G.id)).ok && (await a([S], FR.id)).ok, 'cada plato a la suya');
+    ok(!(await a([T], 'texto cualquiera')).ok && !(await a([T], '')).ok, 'una estación que no es un número no entra');
     const ajena = (await q1(`select id::text from items where business_id <> $1 and module = 'menu' limit 1`, [B]))?.id; if (ajena) { r = await a([ajena], G.id); ok(r.n === 0, 'un plato de otro negocio no entra', r); }
 
     console.log('La cocina');

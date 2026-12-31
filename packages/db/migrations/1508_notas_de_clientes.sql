@@ -32,6 +32,10 @@ begin
   end if;
   if new.escrita_por is null or not coalesce(atiende_pedidos(new.business_id, new.escrita_por), false) then raise exception 'nota: la escribe quien atiende pedidos ahí' using errcode = '23514', hint = 'nota_quien'; end if;
   if not exists (select 1 from operations o where o.business_id = new.business_id and o.user_id = new.user_id and o.kind = 'order' and o.status = 'done') then raise exception 'nota: solo de quien ya pidió ahí' using errcode = '23514', hint = 'nota_sin_pedido'; end if;
+  if new.nota is not null then
+    perform 1 from users u where u.id = new.user_id and u.purged_at is null for share; -- si se está borrando ahora, espera
+    if not found then raise exception 'nota: esa cuenta ya se borró' using errcode = '23514', hint = 'nota_cuenta_borrada'; end if;
+  end if;
   new.updated_at := now();
   return new;
 end $$;

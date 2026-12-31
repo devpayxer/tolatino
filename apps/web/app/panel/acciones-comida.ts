@@ -63,7 +63,7 @@ export async function estacionQuitar(id: string, estacion: string): Promise<Res>
 export async function estacionPlatos(id: string, items: string[], estacion: string | null): Promise<Res> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
-  return cambia(a, (c) => platosAEstacion(c, a.negocio.id, items, typeof estacion === "string" ? estacion : null), "cocina.platos", (r) => [null, { platos: r.n, estacion: estacion ?? "General" }]);
+  return cambia(a, (c) => platosAEstacion(c, a.negocio.id, items, estacion == null ? null : String(estacion)), "cocina.platos", (r) => [null, { platos: r.n, estacion: estacion == null ? "General" : String(estacion) }]);
 }
 /* «Hecho» en una estación. Queda quién y cuándo en operation_estaciones; no es un cambio de ajustes. */
 export async function cocinaHecha(id: string, x: { numero: string; estacion: string | null; hecha: boolean }): Promise<Res> {

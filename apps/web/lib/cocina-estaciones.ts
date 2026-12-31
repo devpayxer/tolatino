@@ -117,9 +117,10 @@ export async function platosAEstacion(c: PoolClient, negocio: string, items: unk
   const f = await abre(c, negocio); if (f) return f;
   const I = [...new Set((Array.isArray(items) ? items : []).map(String))].filter((i) => enteroONulo(i)).slice(0, 500);
   if (!I.length) return no("Elige al menos un plato.", "Pick at least one item.");
+  if (estacion !== null && !enteroONulo(estacion)) return no("Esa estación no existe.", "That station does not exist.");
   try {
     const r = await c.query(`insert into item_estacion (item_id, business_id, estacion_id) select i.id, i.business_id, $3::bigint from items i where i.business_id = $1 and i.id = any($2::bigint[]) and i.module = 'menu' and i.removed_at is null
-      on conflict (item_id) do update set estacion_id = excluded.estacion_id`, [negocio, I, estacion === null ? null : enteroONulo(estacion)]);
+      on conflict (item_id) do update set estacion_id = excluded.estacion_id`, [negocio, I, estacion]);
     return { ok: true, n: r.rowCount ?? 0 };
   } catch (e) { const m = deLaBase(e); if (m) return m; throw e; }
 }
