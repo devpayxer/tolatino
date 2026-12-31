@@ -191,10 +191,7 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
     const ve = async (p, t) => { const l = p.getByText(t, { exact: false }).first(); await l.waitFor({ timeout: 20000 }); return l; };
     const trae = async (a, ruta) => { const p = await abrir(a, tam[0][1]), h = await (await p.request.get(`${B}/panel/${ruta}`)).text(); await p.context().close(); return h; };
     for (const [a, ha, he, q] of [[casa, true, true, 'la computadora de siempre'], [nuevo, true, false, 'el dueño que espera'], [leo, false, false, 'el del equipo con otro sin aprobar'], [eva, true, true, 'el del equipo sin ninguno de baja'], [iph, false, false, 'el dado de baja']]) {
-      let h = await trae(a, `${N}/hoy`);
-      // El código son cuatro cifras y puede coincidir con otro número de la página (30 dic): si aparece donde no debe, se cambia por otro y se mira de nuevo. Una fuga sigue al código; una coincidencia, no.
-      for (let v = 0; v < 2 && !ha && h.includes(lista.code); v++) { lista.code = String(++cod); await crudo((c) => c.query(`update operations set door_code = $1 where number = $2`, [lista.code, lista.num])); h = await trae(a, `${N}/hoy`); }
-      const dm = await trae(a, `${N}/hoy?det=noche:${mesa.num}`), dp = await trae(a, `${N}/hoy?det=noche:${pide.num}`), e = await trae(a, `${N}/eventos`);
+      const h = await trae(a, `${N}/hoy`), dm = await trae(a, `${N}/hoy?det=noche:${mesa.num}`), dp = await trae(a, `${N}/hoy?det=noche:${pide.num}`), e = await trae(a, `${N}/eventos`);
       ok(h.includes(lista.code) === ha && h.includes(mesa.num) === ha && h.includes(pide.num), `Hoy: ${q} ${ha ? 'recibe' : 'no recibe'} quién va esta noche, y sí lo que espera respuesta`, [h.includes(lista.code), h.includes(mesa.num), h.includes(pide.num)]);
       ok(dm.includes('EN LA PUERTA') === ha && dp.includes('EN LA PUERTA'), `el detalle: ${q} ${ha ? 've' : 'no ve'} una mesa confirmada, y sí una que espera respuesta`, [dm.includes('EN LA PUERTA'), dp.includes('EN LA PUERTA')]);
       ok(e.includes('Se lo robaron en el taxi') === he, `los teléfonos de la puerta ${he ? 'le llegan a' : 'no le llegan a'} ${q}`);

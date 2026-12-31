@@ -155,8 +155,8 @@ const srv = http.createServer((req, res) => {
     ok((await CT.leerCostoDeOperacion(C4.op)) === true && (await feeDe(C4.p)) === 175, 'leerCostoDeOperacion pregunta y guarda el real (175)');
     ok((await CT.leerCostoDeOperacion(C4.op)) === false, 'la segunda vez no pregunta (ya está)');
     ok((await CT.leerCostoDeOperacion(C5.op)) === false && (await feeDe(C5.p)) === null && (await CT.leerCostoDeOperacion(C6.op)) === false, 'sin balance_transaction o con un 500: no guarda nada y no lanza');
-    const c = await D.db().connect(); await c.query('begin'); // como en el servidor: dentro de una transacción
-    const k1 = await CT.costoAbsorbido(c, C4.op, 6000), k2 = await CT.costoAbsorbido(c, C4.op, 3000), k3 = await CT.costoAbsorbido(c, C5.op, 4000), k4 = await CT.costoAbsorbido(c, C4.op, 0); await c.query('commit'); c.release();
+    const c = { query: (s, v) => D.db().query(s, v) };
+    const k1 = await CT.costoAbsorbido(c, C4.op, 6000), k2 = await CT.costoAbsorbido(c, C4.op, 3000), k3 = await CT.costoAbsorbido(c, C5.op, 4000), k4 = await CT.costoAbsorbido(c, C4.op, 0);
     ok(k1.real && k1.centavos === 175 && k2.real && k2.centavos === 88, `todo devuelto: el real entero (175); la mitad: en proporción (88)`);
     ok(!k3.real && k3.centavos === 146 && k4.centavos === 0, 'sin el real: el estimado de lo devuelto (146) y dice que es estimado; nada devuelto, nada');
 

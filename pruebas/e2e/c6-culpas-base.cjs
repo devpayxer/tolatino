@@ -79,9 +79,9 @@ async function pedido(B, u, o = {}) {
     if (R) await DR.congelarDrive(c, id, R);
     return id;
   });
-  const ret = await D.tx((c) => cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, c));
+  const ret = await cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
   if (!ret.ok) throw new Error('retener: ' + ret.codigo);
-  await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: u, negocio: B.id, city: B.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
+  await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: B.id, city: B.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
   const cob = await cobros.cobrarOperacion(op);
   if (!cob?.ok) throw new Error('cobrar');
   return { op, num, total };
@@ -262,7 +262,7 @@ async function main() {
 
     console.log('10 · Mercados: lo de más que aceptó también vuelve, y con algo retenido no se cierra');
     const N = await recogido();
-    const x = await D.tx((c) => cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total: 700, subtotal: 700, pm: PM, userId: u, numero: `${N.num}x`, regla: null, cargos: 0 }, c));
+    const x = await cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total: 700, subtotal: 700, pm: PM, userId: u, numero: `${N.num}x`, regla: null, cargos: 0 }, db);
     await q(`insert into payments (operation_id, business_id, user_id, city_id, kind, method, amount_cents, held_cents, fee_cents, status, stripe_payment_intent, simulated)
                select operation_id, business_id, user_id, city_id, 'extra', 'card', 700, 700, 0, 'held', $2, simulated from payments where operation_id = $1::bigint and kind = 'full'`, [N.op, x.pi]);
     const h1 = await DR.cerrarDrive({ entrega: N.e, cierre: 'perdido', actorId: adm, motivo: 'con algo retenido' });

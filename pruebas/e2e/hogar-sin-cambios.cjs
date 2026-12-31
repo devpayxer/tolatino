@@ -33,7 +33,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(c0.on === false, 'Hogar está cargada y apagada en la base (ninguna migración la enciende)');
     ok(c0.f === 10 && c0.p === 58 && c0.t === 586 && c0.off === 7, `10 familias, 58 perfiles y 586 sugeridos, 7 apagados por permiso (${JSON.stringify(c0)})`);
     // Volver a la base sin el catálogo de Hogar: las familias «no se borran» en la app; aquí, con los disparadores en pausa y dentro de la transacción.
-    const ligados = (await v1(`select count(*)::int as n from items i join service_templates t on t.id = i.template_id where t.subcategory_id like $1 || '-%' and i.removed_at is null`, [CAT])).n; // los que otra prueba creó y quitó no son de nadie
+    const ligados = (await v1(`select count(*)::int as n from items i join service_templates t on t.id = i.template_id where t.subcategory_id like $1 || '-%'`, [CAT])).n;
     ok(ligados === 0, `ningún negocio tiene servicios de los sugeridos de Hogar (${ligados})`);
     await C.query(`set local session_replication_role = replica`);
     for (const t of [`delete from service_templates where subcategory_id like 'NEG-HOGAR-%'`, `delete from subcategory_profiles where subcategory_id like 'NEG-HOGAR-%'`, `delete from catalog_families where category_id = 'NEG-HOGAR'`]) await C.query(t);

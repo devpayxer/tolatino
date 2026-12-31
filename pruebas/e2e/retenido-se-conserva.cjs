@@ -276,7 +276,7 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     for (const cal of [80, 82, 85]) { await rechazada(S2, await jpg(base7, cal)); await rechazada(S2, await jpg(grave7, cal), cal === 82 ? 'desnudez' : 'violencia'); }
     const PUERTAS = [[/flag_en_ciudad\('(reparto\.mandao|alcohol\.entrega)'/, [{ on: true }]], [/reparto_etapa_actual/, [{ e: 2 }]], [/from operations o join delivery_drivers d/, [{ id: OP.id }]], [/from driver_profiles p where p\.user_id/, [{ on: true, n: 0 }]],
       [/select 1 from delivery_drivers where id/, [{}]], [/select plan from business_stats_cache/, [{ plan: 'pro' }]]];
-    const D2 = cargar('apps/web/lib/db.ts'), pool2 = require('../lib/ts-servidor.cjs').baseDelCodigo(D2).db() /* la del servidor */, con2 = pool2.connect.bind(pool2), hechos = new WeakSet();
+    const D2 = cargar('apps/web/lib/db.ts'), pool2 = D2.db(), con2 = pool2.connect.bind(pool2), hechos = new WeakSet();
     const conPuertas = (o) => { const f = o.query.bind(o); o.query = (s, ...v) => { const g = typeof s === 'string' && PUERTAS.find(([r]) => r.test(s)); return g ? Promise.resolve({ rows: g[1], rowCount: g[1].length }) : f(s, ...v); }; };
     conPuertas(pool2); pool2.connect = async (...a) => { if (a.length) return con2(...a); const c = await con2(); if (!hechos.has(c)) { hechos.add(c); conPuertas(c); } return c; };
     const STUBS2 = { ...STUBS, 'apps/web/lib/ubicacion.ts': { ubicacion: async () => ({ c: { id: 'hzl' } }) }, 'apps/web/lib/db.ts': D2, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ yo: SESION.yo, negocio: NEGP, soloVer: false }) },
