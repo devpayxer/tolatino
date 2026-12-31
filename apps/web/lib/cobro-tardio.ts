@@ -255,7 +255,7 @@ export async function efectivoEntregado(negocio: string, x: { desde: string; has
     `select d.id::text, d.display_name as nombre, sum(${negocioDeSql("k.dado")})::int as c from operations o join delivery_drivers d on d.id = o.driver_id
        left join lateral (select x.was_cents as era, true as hay from delivery_late_steps x where x.operation_id = o.id and x.outcome = 'cobro' and x.in_order order by x.resolved_at, x.id limit 1) pr on true
        cross join lateral (select case when pr.hay then pr.era else o.cash_collected_cents end as dado) k
-      where o.business_id = $1 and o.kind = 'order' and not o.mayoreo and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(o.id)) and k.dado is not null
+      where o.business_id = $1 and o.kind = 'order' and not o.mayoreo and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id)) and k.dado is not null
         and o.cash_collected_at >= (($2::date + make_interval(hours => $5::int)) at time zone $4) and o.cash_collected_at < (($3::date + 1 + make_interval(hours => $5::int)) at time zone $4) group by 1, 2 order by 2`,
     [negocio, x.desde, x.hasta, x.tz, x.empieza])).rows;
 }

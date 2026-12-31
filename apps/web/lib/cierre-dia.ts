@@ -29,7 +29,7 @@ type Base = { on: boolean; pro: boolean; tz: string; empieza: number; hoy: strin
 const base = async (negocio: string, flag: "comida.cierre" | "comida.informes"): Promise<Base | null> => (await qAcceso<Base>({ negocio },
   `select b.category_id = 'NEG-FOOD' and flag_en_ciudad($2, b.city_id) as on, coalesce(s.plan = 'pro', false) as pro, c.timezone as tz, coalesce(m.dia_empieza, 4)::int as empieza,
           to_char((now() at time zone c.timezone) - make_interval(hours => coalesce(m.dia_empieza, 4)), 'YYYY-MM-DD') as hoy,
-          (select to_char(max(p.until_at) at time zone c.timezone, 'YYYY-MM-DD') from stripe_accounts_past p where p.business_id = b.id and p.restored_at is null) as desde
+          to_char(comida_dueno_desde(b.id) at time zone c.timezone, 'YYYY-MM-DD') as desde
      from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id left join menu_settings m on m.business_id = b.id where b.id = $1`, [negocio, flag])).rows[0] ?? null;
 
 /* Los pedidos que se cerraron entre $2 y $3 (días del negocio, los dos incluidos): $1 negocio, $4 zona, $5 hora en que empieza. */
@@ -38,7 +38,7 @@ const FIN = `(($3::date + 1 + make_interval(hours => $5::int)) at time zone $4)`
 const ENTRE = (x: string) => `${x} >= ${INI} and ${x} < ${FIN}`;
 const CARGOS = "(o.service_fee_cents + o.small_order_fee_cents)";
 const PAGADO = "pedido_cobrado(o.id)";
-const MIO = `o.business_id = $1 and not o.mayoreo and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(o.id))`;
+const MIO = `o.business_id = $1 and not o.mayoreo and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id))`;
 /* Lo que valió para el negocio un pedido cerrado, antes de devoluciones. */
 const VALOR = `case when o.status = 'done' then greatest(0, o.total_cents - ${CARGOS}) else greatest(0, ${PAGADO} - ${CARGOS}) end`;
 const CERRADOS = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and ${ENTRE("o.cancelled_at")} and ${PAGADO} > 0) and o.total_cents > 0`;

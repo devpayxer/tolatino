@@ -16,7 +16,7 @@ export type ClienteFicha = ClienteFila & { nota: string | null; notaAt: string |
 export const NOTA_MAX = 300;
 const PAG = 30;
 const PUEDE = `b.category_id = 'NEG-FOOD' and flag_en_ciudad('comida.clientes', b.city_id) and atiende_pedidos(b.id, $2::uuid)`;
-const DE_AQUI = `o.business_id = $1 and o.status = 'done' and o.total_cents > 0 and not o.mayoreo and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(o.id))`;
+const DE_AQUI = `o.business_id = $1 and o.status = 'done' and o.total_cents > 0 and not o.mayoreo and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id))`;
 /* Lo que valió un pedido para el negocio va sin los cargos de la app y sin lo que se le devolvió. */
 const FILA = `u.id::text, coalesce(nullif(btrim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, g.n as pedidos, g.c as gastado, to_char(g.a at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as primera,
   to_char(g.z at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ultima, case when g.n > 1 then greatest(1, round(extract(epoch from g.z - g.a) / 86400 / (g.n - 1)))::int end as "cadaDias"`;
@@ -45,7 +45,7 @@ export async function clienteDe(negocio: string, persona: string, cliente: strin
             (select coalesce(json_agg(json_build_object('nombre', y.name, 'veces', y.v) order by y.v desc, y.id), '[]') from (select l.item_id as id, (array_agg(l.name order by l.id desc))[1] as name, count(distinct l.operation_id)::int as v
                from operation_lines l join operations o on o.id = l.operation_id where o.kind = 'order' and ${DE_AQUI} and o.user_id = u.id and l.item_id is not null group by 1 order by 3 desc, 1 limit 3) y) as favoritos,
             (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status
-               from operations o where o.business_id = $1 and o.kind = 'order' and o.user_id = u.id and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(o.id)) order by o.id desc limit 10) y) as ultimos
+               from operations o where o.business_id = $1 and o.kind = 'order' and o.user_id = u.id and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id)) order by o.id desc limit 10) y) as ultimos
        from ${DIO_UNO} g join users u on u.id = g.user_id and u.purged_at is null join businesses b on b.id = $1 and ${PUEDE} left join cliente_notas n on n.business_id = $1 and n.user_id = u.id`, [negocio, persona, cliente]))).rows[0];
   return !f ? null : soloLectura() ? { ...f, nota: null, notaAt: null, conNota: false } : f;
 }
