@@ -103,6 +103,8 @@ const marcadas = (Q: Consulta[]): Consulta[] =>
 /* Noche · Mientras falta aclarar una mesa, lo que contestó el local no sale en el archivo del cliente (la pantalla tampoco lo enseña: noche-reservas › lineaDe). Después, sí. */
 const DEL_LOCAL = new Set(["fue_neg", "fue_neg_at"]);
 const sinLoDelLocal = (d: unknown): unknown => (d && typeof d === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => !DEL_LOCAL.has(k))) : d);
+/* 31 dic · En una Ayuda ampliada, «por» (ayuda-cita › pasarANadie) es de quien contestó o resolvió: como reply_by y resolved_by, no sale, tampoco dentro de «previa». */
+const sinQuien = (d: unknown): unknown => (d && typeof d === "object" && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([k]) => k !== "por").map(([k, v]) => [k, k === "previa" ? sinQuien(v) : v])) : d);
 function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
@@ -116,7 +118,7 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
-    o[k] = v instanceof Date ? v.toISOString() : tabla === "operations" && k === "details" && f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v;
+    o[k] = v instanceof Date ? v.toISOString() : tabla === "help_requests" && k === "first_version" ? sinQuien(v) : tabla === "operations" && k === "details" && f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v;
   }
   // S-47 · El motivo de una foto suya, el mismo que ve en la pantalla (también en las filas de antes).
   if (tabla === "media" && typeof o.rev_motivo === "string") {

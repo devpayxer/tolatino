@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 31 dic · «No ha llegado nadie» tras «Llegué», Hogar y Auto a domicilio (sin servir todavía; el botón de la persona llega con «Tu cita»)
+- **Por confirmar, quién se queda el depósito:** si la persona dijo que no había llegado nadie, el negocio ya no puede marcar «No había nadie», aunque la persona lo retire o el equipo cierre el caso. Si cancela, vuelve todo; si sí fue, deja la visita como está: a las 96 horas sin moverse pasa sola a Colas y decide el equipo. Se eligió así porque los dos dicen lo contrario y nadie debe quedarse el dinero con su sola palabra.
+
 ## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
 - **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
 

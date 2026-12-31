@@ -88,7 +88,7 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     const bien = (r, m) => { if (r?.ok !== true) throw new Error(`${m}: ${JSON.stringify(r)}`); return r; }, malo = (r, re, m) => ok(r?.ok === false && re.test((r.msg ?? r.mensaje)?.es ?? r.mensaje ?? ''), `${m} («${(r?.msg ?? r?.mensaje)?.es ?? r?.mensaje ?? JSON.stringify(r)}»)`);
     const paso = (n, num, p) => accion(n.p, PASO, [n.id, num, p, null, null]);
     const pide = (num, reason, o = {}, p = c) => accion(p, PEDIR, [num, { reason, wants: 'rev', body: CUENTO, amount: null, fotos: [], ...o }]);
-    const contesta = (n, num, dec, monto = null, p = n.p) => accion(p, NEG, [n.id, num, dec, 'Tienes razón, disculpa.', monto, uuid()]);
+    const contesta = (n, num, dec, monto = null, p = n.p) => accion(p, NEG, [n.id, num, dec, 'Tienes razón, disculpa.', monto, uuid(), ay(num, 'extract(epoch from updated_at)::text')]);
     const dice = (num, que, p = c) => accion(p, RESPONDE, [num, que, uuid()]);
     const vis = servicio(H.id, 'visita', 8900), dia = servicio(A.id, 'diag', 8900), fijo = servicio(A.id, 'fijo', 10000);
     // Auto con depósito de $20 y $201 aprobados: $181 retenidos, trabajando.

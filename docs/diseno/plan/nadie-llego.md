@@ -40,6 +40,7 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 | 15 | Se le cuenta al negocio como falta suya, igual que «No llegó», también en la ficha del negocio del Super Admin. |
 | 16 | Con este reclamo abierto o en revisión, la visita sin marcar no abre otro caso en el equipo. |
 | 17 | Si el negocio dijo «Sí estuve» y nadie retiró el reclamo, **«Entregado» no cierra la visita al momento**: va por el cierre con aviso previo que ya existe para una visita lista con Ayuda contestada (`avisarCierre`, `cita_sinmarcar_h` horas). Si la persona no dice nada, se cierra sola; si pide revisión, espera al equipo. La persona la puede cerrar antes con «Todo bien». Retirado con «Ya llegaron», o cerrado el caso por el equipo, sigue como cualquier visita. |
+| 18 | El negocio contesta **la solicitud que tenía en pantalla**: la pantalla manda la versión que enseñó y el servidor la compara. Si cambió (pasó a ser este reclamo, o dejó de serlo con «Ya llegaron»), no se escribe nada y se vuelve a escoger. |
 
 ## Las tres puntas
 - **Persona:** Tu cita, Ayuda, El Compa y el aviso de cómo terminó.
@@ -49,7 +50,7 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 ## Archivos
 `ayuda-etapa` (cuándo se puede y en qué etapa está), `citas-no-atendida` (cancelar, devolver, barrer, avisar), `cita-razones` (`nadie_vino` deja de ser prevista), `ayuda-cita`, `ayuda`, `citas-salidas`, `citas-flujo`, `citas-panel`, `cita-silencio`,
 Tu cita y su Ayuda, `panel/Citas`, `admin/Colas`, `admin/acciones-colas`. Una migración (1472): la Configuración, seis avisos y las razones que reponen una visita de plan en `plan_meses_calcular`. Ayuda ES/EN.
-**Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14, 16 y 17, y que «Ya llegaron» llegue al servidor. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez, y el panel y Colas en teléfono y computadora) y `plan-visita-repuesta` (18, la visita de un plan).
+**Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14 y 16 a 18, y que «Ya llegaron» llegue al servidor. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez, y el panel y Colas en teléfono y computadora) y `plan-visita-repuesta` (18, la visita de un plan).
 
 ## Para la pantalla de la persona (Tu cita y su Ayuda)
 El servidor ya contesta todo esto; la pantalla solo lo pinta. `casa` = `c.dom` o rubro `hogar`.
