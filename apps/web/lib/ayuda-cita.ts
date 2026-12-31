@@ -256,7 +256,8 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   const rubro = rubroDe(cat, numero);
   if (!MOTIVOS[rubro].includes(reason) && !(A_MEDIAS[rubro] ?? []).includes(reason) && !(reason === "win" && rubro === "auto") && reason !== "noatendio" && reason !== "sifui" && !(reason === "nollego" && rubro === "hogar") && !(COMPRA(numero) && SIN_ENTREGAR.includes(reason))) return no("Elige qué pasó.", "Pick what happened.");
   const body = tapar(String(p?.body ?? "").trim().slice(0, 500)).texto.slice(0, 500) || "";
-  if (body.length < 15 && reason !== "sifui") return no("Cuéntanos qué pasó (15 letras o más).", "Tell us what happened (15+ characters).");
+  const CUENTA = () => no("Cuéntanos qué pasó (15 letras o más).", "Tell us what happened (15+ characters).");
+  if (body.length < 15 && reason !== "sifui" && reason !== "noatendio") return CUENTA(); // «No ha llegado nadie» vale sin explicar nada; «No me atendieron», abajo, no
   const q = (QUIERE[rubro].includes(String(p?.wants) as QuiereCita) ? String(p.wants) : QUIERE[rubro][0]) as QuiereCita;
   const fotos = Array.isArray(p?.fotos) ? [...new Set(p.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos.length > 4) return no("Hasta 4 fotos.", "Up to 4 photos.");
@@ -285,7 +286,8 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     if (reason === "noatendio" && o.status !== "noatendio" && !o.nadie && o.casa) { const m = await valor("nadie_llego_min"); return no(`«No ha llegado nadie» se puede decir ${m} minutos después de que el negocio marca que llegó, si no te ha mandado un estimado.`, `You can say “Nobody has come” ${m} minutes after the business marks it arrived, if it has not sent you an estimate.`); }
     if (reason === "noatendio" && o.status !== "noatendio" && !o.nadie) { const m = await valor("cita_noatendio_min"); return no(`«No me atendieron» se puede decir ${m} minutos después de tu hora, si el negocio no ha empezado tu cita.`, `You can say “They did not see me” ${m} minutes after your time, if the business has not started your booking.`); }
     if (reason === "sifui" && o.status !== "sifui") return no("Ya pasó el tiempo para contestar. Puedes pedir ayuda y contarnos qué pasó.", "The time to answer has passed. You can ask for help and tell us what happened.");
-    const cuenta = body || (reason !== "sifui" ? "" : o.aus ? "No fue así." : o.casa ? "Sí estuve." : "Sí fui a mi cita."); // vale sin explicar nada
+    if (reason === "noatendio" && !o.nadie && body.length < 15) return CUENTA();
+    const cuenta = body || (reason === "noatendio" ? "No ha llegado nadie." : reason !== "sifui" ? "" : o.aus ? "No fue así." : o.casa ? "Sí estuve." : "Sí fui a mi cita."); // vale sin explicar nada
     const abierta = o.status === "media" || o.status === "noatendio" || o.status === "sifui";
     if (abierta && !motivosDe(rubro, o.status as Momento, o.detalle, o.nadie).includes(reason)) return no("Tu cita sigue abierta: elige uno de los motivos de este momento.", "Your booking is still open: pick one of the reasons for this moment.");
     const dada = o.status === "done", sinDar = o.status === "noshow" || (["cancelled", "expired", "declined"].includes(o.status) && (o.dep || o.plan));

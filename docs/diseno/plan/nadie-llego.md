@@ -49,3 +49,28 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 `ayuda-etapa` (cuándo se puede y en qué etapa está), `citas-no-atendida` (cancelar, devolver, barrer, avisar), `cita-razones` (`nadie_vino` deja de ser prevista), `ayuda-cita`, `ayuda`, `citas-salidas`, `cita-silencio`, `compa/hoja`,
 Tu cita y su Ayuda, `panel/Citas`, `admin/Colas`, `admin/acciones-colas`. Una migración (1472): la Configuración, cinco avisos y las razones que reponen una visita de plan en `plan_meses_calcular`. Ayuda ES/EN.
 **Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14 y 16. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez) y `nadie-llego-ui` (teléfono y computadora).
+
+## Para la pantalla de la persona (Tu cita y su Ayuda)
+El servidor ya contesta todo esto; la pantalla solo lo pinta. `casa` = `c.dom` o rubro `hogar`.
+
+**Tu cita** · `c.pedirAyuda.nadie`: `null` (no se pinta nada) o `{ ya, desde }`.
+- `ya`: botón secundario **«No ha llegado nadie»** / **“Nobody has come”**, a `/cita/<num>/ayuda?nadie=1`. Es aparte de «Pedir ayuda», que sigue.
+- No todavía: línea «Si no hay nadie, podrás decirlo desde las {desde}.» / “If nobody is there, you can say so from {desde}.”
+
+**La solicitud** · con `?nadie=1` y `v.nadie`, directa, sin la hoja de El Compa; sin `v.nadie`, lo de siempre. Se manda con `ayudaCitaPedir(num, { reason: "noatendio", body, wants: "rev", amount: null, fotos })`; `body` puede ir vacío. Aunque ya exista otra Ayuda (`v.a`), si `v.nadie` se pinta esta solicitud: el servidor la convierte.
+- Título: «No ha llegado nadie» / “Nobody has come”.
+- Antes de enviar: «Puede estar en otra puerta: llama o escribe primero.» / “They may be at another door: call or message first.”
+- Cómo funciona: 1 «{negocio} tiene {h} h para contestar.» / “{business} has {h} h to reply.” · 2, según el dinero: con depósito «Si no contesta, la visita se cancela y se te devuelve lo que pagaste ({monto}).» / “If they do not reply, the visit is cancelled and what you paid ({amount}) is refunded.”; de un plan «…la visita se cancela y se pone otra sin costo.» / “…the visit is cancelled and another one is set at no cost.”; sin pago «…la visita se cancela. No pagaste nada en la app.» / “…the visit is cancelled. You paid nothing in the app.”; con el banco «…la visita se cancela. El dinero ya lo ve tu banco.» / “…the visit is cancelled. Your bank is already handling the money.” · 3 «Si dice que sí estuvo, puedes pedir que To'Latino lo revise.» / “If they say they were there, you can ask To'Latino to review it.”
+- Botón: «Avisar al negocio» / “Tell the business”.
+
+**El estado** · `v.a.reason === "noatendio"` y `casa`. Mientras `v.momento === "noatendio"`:
+| Estado | Texto | Acciones |
+|---|---|---|
+| `open` | «Se lo dijimos a {negocio}. Tiene hasta el {fecha} para contestar.» / “We told {business}. They have until {date} to reply.” y la línea 2 de arriba | «Ya llegaron» / “They are here” → `ayudaCitaResponder(num, "llegaron", clave)` |
+| `answered` + `no` | «{negocio} dice que sí estuvo: «{respuesta}».» / “{business} says they were there: “{reply}”.” | «Que To'Latino lo revise» / “Ask To'Latino to review it” → `revisar` · «Ya llegaron» → `llegaron` |
+| `escalated` | «To'Latino lo está revisando. La visita no se mueve hasta que termine.» / “To'Latino is reviewing it. The visit stays as it is until that is done.” | «Ya llegaron» → `llegaron` |
+| `resolved` por `user` | «Dijiste que ya llegaron. Tu visita sigue.» / “You said they are here. Your visit goes on.” | ninguna |
+
+Dos líneas de servidor que van con la pantalla: `"llegaron"` en la lista de `cita/[num]/ayuda/acciones.ts › ayudaCitaResponder`, y `nadie` en los parámetros de `ayuda/page.tsx`.
+
+Con la visita cancelada (`c.cxRazon === "nadie_vino"`): «No llegó nadie: la visita quedó cancelada» / “Nobody came: the visit was cancelled”, y el dinero como en «No llegó».
