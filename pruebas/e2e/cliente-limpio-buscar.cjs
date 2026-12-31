@@ -34,6 +34,8 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     const e = await pagina(1440, 'en'); await ve(e, '/buscar?q=tacos'); ok(/Businesses/.test(await e.locator('.lc-bq').innerText()) && !/Negocios|Entendimos/.test(await e.locator('.lc-bq').innerText()) && await sale(e) <= 0, 'Buscar en inglés y en computadora');
     // 3 · Computadora: el buscador de la cabecera
     const d = await pagina(1440); await ve(d, '/negocios'); const bu = d.locator('[data-abre-buscar]'); await hidratado(bu); await bu.click(); await d.waitForURL('**/buscar'); await d.locator('.lc-bq-caja input').waitFor(); ok(true, 'computadora: el buscador de arriba abre la página de Buscar');
+    // 3b · Los accesos de Negocios traen negocios (abrían Buscar vacío)
+    for (const [l, k] of [['Verificados', 'ver'], ['Con cita en línea', 'cita'], ['Va a tu casa', 'casa'], ['Sin cita', 'walk'], ['Pago en línea', 'online']]) { await ve(d, '/negocios'); await d.locator('.lc-chips').getByRole('link', { name: l, exact: true }).click(); await d.waitForURL('**/buscar?f=' + k); await d.locator('.lc-bq-tarjs .lc-filn').first().waitFor(); ok(await d.locator('.lc-bq-ente button').count() === 1, `acceso «${l}»: trae negocios y se puede quitar`); }
     // 4 · Ciudad
     await ve(m, '/'); const abre = async (p) => { await p.locator('[data-encabezado-app]').getByRole('button', { name: /Hazleton/ }).last().click(); const h = p.locator('[data-ciudad] .lc-cib, .lc-hoja .lc-cib').first(); await h.waitFor(); return p.locator('.lc-hoja'); };
     let h = await abre(m); ok(await h.locator('.lc-opps button').count() >= 2 && await h.locator('.lc-props button').count() >= 3, 'ciudad: barrios y distancias');

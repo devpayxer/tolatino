@@ -80,7 +80,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
                 <button key={x.t} type="button" onClick={() => buscar(x.t)}><Ic n="lupa" s={18} />{x.t}</button>))}</div>
               {X.tendencias.length >= 3 ? <>
                 <h2 className="lc-bq-h2">{E2(`Lo más buscado en ${v.ciudad}`, `Most searched in ${v.ciudad}`)}</h2>
-                <div className="lc-bq-opps">{X.tendencias.map((x) => (
+                <div className="lc-bq-opps">{X.tendencias.slice(0, 6).map((x) => (
                   <button key={x.q} type="button" className="lc-opp" onClick={() => buscar(x.q)}>{x.q}</button>))}</div>
               </> : null}
               <h2 className="lc-bq-h2">{E2("Categorías", "Categories")}</h2>

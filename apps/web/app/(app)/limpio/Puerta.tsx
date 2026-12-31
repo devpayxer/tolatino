@@ -6,6 +6,7 @@ export const InicioNuevo = dynamic(() => import("./Inicio").then((m) => m.Inicio
 export const NegociosNuevo = dynamic(() => import("./Negocios").then((m) => m.NegociosNuevo));
 export const ListaNueva = dynamic(() => import("./Lista").then((m) => m.ListaNueva));
 export const MapaNuevo = dynamic(() => import("./Mapa").then((m) => m.MapaNuevo));
+export const MapaEnLista = dynamic(() => import("./Mapa").then((m) => m.MapaEnLista));
 export const PieNuevo = dynamic(() => import("./Pie").then((m) => m.PieNuevo));
 export const FogonesFila = dynamic(() => import("./OtroDia").then((m) => m.FogonesFila));
 export const EnMarcha = dynamic(() => import("./OtroDia").then((m) => m.EnMarcha));
