@@ -4,7 +4,7 @@ _Para la sesión nueva que organiza. El repo es público: aquí no hay datos pri
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, respuestas cortas, una pregunta a la vez), repartes, revisas, dibujas lo que falta y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Trabaja en `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Lee: `CLAUDE.md`, las filas LP a MK de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
+Lee: `CLAUDE.md`, las filas LP a ML de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
 
 ## Quién construye qué
 | Carril | Rama | Qué lleva |
@@ -15,7 +15,7 @@ Lee: `CLAUDE.md`, las filas LP a MK de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 | Cliente C | `claude/carril-cliente-comunidad` | sección 4 (Comunidad y Eventos); después la 7 (El Compa, ayuda, publicar) |
 | Comida 3 | `claude/carril-comida-3` | catering, chef, barra sin alcohol, mesa con QR (MH); migraciones 1480 a 1499 |
 | Comida 4 | `claude/carril-comida-4` | pedir y cocinar mejor, carteras, informes y recorrido final (MH); 1500 a 1519 |
-| Integración | `claude/integracion` | junta y sube los paquetes con la herramienta; el 19 (panel nuevo, apagado) está en su completa, corrida 52852487046 |
+| Integración | `claude/integracion` | junta y sube los paquetes con la herramienta; el 19 está servido (05e4b89e8, 936 migraciones); después la 20 (rol de la app en las pruebas), sola, y la 21 (secciones 1 a 4 y retoques del panel) |
 | Servicios, Revisión, Panel, Fogón | sus ramas | esperan encargo; Revisión lee lo sensible |
 
 ## Reglas de reparto en vuelo
@@ -24,12 +24,12 @@ Lee: `CLAUDE.md`, las filas LP a MK de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` y `panel.limpio` siguen apagados hasta que el fundador los vea en el sandbox y dé su OK.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
-- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila ML, número S-153. Los da esta sesión.
+- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MM, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
-1. Paquete 19 servido → decirle al fundador qué mirar del panel y preguntar por «Dejar de recibir nuevos» antes de encender `panel.limpio`.
-2. Cerrar secciones 1 a 4 del cliente (la 1, d512a3b36, volvió a su carril: se apartaba del dibujo; MJ), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
+1. Panel: se le pregunta si se enciende `panel.limpio` en el sandbox para probarlo (comparado con su modelo: igual, salvo cinco detalles que lleva el carril Panel). Con él encendido, contarle «Dejar de recibir nuevos».
+2. Cerrar secciones 1 a 4 del cliente (la 1, 5753fc500, comparada el 31 dic: Inicio y Negocios casi iguales, Buscar y textos no; volvió con 17 puntos y el criterio ML), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
 3. Repartir los rojos que queden en la nocturna: archivo-oculto, entrada-panel, equipo-un-dia, vi4b, adm4y, ana4z, ayu4z, res4z.
 4. Paquetes 2 a 4 del panel; luego Belleza (KY, dos partes).
 5. Que Comida enseñe su recorrido final entero.
