@@ -912,7 +912,7 @@ begin
     n := 8 + h % 7; meta := coalesce(b.nota, 4.4 + (h % 6) / 10.0); if b.nota is not null then n := 14; end if;
     cincos := round((meta - 4) * n);
     insert into reviews (business_id, city_id, user_id, src, stars, body, lang, created_at)
-    select b.id, b.city_id, vecinos[1 + (h + i) % 14], 'vis', case when (i * 5) % n < cincos then 5 else 4 end, frases[1 + (h + i * 3) % 14], 'es', now() - make_interval(days => 3 + i * 9 + h % 7)
+    select b.id, b.city_id, vecinos[1 + (h + i) % 14], 'vis', case when (i * 17) % n < cincos then 5 else 4 end, frases[1 + (h + i * 3) % 14], 'es', now() - make_interval(days => 3 + i * 9 + h % 7)
       from generate_series(0, n - 1) i
      where not exists (select 1 from businesses z where z.id = b.id and z.owner_user_id = vecinos[1 + (h + i) % 14])
        and not exists (select 1 from business_members m where m.business_id = b.id and m.user_id = vecinos[1 + (h + i) % 14] and m.status = 'active');
@@ -961,11 +961,11 @@ begin
     end loop;
   end loop;
   -- Un Fogón abierto: Meal Prep by Yuli recibe pedidos dos semanas y entrega el día después. Las fechas salen del día en que corre: cuando a la venta le quedan menos de tres días (o se agotó), la
-  -- próxima vuelta abre otra. Nunca hay dos.
+  -- próxima vuelta (el siguiente despliegue) cierra esa y abre otra; nunca hay dos de muestra.
   select z.id, z.city_id, zona_ciudad(z.city_id) as tz, (select m.user_id from business_members m where m.business_id = z.id and m.kind = 'owner' and m.status = 'active' and m.user_id is not null limit 1) as dueno,
          (select m.id from media m where m.owner_kind = 'business' and m.owner_id = z.id and m.status = 'visible' and m.purged_at is null and not m.private order by m.sort, m.id limit 1) as foto
     into b from businesses z where z.id = 'meal-prep-yuli' and z.is_demo and z.status = 'active';
-  if b.dueno is not null and not exists (select 1 from fogones f where f.business_id = b.id and f.estado = 'programada' and f.cierra_at > now() + interval '3 days' and fogon_quedan_total(f.id) > 0) then
+  if b.dueno is not null and not exists (select 1 from fogones f where f.business_id = b.id and f.estado = 'programada' and not f.privada and f.abre_at <= now() and f.cierra_at > now() + interval '3 days' and fogon_quedan_total(f.id) > 0) then
     update fogones set estado = 'cerrada', cerrada_at = now() where business_id = b.id and estado = 'programada' and titulo->>'es' = 'Bandejas para la familia';
     insert into fogones (business_id, city_id, titulo, nota, foto_media, abre_at, cierra_at, reloj_min, recoge, created_by)
       values (b.id, b.city_id, '{"es":"Bandejas para la familia","en":"Family trays"}', '{"es":"Cada bandeja rinde para ocho personas.","en":"Each tray feeds eight people."}', b.foto, now() - interval '1 hour',
@@ -978,16 +978,20 @@ begin
     update fogones set estado = 'programada', publicada_at = now() where id = rid;
   end if;
   -- El camión de hoy: Chimi El Primo ya para cada día de 11 AM a 9 PM (semilla 0081) y sus paradas se repiten solas; de noche no quedaba ninguno. Se le suma la parada de la noche, de 9:30 PM a
-  -- 2 AM, también en serie: así siempre hay un camión, a la hora que se mire.
-  if exists (select 1 from camion_series where business_id = 'chimi-el-primo') and not exists (select 1 from camion_series where business_id = 'chimi-el-primo' and desde_min = 1290) then
-    select z.city_id, zona_ciudad(z.city_id) as tz into b from businesses z where z.id = 'chimi-el-primo' and z.is_demo and z.status = 'active';
-    if b.tz is not null then
-      for n in 0..6 loop
-        insert into camion_series (business_id, city_id, lugar, punto, dow, desde_min, hasta_min, cupo)
-          values ('chimi-el-primo', b.city_id, 'Frente a la terminal de autobuses', st_setsrid(st_makepoint(-75.9752, 40.9571), 4326)::geography, extract(dow from (now() at time zone b.tz)::date + n)::int, 1290, 1560, 4) returning id into serie;
-        if ((now() at time zone b.tz)::date + n + interval '1560 minutes') at time zone b.tz > now() + interval '2 hours' then perform camion_repetir(serie, (now() at time zone b.tz)::date + n); end if;
-      end loop;
+  -- 2 AM, también en serie: así hay camión desde la mañana hasta las 2 AM. Si el
+  -- camión está apagado, sin permiso o con otra parada a esa hora, se salta sin tumbar lo demás.
+  begin
+    if exists (select 1 from camion_series where business_id = 'chimi-el-primo') and not exists (select 1 from camion_series where business_id = 'chimi-el-primo' and desde_min = 1290) then
+      select z.city_id, zona_ciudad(z.city_id) as tz into b from businesses z where z.id = 'chimi-el-primo' and z.is_demo and z.status = 'active';
+      if b.tz is not null then
+        for n in 0..6 loop
+          insert into camion_series (business_id, city_id, lugar, punto, dow, desde_min, hasta_min, cupo)
+            values ('chimi-el-primo', b.city_id, 'Frente a la terminal de autobuses', st_setsrid(st_makepoint(-75.9752, 40.9571), 4326)::geography, extract(dow from (now() at time zone b.tz)::date + n)::int, 1290, 1560, 4) returning id into serie;
+          if ((now() at time zone b.tz)::date + n + interval '1560 minutes') at time zone b.tz > now() + interval '2 hours' then perform camion_repetir(serie, (now() at time zone b.tz)::date + n); end if;
+        end loop;
+      end if;
     end if;
-  end if;
+  exception when others then raise warning 'camión de noche de muestra: %', sqlerrm;
+  end;
 end $cliente_nuevo$;
 commit;

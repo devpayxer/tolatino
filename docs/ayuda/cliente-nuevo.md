@@ -62,7 +62,8 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 | The photo says **Closed** | It is closed now. If known, it says when it opens. |
 | You wonder how they are sorted | Under **Relevance**, open businesses come first. Change it in **Sort**. |
 | The label on the photo is very short | It is a summary of the deal. Open the business to read all of it. |
-| The map shows dots with no number | They are businesses with no rating yet, or very close together. Tap one to see which it is, or zoom in. |
+| The map shows dots with no number | They are businesses very close together, so their rating does not fit. Tap one to see which it is, or zoom in. |
+| Some ratings on the map are black and others gray | Black means open now. Gray means closed. |
 
 ### FAQ
 **Do I lose anything I had?** No. Your account, saved businesses, orders and addresses are the same.
