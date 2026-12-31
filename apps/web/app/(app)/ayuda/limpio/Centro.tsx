@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxCentro } from "../CentroAyuda";
 import { Pie } from "./Comun";
+import { PREGUNTAN } from "./preguntan";
 
 type Bi = { es: string; en: string };
 const TRAZO: Record<string, TrazoLc> = { users: "yo", search: "lupa", bag: "bolsa", calendar: "cal", chat: "gente", store: "tienda", grid: "filtro", shield: "escu" };
@@ -21,7 +22,8 @@ export function CentroVista(c: CtxCentro) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en || x.es), router = useRouter();
   const tema = (k: string) => temas.find((x) => x.key === k);
   const nres = (n: number) => `${n} ${n === 1 ? E2("resultado", "result") : E2("resultados", "results")}`;
-  const fila = (slug: string, titulo: Bi) => <a key={slug} className="lc-k7ar" href={`/ayuda/${slug}`} data-ayuda={slug} onClick={(e) => { e.preventDefault(); router.push(`/ayuda/${slug}`); }}><b>{L(titulo)}</b></a>;
+  const fila = (slug: string, titulo: Bi, d?: Bi) => <a key={slug} className="lc-k7ar" href={`/ayuda/${slug}`} data-ayuda={slug} onClick={(e) => { e.preventDefault(); router.push(`/ayuda/${slug}`); }}><b>{L(titulo)}</b>{d ? <small>{L(d)}</small> : null}</a>;
+  const preguntan = PREGUNTAN.filter((z) => lista.some((x) => x.slug === z.slug));
   const delTema = t ? lista.filter((x) => x.topic === t) : [];
   return (
     <div data-lc="" data-ayn="" data-pantalla="WEB-AYUDA" className="lc-pag">
@@ -53,6 +55,7 @@ export function CentroVista(c: CtxCentro) {
           {temas.length ? <div data-screen-label="Ayuda · temas"><Grupo t={E2("Temas", "Topics")}><div className="lc-k7te">
             {temas.map((x) => <a key={x.key} href={`/ayuda?t=${x.key}`} onClick={(e) => { e.preventDefault(); router.push(`/ayuda?t=${x.key}`); }}>{x.icon === "ticket" ? <Ico n="bol" /> : <Ic n={TRAZO[x.icon] ?? "lista"} />}{L(x.label)}</a>)}
           </div></Grupo></div> : null}
+          {preguntan.length ? <div data-screen-label="Ayuda · lo que más preguntan"><Grupo t={E2("Lo que más nos preguntan", "What people ask most")}>{preguntan.map((z) => fila(z.slug, z.t, z.d))}</Grupo></div> : null}
         </>}
         {c.equipo ? <p className="lc-gris lc-mt">{E2("Ves también la ayuda del equipo porque eres del equipo de To’Latino. Un vecino nunca la ve.", "You also see team help because you are on the To’Latino team. Neighbors never see it.")}</p> : null}
         <Pie es={es} conSesion={c.conSesion} dib={c.dib} />

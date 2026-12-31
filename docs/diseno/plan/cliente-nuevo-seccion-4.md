@@ -7,6 +7,8 @@ Orden, textos y navegación son los del modelo, palabra por palabra. Manda esta 
 
 **Se aparta porque el servidor no lo da:** el saldo en el muro y en Rango, las distancias, los filtros de Hoy por clase, votar en Hoy la encuesta de un negocio, «Yo también lo recomiendo, N», «¿Para qué?», el texto y las respuestas para quien no tiene cuenta (y 3 actividades en vez de más), «Se repite», el parqueo y la entrada de niños, y Wallet. «Ganó X» sale solo al abrir el mes.
 
+**Boletos:** Mis boletos trae «Transferir» y «Cambiar nombre» con los plazos de la orden; «Ver boleto» sigue en la orden. Cancelar entra sin nada marcado.
+
 **Se conserva, aunque el modelo no lo dibuja:** los avisos de seguridad (911 y 988) y la regla 6 del barrio, la línea legal de Monedas, «Quien hizo trampa no sale», la hora de fin y las especiales en las tarjetas, «Tú recibes $X», el plazo de 24 horas en Pagar, «Vas gratis» y el botón «Enviar a revisión», que no se apaga: al tocarlo dice qué falta.
 
 ## Con quién se comparó (BU)

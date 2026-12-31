@@ -124,7 +124,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     // 7 · Cancelar: el monto que se lee es el que se devuelve
     await p1.goto(`${B}/eventos/orden/${O}`); await clic(p1.getByRole('button', { name: 'Ayuda', exact: true })); await clic(p1.getByRole('button', { name: /^Cancelar mis boletos/ }));
     ok(await contiene(p1, '¿Cuáles cancelas?') && await contiene(p1, 'Te devolvemos'), 'cancelar: escoger cuáles y cuánto vuelve');
-    const cajas = p1.locator('[role="group"][aria-label="Boletos a cancelar"] label'); await cajas.filter({ hasNotText: COD[0] }).locator('input').uncheck();
+    const cajas = p1.locator('[role="group"][aria-label="Boletos a cancelar"] label'); ok(await cajas.count() === 2 && await cajas.locator('input:checked').count() === 0 && await btn(p1, 'Escoge').isDisabled(), 'cancelar entra sin nada marcado y el botón no sigue'); await cajas.filter({ hasText: COD[0] }).locator('input').check();
     const dev = await vis(p1.getByRole('button', { name: /^Devolver \$/ })), monto = Math.round(Number((await dev.innerText()).replace(/[^\d.]/g, '')) * 100);
     ok(monto > 0 && monto < 1350, `el botón dice lo que vuelve ($${(monto / 100).toFixed(2)}, menos el cargo de servicio)`);
     await p1.screenshot({ path: OUT + 'lcb-cancelar-m.png' }); await dev.click();
@@ -132,6 +132,9 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     ok(sql(`select status from tickets where code = '${COD[0]}'`) === 'refunded' && sql(`select status from tickets where code = '${COD[2]}'`) === 'valid', 'solo se cancela el boleto escogido; la mesa sigue');
     // 8 · Mis boletos y el boleto, y en inglés
     await p1.goto(`${B}/cuenta/boletos`); ok(await contiene(p1, 'Noche nueva') && await espera(async () => await p1.locator('[data-boleto] .lc-bolq').count() >= 1), 'Mis boletos: la orden con el código a la vista');
+    await tarj(COD[2]).getByRole('button', { name: 'Cambiar nombre' }).click(); await p1.fill('input[aria-label="Nombre en el boleto"]', 'Camila R'); await clic(btn(p1, 'Guardar'));
+    ok(await espera(() => sql(`select coalesce(holder_name, '') from tickets where code = '${COD[2]}'`) === 'Camila R') && await espera(async () => /Camila R/.test(await tarj(COD[2]).innerText())), 'desde Mis boletos se cambia el nombre, y la tarjeta lo dice');
+    await tarj(COD[2]).getByRole('button', { name: 'Transferir', exact: true }).click(); ok(!!(await vis(p1.locator('input[aria-label="Teléfono de la persona"]'))) || await espera(async () => !!(await vis(p1.locator('input[aria-label="Teléfono de la persona"]')))), 'y se abre la hoja de transferir'); await clic(btn(p1, 'Cerrar'));
     await p1.screenshot({ path: OUT + 'lcb-mis-m.png', fullPage: true });
     await clic(btn(p1, /^Pasados/)); await p1.waitForURL(/f=pasados/); ok(await contiene(p1, 'Boletos'), 'Pasados se abre');
     await p1.goto(`${B}/cuenta/boletos/${COD[2]}`); ok(await contiene(p1, '4 entradas') && await contiene(p1, 'Si no hay señal, el código funciona igual.'), 'el boleto de la mesa: 4 entradas y qué hacer en la puerta');

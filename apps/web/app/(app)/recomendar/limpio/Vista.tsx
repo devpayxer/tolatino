@@ -13,6 +13,8 @@ import type { CtxRecomendar } from "../Recomendar";
 /* El marco de Comunidad pide dónde abrir su hoja y su aviso; esta pantalla no abre ninguno. */
 const SIN_UI: ComUi = { hoja: null, setHoja: () => {}, aviso: null, setAviso: () => {} };
 
+/* El mensaje solo puede ir a un teléfono, una vez en la vida y nunca de noche (../acciones.ts): la pantalla no lo promete. */
+const esTel = (x: unknown) => String(x ?? "").replace(/\D/g, "").length >= 10;
 export function VistaRecomendar({ v, escritorio, f, up, falta, error, enviando, enviar, ctaL, atras, otra, enviada: s, who, knows, dib, com }: CtxRecomendar & { dib: ReactNode; com: YoCom | null }) {
   const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), op = (t: string) => <em className="lc-ln"> {t}</em>;
   const pildora = (k: string, l: string, on: boolean, al: () => void) => <button key={k} type="button" className={`lc-opp${on ? " lc-si" : ""}`} aria-pressed={on} onClick={al}>{l}</button>;
@@ -24,11 +26,11 @@ export function VistaRecomendar({ v, escritorio, f, up, falta, error, enviando, 
   const cuerpo = <>{s ? <div data-screen-label="Recomendar · enviada">
         <div className="lc-listo" role="status"><span aria-hidden="true">{dib}</span><h2>{v.yo?.primero ? E2(`Gracias, ${v.yo.primero}`, `Thanks, ${v.yo.primero}`) : E2("Gracias", "Thanks")}</h2><p className="lc-gris">{E2("Nada se publica sin que el negocio diga que sí. Te avisamos cuando publique.", "Nothing goes live until the business says yes. We tell you when it joins.")}</p></div>
         <ol className="lc-lin"><li className="lc-si"><b>{E2("Enviada", "Sent")}</b><small>{E2("Hoy", "Today")}</small></li>
-          <li><b>{s.con && v.sms ? E2("Le escribimos al negocio", "We text the business") : E2("Lo buscamos", "We look it up")}</b><small>{s.con && v.sms ? E2("Un solo mensaje, de tu parte", "One message, on your behalf") : E2("Revisamos que exista", "We check that it exists")}</small></li>
+          <li><b>{E2("Lo buscamos", "We look it up")}</b><small>{v.sms && esTel(s.con) ? E2("Revisamos que exista. Puede recibir un solo mensaje, de tu parte", "We check that it exists. It may get one message, on your behalf") : E2("Revisamos que exista", "We check that it exists")}</small></li>
           <li><b>{E2("Publicó en To'Latino", "Joined To'Latino")}</b><small>{E2("Te avisamos", "We tell you")}</small></li></ol>
         <div className="lc-tr-dos"><button type="button" className="lc-gde" onClick={atras}>{E2("Listo", "Done")}</button><button type="button" className="lc-b2" onClick={otra}>{E2("Recomendar otro", "Recommend another")}</button></div>
       </div> : <div>
-        <p className="lc-gris">{E2("¿No está aquí? Cuéntanos cuál es y le escribimos para que publique gratis.", "Not here? Tell us which one and we will write to them so they can list for free.")}</p>
+        <p className="lc-gris">{E2("¿No está aquí? Cuéntanos cuál es, para que publique gratis.", "Not here? Tell us which one, so they can list for free.")}</p>
         <div data-screen-label="Recomendar · el negocio">
           <label className="lc-campo"><b>{E2("¿Cómo se llama?", "What is it called?")}</b><input value={f.name} onChange={(e) => up({ name: e.target.value.slice(0, 80) })} placeholder={"Pica Pollo La Vieja Fefa"} /></label>
           <h3 id="rmd-cat">{E2("¿Qué hace?", "What does it do?")}</h3><div className="lc-opps" role="group" aria-labelledby="rmd-cat">{v.cats.map((c) => pildora(c.id, c.l, f.cat === c.id, () => up({ cat: f.cat === c.id ? null : c.id })))}</div>
@@ -36,7 +38,7 @@ export function VistaRecomendar({ v, escritorio, f, up, falta, error, enviando, 
           <Interruptor t={E2("No tiene local", "No storefront")} d={E2("Va a domicilio o trabaja desde su casa", "Goes to you or works from home")} si={f.casa} al={() => up({ casa: !f.casa })} />
         </div>
         <div data-screen-label="Recomendar · contacto"><label className="lc-campo"><b>{E2("Su teléfono o Instagram", "Their phone or Instagram")}{op(E2("si lo tienes", "if you have it"))}</b><input value={f.con} onChange={(e) => up({ con: e.target.value.slice(0, 60) })} placeholder={"(570) 555-0100"} /></label>
-          <p className="lc-gris lc-leg">{v.sms ? E2("Le mandamos un solo mensaje. Nunca lo mostramos.", "We send them one message. We never show it.") : E2("Si lo dejas, solo lo ve el equipo de To'Latino. Nunca lo mostramos.", "If you leave it, only the To'Latino team sees it. We never show it.")}</p></div>
+          <p className="lc-gris lc-leg">{v.sms ? E2("Si es un teléfono, puede recibir un solo mensaje nuestro. Nunca lo mostramos.", "If it is a phone, it may get one message from us. We never show it.") : E2("Si lo dejas, solo lo ve el equipo de To'Latino. Nunca lo mostramos.", "If you leave it, only the To'Latino team sees it. We never show it.")}</p></div>
         <div data-screen-label="Recomendar · tú">
           <h3 id="rmd-know">{E2("¿Cómo lo conoces?", "How do you know it?")}</h3><div className="lc-opps" role="group" aria-labelledby="rmd-know">{knows.filter(([k]) => k !== "mio").map(([k, l]) => pildora(k, l, f.know === k, () => up({ know: f.know === k ? null : k })))}</div>
           <label className="lc-campo"><b>{E2("¿Por qué lo recomiendas?", "Why do you recommend it?")}{op(E2("si quieres", "if you like"))}</b><input value={f.why} onChange={(e) => up({ why: e.target.value.slice(0, 280) })} placeholder={E2("El mejor sancocho del barrio", "The best sancocho around")} /></label>

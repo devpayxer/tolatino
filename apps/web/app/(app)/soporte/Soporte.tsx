@@ -11,6 +11,7 @@ import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
+import type { CaraOp } from "@/lib/mi-cuenta";
 import type { CasoFila, CasoVecino, MsjVecino, OpSop } from "@/lib/soporte";
 import { CON_OPERACION, ESTADO_VECINO, TEMAS, horarioEquipo, type Tema } from "@/lib/soporte-comun";
 import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";
@@ -34,7 +35,7 @@ const nuevaClave = () => (uuid());
 
 /* La app nueva (cliente.limpio): la lógica es esta; la vista nueva recibe lo ya decidido (soporte/limpio/). */
 export type PropsSoporte = Parameters<typeof Soporte>[0];
-export type ExtraSoporte = { dib: { compa: ReactNode; vacio: ReactNode }; temasAyuda: { key: string; label: Bi; icon: string; n: number }[] };
+export type ExtraSoporte = { dib: { compa: ReactNode; vacio: ReactNode }; temasAyuda: { key: string; label: Bi; icon: string; n: number }[]; caras: Record<string, CaraOp>; preguntan: { slug: string; t: Bi }[] };
 export type CtxSoporte = {
   es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; compa: boolean; hor: string; casos: CasoFila[]; ops: OpSop[]; temas: Tema[];
   revs: { hnum: string; num: string; t: Bi; href: string }[]; v: "home" | "new" | "case"; two: boolean; desk: boolean; titulo: string; extra?: ExtraSoporte;

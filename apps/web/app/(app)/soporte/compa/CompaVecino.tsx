@@ -76,7 +76,9 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
       setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
     }
     if (r.aviso) b.push({ k: "sys", t: L(r.aviso).toUpperCase() });
-    b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
+    // App nueva: con un dato tapado, solo el aviso. Lo que sí importa se sigue diciendo: una emergencia, el paso a una persona o algo que se prepara.
+    const soloAviso = !!r.aviso && !!Marco && !r.persona && !r.accion && r.tipo !== "emergencia" && r.tipo !== "persona";
+    if (!soloAviso) b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
     if (r.accion?.tipo === "cancel_request") {
       const o = opSel.current, neg = r.accion.target.negocio ?? o?.negocio ?? "";
       b.push({ k: "act", t: E2("Cancelar la solicitud", "Cancel the request"), s: [neg, o && o.numero === r.accion.target.numero ? `${L(o.titulo)} · ${L(o.cuando)}` : r.accion.target.numero].filter(Boolean).join(" · "),
@@ -90,7 +92,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
       b.push({ k: "hand", caso: r.persona.caso, promesa: r.persona.promesa,
         lines: [o ? `${L(o.titulo)} · ${o.negocio}` : E2("Sin operación", "No transaction"), ...dicho.slice(-2).map((x) => `«${x}»`), E2("Tu conversación con El Compa", "Your conversation with El Compa")] });
     }
-    if (r.chips.length) b.push({ k: "chips", items: r.chips });
+    if (r.chips.length && !soloAviso) b.push({ k: "chips", items: r.chips });
     push(b);
     if (r.ir) ir(r.ir);
   };

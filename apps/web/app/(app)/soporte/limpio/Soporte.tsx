@@ -2,8 +2,8 @@
 /* Soporte en la app nueva (cliente.limpio): la ayuda, escribirnos y el caso. Solo pinta; todo lo decide ../Soporte.tsx. */
 import { mesLargo } from "@/lib/mes-largo";
 import "@tolatino/ui/limpio-ayuda.css";
-import { fotoFondo } from "@tolatino/ui";
-import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
+import { Foto, fotoFondo } from "@tolatino/ui";
+import { Ic, SinFoto, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { Ico } from "@tolatino/ui/limpio-formas";
 import { BarraAtras, Grupo, Pildora, Renglon, Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
@@ -65,7 +65,9 @@ export function PaginaVista(c: CtxSoporte) {
       </div>
       {!negocio && c.ops.length ? (
         <Grupo t={E2("¿Sobre algo de estos días?", "About something recent?")} ver={E2("Ver todo", "See all")} al={() => router.push("/cuenta/pedidos")}>
-          {c.ops.slice(0, 4).map((o) => <Renglon key={o.num} data-reciente={o.num} ic={TRAZO_TEMA[o.tema[0]!] ?? "bolsa"} t={partida(L(o.t))[0]} d={partida(L(o.t))[1] || undefined} al={() => c.toNew({ tema: o.tema.find((k) => c.temas.includes(k)) ?? null, op: o.num })} />)}
+          <div className="lc-k7z">{c.ops.slice(0, 4).map((o) => { const x = extra?.caras[o.num], [neg, que] = partida(L(o.t)); return (
+            <button key={o.num} type="button" data-reciente={o.num} onClick={() => c.toNew({ tema: o.tema.find((k) => c.temas.includes(k)) ?? null, op: o.num })}>
+              <span className="lc-k7zf"><SinFoto n={TRAZO_TEMA[o.tema[0]!] ?? "bolsa"} s={34} />{x?.foto ? <Foto src={x.foto} alt="" ancho={320} /> : null}</span><b>{x?.neg ?? neg}</b><small>{x?.st ? L(x.st) : que}</small></button>); })}</div>
         </Grupo>) : null}
       {c.revs.length ? (
         <Grupo t={E2("Pediste ayuda con esto", "You asked for help with this")} data-screen-label="Soporte · en revisión">
@@ -81,6 +83,7 @@ export function PaginaVista(c: CtxSoporte) {
           <form role="search" className="lc-bmen" onSubmit={(e) => { e.preventDefault(); const s = q.trim(); router.push(s ? `/ayuda?q=${encodeURIComponent(s)}` : "/ayuda"); }}>
             <Ic n="lupa" s={20} /><input value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} name="q" enterKeyHint="search" autoComplete="off" aria-label={E2("Buscar en la ayuda", "Search help")} placeholder={E2("Busca: devolución, cancelar, boletos", "Search: refund, cancel, tickets")} />
           </form>
+          {(extra?.preguntan ?? []).map((z) => <Renglon key={z.slug} k="lc-simple" t={L(z.t)} al={() => router.push(`/ayuda/${z.slug}`)} />)}
         </Grupo>) : null}
       <Grupo t={E2("Lo demás", "Everything else")} data-reportar="">
         <Renglon ic="tel" t={E2("Reportar un problema de la app", "Report an app problem")} d={E2("Con una captura, si quieres", "With a capture, if you like")} al={() => router.push(negocio ? `/soporte/reportar?negocio=${encodeURIComponent(negocio.id)}` : "/soporte/reportar")} />

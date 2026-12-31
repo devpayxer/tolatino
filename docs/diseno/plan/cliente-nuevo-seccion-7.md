@@ -6,12 +6,13 @@ Lista de lo que la app hace hoy, marcada línea por línea contra la pantalla nu
 Orden, textos, iconos y navegación son los del modelo, palabra por palabra. Manda esta lista sobre las líneas de abajo cuando no coincidan.
 
 **Se aparta porque el servidor no lo da (no se inventa):**
-- Ayuda: fotos y estado de lo reciente; «Lo que más nos preguntan»; los 4 artículos fijos; el tema «Tu panel»; «Puedes reabrirlo por 7 días»; «Duran 30 minutos».
+- Ayuda: el tema «Tu panel»; «Puedes reabrirlo por 7 días»; «Duran 30 minutos».
 - Publicar: la foto de ejemplo y la barbería de muestra; «Cierro al mediodía» (dos turnos). Las categorías, tipos y preguntas son los de la base.
-- Recomendar: «Le mandamos un solo mensaje» se dice solo si el mensaje está encendido.
+- Recomendar: «Le mandamos un solo mensaje» y «Le escribimos al negocio» no se prometen: solo a un teléfono, una vez en la vida y nunca de noche.
+- Ayuda: «Lo que más nos preguntan» es la lista del modelo, cada pregunta con el artículo que ya la contesta; lo que no es pedido ni cita va en «¿Sobre algo de estos días?» sin estado.
 
 **Se conserva, aunque el modelo no lo dibuja (función o aviso de hoy):**
-- El Compa: el mensaje con un dato que no se comparte sale tapado entero; sin cuenta siguen «Con una persona» y la privacidad.
+- El Compa: el mensaje con un dato que no se comparte sale tapado entero y solo contesta el aviso (una emergencia o el paso a una persona se siguen diciendo); sin cuenta siguen «Con una persona» y la privacidad.
 - Reportar: la línea que dice qué se envía. Publicar: el texto legal, la caja de Pro solo si está a la venta y «Para empezar a recibir clientes».
 - Recuperar: «Solo necesitamos ver el nombre y la dirección» y «Mandar otro código». Recomendar: «¿Por qué lo recomiendas?».
 

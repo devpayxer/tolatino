@@ -2790,5 +2790,11 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
 - [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.
-- [ ] **→ 9b** · (Cliente nuevo, sección 7) Del dibujo, lo que el servidor no da: «Lo que más nos preguntan», foto y estado de lo reciente en Ayuda, «Puedes reabrirlo por 7 días» y «Cierro al mediodía» (dos turnos) al publicar.
+- [ ] **→ 9b** · (Cliente nuevo, sección 7) Del dibujo, lo que el servidor no da: «Puedes reabrirlo por 7 días» y «Cierro al mediodía» (dos turnos) al publicar.
 - [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.
+- [ ] **→ 9b** · (textos, de antes) Recomendar dice «Nada se publica sin que el negocio diga que sí»: revisar la frase con lo que pasa con las fichas sin reclamar.
+- [ ] **→ 9b** · (textos, de antes) Recuperar un negocio con dueño: «le avisamos a esa cuenta» es un aviso en su panel; decidir si además sale por otra vía.
+- [ ] **→ 9b** · (de antes) Al escribir un caso en Ayuda no se muestra la línea del 911; El Compa sí la da.
+- [ ] **→ 9b** · (de antes) El Compa de siempre: igualar el resumen que se enseña al pasar a una persona con el de la app nueva.
+- [ ] **→ 9b** · (textos, de antes) Publicar dice «tu página pasa a Free» aunque Pro todavía no esté a la venta.
+- [ ] **→ 9b** · (textos, de antes) Recomendar de hoy: con el mensaje al negocio encendido, promete un SMS que solo va a un teléfono, una vez y nunca de noche. La app nueva ya lo dice bien.

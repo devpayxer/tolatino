@@ -8,10 +8,10 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayu
 - **La enciende To'Latino para todos a la vez.** Mientras no esté encendida, ves la app de siempre y este artículo no aplica.
 
 ## Cómo se usa
-1. **Ayuda** abre con **Pregúntale a El Compa** y **Escríbenos**. Debajo están tus casos y el Centro de ayuda.
+1. **Ayuda** abre con **Pregúntale a El Compa** y **Escríbenos**. Debajo están lo que pediste estos días (tócalo para escribirnos sobre eso), tus casos y el Centro de ayuda.
 2. **El Compa** es un asistente de IA. Toca una opción o escribe con tus palabras. Si prefieres a alguien del equipo, toca **Con una persona**, siempre arriba.
 3. **Escríbenos**: escoge el tema y cuenta qué pasó. El botón dice qué falta hasta que se pueda enviar.
-4. **Centro de ayuda**: busca o escoge un tema. Toca **Ver los…** para ver todos los artículos de ese tema.
+4. **Centro de ayuda**: busca o escoge un tema. Debajo de los temas está **Lo que más nos preguntan**.
 5. **Publicar un negocio** son 5 pasos y se guarda solo. En la computadora ves a la derecha cómo queda tu tarjeta.
 6. **Pasar tu negocio** está en Mi cuenta, Ajustes. Ahí ves en qué va: lo pediste, lo aceptan y To'Latino lo aprueba.
 
@@ -20,6 +20,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayu
 |---|---|
 | Entras a Ayuda sin cuenta | Lees el Centro de ayuda. Para escribir y ver tus casos te pide entrar. |
 | El Compa no sabe algo | Te lo dice y te pasa con una persona. Lo que mueve dinero o cambia tu cuenta lo revisa una persona. |
+| Le escribes a El Compa una clave o una tarjeta | La tapa, no la guarda y te avisa. Escribe tu pregunta otra vez sin ese dato. |
 | Dejas de publicar a la mitad | Toca **Seguir después**. Vuelves al mismo paso con lo que ya escribiste. |
 | La persona no acepta tu negocio | El negocio sigue siendo tuyo. Puedes pedirlo otra vez o cancelar. |
 | El negocio que recuperas ya tiene dueño | Pide un documento y se avisa a quien lo tiene. Lo decide el equipo. |
@@ -40,10 +41,10 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayu
 - **To'Latino turns it on for everyone at once.** Until then you see the usual app and this article does not apply.
 
 ### How to use it
-1. **Help** opens with **Ask El Compa** and **Write to us**. Below are your cases and the Help Center.
+1. **Help** opens with **Ask El Compa** and **Write to us**. Below are your recent orders and bookings (tap one to write to us about it), your cases and the Help Center.
 2. **El Compa** is an AI assistant. Tap an option or write in your own words. If you prefer someone on the team, tap **With a person**, always at the top.
 3. **Write to us**: pick the topic and tell us what happened. The button says what is missing until it can be sent.
-4. **Help Center**: search or pick a topic. Tap **See all…** for every article in that topic.
+4. **Help Center**: search or pick a topic. **What people ask most** is below the topics.
 5. **Listing a business** takes 5 steps and saves itself. On a computer you see your card on the right.
 6. **Handing over your business** is in My account, Settings. It shows where it stands: you asked, they accept and To'Latino approves.
 
@@ -52,6 +53,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayu
 |---|---|
 | You open Help without an account | You can read the Help Center. To write and see your cases it asks you to sign in. |
 | El Compa does not know something | It says so and hands you to a person. Anything that moves money or changes your account is reviewed by a person. |
+| You type a password or a card number to El Compa | It covers it, does not keep it and lets you know. Ask again without it. |
 | You stop listing halfway | Tap **Continue later**. You return to the same step with what you wrote. |
 | The person does not accept your business | The business is still yours. You can ask again or cancel. |
 | The business you are claiming has an owner | It asks for a document and lets the current owner know. The team decides. |

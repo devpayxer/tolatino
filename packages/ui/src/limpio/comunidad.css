@@ -20,7 +20,7 @@
 [data-lc] .lc-glo small{font-size:13px;margin-top:3px}
 [data-lc] .lc-glo.lc-mio small{color:var(--tl-lim-destello);text-align:right}
 [data-lc] .lc-glo img{width:200px;border-radius:12px;margin:4px 0}
-[data-lc] .lc-chb .lc-fcom{align-items:center}
+[data-lc] .lc-chb .lc-fcom{align-items:center}[data-lc] .lc-chb .lc-fcom input:focus-visible:not([data-foco="caja"]){border-radius:24px}
 [data-lc] .lc-ngr{background:var(--t);color:var(--b)}
 [data-lc] button.lc-ngr:hover{background:var(--tl-lim-tinta)}
 [data-lc] .lc-ngr:disabled{background:var(--tl-lim-linea);color:var(--g)}

@@ -88,7 +88,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista
   const router = useRouter();
   const [p, setP] = useState<PrevioCancelar | null | "cargando">("cargando"), [sel, setSel] = useState<string[]>([]), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
   const clave = useRef(nuevaClave());
-  useEffect(() => { void bolPrevioCancelar(numero).then((x) => { setP(x); setSel(x ? x.boletos.map((b) => b.code) : []); }).catch(() => setP(null)); }, [numero]);
+  useEffect(() => { void bolPrevioCancelar(numero).then((x) => { setP(x); setSel(x && !Vista ? x.boletos.map((b) => b.code) : []); /* app nueva: nada marcado al entrar */ }).catch(() => setP(null)); }, [numero]);
   const todos = p && p !== "cargando" && sel.length === p.boletos.length;
   const suma = p && p !== "cargando" ? p.boletos.filter((b) => sel.includes(b.code)).reduce((s, b) => s + b.devuelve, 0) + (todos && p.extras ? p.extras.devuelve : 0) : 0;
   // 24 dic · Si ya le volvió algo de esta compra, vuelve lo que queda del cobro (el servidor hace la misma cuenta).

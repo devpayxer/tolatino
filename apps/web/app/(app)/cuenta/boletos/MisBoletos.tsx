@@ -9,16 +9,16 @@ import { filasDe, guardarBoleto, recordarEstilo, recordarIdioma, registrarSWBole
 import { estadoBoleto } from "../../eventos/orden/[num]/Orden";
 import { boletosParaGuardar } from "./acciones-wallet";
 import { useEffect, useState, type ComponentType } from "react";
-import { sinRed } from "@/lib/nativo/senal";
+import { refrescar, sinRed } from "@/lib/nativo/senal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 /* 30 dic (MF) · Con cliente.limpio encendido, eventos/limpio/PuertaBoletos.tsx pone `Vista`. Los códigos que pinta son los mismos que ya se guardan en el teléfono (boletosParaGuardar). */
 export type ConQr = Awaited<ReturnType<typeof boletosParaGuardar>>;
 export type PropsMisBoletos = { d: MB; f: "proximos" | "pasados"; es: boolean; yo: Yo; Vista?: ComponentType<CtxMisBoletos> };
-export type CtxMisBoletos = { d: MB; f: "proximos" | "pasados"; es: boolean; qr: ConQr; filas: { g: GrupoMis; x: string; tag: string; abrir: () => void }[]; ver: (f: "proximos" | "pasados") => void; volver: () => void; verEventos: () => void };
+export type CtxMisBoletos = { d: MB; f: "proximos" | "pasados"; es: boolean; qr: ConQr; filas: { g: GrupoMis; x: string; tag: string; abrir: () => void }[]; ver: (f: "proximos" | "pasados") => void; volver: () => void; verEventos: () => void; alDia: () => void };
 export function MisBoletos({ d, f, es, yo, Vista }: PropsMisBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const router = useRouter(), ui = useCuentaUi(), [qr, setQr] = useState<ConQr>([]);
+  const router = useRouter(), ui = useCuentaUi(), [qr, setQr] = useState<ConQr>([]), [vez, setVez] = useState(0);
   useEffect(() => { registrarSWBoletos(); recordarIdioma(es); recordarEstilo(!!Vista); }, [es, Vista]);   // 6h · los boletos que abras con señal se ven sin señal
   // 9m · Y TODOS los próximos, sin abrirlos uno por uno (L896): con señal, cada QR vivo se guarda cifrado en el teléfono (como al abrirlo).
   useEffect(() => {
@@ -35,7 +35,7 @@ export function MisBoletos({ d, f, es, yo, Vista }: PropsMisBoletos) {
       }
     }).catch(() => undefined);
     return () => { vivo = false; };
-  }, [d.proximos.length, es]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d.proximos.length, es, vez]); // eslint-disable-line react-hooks/exhaustive-deps
   const fila = (g: GrupoMis, pasado: boolean): Fila => ({
     key: g.numero, t: g.title, s: `${diaCorto(g.dia, es).toUpperCase()} · ${hora(g.h0)} · ${g.venue}`.toUpperCase(),
     // 6d · Recibido de otra persona (o cortesía): se abre el boleto (la orden es de quien pagó). Enviados y transferidos se dicen.
@@ -47,7 +47,7 @@ export function MisBoletos({ d, f, es, yo, Vista }: PropsMisBoletos) {
     chev: true, on: () => router.push(g.recibido ? `/cuenta/boletos/${g.codigos[0]}` : `/eventos/orden/${g.numero}`),
   });
   const L = f === "proximos" ? d.proximos : d.pasados;
-  if (Vista) return <div data-pantalla="USR-BOLETOS"><Vista {...{ d, f, es, qr }} filas={L.map((g) => { const z = fila(g, f === "pasados"); return { g, x: String(z.x ?? ""), tag: String(z.tag?.[0] ?? ""), abrir: () => z.on?.() }; })} ver={(k) => router.push(k === "pasados" ? "/cuenta/boletos?f=pasados" : "/cuenta/boletos")} volver={() => router.push("/cuenta")} verEventos={() => router.push("/eventos")} /></div>;
+  if (Vista) return <div data-pantalla="USR-BOLETOS"><Vista {...{ d, f, es, qr }} filas={L.map((g) => { const z = fila(g, f === "pasados"); return { g, x: String(z.x ?? ""), tag: String(z.tag?.[0] ?? ""), abrir: () => z.on?.() }; })} ver={(k) => router.push(k === "pasados" ? "/cuenta/boletos?f=pasados" : "/cuenta/boletos")} volver={() => router.push("/cuenta")} verEventos={() => router.push("/eventos")} alDia={() => { setVez((n) => n + 1); refrescar(router); }} /></div>;
   const B: Bloque[] = [
     { type: "chips", items: [{ l: `${E2("Próximos", "Upcoming")} · ${d.proximos.length}`, on: f === "proximos", onClick: () => router.push("/cuenta/boletos") }, { l: `${E2("Pasados", "Past")} · ${d.pasados.length}`, on: f === "pasados", onClick: () => router.push("/cuenta/boletos?f=pasados") }] },
     L.length ? { type: "rows", rows: L.map((g) => fila(g, f === "pasados")) }

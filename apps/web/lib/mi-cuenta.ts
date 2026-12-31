@@ -285,3 +285,19 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
        from operations o join businesses b on b.id = o.business_id where o.user_id = $1 and o.kind in ('plan', 'rental', 'hold', 'enrollment', 'visit') order by o.id desc limit 30`, [userId])).rows;
 }
 
+/* 31 dic · «¿Sobre algo de estos días?» (Ayuda, app nueva): la foto pública del negocio y cómo va cada cosa, solo de lo propio y solo de los números que ya salen ahí.
+   Los estados se leen igual que en Pedidos y en Citas; lo que no es ni un pedido ni una cita va sin estado. */
+const PED_L: Record<EstPed, Bi> = { curso: { es: "En curso", en: "In progress" }, camino: { es: "En camino", en: "On the way" }, dev: { es: "Devuelto a la tienda", en: "Returned to store" }, hecho: { es: "Recogido", en: "Picked up" },
+  no: { es: "No lo aceptaron", en: "Not accepted" }, exp: { es: "Sin respuesta", en: "No reply" }, cx: { es: "Cancelado", en: "Canceled" } };
+const MESA_L: Record<EstMesa, Bi> = { pend: { es: "Pendiente", en: "Pending" }, alt: { es: "Te proponen un cambio", en: "They propose a change" }, ok: { es: "Confirmada", en: "Confirmed" }, in: { es: "En curso", en: "In progress" }, taller: { es: "En el taller", en: "At the shop" },
+  espera: { es: "Espera tu OK", en: "Waiting for your OK" }, listo: { es: "Listo para recoger", en: "Ready for pickup" }, rev: { es: "Terminado, revísalo", en: "Done, check it" }, nadie: { es: "No había nadie", en: "Nobody home" }, done: { es: "Terminada", en: "Done" },
+  nos: { es: "No llegaste", en: "No-show" }, no: { es: "No pudo", en: "Could not" }, exp: { es: "Sin respuesta", en: "No reply" }, sm: { es: "Sin marcar", en: "Unmarked" }, cx: { es: "Cancelada", en: "Canceled" } };
+export type CaraOp = { foto: string | null; neg: string; st: Bi | null };
+export async function carasDeOps(userId: string, nums: string[]): Promise<Record<string, CaraOp>> {
+  if (!nums.length) return {};
+  const L = (await db().query<{ num: string; neg: string; foto: string | null; ped: EstPed | null; mesa: EstMesa | null; ent: boolean }>(
+    `select o.number as num, b.name as neg, ${FOTO} as foto, case when o.kind in ('order', 'market_order') then ${EST_PED} end as ped, o.mode = 'delivery' as ent,
+            case when o.kind in ('table', 'appointment', 'party', 'trip', 'night', 'private_event') then ${EST_MESA} end as mesa
+       from operations o join businesses b on b.id = o.business_id where o.user_id = $1 and o.number = any($2::text[]) limit 4`, [userId, nums.slice(0, 4)])).rows;
+  return Object.fromEntries(L.map((x) => [x.num, { foto: x.foto, neg: x.neg, st: x.ped === "hecho" && x.ent ? { es: "Entregado", en: "Delivered" } : x.ped ? PED_L[x.ped] : x.mesa ? MESA_L[x.mesa] : null }]));
+}
