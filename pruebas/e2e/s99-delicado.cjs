@@ -67,6 +67,7 @@ async function panelEquipo(V) {
    leyera una tabla con permisos por fila diría aquí que nada es reservado. Las dos mitades: lo
    reservado, tapado; lo normal, a la vista. El dealer es un negocio normal con una operación reservada: lo que mira solo el negocio falla ahí. */
 function renglones(DE, v, i) {
+  const otra = uno(`select number from operations where number ~ '^[A-Z]{1,2}-[0-9]+$' and business_id is not null and not negocio_delicado(business_id) and coalesce(details->>'neutro', '') <> 'true' limit 1`); // una operación normal, nombrada antes que la suya
   const Z = 8e12 + i * 100, id = (k) => Z + k, b = v.id, R = v.del, ND = uno(`select negocio_delicado('${b}')`) === 't', X = (t, cols, vals) => `insert into ${t} (${cols}) overriding system value values (${vals});`;
   const arma = [
     X('rentals', 'id, operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method', `${id(1)}, ${v.op}, '${b}', '${v.U}', 'hzl', 1, '{}'::jsonb, 100, 0, 1, 100, current_date, current_date, now(), 'pm_zzz'`),
@@ -89,7 +90,7 @@ function renglones(DE, v, i) {
     X('chat_messages', 'id, thread_id, sender, sender_user_id, body', `${id(17)}, ${v.hilo}, 'user', '${v.U}', 'zz'`),
     ...[['renta', 'rental', 1], ['entrega', 'delivery_incident', 11], ['firmar', 'drive_delivery', 2]].map(([q, k, x], j) => X('queue_items', 'id, queue, subject_kind, subject_id, city_id', `${id(20 + j)}, '${q}', '${k}', '${id(x)}', 'hzl'`)),
     ...[['sop', 'help_request', v.hid], ['ticket', 'support_case', v.kid], ['disputa', 'dispute', v.dis]].map(([q, k, x], j) => X('queue_items', 'id, queue, subject_kind, subject_id, city_id, status, decision, decided_at', `${id(23 + j)}, '${q}', '${k}', '${x}', 'hzl', 'decided', 'x', now()`)),
-    ...[['dispute_due', v.dis], ['hold_stuck', `liberar:${v.pago}`], ['entrega_stuck', `abierto:${v.op}`], ['refund_stuck', id(6)], ['hold_stuck', id(12)], ['refund_failed', `leg_charge_refunds:${id(18)}`], ['refund_stuck', `tope:${v.op}`], ['refund_stuck', 'cancelacion:zz', v.num]].map(([k, x, num], j) => X('money_alerts', 'id, kind, subject_id, city_id, amount_cents, detail', `${id(30 + j)}, '${k}', '${x}', 'hzl', 1, ${J(num ? { es: `Cita ${num}: revisa`, en: '' } : {})}`)),
+    ...[['dispute_due', v.dis], ['hold_stuck', `liberar:${v.pago}`], ['entrega_stuck', `abierto:${v.op}`], ['refund_stuck', id(6)], ['hold_stuck', id(12)], ['refund_failed', `leg_charge_refunds:${id(18)}`], ['refund_stuck', `tope:${v.op}`], ['refund_stuck', 'cancelacion:zz', v.num], ['refund_failed', id(6), otra]].map(([k, x, num], j) => X('money_alerts', 'id, kind, subject_id, city_id, amount_cents, detail', `${id(30 + j)}, '${k}', '${x}', 'hzl', 1, ${J(num === otra ? { es: `Después de ${otra} revisa ${v.num}`, en: '' } : num ? { es: `Cita ${num}: revisa`, en: '' } : {})}`)),
     X('leg_charge_refunds', 'id, charge_id, city_id, amount_cents, reason, idem_key', `${id(18)}, ${id(4)}, 'hzl', 10, 'zz prueba', 'zzlcr${S}${i}'`),
   ];
   const ay = `AY-${v.k}${S}`;
@@ -102,7 +103,7 @@ function renglones(DE, v, i) {
     ['hold_renewals', id(12), {}, '', null, R], ['offsession_charges', id(13), {}, '', null, R], ['gateway_refunds', id(14), {}, '', null, R], ['mandao_recurrence', id(15), {}, '', null, R], ['door_incident', id(16), {}, 'puerta.incidencia', null, ND],
     ['chat_message', id(17), { mensaje: 'oculto', hilo: v.hilo }, 'mensaje.ocultar', null, R], ['chat_message', id(17), { mensaje: 'oculto' }, 'mensaje.ocultar', null, true], ['support_thread', v.tk, {}, 'mensajes.leer', null, R], ['queue_item', id(20), {}, 'cola.tomado_vencio', null, R],
     ['case', id(20), {}, 'cola.tomar', null, R], ['case', id(21), {}, 'cola.tomar', null, R], ['case', id(22), {}, 'cola.tomar', null, R], ['case', id(23), {}, 'cola.tomar', null, R], ['case', id(24), {}, 'cola.tomar', null, R], ['case', id(25), {}, 'cola.tomar', null, R],
-    ...[30, 31, 32, 33, 34, 35, 36, 37].map((x) => ['money_alert', id(x), {}, 'dinero.alerta.resuelta', null, R]),
+    ...[30, 31, 32, 33, 34, 35, 36, 37, 38].map((x) => ['money_alert', id(x), {}, 'dinero.alerta.resuelta', null, R]),
     ['user', D, { incidencia: String(id(11)) }, 'repartidor.incidencia.resolver', null, R], ['user', D, { incidencia: String(id(11)), pedido: v.num }, 'repartidor.incidencia.abrir', null, R], ['user', D, { sancion: 'aviso', incidencia: String(id(11)) }, 'repartidor.sancion.aviso', null, R],
     ['user', D, { monto: 'x', tramo: String(id(3)) }, 'repartidor.reclamo', null, R], ['user', D, { estado: 'activa' }, 'usuario.levantar', null, false], ['user', D, { pedido: v.op, monto: 'x' }, 'repartidor.ajuste_pedido', null, false],
     ['media', 'zz', { cola: 'renta', caso: `rental:${id(1)}` }, 'fotos.privada.ver', null, R], ['media', 'zz', { cola: 'sop', caso: `help_request:${v.hid}` }, 'fotos.privada.ver', null, R], ['media', 'zz', { cola: 'cot', caso: `service_request:${id(7)}` }, 'fotos.privada.ver', null, R],
@@ -114,7 +115,7 @@ function renglones(DE, v, i) {
     ['category', 'NEG-SALUD', { estado: 'encendida' }, 'catalogo.cat', null, false], ['event', '1', { venta: 'abierta' }, 'evento.venta', null, false], ['staff', E, { role: 'admin' }, 'equipo.miembro', null, false], ['zz_clase_nueva', '1', { estado: 'x' }, 'zz', null, true],
   ];
   const lit = (x) => (x === null ? 'null::jsonb' : J(x));
-  const r = sql(`begin; set local session_replication_role = replica; delete from money_alerts where kind = 'dispute_due' and subject_id = '${v.dis}'; ${arma.join(' ')} set local role tolatino_app; select 'R' || a.n || '=' || coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (values ${F.map((x, j) => `(${j}, '${x[0]}'::text, '${x[1]}'::text, ${lit(x[2])}, '${x[3]}'::text, ${lit(x[4])}, '${x[6] ?? ''}')`).join(', ')}) a (n, target_kind, target_id, after, action, before, reason) order by a.n; rollback;`);
+  const r = sql(`begin; set local session_replication_role = replica; delete from money_alerts where kind = 'dispute_due' and subject_id = '${v.dis}'; update chat_threads set compa_reservado_at = ${R ? 'coalesce(compa_reservado_at, now())' : 'null'} where id = ${v.hilo}; ${arma.join(' ')} set local role tolatino_app; select 'R' || a.n || '=' || coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (values ${F.map((x, j) => `(${j}, '${x[0]}'::text, '${x[1]}'::text, ${lit(x[2])}, '${x[3]}'::text, ${lit(x[4])}, '${x[6] ?? ''}')`).join(', ')}) a (n, target_kind, target_id, after, action, before, reason) order by a.n; rollback;`);
   const m = new Map([...r.matchAll(/^R(\d+)=(true|false)$/gm)].map((x) => [Number(x[1]), x[2] === 'true']));
   F.forEach((x, j) => ok(m.get(j) === x[5], `${v.k}: la auditoría de ${x[0]} (${x[3] || 'sin acción'}${x[4] ? ', en lo de antes' : ''}), ${x[5] ? 'tapada' : 'a la vista'}`));
 }

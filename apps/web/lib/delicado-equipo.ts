@@ -101,7 +101,7 @@ export const SIN_RESERVA: [string, string][] = [
 ];
 /* El número de una cita, renta, inscripción… se reconoce por su forma (C-1042, T-88), esté donde esté; el de un pedido es solo cifras y se mira en las llaves que lo llevan. */
 const FORMA_DE_NUMERO = "\\m[A-Z]{1,2}-[0-9A-Z]+";
-/* La operación de la que habla una alerta de dinero, por lo que dice su sujeto o, si no, por el número que nombra su texto; y el cobro, cuando es de uno. `a`: el alias de
+/* La operación de la que habla una alerta de dinero, por lo que dice su sujeto; y el cobro, cuando es de uno. `a`: el alias de
    money_alerts. Las usan la auditoría y la lista de alertas (lib/dinero-alertas.ts). Aquí no se lee ninguna tabla con permisos por fila (cobros, mensajes…): quien usa la regla no
    siempre dice quién pide, y la base le contestaría «nada», que se leería como «no es reservado». Para eso están cobro_reservado() e hilo_reservado(): contestan sí o no, y sí si no saben. */
 export const OPERACION_DE_LA_ALERTA = (a: string) => `case
@@ -109,8 +109,9 @@ export const OPERACION_DE_LA_ALERTA = (a: string) => `case
     when ${a}.subject_id ~ '^(seg-anuncio-op|abierto|entrega|encargo|listo|reco_|cita|visita|recoger|mesa|sobra|tope|alc-vuelta):[0-9]{1,18}$' or (${a}.kind in ('visit_stuck', 'hold_stuck') and ${a}.subject_id ~ '^disputa:[0-9]{1,18}$') then split_part(${a}.subject_id, ':', 2)::bigint
     when ${a}.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then (select k.operation_id from leg_charge_refunds z join leg_charges k on k.id = z.charge_id where z.id = split_part(${a}.subject_id, ':', 2)::bigint)
     when ${a}.kind = 'hold_stuck' and ${a}.subject_id ~ '^[0-9]{1,18}$' then (select h.operation_id from hold_renewals h where h.id = entero_o_nulo(${a}.subject_id))
-    when ${a}.subject_id ~ '^deuda:[0-9]{1,18}$' then (select u.operation_id from refund_dues u where u.id = split_part(${a}.subject_id, ':', 2)::bigint)
-    else (select od.id from regexp_matches(${a}.detail->>'es', '${FORMA_DE_NUMERO}', 'g') fd (n) join operations od on od.number = fd.n[1] limit 1) end`;
+    when ${a}.subject_id ~ '^deuda:[0-9]{1,18}$' then (select u.operation_id from refund_dues u where u.id = split_part(${a}.subject_id, ':', 2)::bigint) end`;
+/* Lo último que se mira: el número que nombra su texto; si nombra varios, el reservado. */
+export const NUMERO_DE_LA_ALERTA = (a: string) => `(select od.id from regexp_matches(${a}.detail->>'es', '${FORMA_DE_NUMERO}', 'g') fd (n) join operations od on od.number = fd.n[1] order by coalesce(${OPERACION_DELICADA("od")}, false) desc limit 1)`;
 export const COBRO_DE_LA_ALERTA = (a: string) => `case
     when ${a}.subject_id ~ '^(aviso|captura|cobrada|cobrar|completar|corta|liberar|reparar|revisada):[0-9]{1,18}$' then split_part(${a}.subject_id, ':', 2)::bigint
     when ${a}.kind in ('refund_stuck', 'refund_failed') and ${a}.subject_id ~ '^((cuenta|mano):)?[0-9]{1,18}$' then (select f.payment_id from refunds f where f.id = substring(${a}.subject_id from '[0-9]+$')::bigint)
@@ -138,7 +139,7 @@ const RENGLONES_DE_DINERO = (a: string) => `when 'plan_subscription' then ${POR_
   when 'gateway_refunds' then (select ${CASO_DELICADO("case gr.subject_kind when 'offsession_charges' then (select oc.operation_id from offsession_charges oc where oc.id = gr.subject_id) when 'hold_renewals' then (select hw.operation_id from hold_renewals hw where hw.id = gr.subject_id) end", "gr.business_id")} from gateway_refunds gr where gr.id = entero_o_nulo(${a}.target_id))
   when 'refund' then (select cobro_reservado(rz.payment_id) from refunds rz where rz.id = entero_o_nulo(${a}.target_id))
   when 'refunds' then (select cobro_reservado(rz.payment_id) from refunds rz where rz.id = entero_o_nulo(${a}.target_id))
-  when 'money_alert' then (select ${CASO_DELICADO(OPERACION_DE_LA_ALERTA("ma"), "ma.business_id")} or exists (select 1 from (select ${COBRO_DE_LA_ALERTA("ma")}) pc (id) where pc.id is not null and cobro_reservado(pc.id)) from money_alerts ma where ma.id = entero_o_nulo(${a}.target_id))
+  when 'money_alert' then (select ${CASO_DELICADO(OPERACION_DE_LA_ALERTA("ma"), "ma.business_id")} or exists (select 1 from (select ${COBRO_DE_LA_ALERTA("ma")}) pc (id) where pc.id is not null and cobro_reservado(pc.id)) or exists (select 1 from operations ot where ot.id = ${NUMERO_DE_LA_ALERTA("ma")} and ${OPERACION_DELICADA("ot")}) from money_alerts ma where ma.id = entero_o_nulo(${a}.target_id))
   when 'recon_diff' then exists (select 1 from recon_diffs rd where rd.diff_key = ${a}.target_id and (${NEGOCIO_DELICADO("rd.business_id")} or (rd.ledger_ref ~ '^payment:[0-9]{1,18}$' and cobro_reservado(split_part(rd.ledger_ref, ':', 2)::bigint))))`;
 const RENGLONES_DE_REPARTO = (a: string) => `when 'rental' then (select bool_or(${CASO_DELICADO("ra.operation_id", "ra.business_id")}) from rentals ra left join operations oa on oa.id = ra.operation_id where ra.id = entero_o_nulo(${a}.target_id) or oa.number = ${a}.target_id)
   when 'drive_delivery' then ${POR_OPERACION("drive_deliveries", a)}
