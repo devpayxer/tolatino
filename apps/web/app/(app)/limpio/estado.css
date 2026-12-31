@@ -20,7 +20,7 @@
 [data-lc] .sl-dl dt{color:var(--g);flex:none;max-width:45%}
 [data-lc] .sl-dl dd{margin:0;text-align:right;font-weight:600;min-width:0;overflow-wrap:anywhere}
 [data-lc] .sl-dl dd span{display:block}
-[data-lc] .sl-ft{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+[data-lc] .sl-ft{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}[data-lc] .lf-lado .sl-ft{margin:16px 0 22px}
 [data-lc] .sl-ft span{width:84px;height:70px;border-radius:14px;background:var(--s) center/cover}
 [data-lc] .sl-filas{margin-top:20px}
 @media(min-width:1024px){[data-lc] .sl-cab>svg{width:92px;height:92px}}

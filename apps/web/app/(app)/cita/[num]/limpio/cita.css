@@ -9,7 +9,7 @@
 [data-lc] .lc-gde.ci-gde{white-space:normal;line-height:1.25;padding-top:8px;padding-bottom:8px}
 [data-lc] .ci-enl{justify-self:center;justify-content:center;white-space:normal;text-align:center}
 [data-lc] .ci-rojo{color:var(--tl-lim-rojo)}
-[data-lc] .ci-fotos{display:flex;gap:8px;flex-wrap:wrap}
+[data-lc] .ci-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 [data-lc] .ci-fotos span{width:72px;height:72px;border-radius:14px;background:var(--s) center/cover no-repeat}
 [data-lc] .ci-grande{display:block;width:100%;height:200px;border-radius:16px;background:var(--s) center/cover no-repeat}
 [data-lc] .ci-linea{list-style:none;padding:0;margin:22px 0 0}

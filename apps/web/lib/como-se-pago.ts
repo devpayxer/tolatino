@@ -93,5 +93,5 @@ export function dichoDelPago(p: PedidoVista, es: boolean, cerrado: boolean, fin:
     captured: E2(`Cobrado a tu ${tj2}${otro}.`, `Charged to your ${tj2}${otro}.`), failed: E2(`No se pudo cobrar a tu ${tj2}. No se te cobró nada.`, `Your ${tj2} could not be charged. You were not charged.`), released: E2("No se cobró nada.", "Nothing was charged."),
     refunded: E2(`Te devolvimos ${g.devuelto ?? g.monto} a tu ${tj2}.`, `We refunded ${g.devuelto ?? g.monto} to your ${tj2}.`), partially_refunded: E2(`Cobrado ${g.monto} a tu ${tj2}. Te devolvimos ${g.devuelto}.`, `${g.monto} charged to your ${tj2}. We refunded ${g.devuelto}.`),
   } as Record<string, string>)[g.estado] ?? E2(`Pago con ${tj2}.`, `Paid with ${tj2}.`)
-    : cerrado ? E2("No se cobró nada.", "Nothing was charged.") : fin && !p.noEntregado ? E2("Pagado en efectivo.", "Paid in cash.") : dl ? E2("Pagas en efectivo al recibir.", "You pay in cash on delivery.") : E2("Pagas en efectivo al recoger.", "You pay in cash at pickup.");
+    : cerrado ? E2("No se cobró nada.", "Nothing was charged.") : fin && !p.noEntregado ? (dl ? E2("Pagado en efectivo.", "Paid in cash.") : E2("Pagado en el local.", "Paid at the store.")) /* al recoger no consta cómo pagó */ : dl ? E2("Pagas en efectivo al recibir.", "You pay in cash on delivery.") : E2("Pagas en el local al recoger.", "You pay at the store at pickup.");
 }

@@ -127,7 +127,7 @@ export function PagarNuevo(p: DatosPagar) {
           <a className="lc-lnk" href="/privacidad" target="_blank" rel="noopener">{E2("Cómo usamos tus datos", "How we use your data")}</a></div> : null}
         {p.hayEnc ? <section data-encargo-condiciones className="lf-caja"><h3>{E2("Antes de enviar", "Before you send")}</h3>
           <Kv k={dl ? E2("Te lo entregan", "Delivered") : E2("Lo recoges", "Pickup")} v={F.paraE ?? E2("Elige el día y la hora", "Pick the day and time")} />
-          <Kv k={E2("Se cobra", "You’re charged")} v={p.conTarjeta ? (dl ? E2("Todo, cuando el negocio acepta", "All of it, when the business accepts") : E2("Cuando el negocio acepta", "When the business accepts")) : E2("En efectivo, al recoger", "In cash, at pickup")} />
+          <Kv k={E2("Se cobra", "You’re charged")} v={p.conTarjeta ? (dl ? E2("Todo, cuando el negocio acepta", "All of it, when the business accepts") : E2("Cuando el negocio acepta", "When the business accepts")) : E2("En el local, al recoger", "At the store, at pickup")} />
           <Kv k={E2("El negocio contesta antes del", "The business answers before")} v={F.contesta ?? "—"} /><Kv k={E2("Cancelas gratis hasta el", "Free cancellation until")} v={F.cancela ?? "—"} />
           <p className="lf-leg">{E2("Después de esa hora solo lo puede cancelar el negocio, y te devuelve lo cobrado.", "After that only the business can cancel it, and you get back what was charged.")}</p>
           {dl ? <p data-nadie-abre className="lf-leg"><b>{E2("Se entrega en la mano. Si nadie abre, el envío y la propina no se devuelven.", "It is handed to you. If nobody answers the door, the delivery fee and tip are not refunded.")}</b></p> : null}</section> : null}

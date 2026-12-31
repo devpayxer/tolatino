@@ -36,7 +36,7 @@ export function DineroCita({ p }: { p: DatosCita }) {
 export function CitaNueva(p: DatosCita) {
   const { hacer } = p;
   const { es, c, textos: T } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const B = barras(p, E2), Q = p.Q, nl = p.nl, aus = p.aus, X = cabeza(p, E2), fin = p.done || p.dead, enTaller = !!c.rubro && p.ok && !!c.paso && !p.urg, llega = p.aDom && !p.bellDom;
+  const B = barras(p, E2), Q = p.Q, nl = p.nl, aus = p.aus, X = cabeza(p, E2), fin = p.done || p.dead, remoto = p.sal?.tele || p.prof?.modo === "video" ? E2("Por video", "By video") : p.prof && p.prof.modo !== "oficina" ? E2("Por teléfono", "By phone") : null,  enTaller = !!c.rubro && p.ok && !!c.paso && !p.urg, llega = p.aDom && !p.bellDom;
   const hora = (m: number) => (llega ? franja12(m, m + 120, es) : hora12(m));
   const boton = (t: string, on: () => void, x: { gris?: boolean; off?: boolean } = {}) => <button type="button" className={x.gris ? "lc-b2 ci-sec" : "lc-gde ci-gde"} disabled={x.off} onClick={on}>{t}</button>;
   const ayuda = () => p.ir(`/cita/${c.numero}/ayuda`), estaba = E2("Sí estaba", "I was home"), hAyuda = p.acts.find(([i, l]) => i === "help" && l !== estaba);
@@ -106,9 +106,9 @@ export function CitaNueva(p: DatosCita) {
         {X.nota && <p className="lf-leg">{X.nota}</p>}
         {p.fijaTxt && <p data-pieza="no-cambia" className="lf-leg">{p.fijaTxt}</p>}
         <div className="lf-gru ci-gru">
-          <div className="lf-fila"><span className="lf-cir"><Ico n="pin" /></span><span className="lf-ft"><b data-dir-negocio={p.aDom ? undefined : "1"}>{p.sal?.tele ? E2("Por video", "By video") : p.aDom ? dir ?? (c.rubro === "auto" ? E2("Van a donde está tu carro", "They go where your car is") : E2("Van a tu casa", "They come to your home")) : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)}</b>
-            {p.aDom || p.sal?.tele || c.negocio.direccion || c.negocio.alConfirmar ? <small data-pieza={p.bellDom ? "a-domicilio" : undefined}>{c.negocio.nombre}{p.bellDom ? E2(", a domicilio", ", at your place") : ""}</small> : null}</span>
-            {llegar || (!p.aDom && !p.sal?.tele && c.negocio.direccion) ? <button type="button" className="lc-b2" onClick={llegar ? llegar[2] : p.llegar}>{E2("Cómo llegar", "Directions")}</button> : null}</div>
+          <div className="lf-fila"><span className="lf-cir"><Ico n="pin" /></span><span className="lf-ft"><b data-dir-negocio={p.aDom || remoto ? undefined : "1"}>{remoto ? remoto : p.aDom ? dir ?? (c.rubro === "auto" ? E2("Van a donde está tu carro", "They go where your car is") : E2("Van a tu casa", "They come to your home")) : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)}</b>
+            {p.aDom || remoto || c.negocio.direccion || c.negocio.alConfirmar ? <small data-pieza={p.bellDom ? "a-domicilio" : undefined}>{c.negocio.nombre}{p.bellDom ? E2(", a domicilio", ", at your place") : ""}</small> : null}</span>
+            {!remoto && (llegar || (!p.aDom && c.negocio.direccion)) ? <button type="button" className="lc-b2" onClick={llegar ? llegar[2] : p.llegar}>{E2("Cómo llegar", "Directions")}</button> : null}</div>
           <FilaLf i="msj" t={E2("Escribir al negocio", "Message the business")} onClick={() => p.ir(`/cuenta/mensajes/${c.negocio.id}?op=${encodeURIComponent(c.numero)}`)} />
           {c.negocio.telefono && <FilaLf i="tel" t={E2("Llamar", "Call")} onClick={p.llamar} />}
           {cambia && !fin && <FilaLf i="cal" t={p.vpFija ? cambia[1] : E2("Cambiar la hora", "Change the time")} onClick={cambia[2]} />}

@@ -23,7 +23,7 @@ const IC: Record<string, string> = { ord_sin_cobro: "card", biz_ord_sin_cobro: "
    En 2 semanas y No me avises. El id y el ciclo salen del enlace del aviso que guardó el servidor; el servidor vuelve a comprobar todo con la sesión. */
 const REC = /^\/cuenta\/vehiculos\/([0-9a-f-]{36})\?rec=([0-9a-f-]{36})&c=(\d{1,9})$/;
 const REC_CASA = /^\/cuenta\/casas\/[0-9a-f-]{36}\?rec=([0-9a-f-]{36})&c=(\d{1,9})$/;
-export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagina: boolean }) {
+export function Bandeja({ d, es, yo, pagina, caras }: { d: D; es: boolean; yo: Yo; pagina: boolean; caras?: Record<string, { nombre: string; foto: string | null }> /* cliente.limpio: de qué negocio es */ }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), limpio = useLimpio();
@@ -69,7 +69,7 @@ export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagi
   B.push({ type: "note", tone: "info", ic: "bell", s: E2("Qué te llega por teléfono lo eliges en Mi cuenta › Avisos.", "Choose what reaches your phone in My account › Notifications."), a: E2("Avisos", "Notifications"), onA: () => router.push("/cuenta/avisos") });
   if (limpio) {
     const cuando = (iso: string) => { const m = (ahora - Date.parse(iso)) / 60_000, dd = diaL(iso, yo.tz, es, ahora); return m < 1 ? E2("Ahora", "Now") : m < 60 ? E2(`Hace ${Math.floor(m)} min`, `${Math.floor(m)} min ago`) : dd === E2("Hoy", "Today") ? `${dd}, ${horaDe(iso, yo.tz, es)}` : dd; };
-    const filaL = (x: D["filas"][number]): Fila => { const a = rec(x) ?? recCasa(x), nuevo = !(x.leido || leidos.has(x.id)); return { key: x.id, forma: "avi", ic: IC[x.tpl] ?? "bell", t: x.title, lin: [x.body], vs: cuando(x.at), nuevo, on: x.href || nuevo ? () => abrir(x) : undefined,
+    const filaL = (x: D["filas"][number]): Fila => { const a = rec(x) ?? recCasa(x), nuevo = !(x.leido || leidos.has(x.id)), nb = caras?.[x.id]; return { key: x.id, forma: "avi", ic: IC[x.tpl] ?? "bell", ph: nb?.foto, t: nb?.nombre ?? x.title, lin: [(nb && x.body) || (nb ? x.title : x.body)], vs: cuando(x.at), nuevo, on: x.href || nuevo ? () => abrir(x) : undefined,
       acts: a ? [[a[0]![0], "negro", a[0]![2]], a[1]!, [E2("Más", "More"), "secondary", () => ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: [["clock", E2("Recordármelo en 2 semanas", "Remind me in 2 weeks"), a[2]![2]], ["close", E2("No me avises más de esto", "Stop reminding me about this"), a[3]![2]]] })]] : undefined }; };
     const L: Bloque[] = [];
     if (!d.filas.length) L.push({ type: "empty", ic: "bell", t: E2("No tienes avisos", "No notifications"), s: "" });

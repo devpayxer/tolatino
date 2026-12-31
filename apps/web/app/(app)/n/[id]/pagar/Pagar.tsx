@@ -497,8 +497,9 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     // Lo que el dibujo nuevo dice con sus palabras (la vista de siempre sigue con «hold» y «cta»): los montos, los plazos y cuándo se cobra son los mismos.
     const quien = m.negocio.nombre, apartado = E2(`${money(total)} quedan apartados en tu tarjeta`, `${money(total)} is held on your card`), sueltan = E2("se sueltan solos", "it is released on its own");
     const antesDel = hayEnc ? (contesta ? E2(` antes del ${cuandoT(contesta)}`, ` before ${cuandoT(contesta)}`) : E2(" a tiempo", " in time")) : plazo && !conF ? ` ${antesDe(plazo.abre && plazo.abre.ymd === plazo.hasta.ymd ? { ...plazo.hasta, dias: plazo.abre.dias } : plazo.hasta, es)}` : E2(" a tiempo", " in time");
-    const holdL = !conTarjeta ? E2(`Pagas ${money(total)} en efectivo.`, `You pay ${money(total)} in cash.`) : (enP && !conAlergia) || (auto && !conF) ? hold
-      : `${apartado}${hayEnc && dl ? E2(", con el envío y la propina", ", delivery fee and tip included") : ""}. ${E2(`Si el negocio no ${enP || hayEnc ? "contesta" : "acepta"}${antesDel}, ${sueltan}.`, `If the business doesn’t ${enP || hayEnc ? "answer" : "accept"}${antesDel}, ${sueltan}.`)}`;
+    const cobraL = conAlergia ? E2("Se cobra cuando el negocio conteste.", "You are charged when the business answers.") : E2("Se cobra cuando el negocio acepte.", "You are charged when the business accepts.");
+    const holdL = !conTarjeta ? (dl ? E2(`Pagas ${money(total)} en efectivo.`, `You pay ${money(total)} in cash.`) : E2(`Pagas ${money(total)} en el local.`, `You pay ${money(total)} at the store.`)) : (enP && !conAlergia) || (auto && !conF) ? hold
+      : `${apartado}${hayEnc && dl ? E2(", con el envío y la propina", ", delivery fee and tip included") : ""}. ${cobraL} ${E2(`Si no ${enP || hayEnc || conAlergia ? "contesta" : "acepta"}${antesDel}, ${sueltan}.`, `If they don’t ${enP || hayEnc || conAlergia ? "answer" : "accept"}${antesDel}, ${sueltan}.`)}`;
     const ctaL = conAlergia || conF && !paraOtro ? cta : cta.replace(/^Enviar pedido/, "Hacer pedido");
     const D2: DatosPagar = {
       es, m, vacio: !!cart && !lines.length, lines, volver, aqui, cantidad: intento.current.total === null && !enviando ? cantidad : null, precioDe: (l) => C.unit(m.items[l.id]!, l.ch) * l.q, resumenDe,
@@ -521,7 +522,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
       parada: par ? { par, paradas, hp, local: est.canOrd || !!est.otroDia, elegir: (id) => { setParG(id); guardarParadaElegida(biz, id); setHp(null); setHoraE(null); setErrF(null); setError(null); } } : null,
       fuera: hayEnc && dirNoE ? dirNoE : null, bloqueo, aviso: bloqueo && !soloP ? bloqueo : ENT.hasFree && dl && !OD && !soloP ? ENT.freeNote : null, pct: ENT.hasFree ? ENT.freePct : null,
       drop: dropE, setDrop, at, togAt, AT: AT.map(([k, a, b]) => ({ k, l: es ? a : b })), nota, setNota, guardar, setGuardar,
-      propina: tipOn ? { ops: ["15", "18", "20"].map((x) => ({ k: `p${x}`, l: `${x}%`, c: Math.round((C.sub * Number(x)) / 100) })), k: tip, c: tipC, elegir: setTip, otra: tipAmt, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); }, mal: (t) => malEscrito(E2, t, leePropina) ?? null, dd: !!OD } : null,
+      propina: tipOn ? { ops: ["0", "15", "18", "20"].map((x) => ({ k: `p${x}`, l: x === "0" ? E2("Nada", "None") : `${x}%`, c: Math.round((C.sub * Number(x)) / 100) })), k: tip, c: tipC, elegir: setTip, otra: tipAmt, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); }, mal: (t) => malEscrito(E2, t, leePropina) ?? null, dd: !!OD } : null,
       drive: OD ? { acepta: avisosDD, cambia: () => { setAvisosDD(!avisosDD); setErrDD(false); setError(null); }, err: errDD } : null,
       alergias, alergia, setAlergia: (v) => { setAlergia(v); setError(null); },
       edad: conAlcohol ? { vigente: vigenteE, fecha: fechaN, setFecha: (v) => { setFechaN(v); setErrEdad(null); }, confirma: confirmaE, setConfirma: (v) => { setConfirmaE(v); setError(null); setErrEdad(null); }, err: errEdad, pagoAlc, quitar: () => quitarAlcohol([]) } : null,

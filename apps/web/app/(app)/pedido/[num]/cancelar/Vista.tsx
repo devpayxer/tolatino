@@ -14,7 +14,7 @@ export function CancelarNuevo(c: DatosCancelar) {
   if (!c.libre) {
     const cocina = c.p.status === "confirmed" && c.p.stage !== "on_the_way" && c.p.stage !== "ready"; // ya la aceptó: solo el negocio la puede cancelar
     return <Hoja {...x} t={cocina ? E2("Ya lo están preparando", "They are already preparing it") : c.box?.t.replace(/\.$/, "") ?? c.t} pie={cocina ? <button type="button" className="lc-gde" onClick={c.escribir}>{E2("Escribirle al negocio", "Message the business")}</button> : <button type="button" className="lc-gde" onClick={c.volver}>{E2("Volver al pedido", "Back to order")}</button>}>
-      {cocina ? <p className="lp-can">{E2(`Para cancelarlo ahora, habla con ${n}.`, `To cancel it now, talk to ${n}.`)}{c.p.pago ? E2(" Si te dice que sí, te devolvemos todo.", " If they say yes, we refund everything.") : ""}</p> : c.box?.s ? <p className="lp-can">{c.box.s}</p> : null}
+      {cocina ? <p className="lp-can">{E2(`Para cancelarlo ahora, habla con ${n}.`, `To cancel it now, talk to ${n}.`)}{["held", "captured", "partially_refunded"].includes(c.p.pago?.estado ?? "") ? E2(" Si te dice que sí, te devolvemos todo.", " If they say yes, we refund everything.") : ""}</p> : c.box?.s ? <p className="lp-can">{c.box.s}</p> : null}
       {cocina && c.llamar ? <FilaLf i="tel" t={E2("Llamar al negocio", "Call the business")} onClick={c.llamar} /> : null}</Hoja>;
   }
   return <Hoja {...x} t={c.t} pie={<><button type="button" className="lc-b2" onClick={c.volver}>{E2("No, volver", "No, go back")}</button><button type="button" className="lc-gde" disabled={c.enviando} onClick={c.si}>{c.enviando ? E2("Cancelando…", "Cancelling…") : E2("Sí, cancelar", "Yes, cancel")}</button></>}>

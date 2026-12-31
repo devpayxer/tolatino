@@ -24,6 +24,7 @@ import { useAhora } from "@/lib/ahora";
 import { normalizarDatos } from "@/lib/texto-datos";
 import { useMensajesVivo } from "@/lib/vivo-cliente";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { Ico } from "@tolatino/ui/limpio-formas";
 import { HojaForma } from "../../limpio/HojaForma";
 import { useLimpio, useRotulo } from "../../limpio/Interruptor";
 
@@ -123,7 +124,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
     return (<>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />
       <Marco es={es} code="USR-MENSAJES" t={c.negocio.nombre} s="" back="/cuenta/mensajes" blocks={L} yo={yo} ui={ui}
-        der={<button type="button" className="cl-red" aria-label={E2("Más", "More")} onClick={() => ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: [["store", E2("Ver el negocio", "See the business"), () => router.push(`/n/${c.negocio.id}`)], ...(hilo ? [["help", E2("Reportar conversación", "Report conversation"), () => setRep(true)] as [string, string, () => void]] : [])] })}><span aria-hidden="true">•••</span></button>} />
+        der={<>{c.negocio.telefono ? <a className="cl-red" aria-label={E2("Llamar", "Call")} href={`tel:${c.negocio.telefono}`}><Ico n="tel" /></a> : null}<button type="button" className="cl-red" aria-label={E2("Más", "More")} onClick={() => ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: [["store", E2("Ver el negocio", "See the business"), () => router.push(`/n/${c.negocio.id}`)], ...(hilo ? [["help", E2("Reportar conversación", "Report conversation"), () => setRep(true)] as [string, string, () => void]] : [])] })}><span aria-hidden="true">•••</span></button></>} />
       {rep && hilo ? <HojaForma es={es} t={E2("¿Por qué la reportas?", "Why are you reporting it?")} cerrar={() => setRep(false)} bloques={[{ type: "form", fields: [{ k: E2("Escoge", "Choose"), v: "", onV: () => undefined, chips: RZ.map(([k, l]) => ({ l, on: motivo === k, onClick: () => setMotivo(k) })) }] },
         { type: "note", s: E2("To'Latino solo la lee si la reportas.", "To'Latino only reads it if you report it.") }, { type: "acts", btns: [[E2("Reportar", "Report"), "primary", "", mandar, !motivo || pend]] }]} /> : null}
       <div ref={fin} />

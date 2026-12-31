@@ -20,7 +20,7 @@ export const DecideL = ({ x, ocupado }: { x: DecideV; ocupado: boolean }) => <di
   {x.botones.length ? <div className="sl-hace">{x.botones.map((b, n) => <button key={b.t} type="button" className={n ? "lc-b2" : "lc-gde"} disabled={ocupado || b.off} onClick={b.al}>{b.t}</button>)}</div> : null}</div>;
 
 export function ViajeLimpio(p: { es: boolean; t: string; numero: string; negocio: string; volver: () => void; dibujo: ReactNode; franja: ReactNode; flash: string | null; aviso: string | null; error: string | null; sup: string; estado: string; color: string; h1: string; d: string; pasos: { label: string; time: string; state: string }[];
-  decide: DecideV[]; grande: Boton | null; acciones: AccionV[]; cancelar: { t: string; d: string; no: string; si: string; abre: string; abierto: boolean; onAbre: (x: boolean) => void; al: () => void } | null; filas: [string, string][]; fotos: string[]; dinero: { v: string; est: string; tarjeta: string | null; incluye: string | null }; ocupado: boolean; hojas: ReactNode }) {
+  decide: DecideV[]; grande: Boton | null; acciones: AccionV[]; cancelar: { t: string; d: string; no: string; si: string; abre: string; abierto: boolean; onAbre: (x: boolean) => void; al: () => void } | null; filas: [string, string][]; fotos: string[]; dinero: { v: string | null /* sin precio todavía, ningún monto */; est: string; tarjeta: string | null; incluye: string | null }; ocupado: boolean; hojas: ReactNode }) {
   const { es } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), ahora = p.pasos.findIndex((x) => x.state === "current"), cx = p.cancelar;
   return (
     <div data-lc="" data-screen-label="APP-NEG-TRANS-ESTADO" className="lf-raiz"><div className="lf-pag lf-media">
@@ -36,7 +36,7 @@ export function ViajeLimpio(p: { es: boolean; t: string; numero: string; negocio
       </div>
       <aside className="lf-lado"><section data-screen-label="Viaje · tu viaje"><h2>{p.t}</h2><DatosL L={p.filas.map(([k, v]) => [claveL(k), mayu(comas(v))])} /></section>
         {p.fotos.length ? <div data-screen-label="Mudanza · fotos" className="sl-ft">{p.fotos.map((u) => <span key={u} style={{ backgroundImage: fotoFondo(u, 84) }} />)}</div> : null}
-        <section data-screen-label="Viaje · tu dinero"><h2>{E2("Tu dinero", "Your money")}</h2><Kv k={E2("Precio cerrado", "Fixed price")} v={p.dinero.v} />{p.dinero.est ? <p className="lc-gris">{[enFrase(p.dinero.est), p.dinero.tarjeta].filter(Boolean).join(", ")}</p> : null}{p.dinero.incluye ? <p className="lf-leg">{comas(p.dinero.incluye)}</p> : null}</section></aside></div>
+        {p.dinero.v || p.dinero.est || p.dinero.incluye ? <section data-screen-label="Viaje · tu dinero"><h2>{E2("Tu dinero", "Your money")}</h2>{p.dinero.v ? <Kv k={E2("Precio cerrado", "Fixed price")} v={p.dinero.v} /> : null}{p.dinero.est ? <p className="lc-gris">{[enFrase(p.dinero.est), p.dinero.tarjeta].filter(Boolean).join(", ")}</p> : null}{p.dinero.incluye ? <p className="lf-leg">{comas(p.dinero.incluye)}</p> : null}</section> : null}</aside></div>
     </div>{p.hojas}</div>
   );
 }

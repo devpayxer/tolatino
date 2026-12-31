@@ -64,6 +64,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: 
         fl("shield", E2("Avisos de moderación", "Moderation notices"), E2("Lo que ocultamos y tus apelaciones", "What we hid and your appeals"), "/cuenta/moderacion")] },
       { type: "sec", t: E2("Tu negocio", "Your business") }, { type: "rows", rows: [
         fl("store", E2("Publica tu negocio", "List your business"), E2("Pro, 30 días gratis, sin tarjeta", "Pro, free for 30 days, no card"), "/publica"),
+        fl("shield", E2("Recuperar mi negocio", "Claim my business"), E2("Si ya sale en To'Latino y no lo manejas tú", "If it is already on To'Latino and you don’t run it"), "/recuperar/buscar?q="),
         ...pasar.map((n) => fl("users", E2("Pasar mi negocio a otra persona", "Hand over my business"), n.name, `/cuenta/ajustes/negocio/${n.id}/pasar`))] },
       { type: "acts", btns: [[E2("Cerrar sesión", "Sign out"), "secondary", "", () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir })]] },
       { type: "pieza", el: <button type="button" className="cl-enlace" onClick={() => ir("/cuenta/ajustes/borrar")}>{E2("Borrar mi cuenta", "Delete my account")}</button> }]} />;

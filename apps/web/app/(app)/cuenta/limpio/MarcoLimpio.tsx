@@ -29,7 +29,7 @@ const ingles = (s: string) => s.replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|
 const frase = (s: string | null | undefined) => junto(ingles(enFrase((s ?? "").replace(/··/g, "••")).replace(/(?<!\p{L})\p{Ll}{1,2}(?=-\d{3})/gu, (m) => m.toUpperCase()).replace(/ [YOA] (?=\p{Ll})/gu, (m) => m.toLowerCase()).replace(/ · /g, ", ").replace(/^([¿¡])(\p{L})/u, (_, a: string, l: string) => a + l.toUpperCase())));
 function Lado({ r, grande }: { r: Fila; grande: boolean }) {
   if (r.izq) return <span className="cl-foto cl-ilus" aria-hidden="true">{r.izq}</span>;
-  if (r.forma === "avi") return <span className="cl-foto cl-favi" aria-hidden="true"><Ik n={r.ic ?? "bell"} s={26} /></span>;
+  if (r.forma === "avi") return <span className="cl-foto cl-favi" aria-hidden="true"><Ik n={r.ic ?? "bell"} s={26} />{r.ph ? <span className="cl-img" style={{ backgroundImage: UI.fotoFondo(r.ph, 56) }} /> : null}</span>;
   if (r.date) return <span className="cl-fecha" data-si={r.dbg ? "" : undefined}><small>{frase(r.date.mo)}</small><b>{r.date.dd}</b></span>;
   if (r.ph !== undefined) return <span className={grande ? "cl-foto" : "cl-cir"} data-gente={r.gente ? "" : undefined}>
     {r.gente || r.phIc ? <span aria-hidden="true">{r.phIc ? <Ico n="img" /> : r.ini ?? ""}</span> : <SinFoto s={grande ? 34 : 22} />}{r.ph ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: UI.fotoFondo(r.ph, grande ? 72 : 46) }} /> : null}</span>;

@@ -1,7 +1,7 @@
 import "server-only";
 import { PLAN_COBRO_SQL } from "./planes";
 import { qAcceso, txAcceso } from "./acceso-db";
-import { FOTO_NEG } from "./foto-se-ve";
+import { FOTO_ITEM, FOTO_NEG } from "./foto-se-ve";
 import { QUEDA_PRECIO } from "./fotos-privadas";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
@@ -26,7 +26,7 @@ const FOTO = FOTO_NEG("b");
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
 export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
-export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; otro: boolean /* F-1 · esa fecha es de un pedido para otro día, no de un encargo */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean; may: boolean /* al por mayor */; real: number | null /* mercado: el total ya pesado */ };
+export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; plato: string | null /* la foto del primer plato que la tiene */; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; otro: boolean /* F-1 · esa fecha es de un pedido para otro día, no de un encargo */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean; may: boolean /* al por mayor */; real: number | null /* mercado: el total ya pesado */ };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
   when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
@@ -41,6 +41,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
       `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
+              (select f.u from (select l.id, ${FOTO_ITEM("i")} as u from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id) f where f.u is not null order by f.id limit 1) as plato,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
               (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para, exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase in ('apertura', 'fogon', 'semana', 'parada')) as otro,

@@ -1,7 +1,7 @@
 # Cliente nuevo, sección 3 · pagar, pedido, citas y reservas, Mi cuenta y avisos: lista de funciones de hoy, marcada
 
 Regla LV: diseño nuevo con las mismas funciones. `[x]` = está en la pantalla nueva y hace lo mismo. `[~]` = está, con otra forma o en otro sitio; se dice cuál.
-`[ ]` = falta; lo decide el fundador. Todo va detrás de `cliente.limpio`, apagado. Rutas bajo `apps/web/app/(app)/`. Marcado leyendo el código; lo visto en pantalla está en las capturas.
+`[fuera]` = no va en el dibujo nuevo (decidido el 31 dic). Todo va detrás de `cliente.limpio`, apagado. Rutas bajo `apps/web/app/(app)/`. Marcado leyendo el código; lo visto en pantalla está en las capturas.
 Comparado (BU), como dice el plan: DoorDash y Uber Eats (pagar y pedido), Fresha y Airbnb (cuenta).
 Repasada el 31 dic contra el código, después de igualar las pantallas al modelo aprobado (MJ).
 - [x] P-01 · Sin sesión: va a /entrar?volver=/pedido/{num} · !u
@@ -236,7 +236,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [~] C-45 · «Buscar otra hora» · no/exp/cx sin plan (botón «Volver a reservar»)
 - [x] C-46 · «Listo aprox. {hora}» · c.eta
 - [x] C-47 · «QUÉ TRAER / TEN A MANO» y «CÓMO PREPARARTE» · doctores ok/pend/alt
-- [ ] C-48 · Línea de tiempo (solicitud, confirmación, cita, calificas; variantes auto/hogar y profesionales con hora) · siempre (sin línea de tiempo con horas; en carro y hogar quedan barras cortas)
+- [fuera] C-48 · Línea de tiempo (solicitud, confirmación, cita, calificas; variantes auto/hogar y profesionales con hora) · siempre (sin línea de tiempo con horas; en carro y hogar quedan barras cortas)
 - [~] C-49 · «TU CITA»: foto o inicial de silla/negocio, con quién, dirección o «A DOMICILIO» · siempre (fila del sitio (dirección, negocio, «Cómo llegar»); «Con» va en la caja)
 - [~] C-50 · Filas: servicio/opciones, extras, cuándo, con, vehículo, placa, VIN, seguro, respuestas, dónde, entregar en, para, nota, presupuesto, total; variantes pro y salud (paciente, sesión, precio) · según datos (en la caja; «dónde» pasa a la fila del sitio (sin la referencia del lugar; una cita a distancia ya no dice «A distancia»); «para» no sale si es para ti)
 - [x] C-51 · Fotos adjuntas de la cita · c.fotos
@@ -344,7 +344,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [x] R-24 · «HORAS CON MESA ESE DÍA» (chips → reservar) · no/exp/cancelada por el negocio
 - [x] R-25 · «OTROS RESTAURANTES CON MESA»: foto, rating, millas, hora · lost y hay
 - [x] R-26 · «Avísame si se libera a esa hora» / «Estás en la lista de espera» + Salir · lost, espera puede/anotada
-- [ ] R-27 · Línea de pasos con hora real · pend/ok/alt/in/done/nos (sin línea de pasos con hora)
+- [fuera] R-27 · Línea de pasos con hora real · pend/ok/alt/in/done/nos (sin línea de pasos con hora)
 - [x] R-28 · «¿VAS TARDE?» 5/10/15 min, «Avisar a {negocio}»; ya avisado · ok, hoy, faltan ≤120 min
 - [~] R-29 · «DETALLES»: nombre, personas, área, ocasión, necesidades, nota; «Te avisamos por SMS al …» · siempre; SMS si r.sms (en la caja: mesa, día y hora (nombre solo si es para otra persona); ya no sale «Te avisamos por SMS al…»)
 - [~] R-30 · «RECUERDA»: tolerancia, cambiar/cancelar gratis hasta N h, garantía o sin depósito · ok/pend (reglas en letra chica bajo la caja, sin «RECUERDA»)
@@ -371,7 +371,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [~] KX-07 · «Cerrar sesión» del menú con hoja de confirmar · escritorio · cuenta/Marco.tsx:130 · «¿Cerrar sesión?» / «Para volver a entrar te pedimos tu teléfono.» (ya no está en el menú: en la portada de Mi cuenta y en Ajustes)
 - [~] KX-08 · h1 + subtítulo; enlace «Volver» si hay back · escritorio · cuenta/Marco.tsx:138 · data-screen-label="Mi cuenta · título" (misma barra «‹ Título», sin subtítulo)
 - [~] KX-09 · botón de acción junto al título (Mi perfil, Agregar, Reportar) · SOLO escritorio y si la pantalla pasa act · cuenta/Marco.tsx:142 · Button secondary («Agregar» sale arriba también en el teléfono; lo demás solo en computadora)
-- [ ] KX-10 · tarjetas de la derecha (título, texto, filas, botón) · SOLO escritorio · cuenta/Marco.tsx:99 · data-screen-label = label o "Mi cuenta · tarjeta" (las tarjetas de la derecha no se pintan: invitar y el negocio del chat tienen fila u opción; la zona de entrega y la regla de avisos no salen)
+- [fuera] KX-10 · tarjetas de la derecha (título, texto, filas, botón) · SOLO escritorio · cuenta/Marco.tsx:99 · data-screen-label = label o "Mi cuenta · tarjeta" (las tarjetas de la derecha no se pintan: invitar y el negocio del chat tienen fila u opción; la zona de entrega y la regla de avisos no salen)
 - [x] KX-11 · barra fija abajo con el botón principal · SOLO teléfono y si hay bar · cuenta/Marco.tsx:168 · data-screen-label="Mi cuenta · barra"
 - [x] KX-12 · aviso emergente, 3.2 s (abajo en teléfono, arriba en escritorio) · tras cada acción · cuenta/Marco.tsx:84 · role="status"
 - [~] KX-13 · hoja de confirmar: título, sub, cuerpo opcional, botón sí; cierra con X (Cerrar), fondo o «Cancelar» (salvo sinNo); hoja abajo en teléfono, ventana 560 en escritorio · ui.setHoja · cuenta/Marco.tsx:186 · role="dialog" aria-label=título (el botón de salir dice «No»)
@@ -457,7 +457,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 ## Citas y reservas /cuenta/citas — KC
 - [x] KC-01 · ?f=past y ?antes= · URL · cuenta/citas/page.tsx:17 · f
 - [~] KC-02 · chips «Próximas · n», «Pasadas · n» · siempre · cuenta/citas/Citas.tsx:23 · chips (pestañas sin número)
-- [ ] KC-03 · nota «Algunas se confirman al instante…» · próximas con filas · cuenta/citas/Citas.tsx:24 · texto (no sale la nota «algunas se confirman al instante…»)
+- [fuera] KC-03 · nota «Algunas se confirman al instante…» · próximas con filas · cuenta/citas/Citas.tsx:24 · texto (no sale la nota «algunas se confirman al instante…»)
 - [x] KC-04 · estados: pend, alt, ok, in, taller, espera, listo, rev, nadie, done, nos, no, exp, sm, cx (etiquetas en el código) · c.st · cuenta/citas/Citas.tsx:12 · textos
 - [~] KC-05 · frase por estado: esperando respuesta, proponen cambio, no pudo (cita/restaurante), en el taller, esperan tu OK, carro listo, revisa y confirma, sin marcar (con/sin plan), no respondieron (depósito devuelto/no se cobró) · c.st · cuenta/citas/Citas.tsx:26 · textos (el estado va en la píldora, sin la frase; el dinero de sin respuesta y sin marcar sigue)
 - [~] KC-06 · fila con caja de fecha (oscura si próxima), negocio, servicio «con X» o «Mesa para n», día y hora; abre /privado, /noche, /viaje, /fiesta, /cita o /reserva/{num} · tipo · cuenta/citas/Citas.tsx:32 · c.num (foto del negocio en vez de la caja de fecha)
@@ -505,7 +505,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [x] KD-05 · vacío «Sin direcciones» · 0 · cuenta/direcciones/Direcciones.tsx:31 · texto
 - [~] KD-06 · «Agregar dirección» → /cuenta/direcciones/nueva · siempre · cuenta/direcciones/Direcciones.tsx:32 · texto (un solo «Agregar» arriba (hoja))
 - [~] KD-07 · «Agregar»; volver a `volver` o /cuenta · escritorio · cuenta/direcciones/Direcciones.tsx:36 · «Agregar» (igual que KD-06)
-- [ ] KD-08 · tarjeta ZONA DE ENTREGA con códigos postales · escritorio y zona · cuenta/direcciones/Direcciones.tsx:37 · data-screen-label="Direcciones · zona" (no salen la zona de entrega ni sus códigos postales)
+- [fuera] KD-08 · tarjeta ZONA DE ENTREGA con códigos postales · escritorio y zona · cuenta/direcciones/Direcciones.tsx:37 · data-screen-label="Direcciones · zona" (no salen la zona de entrega ni sus códigos postales)
 
 ## Dirección nueva/editar /cuenta/direcciones/[id] — KDE
 - [x] KDE-01 · «nueva» o editar; ajena → 404 · id · cuenta/direcciones/[id]/page.tsx:20 · notFound
@@ -523,7 +523,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [x] KDE-13 · «No la encontramos así…» · sin resultados · ../_dir/DireccionCampo.tsx:104 · role=status
 - [x] KDE-14 · «Usar mi ubicación» (buscando / sin permiso / no hay dirección) · GPS · ../_dir/DireccionCampo.tsx:108 · [data-accion="mi-ubicacion"]
 - [x] KDE-15 · mapa con pin ajustable y «Volver al punto de la dirección»; aviso si queda muy lejos · origen · ../_dir/DireccionCampo.tsx:124 · [data-pieza="mapa-pin"]
-- [ ] KDE-16 · muestra lugar y estado bajo el código postal · sugerencia elegida · ../_dir/DireccionCampo.tsx:122 · texto (no se muestran lugar y estado bajo el código postal)
+- [fuera] KDE-16 · muestra lugar y estado bajo el código postal · sugerencia elegida · ../_dir/DireccionCampo.tsx:122 · texto (no se muestran lugar y estado bajo el código postal)
 
 ## Guardados /cuenta/guardados — KG
 - [x] KG-01 · ?f=biz|items|vac|nov|pub|evt|vel · URL · cuenta/guardados/page.tsx:20 · f
@@ -691,7 +691,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [~] KPF-10 · «Guardar cambios»/«Guardando…» en barra · teléfono · cuenta/perfil/Perfil.tsx:75 · Mi cuenta · barra (el botón va en la página, no en barra)
 
 ## Cambiar número /cuenta/perfil/telefono — KTL
-- [ ] KTL-01 · indicador de 2 pasos · siempre · cuenta/perfil/telefono/Telefono.tsx:40 · «PASO 1 DE 2» (sin indicador de 2 pasos)
+- [fuera] KTL-01 · indicador de 2 pasos · siempre · cuenta/perfil/telefono/Telefono.tsx:40 · «PASO 1 DE 2» (sin indicador de 2 pasos)
 - [~] KTL-02 · número actual · paso 1 · cuenta/perfil/telefono/Telefono.tsx:52 · texto (no sale en esta pantalla; se ve en Perfil)
 - [x] KTL-03 · número nuevo; errores «Escribe los 10 números.», «Es el mismo número que ya tienes.», del servidor (cuenta existente) · paso 1 · cuenta/perfil/telefono/Telefono.tsx:53 · placeholder (570) 555-0199
 - [~] KTL-04 · 3 filas «Qué pasa al cambiarlo» · paso 1 · cuenta/perfil/telefono/Telefono.tsx:54 · texto (una sola nota en vez de las 3 filas)
@@ -724,9 +724,9 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 - [~] KA-17 · horas esperadas en consultorio: «Ver las horas» (si avisada), «Quitar» · horas · cuenta/avisos/Avisos.tsx:113 · textos («Ver las horas» al tocar la fila)
 - [x] KA-18 · tu número en la fila de hoy, «Ver mi lugar» · lugar · cuenta/avisos/Avisos.tsx:118 · texto
 - [x] KA-19 · alertas de búsqueda y vacantes, YA TE AVISAMOS, «Quitar» · alertas · cuenta/avisos/Avisos.tsx:121 · texto
-- [ ] KA-20 · nota «No tienes alertas…» · nada · cuenta/avisos/Avisos.tsx:125 · texto (sin alertas no sale nada)
+- [fuera] KA-20 · nota «No tienes alertas…» · nada · cuenta/avisos/Avisos.tsx:125 · texto (sin alertas no sale nada)
 - [x] KA-21 · interruptor «De 10 PM a 7 AM» · siempre · cuenta/avisos/Avisos.tsx:126 · role=switch
-- [ ] KA-22 · tarjeta «Nunca publicidad por aquí.» · escritorio · cuenta/avisos/Avisos.tsx:128 · data-screen-label="Avisos · regla" (no sale «Nunca publicidad por aquí»)
+- [fuera] KA-22 · tarjeta «Nunca publicidad por aquí.» · escritorio · cuenta/avisos/Avisos.tsx:128 · data-screen-label="Avisos · regla" (no sale «Nunca publicidad por aquí»)
 
 ## Ajustes /cuenta/ajustes — KAJ
 - [~] KAJ-01 · Idioma: «Español»/«English» (cookie tl_lang + cuenta) · siempre · cuenta/ajustes/Ajustes.tsx:32 · botones (se elige en una hoja)
@@ -751,7 +751,7 @@ Repasada el 31 dic contra el código, después de igualar las pantallas al model
 ## Borrar mi cuenta /cuenta/ajustes/borrar — KB
 - [x] KB-01 · ya programado: «Tu cuenta se borra el …» (texto distinto si lo programó el equipo) · delete_at; d.admin · cuenta/ajustes/borrar/Borrar.tsx:60 · texto
 - [x] KB-02 · «Cancelar el borrado» → /cuenta · programado y no admin · cuenta/ajustes/borrar/Borrar.tsx:62 · texto
-- [ ] KB-03 · indicador de 3 pasos · no programado · cuenta/ajustes/borrar/Borrar.tsx:90 · «PASO n DE 3» (sin indicador de 3 pasos)
+- [fuera] KB-03 · indicador de 3 pasos · no programado · cuenta/ajustes/borrar/Borrar.tsx:90 · «PASO n DE 3» (sin indicador de 3 pasos)
 - [x] KB-04 · motivo opcional (5 chips) · paso 1 · cuenta/ajustes/borrar/Borrar.tsx:93 · «Ya no la uso»
 - [x] KB-05 · atajo «Ver avisos» · motivo avisos · cuenta/ajustes/borrar/Borrar.tsx:96 · texto
 - [x] KB-06 · atajo «Mi ciudad» · motivo ciudad · cuenta/ajustes/borrar/Borrar.tsx:97 · texto

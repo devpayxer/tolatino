@@ -85,6 +85,8 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
     await parte('3 · Tarjeta, cupón y propina', async () => { NN.sinTopeDePedidos(tel); await alPago(m, 2, 'delivery');
       const cup = m.locator('[data-cupon] button').first(); await hidratado(cup); await cup.click(); const h = m.getByRole('dialog').first(); await hidratado(h.locator('input').first()); await h.locator('input').first().fill(CUPON); await toca(h.locator('.lc-gde')); await h.waitFor({ state: 'detached' });
       ok((await m.locator('[data-cupon-linea] b').innerText()).includes('$3.00'), 'el cupón quita $3.00 y lo dice');
+      ok(/Se cobra cuando el negocio (acepte|conteste)\./.test(await m.locator('.lf-lado .lf-leg').first().innerText()), 'bajo el total dice cuándo se cobra');
+      const nada = m.locator('[data-propina] button').first(), antesT = await total(m), p18 = leeCents(await m.locator('[data-propina] button').filter({ hasText: '18%' }).locator('small').innerText()); ok(/^Nada/.test(await nada.innerText()), 'la primera propina es «Nada»'); await toca(nada); await hasta(async () => await total(m) === antesT - p18, 'sin propina el total baja lo de la propina');
       const veinte = m.locator('[data-propina] button').filter({ hasText: '20%' }); await toca(veinte); await hasta(async () => (await veinte.getAttribute('aria-pressed')) === 'true', '20 % elegido');
       const prop = leeCents(await veinte.locator('small').innerText()), t = await total(m), n0 = await pedidos(), i0 = await intentos();
       ok(prop === 750, `la propina del 20 % de $37.50 es ${plata(prop)}`);
@@ -104,15 +106,32 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
     await parte('4 · Efectivo', async () => { NN.sinTopeDePedidos(tel); const p = await pagina(1440); await alPago(p, 1, 'pickup'); await toca(p.locator('[data-screen-label="Checkout · tarjeta"]')); const h = p.getByRole('dialog').first(); await hidratado(h.locator('[data-pago="cash"] input')); await h.locator('[data-pago="cash"]').click(); await toca(h.locator('.lc-gde')); await h.waitFor({ state: 'detached' });
       const t = await total(p), i0 = await intentos(), n0 = await pedidos(); await dosToques(p.locator('.lf-lado .lc-gde')); efe = await numeroDe(p); const o = await X.op(efe), g = await cobros(efe);
       ok(await pedidos() === n0 + 1 && o.pay_mode === 'local' && g.n === 0 && await intentos() === i0, 'efectivo: un pedido, se paga en el local y no hay ningún cobro');
-      ok(o.total_cents === t && o.service_fee_cents === 0 && o.small_order_fee_cents === 0, `efectivo: ${plata(t)} en la pantalla y en la base, sin cargo de servicio`); await p.context().close(); });
+      ok(o.total_cents === t && o.service_fee_cents === 0 && o.small_order_fee_cents === 0, `efectivo: ${plata(t)} en la pantalla y en la base, sin cargo de servicio`);
+      const t0 = await p.locator('.lf-raiz').innerText(); ok(t0.includes('Pagas en el local al recoger.') && !/en efectivo/.test(t0), 'al recoger dice «en el local», nunca «en efectivo»'); await p.context().close(); });
+
+    await parte('4b · Contestan después de la hora', async () => { const c = await db.connect(), pon = async (q) => { try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, [uno]); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } };
+      try { const p = await pagina(390), dice = async () => { await p.goto(`${B}/pedido/${uno}`); await p.locator('.lf-raiz h2').first().waitFor(); return p.locator('.lf-raiz').innerText(); }, LL = /Llega (entre|a)/;
+        await pon(`update operations set respond_by = ready_at - interval '1 minute' where number = $1`); ok(LL.test(await dice()), 'si contestan antes, dice cuándo llega');
+        await pon(`update operations set respond_by = ready_at + interval '20 minutes' where number = $1`); const x = await dice(); ok(!LL.test(x) && x.includes('Esperando que el negocio acepte'), 'si pueden contestar después, no promete cuándo llega'); await p.context().close(); } finally { c.release(); } });
+
+    await parte('4c · De qué negocio es cada aviso, y llamar desde el chat', async () => { const nom = `Cocina Limpia ${X.RUN}`, p = await pagina(390);
+      await db.query(`insert into notifications (user_id, city_id, tpl, title, body, ref_kind, ref_id) values ($1, 'hzl', 'ord_ok', 'Mio', 'Cuerpo del mio', 'order', $2), ($1, 'hzl', 'ord_ok', 'Sin orden suya', 'Cuerpo sin orden', 'order', $3)`, [U, hecho, (await q1(`select number from operations where user_id <> $1 and kind = 'order' and business_id <> $2 limit 1`, [U, biz])).number]);
+      await p.goto(`${B}/avisos`); const fila = (t) => p.locator('.lf-raiz button, .lf-raiz a').filter({ hasText: t }).locator('visible=true').first(); await fila('Cuerpo del mio').waitFor();
+      ok((await fila('Cuerpo del mio').innerText()).includes(nom), 'el aviso de su pedido dice el negocio'); ok((await fila('Cuerpo sin orden').innerText()).includes('Sin orden suya'), 'el de un pedido que no es suyo no dice de quién es');
+      const tel1 = (await q1(`select phone from businesses where id = $1`, [biz])).phone, llama = p.locator('.lf-raiz a[href^="tel:"]');
+      const chat = async (n) => { await db.query(`update businesses set phone = $2 where id = $1`, [biz, n]); await p.goto(`${B}/cuenta/mensajes/${biz}`); await p.getByRole('textbox', { name: /^Escribe a / }).waitFor(); return llama.count(); };
+      try { ok(await chat('570-555-0199') === 1, 'con teléfono publicado, el chat deja llamar'); ok(await chat(null) === 0, 'sin teléfono, no hay botón'); } finally { await db.query(`update businesses set phone = $2 where id = $1`, [biz, tel1]); }
+      await p.goto(`${B}/cuenta/ajustes`); await toca(p.getByText('Recuperar mi negocio')); await p.waitForURL(/\/recuperar\/buscar/); ok(true, 'Ajustes lleva a recuperar un negocio');
+      await p.context().close(); });
 
     await parte('5 · El estado cambia solo', async () => { const e = await pagina(390); await e.goto(`${B}/pedido/${efe}`); const dice = (p, n) => p.waitForFunction((n) => (n === 4 ? /(Recogido|Entregado)\. Buen provecho/.test(document.querySelector('.lf-raiz h2')?.textContent ?? '') && !document.querySelector('.lf-raiz .lf-pas') : document.querySelectorAll('.lf-raiz .lf-pas li[data-si]').length === n), n, { timeout: 45000 }); // cuántos pasos lleva: enviado 1, cocina 2, listo o en camino 3; al terminar (4) se van los pasos y lo dice el título
       await Promise.all([dice(m, 1), dice(e, 1)]); await hidratado(e.locator('.lf-raiz button').first());
       await paso(uno, 'aceptar'); await paso(efe, 'aceptar'); await paso(efe, 'listo');
       await Promise.all([dice(m, 2), dice(e, 3)]); ok(true, 'sin recargar: aceptado y listo salen en la pantalla');
+      { const x = await pagina(390), can = async (n) => { await x.goto(`${B}/pedido/${n}/cancelar`); await x.getByRole('dialog').first().waitFor(); return x.getByRole('dialog').first().innerText(); }; const a = await can(uno); ok(/Ya lo están preparando/.test(a) && a.includes('te devolvemos todo'), 'con tarjeta: si dicen que sí, vuelve todo'); await x.context().close(); }
       const g = await cobros(uno); ok(g.n === 1 && g.st === 'captured' && g.cap === g.monto, 'al aceptar se cobra una vez, lo retenido');
       await db.query(`update operations set driver_id = $2::bigint where number = $1`, [uno, chofer]); await paso(uno, 'encamino'); await paso(efe, 'entregado');
-      await Promise.all([dice(m, 3), dice(e, 4)]); ok(await m.locator('.lf-raiz').getByText('Reparte').count() > 0, 'sin recargar: en camino, con quién lo lleva, y recogido');
+      await Promise.all([dice(m, 3), dice(e, 4)]); ok(/Pagado en el local\./.test(await e.locator('.lf-raiz').innerText()), 'recogido sin tarjeta: «Pagado en el local»'); ok(await m.locator('.lf-raiz').getByText('Reparte').count() > 0, 'sin recargar: en camino, con quién lo lleva, y recogido');
       await paso(uno, 'entregado'); await dice(m, 4); ok(true, 'sin recargar: entregado'); await e.context().close(); });
 
     await parte('6 · Recibo', async () => { const o = await X.op(uno); await m.goto(`${B}/pedido/${uno}`); await toca(m.locator('.lf-raiz').getByRole('button', { name: /recibo/i })); const h = m.getByRole('dialog').first(); await h.waitFor();
@@ -121,7 +140,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
 
     await parte('7 · Ayuda', async () => { NN.sinTopeDeAyuda(tel); const p = await pagina(390); await p.goto(`${B}/pedido/${hecho}`); await toca(p.locator('.lf-raiz').getByRole('button', { name: /^Ayuda/ })); await p.waitForURL(/\/ayuda$/);
       await p.goto(`${B}/pedido/${hecho}/ayuda?de=compa`); /* con El Compa encendido su hoja va antes; desde ella se llega así al formulario */ await toca(p.locator('.lf-raiz .ay-lista button')); ok(/responde en \d+ .+ To.Latino revisa/.test(await p.locator('[data-plazo-ayuda]').innerText()), 'antes de enviar dice en cuánto responde el negocio');
-      const plato = p.getByRole('checkbox').first(); await hidratado(plato); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué plato no se envía'); await plato.check(); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué quiere no se envía'); await p.getByRole('radio', { name: /devuelvan/ }).check(); await dosToques(p.locator('.lf-barra .lc-gde'));
+      const plato = p.getByRole('checkbox').first(); await hidratado(plato); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué plato no se envía'); await plato.check(); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué quiere no se envía'); ok(await p.getByRole('radio', { name: /devuelvan.*Si lo aprueban/s }).count() === 1, 'la devolución se dice «si lo aprueban»'); await p.getByRole('radio', { name: /devuelvan/ }).check(); await dosToques(p.locator('.lf-barra .lc-gde'));
       await p.waitForURL(new RegExp(`/pedido/${hecho}$`)); await p.locator('[data-ayuda="open"]').waitFor(); const r = (await db.query(`select h.reason, h.status from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [hecho])).rows;
       ok(r.length === 1 && r[0].reason === 'falta' && r[0].status === 'open', 'dos toques: una sola solicitud, y el pedido la enseña'); await p.context().close(); });
 
