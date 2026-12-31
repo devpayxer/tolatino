@@ -21,6 +21,8 @@ const GRUPOS = ["nuevos", "preparando", "listos", "camino"] as const;
 type Grupo = (typeof GRUPOS)[number];
 type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null };
 
+/* Frases seguidas: la que viene vacía no deja un punto suelto. */
+export const junta = (...f: string[]) => f.filter(Boolean).join(". ");
 export const comoLlega = (c: Ctx, x: FilaViva) => {
   const { E2 } = c, h = x.programado ?? (x.st === "ok" && x.va ? horaDe(c, x.va[1]) : null);
   return x.modo === "Delivery" ? `Delivery${x.mi != null ? `, ${x.mi} mi` : ""}` : `${E2("Recoger", "Pickup")}${h ? `, ${h}` : ""}`;
@@ -40,7 +42,7 @@ function lineas(c: Ctx): Linea[] {
   const filas = (bs: Bloque[]) => new Map(bs.flatMap((b) => (b.type === "rows" ? b.items.map((f): [string, Fila] => [String(f.key), f]) : [])));
   const M = c.mped?.hoy ?? [], fm = M.length ? filas(hoyMercado(c)) : null;
   for (const x of M) L.push({ det: `merc:${x.numero}`, g: x.st === "pending" ? "nuevos" : x.st === "done" ? "ya" : x.detalle === "listo" ? "listos" : x.detalle === "camino" ? "camino" : "preparando", n: x.who, t: usd(x.est),
-    sub: `${x.modo === "delivery" ? "Delivery" : E2("Recoger", "Pickup")}, ${x.cuando}`, li: `${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")}. ${frase(fm?.get(x.numero)?.tag ?? "")}` });
+    sub: `${x.modo === "delivery" ? "Delivery" : E2("Recoger", "Pickup")}, ${x.cuando}`, li: junta(`${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")}`, frase(fm?.get(x.numero)?.tag ?? "")) });
   const A = c.citas?.apartados ?? [], fa = A.length ? filas(hoyApartados(c)) : null;
   for (const x of A) { const f = fa?.get(x.numero), partes = String(f?.s ?? "").split(" · ").slice(1);
     L.push({ det: `apt:${x.numero}`, g: x.st === "pending" || x.st === "change_proposed" ? "nuevos" : x.st === "done" ? "ya" : x.etapa === "on_the_way" ? "camino" : x.etapa === "ready" || (!x.ship && !x.encargo) ? "listos" : "preparando",
