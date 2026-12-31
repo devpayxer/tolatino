@@ -25,7 +25,7 @@ const TIENDA = 'boutique-yaritza', MERCADO = 'la-economica', BARBERIA = 'barberi
     const p = await c.newPage(); p.on('pageerror', (e) => err.push(`${w} ${p.url()} ${e.message}`)); return p;
   };
   const entrar = async (p) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: TEL }); await api(p, '/api/cuenta/verificar', { telefono: TEL, codigo: a.codigoPrueba }); };
-  const abre = async (p, r) => { await p.goto(B + r, { waitUntil: 'load' }); await p.locator('[data-ficha="limpia"]').waitFor(); await hidratado(p.locator('[data-ficha="limpia"] [role=tab]').first()); };
+  const abre = async (p, r) => { await p.goto(B + r, { waitUntil: 'load' }); await p.locator('[data-ficha="limpia"]').filter({ visible: true }).waitFor(); await hidratado(p.locator('[data-ficha="limpia"] [role=tab]').filter({ visible: true }).first()); }; // solo la que se ve (dos visibles = falla): un instante puede quedar la copia oculta (S:0) con la que llega del servidor
   const revisa = (p) => p.evaluate(() => {
     const v = (e) => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     return { ancho: document.documentElement.scrollWidth - innerWidth, h1: [...document.querySelectorAll('h1')].filter(v).length, mudos: [...document.querySelectorAll('[data-lc] button, [data-lc] a')].filter(v).filter((e) => !(e.getAttribute('aria-label') || e.textContent || '').trim()).map((e) => e.outerHTML.slice(0, 90)) };
