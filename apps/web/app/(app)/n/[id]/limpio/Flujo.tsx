@@ -27,7 +27,7 @@ export type BarraFlujo = { k?: string; v?: string; cta: string; al: () => void; 
 /* El botón de siempre: a la izquierda lo que hace (o lo que falta), a la derecha el monto. */
 export function PieFlujo({ b, es, enLado }: { b: BarraFlujo; es: boolean; enLado?: boolean }) {
   const falta = b.falta?.replace(/^Elegir las opciones de .*/, "Escoge las opciones").replace(/^Choose the options for .*/, "Choose the options").replace(/^Confirmar /, "Confirma ").replace(/^Aceptar /, "Acepta ").replace(/^(Elige|Escoge) (el )?día y (la )?hora$/, "Escoge la hora").replace(/^(Pick the|Choose) day and time$/, "Choose the time").replace(/^Elige /, "Escoge ") ?? "";
-  const cero = !!b.v && /^\$0(\.0+)?$/.test(b.v), v = cero ? (falta ? "" : dosIdiomas(es, "Hoy $0.00", "Today $0.00")) : b.v && /^(Unos |About )?\$/.test(b.v) ? cen(b.v) : "";
+  const cero = !!b.v && /^\$0(\.0+)?$/.test(b.v), v = cero ? (falta ? "" : cen(dosIdiomas(es, "Hoy $0", "Today $0"))) : b.v && /^(Unos |About )?\$/.test(b.v) ? cen(b.v) : "";
   return <div className="lcf-pie" data-lado={enLado ? "" : undefined}><button type="button" className="lc-gde" data-monto={v ? "" : undefined} disabled={b.off} onClick={b.al}><span data-te-falta={falta ? "" : undefined}>{falta || b.cta}</span>{v ? <span>{v}</span> : null}</button></div>;
 }
 /* Todo en una página. izq: lo que se escoge; lado: el total (en la computadora, a la derecha; en el teléfono, al final). ladoEsc: el lado solo sale en la computadora. */
