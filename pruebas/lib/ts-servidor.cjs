@@ -24,17 +24,46 @@ const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDel
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
 // TOLATINO_ENTORNO. Así lo que solo ejercen ellas (cobros, suscripcion, revision-pasarela…) salía «sin ejecutar». Al cargar ESA db.ts con
 // PRUEBAS_ANOTAR_SQL puesta, se le da el entorno de pruebas mientras se evalúa, y nada más: el resto del proceso sigue con el suyo.
+// 27 dic · Dos conexiones, cada una con su rol. Lo que hace la PRUEBA (cargar la db.ts ella misma: sembrar, mirar, limpiar) va con el dueño de la base. Lo que hace
+// el CÓDIGO DEL SERVIDOR que carga (su «./db», venga de sus importaciones o de los stubs) va con el rol de la app (tolatino_app), como en el servidor (servir.sh)
+// y el sandbox: con el dueño, una función a la que le falta un permiso sale verde aquí y falla servida.
+// Límite: el cliente de una transacción que la prueba abre y le pasa al código (tx(c => fn(c))) es de la prueba, y va con el dueño.
+function urlDeLaApp() {
+  const url = require('./entorno.cjs').DBURL, app = process.env.DATABASE_URL_APP;
+  if (!url) return undefined; // db() lo dice: «Falta DATABASE_URL»
+  if (!app) throw new Error('falta DATABASE_URL_APP: el código del servidor entra con el rol de la app (corre pruebas/servir/base.sh, que la escribe)');
+  const a = new URL(app), d = new URL(url);
+  if ((a.port || '5432') !== (d.port || '5432') || a.pathname !== d.pathname) throw new Error('DATABASE_URL_APP y DATABASE_URL son de dos bases distintas: corre con la salida de tu base (PRUEBAS_SALIDA)');
+  return app;
+}
+const envDeLaApp = new Proxy(process.env, { get: (t, k) => (k === 'DATABASE_URL' ? urlDeLaApp() : t[k]) });
+const procesoDeLaApp = new Proxy(process, { get: (t, k) => { if (k === 'env') return envDeLaApp; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
+// La gemela de una db.ts cargada por la prueba: el mismo archivo, con el rol de la app. Lo que la prueba le cambie a la suya (D.db = …) vale también para el código.
+const GEMELAS = new WeakMap(), DE_LA_APP = new WeakSet();
+function conGemela(mod, hacer) {
+  const D = mod.exports, de0 = { ...D }; let G = null;
+  const gemela = () => { if (!G) { G = hacer(); const fin = D.db; if (typeof fin === 'function') try { const p = fin(), e = p.end.bind(p); p.end = async (...a) => { try { await G.db().end(); } catch { /* sin abrir o ya cerrada */ } return e(...a); }; } catch { /* sin base: lo dirá quien la use */ } } return G; };
+  const P = new Proxy(D, { get: (t, k) => (k in de0 && t[k] === de0[k] ? gemela()[k] : t[k]) });
+  GEMELAS.set(D, P); DE_LA_APP.add(P);
+}
+// ¿Esta base es la del código (rol de la app)? Entonces quien pide se declara y se firma de verdad (acceso-doble.cjs): sin firma, RLS no deja ver nada.
+const conRolDeLaApp = (B) => !!B && DE_LA_APP.has(B);
+const paraElCodigo = (stubs) => new Proxy(stubs, { get: (t, k) => { const v = t[k]; return v && typeof v === 'object' && GEMELAS.has(v) ? GEMELAS.get(v) : v; } }); // sin copiar: lo que la prueba cambie después en sus dobles se ve
+// mod.dePrueba: la db.ts la carga la prueba misma (con el dueño, y se le guarda su gemela); cualquier otra db.ts es del código.
 function evaluar(rel, js, mod, req) {
   // 4 dic (9w-7b) · La db.ts REAL lee la DATABASE_URL del proceso; antes de evaluarla, la regla de la base de pruebas/lib/entorno.cjs (en un worktree, solo la
   // de SU base, la de su salida; si no, se quita del proceso y db() dice «Falta DATABASE_URL»). Guardián pruebaConfirmaSoloEnSuBase.
   if (rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts')) require('./entorno.cjs');
+  const laBase = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts'), proceso = laBase && !mod.dePrueba ? procesoDeLaApp : process;
   const esDb = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts') && !!process.env.PRUEBAS_ANOTAR_SQL;
   const antes = process.env.TOLATINO_ENTORNO;
   if (esDb) process.env.TOLATINO_ENTORNO = 'pruebas';
-  try { new Function('module', 'exports', 'require', js)(mod, mod.exports, req); }
+  try { new Function('module', 'exports', 'require', 'process', js)(mod, mod.exports, req, proceso); }
   finally { if (esDb) { if (antes === undefined) delete process.env.TOLATINO_ENTORNO; else process.env.TOLATINO_ENTORNO = antes; } }
+  if (laBase && mod.dePrueba) conGemela(mod, () => { const g = { exports: {} }; evaluar(rel, js, g, req); return g.exports; });
 }
 function cargar(rel, stubs = {}) {
+  stubs = paraElCodigo(stubs);
   const archivo = path.join(RAIZ, rel);
   const fuente = fs.readFileSync(archivo, 'utf8').replace(/^import "server-only";\n/m, '');
   const js = ts.transpileModule(fuente, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
@@ -70,7 +99,7 @@ function cargar(rel, stubs = {}) {
     // la real, que necesita la petición): { 'apps/web/lib/idioma.ts': { idioma: async () => 'en' } }, o una función que lea tu variable (SESION.lang en equipo9b).
     // 24 dic (S-114) · Lo que frena un pago a un repartidor: el real, con los dobles de quien lo carga.
     if (m === './repartidor-freno') return cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), ...stubs });
-    if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
+    if (/(^|\/)su-persona$/.test(m)) { const b = stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db']; return cargar('apps/web/lib/su-persona.ts', b ? { './db': b } : {}); } // con la base de quien la carga: declara quién pide
     // Seguridad · S-99 · LA regla de lo reservado para el equipo (lib/delicado-equipo.ts) son textos de SQL y la llave sellada: se carga la real, sin stub.
     if (/(^|\/)delicado-equipo$/.test(m)) return cargar('apps/web/lib/delicado-equipo.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './cifrado': cargar('apps/web/lib/cifrado.ts') });
     if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
@@ -207,7 +236,7 @@ function cargar(rel, stubs = {}) {
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };
-  const mod = { exports: {} };
+  const mod = { exports: {}, dePrueba: true };
   evaluar(archivo, js, mod, req);
   return mod.exports;
 }
@@ -216,6 +245,7 @@ function cargar(rel, stubs = {}) {
    node:*) sale de apps/web/node_modules. Con `ref` (un commit) se carga el código de ESE commit (git show), para medir «antes» y «después»
    con el mismo script (scripts/carga/memoria-medios.mjs). Cada llamada tiene su propio caché de módulos. */
 function cargarApp(rel, stubs = {}, o = {}) {
+  stubs = paraElCodigo(stubs);
   const { execFileSync } = require('child_process');
   const cache = new Map();
   const existe = (r) => {
@@ -230,7 +260,7 @@ function cargarApp(rel, stubs = {}, o = {}) {
   };
   const uno = (r) => {
     if (cache.has(r)) return cache.get(r).exports;
-    const mod = { exports: {} };
+    const mod = { exports: {}, dePrueba: r === rel };
     cache.set(r, mod);
     const fuente = leer(r).replace(/^import "server-only";\n/m, '');
     // 30 nov (sqlsq2-…) · Con el nombre del archivo (fileName) un .ts se lee como TypeScript y solo un .tsx como JSX: sin él, todo se leía como .tsx y un genérico
@@ -249,4 +279,6 @@ function cargarApp(rel, stubs = {}, o = {}) {
   };
   return uno(rel);
 }
-module.exports = { cargar, cargarApp, RAIZ };
+// La base con la que entra el código del servidor cuando la prueba le pasa D: para cortarle la conexión o perderle una respuesta (la de la prueba es otra).
+const baseDelCodigo = (D) => GEMELAS.get(D) ?? D;
+module.exports = { cargar, cargarApp, conRolDeLaApp, baseDelCodigo, RAIZ };

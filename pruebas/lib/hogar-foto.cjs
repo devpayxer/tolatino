@@ -29,7 +29,7 @@ async function foto(X, cat, buscar, porNegocio = deOficios, semilla = false) {
     out.servicios[id] = plano((await X.q(`select (select jsonb_agg(to_jsonb(i) - 'updated_at' order by i.id) from items i where i.business_id = $1) as items,
         (select to_jsonb(p) from booking_policies p where p.business_id = $1) as reglas, (select jsonb_agg(jsonb_build_object('id', o.id, 'status', o.status, 'todo', to_jsonb(o) - 'updated_at') order by o.id) from operations o where o.business_id = $1) as citas,
         (select jsonb_agg(to_jsonb(e) order by e.id) from estimates e join operations o on o.id = e.operation_id where o.business_id = $1) as cotizaciones`, [id])).rows[0]);
-    for (const i of out.servicios[id].items ?? []) if (i.module === 'svc') out.ask[i.id] = plano(await X.CS.askServicio(id, String(i.id)));
+    for (const i of out.servicios[id].items ?? []) if (i.module === 'svc' && !i.removed_at) out.ask[i.id] = plano(await X.CS.askServicio(id, String(i.id)));
   }
   for (const orden of ['rel', 'near']) { out.lista[orden] = []; for (let pagina = 0; pagina < 5; pagina++) { const r = plano(await X.CAT.resultados({ punto, cat, sub: null, filtros: [], orden, pagina })); out.lista[orden].push(r); if (pagina + 1 >= r.paginas) break; } }
   for (const lang of ['es', 'en']) {
