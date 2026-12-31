@@ -53,6 +53,8 @@ const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia
       await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('mi tarjeta es 4242 4242 4242 4242'); await clic(btn(p, 'Enviar'));
       ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, 'mi tarjeta es [tapado]') && !(await texto(p)).includes('4242'), 'un dato que no se comparte: avisa, y el número se ve tapado');
       ok(await espera(() => p.evaluate(() => { const g = [...document.querySelectorAll('.lc-cp-m > *')].pop().getBoundingClientRect(), c = document.querySelector('.lc-cp-p').getBoundingClientRect(); return g.bottom <= c.top + 1; })), 'y lo último que dijo queda a la vista'); await bien(p, 'compa-tapado');
+      await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('huele a gas en mi casa'); await clic(btn(p, 'Enviar'));
+      ok(await contiene(p, 'llama al 911 ahora') && !!(await vis(p.locator('a[href="tel:911"]'))), 'en una emergencia, el 911 se toca'); await bien(p, 'compa-emergencia');
     }
 
     console.log('3 · Pasar y recibir');

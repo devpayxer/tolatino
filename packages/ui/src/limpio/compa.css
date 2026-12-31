@@ -91,3 +91,5 @@
 [data-lc][data-compa-n] .lc-fcon .lc-cir svg{max-width:40px;max-height:40px}
 [data-lc][data-compa-n] .lc-nada.lc-cp-nada{padding-bottom:4px}
 @media(min-width:700px){[data-lc][data-compa-n] .lc-cp-i h2{font-size:24px}}
+[data-lc][data-compa-n] .lc-cp-911{display:flex;align-items:center;gap:14px;margin-top:10px;background:var(--tl-lim-rojo);color:var(--b);border-radius:18px;padding:12px 16px;min-height:62px;box-sizing:border-box;text-decoration:none}
+[data-lc][data-compa-n] .lc-cp-911 :is(b,small){display:block;color:inherit;line-height:1.3}
