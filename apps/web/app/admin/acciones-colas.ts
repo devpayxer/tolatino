@@ -875,15 +875,15 @@ export async function crearSemilla(id: string): Promise<ResAdm> {
     // 30 nov (0260) · Ni crear la semilla de su propia recomendación (la misma regla que decidirla). Guardián equipoNoActuaSobreSuNegocio.
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
-    const rec = (await c.query<{ id: string; business_name: string; category_id: string | null; where: string | null; address: string | null; contact_phone: string | null; contact_kind: string | null }>(
-      `select id::text, business_name, category_id, "where", address, contact_phone, contact_kind from recommendations where id = $1::bigint for update`, [q.subject_id])).rows[0];
+    const rec = (await c.query<{ id: string; business_name: string; category_id: string | null; where: string | null; address: string | null }>(
+      `select id::text, business_name, category_id, "where", address from recommendations where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!rec) return E2("Esa recomendación no existe.", "That recommendation does not exist.");
     if (!rec.category_id) return E2("La recomendación no tiene categoría.", "The recommendation has no category.");
-    const tel = rec.contact_kind === "phone" && /^\+1[2-9]\d{9}$/.test(rec.contact_phone ?? "") ? rec.contact_phone : null;
+    // 31 dic · El contacto que dejó quien recomienda es solo para el equipo: no pasa a la semilla (guardián contactoDelRecomendado).
     const sd = (await c.query<{ id: string }>(
-      `insert into seed_listings (recommendation_id, city_id, category_id, name, "where", address, phone, created_by)
-       values ($1::bigint, $2, $3, $4, $5, $6, $7, $8) returning id::text`,
-      [rec.id, q.city_id, rec.category_id, rec.business_name.slice(0, 80), rec.where === "sin_local" ? "sin_local" : "address", rec.where === "sin_local" ? null : rec.address, tel, s.id])).rows[0]!;
+      `insert into seed_listings (recommendation_id, city_id, category_id, name, "where", address, created_by)
+       values ($1::bigint, $2, $3, $4, $5, $6, $7) returning id::text`,
+      [rec.id, q.city_id, rec.category_id, rec.business_name.slice(0, 80), rec.where === "sin_local" ? "sin_local" : "address", rec.where === "sin_local" ? null : rec.address, s.id])).rows[0]!;
     await c.query(`update recommendations set status = 'seeded', seed_id = $2::bigint, decided_by = $3, decided_at = now(), decision_reason = $4 where id = $1::bigint`, [rec.id, sd.id, s.id, m]);
     await cerrar(c, q, s, "semilla", m);
     await auditar(c, { actor: s.id, action: "recomendacion.semilla", targetKind: "recommendation", targetId: rec.id, city: q.city_id, before: { estado: "recomendación" }, after: { estado: "negocio no reclamado", semilla: sd.id }, reason: m });

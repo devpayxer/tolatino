@@ -109,9 +109,9 @@ async function comida(B, u, o = {}) {
     await DR.congelarDrive(c, id, R);
     return id;
   });
-  const ret = await cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
+  const ret = await D.tx((c) => cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, c));
   if (!ret.ok) throw new Error('retener: ' + ret.codigo);
-  await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: B.id, city: B.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+  await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: u, negocio: B.id, city: B.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
   if (!(await cobros.cobrarOperacion(op))?.ok) throw new Error('cobrar');
   return { op, num, total };
 }
@@ -121,7 +121,7 @@ async function mercado(B, u, franja) {
   const v = await q1(`select v.regla_id::text as regla, (margen_cargos(v.servicio_bp, v.servicio_min, v.servicio_max, v.pequeno_bajo, v.pequeno_cargo, $1, true)).* from margen_vigente($2) v`, [SUB, B.city]);
   const R = await DR.reglaDriveDe(db, B.id, B.city);
   const envio = K.cargoDrive(R, SUB), est = SUB + TAX + envio + v.servicio + v.pequeno, num = `M-${crypto.randomInt(1e8, 2e9)}`;
-  const ret = await cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total: est, subtotal: SUB, pm: PM, userId: u, numero: num, tipo: 'merc', regla: v.regla, cargos: v.servicio + v.pequeno }, db);
+  const ret = await D.tx((c) => cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total: est, subtotal: SUB, pm: PM, userId: u, numero: num, tipo: 'merc', regla: v.regla, cargos: v.servicio + v.pequeno }, c));
   if (!ret.ok) throw new Error('retener: ' + ret.codigo);
   const op = await enTx(async (c) => {
     const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, scheduled_at, ready_at, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test,
@@ -135,7 +135,7 @@ async function mercado(B, u, franja) {
     await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1, '{"es":"Arroz","en":"Rice"}', 1, $2, $2, 6)`, [id, SUB]);
     return id;
   });
-  await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: B.id, city: B.city, total: est, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+  await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: u, negocio: B.id, city: B.city, total: est, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
   return { op, num, est };
 }
 const entregas = async (op) => q(`select id::text, status, external_delivery_id as ext, dispatch_reason as razon, cancel_reason as motivo from drive_deliveries where operation_id = $1::bigint order by drive_deliveries.id`, [op]);

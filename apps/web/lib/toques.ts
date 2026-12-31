@@ -47,8 +47,9 @@ export async function contarToque(id: string, kind: string, origen: string, toqu
   if (t.rows[0]) await evento("contactar", { ref: id, ciudad: t.rows[0].city, userId: u?.id ?? null, props: { kind } });
 }
 
-/* 9g · «Llamar» desde una semilla (un negocio que un vecino recomendó y que aún no reclamó su página; LAUNCH L175): cuenta como un contacto de la
-   semilla (contact_taps.seed_id), con las mismas reglas que un negocio: una vez cada 10 min por persona (o red) y semilla, máx. 60 por red y hora. */
+/* 9g · «Reclamar» en una semilla (un negocio que un vecino recomendó y que aún no reclamó su página; LAUNCH L175): cuenta como un toque de la
+   semilla (contact_taps.seed_id), con las mismas reglas que un negocio: una vez cada 10 min por persona (o red) y semilla, máx. 60 por red y hora.
+   Su evento va marcado `semilla: true`. */
 export async function contarToqueSemilla(id: string, origen: string, toque: string | null = null): Promise<void> {
   if (!(await mismoOrigen())) return;
   if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return;
@@ -56,7 +57,7 @@ export async function contarToqueSemilla(id: string, origen: string, toque: stri
   const [u, ip] = await Promise.all([yo(), ipCliente()]);
   const t = await tx(async (c) => { await enFila(c, `semilla:${id}:${u?.id ?? ip ?? ""}`); return c.query<{ city: string }>(
     `insert into contact_taps (seed_id, user_id, kind, source, ip, tap_key)
-     select s.id, $2, 'call', left($3, 60), $4::inet, $5::uuid from seed_listings s where s.id = $1::bigint and s.status = 'shown' and s.phone is not null
+     select s.id, $2, 'call', left($3, 60), $4::inet, $5::uuid from seed_listings s where s.id = $1::bigint and s.status = 'shown'
         and not exists (select 1 from contact_taps t where t.seed_id = s.id and t.at > now() - interval '10 minutes'
                          and (($2::uuid is not null and t.user_id = $2::uuid) or ($2::uuid is null and $4::inet is not null and t.ip = $4::inet and t.user_id is null)))
         and ($4::inet is null or (select count(*) from contact_taps t where t.ip = $4::inet and t.at > now() - interval '1 hour') < 60)

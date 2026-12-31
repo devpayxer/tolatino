@@ -95,9 +95,9 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
             items={F.map(([l, n]) => ({ label: l, width: `${Math.min(100, Math.max(2, Math.round((n / (F[0][1] || 1)) * 100)))}%`, color: "var(--tl-action)", value: String(n) }))} />; })() : null}
         {d.cv ? <PanelBloques bloques={[kpis([
           { k: E2("VISTAS DE FICHAS", "BUSINESS PAGE VIEWS"), v: d.cv.vistas.vistas.toLocaleString("en-US"), s: E2(`${d.cv.vistas.unicos.toLocaleString("en-US")} sin repetidos`, `${d.cv.vistas.unicos.toLocaleString("en-US")} unique`), dark: true },
-          { k: E2("«LLAMAR» EN UNA SEMILLA", "«CALL» ON A SEED"), v: String(d.cv.semillas.toques), s: E2(`${d.cv.semillas.semillas} negocios sin reclamar`, `${d.cv.semillas.semillas} unclaimed businesses`) },
+          { k: E2("«RECLAMAR» EN UNA SEMILLA", "«CLAIM» ON A SEED"), v: String(d.cv.semillas.toques), s: E2(`${d.cv.semillas.semillas} negocios sin reclamar`, `${d.cv.semillas.semillas} unclaimed businesses`) },
           { k: E2("SEMILLAS RECLAMADAS", "SEEDS CLAIMED"), v: String(d.cv.semillas.reclamadas), s: E2("en el período", "in the period") },
-        ]), ...(d.cv.top.length ? [{ type: "rows" as const, k: E2("SEMILLAS QUE MÁS LLAMAN", "MOST CALLED SEEDS"), items: d.cv.top.map((x) => ({ key: x.nombre, icon: "phone", t: x.nombre, r: String(x.toques), s: x.reclamada ? E2("Ya reclamó su página", "Already claimed its page") : E2("Sin reclamar · sal a buscarlo", "Unclaimed · go find them") })) }] : [])]} /> : null}
+        ]), ...(d.cv.top.length ? [{ type: "rows" as const, k: E2("SEMILLAS QUE MÁS TOCAN", "MOST TAPPED SEEDS"), items: d.cv.top.map((x) => ({ key: x.nombre, icon: "store", t: x.nombre, r: String(x.toques), s: x.reclamada ? E2("Ya reclamó su página", "Already claimed its page") : E2("Sin reclamar · sal a buscarlo", "Unclaimed · go find them") })) }] : [])]} /> : null}
       </>);
   } else if (d.tab === "ppl" && d.gente) {
     const g = d.gente, top = g.cats[0]?.n || 1;

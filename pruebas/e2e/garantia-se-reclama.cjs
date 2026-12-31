@@ -48,9 +48,10 @@ const ay = (c, que) => sql(`select ${que} from help_requests where operation_id 
     const A = uno(`insert into user_addresses (user_id, street, zip) values ('${U}', '12 W Broad St', '18201') returning id`);
     CASA = uno(`insert into user_homes (user_id, address_id, kind, tenure, is_default) values ('${U}', '${A}', 'casa', 'inq', true) returning id`);
     const HOY = `(now() at time zone (select timezone from cities where id = 'hzl'))::date`;
-    /* El día de término que, con un mes, vence hoy (o `atras` días antes): así «hoy» es el último día (o el siguiente). */
-    const venceEn = (atras) => `(select d::date from generate_series(${HOY} - 70, ${HOY}, interval '1 day') d where (d + interval '1 month')::date <= ${HOY} - ${atras} order by d desc limit 1)`;
-    const ocho = cita(U, `${HOY} - 8`, 6), sin = cita(U, `${HOY} - 8`, 0), ultimo = cita(U, venceEn(0), 1), pasada = cita(U, venceEn(1), 1), enero = cita(U, `date '2026-01-31'`, 1);
+    /* El día de término y los meses de garantía que vencen exactamente hoy (o `atras` días antes): así «hoy» es el último día (o el siguiente). Con un mes solo no siempre hay: nada vence un 31 de diciembre
+       (30 nov → 30 dic, 1 dic → 1 ene); con dos, sí (31 oct). */
+    const venceEn = (atras) => { const x = uno(`select d::date || '|' || m from generate_series(1, 3) m, generate_series(${HOY} - 100, ${HOY} - 9, interval '1 day') d where (d::date + make_interval(months => m))::date = ${HOY} - ${atras} order by m, d desc limit 1`); if (!x) throw new Error('ninguna garantía vence ese día'); const [d, m] = x.split('|'); return [`date '${d}'`, Number(m)]; };
+    const ocho = cita(U, `${HOY} - 8`, 6), sin = cita(U, `${HOY} - 8`, 0), ultimo = cita(U, ...venceEn(0)), pasada = cita(U, ...venceEn(1)), enero = cita(U, `date '2026-01-31'`, 1);
     const ayuda = (c) => `${B}/cita/${c.num}/ayuda?de=compa`;
 
     // 1 · Día 8 con garantía: la pantalla, y se manda desde ella.
