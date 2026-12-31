@@ -61,3 +61,4 @@
 [data-lc] .lcm-ops legend small{flex:none;font-size:15px;font-weight:400;color:var(--g)}
 [data-lc] .lcm-cta .lc-gde span:first-child{text-align:left}
 [data-lc] .lcm-info+.lcm-busca,[data-lc] :has(>.lcm-info:last-child)+.lcm-busca{margin-top:14px}
+[data-lc] .lcm-mesa .lcm-info+h3{margin-top:18px}

@@ -39,7 +39,7 @@ export function PestMesa({ v, desk }: { v: Rsv; desk: boolean }) {
       {v.editando && (
         <div className="lcm-info" data-tono="v"><Ic n="cal" s={18} /><span>
           <b>{v.editConf ? (es ? `Cambiando tu reservación de ${diaL(v.editConf.at, v.editConf.dia, es).toLowerCase()}, ${hora(v.editConf.h)}` : `Changing your reservation for ${diaL(v.editConf.at, v.editConf.dia, es)}, ${hora(v.editConf.h)}`) : v.editSabe ? E2("Cambiando tu solicitud", "Changing your request") : E2("Cambiando tu reservación", "Changing your reservation")}</b>
-          {v.editConf ? E2("Tu hora actual está marcada; elige la nueva. La actual sigue en pie hasta que confirmen el cambio.", "Pick the new time. The current one stands until they confirm the change.") : !v.editSabe ? E2("Elige la nueva hora.", "Pick the new time.") : E2(`Tu hora actual está marcada; elige la nueva. ${r.negocio.nombre} todavía no ha respondido.`, `Pick the new time. ${r.negocio.nombre} hasn't replied yet.`)}
+          {v.editConf ? E2("Tu hora actual está marcada; escoge la nueva. La actual sigue en pie hasta que confirmen el cambio.", "Pick the new time. The current one stands until they confirm the change.") : !v.editSabe ? E2("Escoge la nueva hora.", "Pick the new time.") : E2(`Tu hora actual está marcada; escoge la nueva. ${r.negocio.nombre} todavía no ha respondido.`, `Pick the new time. ${r.negocio.nombre} hasn't replied yet.`)}
           <button type="button" className="lc-lnk" onClick={v.onEditCancel}>{E2("Cancelar cambio", "Cancel change")}</button></span></div>
       )}
       <h3>{E2("¿Cuántos son?", "How many guests?")}</h3>
