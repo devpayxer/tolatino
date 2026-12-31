@@ -30,7 +30,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 
-**Los ocho puntos de Cliente B:** propina con «Nada» primero · cita terminada: no decir $0 si no consta el pago del resto · no prometer llegada mientras el negocio pueda contestar más tarde · «Hoy» y «Ayer» del mismo pedido en Pagos y Pedidos · llamar desde el chat · enlazar «Recuperar mi negocio» · foto del plato en pedidos y del negocio en avisos · captura del mapa «En camino». Las 10 notas informativas quedan fuera, como el modelo. Además lleva seis fallos que vio Cliente A en citas y viajes (enviados a las 07:55).
+**Los ocho puntos de Cliente B:** propina con «Nada» primero · cita terminada: no decir $0 si no consta el pago del resto · no prometer llegada mientras el negocio pueda contestar más tarde · «Hoy» y «Ayer» del mismo pedido en Pagos y Pedidos · llamar desde el chat · enlazar «Recuperar mi negocio» · foto del plato en pedidos y del negocio en avisos · captura del mapa «En camino». Las 10 notas informativas quedan fuera, como el modelo. Además lleva seis fallos que vio Cliente A en citas y viajes (enviados a las 07:55). La 6 (c4ceda221): permisos y datos SÍ; dinero, falta un arreglo en el plan de comida por semana (`MiPlan.tsx` y `lib/semana.ts`), que hace Cliente B.
 
 ## Paquetes, uno a la vez
 - **20:** arriba. No espera a nadie.
