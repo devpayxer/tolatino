@@ -8,6 +8,7 @@ import type { EstMesa, MiOtro, MisReservas } from "@/lib/mi-cuenta";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
 import { cajaFecha, diaHoraL, diaL, diaRel, horaDe } from "../fechas";
 import { useAhora } from "@/lib/ahora";
+import { diceSinCobro } from "@/lib/como-se-pago";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { useLimpio, useRotulo } from "../limpio/Interruptor";
 import type { ReactNode } from "react";
@@ -67,7 +68,7 @@ export function Citas({ dib, d, f, es, yo, pagina, otros = [] }: { dib?: ReactNo
     if (d.filas.length) L.push({ type: "rows", rows: d.filas.map((c): Fila => { const v = viejas.get(c.num)!, svc = c.svc ? nm(c.svc) : "", tit = c.viaje || c.noche || c.fiesta || c.privado, mesa = !c.cita && !tit;
       return { key: c.num, ph: c.foto, ini: c.bname.slice(0, 1), tag: mesa && c.st === "in" ? [E2("En la mesa", "Seated"), "action"] : EC[c.st], t: tit && svc ? svc.replace(/ → /g, E2(" a ", " to ")) : c.bname, chev: true, on: v.on, acts: v.acts,
         lin: [tit && svc ? c.bname : mesa ? E2(`Mesa para ${c.p}`, `Table for ${c.p}`) : tit ? E2(`Para ${c.p}`, `For ${c.p}`) : `${svc}${c.con ? `, ${E2("con", "with")} ${c.con}` : ""}`, cuando(c.at, c.tz),
-          c.st === "exp" ? (c.cita ? E2("Si pagaste depósito, se devolvió", "Any deposit was returned") : E2("No se te cobró nada", "You were not charged")) : c.st === "sm" ? (c.plan ? E2("Ábrela para ver lo de tu plan", "Open it to see your plan") : E2("No se cobró nada nuevo", "Nothing new was charged")) : null] }; }) });
+          c.st === "exp" ? (c.cita ? E2("Si pagaste depósito, se devolvió", "Any deposit was returned") : diceSinCobro(E2).replace(/\.$/, "")) : c.st === "sm" ? (c.plan ? E2("Ábrela para ver lo de tu plan", "Open it to see your plan") : E2("No se cobró nada nuevo", "Nothing new was charged")) : null] }; }) });
     const fo = (o: MiOtro): Fila => { const v = viejas.get(o.num)!, svc = o.svc ? nm(o.svc) : "", c = cuando(o.para, yo.tz); return { key: o.num, ph: o.foto, ini: o.bname.slice(0, 1), t: svc || o.bname, tag: v.tag, chev: true, on: v.on,
       lin: [svc ? o.bname : v.s?.split(" ")[0], c, o.cobro && !o.cobro.fijos ? nm(lineaCobro(o.cobro)) : null] }; };
     const vis = pagina ? [] : otros.filter((o) => o.kind === "visit"), resto = pagina ? [] : otros.filter((o) => o.kind !== "visit");

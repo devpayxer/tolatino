@@ -104,3 +104,4 @@
 [data-lc] .lf-caja .ci-h3,[data-lc] .ci-h3{margin:0;font-size:17px;font-weight:700}
 @media(min-width:1024px){[data-lc] .ci-pag h2{font-size:25px}[data-lc] .ci-pag .ci-citc h2{font-size:24px}}
 @media(min-width:960px){[data-lc] .ci-pag[data-est]{max-width:680px}[data-lc] .ci-e{padding:16px}[data-lc] .ci-cab>.ci-fe{width:92px;height:92px}}
+[data-lc] h3.ci-h3.ci-mas{margin-top:22px}

@@ -149,7 +149,7 @@ export function PiezaLimpia({ b, es }: { b: Bloque; es: boolean }): ReactNode {
       <div data-screen-label="Mi cuenta · tu semana" className="cl-filas">
         {b.items.map((x, i) => <button key={i} type="button" className="cl-sem" onClick={x.onClick}>
           <span className="cl-dia">{frase(x.day)}</span>
-          <span className="cl-rt"><b>{x.title.replace(/ · /g, ", ")}</b>{x.meta ? <small>{x.meta}</small> : null}{x.time ? <small>{x.time}</small> : null}</span>
+          <span className="cl-rt"><b>{x.title.replace(/ · /g, ", ")}</b>{x.meta ? <small>{x.meta.replace(/ · /g, ", ")}</small> : null}{x.time ? <small>{x.time}</small> : null}</span>
           <Ic n="sig" s={20} /></button>)}
       </div>);
     case "tiles": return (

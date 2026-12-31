@@ -20,6 +20,8 @@ import { refrescar } from "@/lib/nativo/senal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd as dinero } from "@/lib/dinero-comun";
 import { fotoFondo } from "@tolatino/ui";
+import { admitePq } from "@/lib/solicitudes-comun";
+import { lleno, TEL_NOTA, type YaAbierta } from "../../../limpio/pedir-comun";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +33,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["techo", E2("Techo", "Roof")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apagado, limpio = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; plazoH: number; maxN: number; pide: AskServicio | null; apagado: boolean; limpio?: boolean }) {
+export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apagado, limpio = false, ya = null }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; plazoH: number; maxN: number; pide: AskServicio | null; apagado: boolean; limpio?: boolean; ya?: YaAbierta }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -75,10 +77,17 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
   const boton = `${E2("Pedir ", "Ask ")}${n || ""}${n === 1 ? E2(" presupuesto", " for an estimate") : E2(" presupuestos", " for estimates")}`, volver = () => router.push(`/n/${op.negocio.id}?tab=svc`);
   const rangos = E2("Son rangos para comparar; el presupuesto por línea sale en la visita. Apruebas cada parte.", "These are ranges to compare; the line-by-line estimate comes at the visit. You approve each part.");
   const poner = (id: string, on: boolean) => setSel(on ? sel.filter((x) => x !== id) : [...sel, id]), quitarFoto = (id: string) => setFotos((L) => L.filter((z) => z.id !== id));
-  if (limpio) return <PresupuestoCasaL es={es} volver={volver} svc={{ t: nm(s.name), d: tope === 1 ? E2("Tu solicitud, con fotos y medidas", "Your request, with photos and sizes") : E2("La misma solicitud a cada uno", "The same request to each"), foto: s.foto ?? null }}
-    of={v} cp={cp} alCasa={() => v.setSheet("casa")} areas={AREAS(es).map(([k, t]) => ({ k, t, on: areas.includes(k), al: () => setAreas(areas.includes(k) ? areas.filter((z) => z !== k) : [...areas, k]) }))} nota={nota} onNota={setNota} medidas={medidas} onMedidas={setMedidas}
-    pide={pide} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} conFotos={conFotos} fotosOpc={fotosM === "opt"} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={quitarFoto} aviso={aviso} avisoOjo={apagado || !puede}
-    quienes={cands.map((c) => { const on = sel.includes(c.id), full = !on && n >= tope; return { id: c.id, nombre: c.nombre, foto: c.foto, d: dice(c, full, ", "), on, off: !c.ok || full, al: () => poner(c.id, on) }; })} tope={tope} como={como} pie={rangos} falta={miss} error={error} boton={boton} ocupado={ocupado} off={apagado} enviar={() => void enviar()} capas={<HojaL v={v} />} />;
+  if (limpio) {
+    // Lo primero que falta, con las palabras del modelo y en el orden de la pantalla: lo dice el botón.
+    const tel = TEL_NOTA.test(`${nota} ${medidas}`), falta = tel ? E2("Quita el teléfono del texto", "Remove the phone number") : !v.casa ? E2("Agrega tu casa", "Add your home") : !puede && !apagado ? E2("No llegan hasta esa casa", "They do not reach that home")
+      : nota.trim().length < 10 ? E2("Cuenta qué necesitas", "Say what you need") : fotosM === "req" && !fotos.length ? E2("Falta una foto", "Add a photo") : !n ? E2("Escoge a quién pedirle", "Choose who to ask") : null;
+    const otro = (id: string) => { if (id === svcId) return; setRps([]); setSeguro(null); setSel([op.negocio.id]); router.replace(`${location.pathname}?s=${id}`, { scroll: false }); };
+    return <PresupuestoCasaL es={es} volver={volver} ya={ya} of={v} cp={cp} alCasa={() => v.setSheet("casa")} trabajos={op.servicios.filter((x) => admitePq(op.rubro, x.k, { cta: x.cta })).map((x) => ({ k: x.id, t: nm(x.name), on: x.id === svcId, al: () => otro(x.id) }))}
+      areas={AREAS(es).map(([k, t]) => ({ k, t, on: areas.includes(k), al: () => setAreas(areas.includes(k) ? areas.filter((z) => z !== k) : [...areas, k]) }))} nota={nota} onNota={setNota} medidas={medidas} onMedidas={setMedidas} tel={tel}
+      pide={pide} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} conFotos={conFotos} fotosOpc={fotosM === "opt"} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={quitarFoto} aviso={aviso} avisoOjo={apagado || !puede}
+      quienes={cands.map((c) => { const on = sel.includes(c.id), full = !on && n >= tope; return { id: c.id, nombre: c.nombre, foto: c.foto, est: !c.ok || full ? null : c.est, millas: !c.ok || full ? null : c.millas, d: !c.ok ? dice(c, false) : full ? lleno(es, tope) : c.visita ? E2(`Visita ${dinero(c.visita)}`, `Visit ${dinero(c.visita)}`) : visitaCero({}, es).corto, on, off: !c.ok || full, al: () => poner(c.id, on) }; })}
+      tope={tope} n={n} horas={horasTxt(plazoH, es)} pie={rangos} falta={falta} error={error} ocupado={ocupado} off={apagado} enviar={() => void enviar()} capas={<HojaL v={v} />} />;
+  }
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>

@@ -1,3 +1,4 @@
+import { plata } from "../limpio/dinero";
 /* Fechas de Mi cuenta, en la zona de la ciudad: «lun 2 nov», «Noviembre 2026», la caja de fecha (NOV · 2) y la hora. */
 const fmt = (iso: string, tz: string, es: boolean, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: tz, ...o }).format(new Date(iso)).replace(/\./g, "");
 export const diaCorto = (iso: string, tz: string, es: boolean) => fmt(iso, tz, es, { weekday: "short", day: "numeric", month: "short" });
@@ -23,4 +24,4 @@ export const diaHoraL = (iso: string, tz: string, es: boolean, ahora: number) =>
 /* Con «el» delante cuando es un día con nombre: «del viernes 25», «para el jueves 31», «de hoy». */
 export const elDia = (s: string, es: boolean) => (!es || /^(hoy|mañana|ayer)$/i.test(s) ? s : `el ${s}`);
 /* El dinero con sus dos decimales, como en el dibujo. */
-export const usd2 = (c: number) => `$${(Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const usd2 = (c: number) => plata(Math.abs(c));

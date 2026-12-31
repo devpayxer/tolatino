@@ -7,7 +7,9 @@ import { AvisoLf, BarraLf, DiceLf, FilaLf, Kv, PasosLf, type TrazoLf } from "@to
 import { enFrase, mayu } from "@tolatino/ui/limpio-frase";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
-import { CabEstado, claveL, comas, DatosL, SeguroL } from "../../../limpio/Estado";
+import "../../../pre/[num]/limpio/pre.css";
+import { SeguroHoja } from "../../../pre/[num]/limpio/Vista";
+import { CabEstado, claveL, comas, DatosL } from "../../../limpio/Estado";
 
 type Boton = { t: string; al: () => void; off?: boolean };
 /* Algo que decidir: la pregunta y sus botones. etq = el nombre de hoy de ese bloque. */
@@ -29,7 +31,7 @@ export function ViajeLimpio(p: { es: boolean; t: string; numero: string; negocio
         {p.pasos.length ? <PasosLf l={E2("Cómo va", "Progress")} pasos={p.pasos.map((x) => x.label)} horas={p.pasos.map((x) => x.time)} ya={ahora < 0 ? p.pasos.length - 1 : ahora} avance={ahora < 0 ? 1 : 0.5} /> : null}
         {p.decide.map((x) => <DecideL key={x.etq} x={x} ocupado={p.ocupado} />)}
         {p.grande ? <div className="sl-hace"><button type="button" className="lc-gde" onClick={p.grande.al}>{p.grande.t}</button></div> : null}
-        {cx?.abierto ? <SeguroL pieza="cancelar-viaje" t={cx.t} d={cx.d} no={cx.no} si={cx.si} ocupado={p.ocupado} alNo={() => cx.onAbre(false)} alSi={cx.al} /> : null}
+        {cx?.abierto ? <SeguroHoja es={es} pieza="cancelar-viaje" t={cx.t} d={cx.d} no={cx.no} si={cx.si} ocupado={p.ocupado} alNo={() => cx.onAbre(false)} alSi={cx.al} /> : null}
         <div className="lf-gru sl-filas">{p.acciones.map((a) => <FilaLf key={a.t} i={a.i} t={a.t} d={a.d} onClick={a.al} />)}{cx && !cx.abierto ? <FilaLf i="x" t={cx.abre} onClick={() => cx.onAbre(true)} /> : null}</div>
       </div>
       <aside className="lf-lado"><section data-screen-label="Viaje · tu viaje"><h2>{p.t}</h2><DatosL L={p.filas.map(([k, v]) => [claveL(k), mayu(comas(v))])} /></section>

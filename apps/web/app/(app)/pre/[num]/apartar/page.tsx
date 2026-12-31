@@ -16,5 +16,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pre/${num}`)}`);
   const o = await opcionesPieza(u.id, num, String(sp.n ?? ""));
   if (!o) redirect(`/pre/${num}`);
-  return <ApartarPieza o={o} es={lang === "es"} limpio={await clienteLimpio()} />;
+  // La app nueva la aparta en una hoja, encima de sus respuestas.
+  if (await clienteLimpio()) redirect(`/pre/${num}?apartar=${encodeURIComponent(o.negocio.id)}`);
+  return <ApartarPieza o={o} es={lang === "es"} />;
 }

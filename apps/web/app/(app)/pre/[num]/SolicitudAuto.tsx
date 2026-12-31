@@ -20,10 +20,11 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { verAviso } from "@/lib/ver-aviso";
 
-import type { Dibujos, DibujoEstado, RespuestaL } from "./limpio/Vista";
+import type { OpcionesPieza } from "@/lib/apartados";
+import type { Dibujos } from "./limpio/Vista";
 
 // La vista del dibujo aprobado (cliente.limpio): se pide solo con el interruptor encendido.
-const EstadoLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.EstadoLimpio), { loading: () => null });
+const CotLimpia = dynamic(() => import("./limpio/Vista").then((m) => m.CotLimpia), { loading: () => null });
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
@@ -33,7 +34,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 type Fila = [string, string];
 
-export function SolicitudAuto({ s, es, dibs = null }: { s: SolicitudVista; es: boolean; dibs?: Dibujos | null }) {
+export function SolicitudAuto({ s, es, dibs = null, apartados, abrir = null }: { s: SolicitudVista; es: boolean; dibs?: Dibujos | null; apartados?: Record<string, OpcionesPieza>; abrir?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const pz = s.mode === "pz", tr = s.mode === "tr", fl = !!s.form.flota, n = s.destinos.length;
   const U = tr ? { s: "transportista", p: "transportistas", se: "carrier", pe: "carriers" } : fl ? { s: "negocio", p: "negocios", se: "business", pe: "businesses" } : { s: "taller", p: "talleres", se: "shop", pe: "shops" };
@@ -162,22 +163,11 @@ export function SolicitudAuto({ s, es, dibs = null }: { s: SolicitudVista; es: b
   const notaFin = pz ? E2("Apartar no cobra nada: la recoges en el negocio y pagas en caja.", "Holding charges nothing: you pick it up at the business and pay at the counter.") : fl ? E2("Son precios con lo que contaste de tu flota. El precio final se confirma por escrito antes de empezar y nada se hace sin tu OK.", "These prices are based on what you told them about your fleet. The final price is confirmed in writing before starting and nothing is done without your OK.") : E2("Son precios con tu descripción. El estimado final sale al ver el vehículo y nada se hace sin tu OK.", "These are prices from your description. The final estimate comes once they see the vehicle and nothing is done without your OK.");
   const volver = () => router.push(vuelta ? `/n/${vuelta}?tab=svc` : "/"), cancelarYa = () => { setSeguro(false); void hacer("cancelar"); };
   if (dibs) {
-    const dib: DibujoEstado = cerrada === "part" || (cerrada === "all" && got.length) ? "recibo" : cerrada === "all" ? "oficio" : cerrada === "used" || cerrada === "ven" ? "citas" : cerrada === "fue" ? "tienda" : "msj";
-    const respuestas: RespuestaL[] = s.destinos.map((x) => {
-      const r = x.reply ?? {}, p = x.pz, base = { id: x.negocio.id, nombre: x.negocio.nombre, foto: x.negocio.foto, d: [meta(x), x.at].filter(Boolean).join(", "), nota: (pz ? p?.nota : r.nota) ?? undefined, elegido: x.st === "used", bajo: !!best && x === best && cerrada !== "ven" }, preguntar = () => router.push(`/cuenta/mensajes/${x.negocio.id}`);
-      if (!util(x)) return { ...base, estado: x.st === "sent" && !x.fue ? "espera" as const : "no" as const, dice: porQueNo(x), nota: r.nota };
-      if (pz && p) return { ...base, estado: "si" as const, precio: exacto(p.precio), por: s.form.llanta ? E2("por llanta", "per tire") : undefined, total: totalLl(p.precio) || undefined,
-        datos: [[E2("Condición", "Condition"), nm(p.condTxt)], [E2("Garantía", "Warranty"), p.gar ? E2(`${p.gar} días`, `${p.gar} days`) : E2("Sin garantía", "No warranty")], p.que === "ten" ? [E2("La tiene", "Has it"), E2("Ahora", "Now")] : [E2("La consigue", "Can get it"), E2(`En ${p.dias} días`, `In ${p.dias} days`)], ...(p.hasta ? [[E2("Vale hasta", "Good until"), es ? p.hasta.es : p.hasta.en] as [string, string]] : [])],
-        boton: p.apartar ? { t: E2("Apartar", "Hold"), al: () => apartar(x) } : undefined, preguntar };
-      const rng = r.lo ? rangoCot(r.lo, r.hi ?? r.lo) : "";
-      return { ...base, estado: "si" as const, precio: x.st === "see" ? E2("Hay que verlo", "Needs a look") : rng, aclara: x.st === "see" && rng ? calculan(r, rng) : undefined, inc: r.inc, chg: r.chg,
-        datos: [...(r.dias ? [[E2("Tarda", "Takes"), String(r.dias)] as [string, string]] : []), ...(abierta && x.vale ? [[E2("Vale hasta", "Good until"), es ? x.vale.es : x.vale.en] as [string, string]] : [])], boton: abierta ? { t: E2("Escoger", "Choose"), al: () => reservar(x) } : undefined, preguntar };
-    });
-    return <EstadoLimpio es={es} pantalla={pz ? "APP-NEG-AUTO-PIEZA-ESTADO" : "APP-NEG-AUTO-COTIZAR-ESTADO"} etqEstado="Cotización · estado" etqLista="Cotización · comparar" t={`${pz ? (s.form.llanta ? E2("Gomas", "Tires") : E2("Pieza", "Part")) : tr ? E2("Traslado", "Transport") : fl ? E2("Flota", "Fleet") : E2("Cotización", "Quote")} ${s.numero}`} volver={volver}
-      dibujo={dibs[dib]} sup={pz ? (s.form.pieza ?? nm(s.svc)) : nm(s.svc)} estado={h[3]} color={h[2]} h1={h[4]} d={h[5]} error={error} pasos={steps} nota={notaFin} filas={filas} fotos={s.fotos} acts={acts}
-      tituloLista={cerrada === "used" ? (pz ? E2("Respuestas", "Replies") : E2("Cotizaciones", "Quotes")) : abierta && got.length ? E2("Compara y escoge uno", "Compare and choose one") : E2("A quién se lo mandaste", "Who you sent it to")} respuestas={respuestas}
-      extra={recorrido != null ? <p data-recorrido="" className="lc-gris">{E2(`Recorrido: ${recorrido} mi en línea recta, de recoger a entregar.`, `Distance: ${recorrido} mi in a straight line, pickup to delivery.`)}</p> : null}
-      seguro={seguro && acts.length > 0} onSeguro={setSeguro} cancelar={cancelarYa} ocupado={ocupado} />;
+    // Pedir a otros sale por el mismo servicio, solo cuando esta ya no cuenta como abierta (el servidor deja una abierta por servicio).
+    const de = s.destinos.find((x) => x.item && !x.fue) ?? null, sinNada = cerrada === "all" && !got.length, k = cerrada, aOtros = sinNada || k === "exp" || k === "fue" ? () => router.push(k !== "fue" && de ? `/n/${de.negocio.id}/${pz ? "pieza" : "presupuestos"}?s=${de.item}` : `/c/${s.categoria}`) : null;
+    return <CotLimpia s={s} es={es} k={k as "sent"} dibujos={dibs} auto volver={volver} error={error} ocupado={ocupado} cierre={mc ? E2(`Motivo: ${mc.es}.`, `Reason: ${mc.en}.`) : null} recorrido={recorrido} nota={notaFin} apartados={apartados} abrir={abrir}
+      escoger={(x) => (pz ? (x.pz?.apartar ? () => apartar(x) : null) : abierta && util(x) ? () => reservar(x) : null)} ir={(r) => router.push(r)} otros={aOtros} otraVez={k === "ven" || (k === "exp" && !(nadie && !hayAQuien)) ? () => void hacer("reenviar") : null}
+      cancelar={acts.some(([i]) => i === "close") ? cancelarYa : null} ver={k === "used" && s.cita ? { t: pz ? E2("Ver tu apartado", "See your hold") : E2("Ver mi cita", "See my booking"), al: () => router.push(pz ? `/apartado/${s.cita}` : `/cita/${s.cita}`) } : null} />;
   }
   return (
     <div data-screen-label={pz ? "APP-NEG-AUTO-PIEZA-ESTADO" : "APP-NEG-AUTO-COTIZAR-ESTADO"} className="min-h-[100dvh] bg-paper pb-10">

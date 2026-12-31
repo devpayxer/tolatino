@@ -77,7 +77,7 @@ export function PedidoNuevo(d: DatosPedido) {
         {pagado || (!p.pago && fin && !p.noEntregado) ? <FilaLf i="reci" t={E2("Ver recibo", "View receipt")} onClick={() => setRecibo(true)} /> : null}
         <FilaLf i="msj" t={E2("Escribir al negocio", "Message the business")} onClick={() => d.ve(`/cuenta/mensajes/${n.id}?op=${encodeURIComponent(p.numero)}`)} />
         {d.llamar ? <FilaLf i="tel" t={E2("Llamar al negocio", "Call the business")} onClick={d.llamar} /> : null}
-        {d.ayuda && !d.ayuda.a && (d.ayuda.puede || (p.status === "confirmed" && !d.luego)) ? <FilaLf i="ayu" t={E2("Ayuda", "Help")} onClick={() => d.ve(`/pedido/${p.numero}/ayuda`)} /> : null}
+        {d.ayuda && !d.ayuda.a && (d.ayuda.puede || p.status === "done" || (p.status === "confirmed" && !d.luego)) ? <FilaLf i="ayu" t={E2("Ayuda", "Help")} onClick={() => d.ve(`/pedido/${p.numero}/ayuda`)} /> : null}
         {d.cancela && !E ? <FilaLf i="x" t={d.cancela.l} d={d.cancela.d} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : !E && !cerrado && !fin && p.status === "confirmed" && !d.tarde?.puede || d.yaNo ? <FilaLf i="x" data-ya-no-cancela={d.yaNo ? "" : undefined} t={E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order")} onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)} /> : null}
       </div>
       {d.luego ? <p data-si-algo-sale-mal className="lf-leg">{dl ? E2("¿No llegó o algo vino mal? Pide ayuda aquí mismo, en tu pedido: el botón sale cuando pase tu hora o cuando lo recibas. Tienes 7 días.", "It didn’t arrive or something was wrong? Ask for help right here, in your order: the button shows once your time passes or when you get it. You have 7 days.")

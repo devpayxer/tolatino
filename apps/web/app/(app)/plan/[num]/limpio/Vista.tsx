@@ -7,7 +7,9 @@ import { AvisoLf, BarraLf, FilaLf, Kv, PasosLf, type TrazoLf } from "@tolatino/u
 import { mayu } from "@tolatino/ui/limpio-frase";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
-import { CabEstado, comas, DatosL, SeguroL } from "../../../limpio/Estado";
+import "../../../pre/[num]/limpio/pre.css";
+import { SeguroHoja } from "../../../pre/[num]/limpio/Vista";
+import { CabEstado, comas, DatosL } from "../../../limpio/Estado";
 
 export function PlanLimpio(p: { es: boolean; numero: string; negocio: { id: string; nombre: string; foto: string | null }; servicio: string; volver: () => void; dibujo: ReactNode; franja: ReactNode; flash: string | null; error: string | null; estado: string; color: string; h1: string; d: string; pasos: { label: string; time: string; state: string }[];
   grande: { t: string; al: () => void } | null; visitas: { id: string; t: string; d: string; ver: (() => void) | null }[]; acciones: { i: TrazoLf; t: string; d?: string; al: () => void }[]; cancelar: { abre: string; d: string; abierto: boolean; onAbre: (x: boolean) => void; al: () => void } | null;
@@ -24,7 +26,7 @@ export function PlanLimpio(p: { es: boolean; numero: string; negocio: { id: stri
         {p.grande ? <div className="sl-hace"><button type="button" className="lc-gde" onClick={p.grande.al}>{p.grande.t}</button></div> : null}
         {p.visitas.length ? <section><h2>{E2("Próximas visitas", "Upcoming visits")}</h2><div className="lf-gru">{p.visitas.map((v) => <FilaLf key={v.id} i="cal" t={v.t} d={v.d} {...(v.ver ? { onClick: v.ver } : {})} />)}</div></section> : null}
         {p.fijo ? <p data-pieza="plan-fijo-dia" className="lf-leg">{p.fijo}</p> : null}
-        {cx?.abierto ? <SeguroL pieza="cancelar-plan" t={E2("¿Cancelar el plan?", "Cancel the plan?")} d={cx.d} no={E2("No, mantenerlo", "No, keep it")} si={E2("Sí, cancelar", "Yes, cancel")} ocupado={p.ocupado} alNo={() => cx.onAbre(false)} alSi={cx.al} /> : null}
+        {cx?.abierto ? <SeguroHoja es={es} pieza="cancelar-plan" t={E2("¿Cancelar el plan?", "Cancel the plan?")} d={cx.d} no={E2("No, mantenerlo", "No, keep it")} si={E2("Sí, cancelar", "Yes, cancel")} ocupado={p.ocupado} alNo={() => cx.onAbre(false)} alSi={cx.al} /> : null}
         <div className="lf-gru sl-filas">{p.acciones.map((a) => <FilaLf key={a.t} i={a.i} t={a.t} d={a.d} onClick={a.al} off={p.ocupado} />)}<FilaLf i="msj" t={E2("Mensaje", "Message")} d={p.negocio.nombre} href={`/cuenta/mensajes/${p.negocio.id}`} /><FilaLf i="ayu" t={E2("Ayuda", "Help")} href="/ayuda" />{cx && !cx.abierto ? <FilaLf i="x" t={cx.abre} onClick={() => cx.onAbre(true)} /> : null}</div>
         {p.incluye.length ? <section><h2>{E2("Incluye", "Includes")}</h2><ul className="pd-como sl-ul">{p.incluye.map((t) => <li key={t}>{t}</li>)}</ul></section> : null}
         <p className="lf-leg">{E2("Si algo necesita más tiempo o piezas, te piden tu OK antes.", "If something needs more time or parts, they ask your OK first.")} {E2("Si llegan y no hay nadie, esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.", "If they arrive and nobody is home, that visit is made up once a month at no cost. The next one counts as done.")} {E2("Lo que pase de lo incluido se cotiza aparte y solo se hace con tu OK.", "Anything beyond what is included is quoted separately and only done with your OK.")}</p>

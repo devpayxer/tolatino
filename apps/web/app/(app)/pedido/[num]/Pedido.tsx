@@ -30,6 +30,7 @@ import { MapaVivo } from "@/app/_ruta/MapaVivo";
 import { LlamarRepartidor } from "@/app/_llamada/LlamarRepartidor";
 import { ContactoRepartidor } from "@/app/_llamada/ContactoRepartidor";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { dia12 } from "../../cita/[num]/limpio/comun";
 import type { AlcoholDelPedido } from "@/lib/alcohol-pedido";
 import { alcoholSinEntregar, AvisoEstadoAlcohol, pasosAlcohol, PasosAlcoholNoEntregado, resumenAlcohol } from "../../pago/EstadoAlcohol";
 import { usd } from "@/lib/dinero-comun";
@@ -46,7 +47,7 @@ const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
 /* 30 dic (LV, MG) · Con cliente.limpio, la misma lógica de aquí pintada con el dibujo nuevo (limpio/Vista.tsx). dib: su ilustración, ya hecha en el servidor. */
 const PedidoNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PedidoNuevo), { loading: () => null });
-export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { limpio?: { dib: ReactNode; codigo: string | null } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { limpio?: { dib: ReactNode; codigo: string | null; fecha: { ymd: string; h: string } | null } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);
   const FR = (p.encargo?.clase === "fogon" || p.encargo?.clase === "semana" || p.encargo?.clase === "parada") && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
@@ -347,7 +348,7 @@ export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, e
       : dl ? [{ t: E2("Enviado", "Sent") }, { t: prep }, { t: E2("En camino", "On the way") }, { t: E2("En la puerta", "At the door") }]
         : [{ t: E2("Enviado", "Sent") }, { t: prep }, { t: E2("Listo", "Ready") }];
     const ya = noEntregado ? (alc?.fase === "vuelta" ? 3 : 4) : fin ? 4 : dl ? (llego ? 3 : st) : Math.min(2, [0, 1, 1, 2, 3][st]!);
-    const D2: DatosPedido = { p, es, calle: ENT?.to ? `${ENT.to.street}${ENT.to.apt ? `, ${ENT.to.apt}` : ""}` : null, dib: limpio.dib, codigo: limpio.codigo, franja, volverL: `${E2("Volver a ", "Back to ")}${p.negocio.nombre}`, t: tL, sub: subL, viejo, hora, guarda: guardaT, mas: masT,
+    const D2: DatosPedido = { p, es, calle: ENT?.to ? `${ENT.to.street}${ENT.to.apt ? `, ${ENT.to.apt}` : ""}` : null, dib: limpio.dib, codigo: limpio.codigo, franja, volverL: `${E2("Volver a ", "Back to ")}${p.negocio.nombre}`, t: tL, sub: subL, viejo, hora: viejo && limpio.fecha ? { k: `${dia12(limpio.fecha.ymd, -1, es)},`, v: limpio.fecha.h, fin: true } : hora, guarda: guardaT, mas: masT,
       pasos, ya, avance: !dl && st === 1 ? 0.25 : !dl && st === 3 ? 1 : 0.5, cerrado, fin, pagoL, avisos, tarde: cerrado ? null : tarde, alc, alcSin: noEntregado, alergia, sinAlergia, pendiente,
       cambio: cambio ? { hasta: p.respondeHasta, ocupado: apr, error: errA, aprobar: () => void aprobar() } : null, mapa: conMapa && !llego, contacto: chatRep != null ? { chat: chatRep, llamar: llamarRep } : llamarRep ? { chat: null, llamar: true } : null, drive: DD, entrega: ENT, apertura: AP,
       ayuda, luego: luego && !fin && !cerrado && !ayuda?.puede && !ayuda?.a, cancela: puedeCancelar ? { l: E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order"), d: E ? cancelaT : E2("Gratis hasta que acepten", "Free until they accept") } : null, yaNo, sinCopiar,

@@ -20,19 +20,20 @@ import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CASA_SIN_PUNTO } from "@/lib/zona-texto";
 import { fotoFondo } from "@tolatino/ui";
+import type { DatosUrgencia } from "./limpio/Vista";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 // La vista del dibujo aprobado (cliente.limpio): se pide solo con el interruptor encendido.
 const UrgenciaLimpia = dynamic(() => import("./limpio/Vista").then((m) => m.UrgenciaLimpia), { loading: () => null });
-const PreguntasL = dynamic(() => import("../n/[id]/limpio/PreguntasL").then((m) => m.PreguntasL), { loading: () => null });
+const PreguntasPd = dynamic(() => import("../limpio/Pedir").then((m) => m.PreguntasPd), { loading: () => null });
 const HojaCasaL = dynamic(() => import("../n/[id]/limpio/ServOficios").then((m) => m.HojaCasaL), { loading: () => null });
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 export type OpcionEm = { ek: string; t: { es: string; en: string }; n: number; lo: number; hi: number; llamar: ParaLlamar[]; pide: PideEm };
 
-export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911, op, dibujos = null }: { opciones: OpcionEm[]; casa: Casa | null; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: { es: string; en: string }; op: OficiosPublico | null; dibujos?: Record<string, ReactNode> | null }) {
+export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911, op, dibujos = null, abierta = null }: { abierta?: DatosUrgencia["abierta"]; opciones: OpcionEm[]; casa: Casa | null; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: { es: string; en: string }; op: OficiosPublico | null; dibujos?: Record<string, ReactNode> | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   // Tu casa: con la hoja «Tu casa» del negocio de donde vienes (la misma de la ficha); al guardarla se recalculan los que llegan.
   const v = useOficio(op, es, yo), casa = v ? v.casa : casa0;
@@ -74,8 +75,8 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   const noCambio = () => { setCambio(null); refrescar(router); };
   if (dibujos) return <UrgenciaLimpia es={es} auto={false} pantalla="APP-NEG-HOGAR-EMERGENCIA" volver={volver} linea911={es ? linea911.es : linea911.en} dibujos={dibujos} tipos={opciones.map((x) => ({ ek: x.ek, t: es ? x.t.es : x.t.en }))} ek={ek} onEk={(k) => setEk(ek === k ? null : k)}
     rango={rango} n={casa && o ? o.n : 0} nadie={nadie} sinNadie={sinNadie} casa={{ t: casa ? casa.dir : E2("Agrega tu casa", "Add your home"), hay: !!casa, al: irCasa }}
-    preguntas={o && (o.pide.preguntas.length > 0 || o.pide.aviso) ? <PreguntasL es={es} pide={{ ask: {}, ...o.pide }} resp={resps[o.ek] ?? []} setResp={(r) => setResps((x) => ({ ...x, [o.ek]: r }))} seguro={null} setSeguro={() => {}} /> : null}
-    nota={nota} onNota={setNota} acceso={acceso} onAcceso={setAcceso} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={(id) => setFotos((L) => L.filter((z) => z.id !== id))} como={como} falta={miss} error={error} llamar={nadie ? o!.llamar : []} tope={tope}
+    preguntas={o && (o.pide.preguntas.length > 0 || o.pide.aviso) ? <PreguntasPd es={es} pide={{ ask: {}, ...o.pide }} resp={resps[o.ek] ?? []} setResp={(r) => setResps((x) => ({ ...x, [o.ek]: r }))} seguro={null} setSeguro={() => {}} /> : null}
+    nota={nota} onNota={setNota} acceso={acceso} onAcceso={setAcceso} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={(id) => setFotos((L) => L.filter((z) => z.id !== id))} abierta={abierta} falta={miss} error={error} llamar={nadie ? o!.llamar : []} tope={tope}
     cambio={cambio} onSi={() => void enviar(cambio ?? undefined)} onNo={noCambio} ocupado={ocupado} enviar={() => void enviar()} capas={v ? <HojaCasaL v={v} /> : null} />;
   const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={noCambio} /> : nadie && o?.llamar.length && !tope.length ? <BarraLlamar es={es} t={sinNadie} /> : (
       <div className="flex flex-col gap-2">

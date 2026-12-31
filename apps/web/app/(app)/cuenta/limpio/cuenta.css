@@ -117,4 +117,12 @@
 /* En una ventana baja el menú no cabe entero: se desliza solo, para llegar a «Ayuda». */
 @media(min-width:1024px) and (max-height:880px){[data-lc] .cl-menu{max-height:calc(100dvh - 90px);overflow-y:auto;scrollbar-width:thin}}
 [data-lc] .cl-mod{margin-top:16px}[data-lc] .cl-mod h3{margin:8px 0 6px;font-size:17px}[data-lc] .cl-mod>p{overflow-wrap:anywhere}[data-lc] .cl-mod>.lc-gde,[data-lc] .cl-mod>.lc-b2{margin-top:16px}[data-lc] .cl-mod .cl-kv>b{text-align:right;min-width:0;overflow-wrap:anywhere}
-[data-lc] .cl-datos .cl-kv,[data-lc] .cl-mod .cl-kv{border-bottom:0;padding:5px 0}[data-lc] .cl-datos .cl-kv>span,[data-lc] .cl-mod .cl-kv>span{color:var(--g)}[data-lc] .cl-ret{background:var(--tl-lim-aviso)}[data-lc] .cl-autg b{margin-top:0}[data-lc] .cl-v small{font-size:15px}
+[data-lc] .cl-datos .cl-kv,[data-lc] .cl-mod .cl-kv{border-bottom:0;padding:5px 0}[data-lc] .cl-datos .cl-kv>span,[data-lc] .cl-mod .cl-kv>span{color:var(--g)}[data-lc] .cl-ret.lf-aviso[data-tono]{background:var(--tl-lim-aviso)}[data-lc] .cl-autg b{margin-top:0}[data-lc] .cl-v small{font-size:15px}
+/* /avisos en la computadora va sin el menú de Mi cuenta: una sola columna al centro */
+@media(min-width:1024px){[data-lc] .cl-apoyo h2{font-size:24px}[data-lc] .cl-form+.cl-botones:has(.lc-gde){justify-items:stretch}[data-lc] .cl-form+.cl-botones .lc-gde{width:100%}
+  [data-lc][data-pantalla="APP-NOTIF"] .cl-menu{display:none}[data-lc][data-pantalla="APP-NOTIF"] .cl-cug{display:block}[data-lc][data-pantalla="APP-NOTIF"] .cl-cuc{max-width:712px;margin:0 auto}}
+/* El menú es solo de la computadora: mientras el navegador dice su ancho, en el teléfono no asoma */
+@media(max-width:1023px){[data-lc] .cl-menu{display:none}}
+[data-lc] .cl-datos .cl-kv>span,[data-lc] .cl-mod .cl-kv>span{flex:none}
+[data-lc] .cl-datos+.cl-gris{margin-top:12px}[data-lc] .cl-chips+.cl-gris{margin-top:10px}
+[data-lc] .cl-invita{padding:10px 0 0;gap:4px}[data-lc] .cl-invita>svg{width:120px;height:120px}[data-lc] .cl-invita h2{font-size:25px;margin:10px 0 6px}[data-lc] .cl-invita p{margin-top:6px;font-size:15px}[data-lc] .cl-invita .lf-cod{margin-top:32px}[data-lc] .cl-invita .lf-cod b{letter-spacing:.02em}

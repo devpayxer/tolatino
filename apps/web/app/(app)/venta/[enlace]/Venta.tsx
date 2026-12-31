@@ -49,26 +49,26 @@ export function Venta({ v, cesta: cesta0, es, vencido = false, limpio = false, c
     pendientes.current++;
     cola.current = cola.current.then(f).catch(() => undefined).then(() => { if (!--pendientes.current) refrescar(router); });
   };
-  const dice = (a: string, b: string) => { if (limpio) setAviso(E2(a, b)); }; // los avisos cortos del dibujo nuevo
+  const dice = (t: string) => { if (limpio) setAviso(t); }; // los avisos cortos del dibujo nuevo
   const poner = (op: (l: LineaIn[]) => LineaIn[], agrega = false) => enFila(async () => {
     const antes = confirmada.current?.entra ?? [], nuevas = op(antes);
     if (nuevas === antes) return;
     const r = await conRed(() => guardarCesta(v.enlace, nuevas), { repetible: true });
     if (esFallo(r)) return setAviso(tx(r.msg, es));
     if (!r.ok) { if (r.entrar || r.perfil) return entrar(); setAviso(tx(r.msg, es)); return; }
-    seVencio.current = false; confirmada.current = r.cesta; setCesta(r.cesta); if (!r.cesta) setAbierta(false); else if (agrega) dice("Guardado para ti", "Held for you");
+    seVencio.current = false; confirmada.current = r.cesta; setCesta(r.cesta); if (!r.cesta) setAbierta(false); else if (agrega) dice(E2("Guardado para ti", "Held for you"));
   });
   const esperar = (linea: LineaIn) => enFila(async () => {
     const r = await conRed(() => esperarProducto(v.enlace, linea), { repetible: true });
     if (esFallo(r)) return setAviso(tx(r.msg, es));
     if (!r.ok) { if (r.entrar || r.perfil) return entrar(); setAviso(tx(r.msg, es)); }
-    else dice("Si vuelve a haber, te lo guardamos y te avisamos", "If it comes back, we’ll hold it and tell you");
+    else dice(E2("Si vuelve a haber, te lo guardamos y te avisamos", "If it comes back, we’ll hold it and tell you"));
   });
   const salir = (producto: string) => enFila(async () => {
     const r = await conRed(() => dejarDeEsperar(v.enlace, producto), { repetible: true });
     if (esFallo(r)) return setAviso(tx(r.msg, es));
     if (!r.ok) { if (r.entrar || r.perfil) return entrar(); setAviso(tx(r.msg, es)); }
-    else dice("Ya no te avisamos", "We won’t tell you anymore");
+    else dice(E2("Ya no te avisamos", "We won’t tell you anymore"));
   });
   const pagar = () => { cola.current = cola.current.then(() => { if (confirmada.current) router.push(`/venta/${v.enlace}/pagar`); }); };
 
@@ -81,7 +81,7 @@ export function Venta({ v, cesta: cesta0, es, vencido = false, limpio = false, c
     const r = await conRed(() => avisameVenta(v.enlace, !avisado), { repetible: true });
     if (esFallo(r)) return setAviso(tx(r.msg, es));
     if (!r.ok) { if (r.entrar || r.perfil) return entrar(); return setAviso(tx(r.msg, es)); }
-    setAvisado(r.si); if (r.si) dice("Te avisamos cuando abra", "We’ll tell you when it opens"); else dice("Ya no te avisamos", "We won’t tell you anymore");
+    setAvisado(r.si); if (r.si) dice(E2("Te avisamos cuando abra", "We’ll tell you when it opens")); else dice(E2("Ya no te avisamos", "We won’t tell you anymore"));
   });
   const orden = new Map(v.secciones.map((s, i) => [s.id, i])), lista = v.productos.filter((p) => p.suelto).sort((a, b) => (orden.get(a.sec) ?? 99) - (orden.get(b.sec) ?? 99));
   const enCarro = (id: string) => (cesta?.entra ?? []).filter((l) => l.p === id).reduce((a, l) => a + l.q, 0);

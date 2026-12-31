@@ -12,7 +12,7 @@ export const claveL = (k: string) => enFrase(k).replace(/ A(?= |$)/g, " a");
 const TONO: Record<string, TonoLf> = { "var(--tl-action)": "vi", "var(--tl-open-text)": "ok", "var(--tl-pro-ink)": "av", "var(--tl-danger)": "ro" };
 /* El color que ya decide la pantalla de hoy, en el tono de la pastilla. */
 export const tonoDe = (color: string): TonoLf => TONO[color] ?? "";
-export const CabEstado = ({ dibujo, sup, h1, d, estado, color, etq }: { dibujo: ReactNode; sup: string; h1: string; d: string; estado: string; color: string; etq?: string }) => <div data-screen-label={etq} className="sl-cab">{dibujo}<div><small>{sup}</small><h2>{h1}</h2><p>{comas(d)}</p><EstadoLf tono={tonoDe(color)}>{claveL(estado)}</EstadoLf></div></div>;
+export const CabEstado = ({ dibujo, sup, h1, d, estado, color, etq }: { dibujo: ReactNode; sup: string; h1: string; d: string; estado?: string; color?: string; etq?: string }) => <div data-screen-label={etq} className="sl-cab">{dibujo}<div><small>{sup}</small><h2>{h1}</h2><p>{comas(d)}</p>{estado ? <EstadoLf tono={tonoDe(color ?? "")}>{claveL(estado)}</EstadoLf> : null}</div></div>;
 export const DatosL = ({ L }: { L: [string, ReactNode, string?][] }) => <dl className="sl-dl">{L.map(([k, v, z], i) => <div key={k + i} data-pieza={z}><dt>{k}</dt><dd>{typeof v === "string" ? comas(v) : v}</dd></div>)}</dl>;
 /* La pregunta antes de cancelar, dentro de la página: al abrirse queda a la vista. Primero lo que no rompe nada. */
 export function SeguroL({ pieza, t, d, no, si, ocupado, alNo, alSi, children }: { pieza?: string; t: string; d: string; no: string; si: string; ocupado: boolean; alNo: () => void; alSi: () => void; children?: ReactNode }) {

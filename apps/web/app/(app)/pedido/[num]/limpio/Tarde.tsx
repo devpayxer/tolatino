@@ -6,6 +6,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
 import { conCentavos, sinPuntos } from "../../../limpio/dinero";
 import { Dice } from "./Vista";
+import { aLas } from "@/lib/pedido-tarde-comun";
 import { useDecideTarde, type DecideTarde } from "../Tarde";
 
 export function TardeLimpia({ negocio, ...x }: ComponentProps<typeof DecideTarde> & { negocio: string }) {
@@ -17,7 +18,7 @@ export function TardeLimpia({ negocio, ...x }: ComponentProps<typeof DecideTarde
       {d.propone ? <button type="button" className="lc-gde" disabled={d.ocupado} onClick={() => void hacer("aceptar")}>{E2("Me sirve", "That works")}</button> : null}
       {d.espera ? <button type="button" className="lc-gde" disabled={d.ocupado} onClick={() => void hacer("esperar")}>{E2("Seguir esperando", "Keep waiting")}</button> : null}
       {x.t.puede ? <button type="button" className="lc-b2 lp-anc" disabled={d.ocupado} onClick={() => d.setSegura(true)}>{d.cobrado ? E2("Cancelar y que me devuelvan todo", "Cancel and refund everything") : E2("Cancelar pedido", "Cancel order")}</button> : null}
-      {d.sola ? <p className="lf-leg">{d.sola}</p> : d.propone && !x.t.sola ? <p className="lf-leg">{E2("Si no contestas, seguimos pendientes y te avisamos.", "If you don’t answer, we keep an eye on it and let you know.")}</p> : null}
+      {d.sola ? <p className="lf-leg">{d.sola}</p> : d.propone ? <p className="lf-leg">{E2("Si no contestas, seguimos pendientes y te avisamos.", "If you don’t answer, we keep an eye on it and let you know.")}{x.t.sola && !x.t.dd ? E2(` Si no llega a estar, se cancela solo ${aLas(x.t.sola).es} y te devolvemos todo.`, ` If it is still not ready, it is cancelled automatically ${aLas(x.t.sola).en} and we refund everything.`) : ""}</p> : null}
       {d.error && !d.segura ? <p role="alert" ref={verAviso} className="lf-err">{d.error}</p> : null}
     </section>
       {d.segura ? <Hoja t={E2("¿Cancelar el pedido?", "Cancel the order?")} cerrarL={E2("Cerrar", "Close")} onCerrar={() => d.setSegura(false)}
