@@ -42,7 +42,7 @@ export function panelMenuPorPermiso({ existsSync, falla, sinComent }) {
   // 31 dic · «El lunes pasado a esta hora llevabas…»: dinero de otro día. Solo con «Hoy y pedidos», nunca lo de un dueño anterior y nunca en la vista del equipo.
   const VH = "apps/web/lib/vendido-hoy.ts", CO = "apps/web/lib/cobros.ts";
   pide(VH, lee(VH), "or not coalesce(operacion_de_dueno_anterior($1, o.id), true))", "lo vendido hace una semana cuenta lo de un dueño anterior");
-  pide(VH, lee(VH), "end <= ${HACE_7} and ${SUYO}`", "lo vendido hace una semana no se corta a esta hora o no mira de quién era");
+  pide(VH, lee(VH), "end <= ${HACE_7} and ${SUYO}) x`", "lo vendido hace una semana no se corta a esta hora o no mira de quién era");
   pide(CO, lee(CO), 'return soloLectura() ? null : (await import("./vendido-hoy")).semanaPasadaHoy(negocio);', "lo vendido hace una semana sale en la vista del equipo");
   pide(P, p, 'ruta.sec === "hoy" && !ruta.sub && ord && vendido != null ? await import("@/lib/cobros")', "lo vendido hace una semana se lee sin «Hoy y pedidos»");
   const BL = "packages/ui/src/panel/Bloques.tsx", bl = lee(BL), pn = lee("apps/web/app/panel/Panel.tsx");
