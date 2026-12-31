@@ -27,7 +27,9 @@
 /* Cabecera y barra */
 .lc-top{position:sticky;top:0;background:var(--b);z-index:40;padding-top:var(--ar)}
 .lc-topd{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:8px 16px 12px;box-sizing:border-box}
-[data-lc] .lc-logo{margin-right:auto;font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--v);min-height:44px;display:inline-flex;align-items:center}
+[data-lc] .lc-logo{margin-right:auto;gap:9px;font-size:24px;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--t);min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}[data-lc] .lc-logo :is(span,i){font-family:Sora,sans-serif;font-style:normal}[data-lc] .lc-logo i{color:var(--tl-brand)}.lc-logo img{display:block;flex:none}
+@media(max-width:374px){[data-lc] .lc-logo{gap:6px;font-size:19px}.lc-logo img{width:22px;height:22px}}
+@media(max-width:339px){[data-lc] .lc-logo{gap:5px;font-size:17px}.lc-logo img{width:19px;height:19px}}
 [data-lc] .lc-idi{font-weight:700;font-size:15px}
 [data-lc] .lc-inic{width:44px;height:44px;display:grid;place-items:center;flex:none}.lc-inic>span{width:36px;height:36px;border-radius:18px;background:var(--v);color:var(--b);display:grid;place-items:center;font-weight:700;font-size:14.5px}
 .lc-busq{order:9;flex:1 0 100%;display:flex;align-items:center;height:50px;border-radius:25px;background:var(--s);min-width:0}
