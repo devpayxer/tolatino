@@ -87,6 +87,8 @@ const rechaza = async (f) => { try { await f(); return null; } catch (e) { retur
     const libre = await hecho();
     ok((await mete(libre)) === null, 'una propina buena sí entra'); ok((await mete(libre, { u: OTRA })) === 'propina_ajena', 'de otra persona'); ok((await mete(libre, { fee: 30 })) === 'propina_forma', 'con comisión');
     ok((await mete(libre, { n: 99 })) === 'propina_monto' && (await mete(libre, { n: 10001 })) === 'propina_monto', 'menos de $1 o más de $100'); ok((await mete(viejo)) === 'propina_tarde', 'fuera de plazo'); ok((await mete(ef)) === 'propina_no_toca' && (await mete(vivo)) === 'propina_no_toca', 'sin cobro en la app o sin terminar');
+    const ev = await q1(`select o.id::text, o.user_id::text as u from operations o where o.kind = 'private_event' and o.user_id is not null and not exists (select 1 from payments t where t.operation_id = o.id and t.kind = 'tip') order by o.id limit 1`);
+    ok(ev && (await mete(ev)) === 'propina_ajena', 'de un evento que no es un catering con sus propias reglas', ev);
     ok(/payments_una_propina/.test(await mete(p)), 'dos vivas en el mismo pedido', await mete(p));
 
     console.log('Con repartidor');
