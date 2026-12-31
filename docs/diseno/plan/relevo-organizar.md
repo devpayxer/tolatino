@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MQ de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = e193e5538 (paquete 21, servido 15:51 UTC), 937 migraciones. Completa 52977713011, verde; corrida de `main` 52992840530, en curso.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
-- Siguiente libre: fila **MR**, migración **1474** (1480 a 1519 son de Comida), número **S-156**. Los da esta sesión.
+- Siguiente libre: fila **MR**, migración **1475** (1480 a 1519 son de Comida), número **S-157**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -51,7 +51,7 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 Probar Fogón, pastel, comida por semana y camión · lista de 66 pantallas · pantallas de «No ha llegado nadie» y probar «Llamar» en su iPhone; la regla del depósito ya se le contó (REVISION) · correo del dominio y después la cuenta de Apple.
 
 Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer después de terminar el curso (regla de hoy, sin cambiar); contárselo sin prisa.
-- **Al vender un negocio, ¿los clientes y sus notas pasan al dueño nuevo?** (se le pregunta con las pantallas de Comida 4; todo está apagado). La fila VIII dice que la historia de clientes se queda con el negocio; Comida 4 (1511) enseña solo los del dueño de hoy, y por prudencia tampoco enseña las notas. Nada se borra: se cambia en un sitio según lo que diga. El dinero no entra en la pregunta: es de cada dueño (KB, 3).
+- **Al vender un negocio, ¿los clientes y sus notas pasan al dueño nuevo?** (se le pregunta con las pantallas de Comida 4; todo está apagado). La fila VIII dice que la historia de clientes se queda con el negocio; Comida 4 (1511) enseña solo los del dueño de hoy, y por prudencia tampoco enseña las notas. Nada se borra: se cambia en un sitio según lo que diga. El dinero no entra en la pregunta: es de cada dueño (KB, 3). La misma respuesta vale para el archivo de datos del negocio. S-156 (migración 1474): la lleva Comida 4; el detalle, en los mensajes y en el documento privado.
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
 - Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
