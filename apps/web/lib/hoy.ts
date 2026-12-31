@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "./db";
 import { FOTO_ITEM } from "./foto-se-ve";
-import { foto } from "./directorio";
 import { centroSQL, type Punto } from "./punto";
 import { TIPO_HOY, type Historia, type PaginaHoy } from "./hoy-comun";
 import { avisarMuchos } from "./avisos";
@@ -57,8 +56,8 @@ export async function hoyEnElBarrio(ciudad: string, cat: string | null, cursor: 
       limit ${n + 1}`, v);
   const filas = r.rows.slice(0, n);
   const historias: Historia[] = filas.map((h) => ({
-    id: h.id, nombre: h.nombre, logo: foto(h.logo), mi: h.mi, domicilio: h.domicilio,
-    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: a.quedan, foto: foto(a.foto, 650), ev: a.ev })),
+    id: h.id, nombre: h.nombre, logo: h.logo, mi: h.mi, domicilio: h.domicilio,
+    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: a.quedan, foto: a.foto, ev: a.ev })),
   }));
   return { historias, mas: r.rows.length > n ? filas.at(-1)!.cur : null };
 }
@@ -97,8 +96,8 @@ export async function hoyOSemana(ciudad: string, punto: Punto | null, limite = 1
       order by x.ult desc, x.business_id desc
       limit $4::int`, [ciudad, punto ? Number(punto.lng.toFixed(6)) : null, punto ? Number(punto.lat.toFixed(6)) : null, n]);
   const historias: Historia[] = r.rows.map((h) => ({
-    id: h.id, nombre: h.nombre, logo: foto(h.logo), mi: h.mi, domicilio: h.domicilio,
-    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: 0, dias: Math.max(0, a.dias), foto: foto(a.foto, 650), ev: a.ev })),
+    id: h.id, nombre: h.nombre, logo: h.logo, mi: h.mi, domicilio: h.domicilio,
+    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: 0, dias: Math.max(0, a.dias), foto: a.foto, ev: a.ev })),
   }));
   return { historias, mas: null, semana: historias.length > 0 };
 }
@@ -131,8 +130,8 @@ export async function historiasDeNegocios(ids: string[]): Promise<Map<string, Hi
               order by x.publish_at desc, x.id desc) as avisos
        from x join businesses b on b.id = x.business_id
       group by x.business_id, b.id`, [L]).catch(() => ({ rows: [] as never[] }));
-  for (const h of r.rows) m.set(h.id, { id: h.id, nombre: h.nombre, logo: foto(h.logo), mi: null, domicilio: false,
-    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: a.quedan, foto: foto(a.foto, 650), ev: a.ev })) });
+  for (const h of r.rows) m.set(h.id, { id: h.id, nombre: h.nombre, logo: h.logo, mi: null, domicilio: false,
+    avisos: h.avisos.map((a) => ({ id: a.id, t: a.ev ? "ev" : TIPO_HOY[a.kind] ?? "nv", texto: a.texto, at: a.at, quedan: a.quedan, foto: a.foto, ev: a.ev })) });
   return m;
 }
 

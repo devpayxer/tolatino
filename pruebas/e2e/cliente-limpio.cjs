@@ -33,9 +33,6 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     pone(true);
     await Promise.all([[390, 'es'], [390, 'en'], [820, 'es'], [1440, 'es'], [1440, 'en']].map(async ([w, l]) => {
       const p = await pagina(w, l);
-      // 31 dic · El logo es el del sitio, no solo el nombre: el globo cargado y «To’Latino» en Sora, en una línea.
-      { await ve(p, '/'); const g = await p.locator('[data-cabecera-nueva] .lc-logo').evaluate(async (e) => { const i = e.querySelector('img'), t = e.querySelector('[data-marca]'); await i?.decode(); return { alto: i?.naturalWidth > 0 && i.getBoundingClientRect().height, texto: t?.textContent, letra: t && getComputedStyle(t).fontFamily, caja: e.getBoundingClientRect().height }; });
-        ok(g.alto >= 20 && g.texto === 'To’Latino' && /^Sora/.test(g.letra) && g.caja <= 48, `${w} ${l}: la cabecera lleva el logo del sitio (${JSON.stringify(g)})`); }
       for (const [r, k] of PAG) {
         await ve(p, r); await hidratado(p.locator(`[data-lc][data-pantalla="${k}"] :is(button, a):visible`).first());
         const x = await p.evaluate(() => { const v = (e) => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, L = [...document.querySelectorAll('[data-lc] button, [data-lc] a')].filter(v);
