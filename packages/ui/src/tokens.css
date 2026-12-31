@@ -145,6 +145,7 @@
 /* ── «Limpio» (28 dic): los colores del panel nuevo del negocio (dibujo aprobado, DECISIONES LO y LU). Solo los usa packages/ui/src/limpio.css. */
 :root {
   --tl-lim-tinta: #15171A;
+  --tl-lim-tinta-suave: #3B4046;
   --tl-lim-gris: #5E646B;
   --tl-lim-linea: #E8EAED;
   --tl-lim-borde: #B9BEC4;

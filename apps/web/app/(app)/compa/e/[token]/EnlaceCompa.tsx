@@ -14,12 +14,15 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fechaEn } from "@/lib/zona";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const C = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaMsg" | "CompaSlot" | "CompaActionCard" | "RequestCard" | "Button", ComponentType<any>>;
+const CB = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaMsg" | "CompaSlot" | "CompaActionCard" | "RequestCard" | "Button", ComponentType<any>>;
 type Bi = { es: string; en: string };
 type Linea = { k: "sys" | "note"; t: string };
+/* La app nueva (cliente.limpio) trae su marco y sus piezas, con las mismas props; sin ellas, las de siempre. */
+export type PropsEnlace = { es: boolean; tz: string; token: string; nombre: string | null; e: EstadoEnlace; Marco?: ComponentType<any>; Piezas?: Partial<typeof CB> };
 
 // 9c · El ancho sin salto al cargar: app/_ancho/Ancho.tsx.
-export function EnlaceCompa({ es, tz, token, nombre, e }: { es: boolean; tz: string; token: string; nombre: string | null; e: EstadoEnlace }) {
+export function EnlaceCompa({ es, tz, token, nombre, e, Marco, Piezas }: PropsEnlace) {
+  const C: typeof CB = Marco ? { ...CB, ...Piezas, CompaFrame: Marco } : CB;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en);
   const hora = (iso: string) => fechaEn(iso, false, tz, { hour: "numeric", minute: "2-digit" });
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
@@ -47,13 +50,13 @@ export function EnlaceCompa({ es, tz, token, nombre, e }: { es: boolean; tz: str
   };
   const cuerpo: ReactNode[] = [];
   if (!ok) {
-    cuerpo.push(<C.CompaMsg key="fin">{L(fin[e.k] ?? fin.no!)}</C.CompaMsg>);
+    cuerpo.push(<C.CompaMsg key="fin" rol="fin">{L(fin[e.k] ?? fin.no!)}</C.CompaMsg>);
     cuerpo.push(<C.CompaSlot key="ir"><div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <C.Button size="md" block icon="chat" onClick={() => router.push("/soporte/compa")}>{E2("Pregúntale al Compa", "Ask El Compa")}</C.Button>
       <C.Button size="md" block variant="secondary" onClick={() => router.push("/")}>{E2("Ir al inicio", "Go home")}</C.Button></div></C.CompaSlot>);
   } else {
     cuerpo.push(<C.CompaSysLine key="sys">{E2(`DESDE ${canal!.toUpperCase()} · UN SOLO USO · VENCE A LAS ${hora(ok.vence)}`, `FROM ${canal!.toUpperCase()} · ONE USE · EXPIRES AT ${hora(ok.vence)}`)}</C.CompaSysLine>);
-    cuerpo.push(<C.CompaMsg key="hola">{`${nombre ? E2(`Hola, ${nombre}.`, `Hi, ${nombre}.`) : E2("Hola.", "Hi.")} ${ok.tipo === "cancel_request"
+    cuerpo.push(<C.CompaMsg key="hola" rol="enlace">{`${nombre ? E2(`Hola, ${nombre}.`, `Hi, ${nombre}.`) : E2("Hola.", "Hi.")} ${ok.tipo === "cancel_request"
       ? E2(`Esto es lo que te preparé por ${canal}. Hasta que lo confirmes, no cambia nada.`, `This is what I prepared for you by ${canal}. Nothing changes until you confirm it.`)
       : E2(`Esto es lo que me pediste por ${canal}.`, `This is what you asked me for by ${canal}.`)}`}</C.CompaMsg>);
     if (ok.op) cuerpo.push(<C.CompaSlot key="ctx"><C.RequestCard label={ok.op.grupo === "pedido" ? E2("SOBRE ESTE PEDIDO", "ABOUT THIS ORDER") : E2("SOBRE ESTA OPERACIÓN", "ABOUT THIS ITEM")}

@@ -2784,3 +2784,9 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, ya estaba) Mayoreo: «Cancelas gratis hasta …» puede enseñar una hora que ya pasó si recoges a menos de 24 horas.
 - [ ] **→ 9b** · (menor, ya estaba, textos) «Elige el sesión» y «Elige el temporada» en inscripción, «1 semanas», «Faltan 1 días» en la fiesta de hoy, y la guardería con beca que dice «$0 al mes» junto a «Total gratis».
 - [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.
+
+## 30 dic · Cliente nuevo (LV, MF), sección 4 — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
+- [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.
+- [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.

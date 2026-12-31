@@ -1,6 +1,9 @@
 import { misMonedas } from "@/lib/monedas";
 import { conCuenta } from "../sesion";
 import { Monedas } from "./Monedas";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { MonedasNuevas } from "../limpio/PuertaMas";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +13,6 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const s = await conCuenta("/comunidad/monedas");
   const d = await misMonedas(s.u.id, s.loc.c.id, null);
+  if (await clienteLimpio()) return <MonedasNuevas es={s.es} yo={s.me} d={d} dib={<IconoCliente k="k-monedas" n={96} />} />;
   return <Monedas es={s.es} yo={s.me} d={d} />;
 }

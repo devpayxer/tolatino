@@ -5,6 +5,7 @@ _Pantallas: **la bienvenida** (`/entrar`, pasos 3–5 = APP-COM-BIENVENIDA), **e
 APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escritorio. Solo con cuenta; nada de vecinos sale en buscadores. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **La bienvenida (3 pasos, una vez):** la primera vez que entras a la Comunidad (o al crear tu cuenta desde Mi cuenta) haces:
   1. **Tu zona:** tu ciudad (se cambia cada 30 días) y tu zona. En la Comunidad tus publicaciones dicen tu zona, **nunca tu
      dirección**. «No vivo en *tu ciudad*» guarda tu ciudad para avisarte cuando abramos ahí.
@@ -107,6 +108,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **The welcome (3 steps, once):** the first time you enter the Community (or when you create your account from My account) you do:
   1. **Your area:** your city (can be changed every 30 days) and your area. In the Community your posts show your area, **never your address**. «I don't
      live in *your city*» saves your city so we can tell you when we open there.

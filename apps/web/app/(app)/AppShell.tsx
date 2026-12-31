@@ -88,7 +88,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   };
   const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/camiones") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
   // Buscar en el teléfono es pantalla completa: sin encabezado ni barra inferior (prototipo showMHeader / showNav).
-  const pantallaCompleta = !desk && (ruta.startsWith("/buscar") || (limpio && /^\/(c\/|mapa)/.test(ruta)) /* las nuevas llevan su propia barra con volver y título */ || /^\/n\/[^/]+\/licencia/.test(ruta)); // Licencia: su propia barra (showMHeader false)
+  const pantallaCompleta = !desk && (ruta.startsWith("/buscar") || (limpio && /^\/(c\/|mapa|comunidad\/|eventos\/|cuenta\/boletos)/.test(ruta)) /* las nuevas llevan su propia barra con volver y título */ || /^\/n\/[^/]+\/licencia/.test(ruta)); // Licencia: su propia barra (showMHeader false)
   // Pantallas de detalle (prototipo showMBrand): encabezado compacto y sin barra inferior en el teléfono.
   // C-002 · En el teléfono, la página de categoría lleva su buscador sobre la portada: el header va sin buscador (sigue la barra de abajo).
   const sinBuscador = !desk && ruta.startsWith("/c/");
