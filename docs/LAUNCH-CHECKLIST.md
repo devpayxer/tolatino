@@ -2802,3 +2802,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Cliente nuevo, sección 3) Diez cosas de la app de hoy que el dibujo no trae (líneas de tiempo con hora, tarjetas de la derecha en la computadora, zona de entrega, indicadores de paso, tres notas de avisos y citas): esperan el sí o el no del fundador. Están en `docs/diseno/plan/cliente-nuevo-seccion-3.md`, marcadas `[ ]`.
 - [ ] **→ 9b** · (Cliente nuevo, del dibujo, sin dato en el servidor) «Llega en unos 8 minutos», «Ya lo recogí» con código en un pedido normal, foto del repartidor, cupones «Para ti», mandar el recibo al correo, «Desde $X» en Cotizaciones, «Va tarde» en la lista de pedidos, llamar desde el chat y agregar una tarjeta sin comprar.
 - [ ] **→ 9b** · (Doctores, app de hoy también) Cambiar la hora de una cita sin persona asignada («El primero libre») dice que quien la tiene ya no recibe citas en línea. Visto en un consultorio de prueba sin equipo; falta saber si pasa en uno con equipo.
+
+## 31 dic · Cliente nuevo (LV, MG, MJ), sección 6: presupuestos, urgencias, viajes, planes y comida para otro día — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo, del dibujo, sin dato en el servidor) El mapa y «Sí, ya está aquí» en la urgencia, los cargos de una venta que venció sin pagar, el tipo de camión y su segunda parada, «Cómo entrar» y «Pedirles a otros» en un presupuesto, y «¿Se puede manejar?» en el taller.
+- [ ] **→ 9b** · (Cliente nuevo) El viaje y el plan de la casa no tienen dibujo en el modelo: se hicieron con las mismas piezas. Esperan que el fundador los mire.
+- [ ] **→ 9b** · (menor, Cliente nuevo) Si en una venta con fecha se escoge delivery y no llega a esa dirección, la hora escogida se pierde y hay que tocarla otra vez.
