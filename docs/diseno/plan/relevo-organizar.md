@@ -24,7 +24,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | CERRADAS la 3 y la 6 en 259c49f05 (SÍ de Revisión y de Sonnet), dadas a Integración (11:05). Quieta: «No ha llegado nadie» (sus pantallas) va en sesión nueva. Capturas de la 6: https://claude.ai/artifact/LsSSkFUREcHhPcLsUZks8q |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
-| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21, medio armada en su máquina: COMPLETA de piezas (11:05): une lo de Cliente B, arregla semana-ui y semana-motor (dependen de la hora) y lanza la completa; avisa la hora |
+| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21 (30778ef43, migración 1471) en su completa 52964315705 desde las 12:26, acaba hacia las 13:45; sube `main` primero y luego `pruebas`. Mientras, prepara el encendido de `cliente.limpio` solo en el sandbox (como MM), que sube después con `main` en verde |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
