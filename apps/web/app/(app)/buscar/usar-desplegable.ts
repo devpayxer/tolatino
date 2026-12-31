@@ -1,4 +1,4 @@
-/* La lógica del desplegable del buscador (computadora), una sola para el diseño de siempre (Desplegable.tsx) y el nuevo (limpio/Desplegable.tsx). La voz va en cada panel (./voz.ts). */
+/* La lógica del desplegable del buscador (computadora), la del diseño de siempre (Desplegable.tsx); en el nuevo el buscador abre la página. La voz va en cada panel (./voz.ts). */
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type KeyboardEvent as TeclaReact, type RefObject } from "react";
 import type { ExplorarBuscar, FilaSug, SugBuscar } from "@/app/api/buscar/route";

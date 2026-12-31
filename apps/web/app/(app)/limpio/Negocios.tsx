@@ -21,7 +21,7 @@ export type NegociosNuevoProps = { titulo: string; es: boolean; intenciones: { l
 
 export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevos, hoy, recs, iconoPublica, t }: NegociosNuevoProps) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), antes = E2("Anterior", "Previous"), despues = E2("Siguiente", "Next");
-  const fila = (T: string, L: TarjetaL[], k: string) => (L.length ? <Seccion t={T} data-bloque={k}><Riel className="lc-reja" antes={antes} despues={despues}>{L.map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="negocios" acciones />)}</Riel></Seccion> : null);
+  const fila = (T: string, L: TarjetaL[], k: string) => (L.length ? <Seccion t={T} data-bloque={k}><Riel className="lc-reja" antes={antes} despues={despues}>{L.map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="negocios" />)}</Riel></Seccion> : null);
   return (
     <div data-lc="" data-pantalla="APP-NEG-HOME" className="lc-pag lc-catp">
       <h1 className="lc-hola">{titulo}</h1>
@@ -33,10 +33,10 @@ export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevo
         <p className="lc-gris">{E2("Aquí nada se compra: el orden lo ponen los votos de los vecinos.", "Nothing here is bought: neighbors’ votes set the order.")}</p>
         <ol className="lc-reco">{recs.map((x, i) => <li key={x.id}><button type="button" onClick={() => router.push(`/n/${x.id}`)}><i>{i + 1}</i><span className="lc-rf0"><SinFoto s={28} />{x.foto ? <Foto src={x.foto} alt="" ancho={160} /> : null}</span>
           <span><span className="lc-tn"><b>{x.nombre}</b>{x.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}{x.destacada ? <span className="lc-sello">{E2("Destacada", "Featured")}</span> : null}</span>
-            <small>{[x.rating && x.resenas ? `${x.rating.toFixed(1)} (${x.resenas})` : "", x.que, aMillas(bajito(x.donde), es)].filter(Boolean).join(", ")}</small>
+            <small>{[x.que, aMillas(bajito(x.donde), es)].filter(Boolean).join(", ")}</small>
             <small className="lc-vot">{x.vecinos} {x.vecinos === 1 ? E2("vecino lo recomienda", "neighbor recommends it") : E2("vecinos lo recomiendan", "neighbors recommend it")}</small></span></button></li>)}</ol></Seccion> : null}
       {fila(t.nuevos, nuevos, "nuevos")}
-      {hoy.length ? <Seccion t={E2("Hoy en el barrio", "Today nearby")} ver={t.seeAll} onVer={() => router.push("/comunidad/hoy")} data-bloque="hoy"><HoyLimpio L={hoy} es={es} /></Seccion> : null}
       <div className="lc-sec"><PublicaLimpia t={t.publica} icono={iconoPublica} fila /></div>
+      {hoy.length ? <Seccion t={E2("Hoy en el barrio", "Today nearby")} ver={t.seeAll} onVer={() => router.push("/comunidad/hoy")} data-bloque="hoy"><HoyLimpio L={hoy} es={es} /></Seccion> : null}
     </div>);
 }

@@ -8,7 +8,7 @@ import type { TarjetaL } from "@/lib/tarjetas-limpias";
 import type { VistaBuscar } from "../buscar/Buscar";
 import type { useBuscar } from "../buscar/usar-buscar";
 import { EventoFila, Foton, llano, PeligroLimpio, PlatoFila, VacanteFila, VecinoFila } from "./BuscarFilas";
-import { TarjetaLimpia } from "./Tarjeta";
+import { FilaLimpia } from "./Tarjeta";
 
 const mas100 = (n: number) => (n >= 100 ? "100+" : n);
 
@@ -26,21 +26,22 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
   const botonPregunta = (clase: string) => <button type="button" className={clase} onClick={preguntar}><Ic n="gente" s={19} />{E2("Pregúntale al barrio", "Ask the neighborhood")}</button>;
   const botonRec = (clase: string) => <button type="button" className={clase} onClick={() => va(recomendar)}><Ic n="tienda" s={19} />{t.rec}</button>;
 
-  const vecinos = (lineas: number) => <div className="lc-bq-filas">{vecL.map((x) => <VecinoFila key={x.id} x={x} es={es} lineas={lineas} onIr={va} />)}</div>;
+  const VER = E2("Ver todo", "See all");
+  const vecinos = (lineas: number, n = 99) => <div className="lc-bq-filas">{vecL.slice(0, n).map((x) => <VecinoFila key={x.id} x={x} es={es} lineas={lineas} onIr={va} />)}</div>;
   const lineaFija = <p className="lc-bq-nota">{es ? LINEA_FIJA.es : LINEA_FIJA.en}</p>;
   const seccionVecinos = R.vecinos && vecL.length > 0 ? (
     <section data-screen-label="APP-BUSCAR · lo que dicen los vecinos">
-      {titulo(E2("Lo que dicen los vecinos", "What neighbors say"), E2(`Ver ${mas100(R.vecinos.total)}`, `See ${mas100(R.vecinos.total)}`), R.vecinos.total > vecL.length ? pestana("vec") : undefined)}
-      {vecinos(3)}{lineaFija}
+      {titulo(E2("Lo que dicen los vecinos", "What neighbors say"), VER, R.vecinos.total > 2 ? pestana("vec") : undefined)}
+      {vecinos(3, 2)}{lineaFija}
     </section>) : null;
   const seccionEventos = EV && EV.items.length > 0 ? (
     <section data-screen-label="APP-BUSCAR · eventos">
-      {titulo(E2("Eventos", "Events"), E2(`Ver los ${mas100(EV.total)}`, `See all ${mas100(EV.total)}`), EV.total > 4 ? pestana("evt") : undefined)}
-      <div className="lc-bq-filas">{EV.items.slice(0, 4).map((x) => <EventoFila key={x.fecha} x={x} es={es} onIr={va} />)}</div>
+      {titulo(E2("Eventos", "Events"), VER, EV.total > 3 ? pestana("evt") : undefined)}
+      <div className="lc-bq-filas">{EV.items.slice(0, 3).map((x) => <EventoFila key={x.fecha} x={x} es={es} onIr={va} />)}</div>
     </section>) : null;
   const seccionPlatos = PL && PL.items.length > 0 ? (
     <section data-screen-label="APP-BUSCAR · platos y servicios">
-      {titulo(E2("Platos y servicios", "Dishes & services"), E2(`Ver los ${PL.total}`, `See all ${PL.total}`), PL.total > 4 ? pestana("itm") : undefined)}
+      {titulo(E2("Platos, productos y servicios", "Dishes, products & services"), VER, PL.total > 4 ? pestana("itm") : undefined)}
       <div className="lc-bq-filas">{PL.items.slice(0, 4).map((x) => <PlatoFila key={x.id} x={x} onIr={va} />)}</div>
     </section>) : null;
   const seccionVacantes = VA && VA.items.length > 0 ? (
@@ -48,7 +49,7 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
       <div className="lc-st"><h2 className="lc-bq-h2">{E2("Empleos", "Jobs")}</h2><small>{VA.total} {VA.total === 1 ? E2("vacante", "opening") : E2("vacantes", "openings")}, {v.ciudad}</small></div>
       <div className="lc-bq-filas">{VA.items.map((x) => <VacanteFila key={x.id} x={x} onIr={va} />)}</div>
       {alertaVac ? <p data-alerta-vacantes="1" className="lc-bq-listo"><Ic n="ok" s={18} />{E2(`Te avisamos de nuevas vacantes en ${v.ciudad}. Lo quitas en Mi cuenta › Avisos.`, `We will tell you about new jobs in ${v.ciudad}. Turn it off in My account › Notifications.`)}</p>
-        : <button type="button" className="lc-b2 lc-bq-anc" onClick={avisame}><Ic n="camp" s={19} />{E2("Avísame de nuevas vacantes", "Notify me of new jobs")}</button>}
+        : <button type="button" className="lc-b2 lc-bq-anc" onClick={avisame}><Ic n="camp" s={19} />{E2("Avísame de empleos nuevos", "Tell me about new jobs")}</button>}
     </section>) : null;
   const notYet = R.notYet ? (
     <div className="lc-bq-falta"><small>{enFrase(t.notYet)}</small><b>{R.notYet.t}</b><p>{t.notYetB}</p><div>{botonAlerta("lc-b1")}{botonRec("lc-b2")}</div></div>) : null;
@@ -73,7 +74,7 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
         <nav className="lc-bq-tabs lc-corre" aria-label={llano(t.resU)}>
           {([["all", t.todo, todo], ...tabs] as [string, string, number][]).map(([id, l, n]) => <button key={id} type="button" aria-current={R.tab === id ? "page" : undefined} onClick={pestana(id)}>{l} <small>{mas100(n)}</small></button>)}
         </nav>) : null}
-      {(!R.nada || R.intenciones.length > 0) && R.total > 0 ? (
+      {R.tab === "biz" && R.total > 0 ? (
         <div className="lc-bq-opps lc-bq-filtros lc-corre">
           <button type="button" className="lc-opp" aria-haspopup="dialog" onClick={() => setOrdenAbierto(true)}><Ic n="filtro" s={17} />{t.sorts[R.orden as "rel"]}<Ic n="abajo" s={15} /></button>
           {R.rapidos.map((c) => <button key={c.k} type="button" className="lc-opp" aria-pressed={c.on} onClick={() => va(c.href)}>{recoger(c.l, es)}</button>)}
@@ -116,10 +117,10 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
         <div data-screen-label="APP-BUSCAR · sin resultados">
           <div className="lc-nada lc-bq-vacio">
             <span aria-hidden="true">{gente}</span>
-            <h2>{R.nadaT}</h2>
-            <p>{R.falta ? t.notYetB : f(t.noneB, { c: v.ciudad })}</p>
+            <h2>{R.falta ? R.nadaT : R.nadaT.split(E2(` en ${v.ciudad}`, ` in ${v.ciudad}`)).join("")}</h2>
+            <p>{R.falta ? t.notYetB : E2("Escríbelo de otra forma, o pregúntale al barrio.", "Type it another way, or ask the neighborhood.")}</p>
             {R.dym ? <button type="button" className="lc-lnk" onClick={() => buscar(R.dym!)}>{f(t.dym, { x: R.dym })}</button> : null}
-            {botonAlerta("lc-gde")}{botonRec("lc-b2")}{botonPregunta("lc-b2")}
+            <button type="button" className="lc-gde" onClick={preguntar}>{E2("Preguntar al barrio", "Ask the neighborhood")}</button><button type="button" className="lc-lnk" onClick={() => va("/negocios")}>{E2("Ver categorías", "See categories")}</button><div className="lc-bq-otros">{botonAlerta("lc-lnk")}{botonRec("lc-lnk")}</div>
           </div>
           {seccionEventos}{seccionVacantes}{seccionVecinos}
           <h2 className="lc-bq-h2">{llano(t.tryCats)}</h2>
@@ -127,9 +128,9 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
         </div>
       ) : R.tab === "biz" ? (
         <div>
-          <p className="lc-bq-nota">{f(t.conteo, { n: R.total })}{R.paginas > 1 ? `, ${f(t.pagina, { p: R.pagina + 1, n: R.paginas })}` : ""}</p>
+          <p className="lc-bq-nota">{f(t.conteo, { n: R.total }).toLowerCase()}{R.paginas > 1 ? `, ${f(t.pagina, { p: R.pagina + 1, n: R.paginas })}` : ""}</p>
           {/* Pro siempre antes que Free. */}
-          {(["pro", "free"] as const).map((plan) => tarjetas.some((b) => b.plan === plan) ? <div key={plan} className="lc-bq-tarjs" data-lista={plan}>{tarjetas.filter((b) => b.plan === plan).map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="buscar" fila />)}</div> : null)}
+          {(["pro", "free"] as const).map((plan) => tarjetas.some((b) => b.plan === plan) ? <div key={plan} className="lc-bq-tarjs" data-lista={plan}>{tarjetas.filter((b) => b.plan === plan).map((b) => <FilaLimpia key={b.id} b={b} es={es} />)}</div> : null)}
           {R.paginas > 1 ? <div className="lc-bq-pags">{Array.from({ length: Math.min(R.paginas, 10) }, (_, i) => <button key={i} type="button" className="lc-opp" aria-current={i === R.pagina ? "page" : undefined} onClick={() => ir({ p: i + 1 })}>{i + 1}</button>)}</div> : null}
         </div>
       ) : (
@@ -140,14 +141,14 @@ export function Resultados({ v, B, gente }: { v: VistaBuscar; B: ReturnType<type
               <Foton src={R.top.img}><Ic n="lupa" /></Foton><span><span className="lc-bq-tit"><b>{R.top.t}</b></span><small>{[llano(R.top.eb), R.top.meta].filter(Boolean).join(", ")}</small></span><Ic n="sig" s={20} />
             </button>) : null}
           {R.total > 0 ? <section>
-            {titulo(t.biz, f(t.verN, { n: R.total }), R.total > 4 ? pestana("biz") : undefined)}
-            <div className="lc-bq-tarjs">{tarjetas.slice(0, tarjetas[0]?.plan === "pro" ? 5 : 4).map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="buscar" fila />)}</div>
+            {titulo(t.biz, VER, R.total > 4 ? pestana("biz") : undefined)}
+            <div className="lc-bq-tarjs">{tarjetas.slice(0, 4).map((b) => <FilaLimpia key={b.id} b={b} es={es} />)}</div>
           </section> : null}
           {seccionPlatos}{seccionEventos}{seccionVacantes}
           {R.notYet && !R.notYet.primero ? notYet : null}
           {seccionVecinos}
-          <div className="lc-invt lc-bq-invt"><b>{t.notFound}</b><small>{E2("Pregúntale al barrio: los vecinos recomiendan y el orden lo ponen sus votos.", "Ask the neighborhood: neighbors recommend and their votes set the order.")}</small>
-            <div>{botonAlerta("lc-b2")}{botonPregunta("lc-b2")}{botonRec("lc-b2")}</div></div>
+          <div className="lc-invt"><p><b>{E2("¿No es lo que buscas?", "Not what you need?")}</b><small>{E2("Tus vecinos seguro saben.", "Your neighbors surely know.")}</small></p><button type="button" className="lc-b2" onClick={preguntar}>{E2("Preguntar", "Ask")}</button></div>
+          <div className="lc-bq-otros">{botonAlerta("lc-lnk")}{botonRec("lc-lnk")}</div>
         </div>
       )}
       {R.subsLado.length > 0 ? <section className="lc-bq-subs"><h2 className="lc-bq-h2">{llano(t.catsU)}</h2><div className="lc-bq-opps">{R.subsLado.map((s) => <button key={s.href} type="button" className="lc-opp" onClick={() => va(s.href)}>{s.l}<small>{llano(s.m)}</small></button>)}</div></section> : null}

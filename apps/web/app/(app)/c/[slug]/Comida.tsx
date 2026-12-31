@@ -1,3 +1,4 @@
+import { familiaNueva } from "@/lib/textos-nuevo";
 import { camionesHoy } from "@/lib/camion";
 import { CamionesFila } from "../../camiones/Camiones";
 import { after } from "next/server";
@@ -124,7 +125,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
       fila("open", L("Abierto ahora", "Open now"), cont.ahora.open ?? 0, f.includes("open"), tf("open")), fila("oferta", L("Con oferta", "With a deal"), cont.ahora.oferta ?? 0, f.includes("oferta"), tf("oferta")),
       fila("verified", L("Verificados", "Verified"), cont.ahora.verified ?? 0, f.includes("verified"), tf("verified")), fila("noche", L("Abierto de noche", "Open late"), cont.ahora.noche ?? 0, f.includes("noche"), tf("noche"))]).filter((r) => activo(r.id)) },
     { id: "envio", titulo: L("Envío", "Delivery"), filas: activo("delivery") ? ENVIO.filter((k) => (cont.envio[k] ?? 0) > 0 || f.includes(k)).map((k) => fila(k, nomEnvio[k], cont.envio[k] ?? 0, f.includes(k), unico("envio", k), true)) : [] },
-    { id: "dieta", titulo: L("Dieta, dicha por el negocio", "Diet, as stated by the business"), filas: dietas.map((k) => fila(k, nomDieta(k), cont.dieta[k] ?? 0, f.includes(k), tf(k))) },
+    { id: "dieta", titulo: limpia ? L("Dieta, según el negocio", "Diet, per the business") : L("Dieta, dicha por el negocio", "Diet, as stated by the business"), filas: dietas.map((k) => fila(k, nomDieta(k), cont.dieta[k] ?? 0, f.includes(k), tf(k))) },
     { id: "calif", titulo: L("Calificación", "Rating"), filas: ([
       fila("cq", L("Cualquiera", "Any"), undefined, !f.includes("r40") && !f.includes("r45"), unico("calif", null), true),
       fila("r40", L("4.0 o más", "4.0 & up"), undefined, f.includes("r40"), unico("calif", "r40"), true), fila("r45", L("4.5 o más", "4.5 & up"), undefined, f.includes("r45"), unico("calif", "r45"), true)]).filter((r) => activo(r.id) || r.id === "cq") },
@@ -153,7 +154,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const tam = movil ? 46 : 56;
   const icono = (id: string): ReactNode => <IconoCategoria id={id} size={tam} />;
   const items: ItemIcono[] = tab === "need"
-    ? famVivas.map((x) => ({ id: x.key, label: x.label[lang], href: href({ need: alt(need, x.key) }), activo: need.includes(x.key), contador: cont.famTotal[x.key] ?? 0, icono: icono(ICONO_FAMILIA[cat]?.(x.key) ?? "fc-lugar-rest") }))
+    ? famVivas.map((x) => ({ id: x.key, label: limpia ? familiaNueva(x.label[lang], lang) : x.label[lang], href: href({ need: alt(need, x.key) }), activo: need.includes(x.key), contador: cont.famTotal[x.key] ?? 0, icono: icono(ICONO_FAMILIA[cat]?.(x.key) ?? "fc-lugar-rest") }))
     : tab === "ant"
     ? ANTOJOS.filter((a) => (cont.antojo[a.id] ?? 0) > 0 || sub === claveAntojo(a.id)).map((a) => ({ id: a.id, label: a.label[lang], href: href({ sub: sub === claveAntojo(a.id) ? null : claveAntojo(a.id) }), activo: sub === claveAntojo(a.id), icono: icono(a.icono) }))
     : tab === "pais"
