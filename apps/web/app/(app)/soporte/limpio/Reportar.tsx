@@ -31,10 +31,10 @@ export function ReportarVista(c: CtxReportar) {
         <label className="lc-campo"><b>{E2("Cuéntanos qué pasó", "Tell us what happened")}</b>
           <textarea className="lc-tex" rows={4} maxLength={800} value={c.txt} onChange={(e) => c.setTxt(e.target.value)} placeholder={E2("Qué estabas haciendo y qué pasó", "What you were doing and what happened")} /></label>
         <p className="lc-gris lc-baj">{E2("No escribas números de tarjeta ni contraseñas. Nunca te los pedimos.", "Do not write card numbers or passwords. We never ask for them.")}</p>
+        <p className="lc-gris lc-baj">{E2("Se envía también: el modelo del teléfono, la versión de la app y las últimas pantallas, sin lo que escribiste.", "Also sent: the phone model, the app version and the last screens, without what you typed.")}</p>
         <button type="button" className="lc-lnk" aria-expanded={!!c.lineas} onClick={c.ver}>{c.lineas ? E2("Ocultar", "Hide") : E2("Ver qué más se envía", "See what else is sent")}</button>
         {c.lineas ? <div className="lc-caja">
-          <p>{E2("El modelo del teléfono, la versión de la app y las últimas pantallas.", "The phone model, the app version and the last screens.")}</p>
-          <p className="lc-mt"><b>{E2("Últimas pantallas", "Last screens")}</b></p>
+          <p><b>{E2("Últimas pantallas", "Last screens")}</b></p>
           {c.lineas.length ? c.lineas.map((l, i) => <div key={i} className="lc-reg"><small>{l.slice(0, 8)}</small><span>{l.slice(9)}</span></div>)
             : <p className="lc-gris">{E2("Todavía no hay pantallas anotadas en este teléfono.", "No screens noted on this phone yet.")}</p>}
           <p className="lc-gris">{E2("Sin nada de lo que escribiste. Nada sale de tu teléfono hasta que toques «Enviar».", "Nothing you typed. Nothing leaves your phone until you tap “Send”.")}</p>
