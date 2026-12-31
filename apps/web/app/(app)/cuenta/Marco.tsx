@@ -9,6 +9,8 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useSalir } from "./useSalir";
+import dynamic from "next/dynamic";
+import { useLimpio } from "./limpio/Interruptor";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -19,29 +21,34 @@ const { Icon, IconButton, Button, Chip, Tag, NeighborCard, CompleteAccount, Week
 const MONO = "'JetBrains Mono',monospace";
 const LINE = "1px solid rgba(11,14,18,.07)";
 type Fn = () => void;
+/* 30 dic (LV) · El mismo marco con el dibujo nuevo (cliente.limpio): se descarga aparte y solo con el interruptor encendido. */
+const MarcoNuevo = dynamic(() => import("./limpio/MarcoLimpio").then((m) => m.MarcoLimpio), { loading: () => null });
+const HojaNueva = dynamic(() => import("./limpio/MarcoLimpio").then((m) => m.HojaLimpia), { loading: () => null });
 
 export type Fila = {
   t: string; s?: string; x?: string; ic?: string; ibg?: string; ifg?: string; ph?: string | null; phIc?: boolean; ini?: string; date?: { dd: string; mo: string }; dbg?: string; dfg?: string; al?: "center" | "flex-start"; tag?: [string, string] | null;
-  v?: string; vs?: string; chev?: boolean; on?: Fn; acts?: [string, string, Fn][]; tog?: boolean; onTog?: Fn; key?: string;
+  v?: string; vs?: string; chev?: boolean;
+  /* Solo el dibujo nuevo las lee: foto redonda chica con su pastilla a la derecha, el botón que se ve a la derecha de una fila que ya abre algo y la fila en morado suave. */
+  forma?: "cir"; ver?: string; neo?: boolean; pie?: string[] /* la línea de cuándo y cuánto */; pago?: string /* cómo se pagó, en esa línea */; der?: [string, Fn] /* un botón a la derecha, en la misma fila si cabe */; on?: Fn; acts?: [string, string, Fn][]; tog?: boolean; onTog?: Fn; key?: string;
 };
 export type Campo = {
   k: string; v: string; onV: (v: string) => void; ph?: string; opt?: string; max?: number; type?: string; im?: "numeric" | "text";
-  ta?: boolean; err?: string; h?: string; chips?: { l: string; on: boolean; onClick: Fn }[];
+  ta?: boolean; medio?: boolean /* dibujo nuevo: dos campos en la misma línea */; err?: string; h?: string; chips?: { l: string; on: boolean; onClick: Fn }[];
 };
 export type Bloque =
   | { type: "sec"; t: string; s?: string; a?: string; onA?: Fn; mt?: string; fs?: string }
-  | { type: "rows"; rows: Fila[] }
+  | { type: "rows"; rows: Fila[]; tope?: number /* dibujo nuevo: cuántas se ven antes de «Ver los N» */; dos?: boolean /* dos columnas en computadora */ }
   | { type: "note"; tone?: "info" | "ok" | "warn" | "danger"; ic?: string; t?: string; s: string; a?: string; onA?: Fn; fallo?: boolean /* el fallo de una acción: role="alert" y se trae a la vista (lib/ver-aviso.ts) */ }
   | { type: "form"; fields: Campo[] }
   | { type: "kv"; kw?: string; rows: { k: string; v: string; l?: string; on?: Fn }[] }
-  | { type: "empty"; ic: string; t: string; s: string; cta?: string; onCta?: Fn }
+  | { type: "empty"; ic: string; t: string; s: string; cta?: string; onCta?: Fn; dib?: ReactNode /* la ilustración del dibujo nuevo, pintada en el servidor */ }
   | { type: "acts"; btns: [string, string, string, Fn, boolean?][]; cols?: string }
   // Resumen (homeV): tarjeta de vecino, completa tu cuenta, tu semana, accesos y tu apoyo al barrio.
   | { type: "hero"; name: string; nick?: string; photo?: string; ini: string; city: string; badge: string; cells: { label: string; value: string; color: string; onClick?: Fn }[]; onMe: Fn }
   | { type: "prog"; k: string; t: string; al: string; items: { label: string; done: boolean; onClick?: Fn }[] }
   | { type: "agenda"; items: { day: string; today: boolean; time: string; title: string; meta: string; tag: string; tone: string; dot: string; onClick: Fn }[] }
-  | { type: "tiles"; cols: string; tiles: { l: string; ic: string; n?: number; on: Fn }[] }
-  | { type: "stats"; k: string; t: string; cells: { v: string; l: string }[] }
+  | { type: "tiles"; cols: string; tiles: { l: string; ic: string; n?: number; on: Fn; dib?: ReactNode }[] }
+  | { type: "stats"; k: string; t: string; cells: { v: string; l: string }[]; dib?: ReactNode }
   | { type: "chips"; items: { l: string; on: boolean; onClick: Fn }[] }
   | { type: "more"; l: string; on: Fn }
   // Solo en el teléfono (accesos y «Tu cuenta» del Resumen: en escritorio están en la navegación).
@@ -102,6 +109,8 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
     : { cols: c3 ? "240px minmax(0,1fr) 320px" : c1 ? "minmax(0,1fr)" : "220px minmax(0,1fr)", pad: "0", nav: !c1, cpad: c1 ? "22px 24px 40px" : "26px 30px 40px", chips: c1, rail: rc.length > 0, railCol: c3 ? "3" : c1 ? "1" : "2", railPad: c3 ? "26px 24px 40px 0" : c1 ? "0 24px 40px" : "0 30px 40px", pb: "0" };
   const ir = (h: string) => router.push(h);
   const salir = useSalir(es, ui);
+  const limpio = useLimpio();
+  if (limpio) return <MarcoNuevo {...{ es, code, t, s, back, act, blocks, rcards, bar, yo, ui, home, solo, salir }} />;
   const items = NAV.map((x) => x.length === 2 ? { isH: true, l: es ? x[0] : x[1] } : { isH: false, code: x[0], l: es ? x[1] : x[2], ic: x[3], href: x[4] });
   const B = blocks.filter((b): b is Bloque => !!b);
   if (M && B.some((b) => b.type === "chat")) lay.pb = B.some((b) => b.type === "chat" && !!b.adj) ? "170px" : "110px"; // 9t · con la foto elegida, el composer crece
@@ -180,6 +189,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
 }
 
 export function HojaConfirmar({ h, M, es, cerrar }: { h: NonNullable<Hoja>; M: boolean; es: boolean; cerrar: Fn }) {
+  if (useLimpio()) return <HojaNueva {...{ h, es, cerrar }} />;
   const caja: CSSProperties = M ? { position: "absolute", left: 0, right: 0, bottom: 0, borderRadius: "26px 26px 0 0", padding: "12px 20px 30px", maxHeight: "88%" }
     : { position: "absolute", left: "50%", top: "18vh", width: 560, marginLeft: -280, borderRadius: 24, padding: "24px 26px 26px" };
   return (

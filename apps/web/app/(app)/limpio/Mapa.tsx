@@ -4,9 +4,11 @@
 import { Foto, fotoFondo } from "@tolatino/ui";
 import { enFrase, Ic, Nota, recoger, seguido, Verificado, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { Pin } from "@/lib/mapa";
 import { useMapa, type VistaMapa } from "../mapa/Mapa";
+import { vinoDeAqui } from "./Pasos";
 
 const ANCHO_PIN = 52, ALTO_PIN = 36; // lo que ocupa una píldora: la que tape a otra más importante sale como punto
 
@@ -27,11 +29,11 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
     <button type="button" className="lc-filn" data-negocio={b.id} data-on={on ? "" : undefined} onClick={alTocar}><span className="lc-rf0"><SinFoto s={30} />{b.photo ? <Foto src={b.photo} alt="" ancho={192} /> : null}</span>
       <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{b.reviews >= 5 && b.rating ? <><Nota r={b.rating.toFixed(1)} n={b.reviews} />, </> : null}{[donde(b), seguido(b.sub ?? "", v.lang === "es")].filter(Boolean).join(", ")}</small>{b.eta ? <small>{recoger(enFrase(b.eta), v.lang === "es")}</small> : null}{b.pro ? <small className="lc-abi">{E2("Destacado", "Featured")}</small> : null}</span></button>);
   const mas = Math.min(20, v.pins.length - m.n), sinFiltros = () => m.ir({ m: null, ...(v.ctx ? {} : { cat: null }) });
-  const desk = m.desk;
+  const desk = m.desk, router = useRouter(), aLista = () => (vinoDeAqui() ? router.back() : router.push(v.volver!)); // «Lista» vuelve a la lista de donde vino, con sus filtros
   return (
     <div data-lc="" data-pantalla="APP-NEG-MAPA" data-screen-label={`APP-NEG-MAPA · ${desk ? "desktop" : "móvil"}`} data-vista={lista ? "lista" : "mapa"} className="lc-pag lc-map">
       <div className="lc-ata"><button type="button" className="lc-red" aria-label={E2("Volver", "Back")} onClick={m.atras}><Ic n="atras" /></button><h1>{v.titulo}</h1>
-        <button type="button" className="lc-b2" data-radio="" aria-label={E2(`${v.ciudad}, ${m.rad} mi. Cambiar`, `${v.ciudad}, ${m.rad} mi. Change`)} onClick={m.cambiarRadio}><Ic n="pin" s={18} />{desk ? `${v.ciudad}, ${m.rad} mi` : `${m.rad} mi`}</button></div>
+        <button type="button" className="lc-b2" data-radio="" aria-label={E2(`${v.ciudad}, ${m.rad} mi. Cambiar`, `${v.ciudad}, ${m.rad} mi. Change`)} onClick={m.cambiarRadio}><Ic n="pin" s={18} />{desk ? `${v.ciudad}, ${m.rad} mi` : `${m.rad} mi`}</button>{desk && v.ctx && v.volver ? <button type="button" className="lc-b2" onClick={aLista}><Ic n="lista" s={18} />{E2("Lista", "List")}</button> : null}</div>
       <div className="lc-chips">{m.chips.map((c) => <button key={c.key} type="button" className="lc-chip" data-si={c.v === "selected" ? "" : undefined} aria-pressed={c.v === "selected"} onClick={c.onClick}>{c.l}</button>)}</div>
       <div className="lc-mapg">
         <div className="lc-mapd">
@@ -44,13 +46,11 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
                 <button key={p.id} type="button" className="lc-pinb" aria-label={p.name} data-pro={b.pro ? "" : undefined} data-casa={b.casa ? "" : undefined} data-fuera={b.dentro ? undefined : ""} data-mudo={mudo ? "" : undefined} data-on={p.on ? "" : undefined}
                   style={{ left: `calc(50% + ${p.x}px)`, top: `calc(50% + ${p.y}px)`, zIndex: mudo ? p.z - 5 : p.z }} onClick={(e) => { e.stopPropagation(); if (!m.movio.current) m.setSel((mudo && e.detail > 0 && m.cercano(e, p.id)) || p.id); }}><span>{mudo ? null : l || p.name}</span></button>); })}
             </> : null}
-            <div className="lc-mcu">{v.adentro} {E2(`a ${m.rad} mi`, `within ${m.rad} mi`)}</div>
             <div className="lc-mbt" onPointerDown={m.parar} onClick={m.parar}><button type="button" aria-label={E2("Acercar", "Zoom in")} onClick={() => m.setDz(Math.min(6, m.d + 1))}><Ic n="mas" s={20} /></button><button type="button" aria-label={E2("Alejar", "Zoom out")} onClick={() => m.setDz(Math.max(-2, m.d - 1))}><Ic n="menos" s={20} /></button>
               <button type="button" aria-label={E2("Volver a mi punto", "Back to my point")} onClick={() => { m.setDz(null); m.setCen(null); }}><Ic n="mira" s={20} /></button></div>
             <span className="lc-osm">© OpenMapTiles, © OpenStreetMap</span>
-            {seleccion ? <div className="lc-mpc" onClick={m.parar} onPointerDown={m.parar}><button type="button" className="lc-red" aria-label={E2("Cerrar", "Close")} onClick={() => m.setSel(null)}><Ic n="x" s={20} /></button><Fila b={seleccion} alTocar={() => m.abrir(seleccion.id)} />
-              {seleccion.casa ? <p className="lc-gris">{E2("Trabaja desde casa: el pin es la zona. La dirección exacta te llega al confirmar.", "Works from home: the pin is the area. The exact address arrives on confirmation.")}</p> : null}
-              <div className="lc-viac"><button type="button" className="lc-b1" style={{ flex: 1 }} onClick={() => m.abrir(seleccion.id)}>{E2("Ver negocio", "See business")}</button>{!seleccion.casa && conPin(seleccion) ? <button type="button" className="lc-b2" onClick={() => m.comoLlegar(seleccion)}><Ic n="giro" s={18} />{E2("Cómo llegar", "Directions")}</button> : null}</div></div> : null}
+            {seleccion ? <div className="lc-mpc" onClick={m.parar} onPointerDown={m.parar}><Fila b={seleccion} alTocar={() => m.abrir(seleccion.id)} />
+              {seleccion.casa ? <p className="lc-gris">{E2("Trabaja desde casa: el pin es la zona. La dirección exacta te llega al confirmar.", "Works from home: the pin is the area. The exact address arrives on confirmation.")}</p> : null}</div> : null}
           </div>
           {desk ? <p className="lc-ley"><span><i data-pro="" />{E2("Destacado", "Featured")}</span><span><i data-casa="" />{E2("Trabaja desde casa, zona aproximada", "Works from home, approximate area")}</span><span><i data-fuera="" />{E2("Fuera de tu radio", "Outside your radius")}</span></p> : null}
         </div>
@@ -63,6 +63,6 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
             : E2(`${v.sinPin} negocios no tienen local (van a domicilio o atienden por teléfono): salen en la lista, no en el mapa.`, `${v.sinPin} businesses have no venue (they come to you or work by phone): they are listed, not pinned.`)}</p> : null}
         </div>
       </div>
-      {desk ? null : <button type="button" className="lc-flot" onClick={() => { setLista(!lista); window.scrollTo(0, 0); }}><Ic n={lista ? "mapa" : "lista"} s={20} />{lista ? E2("Mapa", "Map") : E2("Lista", "List")}</button>}
+      {desk ? null : <button type="button" className="lc-flot" onClick={() => { if (v.ctx && v.volver) return aLista(); setLista(!lista); window.scrollTo(0, 0); }}><Ic n={lista ? "mapa" : "lista"} s={20} />{lista ? E2("Mapa", "Map") : E2("Lista", "List")}</button>}
     </div>);
 }

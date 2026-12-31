@@ -12,7 +12,8 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 - **Marco:** `AppShell.tsx` pone solo la cabecera, la barra y el pie nuevos (`limpio/Marco.tsx`, `limpio/Pie.tsx`): `Cabecera`, `Barra`, `EsqueletoNuevo`. Una pantalla nueva no los pinta. Si trae su propio esqueleto, se añade su ruta a `esNueva` en `app/Pendiente.tsx`.
 - **`@tolatino/ui/limpio-cliente`** (`packages/ui/src/limpio/Cliente.tsx`): `Ic` (trazos), `Estrella`, `Verificado`, `Nota` (4.8 y cuántas), `Seccion` (título con «Ver todo»), `Riel` (fila que corre, con flechas en la computadora), `Hoja` (sube en el teléfono, ventana en la computadora; Escape y foco), `useAvisoCorto`, `salta` (el corazón), `Tesela`, `SinFoto` y `Etiqueta`.
 - **`SinFoto`:** toda tarjeta sin foto. `<SinFoto dibujo={…} />` con la ilustración que pinta el servidor (`IconoCliente`), o `<SinFoto n="cal" />` con un trazo. Llena su caja (position:relative).
-- **`Etiqueta`:** la oferta sobre la foto; se corta el nombre, nunca el precio.
+- **`Etiqueta`:** la oferta sobre la foto, corta y sin «…»: nombre y precio («Mofongo a $12»), o solo la oferta («$12 hoy»). El texto entero lo oye el lector de pantalla y se lee en la novedad.
+- **Nombres del dibujo:** `lib/categorias-nuevo.ts` (nombre corto, línea y orden de las 17) y `lib/textos-nuevo.ts`. Solo cambian el texto de fábrica: si el equipo lo editó en el Super Admin, sale el suyo.
 - **`@tolatino/ui/limpio-iconos`** (solo servidor): `IconoCliente k n` e `ICONO_DE_CATEGORIA`. Al cliente llega el dibujo hecho, no el catálogo.
 - **`@tolatino/ui/limpio-frase`** (servidor y cliente): `enFrase`, `bajito`, `mayu`, `recoger`, `seguido`, `aMillas` y `dosDatos` (uno o dos datos que quepan).
 - **Tarjeta de negocio:** `TarjetaLimpia` (`apps/web/app/(app)/limpio/Tarjeta.tsx`) con `tarjetasLimpias()` (`apps/web/lib/tarjetas-limpias.ts`).
@@ -46,17 +47,19 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 - [x] Sin foto, o si la foto no carga: fondo claro de la marca con la ilustración o el icono.
 - [x] Con una sola novedad en «Hoy en el barrio», llena el ancho.
 - [~] En la computadora, las 17 categorías ya no van en una columna fija: son la fila de arriba con «Ver todas».
-- [~] «Unirme» de Comunidad dice «Entrar».
+- [~] «Hoy en el barrio»: una tarjeta por novedad (primero una de cada negocio, hasta 10) en vez de una por negocio; tocarla abre esa novedad.
+- [~] «Esta semana»: cada noche lleva título y lugar en una línea, y el día y la hora sobre la foto. El especial de cada una se lee al abrirla.
 - [x] La leyenda del mapa chico y el título «El resto de la semana»: el dibujo no los lleva; se conservan con el estilo nuevo (LV).
 
 ## Negocios (`negocios/page.tsx`, `limpio/Negocios.tsx`)
-- [x] Las categorías de la ciudad con cuántos negocios tiene cada una y tres de sus tipos.
+- [~] Las categorías con cuántos negocios tiene cada una y tres cosas que hay en ella. Nombre corto y orden del dibujo, con Comida primero.
 - [x] Las seis intenciones: Abierto ahora, Delivery, Verificados, Con cita, A domicilio y Pago en línea.
 - [x] Destacados, Hoy en el barrio, Recomendados por vecinos y Nuevos en el barrio, cuando hay.
 - [x] Publicar mi negocio; ciudad sin abrir; pie.
 
 ## Lista de categoría (`c/[slug]`, `limpio/Lista.tsx`)
 - [x] Título, cuántos hay y cuántos abiertos; volver; buscar dentro de la categoría.
+- [~] En «Relevancia», los abiertos van primero; entre ellos, los destacados y lo demás como hoy.
 - [x] Pestañas y fila de iconos, con el elegido marcado y tocarlo otra vez para quitarlo.
 - [x] Todos los filtros con cuántos deja cada uno; el que daría cero no se puede tocar; «Ver los N».
 - [x] Distancia, precio y atajos. Columna en la computadora, hoja en teléfono y tableta («Ver N resultados»).
@@ -77,20 +80,20 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 - [x] Lista con el más cerca primero, de 20 en 20; los que no tienen local, con su nota; sin resultados.
 - [x] Llegar desde una categoría con sus filtros y volver a ella.
 - [~] En el teléfono el mapa ocupa la pantalla y «Lista» lo cambia por la lista (antes iban uno debajo del otro).
-- [~] El pin lleva la nota, o «Nuevo» si todavía no la tiene; donde no cabe, es un punto. La leyenda va solo en la computadora.
+- [~] El pin lleva la nota; sin nota, o donde no cabe, es un punto. Con 25 negocios o menos, el que no tiene nota dice «Nuevo». La leyenda va solo en la computadora.
 
 ## Buscar (`buscar/page.tsx`, `limpio/Buscar.tsx`, `limpio/BuscarResultados.tsx`)
 - [x] Barra con volver y caja (teléfono y computadora), Enter busca, Escape restaura, borrar
 - [x] Puente de teclado al tocar «Buscar» (usarTeclado)
 - [x] Alcance de categoría con su ×
-- [x] Explorar: título y bajada (solo computadora), recientes (tl-buscar-recientes), borrar todo, quitar uno
+- [~] Explorar: el título lo oye el lector de pantalla, a la vista va directo como el dibujo; recientes (tl-buscar-recientes), borrar todo, quitar uno
 - [x] «Escribe como hablas» con lo entendido; lo más buscado (3 o más) con número y categoría; todas las categorías
 - [x] Sugerencias a 150 ms: peligro, entendimos, «Buscar …» con conteos, secciones y filas (con toque; la página no tiene flechas, ni antes)
 - [x] Resultados: peligro (911 y emergencia), título (computadora), entendido (palabras) y quitar intención
 - [x] Pestañas Todo, Negocios, Platos, Eventos, Vecinos (solo las que tienen algo); en teléfono también
 - [x] Orden (hoja: relevancia, cerca, mejor, nota Pro) y filtros rápidos; en español «Recoger»
 - [x] Resultados parciales
-- [x] Negocios: TarjetaLimpia con acciones, Pro antes que Free (data-lista), conteo, paginación, «Ver los N»
+- [x] Negocios: TarjetaLimpia en fila (foto chica, datos, botón, Fotos y Llamar), Pro antes que Free (data-lista), conteo, paginación, «Ver los N»
 - [x] Cartel de la categoría, «aún no hay» (arriba o abajo) con avísame y recomendar
 - [x] Platos: chips por categoría, precio más bajo, dieta y su nota, vacío
 - [x] Eventos: sección (4) y pestaña con Todos, Hoy, Fin de semana, Gratis, vacío
@@ -118,7 +121,7 @@ La lógica es la misma: useSelectorCiudad (CiudadSelector.tsx) y usePronto (Ciud
 - [x] data-screen-label "APP-CIUDAD · móvil/desktop", role=dialog con nombre, data-escape
 - [x] Fondo mientras carga; si falla la carga, aviso y se cierra
 - [x] Cerrar con X, tocar fuera, Escape; foco vuelve al botón (Escape y foco vistos)
-- [x] Subtítulo (visto ES/EN)
+- [~] Subtítulo: lo oye el lector de pantalla; a la vista, como el dibujo, no va
 - [x] Buscar lugar o ZIP, borrar, filas ciudad/barrio/pueblo/"Pedir X" (pueblo visto)
 - [x] GPS: hoja de permiso en la app, buscando, ok, sin permiso, lejos -> pedir ciudad, ciudad cerrada
 - [~] Centro y barrios como botones, con la calle del que eliges (visto). Antes cada barrio enseñaba la suya en una fila
@@ -150,3 +153,20 @@ La lógica es la misma: useSelectorCiudad (CiudadSelector.tsx) y usePronto (Ciud
 - «Cómo llegar» en un negocio sin reclamar: solo tenemos su dirección escrita.
 - Tu pedido en marcha en el Inicio: sección 3.
 - El pin gris del dibujo es «cerrado». Aquí gris es «fuera de tu radio», como hoy: el mapa no recibe si está abierto.
+
+## Distinto del dibujo por falta de dato, o porque hoy existe (LV)
+- «Qué necesitas» en Comida sale con sus conteos cuando el catálogo de Comida está encendido en Super Admin. «Patrocinados» sale solo con un patrocinio vivo.
+- «Quedan 1 h 20 min», «Está ahora», «Hasta que se acabe» y el tiempo de delivery salen solo si el negocio los dio.
+- «Nuevo» en vez de la nota con menos de 5 reseñas.
+
+### Lo único que se aparta del modelo aprobado (31 dic, MJ y MK)
+Funciones de hoy que el modelo no dibuja; van con sus mismas piezas y no mueven lo dibujado:
+- Buscar: sugerencias mientras escribes, la fila de la categoría, otras pestañas, y «Avísame» y «Recomienda» como enlaces debajo de «¿No es lo que buscas?».
+- Mapa: el radio arriba, acercar y alejar, y el aviso de quien trabaja desde casa. Ciudad: el mapa del radio y pedir otra ciudad.
+- Lista: el aviso «los destacados van primero», «tu fecha», y reclamar un negocio sin dueño.
+
+Se navega distinto porque el dato o la página es otra:
+- «Ver todo» de Abierto ahora abre Buscar con «abierto ahora» (no hay lista de todas las categorías juntas).
+- «Buscar en Comida» abre Buscar dentro de esa categoría. «Recomendar» abre su página. «Pedir» una ciudad abre la página de esa ciudad, donde se deja el teléfono.
+
+Las tarjetas ya no llevan botón, Fotos ni Llamar debajo: esas tres cosas están en la página del negocio, a un toque. «Hoy en el barrio» sigue en Inicio, y publicar un negocio, en Negocios y en el menú de tu cuenta.

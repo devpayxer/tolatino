@@ -195,10 +195,10 @@ export function useSelectorCiudad({ lang, modo, pedir, onClose, onAplicada, onFa
 
   // ── Botón de abajo ──
   const a = d.actual, same = dr.c === a.c && dr.z === a.z && dr.r === a.r, isDef = dr.c === d.defecto.c && dr.z === "centro" && dr.r === d.defecto.r;
-  const aplicar = async () => { setError(null); const r = await conRed(() => elegirUbicacion(dr)); if (r.ok) onAplicada(r.abierta); else setError(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); };
+  const aplicar = async (x: typeof dr = dr) => { setError(null); const r = await conRed(() => elegirUbicacion(x)); if (r.ok) onAplicada(r.abierta); else setError(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); };
   let foot = { dis: on && !m, icon: on ? "search" : "right",
     l: on ? (same ? E2("Listo · ", "Done · ") : E2("Ver ", "See ")) + `${biz} ${E2("negocios a", "businesses within")} ${dr.r} mi` : E2(`Ver ${city.corto}`, `See ${city.corto}`),
-    onClick: same ? onClose : aplicar, reset: !isDef, onReset: () => setDr({ c: d.defecto.c, z: "centro", r: d.defecto.r, g: null }) };
+    onClick: same ? onClose : () => void aplicar(), reset: !isDef, onReset: () => setDr({ c: d.defecto.c, z: "centro", r: d.defecto.r, g: null }) };
 
   // ── Avísame cuando llegue a mi zona ──
   const aN = N(askV.trim());
@@ -240,7 +240,9 @@ export function useSelectorCiudad({ lang, modo, pedir, onClose, onAplicada, onFa
   const irMiCiudad = () => { window.location.href = d.sesion ? "/cuenta" : "/ayuda/ciudades-que-abren"; };
   const entrarDirs = () => { window.location.href = `/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`; };
 
-  return { cargado: true as const, hoja, es, E2, d, dr, set, city, on, centroZ, nombreZ, ctrName, L, head, q, setQ, qf, setQf, qRows, gps, gpsV, pedirGps, misDirs, ctrs, zones, base, biz, cities, foot, view, setView,
+  /* Una ciudad que todavía no abre: su página, donde se pide el aviso. */
+  const irA = (id: string) => { const c = d.ciudades.find((x) => x.id === id); if (c) void aplicar({ c: c.id, z: "centro", r: c.radio, g: null }); };
+  return { cargado: true as const, irA, hoja, es, E2, d, dr, set, city, on, centroZ, nombreZ, ctrName, L, head, q, setQ, qf, setQf, qRows, gps, gpsV, pedirGps, misDirs, ctrs, zones, base, biz, cities, foot, view, setView,
     askV, setAskV, askPh, setAskPh, askDone, setAskDone, ask, askSug, askDis, enviar, quitar, widen, mios, error, my, irMiCiudad, entrarDirs };
 }
 

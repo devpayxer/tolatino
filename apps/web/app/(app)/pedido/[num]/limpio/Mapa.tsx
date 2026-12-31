@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · El mapa en vivo del pedido, a lo ancho como en el dibujo. La posición, quién la ve y cuándo termina siguen en app/_ruta/MapaVivo.tsx (useRutaVivo): sin hora de llegada inventada. */
+import { fotoFondo } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useAhora, useRutaVivo } from "@/app/_ruta/MapaVivo";
@@ -20,7 +21,7 @@ export function MapaLimpio({ pedido, es, repartidor, si }: { pedido: string; es:
   return (
     <div data-pantalla="APP-PEDIDO-MAPA" data-vieja={vieja ? "1" : "0"}>
       <div className="lp-mapa" role="img" aria-label={E2(`Mapa en vivo: el punto morado es ${quien} y el negro, tu dirección.`, `Live map: the purple dot is ${quien} and the black one, your address.`)}><div>
-        {teselas(c, Z, W, H, 1).map((x) => <img key={x.src} src={x.src} alt="" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} style={{ left: Math.round(x.left), top: Math.round(x.top) }} />)}
+        {teselas(c, Z, W, H, 1).map((x) => <span key={x.src} className="lp-tes" style={{ left: Math.round(x.left), top: Math.round(x.top), backgroundImage: fotoFondo(x.src) }} />)}
         {casa ? <i data-casa="" style={{ left: Math.round(casa.left), top: Math.round(casa.top) }} /> : null}<i style={{ left: 0, top: 0 }} /></div></div>
       <p className="lc-gris lp-mapal">{vieja ? E2(`Última posición ${haceCuanto(v.pos.at, true, ahora)}. No llega una nueva desde las ${h}: puede que ${quien} no tenga señal. Se actualiza sola.`, `Last position ${haceCuanto(v.pos.at, false, ahora)}. No new one since ${h}: ${quien} may have no signal. It updates on its own.`)
         : E2(`En vivo, ${h}. El punto morado es ${quien}; el negro, tu dirección.`, `Live, ${h}. The purple dot is ${quien}; the black one, your address.`)}</p>

@@ -9,6 +9,7 @@ import { hace, marcaAnfitrion } from "@/lib/comunidad-comun";
 import type { Cm } from "@/lib/comunidad-hilo";
 import type { AutorBarrio, BarrioHablando, HiloBarrio } from "@/lib/comunidad-inicio";
 import { bajito, enFrase, mayu } from "@tolatino/ui/limpio-frase";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
 import { comComentar, comHilo, comVotarCm } from "../comunidad/acciones";
 import { Avatar } from "../comunidad/Marco";
@@ -22,6 +23,7 @@ export function BarrioLimpio({ d, h, es, conSesion, abrir, irCom, ver: verL }: {
   const activos = d.activosSemana ? (d.activos === 1 ? h.barrioActivoSem1 : con(h.barrioActivosSem, { n: num(d.activos) })) : d.activos === 1 ? h.barrioActivo1 : con(h.barrioActivos, { n: num(d.activos) });
   const resp = d.respSemana ? (d.respHoy === 1 ? h.barrioRespSem1 : con(h.barrioRespSem, { n: num(d.respHoy) })) : d.respHoy === 1 ? h.barrioRespHoy1 : con(h.barrioRespHoy, { n: num(d.respHoy) });
   const r0 = d.rangos[0]!, bienvenida = con(d.monedas > 0 ? h.barrioBienvenida : h.barrioBienvenidaSin, { n: d.monedas, r: "{r}" });
+  const haceRato = (at: string) => { const t = hace(at, es, ahora); return /^\d/.test(t) ? (es ? `hace ${t}` : `${t} ago`) : bajito(t); };
   const cerrar = () => { setVer(null); if (window.location.search.includes("com=")) window.history.replaceState(null, "", window.location.pathname); };
   const hilo = d.hilos.find((x) => x.id === ver) ?? null;
   return (
@@ -31,11 +33,11 @@ export function BarrioLimpio({ d, h, es, conSesion, abrir, irCom, ver: verL }: {
         <p><b data-activos={d.activos}>{activos}</b><small data-resp-hoy={d.respHoy}><i className="lc-pto" />{enFrase(h.barrioVivo)}, {bajito(resp ?? "")}</small></p></div>
       {d.hilos.length ? <div className="lc-convs">{d.hilos.map((x) => (
         <button key={x.id} type="button" className="lc-conv" data-hilo={x.id} aria-haspopup="dialog" onClick={() => setVer(x.id)}>
-          <span className="lc-cvq"><Avatar foto={x.autor.foto} ini={x.autor.ini} size={40} /><span><small>{x.autor.nombre}, {hace(x.at, es, ahora)}, {x.respuestas === 1 ? h.barrioResp1 : con(h.barrioResp, { n: x.respuestas })}</small><b>{x.texto}</b></span></span>
+          <span className="lc-cvq"><Avatar foto={x.autor.foto} ini={x.autor.ini} size={40} /><span><small>{x.autor.nombre}, {haceRato(x.at)}</small><b>{x.texto}</b></span></span>
           <span className="lc-cvr">{x.top ? <><small>{enFrase(con(x.top.votos === 1 ? h.barrioMasVotada1 : h.barrioMasVotada, { n: x.top.votos }))}</small><span><Avatar foto={x.top.foto} ini={x.top.ini} size={26} /><em><b>{x.top.nombre.split(" ")[0]}:</b> {x.top.texto}</em></span></> : <small>{h.barrioSinResp}</small>}</span>
         </button>))}</div> : <p className="lc-gris" data-barrio-vacio="">{h.barrioVacio}</p>}
       <div className="lc-unete">{conSesion ? <button type="button" className="lc-b1" onClick={() => router.push("/comunidad/nuevo")}>{h.barrioPreguntar}</button>
-        : <><p><b>{h.barrioUnete}</b><small>{enFrase(bienvenida).replace("{r}", es ? r0.es : r0.en)}</small></p><button type="button" className="lc-b1" onClick={() => setHoja("/")}>{h.entrar}</button></>}</div>
+        : <><p><b>{h.barrioUnete}</b><small>{d.monedas > 0 ? dosIdiomas(es, `Te damos ${d.monedas} monedas de bienvenida.`, `You get ${d.monedas} welcome coins.`) : enFrase(bienvenida).split(", ")[0]!.replace("{r}", es ? r0.es : r0.en)}</small></p><button type="button" className="lc-b1" onClick={() => setHoja("/")}>{dosIdiomas(es, "Unirme", "Join")}</button></>}</div>
       {hilo && !hoja ? <Conversacion x={hilo} d={d} h={h} es={es} conSesion={conSesion} irCom={irCom} onCerrar={cerrar} onEntrar={() => setHoja(`/?com=${hilo.id}`)} /> : null}
       {hoja ? <HojaEntrar es={es} destino={hoja} titulo={h.barrioUnete} sub={h.barrioHojaSub} onClose={() => setHoja(null)} /> : null}
     </section>);

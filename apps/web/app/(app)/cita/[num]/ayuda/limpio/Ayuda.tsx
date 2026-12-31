@@ -27,7 +27,7 @@ export function AyudaNo(p: Cab & { t: string; d: string; desde: string; soporte:
 }
 
 type Form = Cab & { error: string; flash: string; estafa: string; niño: string; nota: string; citaTit: string; svc: string; con: string; linea: string; fotoTit: string; fotoDesc: string; fotos: { id: string; url: string }[]; quitar: (id: string) => void; subiendo: boolean; subir: (f: File | undefined) => void;
-  motivos: { k: string; t: string }[]; motivo: string | null; elegirMotivo: (k: string) => void; texto: string; escribir: (t: string) => void; ph: string; ley: boolean; monto: ReactNode; sols: { k: string; t: string; d: string }[]; sol: string; elegirSol: (k: string) => void; como: string[]; falta: string[]; ocupado: boolean; enviar: () => void; cta: string; plazo: string };
+  motivos: { k: string; t: string }[]; motivo: string | null; elegirMotivo: (k: string) => void; texto: string; escribir: (t: string) => void; ph: string; ley: string | null; monto: ReactNode; sols: { k: string; t: string; d: string }[]; sol: string; elegirSol: (k: string) => void; como: string[]; falta: string[]; ocupado: boolean; enviar: () => void; cta: string; plazo: string };
 export function AyudaForm(p: Form) {
   const { es } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), file = useRef<HTMLInputElement>(null);
   const enviar = <button type="button" className="lc-gde ci-gde" disabled={p.falta.length > 0 || p.ocupado} onClick={p.enviar}>{p.ocupado ? E2("Enviando…", "Sending…") : p.cta}</button>;
@@ -53,7 +53,7 @@ export function AyudaForm(p: Form) {
       <div>
         <span className="ci-etq" aria-hidden="true">{E2("Cuéntalo con tus palabras", "Tell it in your own words")}</span>
         <div className="lf-campo"><textarea value={p.texto} onChange={(e) => p.escribir(e.target.value)} aria-label={E2("Qué pasó", "What happened")} placeholder={p.ph} rows={3} /><small className="ci-nota">{p.texto.length} / 500</small></div>
-        {p.ley && <AvisoLf t={E2("Si te ofrecieron un trámite de inmigración sin ser abogado ni representante acreditado, también puedes reportarlo a la Fiscalía de Pennsylvania.", "If someone offered you an immigration case without being a lawyer or accredited representative, you can also report it to the Pennsylvania Attorney General.")} />}
+        {p.ley && <AvisoLf t={p.ley} />}
         {p.monto && <div className="ci-deci">{p.monto}</div>}
       </div>
       <div data-screen-label="Ayuda con la cita · fotos">

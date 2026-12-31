@@ -4,6 +4,7 @@ import { idioma } from "@/lib/idioma";
 import { miResena } from "@/lib/resenas";
 import { Tuya } from "./Tuya";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu reseña · To'Latino", "Your review · To'Latino");
@@ -15,5 +16,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) notFound();
   const m = await miResena(id, u.id);
   if (!m) redirect(`/n/${id}/resena`);
-  return <Tuya m={m} es={lang === "es"} nombre={u.first_name} flash={sp.ok === "1" ? 1 : sp.ok === "2" ? 2 : 0} />;
+  return <Tuya limpio={await clienteLimpio()} m={m} es={lang === "es"} nombre={u.first_name} flash={sp.ok === "1" ? 1 : sp.ok === "2" ? 2 : 0} />;
 }

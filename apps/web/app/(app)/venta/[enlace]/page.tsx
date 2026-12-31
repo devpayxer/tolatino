@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { cestaFogon, ventaVista } from "@/lib/fogon-cliente";
@@ -17,9 +18,9 @@ export async function generateMetadata({ params }: { params: Promise<{ enlace: s
 }
 
 export default async function Page({ params, searchParams }: { params: Promise<{ enlace: string }>; searchParams?: Promise<{ vencido?: string }> }) {
-  const [{ enlace }, lang, u, sp] = await Promise.all([params, idioma(), yo(), searchParams]);
+  const [{ enlace }, lang, u, sp, limpio] = await Promise.all([params, idioma(), yo(), searchParams, clienteLimpio()]);
   const todo = await ventaVista(enlace, u?.id ?? null);
   if (!todo) notFound();
   const { id: _id, ...v } = todo; // el número de la venta no viaja
-  return <Venta v={v} cesta={u ? await cestaFogon(u.id, enlace) : null} es={lang === "es"} vencido={sp?.vencido === "1"} />;
+  return <Venta v={v} cesta={u ? await cestaFogon(u.id, enlace) : null} es={lang === "es"} vencido={sp?.vencido === "1"} limpio={limpio} />;
 }

@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (LV, MG) · El pedido en vivo, con el dibujo aprobado (interruptor cliente.limpio). Como DoorDash y Uber Eats: qué está pasando arriba, los pasos, el código y quién lo lleva; al lado, lo que
    pediste, lo que pagaste y lo que puedes hacer. Solo pinta: el estado, las horas, el dinero y lo que se puede hacer los decide Pedido.tsx con el servidor (tipos.ts). */
+import { Foto } from "@tolatino/ui";
 import { Hoja } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, BarraLf, CodigoLf, FilaLf, Ico, PasosLf } from "@tolatino/ui/limpio-formas";
 import { useState } from "react";
@@ -23,7 +24,7 @@ function MiAyuda({ d }: { d: DatosPedido }) {
   if (!a || !x) return null;
   return (
     <AvisoLf data-ayuda={a.status} tono={x.tono === "ok" ? "ok" : "av"} t={x.t} d={<>{x.s ? <>{x.s}<br /></> : null}{`${a.number}, ${x.mot.toLowerCase()}${x.platos ? `: ${x.platos}` : ""}`}</>}>
-      {a.foto ? <button type="button" data-foto-ayuda aria-label={E2("Ver tu foto", "View your photo")} onClick={() => window.open(a.foto!, "_blank", "noopener")}><img className="lp-mini" src={a.foto} alt="" /></button> : null}
+      {a.foto ? <button type="button" data-foto-ayuda aria-label={E2("Ver tu foto", "View your photo")} onClick={() => window.open(a.foto!, "_blank", "noopener")}><Foto className="lp-mini" src={a.foto} alt="" ancho={64} /></button> : null}
       {a.status === "answered" ? <button type="button" className="lc-b2" disabled={busy} onClick={revisar}>{E2("No se arregló. Que lo revise To’Latino", "Not solved. Ask To’Latino to review it")}</button> : null}
       {err ? <p role="alert" ref={verAviso} className="lf-err">{err}</p> : null}
     </AvisoLf>);
@@ -50,8 +51,8 @@ export function PedidoNuevo(d: DatosPedido) {
   const foto = p.rep9n?.foto ? `/api/entrega/foto/${p.rep9n.foto}` : null, fotoDD = DD?.fase === "entregado" ? DD.foto : null, falloDD = DD?.fase === "fallo", pagado = !!p.pago && ["captured", "partially_refunded", "refunded"].includes(p.pago.estado);
   const alc = d.alc && !cerrado && !d.alcSin ? resumenAlcohol(d.alc, es) : null, dib = <div className="lp-ilu" data-chica={d.tarde || cerrado ? "" : undefined}>{d.dib}</div>;
   const arriba = d.mapa ? <MapaLimpio pedido={p.numero} es={es} repartidor={p.repartidor?.nombre ?? null} si={dib} />
-    : fin && dl && foto ? <a className="lp-foto" href={foto} target="_blank" rel="noopener" aria-label={E2("Ver la foto de la entrega", "See the delivery photo")}><img src={foto} alt="" /></a> : dib;
-  const dir = ENT?.to ? [ENT.to.street, ENT.to.apt].filter(Boolean).join(", ") : "—", punto = (x: (string | null | undefined | false)[]) => x.filter(Boolean).join(". ");
+    : fin && dl && foto ? <a className="lp-foto" href={foto} target="_blank" rel="noopener" aria-label={E2("Ver la foto de la entrega", "See the delivery photo")}><Foto src={foto} alt="" sizes="(min-width: 1024px) 560px, 100vw" /></a> : dib;
+  const dir = d.calle ?? "—", punto = (x: (string | null | undefined | false)[]) => x.filter(Boolean).join(". ");
   const donde = dl ? punto([`${cerrado ? E2("Era para llevar a ", "It was going to ") : E2("Para llevar a ", "Going to ")}${dir}`, ENT?.drop && (ENT.drop.drop === "puerta" ? E2("Dejar en la puerta", "Leave at door") : E2("En la mano", "Hand it to me")), ENT?.drop?.note])
     : cerrado ? "" : n.direccion ? fin ? E2(`Recogido en ${n.direccion}`, `Picked up at ${n.direccion}`) : E2(`Recoges en ${n.direccion}`, `Pick up at ${n.direccion}`) : n.alConfirmar ? (d.apertura ? E2(`Zona de ${n.zona}. La dirección se ve cuando el negocio acepte`, `${n.zona} area. The address shows once the business accepts`) : E2("La dirección se ve al confirmar", "The address shows once confirmed")) : E2(`Recoges en ${n.nombre}`, `Pick up at ${n.nombre}`);
   const quienD = DD ? E2("Lo lleva DoorDash", "DoorDash has it") : E2(`Repartidor de ${n.nombre}`, `${n.nombre}’s driver`), llegar = !dl && !cerrado && !fin && n.direccion && n.lat != null && n.lng != null ? () => abrirComoLlegar({ lat: n.lat!, lng: n.lng! }) : null;
@@ -101,7 +102,7 @@ export function PedidoNuevo(d: DatosPedido) {
         {llegar ? <button type="button" className="lc-b2 lp-anc" onClick={llegar}><Ico n="giro" s={19} />{E2("Cómo llegar", "Directions")}</button> : null}
         <MiAyuda d={d} />
         {E && E.personal.length ? <section data-personalizado className="lf-caja"><h3>{E2("Lo que pediste personalizado", "Your personalization")}</h3>{E.personal.map((x, i) => <div key={i} className={i ? "lf-aire" : undefined}><p className="lc-gris">{es ? x.etiqueta.es : x.etiqueta.en}</p>{x.texto ? <p><b>«{x.texto}»</b></p> : null}
-          {x.foto ? <a className="lp-fotos" href={x.foto} target="_blank" rel="noopener" aria-label={E2("Ver la foto", "View the photo")}><img src={x.foto} alt="" /></a> : null}</div>)}</section> : null}
+          {x.foto ? <a className="lp-fotos" href={x.foto} target="_blank" rel="noopener" aria-label={E2("Ver la foto", "View the photo")}><Foto src={x.foto} alt="" ancho={64} /></a> : null}</div>)}</section> : null}
         {p.status === "done" ? <div className="lp-ali"><h2>{E2("¿Cómo estuvo?", "How was it?")}</h2><button type="button" className="lc-gde" onClick={() => d.ve(`/n/${n.id}/resena?pedido=${encodeURIComponent(p.numero)}`)}>{E2("Escribir una reseña", "Write a review")}</button></div> : null}
         {fin || cerrado ? <button type="button" className={p.status === "done" ? "lc-b2 lp-anc" : "lc-gde lf-aire"} onClick={d.otraVez}>{E2("Volver a pedir", "Order again")}</button> : null}
         {fin ? pasos : null}

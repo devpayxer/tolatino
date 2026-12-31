@@ -13,8 +13,8 @@ const { Chip, Button, Icon } = UI as unknown as Record<"Chip" | "Button" | "Icon
 const MOT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["spam", E2("Spam o publicidad engañosa", "Spam or misleading ads")], ["falso", E2("Es falso o engañoso", "False or misleading")], ["off", E2("Ofensivo o discrimina", "Offensive or discriminatory")], ["otro", E2("Otra cosa", "Something else")]]; };
 
 /* 23 dic (carril Confianza) · También el negocio (al pie de su página) y una propiedad (al pie de su hoja), con sus motivos (lib/reportar-negocio-comun.ts). */
-type Kind = "post" | "job" | "business" | "property";
-const motivos = (kind: Kind, es: boolean): [string, string][] => kind === "business" || kind === "property" ? Object.entries(MOTIVOS_NEG[kind]).map(([k, x]) => [k, dosIdiomas(es, x.es, x.en)]) : MOT(es);
+export type Kind = "post" | "job" | "business" | "property";
+export const motivos = (kind: Kind, es: boolean): [string, string][] => kind === "business" || kind === "property" ? Object.entries(MOTIVOS_NEG[kind]).map(([k, x]) => [k, dosIdiomas(es, x.es, x.en)]) : MOT(es);
 
 export function ReportarContenido({ kind, id, es, conSesion, volver }: { kind: Kind; id: string; es: boolean; conSesion: boolean; volver: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);

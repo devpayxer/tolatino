@@ -7,6 +7,8 @@ import { veloriosGuardados } from "@/lib/velorio";
 import { yoMarco } from "../yo";
 import { Guardados } from "./Guardados";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 
 export const generateMetadata = titulo("Guardados · To'Latino", "Saved · To'Latino");
 export const dynamic = "force-dynamic";
@@ -18,5 +20,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/guardados")}`);
   const [d, me, ev, vel] = await Promise.all([misGuardados(u.id, lang), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es"), veloriosGuardados(u.id)]);
   const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" || sp.f === "pub" || sp.f === "vel" ? sp.f : "biz";
-  return <Guardados d={d} ev={ev} vel={vel} f={f} es={lang === "es"} yo={me} />;
+  return <Guardados dib={(await clienteLimpio()) ? <DibujoCliente k="k-cora" n={112} /> : undefined} d={d} ev={ev} vel={vel} f={f} es={lang === "es"} yo={me} />;
 }

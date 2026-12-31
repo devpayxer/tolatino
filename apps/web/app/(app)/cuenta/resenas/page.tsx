@@ -5,6 +5,8 @@ import { misResenas } from "@/lib/mi-cuenta";
 import { yoMarco } from "../yo";
 import { Resenas } from "./Resenas";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 
 export const generateMetadata = titulo("Reseñas · To'Latino", "Reviews · To'Latino");
 export const dynamic = "force-dynamic";
@@ -14,5 +16,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/resenas")}`);
   const [d, me] = await Promise.all([misResenas(u.id), yoMarco(u, lang === "es")]);
-  return <Resenas d={d} f={sp.f === "pend" ? "pend" : "hechas"} es={lang === "es"} yo={me} />;
+  return <Resenas dib={(await clienteLimpio()) ? <DibujoCliente k="k-estr" n={112} /> : undefined} d={d} f={sp.f === "pend" ? "pend" : "hechas"} es={lang === "es"} yo={me} />;
 }

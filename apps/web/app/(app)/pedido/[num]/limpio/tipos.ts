@@ -8,7 +8,7 @@ import type { AlcoholDelPedido } from "@/lib/alcohol-pedido";
 
 type Aviso = { t: string; boton: string; href: string };
 /* Lo que Pedido.tsx le da a la vista nueva: todo ya decidido y dicho; la vista no calcula nada. */
-export type DatosPedido = {
+export type DatosPedido = { calle: string | null; /* a dónde va, ya leída por Pedido.tsx */
   p: PedidoVista; es: boolean; dib: ReactNode; franja: ReactNode; codigo: string | null; volverL: string;
   t: string; sub: string; rotulo: string | null; hora: { k: string; v: string; fin: boolean } | null; guarda: string | null; mas: string | null;
   pasos: { t: string; hora: string }[] | null; ya: number; avance: number; cerrado: boolean; fin: boolean; pagoL: string;

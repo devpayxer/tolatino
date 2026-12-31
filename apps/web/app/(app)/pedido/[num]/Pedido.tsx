@@ -10,7 +10,7 @@ import { fotoFondo } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { dichoDelPago } from "./limpio/pago";
+import { dichoDelPago } from "@/lib/como-se-pago";
 import type { DatosPedido } from "./limpio/tipos";
 import type { PedidoVista } from "@/lib/pedir";
 import type { DriveVista } from "@/lib/drive-cliente";
@@ -337,7 +337,7 @@ export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, e
       : dl ? [{ t: E2("Enviado", "Sent"), hora: h(0) }, { t: prep, hora: h(1) }, { t: E2("En camino", "On the way"), hora: h(2) }, { t: fin ? E2("Entregado", "Delivered") : E2("En la puerta", "At the door"), hora: h(3) }]
         : [{ t: E2("Enviado", "Sent"), hora: h(0) }, { t: prep, hora: h(1) }, { t: E2("Listo", "Ready"), hora: h(3) }, ...(fin ? [{ t: E2("Recogido", "Picked up"), hora: h(4) }] : [])];
     const ya = noEntregado ? (alc?.fase === "vuelta" ? 3 : 4) : fin ? 4 : dl ? (llego ? 3 : st) : Math.min(2, [0, 1, 1, 2, 3][st]!);
-    const D2: DatosPedido = { p, es, dib: limpio.dib, codigo: limpio.codigo, franja, volverL: `${E2("Volver a ", "Back to ")}${p.negocio.nombre}`, t: tN ?? V.title, sub: tN && fin ? "" : tN && llego && p.rep9n?.codigo ? E2("Dale el código para recibir tu comida.", "Give them the code to get your food.") : tN && st === 0 && !cerrado ? `${V.sub} ${E2("Si no, no se cobra nada.", "If not, you are not charged.")}` : V.sub, rotulo: cambio || (tarde && tarde.nueva && !tarde.acepto && !tarde.paso) ? E2("Te toca decidir", "Your turn") : null, hora, guarda: guardaT, mas: masT,
+    const D2: DatosPedido = { p, es, calle: ENT?.to ? `${ENT.to.street}${ENT.to.apt ? `, ${ENT.to.apt}` : ""}` : null, dib: limpio.dib, codigo: limpio.codigo, franja, volverL: `${E2("Volver a ", "Back to ")}${p.negocio.nombre}`, t: tN ?? V.title, sub: tN && fin ? "" : tN && llego && p.rep9n?.codigo ? E2("Dale el código para recibir tu comida.", "Give them the code to get your food.") : tN && st === 0 && !cerrado ? `${V.sub} ${E2("Si no, no se cobra nada.", "If not, you are not charged.")}` : V.sub, rotulo: cambio || (tarde && tarde.nueva && !tarde.acepto && !tarde.paso) ? E2("Te toca decidir", "Your turn") : null, hora, guarda: guardaT, mas: masT,
       pasos, ya, avance: !dl && st === 1 ? 0.25 : !dl && st === 3 ? 1 : 0.5, cerrado, fin, pagoL, avisos, tarde: cerrado ? null : tarde, alc, alcSin: noEntregado, alergia, sinAlergia, pendiente,
       cambio: cambio ? { hasta: p.respondeHasta, ocupado: apr, error: errA, aprobar: () => void aprobar() } : null, mapa: conMapa && !llego, contacto: chatRep != null ? { chat: chatRep, llamar: llamarRep } : llamarRep ? { chat: null, llamar: true } : null, drive: DD, entrega: ENT, apertura: AP,
       ayuda, luego: luego && !fin && !cerrado && !ayuda?.puede && !ayuda?.a, cancela: puedeCancelar ? { l: E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order"), d: E ? cancelaT : E2("Gratis hasta que acepten", "Free until they accept") } : null, yaNo, sinCopiar,

@@ -29,6 +29,7 @@ const barras = (p: DatosCita, E2: (a: string, b: string) => string): [string[], 
 };
 
 export function CitaNueva(p: DatosCita) {
+  const { hacer } = p;
   const { es, c, textos: T } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const B = barras(p, E2), Q = p.Q, nl = p.nl, aus = p.aus, verPlata = p.plata.length > 0 || p.verDinero;
   const boton = (t: string, on: () => void, x: { gris?: boolean; off?: boolean } = {}) => <button type="button" className={x.gris ? "lc-b2 ci-sec" : "lc-gde ci-gde"} disabled={x.off} onClick={on}>{t}</button>;
@@ -52,15 +53,15 @@ export function CitaNueva(p: DatosCita) {
         {p.urg && <div className="ci-deci"><UrgenciaEnCita u={p.urg} numero={c.numero} es={es} limpio /></div>}
         {p.verSegOpc && p.sal && <div data-screen-label="Cita · no aceptan tu seguro" className="lf-caja ci-caja" data-fuerte="">
           <h3 className="ci-h3">{E2("¿Qué quieres hacer?", "What do you want to do?")}</h3>
-          {p.sal.sin && boton(`${E2("Seguir sin seguro", "Continue uninsured")}${p.sal.sinSeg ? `, ${p.sal.esc ? E2("desde ", "from ") : ""}${plata(p.sal.sinSeg)}` : ""}`, () => p.hacer("sinseguro", E2("Listo: tu cita quedó confirmada con el precio sin seguro.", "Done: your visit is confirmed at the uninsured price.")), { off: p.ocupado })}
-          {boton(E2("Cambiar de seguro", "Change insurance"), () => p.hacer("cancelar", "", undefined, () => p.ir(`/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}`)), { gris: true, off: p.ocupado })}
-          {boton(E2("Buscar otro lugar", "Find another place"), () => p.hacer("cancelar", "", undefined, () => p.ir("/c/doctores")), { gris: true, off: p.ocupado })}
+          {p.sal.sin && boton(`${E2("Seguir sin seguro", "Continue uninsured")}${p.sal.sinSeg ? `, ${p.sal.esc ? E2("desde ", "from ") : ""}${plata(p.sal.sinSeg)}` : ""}`, () => hacer("sinseguro", E2("Listo: tu cita quedó confirmada con el precio sin seguro.", "Done: your visit is confirmed at the uninsured price.")), { off: p.ocupado })}
+          {boton(E2("Cambiar de seguro", "Change insurance"), () => hacer("cancelar", "", undefined, () => p.ir(`/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}`)), { gris: true, off: p.ocupado })}
+          {boton(E2("Buscar otro lugar", "Find another place"), () => hacer("cancelar", "", undefined, () => p.ir("/c/doctores")), { gris: true, off: p.ocupado })}
           <p className="ci-nota">{E2("Cambiar de seguro o buscar otro lugar cancela esta solicitud (es gratis). Si no eliges, la hora se libera sola.", "Changing insurance or finding another place cancels this request (free). If you do not choose, the time frees up on its own.")}</p>
         </div>}
         {c.repuesta && <FilaLf i="cal" tono="neo" data-pieza="repuesta" onClick={() => p.ir(`/cita/${c.repuesta}`)} t={T.repuestaT} />}
         {Q && p.qT && <div data-pieza="se-hizo" className="lf-caja ci-caja" data-fuerte="">
           <b>{T.shT}</b><p className="ci-nota">{T.shD}</p>
-          {Q.abierta && !Q.si && boton(E2("Sí, se hizo", "Yes, it happened"), () => p.hacer("sehizo", E2(`Listo: le dijimos a ${p.who1}.`, `Done: we told ${p.who1}.`)), { off: p.ocupado })}
+          {Q.abierta && !Q.si && boton(E2("Sí, se hizo", "Yes, it happened"), () => hacer("sehizo", E2(`Listo: le dijimos a ${p.who1}.`, `Done: we told ${p.who1}.`)), { off: p.ocupado })}
           {!p.urg && Q.abierta && nl?.puede && <div data-pieza="no-llego" className="ci-pie">{boton(E2("No llegó", "Nobody came"), () => p.abrir("nl"), { gris: true, off: p.ocupado })}</div>}
           {p.qNo && boton(E2("No me atendieron", "I was not seen"), () => p.ir(`/cita/${c.numero}/ayuda`), { gris: true, off: p.ocupado })}
         </div>}
@@ -80,9 +81,9 @@ export function CitaNueva(p: DatosCita) {
           <h3 className="ci-h3">{E2("Te propone", "Proposed time")}</h3>
           {p.ok && <b>{T.altSigue}</b>}
           <p className="ci-grandep">{T.altCuando.replace(/ · /g, ", ")}</p><p className="ci-nota">{T.altEnVez}</p>
-          {boton(E2("Aceptar esta hora", "Accept this time"), () => p.hacer("aceptar", p.ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Listo: tu cita quedó confirmada", "Done: your booking is confirmed")), { off: p.ocupado })}
-          {p.alt && boton(E2("Buscar otra", "Find another"), () => p.hacer("nogracias", "", undefined, () => p.ir(p.otra)), { gris: true, off: p.ocupado })}
-          {boton(E2("No, gracias", "No, thanks"), () => p.hacer("nogracias", p.ok ? E2("Listo: tu cita sigue como estaba", "Done: your booking stays as it was") : E2("Listo: no hay cita", "Done: no booking")), { gris: true, off: p.ocupado })}
+          {boton(E2("Aceptar esta hora", "Accept this time"), () => hacer("aceptar", p.ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Listo: tu cita quedó confirmada", "Done: your booking is confirmed")), { off: p.ocupado })}
+          {p.alt && boton(E2("Buscar otra", "Find another"), () => hacer("nogracias", "", undefined, () => p.ir(p.otra)), { gris: true, off: p.ocupado })}
+          {boton(E2("No, gracias", "No, thanks"), () => hacer("nogracias", p.ok ? E2("Listo: tu cita sigue como estaba", "Done: your booking stays as it was") : E2("Listo: no hay cita", "Done: no booking")), { gris: true, off: p.ocupado })}
         </div>}
         {p.verCalificar && <div data-screen-label="Cita · calificar" className="lf-caja ci-caja">
           {c.resena ? <FilaLf i="ok" t={E2("Tu reseña está publicada", "Your review is posted")} onClick={() => p.ir(`/n/${c.negocio.id}/resena/tuya`)} der={<span className="lc-lnk">{E2("Ver", "See")}</span>} />

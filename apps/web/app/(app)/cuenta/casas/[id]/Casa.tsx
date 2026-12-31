@@ -14,6 +14,7 @@ import type { RecCasa } from "@/lib/recordatorios-casa";
 import { cajaFecha } from "../../fechas";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../../Marco";
 import { apunteGuardar, apunteQuitar, apuntesMas, equipoGuardar, equipoQuitar, histMas, recCasaApagar, recCasaAplazar, recCasaBuscar, recCasaCrear, recCasaHecho } from "../acciones";
+import { useRotulo } from "../../limpio/Interruptor";
 
 const caja = (ymd: string, es: boolean) => cajaFecha(`${ymd}T12:00:00Z`, "UTC", es);
 const fechaL = (ymd: string, es: boolean) => { const c = caja(ymd, es); return es ? `${c.dd} ${c.mo} ${ymd.slice(0, 4)}` : `${c.mo} ${c.dd}, ${ymd.slice(0, 4)}`; };
@@ -25,6 +26,7 @@ const EQ0 = { kind: "", nombre: "", marca: "", modelo: "", anio: "", garantia: "
 
 export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }: { es: boolean; /* el día de la persona (hoy_de_persona), no el del navegador */ hoy: string; yo: Yo; c: MiCasa; tipos: TipoEquipo[]; equipos: Equipo[]; recs: RecCasa[]; gars: CitaCasa[]; hist: Pagina<CitaCasa>; serv: Pagina<Apunte> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), OPC = E2("OPCIONAL", "OPTIONAL");
+  const u = useRotulo();
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [modo, setModo] = useState<Modo>(null), [err, setErr] = useState(""), [eq, setEq] = useState(EQ0), [an, setAn] = useState({ que: "", fecha: "", costo: "", nota: "", equipo: "" }), [rc, setRc] = useState({ que: "", fecha: "", cada: "" });
   const [masH, setMasH] = useState<CitaCasa[]>([]), [sigH, setSigH] = useState<string | null | undefined>(undefined), [masS, setMasS] = useState<Apunte[]>([]), [sigS, setSigS] = useState<string | null | undefined>(undefined);
@@ -45,17 +47,17 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
   const nuevoAn = () => { setAn({ que: "", fecha: hoy, costo: "", nota: "", equipo: "" }); abrir({ k: "anotar" }); };
 
   const filaRec = (r: RecCasa): Fila => ({ key: r.id, ic: r.tipo === "equipo" ? "wrench" : "bell", al: "flex-start", t: nm(r.titulo), tag: r.toca ? [E2("YA TOCA", "DUE NOW"), "action"] : r.aplazado ? [E2("APLAZADO", "SNOOZED"), "neutral"] : null,
-    s: (r.aplazado ? E2(`aplazado al ${fechaL(r.aplazado, true)}`, `snoozed to ${fechaL(r.aplazado, false)}`) : fechaL(r.fecha, es)).toUpperCase(), x: r.cada ? E2(`Cada ${r.cada} ${r.cada === 1 ? "mes" : "meses"}.`, `Every ${r.cada} ${r.cada === 1 ? "month" : "months"}.`) : undefined,
+    s: u((r.aplazado ? E2(`aplazado al ${fechaL(r.aplazado, true)}`, `snoozed to ${fechaL(r.aplazado, false)}`) : fechaL(r.fecha, es))), x: r.cada ? E2(`Cada ${r.cada} ${r.cada === 1 ? "mes" : "meses"}.`, `Every ${r.cada} ${r.cada === 1 ? "month" : "months"}.`) : undefined,
     acts: [[E2("Buscar quien lo haga", "Find someone"), r.toca ? "primary" : "secondary", () => start(async () => { const x = await recCasaBuscar(r.id).catch(() => null); if (x?.ok && x.href) router.push(x.href); else ui.toast(CASI); })],
       [E2("Ya lo hice", "Done"), "secondary", () => toca(() => recCasaHecho(r.id, r.ciclo), r.cada ? E2("Listo: empieza de nuevo desde hoy.", "Done: it starts again from today.") : E2("Listo.", "Done."))],
       ...(r.toca ? [[E2("En 2 semanas", "In 2 weeks"), "secondary", () => toca(() => recCasaAplazar(r.id, r.ciclo), E2("Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks."))] as [string, string, () => void]] : []),
       [E2("No me avises", "Stop"), "secondary", () => ui.setHoja({ title: E2("¿No te avisamos de esto?", "Stop this reminder?"), sub: nm(r.titulo), yes: E2("No me avises", "Stop reminding me"), peligro: true, onYes: () => toca(() => recCasaApagar(r.id), E2("No te avisamos más de esto.", "We will not remind you about this anymore.")) })]] });
-  const filaEq = (e: Equipo): Fila => ({ key: e.id, ic: "bolt", al: "flex-start", t: nomEq(e), s: [e.nombre ? nm(e.t) : "", e.marca, e.modelo, e.anio].filter(Boolean).join(" · ").toUpperCase() || undefined,
+  const filaEq = (e: Equipo): Fila => ({ key: e.id, ic: "bolt", al: "flex-start", t: nomEq(e), s: u([e.nombre ? nm(e.t) : "", e.marca, e.modelo, e.anio].filter(Boolean).join(" · ")) || undefined,
     x: [e.garantia ? (e.garantiaViva ? E2(`Garantía de fábrica hasta el ${fechaL(e.garantia, true)}.`, `Manufacturer warranty until ${fechaL(e.garantia, false)}.`) : E2(`La garantía de fábrica venció el ${fechaL(e.garantia, true)}.`, `Manufacturer warranty ended ${fechaL(e.garantia, false)}.`)) : "", e.nota ?? ""].filter(Boolean).join(" ") || undefined,
     acts: [...(e.tarea && !e.recordatorio ? [[E2("Recordármelo", "Remind me"), "secondary", () => nuevoRec(e)] as [string, string, () => void]] : []), [E2("Editar", "Edit"), "secondary", () => editaEq(e)],
       [E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar este equipo?", "Remove this item?"), sub: E2(`${nomEq(e)}. También se apaga su recordatorio.`, `${nomEq(e)}. Its reminder turns off too.`), yes: E2("Quitar", "Remove"), peligro: true, onYes: () => toca(() => equipoQuitar(e.id), E2("Equipo quitado.", "Item removed.")) })]] });
   const filaCita = (x: CitaCasa): Fila => { const g = x.garantia; return { key: x.numero, date: caja(x.ymd, es), al: "flex-start", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}`),
-    tag: x.st === "done" ? [E2("TERMINADO", "DONE"), "signal"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"], s: x.negocio.toUpperCase(), v: x.total > 0 ? precioCitaL(x.total, x, es) : undefined, vs: x.total > 0 ? x.numero : undefined,
+    tag: x.st === "done" ? [E2("TERMINADO", "DONE"), "signal"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"], s: u(x.negocio), v: x.total > 0 ? precioCitaL(x.total, x, es) : undefined, vs: x.total > 0 ? x.numero : undefined,
     x: g ? (g.vigente ? E2(`Garantía hasta el ${fechaL(g.hasta, true)}.`, `Warranty until ${fechaL(g.hasta, false)}.`) : E2(`La garantía venció el ${fechaL(g.hasta, true)}.`, `Warranty ended ${fechaL(g.hasta, false)}.`)) : undefined }; };
   const mas = <T,>(sig: string | null, f: (s: string) => Promise<{ ok: true; filas: T[]; sigue: string | null } | { ok: false }>, pon: (filas: T[], sigue: string | null) => void): Bloque | false => !!sig && { type: "more", l: ocupado ? E2("Cargando…", "Loading…") : E2("Ver más", "Show more"),
     on: () => { if (!ocupado) start(async () => { const r = await f(sig).catch(() => null); if (r?.ok) pon(r.filas, r.sigue); else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } };
@@ -94,13 +96,13 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
     equipos.length ? { type: "rows", rows: equipos.map(filaEq) } : { type: "empty", ic: "bolt", t: E2("Sin equipos", "No equipment"), s: E2("Guarda la marca y el modelo una vez: los tienes a mano cuando algo falle.", "Save the brand and model once: you have them at hand when something breaks."), cta: E2("Agregar equipo", "Add item"), onCta: nuevoEq },
     gars.length > 0 && { type: "sec", t: E2("Garantías vigentes", "Active warranties"), s: E2("La garantía que daba el negocio cuando lo pediste", "The warranty the business gave when you booked") },
     gars.length > 0 && { type: "rows", rows: gars.map((x): Fila => ({ key: x.numero, ic: "shield", ibg: "rgba(0,229,196,.12)", ifg: "var(--tl-open-text)", al: "flex-start", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}/ayuda`), // HGR-4 · cada garantía viva lleva a su reclamo
-      s: `${x.negocio} · ${E2(`hasta el ${fechaL(x.garantia!.hasta, true)}`, `until ${fechaL(x.garantia!.hasta, false)}`)}`.toUpperCase(), x: [nm(mesesTexto(x.garantia!.meses)) + ".", nm(garantiaDetalle(x.garantia!))].filter(Boolean).join(" ") })) },
+      s: u(`${x.negocio} · ${E2(`hasta el ${fechaL(x.garantia!.hasta, true)}`, `until ${fechaL(x.garantia!.hasta, false)}`)}`), x: [nm(mesesTexto(x.garantia!.meses)) + ".", nm(garantiaDetalle(x.garantia!))].filter(Boolean).join(" ") })) },
     { type: "sec", t: E2("Historial", "History"), s: E2("Los trabajos de esta casa en To’Latino", "This home’s jobs on To’Latino") },
     citas.length ? { type: "rows", rows: citas.map(filaCita) } : { type: "empty", ic: "calendar", t: E2("Sin trabajos todavía", "No jobs yet"), s: E2("Cada servicio que pidas para esta casa queda aquí, con su recibo y su garantía.", "Every service you book for this home shows up here, with its receipt and warranty.") },
     mas<CitaCasa>(sH, (s) => histMas(c.id, s), (l, s) => { setMasH([...masH, ...l]); setSigH(s); }),
     { type: "sec", t: E2("Lo hice yo", "I did it myself"), s: E2("Lo que le haces tú o alguien de fuera", "What you or someone else does"), a: E2("Anotar", "Add"), onA: nuevoAn },
     props.length ? { type: "rows", rows: props.map((s): Fila => ({ key: s.id, ic: "check", ibg: "rgba(0,229,196,.12)", ifg: "var(--tl-open-text)", al: "flex-start", t: s.que, v: s.costo ? usd(s.costo) : undefined,
-      s: [fechaL(s.ymd, es), equipos.find((e) => e.id === s.equipo) ? nomEq(equipos.find((e) => e.id === s.equipo)!) : ""].filter(Boolean).join(" · ").toUpperCase(), x: s.nota ?? undefined,
+      s: u([fechaL(s.ymd, es), equipos.find((e) => e.id === s.equipo) ? nomEq(equipos.find((e) => e.id === s.equipo)!) : ""].filter(Boolean).join(" · ")), x: s.nota ?? undefined,
       acts: [[E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar lo que anotaste?", "Remove this entry?"), sub: s.que, yes: E2("Quitar", "Remove"), peligro: true, onYes: () => { setMasS((x) => x.filter((z) => z.id !== s.id)); toca(() => apunteQuitar(s.id), E2("Quitado del historial.", "Removed from the history.")); } })]] })) }
       : { type: "note", tone: "info", ic: "edit", s: E2("Anota lo que arreglaste tú o lo que te hicieron fuera de To’Latino: queda en el historial de esta casa.", "Log what you fixed yourself or work done outside To’Latino: it stays in this home’s history.") },
     mas<Apunte>(sS, (s) => apuntesMas(c.id, s), (l, s) => { setMasS([...masS, ...l]); setSigS(s); }),

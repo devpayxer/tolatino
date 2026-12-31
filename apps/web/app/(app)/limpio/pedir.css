@@ -1,0 +1,21 @@
+/* Pedir un precio o una ayuda (cliente.limpio): lo que comparten urgencias, presupuestos y piezas y las piezas comunes no traen. */
+[data-lc] .pd-op{font-style:normal;font-weight:500;font-size:15px;color:var(--g);letter-spacing:0}
+[data-lc] .pd-como{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:12px}
+[data-lc] .pd-como li{display:flex;gap:12px;align-items:flex-start;line-height:1.4;font-size:15.5px}
+[data-lc] .pd-como i{width:26px;height:26px;border-radius:13px;background:var(--vs);color:var(--vt);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px;flex:none}
+[data-lc] .pd-como+p{margin-top:12px}
+[data-lc] .pd-falta{color:var(--g);font-size:15px;line-height:1.35;margin-bottom:10px}
+[data-lc] .pd-svc{display:flex;gap:14px;align-items:center;margin-top:14px}
+[data-lc] .pd-svc>span:first-child{width:64px;height:64px;border-radius:16px;background:var(--s) center/cover;flex:none;display:grid;place-items:center;color:var(--g)}
+[data-lc] .pd-svc b{display:block;font-size:18px;font-weight:800;line-height:1.2}
+[data-lc] .pd-svc small{display:block;color:var(--g);font-size:15px;margin-top:3px}
+[data-lc] .pd-sn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+[data-lc] .pd-sn .lf-pils{margin:0;flex:none}
+[data-lc] .pd-pils{margin-top:12px}
+[data-lc] .pd-no{color:var(--g);line-height:1.4;margin-top:6px}
+[data-lc].pd-raiz .lf-pag{padding-bottom:180px}
+@media(min-width:1024px){[data-lc].pd-raiz .lf-pag{padding-bottom:80px}}
+[data-lc].pd-raiz [role=group]>h3{margin:20px 0 10px}
+[data-lc].pd-raiz .lcf-fts{margin-top:12px}
+/* En el teléfono la barra enseña dos renglones de lo que falta (el texto entero sigue ahí para el lector de pantalla); la tira de días no pasa del borde. */
+@media(max-width:1023px){[data-lc].lf-raiz .pd-falta{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}[data-lc].pd-raiz .lf-dias{margin:0 -16px;padding:3px 16px}}

@@ -10,7 +10,7 @@ import { diaLargo, horaPared } from "@/lib/encargos-comun";
 import type { PedidoVista } from "@/lib/pedir";
 import { verAviso } from "@/lib/ver-aviso";
 import { CuentaPedido } from "./Cuenta";
-import { dichoDelPago } from "./pago";
+import { dichoDelPago } from "@/lib/como-se-pago";
 import "./pedido.css";
 
 export type DatosFecha = {
@@ -20,13 +20,14 @@ export type DatosFecha = {
   hora: { horas: { id: string; fecha: string; hora: string; llena: boolean }[]; sel: string; ocupado: boolean; abierta: boolean; abrir: (x: boolean) => void; guardar: (id: string) => void } | null;
   otras: (() => void) | null; fin: boolean; aviso: string | null; volver: () => void; ve: (href: string) => void;
 };
-function CambiaHora({ h, es }: { h: NonNullable<DatosFecha["hora"]>; es: boolean }) {
+function CambiaHora({ h, es, aviso }: { h: NonNullable<DatosFecha["hora"]>; es: boolean; aviso: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [sel, setSel] = useState<string | null>(null), d = h.horas[0]?.fecha, x = h.horas.find((y) => y.id === sel);
   return (
     <Hoja t={E2("Cambiar la hora", "Change the time")} cerrarL={E2("Cerrar", "Close")} onCerrar={() => h.abrir(false)}
       pie={<button type="button" className="lc-gde" disabled={!sel || sel === h.sel || h.ocupado} onClick={() => sel && h.guardar(sel)}>{x && sel !== h.sel ? E2(`Guardar, ${horaPared(x.hora)}`, `Save, ${horaPared(x.hora)}`) : E2("Escoge una hora", "Pick a time")}</button>}>
       {d ? <p className="lc-gris lp-dia">{E2(`El mismo día: ${diaLargo(d).es}.`, `The same day: ${diaLargo(d).en}.`)}</p> : null}
       <HorasLf l={E2("A qué hora", "What time")} horas={h.horas.map((y) => ({ id: y.id, t: horaPared(y.hora), off: y.llena, ...(y.llena ? { nota: E2("Lleno", "Full") } : {}) }))} sel={sel ?? h.sel} onSel={setSel} />
+      {aviso ? <AvisoLf tono="ro" alerta caja={verAviso} t={aviso} /> : null}
     </Hoja>);
 }
 export function PedidoConFecha(d: DatosFecha) {
@@ -45,7 +46,7 @@ export function PedidoConFecha(d: DatosFecha) {
         {d.lugar ? <section aria-label={E2("Dónde recoges", "Where you pick up")}>{d.lugar.punto ? <div className="lf-mapa lp-mini-m" aria-hidden="true"><MiniMapa centro={d.lugar.punto} etiqueta="" /></div> : null}
           <FilaLf i="pin" t={d.lugar.t} d={d.lugar.d} {...(d.lugar.llegar ? { onClick: d.lugar.llegar, der: <span className="lc-b2">{E2("Cómo llegar", "Directions")}</span> } : {})} />{guarda}</section> : guarda}
         {d.otras ? <button type="button" className="lc-gde lf-aire" onClick={d.otras}>{E2("Ver sus otras paradas", "See its other stops")}</button> : null}
-        {d.aviso ? <AvisoLf tono="ro" alerta caja={verAviso} t={d.aviso} /> : null}
+        {d.aviso && !d.hora?.abierta ? <AvisoLf tono="ro" alerta caja={verAviso} t={d.aviso} /> : null}
         <div className="lf-acc">
           {d.fin ? null : <FilaLf i="msj" t={E2("Escribir al negocio", "Message the business")} onClick={() => d.ve(`/cuenta/mensajes/${n.id}?op=${encodeURIComponent(p.numero)}`)} />}
           {d.hora ? <FilaLf i="hora" t={E2("Cambiar la hora", "Change the time")} onClick={() => d.hora!.abrir(true)} /> : null}
@@ -54,7 +55,7 @@ export function PedidoConFecha(d: DatosFecha) {
         </div>
         {d.fin ? null : <p data-si-algo-sale-mal className="lf-leg">{E2("¿No estaba listo o algo salió mal? Pide ayuda aquí mismo, en tu pedido: el botón sale desde tu hora. Tienes 7 días.", "It wasn’t ready or something went wrong? Ask for help right here, in your order: the button shows from your pickup time. You have 7 days.")}</p>}
       </div><aside className="lf-lado"><h2>{n.nombre}</h2><div className="lf-gru" role="group" aria-label={E2("Tu pedido", "Your order")}><CuentaPedido p={p} es={es} /></div><p data-dinero className="lf-leg">{pagoL}</p></aside></div></div>
-      {d.hora?.abierta ? <CambiaHora h={d.hora} es={es} /> : null}
+      {d.hora?.abierta ? <CambiaHora h={d.hora} es={es} aviso={d.aviso} /> : null}
       {recibo ? <Hoja t={E2(`Recibo #${p.numero}`, `Receipt #${p.numero}`)} cerrarL={E2("Cerrar", "Close")} onCerrar={() => setRecibo(false)}><p><b>{n.nombre}</b></p>{n.direccion ? <p className="lc-gris">{n.direccion}</p> : null}<div className="lf-gru"><CuentaPedido p={p} es={es} /></div><p className="lf-leg">{pagoL}</p></Hoja> : null}
     </div>);
 }

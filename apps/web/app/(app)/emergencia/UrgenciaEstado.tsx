@@ -106,7 +106,7 @@ export function UrgenciaBotones({ u, es, aLaSolicitud, limpio }: { u: UrgenciaVi
   );
 }
 /* Quien la dejó dijo que la dirección está mal: se le enseña a la persona, y puede decir que no fue así, aunque después la haya dejado otro. */
-export function UrgenciaDireccion({ u, es }: { u: UrgenciaVista; es: boolean }) {
+export function UrgenciaDireccion({ u, es, limpio }: { u: UrgenciaVista; es: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), x = u.direccion;
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   // La respuesta ya anotada se deja de enseñar cuando otro la toma; sin contestar, se sigue enseñando para que la persona pueda decir que no fue así.
@@ -117,11 +117,16 @@ export function UrgenciaDireccion({ u, es }: { u: UrgenciaVista; es: boolean }) 
     const r = await urgenciaDireccionBien(u.numero).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); if (!r.ok) setError(es ? r.msg.es : r.msg.en); refrescar(router);
   };
+  const dice = x.negada ? E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal y tú contestaste que está bien. Quedó anotado.`, `${n} said the address is wrong and you answered that it is right. It is noted.`)
+        : E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal. Si está mal, cancela esta urgencia y pídela otra vez con la correcta.`, `${n} said the address is wrong. If it is, cancel this emergency and ask again with the right one.`);
+  if (limpio) return (
+    <div data-pieza="urgencia-direccion" className="lf-aviso" data-tono="av"><b>{E2("La dirección", "The address")}</b><p>{dice}</p>{error && <p role="alert" className="lf-err">{error}</p>}
+      {!x.negada && <div className="lf-acts"><button type="button" className="lc-b2" disabled={ocupado} onClick={() => void bien()}>{E2("La dirección está bien", "The address is right")}</button></div>}</div>
+  );
   return (
     <div data-pieza="urgencia-direccion" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("LA DIRECCIÓN", "THE ADDRESS")}</div>
-      <p className="m-0 mt-2 text-pretty text-[13px] font-semibold leading-[1.5]">{x.negada ? E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal y tú contestaste que está bien. Quedó anotado.`, `${n} said the address is wrong and you answered that it is right. It is noted.`)
-        : E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal. Si está mal, cancela esta urgencia y pídela otra vez con la correcta.`, `${n} said the address is wrong. If it is, cancel this emergency and ask again with the right one.`)}</p>
+      <p className="m-0 mt-2 text-pretty text-[13px] font-semibold leading-[1.5]">{dice}</p>
       {error && <div role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
       {!x.negada && <div className="mt-3 grid"><Button block variant="secondary" size="md" icon="check" disabled={ocupado} onClick={() => void bien()}>{E2("La dirección está bien", "The address is right")}</Button></div>}
     </div>

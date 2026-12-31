@@ -62,7 +62,10 @@ export function BarraTienda({ cta, es, tel, desde, desk = false, onVer, onLlamar
     </div>
   );
 }
-export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas, plan = null, c = false, pop = [], guardados, sesion = false, abrirInicial, local = null }: { L: ArticuloRenta[]; V: ArticuloVenta[]; negocio: string; es: boolean; mia: Mia; auto: boolean; tienda?: boolean; horas: number; plan?: ReglaPlan | null; c?: boolean; pop?: string[]; guardados?: string[]; sesion?: boolean; abrirInicial?: string; local?: VitrinaTienda | null }) {
+export type PropsTienda = { L: ArticuloRenta[]; V: ArticuloVenta[]; negocio: string; es: boolean; mia: Mia; auto: boolean; tienda?: boolean; horas: number; plan?: ReglaPlan | null; c?: boolean; pop?: string[]; guardados?: string[]; sesion?: boolean; abrirInicial?: string; local?: VitrinaTienda | null };
+/* 30 dic (MG) · La vitrina sin dibujo: el carrito, los filtros, la hoja abierta y lo que se dice. La pintan TiendaTab (la de siempre) y limpio/PestTienda.tsx (interruptor cliente.limpio). */
+export function useTienda({ L, V, negocio, es, mia, auto, tienda = false, horas, plan = null, guardados, sesion = false, abrirInicial, local = null }: PropsTienda) {
+
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [carro, setCarro] = useState<Carrito>([]), [hoja, setHoja] = useState<ArticuloVenta | null>(null), [qi, setQi] = useState(0), [ti, setTi] = useState<number | null>(null);
   const gomas = V.some((x) => x.size), [fSize, setFSize] = useState<"mine" | "all">(mia.goma && gomas ? "mine" : "all"), [fCond, setFCond] = useState<"all" | "n" | "u">("all");
@@ -109,6 +112,11 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
         : E2(`Apartas en la app y pagas al recoger en el local. Te lo guardan ${H} horas. Lo que dice "instalado" incluye la visita.`, `Hold it in the app and pay at pickup. Kept for ${H} hours. "Installed" includes the visit.`);
   // TIE-0 · S5 · Los días de cambio que puso la tienda, dichos antes de apartar (ella los promete en su panel: «Sale en tu página»).
   const cambios = local?.cambios == null ? null : local.cambios > 0 ? E2(`Cambios con el recibo: hasta ${local.cambios} ${local.cambios === 1 ? "día" : "días"}.`, `Exchanges with receipt: up to ${local.cambios} ${local.cambios === 1 ? "day" : "days"}.`) : E2("Pregunta en la tienda si acepta cambios.", "Ask the store if it takes exchanges.");
+  return { E2, router, nm, carro, setCarro, hoja, setHoja, qi, setQi, ti, setTi, gomas, fSize, setFSize, fCond, setFCond, campos, setCampos, campoErr, setCampoErr, subiendo, setSubiendo, tomaEnc, hayEnc, gd, avisoG, guardar, mine, ventas, sinGoma, nC, totC, esPlan, agregar, H, enCarro, ab, abrir, directo, tagsEnc, mas, menos, enLinea, nota, cambios };
+}
+export function TiendaTab(p: PropsTienda) {
+  const { L, V, negocio, es, mia, plan = null, c = false, pop = [], sesion = false, local = null } = p;
+  const { E2, router, nm, carro, setCarro, hoja, setHoja, qi, setQi, ti, setTi, gomas, fSize, setFSize, fCond, setFCond, campos, setCampos, campoErr, setCampoErr, subiendo, setSubiendo, tomaEnc, hayEnc, gd, avisoG, guardar, mine, ventas, sinGoma, nC, totC, esPlan, agregar, H, enCarro, ab, abrir, directo, tagsEnc, mas, menos, enLinea, nota, cambios } = useTienda(p);
   // 9n · `antes`: el precio de siempre cuando una oferta en vivo de Novedades lo baja (x.was, del servidor); sale tachado al lado del de la oferta.
   const tarjeta = (x: { id: string; n: { es: string; en: string }; d: { es: string; en: string }; foto: string | null; quedan: number; sinTasa?: boolean; encargo?: ArticuloVenta["encargo"] }, precio: string, tag: { t: string; tone: string } | null, onClick: () => void, renta: boolean, ya = 0, antes: number | null = null) => {
     const enc = x.encargo ?? null;
