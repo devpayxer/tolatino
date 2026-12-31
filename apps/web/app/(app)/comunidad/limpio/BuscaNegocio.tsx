@@ -11,7 +11,7 @@ import { comNegocios } from "../acciones";
 
 export const CaraNegocio = ({ foto }: { foto: string | null }) => (foto ? <span className="lc-cir lc-fo" style={{ background: `${fotoFondo(foto, 46)} center/cover` }} /> : <span className="lc-cir"><Ic n="tienda" /></span>);
 
-export function BuscaNegocio({ es, onPick }: { es: boolean; onPick: (b: NegocioRec) => void }) {
+export function BuscaNegocio({ es, ciudad, onPick }: { es: boolean; ciudad: string; onPick: (b: NegocioRec) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [q, setQ] = useState(""), [L, setL] = useState<NegocioRec[]>([]), [listo, setListo] = useState(false);
   const [ancho] = useState(() => typeof window !== "undefined" && matchMedia("(min-width:1024px)").matches);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function BuscaNegocio({ es, onPick }: { es: boolean; onPick: (b: NegocioR
       <div role="listbox" aria-label={E2("Negocios", "Businesses")}>
         {L.map((b) => <button key={b.id} type="button" role="option" aria-selected={false} className="lc-fcon" onClick={() => onPick(b)}><CaraNegocio foto={b.foto} /><span><span className="lc-tn2"><b>{b.nombre}</b>{b.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{metaDe(es ? b.meta.es : b.meta.en)}</small></span><span className="lc-b2" aria-hidden="true">{E2("Escoger", "Choose")}</span></button>)}
       </div>
-      <div aria-live="polite">{listo && !L.length ? <p className="lc-gris lc-mb">{E2("No lo encontramos en tu ciudad.", "Not found in your city.")}</p> : null}</div>
+      <div aria-live="polite">{listo && !L.length ? <p className="lc-gris lc-mb">{E2(`No lo encontramos en ${ciudad}.`, `We didn't find it in ${ciudad}.`)}</p> : null}</div>
       <Renglon ic="mas" t={E2("No está en la lista", "Not on the list")} d={E2("Recomiéndalo y lo invitamos a publicar gratis", "Recommend it and we invite them to list for free")} href={`/recomendar?${new URLSearchParams(q.trim() ? { q: q.trim() } : {})}`} />
     </div>);
 }

@@ -24,6 +24,7 @@ type Op = { id: string; l: string };
 export type ExtraLista = {
   tarjetas: (TarjetaL & { linea: string })[]; patrocinados: { titulo: string; L: { sid: string; t: TarjetaL }[] };
   camiones?: { id: string; nombre: string; foto: string | null; lugar: string; cuando: string; aqui: boolean }[];
+  mapa: { on: boolean; vista?: ReactNode; aqui: string }; // «Mapa» se abre dentro de la lista (?ver=mapa) y conserva los filtros
   fogones?: ReactNode; // «Fogones, para otro día» (limpio/OtroDia.tsx)
   accesos?: { l: string; href: string; icono: ReactNode; rojo?: boolean }[];
   aviso?: { k: "emergencia" | "banda"; t: string; s: string; cta: string; href: string; on: boolean } | null;
@@ -58,10 +59,11 @@ export function ListaNueva(p: ListaNuevaProps) {
   const { es, txt, x, movil } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [hoja, setHoja] = useState<"filtros" | Semilla | null>(null), cerrar = () => setHoja(null), cerrarL = E2("Cerrar", "Close");
   const antes = E2("Anterior", "Previous"), despues = E2("Siguiente", "Next"), limpio = !p.chips.length, sig = p.paginas[p.pagina], ant = p.paginas[p.pagina - 2];
-  const mapaI: TrazoLc = "mapa", S = p.semillas;
+  const enMapa = x.mapa.on, mapaI: TrazoLc = enMapa ? "lista" : "mapa", mapaL = enMapa ? E2("Lista", "List") : txt.mapa, S = p.semillas;
+  const cambia = () => { router.replace(enMapa ? x.mapa.aqui : p.mapaHref, { scroll: false }); if (movil) window.scrollTo(0, 0); };
   const paginaL = (h: { href: string } | undefined, l: string) => (h ? <EnlacePagina className="lc-b2" href={h.href}>{l}</EnlacePagina> : <span className="lc-b2" data-no="" aria-disabled="true">{l}</span>);
   return (
-    <div data-lc="" data-pantalla="APP-NEG-CAT" data-categoria={p.clave} data-vista={movil ? "movil" : "escritorio"} className="lc-pag lc-lis">
+    <div data-lc="" data-pantalla="APP-NEG-CAT" data-categoria={p.clave} data-vista={movil ? "movil" : "escritorio"} data-mapa={enMapa ? "" : undefined} className="lc-pag lc-lis">
       <AnchoCorrecto movil={movil} /><BuscarEnCategoria ph={p.buscar.ph} slug={p.buscar.slug} label={p.buscar.label} />
       <div className="lc-ata"><EnlacePagina className="lc-red" href={p.volverHref} aria-label={E2("Volver", "Back")} onClick={(e) => { if (vinoDeAqui()) { e.preventDefault(); router.back(); } }}><Ic n="atras" /></EnlacePagina><h1>{p.titulo}</h1><EnlacePagina className="lc-red lc-tf0" href="/buscar" aria-label={E2("Buscar en todo", "Search everything")}><Ic n="lupa" /></EnlacePagina></div>
       <div className="lc-lisg">
@@ -78,28 +80,28 @@ export function ListaNueva(p: ListaNuevaProps) {
             {movil ? <button type="button" className="lc-chip" data-si={limpio ? undefined : ""} aria-haspopup="dialog" onClick={() => setHoja("filtros")}><Ic n="filtro" s={18} />{txt.filters}{limpio ? "" : ` (${p.chips.length})`}</button> : null}
             {x.fecha ? <EnlaceCat className="lc-chip" data-chip="tufecha" data-si={x.fecha.on ? "" : undefined} aria-current={x.fecha.on ? "true" : undefined} href={x.fecha.href}><Ic n="cal" s={18} />{enFrase(x.fecha.l)}</EnlaceCat> : null}
             {p.atajos.map((a) => <EnlaceCat key={a.id} className="lc-chip" data-si={a.on ? "" : undefined} aria-current={a.on ? "true" : undefined} href={a.href}>{a.label}</EnlaceCat>)}</div> : null}
-          {x.camiones?.length ? <Seccion t={E2("Camiones hoy", "Food trucks today")} ver={E2("Ver todo", "See all")} onVer={() => router.push("/camiones")} data-camiones-hoy=""><Riel antes={antes} despues={despues}>{x.camiones.map((c) => (
+          {!enMapa && x.camiones?.length ? <Seccion t={E2("Camiones hoy", "Food trucks today")} ver={E2("Ver todo", "See all")} onVer={() => router.push("/camiones")} data-camiones-hoy=""><Riel antes={antes} despues={despues}>{x.camiones.map((c) => (
             <EnlacePagina key={c.id} className="lc-camh" href={`/n/${c.id}`}><span className="lc-rf0"><SinFoto s={28} />{c.foto ? <Foto src={c.foto} alt="" ancho={172} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}</span><span><b>{c.nombre}</b><small className="lc-lug">{c.lugar}</small><small className={c.aqui ? "lc-abi" : ""}>{c.cuando}</small></span></EnlacePagina>))}</Riel></Seccion> : null}
-          {x.fogones ?? null}
-          {x.patrocinados.L.length ? <Seccion t={x.patrocinados.titulo} data-patrocinados={String(x.patrocinados.L.length)}><Riel antes={antes} despues={despues}>{x.patrocinados.L.map((q) => <TarjetaLimpia key={q.sid} b={q.t} es={es} origen="patrocinados" patrocinada={q.sid} alEntrar={() => contarEntradaPatrocinio("negocio", q.sid)} />)}</Riel></Seccion> : null}
+          {enMapa ? null : x.fogones ?? null}
+          {!enMapa && x.patrocinados.L.length ? <Seccion t={x.patrocinados.titulo} data-patrocinados={String(x.patrocinados.L.length)}><Riel antes={antes} despues={despues}>{x.patrocinados.L.map((q) => <TarjetaLimpia key={q.sid} b={q.t} es={es} origen="patrocinados" patrocinada={q.sid} alEntrar={() => contarEntradaPatrocinio("negocio", q.sid)} />)}</Riel></Seccion> : null}
 
           <div id="resultados" style={{ scrollMarginTop: 90 }}>
             <div className="lc-cnt" data-mas={x.extra ? "" : undefined}><h2 data-resultados={p.n}>{limpio && p.n ? E2(`Todos en ${p.titulo}`, `All in ${p.titulo}`) : txt.resultados}</h2>
               <span className="lc-ordm">{x.extra ? <EnlacePagina className="lc-b2" href={x.extra.href}>{x.extra.l}</EnlacePagina> : null}
                 <label data-tl="OrdenarMenu">{E2("Ordenar", "Sort")}<select aria-label={txt.ordenar} value={p.orden} style={{ width: `${(p.ordenOpciones.find((o) => o.id === p.orden)?.label.length ?? 10) + 3}ch` }} onChange={(e) => { const o = p.ordenOpciones.find((q) => q.id === e.target.value); if (o) router.push(o.href, { scroll: false }); }}>{p.ordenOpciones.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
-                <EnlacePagina className="lc-b2 lc-pc" href={p.mapaHref}><Ic n={mapaI} s={18} />{txt.mapa}</EnlacePagina></span></div>
+                <button type="button" className="lc-b2 lc-pc" data-abre-mapa="" aria-pressed={enMapa} onClick={cambia}><Ic n={mapaI} s={18} />{mapaL}</button></span></div>
             {p.orden === "near" && p.n > 0 ? <p className="lc-gris" data-pro-primero="" style={{ marginBottom: 12 }}>{txt.proPrimero}</p> : null}
             {limpio ? null : <div className="lc-marc" data-tl="ChipsMarcados">{p.chips.map((c) => <EnlaceCat key={c.id} className="lc-mrc" href={c.href} aria-label={`${txt.quitar} ${c.label}`}>{c.label.replace(/ · /g, ", ")}<Ic n="x" s={15} /></EnlaceCat>)}<EnlaceCat className="lc-lnk" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat></div>}
-            {x.vacio ? <div className="lc-nada">{x.vacio.icono}<h2>{x.vacio.t}</h2><p>{x.vacio.s}</p>{x.vacio.borrar ? <EnlaceCat className="lc-gde" href={x.vacio.borrar}>{txt.limpiar}</EnlaceCat> : null}<EnlacePagina className={x.vacio.borrar ? "lc-lnk" : "lc-gde"} href={x.recomendar}>{x.vacio.invita}</EnlacePagina></div> : null}
-            {p.n > 0 ? <div className="lc-rejl" data-lista={p.clave}>{x.tarjetas.map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="categoria" linea={b.linea} />)}</div> : null}
-            {p.paginas.length > 1 ? <nav className="lc-pgs" data-tl="Paginacion" aria-label={txt.paginas}>{paginaL(ant, txt.prev)}<span>{txt.pagina}</span>{paginaL(sig, txt.next)}</nav> : null}
+            {x.vacio && !enMapa ? <div className="lc-nada">{x.vacio.icono}<h2>{x.vacio.t}</h2><p>{x.vacio.s}</p>{x.vacio.borrar ? <EnlaceCat className="lc-gde" href={x.vacio.borrar}>{txt.limpiar}</EnlaceCat> : null}<EnlacePagina className={x.vacio.borrar ? "lc-lnk" : "lc-gde"} href={x.recomendar}>{x.vacio.invita}</EnlacePagina></div> : null}
+            <div className="lc-cuer">{p.n > 0 ? <div className="lc-rejl" data-lista={p.clave}>{x.tarjetas.map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="categoria" linea={b.linea} />)}</div> : null}{enMapa ? x.mapa.vista : null}</div>
+            {!enMapa && p.paginas.length > 1 ? <nav className="lc-pgs" data-tl="Paginacion" aria-label={txt.paginas}>{paginaL(ant, txt.prev)}<span>{txt.pagina}<small>{p.rango}</small></span>{paginaL(sig, txt.next)}</nav> : null}
           </div>
-          {S.items.length ? <Seccion t={S.titulo} data-semillas=""><p className="lc-gris">{enFrase(S.sub)}</p><div className="lc-lbs">{S.items.map((s) => <button key={s.id} type="button" className="lc-lib" aria-haspopup="dialog" onClick={() => setHoja(s)}><span className="lc-cir"><Ic n="tienda" /></span><span><b>{s.name}</b><small>{s.address ?? enFrase(S.sinReclamar)}</small></span><Ic n="sig" s={20} /></button>)}</div></Seccion> : null}
-          {p.n > 0 ? <div className="lc-invt"><p><b>{E2("¿Falta uno que conoces?", "Missing one you know?")}</b><small>{E2("Invítalo a publicar gratis.", "Invite them to list for free.")}</small></p><EnlacePagina className="lc-b2" href={x.recomendar}>{E2("Recomendar", "Recommend")}</EnlacePagina></div> : null}
+          {!enMapa && S.items.length ? <Seccion t={S.titulo} data-semillas=""><p className="lc-gris">{enFrase(S.sub)}</p><div className="lc-lbs">{S.items.map((s) => <button key={s.id} type="button" className="lc-lib" aria-haspopup="dialog" onClick={() => setHoja(s)}><span className="lc-cir"><Ic n="tienda" /></span><span><b>{s.name}</b><small>{s.address ?? enFrase(S.sinReclamar)}</small></span><Ic n="sig" s={20} /></button>)}</div></Seccion> : null}
+          {!enMapa && p.n > 0 ? <div className="lc-invt"><p><b>{E2("¿Falta uno que conoces?", "Missing one you know?")}</b><small>{E2("Invítalo a publicar gratis.", "Invite them to list for free.")}</small></p><EnlacePagina className="lc-b2" href={x.recomendar}>{E2("Recomendar", "Recommend")}</EnlacePagina></div> : null}
         </div>
       </div>
-      {movil ? <EnlacePagina className="lc-flot" href={p.mapaHref}><Ic n={mapaI} s={20} />{txt.mapa}</EnlacePagina> : null}
-      {hoja === "filtros" ? <Hoja t={txt.filters} cerrarL={cerrarL} onCerrar={cerrar} data-tl="HojaFiltros" pie={<>{limpio ? null : <EnlaceCat className="lc-b2" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat>}<button type="button" className="lc-gde" onClick={cerrar}>{p.n ? txt.seeN : txt.sinResultados}</button></>}><Filtros p={p} /></Hoja> : null}
+      {movil ? <button type="button" className="lc-flot" data-abre-mapa="" onClick={cambia}><Ic n={mapaI} s={20} />{mapaL}</button> : null}
+      {hoja === "filtros" ? <Hoja t={txt.filters} cerrarL={cerrarL} onCerrar={cerrar} data-tl="HojaFiltros" pie={<><EnlaceCat className="lc-b2" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat><button type="button" className="lc-gde" onClick={cerrar}>{p.n ? txt.seeN : txt.sinResultados}</button></>}><Filtros p={p} /></Hoja> : null}
       {hoja && hoja !== "filtros" ? <Hoja t={hoja.name} cerrarL={cerrarL} onCerrar={cerrar}>{hoja.address ? <p className="lc-gris" style={{ marginBottom: 12 }}>{hoja.address}</p> : null}
         {hoja.phone ? <a className="lc-lib" href={`tel:${hoja.phone}`} onClick={() => contarToqueSemilla(hoja.id, "categoria")}><span className="lc-cir"><Ic n="tel" /></span><span><b>{S.llamar}</b><small>{hoja.phone}</small></span><Ic n="sig" s={20} /></a> : null}
         {hoja.address ? <button type="button" className="lc-lib" onClick={() => abrirComoLlegar({ dir: hoja.address, nombre: hoja.name })}><span className="lc-cir"><Ic n="giro" /></span><span><b>{E2("Cómo llegar", "Directions")}</b><small>{hoja.address}</small></span><Ic n="sig" s={20} /></button> : null}

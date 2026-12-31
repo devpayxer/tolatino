@@ -29,15 +29,19 @@ const ROL_L: Record<string, [string, string]> = { dueno: ["Dueño", "Owner"], so
 export type PropsRecuperar = { tz: string; r: R | null; cands: { id: string; name: string; address: string | null; cover: string | null }[]; ciudad: string; lang: "es" | "en"; conSesion: boolean; origen: string; id: string };
 export type CtxRecuperar = {
   es: boolean; desk: boolean; r: R | null; cands: PropsRecuperar["cands"]; titulo: string; intro: string | null; paso: "form" | "codigo" | "estado"; horas: number; pedido: string | null;
-  f: { rol: string; metodo: "codigo" | "documento"; docKind: string; nota: string }; up: (p: Partial<CtxRecuperar["f"]>) => void; doc: { ver: string } | null; subirDoc: (f: File) => void; codigo: string; setCodigo: (v: string) => void;
-  prueba: string | null; err: string | null; cta: () => void; ctaL: string; ctaOff: boolean; volver: () => void; abrir: (id: string) => void; reenviar: () => void; sinTelefono: () => void; reintentar: () => void; verPagina: () => void; abrirPanel: () => void;
+  f: { rol: string; metodo: "" | "codigo" | "documento"; docKind: string; nota: string }; up: (p: Partial<CtxRecuperar["f"]>) => void; doc: { ver: string } | null; subirDoc: (f: File) => void; codigo: string; setCodigo: (v: string) => void;
+  prueba: string | null; err: string | null; cta: () => void; ctaL: string; ctaOff: boolean; conSesion: boolean; volver: () => void; abrir: (id: string) => void; reenviar: () => void; sinTelefono: () => void; reintentar: () => void; verPagina: () => void; abrirPanel: () => void;
 };
 export function Recuperar({ tz, r, cands, ciudad, lang, conSesion, origen, id, Vista }: PropsRecuperar & { Vista?: ComponentType<CtxRecuperar> }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const desk = useAnchoComun() >= 1024; // 9c · sin salto al cargar
   const KEY = `tl-recuperar-${id}`;
-  type Form = { rol: string; metodo: "codigo" | "documento"; docKind: string; nota: string };
+  type Form = { rol: string; metodo: "" | "codigo" | "documento"; docKind: string; nota: string };
   const [f, setF] = useState<Form>(() => {
+    if (Vista) { // en la app nueva nada sale escogido: el botón dice lo que falta
+      const nada: Form = { rol: "", metodo: "", docKind: "", nota: "" };
+      try { const g = { ...nada, ...JSON.parse(sessionStorage.getItem(KEY) ?? "{}") } as Form; return r?.tieneDueno && g.metodo === "codigo" ? { ...g, metodo: "" } : g; } catch { return nada; }
+    }
     const base = { rol: "dueno", metodo: r?.tieneDueno || !r?.tel ? "documento" : "codigo", docKind: "licencia", nota: "" } as { rol: string; metodo: "codigo" | "documento"; docKind: string; nota: string };
     try { const g = sessionStorage.getItem(KEY); if (g) return { ...base, ...JSON.parse(g), ...(r?.tieneDueno ? { metodo: "documento" } : {}) }; } catch { /* sin almacenamiento */ }
     return base;
@@ -170,7 +174,7 @@ export function Recuperar({ tz, r, cands, ciudad, lang, conSesion, origen, id, V
   const ctaL = !conSesion ? E2("Entrar y continuar", "Sign in and continue") : paso === "codigo" ? E2("Verificar", "Verify") : f.metodo === "codigo" ? E2("Mandarme el código", "Text me the code") : E2("Enviar", "Send");
   const ctaOff = pend || (paso === "codigo" && codigo.length !== 6);
   if (Vista) return <Vista es={es} desk={desk} r={r} cands={cands} titulo={titulo} intro={intro} paso={paso} horas={horas} pedido={rc ? fechaEn(rc.created_at, es, tz, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }) : null} f={f} up={up} doc={doc} subirDoc={(x) => void subirDoc(x)}
-    codigo={codigo} setCodigo={(v) => setCodigo(v.replace(/\D/g, "").slice(0, 6))} prueba={prueba} err={err} cta={cta} ctaL={ctaL} ctaOff={ctaOff} volver={volver} abrir={(o) => router.push(`/recuperar/${o}${origen === "publica" ? "?volver=publica" : ""}`)}
+    codigo={codigo} setCodigo={(v) => setCodigo(v.replace(/\D/g, "").slice(0, 6))} prueba={prueba} err={err} cta={cta} ctaL={ctaL} ctaOff={ctaOff} conSesion={conSesion} volver={volver} abrir={(o) => router.push(`/recuperar/${o}${origen === "publica" ? "?volver=publica" : ""}`)}
     reenviar={() => start(async () => { setErr(null); const x = await conRed(() => pedirCodigo(r!.id)); if (!x.ok) setErr(M(x.mensaje)); else setPrueba(x.codigoPrueba ?? null); })}
     sinTelefono={() => { setPaso("form"); up({ metodo: "documento" }); setCodigo(""); }} reintentar={reintentar} verPagina={() => router.push(`/n/${r!.id}`)} abrirPanel={() => router.push(`/panel/${r!.id}`)} />;
   const what = [["store", E2("Manejas su página, sus fotos y las respuestas a reseñas.", "You manage its page, photos and review replies.")], ["star", E2("Las reseñas y los seguidores se quedan.", "Reviews and followers stay.")], ["clock", E2("Mientras To'Latino revisa, la página sigue igual.", "While To'Latino reviews, the page stays the same.")]];

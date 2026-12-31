@@ -12,6 +12,9 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
 (async () => {
   const antes = sql(`select enabled from feature_flags where key = 'cliente.limpio'`), pronto = sql(`select id || '|' || name from cities where status = 'soon' order by id limit 1`).split('|');
   if (!antes || !pronto[1]) throw new Error('precondición: falta el interruptor cliente.limpio (migración 1471) o una ciudad por abrir');
+  // «Abierto ahora» no puede depender de la hora en que corre: de noche cierran todas. Una barbería abre 24 horas mientras dura la prueba, y vuelve a su horario al final.
+  const BARB = 'barberia-el-primo', horas = sql(`select coalesce(jsonb_agg(to_jsonb(h)), '[]')::text from business_hours h where business_id = '${BARB}'`);
+  if (horas === '[]') throw new Error(`precondición: ${BARB} sin horario en la semilla`);
   const br = await chromium.launch(), err = [];
   const pagina = async (w, lang = 'es') => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: lang + '-US', ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) }); await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(`${w} ${p.url()} ${e.message}`)); return p; };
   const ve = async (p, ruta) => { await p.goto(B + ruta, { waitUntil: 'load' }); await hidratado(p.locator('[data-lc] button:visible').first()); };
@@ -21,11 +24,12 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     pone(false); const a = await pagina(390); await a.goto(B + '/buscar'); await a.locator('input').first().waitFor(); ok(await a.locator('[data-lc]').count() === 0, 'apagado: Buscar es la de siempre'); await a.context().close();
     pone(true);
     // 2 · Buscar
+    sql(`update business_hours set open = true, ranges = '[["00:00", "00:00"]]' where business_id = '${BARB}' and module = ''`);
     const m = await pagina(390), caja = m.locator('.lc-bq-caja input');
     await ve(m, '/buscar'); ok(await m.locator('.lc-bq a[href^="/c/"], .lc-bq .lc-cats button, .lc-bq .lc-cats a').count() === 8 && await m.locator('.lc-bq a[href="/negocios"]').count() === 1 && await sale(m) <= 0, 'Buscar vacío: siete categorías y «Todas», sin salirse de ancho');
     await caja.fill('barber'); await m.locator('.lc-bq-sug button, .lc-bq-sug a').first().waitFor(); ok(true, 'Buscar: sugiere al escribir');
     await caja.fill('barbería abierta ahora'); await caja.press('Enter'); await m.waitForURL(/q=barber/); await m.locator('.lc-bq-ente').waitFor(); await m.locator('.lc-bq-tarjs .lc-filn').first().waitFor();
-    ok(/abierto ahora/i.test(await m.locator('.lc-bq-ente').innerText()) && await m.locator('.lc-bq-tarjs .lc-filn').count() > 0, 'Buscar: dice lo que entendió y trae negocios');
+    ok(/abierto ahora/i.test(await m.locator('.lc-bq-ente').innerText()) && await m.locator('.lc-bq-tarjs .lc-filn').count() > 0, 'Buscar: dice lo que entendió y trae negocios'); ok(await m.locator('.lc-bq-tarjs .lc-filn .lc-cer').count() === 0, 'Buscar: «abierto ahora» no trae ninguno cerrado');
     ok(await m.locator('.lc-bq-tabs button, .lc-bq-tabs a').count() >= 2 && await sale(m) <= 0, 'Buscar: pestañas con sus números');
     ok(await m.locator('.lc-bq-filtros').count() === 0, 'Buscar: en «Todo» no hay filtros'); await m.locator('.lc-bq-tabs button').nth(1).click(); await m.waitForURL(/tab=biz/); await m.locator('.lc-bq-filtros button').first().click(); await m.locator('.lc-hoja').waitFor(); ok(await m.locator('.lc-bq-radio').count() >= 3, 'Buscar: el orden se elige en su hoja'); await m.keyboard.press('Escape'); await m.locator('.lc-hoja').waitFor({ state: 'detached' });
     await m.locator('.lc-bq-ente').getByRole('button', { name: /abierto ahora/i }).click(); await m.waitForFunction(() => !/abierto ahora/i.test(document.querySelector('.lc-bq-ente')?.textContent ?? '')); ok(true, 'Buscar: lo entendido se quita de un toque');
@@ -34,6 +38,23 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     const e = await pagina(1440, 'en'); await ve(e, '/buscar?q=tacos'); ok(/Businesses/.test(await e.locator('.lc-bq').innerText()) && !/Negocios|Entendimos/.test(await e.locator('.lc-bq').innerText()) && await sale(e) <= 0, 'Buscar en inglés y en computadora');
     // 3 · Computadora: el buscador de la cabecera
     const d = await pagina(1440); await ve(d, '/negocios'); const bu = d.locator('[data-abre-buscar]'); await hidratado(bu); await bu.click(); await d.waitForURL('**/buscar'); await d.locator('.lc-bq-caja input').waitFor(); ok(true, 'computadora: el buscador de arriba abre la página de Buscar');
+    { // 3a · El teclado en las sugerencias: el foco se queda en la caja y la caja dice cuál está elegida
+      const c = d.locator('.lc-bq-caja input'), op = d.locator('[role=listbox] [role=option]'), sel = d.locator('[role=option][aria-selected=true]');
+      const elegida = () => c.evaluate((e) => { const x = document.getElementById(e.getAttribute('aria-activedescendant') ?? ''); return x && x.getAttribute('aria-selected') === 'true' ? [...document.querySelectorAll('[role=option]')].indexOf(x) : -1; });
+      ok(await c.getAttribute('role') === 'combobox' && await c.getAttribute('aria-expanded') === 'false', 'teclado: la caja es un cuadro con lista, cerrada');
+      await c.fill('mofongo'); await op.nth(1).waitFor(); const total = await op.count();
+      ok(await c.getAttribute('aria-expanded') === 'true' && await c.evaluate((e) => document.getElementById(e.getAttribute('aria-controls'))?.getAttribute('role')) === 'listbox' && await elegida() === -1, `teclado: abierta, con ${total} opciones y ninguna elegida`);
+      await c.press('ArrowDown'); await sel.waitFor(); ok(await elegida() === 0, 'teclado: la primera flecha elige «Buscar …»');
+      await c.press('ArrowDown'); await d.waitForTimeout(100); ok(await elegida() === 1 && await sel.count() === 1 && await c.evaluate((e) => e === document.activeElement), 'teclado: la segunda, la primera sugerencia; el foco sigue en la caja');
+      for (let i = 0; i < total + 2; i++) await c.press('ArrowDown'); await d.waitForTimeout(100); ok(await elegida() === total - 1, 'teclado: abajo del todo se queda en la última');
+      ok(await sel.evaluate((e) => { const x = e.getBoundingClientRect(); return x.top >= 0 && x.bottom <= innerHeight; }), 'teclado: la elegida se ve');
+      for (let i = 0; i < total + 2; i++) await c.press('ArrowUp'); await d.waitForTimeout(100); ok(await elegida() === 0, 'teclado: arriba del todo, «Buscar …»');
+      await c.press('Escape'); await op.first().waitFor({ state: 'detached' }); ok(await c.inputValue() === '' && await c.getAttribute('aria-expanded') === 'false', 'teclado: Escape cierra y quita lo escrito');
+      await d.waitForTimeout(300); await c.click(); await c.fill('mofongo'); await op.nth(1).waitFor(); await c.press('ArrowDown'); await c.press('Enter'); await d.waitForURL(/\/buscar\?q=mofongo/); ok(true, 'teclado: Enter en «Buscar …» busca lo escrito');
+      await ve(d, '/buscar'); await c.click(); await c.fill('mofongo'); await op.nth(1).waitFor(); await c.press('ArrowDown'); await c.press('ArrowDown'); await sel.waitFor(); await c.press('Enter'); await d.waitForURL(/\/n\//); ok(true, 'teclado: Enter en una sugerencia la abre');
+    }
+    // 3b · Los accesos de Negocios traen negocios (abrían Buscar vacío)
+    for (const [l, k] of [['Verificados', 'ver'], ['Con cita en línea', 'cita'], ['Va a tu casa', 'casa'], ['Sin cita', 'walk'], ['Pago en línea', 'online']]) { await ve(d, '/negocios'); await d.locator('.lc-chips').getByRole('link', { name: l, exact: true }).click(); await d.waitForURL('**/buscar?f=' + k); await d.locator('.lc-bq-tarjs .lc-filn').first().waitFor(); ok(await d.locator('.lc-bq-ente button').count() === 1, `acceso «${l}»: trae negocios y se puede quitar`); }
     // 4 · Ciudad
     await ve(m, '/'); const abre = async (p) => { await p.locator('[data-encabezado-app]').getByRole('button', { name: /Hazleton/ }).last().click(); const h = p.locator('[data-ciudad] .lc-cib, .lc-hoja .lc-cib').first(); await h.waitFor(); return p.locator('.lc-hoja'); };
     let h = await abre(m); ok(await h.locator('.lc-opps button').count() >= 2 && await h.locator('.lc-props button').count() >= 3, 'ciudad: barrios y distancias');
@@ -47,6 +68,8 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     // 6 · Pronto
     for (const w of [390, 1440]) { const p = await pagina(w); await ve(p, '/'); const x = await abre(p); await x.locator('[data-proxima]', { hasText: pronto[1] }).click(); await p.locator('[data-screen-label="APP-CIUDAD-PRONTO"]').waitFor(); ok(await p.locator('.lc-pr h1').innerText() !== '' && await p.locator('[data-avisame]').isVisible() && await sale(p) <= 0, `${w}: ${pronto[1]} todavía no abre, con «Avísame»`); }
     ok(!err.length, `sin errores en las páginas (${err.slice(0, 3).join(' | ') || 'ninguno'})`);
-  } finally { pone(antes === 't'); await br.close(); }
+  } finally {
+    sql(`update business_hours h set open = (x->>'open')::boolean, ranges = x->'ranges' from jsonb_array_elements('${horas}'::jsonb) x where h.business_id = '${BARB}' and h.module = x->>'module' and h.weekday = (x->>'weekday')::int`);
+    pone(antes === 't'); await br.close(); }
   console.log(`${n} comprobaciones`);
 })().catch((e) => { console.error('FALLO', e.message); process.exit(1); });

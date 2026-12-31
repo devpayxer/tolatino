@@ -65,11 +65,16 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
   const ir = (href: string, ms = 700) => setTimeout(() => router.push(href), ms);
   const fuenteDe = (r: TurnoOk): Fuente | null => r.fuente ? { label: E2("SEGÚN EL CENTRO DE AYUDA", "PER THE HELP CENTER"), href: r.fuente.href, titulo: L(r.fuente.titulo), slug: r.fuente.slug }
     : r.etiqueta ? { label: r.etiqueta } : r.fuenteCuenta ? { label: E2("SEGÚN TU CUENTA", "PER YOUR ACCOUNT") } : null;
-  const qas = () => th.filter((b): b is { k: "qa"; t: string } => b.k === "qa").map((b) => b.t);
+  const qas = () => th.filter((b): b is { k: "qa"; t: string } => b.k === "qa").map((b) => b.t).filter((t) => !/^\[(no se envió|not sent)\]$/.test(t));
   // Lo que contestó el servidor (un turno o un paso): el mensaje, su fuente, la acción preparada, el caso o adónde ir.
   const mostrar = (r: TurnoOk & { ir?: string | null }, dicho: string[]) => {
     conv.current = r.conversacion;
     const b: Blq[] = [];
+    // App nueva: si el servidor avisó «No compartas eso», ese mensaje se tapa entero aquí también (burbuja, y resumen del caso de este turno y de los que sigan).
+    if (r.aviso && Marco) {
+      dicho = [...dicho.slice(0, -1), "[tapado]"];
+      setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
+    }
     if (r.aviso) b.push({ k: "sys", t: L(r.aviso).toUpperCase() });
     b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
     if (r.accion?.tipo === "cancel_request") {
@@ -102,6 +107,8 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
     } catch { push([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
     finally { setBusy(false); }
   };
+  // App nueva: lo que no llegó al servidor nadie lo revisó, así que no se queda en la conversación (ni en lo que se dice que recibió el equipo); vuelve a la caja, por si se quiere mandar otra vez.
+  const noLlego = (t: string) => { if (!Marco) return; const v = E2("[no se envió]", "[not sent]"); setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: v } : y)); }); setTxt((x) => x || t); };
   const enviar = async (t0?: string) => {
     const t = String(t0 ?? txt).trim();
     if (!t || busy || pend) return;
@@ -109,8 +116,8 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
     push([{ k: "qa", t }]); setTxt(""); setBusy(true);
     try {
       const r = await compaTurno(t, conv.current, sheet ? op0?.numero ?? null : null);
-      if (r.ok) mostrar(r, [...qas(), t]); else fallo(r);
-    } catch { push([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
+      if (r.ok) mostrar(r, [...qas(), t]); else { noLlego(t); fallo(r); }
+    } catch { noLlego(t); push([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
     finally { setBusy(false); }
   };
   const persona = () => tocar("persona", E2("Quiero hablar con una persona", "I want to talk to a person"), sheet ? op0 : null);
@@ -159,6 +166,8 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
   const vivo = (i: number) => i >= ultimo - 1 && !busy && !pend;
   const bloque = (b: Blq, i: number): ReactNode => {
     const on = vivo(i);
+    // App nueva: las opciones se van en cuanto escoges o escribes (hoy se quedan apagadas), así la respuesta queda a la vista.
+    if (Marco && i < ultimo && ["kinds", "pay", "acct", "oplist", "reasons", "chips"].includes(b.k)) return null;
     switch (b.k) {
       case "sys": return <C.CompaSysLine key={i} nombres={[op0?.negocio, ...(ops ?? []).map((o) => o.negocio)]}>{b.t}</C.CompaSysLine>;
       case "qa": return <C.CompaUserMsg key={i}>{b.t}</C.CompaUserMsg>;

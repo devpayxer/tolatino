@@ -1,4 +1,7 @@
 import { after } from "next/server";
+import { MapaEnLista } from "../../limpio/Puerta";
+import { vistaMapa } from "../../mapa/vista";
+import type { ubicacion } from "@/lib/ubicacion";
 import { semillasNuevas, verNNuevo } from "@/lib/textos-nuevo";
 import { Icon, IconoCategoria, ICONO_DE_SUBCATEGORIA, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
 import { fechaEn } from "@/lib/zona";
@@ -32,10 +35,11 @@ import type { ExtraLista } from "../../limpio/Lista";
    subcategorías principales. El estado vive en la URL (?sub, ?f, ?lugar, ?quien, ?serv, ?need, ?tipo, ?tab, ?mas, ?orden, ?p) y el servidor lo valida contra lo que
    la categoría ofrece; todo son enlaces (funciona sin JavaScript). */
 
+type Ubicado = Awaited<ReturnType<typeof ubicacion>>;
 type SP = Record<string, string | undefined>;
 
 export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, tuFecha, viaje = null, corto }: {
-  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; tuFecha: string | null; corto: string | null; viaje?: BusquedaViaje | null;
+  slug: string; cat: string; P: Pagina; loc: Ubicado; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; tuFecha: string | null; corto: string | null; viaje?: BusquedaViaje | null;
 }) {
   const cfg: Cfg = CFGS[cat]!, es = lang === "es", L = (a: string, b: string) => (es ? a : b), titulo = corto ?? P.title[lang];
   const [t, ctxEv, C] = await Promise.all([textosT(lang), contexto(), contextoVista(cat, lang, fs)]);
@@ -290,7 +294,9 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
         style={{ height: movil ? 44 : 36, padding: "0 14px", borderColor: movil ? "transparent" : "var(--tl-line-strong)" }}>{cat === "NEG-DEALER" ? L("Buscar carro", "Find a car") : L("Buscar casa", "Find a home")}</EnlacePagina> : null;
 
   // 30 dic (MF) · Lo mismo, para la app nueva del cliente (cliente.limpio): el aviso, la fecha y el viaje, como datos.
+  const enMapa = limpia && sp.ver === "mapa";
   const limpio: ExtraLista | undefined = limpia ? {
+    mapa: { on: enMapa, aqui: href({}), vista: enMapa ? <MapaEnLista key="mapa" v={await vistaMapa({ ...sp, cat: slug, ctx: "1", m: undefined }, lang, loc, true, { sqls: conds })} /> : null },
     tarjetas: deLista(tarjetas, cards, res.items.map((b) => tradeNombres.get(b.subs[0] ?? "") ?? ""), es, cat), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
     aviso: cfg.emergencia && gCuando && (nEm > 0 || emOn) ? { k: "emergencia", on: emOn, href: tog(gCuando, "h24"), cta: emOn ? L("Quitar", "Remove") : L("Ver ahora", "See now"), t: emOn ? L("Mostrando emergencias 24/7", "Showing 24/7 emergencies") : L("¿Emergencia en casa?", "Emergency at home?"), s: nEm === 1 ? L("1 negocio atiende 24/7", "1 business is on call 24/7") : L(`${nEm} negocios atienden 24/7`, `${nEm} businesses are on call 24/7`) }
       : P.band?.sub_key && !cfg.emergencia ? { k: "banda", on: false, href: href({ sub: P.band.sub_key }), cta: P.band.cta[lang], t: P.band.title[lang], s: P.band.sub[lang] } : null,

@@ -15,11 +15,11 @@ import { abrirSelector, dondeEstoy, elegirUbicacion, lugares, medirBorrador, ped
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fechaEn } from "@/lib/zona";
+import { KF_CIUDAD } from "./ciudad-kf";
 type N = "Icon" | "Button" | "Chip" | "Tag" | "RadiusMap";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, RadiusMap } = UI as unknown as Record<N, ComponentType<any>>;
 
-export const KF_CIUDAD = "@keyframes cFade{from{opacity:0}to{opacity:1}}@keyframes cUp{from{transform:translateY(64px);opacity:0}to{transform:none;opacity:1}}@keyframes cDrop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}@keyframes cPulse{0%{transform:scale(.5);opacity:.8}100%{transform:scale(2.2);opacity:0}}";
 const MONO = "'JetBrains Mono',monospace";
 const K: CSSProperties = { font: `800 10px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" };
 

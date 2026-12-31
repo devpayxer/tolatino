@@ -19,7 +19,9 @@ const tarjetas = (p) => p.locator('[data-tl="TarjetaCategoria"]');
 const aside = (p) => p.locator('aside[data-tl="ColumnaFiltros"]');
 const fila = (p, nombre) => aside(p).getByRole('checkbox', { name: nombre });
 const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) || [])[1]);
-const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) => E.map((e) => e.textContent.trim().toUpperCase()));
+// Con cliente.limpio encendido la página trae `[data-lc]`: se comprueba lo mismo donde lo pone el dibujo nuevo.
+const nuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
+const titulos = async (p) => aside(p).locator((await nuevo(p)) ? '[role="group"] > h3' : '[role="group"] > div').evaluateAll((E) => E.map((e) => e.textContent.trim().toUpperCase()));
 
 (async () => {
   const b = await chromium.launch();
@@ -54,7 +56,7 @@ const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) 
     console.log('3 · EN');
     const e = await ctx(b, false, true); await ir(e, '/c/belleza');
     const te = await e.locator('body').innerText();
-    ok(/What are you looking for/i.test(te) && /Type of place/i.test(te) && /Walk-ins/.test(te) && /results?/.test(te), 'los textos en inglés');
+    ok(/What are you looking for/i.test(te) && /Type of place/i.test(te) && /Walk-ins/.test(te) && ((await nuevo(e)) ? /All in Beauty/ : /results?/).test(te), 'los textos en inglés');
     ok(err.length === 0, 'sin errores de página ni de consola' + (err.length ? ': ' + err[0] : ''));
     console.log(`\ncat019 · ${n} comprobaciones en verde`);
   } finally { await b.close(); }

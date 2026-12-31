@@ -32,6 +32,7 @@ const RUN = Date.now().toString(36);
     const du = sql(`insert into users (phone, first_name, last_name, home_city_id, is_test) values ('+1${telLibre()}', 'Duena', 'Prueba', 'hzl', true) returning id`);
     sql(`insert into businesses (id, city_id, category_id, name, status, modules_on, owner_user_id) values ('${neg}', 'hzl', 'NEG-FOOD', 'Negocio Cuenta ${RUN}', 'active', '{menu}', '${du}');
       insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ('${neg}', '${du}', 'owner', 'Dora', '{all}', 'active')`);
+    sql(`update compa_business_settings set enabled = false where business_id = '${neg}'`); // aquí escribe solo la persona: la respuesta de El Compa no puede pasar por la suya
     const dir = (calle, def) => sql(`insert into user_addresses (user_id, street, zip, city_id, is_default) values ('${uid}', '${calle}', '18201', 'hzl', ${def}) returning id`);
     const d1 = dir('12 W Broad St', true), d2 = dir('40 N Laurel St', false);
     const avisos = () => sql(`insert into notifications (user_id, city_id, tpl, title, body) values ('${uid}', 'hzl', 'ord_ok', 'Aviso de prueba uno', 'Cuerpo uno'), ('${uid}', 'hzl', 'ord_ok', 'Aviso de prueba dos', 'Cuerpo dos')`);
