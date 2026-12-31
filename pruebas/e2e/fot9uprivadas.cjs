@@ -70,7 +70,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // La cita (de la semilla) y sus dos lados; otro negocio con su dueño; otra persona.
     const op = await q1(`select o.id::text, o.user_id::text as cliente, o.business_id as negocio, o.city_id as ciudad from operations o
                           where o.kind = 'appointment' and o.user_id is not null
-                            and not exists (select 1 from help_requests h where h.operation_id = o.id) and not exists (select 1 from rentals r where r.operation_id = o.id) and not exists (select 1 from operation_encargos e where e.operation_id = o.id) /* un encargo sí promete el plazo: es E1 */ order by o.id limit 1`);
+                            and not exists (select 1 from help_requests h where h.operation_id = o.id) and not exists (select 1 from rentals r where r.operation_id = o.id) order by o.id limit 1`);
     if (!op) throw new Error('la base no tiene una cita (falta la semilla de pruebas)');
     const subio = await usuario('Subio'), ajeno = await usuario('Ajeno'), empleado = await usuario('Empleado'), equipoU = await usuario('Equipo');
     // El dueño del negocio de la cita (si la semilla no le puso uno con cuenta, uno nuevo) y el de OTRO negocio que no es de este.
@@ -194,7 +194,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 4. purgarFotosAyuda ──
     const ayuda = async (status, dias) => (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, resolved_at)
         select 'H-' || (800000 + floor(random() * 99999))::int, o.id, o.business_id, o.city_id, o.user_id, 'otro', $1, case when $1 = 'resolved' then now() - make_interval(days => $2) end
-          from operations o where o.user_id is not null and not exists (select 1 from help_requests h where h.operation_id = o.id) and not exists (select 1 from rentals r where r.operation_id = o.id) and not exists (select 1 from operation_encargos e where e.operation_id = o.id) /* un encargo sí promete el plazo: es E1 */ order by o.id desc limit 1 returning id::text`, [status, dias])).id;
+          from operations o where o.user_id is not null and not exists (select 1 from help_requests h where h.operation_id = o.id) and not exists (select 1 from rentals r where r.operation_id = o.id) order by o.id desc limit 1 returning id::text`, [status, dias])).id;
     const hVieja = await ayuda('resolved', 120), hReciente = await ayuda('resolved', 10), hAbierta = await ayuda('answered', 0);
     const fa = async (hid, url) => { const id = randomUUID(); await foto({ id, kind: 'help', owner: hid, url: url(id), privada: true, sinC2: false }); G.set(url(id), Buffer.from('x')); return id; };
     const enA = (id) => `privado/a/${id}.jpg`;

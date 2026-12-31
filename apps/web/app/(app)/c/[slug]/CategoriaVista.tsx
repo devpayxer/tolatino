@@ -84,8 +84,8 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   };
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: botonDe(vit[i]!), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctxEv.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctxEv.dev));
-  const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null }>(
-    `select id::text, name, address from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
+  const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null; phone: string | null }>(
+    `select id::text, name, address, phone from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
 
   // ── Direcciones: cada cambio de criterio vuelve a la página 1 (no lleva ?p); la página sí lleva #resultados ──
   type S = { sub: string | null; sel: Record<string, string[]>; dist: number | null; precio: number[]; orden: Orden; tab: string; mas: string[]; p: number; destino: string | null; dia: string | null };
@@ -295,6 +295,6 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       filtros={{ grupos: columna, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} extraAcciones={buscarInv} vacio={vacio}
-      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim }} />
+      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
   );
 }

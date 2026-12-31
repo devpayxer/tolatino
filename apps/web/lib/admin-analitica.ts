@@ -60,7 +60,7 @@ export async function embudo(s: Alcance, dias: number) {
   // 5 M de eventos en la carga).
   const r = await dbAnalisis().query<{ paso: string; n: number }>(
     `with e as (select coalesce(user_id, device) as quien, name from app_events
-                 where at > now() - make_interval(days => $2) and name in ('buscar', 'ver_categoria', 'ver_ficha', 'contactar') and ${scope("city_id")} and coalesce(props->>'semilla', '') <> 'true'
+                 where at > now() - make_interval(days => $2) and name in ('buscar', 'ver_categoria', 'ver_ficha', 'contactar') and ${scope("city_id")}
                    and coalesce(user_id, device) is not null)
      select x.paso, x.n from (select count(distinct quien) filter (where name in ('buscar', 'ver_categoria'))::int as b, count(distinct quien) filter (where name = 'ver_ficha')::int as f,
                                      count(distinct quien) filter (where name = 'contactar')::int as c from e) t
@@ -582,7 +582,7 @@ export async function embudos(s: Alcance, dias: number) {
       `with u as (select u.id, (u.created_at at time zone 'America/New_York')::date as d0 from users u
                    where u.created_at > now() - make_interval(days => $2) and not u.is_test and ${scope("u.home_city_id")}),
             e as (select distinct a.user_id from app_events a where a.at > now() - make_interval(days => $2) and a.user_id is not null and a.name in ('buscar', 'ver_categoria', 'ver_ficha')),
-            c as (select t.user_id from contact_taps t where t.at > now() - make_interval(days => $2) and t.user_id is not null and t.business_id is not null
+            c as (select t.user_id from contact_taps t where t.at > now() - make_interval(days => $2) and t.user_id is not null
                   union select o.user_id from operations o where o.sent_at > now() - make_interval(days => $2) and o.kind <> 'plan')
        select count(*)::int as registrados, count(*) filter (where u.id in (select user_id from e))::int as usaron, count(*) filter (where u.id in (select user_id from c))::int as contactaron,
               count(*) filter (where exists (select 1 from user_days d where d.user_id = u.id and d.day > u.d0))::int as volvieron
@@ -595,7 +595,7 @@ export async function embudos(s: Alcance, dias: number) {
         where d.started_at > now() - make_interval(days => $2) and ${scope("u.home_city_id")} group by d.step`, [s.cities, dias]),
     dbAnalisis().query<{ buscaron: number; ficha: number; contactaron: number; enviaron: number; aceptadas: number }>(
       `with e as (select coalesce(user_id, device) as quien, name from app_events
-                   where at > now() - make_interval(days => $2) and name in ('buscar', 'ver_categoria', 'ver_ficha', 'contactar') and ${scope("city_id")} and coalesce(props->>'semilla', '') <> 'true' and coalesce(user_id, device) is not null),
+                   where at > now() - make_interval(days => $2) and name in ('buscar', 'ver_categoria', 'ver_ficha', 'contactar') and ${scope("city_id")} and coalesce(user_id, device) is not null),
             o as (select o.user_id, (o.confirmed_at is not null or o.status in ('confirmed', 'done')) as acepto from operations o
                    where o.sent_at > now() - make_interval(days => $2) and o.kind <> 'plan' and ${scope("o.city_id")})
        select (select count(distinct quien) filter (where name in ('buscar', 'ver_categoria')) from e)::int as buscaron, (select count(distinct quien) filter (where name = 'ver_ficha') from e)::int as ficha,
@@ -619,7 +619,7 @@ export async function busquedasSinResultado(s: Alcance, dias: number) {
       group by lower(trim(x.query)) having count(distinct x.user_id) + (count(*) filter (where x.user_id is null) > 0)::int >= 2 order by 3 desc, 2 desc limit 20`, [s.cities, dias])).rows;
 }
 
-/* Contactos desde semillas (L175) y vistas sin repetidos (L127): los toques de «Reclamar» en un negocio que aún no reclamó su página y las vistas de las
+/* Contactos desde semillas (L175) y vistas sin repetidos (L127): los toques de «Llamar» en un negocio que aún no reclamó su página y las vistas de las
    fichas (todas, y una por persona o teléfono y día). */
 export async function contactosYVistas(s: Alcance, dias: number) {
   const [sem, top, vis] = await Promise.all([

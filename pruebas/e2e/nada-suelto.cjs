@@ -1,7 +1,7 @@
 // 24 dic · Belleza, pieza A (docs/diseno/plan/belleza-cierre.md) · Ninguna reserva queda suelta: qué deja dentro cada cambio, qué se puede decidir, y que decidir se cumple una vez.
 //   Con el código de verdad contra la base: una prueba por fila de la tabla y por regla (1, 2, 3, 4, 5, 6, 7, 9, 10), y dos a la vez. Mismo patrón que fuera-de-horario.cjs.
 //   Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/nada-suelto.cjs
-const X = require('../lib/citas-negocio-base.cjs'), { sql, primero } = X, { cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs'), ACCESO = cargarApp('apps/web/lib/acceso-db.ts');
+const X = require('../lib/citas-negocio-base.cjs'), { sql, primero } = X, { cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
 const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
 let mal = 0, vuelta = 0;
 const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) mal++; };
@@ -14,7 +14,7 @@ const nums = (L) => L.map((x) => x.numero).sort().join(), de = (L, num) => L.fin
 (async () => {
   const F = app('fuera-de-horario'), CC = app('cierre-citas'), CF = app('citas-flujo'), CN = app('citas-negocio'), ES = app('equipo-salida'), P = app('panel'), { tx } = app('db');
   const cli = persona('Rosa'), due = persona('Dora'), aud = async () => {};
-  const cambia = (n, q, a = []) => F.guardarMirando(n, async (c) => { await ACCESO.ponerAcceso(c, { sistema: 'prueba' }); return c.query(q, [n, ...a]); }) /* como quien suspende o cierra: dice quién pide (la pausa de los pagos) */, hoy = (n) => CC.porResolver(n);
+  const cambia = (n, q, a = []) => F.guardarMirando(n, (c) => c.query(q, [n, ...a])), hoy = (n) => CC.porResolver(n);
   const decide = (n, D1, mot = 'No podemos atenderte ese día.', pay = true) => CC.decidir(n, D1, mot, due.id, pay, aud);
   try {
     console.log('Quitar a alguien (dos tiempos)');

@@ -59,18 +59,6 @@ export const envioConPersonas = async <T extends { negocio: string | null }>(x: 
 const CLAVE_RESERVADA = /^(biz_)?(sal_|del_|fe_|insc_fe|sem_peticion|sem_aviso_peticion|sem_escoge)/;
 export const claveReservada = (tpl: string) => CLAVE_RESERVADA.test(tpl);
 
-/* Las colas donde un caso junta a una persona con un negocio, y si ese caso está reservado: por su operación (como su ficha, admin-colas › reservaDeCaso) y, si no tiene, por el negocio. Una sola regla
-   para la lista de Colas y la auditoría. `q`: el alias de queue_items. */
-export const CASO_DE_COLA = (q: string) => `coalesce(case
-  when ${q}.queue in ('sop', 'cuidado', 'salir', 'estafa') then (select ${CASO_DELICADO("hr.operation_id", "hr.business_id")} from help_requests hr where hr.id = entero_o_nulo(${q}.subject_id))
-  when ${q}.queue = 'ticket' then (select ${SOPORTE_DELICADO("kr")} from support_cases kr where kr.id = entero_o_nulo(${q}.subject_id))
-  when ${q}.queue = 'disputa' then (select ${CASO_DELICADO("dr.operation_id", "dr.business_id")} from disputes dr where dr.id = entero_o_nulo(${q}.subject_id))
-  when ${q}.queue = 'chat' and ${q}.subject_kind <> 'dm_thread' then hilo_reservado(entero_o_nulo(${q}.subject_id))
-  when ${q}.queue = 'medios' and exists (select 1 from media mr where mr.id = uuid_o_nulo(${q}.subject_id) and mr.owner_kind = 'chat') then (${NEGOCIO_DELICADO(`${q}.business_id`)} or foto_de_hilo_reservada(uuid_o_nulo(${q}.subject_id)))
-  when ${q}.queue = 'renta' then (${NEGOCIO_DELICADO(`${q}.business_id`)} or ${CASO_DELICADO(`(select rr.operation_id from rentals rr where rr.id = entero_o_nulo(${q}.subject_id))`, `${q}.business_id`)})
-  when ${q}.queue = 'entrega' then (${NEGOCIO_DELICADO(`${q}.business_id`)} or ${CASO_DELICADO(`(select ir.operation_id from delivery_incidents ir where ir.id = entero_o_nulo(${q}.subject_id))`, `${q}.business_id`)})
-  when ${q}.queue = 'firmar' then (${NEGOCIO_DELICADO(`${q}.business_id`)} or ${CASO_DELICADO(`(select vr.operation_id from drive_deliveries vr where vr.id = entero_o_nulo(${q}.subject_id))`, `${q}.business_id`)}) end, false)`;
-
 /* La auditoría que lee el equipo (pantalla, CSV y 360): el renglón de algo reservado dice quién del equipo, qué acción y cuándo; ni de qué caso es, ni qué cambió, ni lo
    escrito. `a`: el alias de audit_entries. El rastro completo sigue en la base. */
 export const AUDITORIA_DELICADA = (a: string) => `coalesce(case ${a}.target_kind
@@ -83,7 +71,7 @@ export const AUDITORIA_DELICADA = (a: string) => `coalesce(case ${a}.target_kind
   when 'dispute' then (select ${CASO_DELICADO("da.operation_id", "da.business_id")} from disputes da where da.id = entero_o_nulo(${a}.target_id))
   when 'chat_thread' then hilo_reservado(entero_o_nulo(${a}.target_id))
   when 'compa_conversation' then (select bool_or(compa_conversacion_reservada_equipo(ca.id)) from compa_conversations ca where ca.number = ${a}.target_id or ca.id = entero_o_nulo(${a}.target_id))
-  when 'case' then (select ${CASO_DE_COLA("qa")} or (${NEGOCIO_DELICADO("qa.business_id")} and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar')) from queue_items qa where qa.id = entero_o_nulo(${a}.target_id))
+  when 'case' then (select ${NEGOCIO_DELICADO("qa.business_id")} and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar') from queue_items qa where qa.id = entero_o_nulo(${a}.target_id))
   when 'business' then (coalesce(${a}.after, '{}'::jsonb) ?| array['cita', 'numero', 'pedido', 'operacion', 'inscripcion'] and ${NEGOCIO_DELICADO(`${a}.target_id`)}) end, false)`;
 /* Quién abrió un caso reservado, cuándo, de qué clase y con qué referencia se ve siempre; el motivo que escribió, solo con el permiso más alto de la auditoría (sys:aprobar). */
 const APERTURA = new Set(["caso.abrir", "ayuda.foto.vidrio"]);

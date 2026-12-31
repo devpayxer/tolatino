@@ -100,9 +100,9 @@ async function pedido(Bz, u, tip) {
     await DR.congelarDrive(c, id, R);
     return id;
   });
-  const ret = await D.tx((c) => cobros.retenerPedido({ negocio: Bz.id, cuenta: Bz.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, c));
+  const ret = await cobros.retenerPedido({ negocio: Bz.id, cuenta: Bz.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
   if (!ret.ok) throw new Error('retener: ' + ret.codigo);
-  await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: u, negocio: Bz.id, city: Bz.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
+  await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: Bz.id, city: Bz.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
   const cob = await cobros.cobrarOperacion(op);
   if (!cob?.ok) throw new Error('cobrar');
   return op;

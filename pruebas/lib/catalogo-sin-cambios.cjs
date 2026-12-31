@@ -37,7 +37,7 @@ async function sinCambios(cfg) {
     const c0 = await cuenta();
     ok(c0.on === false, `${CAT} está cargada y apagada en la base (ninguna migración la enciende)`);
     ok(SUMA(c0), `familias, perfiles, sugeridos y apagados de la lista (${JSON.stringify(c0)})`);
-    const ligados = (await v1(`select count(*)::int as n from items i join service_templates t on t.id = i.template_id where t.subcategory_id like $1 || '-%' and i.removed_at is null`, [CAT])).n; // los que otra prueba creó y quitó no son de nadie
+    const ligados = (await v1(`select count(*)::int as n from items i join service_templates t on t.id = i.template_id where t.subcategory_id like $1 || '-%'`, [CAT])).n;
     ok(ligados === 0, `ningún negocio tiene servicios de los sugeridos (${ligados})`);
     await C.query(`set local session_replication_role = replica`);
     for (const t of [`delete from service_templates where subcategory_id like '${CAT}-%'`, `delete from subcategory_profiles where subcategory_id like '${CAT}-%'`, `delete from catalog_families where category_id = '${CAT}'`]) await C.query(t);

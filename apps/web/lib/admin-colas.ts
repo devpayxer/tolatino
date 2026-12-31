@@ -32,7 +32,7 @@ import { VISTO_AYUDA_SQL, VISTO_RENTA_SQL } from "./visto-colas";
 import { PLAZO_SQL, SIN_FECHA_SQL, VISTO_LIC_SQL, RECOMPROBAR_TOPE_SQL } from "./licencias-comun";
 import { nombreOTel } from "./nombre-equipo";
 import { mesLargo, motivoMes } from "./plan-cola-comun";
-import { CASO_DE_COLA, CASO_DELICADO, llaveOperacion, NEGOCIO_DELICADO, OPERACION_DELICADA, rotuloReservado, SOPORTE_DELICADO, type ClaseCaso } from "./delicado-equipo";
+import { CASO_DELICADO, llaveOperacion, NEGOCIO_DELICADO, OPERACION_DELICADA, rotuloReservado, SOPORTE_DELICADO, type ClaseCaso } from "./delicado-equipo";
 import { casoAbierto, CERRADO } from "./sistema/vidrio";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
@@ -67,7 +67,13 @@ export const CASOS_POR_PAGINA = 50;
 const SOLO_ADMIN = "retencion_legal", LEGAL = (n: number) => `(q.subject_kind <> '${SOLO_ADMIN}' or $${n}::boolean) and (q.subject_kind <> 'baneo_revision' or $${n}::boolean)`, esAdmin = (s: Staff) => s.role === "admin";
 export const casoSoloAdmin = (s: Staff, kind: string) => [SOLO_ADMIN, "baneo_revision"].includes(kind) && !esAdmin(s); // KR · tampoco la revisión de un número baneado
 /* S-99 · Las colas donde un caso junta a una persona con un negocio, y si ese caso está reservado. */
-export const COLA_RESERVADA = CASO_DE_COLA("q");
+export const COLA_RESERVADA = `coalesce(case
+  when q.queue in ('sop', 'cuidado', 'salir', 'estafa') then (select ${CASO_DELICADO("hr.operation_id", "hr.business_id")} from help_requests hr where hr.id = entero_o_nulo(q.subject_id))
+  when q.queue = 'ticket' then (select ${SOPORTE_DELICADO("kr")} from support_cases kr where kr.id = entero_o_nulo(q.subject_id))
+  when q.queue = 'disputa' then (select ${CASO_DELICADO("dr.operation_id", "dr.business_id")} from disputes dr where dr.id = entero_o_nulo(q.subject_id))
+  when q.queue = 'chat' and q.subject_kind <> 'dm_thread' then hilo_reservado(entero_o_nulo(q.subject_id))
+  when q.queue = 'medios' and exists (select 1 from media mr where mr.id = uuid_o_nulo(q.subject_id) and mr.owner_kind = 'chat') then (${NEGOCIO_DELICADO("q.business_id")} or foto_de_hilo_reservada(uuid_o_nulo(q.subject_id)))
+  when q.queue in ('renta', 'entrega', 'firmar') then ${NEGOCIO_DELICADO("q.business_id")} end, false)`;
 export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boolean; sinAsignar?: boolean; vencidos?: boolean; pag?: number }) {
   const vis = colasVisibles(s);
   const colas = f.cola && vis.includes(f.cola) ? [f.cola] : vis;
@@ -174,7 +180,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   const rot = await rotuloReservado();
   const casos = r.rows.map((x0): CasoLista => {
     // Seguridad · S-99 · Lo reservado sale con su cola, su plazo y quién lo tiene: ni el negocio, ni el motivo, ni lo escrito. Una disputa se cuadra por su cobro.
-    const x: FilaLista = x0.resv ? { ...x0, bname: rot, cover: null, sopr: null, chreason: null, chbiz: false, cflag: null, dpnum: null, dinc: x0.dinc ? `${x0.dinc.split("|")[0]}||` : null, fsig: x0.fsig ? `|${x0.fsig.split("|").slice(1).join("|")}` : null, dinc_en: null } : x0;
+    const x: FilaLista = x0.resv ? { ...x0, bname: rot, cover: null, sopr: null, chreason: null, chbiz: false, cflag: null, dpnum: null, dinc: x0.dinc ? `${x0.dinc.split("|")[0]}||` : null, fsig: x0.fsig ? `|${x0.fsig.split("|").slice(1).join("|")}` : null } : x0;
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
     const diaDp = (l: string) => new Date(x.dpdue!).toLocaleDateString(l, { timeZone: "America/New_York", day: "numeric", month: "short" });

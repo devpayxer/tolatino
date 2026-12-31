@@ -69,8 +69,8 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   // C-9 · Los camiones de hoy: sin filtros, en la primera página.
   const camiones = res.pagina === 0 && !filtrando ? await camionesHoy(loc.ciudad) : [];
   // Semillas (negocios sin reclamar que recomendó un vecino): al final de la primera página, sin filtros.
-  const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null }>(
-    `select id::text, name, address from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
+  const semillas = res.pagina === 0 && !filtrando ? (await db().query<{ id: string; name: string; address: string | null; phone: string | null }>(
+    `select id::text, name, address, phone from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
 
   // ── Direcciones: cada cambio de criterio vuelve a la página 1 (no lleva ?p); la página sí lleva #resultados ──
   type S = { sub: string | null; f: string[]; pais: string[]; tipo: string[]; need: string[]; orden: Orden; tab: Tab; mas: string[]; p: number };
@@ -201,6 +201,6 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
       filtros={{ grupos, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} vacio={vacio}
-      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim }} />
+      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
   );
 }

@@ -1,7 +1,7 @@
 // 9g · Super Admin › Analítica completa (fase9-apertura.md §4 9g): cada pestaña a 390 y 1360 con la semilla (sin personas: ni teléfonos ni correos);
 // Dinero cuadra con los cobros de la base (y con las operaciones de la semilla 0055: lo que se cobró de ellas en 30 días es lo que dice la fórmula de la
 // semilla); los derivados no se escriben a mano (la base lo rechaza) y sus tablas cuentan lo mismo que sus vistas; Gente con la retención por cohorte y
-// los embudos; búsquedas sin resultado (lo de 2 o más personas sí, lo de una sola no); «Reclamar» en una semilla se cuenta y su página no lleva ningún contacto; las vistas sin repetidos;
+// los embudos; búsquedas sin resultado (lo de 2 o más personas sí, lo de una sola no); «Llamar» en una semilla se cuenta; las vistas sin repetidos;
 // Hogar y Auto contra la base; programar un reporte, recibirlo en el simulador de correo y pausarlo (Solo lectura no programa); el reporte diario
 // con «lo que necesita de ti» («Mándamelo ahora» al correo y como aviso) y, desde las 7:30, el del día con su alerta si salió después de las 8:00;
 // Inicio con «ciudad viva». Teléfono 390 y escritorio 1360.
@@ -145,8 +145,8 @@ let SEMILLA = null;
     t = await texto(pd);
     ok(t.includes('BUSCARON Y NO HUBO RESULTADOS') && t.includes(DOS) && !t.includes(UNA), `«${DOS}» (2 personas) sale; «${UNA}» (una sola) no`);
 
-    // ── 6 · «Reclamar» en una semilla y vistas sin repetidos ──
-    console.log('6 · «Reclamar» en una semilla se cuenta y su página no lleva ningún contacto; las vistas sin repetidos');
+    // ── 6 · «Llamar» en una semilla y vistas sin repetidos ──
+    console.log('6 · «Llamar» en una semilla se cuenta; las vistas sin repetidos');
     const NOM = `Plomería Prueba ${RUN}`, TS = telLibre(), UV = uid(VEC);
     sql(`insert into recommendations (by_user_id, city_id, business_name, category_id, "where", status) values ('${UV}', 'hzl', '${NOM}', 'NEG-HOGAR', 'sin_local', 'seeded')`);
     sql(`insert into seed_listings (recommendation_id, city_id, category_id, name, "where", phone, created_by) select r.id, 'hzl', 'NEG-HOGAR', '${NOM}', 'sin_local', '+1${TS}', '${UV}' from recommendations r where r.business_name = '${NOM}'`);
@@ -155,26 +155,19 @@ let SEMILLA = null;
     // El tope de toques por red (60 por hora, como un negocio): lo de las pruebas anteriores de esta máquina pasa a hace 2 horas (solo «at»).
     if (Number(sql(`select count(*) from contact_taps where ip = '127.0.0.1' and at > now() - interval '1 hour'`)) > 40) sql(`update contact_taps set at = at - interval '2 hours' where ip = '127.0.0.1' and at > now() - interval '1 hour'`);
     await pv.goto(B + '/c/hogar'); await pv.getByText(NOM).first().waitFor({ timeout: 15000 });
-    // 31 dic · Ni en lo que se ve, ni en lo que viaja (HTML y datos).
-    { const h = await (await pv.request.get(B + '/c/hogar')).text(); ok(h.includes(NOM) && !h.includes(TS) && !h.replace(/\D/g, '').includes(TS), 'la página de la categoría no lleva el contacto de una semilla, ni en sus datos'); }
-    await pv.locator('div.grid').filter({ hasText: NOM }).last().getByText('Reclamar', { exact: true }).click();
+    await pv.locator('div.grid').filter({ hasText: NOM }).last().getByText('Llamar', { exact: true }).click().catch(() => {});
     let toques = '0'; for (let i = 0; i < 20 && toques === '0'; i++) { await pv.waitForTimeout(300); toques = sql(`select count(*) from contact_taps where seed_id = ${SEMILLA}`); }
-    ok(toques === '1' && sql(`select kind || '|' || (user_id = '${UV}') || '|' || (business_id is null) from contact_taps where seed_id = ${SEMILLA}`) === 'call|true|true', '«Reclamar» en la semilla quedó contado (contact_taps.seed_id, sin negocio)');
+    ok(toques === '1' && sql(`select kind || '|' || (user_id = '${UV}') || '|' || (business_id is null) from contact_taps where seed_id = ${SEMILLA}`) === 'call|true|true', '«Llamar» en la semilla quedó contado (contact_taps.seed_id, sin negocio)');
     // Las vistas: dos veces la misma ficha el mismo día = 2 vistas y 1 sin repetidos.
     const V0 = sql(`select coalesce((select n || '|' || unicos from business_views_daily where business_id = '${BIZ}' and day = ${HOY}), '0|0')`).split('|').map(Number);
     await pv.goto(B + `/n/${BIZ}`); await pv.waitForLoadState('networkidle'); await pv.goto(B + `/n/${BIZ}`); await pv.waitForLoadState('networkidle');
     let V1 = V0; for (let i = 0; i < 30 && V1[0] < V0[0] + 2; i++) { await pv.waitForTimeout(300); V1 = sql(`select n || '|' || unicos from business_views_daily where business_id = '${BIZ}' and day = ${HOY}`).split('|').map(Number); }
     ok(V1[0] === V0[0] + 2 && V1[1] === V0[1] + 1, `dos vistas de la misma persona: vistas +2 (${V1[0]}), sin repetidos +1 (${V1[1]})`);
-    // 31 dic · «Reclamar» no es un contacto: alguien que solo tocó eso (otro dispositivo) no entra en «Contactaron».
-    sql(`insert into app_events (city_id, device, name, ref, props) values ('hzl', gen_random_uuid(), 'contactar', 'semilla:${SEMILLA}', '{"kind":"call","semilla":true}')`);
-    const contactaron = (x) => sql(`select count(distinct coalesce(user_id, device)) from app_events where at > now() - interval '30 days' and name = 'contactar' ${x}`);
     await pd.goto(B + '/admin/analitica'); await pd.getByText('VISTAS DE FICHAS').first().waitFor();
     t = await texto(pd);
-    { const [con, sin] = [contactaron(''), contactaron("and coalesce(props->>'semilla', '') <> 'true'")], n = /Contactaron\s+([\d,]+)/i.exec(t)?.[1]?.replace(/,/g, '');
-      ok(n === sin && con !== sin, `«Contactaron» no cuenta «Reclamar» en una semilla (${n}; contándolo serían ${con})`); }
     const vis = sql(`select coalesce(sum(v.n), 0) || '|' || coalesce(sum(v.unicos), 0) from business_views_daily v where v.day >= ${D30}`).split('|').map(Number);
     ok(t.includes(`VISTAS DE FICHAS ${vis[0].toLocaleString('en-US')}`) && t.includes(`${vis[1].toLocaleString('en-US')} sin repetidos`), `Resumen: vistas ${vis[0]} y ${vis[1]} sin repetidos`);
-    ok(t.includes('«RECLAMAR» EN UNA SEMILLA') && t.includes('SEMILLAS QUE MÁS TOCAN') && t.includes(NOM), 'Resumen: «Reclamar» en una semilla y la semilla que más tocan');
+    ok(t.includes('«LLAMAR» EN UNA SEMILLA') && t.includes('SEMILLAS QUE MÁS LLAMAN') && t.includes(NOM), 'Resumen: «Llamar» en una semilla y la semilla que más llaman');
     ok(t.includes('EMBUDO · DE BUSCAR A ACEPTADO') && t.includes('El negocio aceptó'), 'el embudo llega a «El negocio aceptó»');
     await shot(pd, 'resumen-1360');
 

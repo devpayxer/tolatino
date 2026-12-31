@@ -289,4 +289,3 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   que compila el servidor llegaba a su tope de 3072 MB. Medido con el código del 14: de ~3090 a 2296–2324 MB de montón (76 % del tope) y de 5,9 a 3,6 GB en total; lo construido es
   igual byte a byte y una construcción limpia tarda lo mismo o menos. **Lo que cuesta:** un cambio de pantalla en el servidor compila todo (~110 s en vez de ~50; ver el Dockerfile).
   Descartado, medido: dejarla solo en disco (2793 MB), quitar el catálogo de textos (−50 MB), quitar las páginas de dibujo (−30 MB), no minificar el servidor (2722 MB).
-- **31 dic · Pedir el repaso:** es `subir.mjs --repaso <corrida>` sin `--dirigida` (con las dos gana `--dirigida` y sale una completa), y cancelar una completa posterior a la roja cierra la puerta al repaso: toca la completa entera.
