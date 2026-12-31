@@ -35,7 +35,7 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
               <ol className="lc-p8rail">{SEQ.map((x, i) => (
                 <li key={x} data-si={i === idx ? "" : undefined} data-ya={i < idx ? "" : undefined}>
                   <button type="button" disabled={!c.pasos[i]?.onClick} aria-current={i === idx ? "step" : undefined} onClick={c.pasos[i]?.onClick}>
-                    <span>{i < idx ? <Ic n="ok" s={17} /> : i + 1}</span><span><b>{c.NAMES[i]}</b><small>{i < idx && c.subsDone[i] ? enFrase(c.subsDone[i]) : DESC[i]}</small></span>
+                    <span>{i < idx ? <Ic n="ok" s={17} /> : i + 1}</span><span><b>{c.NAMES[i]}</b><small>{i < idx && c.subsDone[i] ? (/^1 /.test(c.subsDone[i]) ? E2("1 marcado", "1 checked") : enFrase(c.subsDone[i])) : DESC[i]}</small></span>
                   </button>
                 </li>))}</ol>
             </aside>) : null}

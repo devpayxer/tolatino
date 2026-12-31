@@ -2,6 +2,8 @@
 
 Lista de lo que la app hace hoy, marcada línea por línea contra la pantalla nueva (`cliente.limpio`). `[x]` está igual; `[~]` está, pero cambia de sitio o de forma (se dice cuál). Nada se quitó sin decirlo.
 
+**Con quién se comparó (BU, de lo que ya se sabe de ellas, sin volver a abrirlas):** la ayuda, con Uber y DoorDash (primero lo tuyo reciente, luego los temas, y una persona siempre a mano); pasar el negocio, con Google Business Profile (`cta2-borrar-y-traspaso.md`: nada cambia hasta que la otra persona acepta).
+
 ### El Compa en cliente.limpio: lista marcada
 V = soporte/compa/limpio/Vista.tsx · CV = soporte/compa/CompaVecino.tsx
 [x] Apagado redirige, noindex, evento, datos: page.tsx sin cambios de lógica

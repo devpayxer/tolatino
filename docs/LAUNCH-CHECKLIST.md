@@ -2775,5 +2775,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 ## 30 dic · Cliente nuevo (LV, MF), sección 4 — lo que quedó anotado
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
-- [ ] **→ 9b** · (menor, Cliente nuevo, sección 4) «Ayuda con esta orden» de un boleto y la pantalla sin conexión siguen con el diseño de hoy.
+- [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.
 - [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.

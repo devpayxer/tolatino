@@ -49,7 +49,7 @@ export function FichaLimpia(c: CtxFicha) {
         <div>
           <div className="lc-evt1">
             <p className="lc-opps">{pills}</p>
-            <h1>{f.title}</h1>
+            <h1>{f.title.replace(/ · /g, "\u00a0· ")}</h1>
             <Link href={`/n/${f.org.id}`} className="lc-lnk lc-evo">{f.org.name}{f.org.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</Link>
           </div>
           {c.st ? <div className="lc-evav lc-yap" data-screen-label="Ficha del evento · estado" role="status"><p><b>{c.st.t}.</b> {c.st.s}</p></div> : null}

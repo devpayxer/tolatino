@@ -6,7 +6,7 @@ import { horarioEquipo } from "@/lib/soporte-comun";
 import { lugarReporte } from "@/lib/vivienda-reporte";
 import { Discriminacion } from "./Discriminacion";
 import { clienteLimpio } from "@/lib/cliente-limpio";
-import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 import { DiscriNuevo } from "../limpio/Puerta";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,6 @@ export const metadata: Metadata = { title: "Creo que me discriminaron · To'Lati
 export default async function Page({ searchParams }: { searchParams: Promise<{ negocio?: string; item?: string }> }) {
   const [sp, lang, u, h] = await Promise.all([searchParams, idioma(), yo().catch(() => null), horario()]);
   const l = sp.negocio ? await lugarReporte(String(sp.negocio), sp.item ? String(sp.item) : null) : null;
-  if (await clienteLimpio()) return <DiscriNuevo es={lang === "es"} conSesion={!!u} lugar={l ? { negocio: l.negocio, nombre: l.nombre, item: l.item, propiedad: l.propiedad } : null} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} dib={<IconoCliente k="k-gente" n={120} />} />;
+  if (await clienteLimpio()) return <DiscriNuevo es={lang === "es"} conSesion={!!u} lugar={l ? { negocio: l.negocio, nombre: l.nombre, item: l.item, propiedad: l.propiedad } : null} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} dib={<DibujoCliente k="k-persona" n={110} />} />;
   return <Discriminacion es={lang === "es"} conSesion={!!u} lugar={l ? { negocio: l.negocio, nombre: l.nombre, item: l.item, propiedad: l.propiedad } : null} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} />;
 }

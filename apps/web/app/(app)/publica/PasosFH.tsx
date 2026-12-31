@@ -179,7 +179,7 @@ function fuerza(d: Borrador, p: Publicado, es: boolean) {
   return { sc: Math.round(30 + (70 * got) / max), tasks: T.map((t, i) => ({ ok: t[0], p: t[1], t: t[2], g: t[3], icon: t[4], part: PART[i] ?? "" })).filter((t) => !t.ok) };
 }
 
-export type CtxH1 = { es: boolean; pv: unknown; sc: number; tareas: ReturnType<typeof fuerza>["tasks"]; ver: () => void; compartir: () => Promise<void>; irA: (part: string) => void; sigue: ReactNode };
+export type CtxH1 = { es: boolean; d: Borrador; pv: unknown; sc: number; tareas: ReturnType<typeof fuerza>["tasks"]; ver: () => void; compartir: () => Promise<void>; irA: (part: string) => void; sigue: ReactNode };
 export function PasoH1({ p, d, es, pv, toast, Vista }: { p: Publicado; d: Borrador; es: boolean; pv: unknown; toast: (t: string) => void; Vista?: ComponentType<CtxH1> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), S = fuerza(d, p, es);
   const ver = () => { window.location.href = `/n/${p.id}`; };
@@ -187,7 +187,7 @@ export function PasoH1({ p, d, es, pv, toast, Vista }: { p: Publicado; d: Borrad
     const url = `${window.location.origin}/n/${p.id}`;
     if ((await compartirNativo({ titulo: p.nombre, url })) === "copiado") toast(E2("Link copiado · ", "Link copied · ") + url.replace(/^https?:\/\//, ""));
   };
-  if (Vista) return <Vista {...{ es, pv, ver, compartir }} sc={S.sc} tareas={S.tasks} irA={(part) => { window.location.href = `/panel/${p.id}/pagina/${part}`; }}
+  if (Vista) return <Vista {...{ es, d, pv, ver, compartir }} sc={S.sc} tareas={S.tasks} irA={(part) => { window.location.href = `/panel/${p.id}/pagina/${part}`; }}
     sigue={p.sigue?.length ? <SigueAuto sigue={p.sigue} es={es} /> : null} />;
   return (
     <div data-screen-label="ONB-NEG-H1 · publicada" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>

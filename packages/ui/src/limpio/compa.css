@@ -20,7 +20,7 @@
 [data-lc][data-compa-n] .lc-cp-sis{text-align:center}
 [data-lc][data-compa-n] .lc-cp-i{display:flex;align-items:center;gap:15px;padding:0 0 6px}
 [data-lc][data-compa-n] .lc-cp-i>svg{flex:none}
-[data-lc][data-compa-n] .lc-cp-i h2{font-size:24px;font-weight:800;letter-spacing:-.025em;line-height:1.14;margin:0}
+[data-lc][data-compa-n] .lc-cp-i h2{font-size:21.5px;font-weight:800;letter-spacing:-.025em;line-height:1.14;margin:0}
 [data-lc][data-compa-n] .lc-cp-i p{color:var(--g);margin-top:4px}
 [data-lc][data-compa-n] .lc-cp-q{font-size:23px;font-weight:800;letter-spacing:-.025em;line-height:1.16;margin:8px 0 0}
 [data-lc][data-compa-n] .lc-cp-nada>svg{margin-bottom:8px}
@@ -87,4 +87,7 @@
 }
 /* Los renglones de la portada: el dibujo a color va en su redondel y el detalle no se pega */
 [data-lc][data-compa-n] .lc-fcon small{display:block}
-[data-lc][data-compa-n] .lc-fcon .lc-cir svg{max-width:30px;max-height:30px}
+[data-lc][data-compa-n] .lc-fcon .lc-cir{overflow:hidden}
+[data-lc][data-compa-n] .lc-fcon .lc-cir svg{max-width:40px;max-height:40px}
+[data-lc][data-compa-n] .lc-nada.lc-cp-nada{padding-bottom:4px}
+@media(min-width:700px){[data-lc][data-compa-n] .lc-cp-i h2{font-size:24px}}

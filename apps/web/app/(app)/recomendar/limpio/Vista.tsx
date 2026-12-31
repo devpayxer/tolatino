@@ -5,18 +5,24 @@ import { BarraAtras, Interruptor } from "@tolatino/ui/limpio-mas";
 import type { ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso, verLista } from "@/lib/ver-aviso";
+import { fijarRangos } from "@/lib/comunidad-comun";
+import type { ComUi, YoCom } from "../../comunidad/Marco";
+import { Marco } from "../../comunidad/limpio/Marco";
 import type { CtxRecomendar } from "../Recomendar";
 
-export function VistaRecomendar({ v, escritorio, f, up, falta, error, enviando, enviar, ctaL, atras, publicar, otra, enviada: s, who, sms, how, knows, dib }: CtxRecomendar & { dib: ReactNode }) {
+/* El marco de Comunidad pide dónde abrir su hoja y su aviso; esta pantalla no abre ninguno. */
+const SIN_UI: ComUi = { hoja: null, setHoja: () => {}, aviso: null, setAviso: () => {} };
+
+export function VistaRecomendar({ v, escritorio, f, up, falta, error, enviando, enviar, ctaL, atras, publicar, otra, enviada: s, who, sms, how, knows, dib, com }: CtxRecomendar & { dib: ReactNode; com: YoCom | null }) {
   const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), op = (t: string) => <em className="lc-ln"> {t}</em>;
   const pildora = (k: string, l: string, on: boolean, al: () => void) => <button key={k} type="button" className={`lc-opp${on ? " lc-si" : ""}`} aria-pressed={on} onClick={al}>{l}</button>;
   const lado = <aside>
     {v.sms ? <section className="lc-caja lc-solo-c lc-tr-sola" data-screen-label="Recomendar · lo que recibe"><h3>{E2("Lo que recibe el negocio", "What the business gets")}</h3><p className="lc-tr-sms">{sms}</p><p className="lc-gris">{E2("Solo si dejaste su teléfono. Un solo mensaje.", "Only if you left their phone. One message only.")}</p></section> : null}
     <section className="lc-caja"><h3>{E2("Cómo funciona", "How it works")}</h3><ol className="lc-tr-num">{how.map((x) => <li key={x}><span>{x}</span></li>)}</ol></section></aside>;
-  return (
-    <div data-lc="" className="lc-tr" data-screen-label={`APP-NEG-RECOMENDAR${s ? " · enviada" : ""}${escritorio ? " · desktop" : " · móvil"}`}><div className="lc-pag lc-tras lc-tr-rmd">
-      <BarraAtras t={E2("Recomienda un negocio", "Recommend a business")} volver={E2("Volver", "Back")} al={atras} />
-      <div className="lc-tr-rmdg">{s ? <div data-screen-label="Recomendar · enviada">
+  fijarRangos(com?.rangos);
+  const barra = <BarraAtras t={E2("Recomienda un negocio", "Recommend a business")} volver={E2("Volver", "Back")} al={atras} />;
+  const todo = (dentro: ReactNode) => <div data-lc="" className="lc-tr" data-screen-label={`APP-NEG-RECOMENDAR${s ? " · enviada" : ""}${escritorio ? " · desktop" : " · móvil"}`}>{dentro}</div>;
+  const cuerpo = <>{s ? <div data-screen-label="Recomendar · enviada">
         <div className="lc-listo" role="status"><span aria-hidden="true">{dib}</span><h2>{v.yo?.primero ? E2(`Gracias, ${v.yo.primero}`, `Thanks, ${v.yo.primero}`) : E2("Gracias", "Thanks")}</h2><p className="lc-gris">{E2(`Recomendación enviada. Nada se publica sin que el negocio diga que sí. Te avisamos cuando ${s.name} publique.`, `Recommendation sent. Nothing goes live until the business says yes. We tell you when ${s.name} joins.`)}</p></div>
         <ol className="lc-lin"><li className="lc-si"><b>{E2("Enviada", "Sent")}</b><small>{E2(`Hoy, ${s.at}`, `Today, ${s.at}`)}</small></li>
           <li><b>{s.con && v.sms ? E2("Le escribimos al negocio", "We text the business") : E2("Lo buscamos nosotros", "We look it up")}</b><small>{s.con && v.sms ? E2("Un solo mensaje, de tu parte", "One message, on your behalf") : E2("Revisamos que exista", "We check that it exists")}</small></li>
@@ -44,6 +50,7 @@ export function VistaRecomendar({ v, escritorio, f, up, falta, error, enviando, 
         {falta.length ? <div role="alert" ref={verLista} className="lc-tr-falta"><b>{E2("Te falta", "Still needed")}</b><ul>{falta.map((x) => <li key={x}>{x}</li>)}</ul></div> : null}
         {error ? <p role="alert" ref={verAviso} className="lc-err">{error}</p> : null}
         <div className="lc-barra"><button type="button" className="lc-gde" disabled={enviando} onClick={enviar}>{ctaL}</button></div>
-      </div>}{lado}</div>
-    </div></div>);
+      </div>}</>;
+  if (com && escritorio) return todo(<Marco es={es} yo={com} ui={SIN_UI} titulo="" code="APP-NEG-RECOMENDAR" cabeza={barra} antes={lado}><div className="lc-tras lc-tr-com">{cuerpo}</div></Marco>);
+  return todo(<div className="lc-pag lc-tras lc-tr-rmd">{barra}<div className="lc-tr-rmdg">{cuerpo}{lado}</div></div>);
 }

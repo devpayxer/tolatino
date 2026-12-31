@@ -85,7 +85,7 @@ function Mensaje({ children, fuente, rol }: { children: string; fuente?: FuenteN
   if (rol === "invitado") return <div className="lc-nada lc-cp-nada">{dib?.grande}<h2>{/sign in/i.test(t) ? "Ask El Compa" : "Pregúntale a El Compa"}</h2><p>{t}</p></div>;
   if (rol === "fin") { const [a, b] = parte(t); return <div className="lc-nada lc-cp-nada">{dib?.grande}<h2>{a}</h2>{b ? <p>{b}</p> : null}</div>; }
   if (rol === "hola" && /Soy El Compa|I.m El Compa/.test(t)) {
-    const m = /(Soy|I'm) El Compa/.exec(t)!, fin = m.index + m[0].length, resto = t.slice(fin).replace(/^[,.]\s*/, "");
+    const m = /(Soy|I'm) El Compa/.exec(t)!, fin = m.index + m[0].length, resto = t.slice(fin).replace(/^[,.]\s*/, "").replace(/ (Toca una opción|Tap an option)[^.?!]*[.?!]?$/, ""); // cómo escribirle ya lo dice la caja de abajo
     return <div className="lc-cp-i">{dib?.compa}<div><h2>{t.slice(0, fin)}</h2><p>{resto.charAt(0).toUpperCase() + resto.slice(1)}</p></div></div>;
   }
   if (rol === "enlace") {

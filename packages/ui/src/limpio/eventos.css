@@ -173,3 +173,5 @@
   [data-lc] .lc-evsum.lc-solo-c,[data-lc] div.lc-solo-c.lc-mt{display:block!important}
   [data-lc] .lc-dias.lc-evs{margin-inline:0;padding:0}
 }
+/* Computadora: el botón mide lo que dice, como el dibujo */
+@media(min-width:1024px){[data-lc] .lc-b2.lc-anc.lc-evn{width:auto;align-self:flex-start;justify-self:start}}

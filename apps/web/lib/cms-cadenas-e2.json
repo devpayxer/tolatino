@@ -18215,6 +18215,7 @@
   {"id":"APP-PUBLICA-LIMPIO-ENTRADA.e2-7473202a2bd0","es":"¿Cuál es tu teléfono?","en":"What’s your phone number?","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Entrada.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-ENTRADA.e2-841a317383e5","es":"paso ","en":"step ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Entrada.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-ENTRADA.e2-9a847e216d40","es":"Los vecinos te encuentran y te escriben desde el primer día.","en":"Neighbors find you and message you from day one.","max_len":90,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Entrada.tsx"]},
+  {"id":"APP-PUBLICA-LIMPIO-MARCO.e2-2a4e17053a5a","es":"1 marcado","en":"1 checked","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Marco.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-MARCO.e2-2d966e23f24b","es":"Así te ven los vecinos","en":"This is how neighbors see you","max_len":50,"locked":false,"n":3,"donde":["app/(app)/publica/limpio/Marco.tsx","app/(app)/publica/limpio/Paso5.tsx","app/(app)/publica/limpio/Publicada.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-MARCO.e2-6a2af475f448","es":"Paso ","en":"Step ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Marco.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-MARCO.e2-76c73d2680dc","es":"Marca y pon el precio","en":"Check and set the price","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Marco.tsx"]},
