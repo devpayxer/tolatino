@@ -15,7 +15,7 @@ import "./camiones.css";
 
 export type CamionL = CamionHoy & { mi: number };
 
-export function CamionesLimpio({ L, yo, z, sub, es, pin, vacio }: { L: CamionL[]; yo: LL; z: number; sub: string; es: boolean; pin?: ReactNode; vacio?: ReactNode }) {
+export function CamionesLimpio({ L, yo, z, es, pin, vacio }: { L: CamionL[]; yo: LL; z: number; es: boolean; pin?: ReactNode; vacio?: ReactNode }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [sel, setSel] = useState("");
   return (
     <div data-lc="" data-pantalla="CAMIONES" className="lf-raiz"><div className="lf-pag lf-media es-cam">
@@ -25,7 +25,6 @@ export function CamionesLimpio({ L, yo, z, sub, es, pin, vacio }: { L: CamionL[]
           <div className="lf-izq">
             <Mapa L={L} yo={yo} z={z} sel={sel} onSel={(id) => setSel((s) => (s === id ? "" : id))} etiqueta={E2("CERCA DE TI", "NEAR YOU")} pin={pin} />
             <ul className="es-ley"><li><i data-c="yo" />{E2("Tú", "You")}</li><li><i data-c="aqui" />{E2("Está ahora", "Here now")}</li><li><i />{E2("Llega hoy", "Arrives today")}</li></ul>
-            <p className="es-sub">{sub}</p>
           </div>
           <div className="es-lista">{L.map((x) => (
             <article key={x.negocio} data-camion={x.negocio} data-si={sel === x.negocio ? "" : undefined} className="es-t">
@@ -35,7 +34,7 @@ export function CamionesLimpio({ L, yo, z, sub, es, pin, vacio }: { L: CamionL[]
               </a>
               <Kv k={x.lugar} v={E2(`${horaPared(x.desde)} a ${horaPared(x.hasta)}`, `${horaPared(x.desde)} to ${horaPared(x.hasta)}`)} />
               {x.estado !== "aqui" && x.tarde ? <p className="lc-cer">{E2("Todavía no llega", "Not there yet")}</p> : null}
-              <div className="es-dos"><button type="button" className="lc-b2" onClick={() => abrirComoLlegar({ lat: x.lat, lng: x.lng, nombre: x.nombre })}><Ic n="giro" s={18} />{E2("Cómo llegar", "Directions")}</button>
+              <div className="es-dos"><button type="button" className="lc-b2" onClick={() => abrirComoLlegar({ lat: x.lat, lng: x.lng, nombre: x.nombre })}>{E2("Cómo llegar", "Directions")}</button>
                 <button type="button" className="lc-b1" onClick={() => router.push(`/n/${x.negocio}`)}>{E2("Pedir", "Order")}</button></div>
             </article>))}</div>
         </div>)}

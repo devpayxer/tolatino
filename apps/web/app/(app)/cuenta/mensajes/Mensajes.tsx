@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { RefrescoVivo } from "@/app/_vivo/RefrescoVivo";
 import type { Hilo } from "@/lib/mensajes";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
-import { diaCorto, horaDe } from "../fechas";
+import { diaCorto, diaL, horaDe } from "../fechas";
 import { useAhora } from "@/lib/ahora";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { useRotulo } from "../limpio/Interruptor";
+import { useLimpio, useRotulo } from "../limpio/Interruptor";
 import type { ReactNode } from "react";
 
 /* Los avisos del sistema se guardan en los dos idiomas («es · en»): se muestra el de la pantalla. */
@@ -24,7 +24,7 @@ export function cuando(iso: string, es: boolean, ahora: number, tz: string) {
 export function Mensajes({ dib, d, es, yo, pagina }: { dib?: ReactNode; d: { hilos: Hilo[]; mas: string | null }; es: boolean; yo: Yo; pagina: boolean }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const u = useRotulo();
+  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi();
   const T = d.hilos, nuevos = T.filter((t) => t.unread).length;
   const B: Bloque[] = [
@@ -38,5 +38,12 @@ export function Mensajes({ dib, d, es, yo, pagina }: { dib?: ReactNode; d: { hil
     d.mas ? { type: "more", l: E2("Ver más antiguas", "See older"), on: () => router.push(`/cuenta/mensajes?antes=${encodeURIComponent(d.mas!)}`) } : null,
     { type: "rows", rows: [{ key: "vec", ic: "users", t: E2("Mensajes con vecinos", "Messages with neighbors"), s: E2("EN LA COMUNIDAD · SOLO CON QUIEN TE SIGUE", "IN THE COMMUNITY · ONLY WITH PEOPLE WHO FOLLOW YOU"), chev: true, on: () => router.push("/comunidad/mensajes") }] },
   ].filter(Boolean) as Bloque[];
+  if (limpio) return <><RefrescoVivo k="chat" /><Marco es={es} code="USR-MENSAJES" t={E2("Mensajes", "Messages")} s="" yo={yo} ui={ui} blocks={[
+    { type: "note", s: E2("Con los negocios. Nadie ve tu número.", "With businesses. Nobody sees your number.") },
+    T.length ? { type: "rows", rows: T.map((t) => { const dd = diaL(t.at, yo.tz, es, ahora); return { key: t.id, forma: "cir" as const, una: true, ph: t.foto, ini: t.nombre.slice(0, 1), t: t.nombre, tag: t.unread ? [E2("Nuevo", "New"), "action"] as [string, string] : null, fijo: t.unread ? undefined : dd === E2("Hoy", "Today") ? horaDe(t.at, yo.tz, es) : dd,
+      lin: [`${t.lastFrom === "user" ? E2("Tú: ", "You: ") : ""}${t.lastFrom === "system" || t.last === "Foto · Photo" ? sistema(t.last ?? "", es) : t.last ?? ""}`, t.borra ? E2(`Se borra el ${diaCorto(t.borra, yo.tz, true)}`, `Deleted on ${diaCorto(t.borra, yo.tz, false)}`) : null], on: () => router.push(`/cuenta/mensajes/${t.negocio}?de=msj`) }; }) }
+      : { type: "empty", dib, ic: "chat", t: pagina ? E2("No hay más", "No more") : E2("Sin mensajes", "No messages"), s: E2("Cuando le escribas a un negocio, la conversación sale aquí.", "When you write to a business, the conversation shows here."), cta: pagina ? E2("Volver al principio", "Back to the top") : E2("Ver negocios", "See businesses"), onCta: () => router.push(pagina ? "/cuenta/mensajes" : "/negocios") },
+    ...B.filter((b) => b.type === "more"),
+    { type: "rows", rows: [{ key: "vec", ic: "users", forma: "cir", t: E2("Mensajes con vecinos", "Messages with neighbors"), lin: [E2("Solo con quien te sigue, en Comunidad", "Only with people who follow you, in Community")], chev: true, on: () => router.push("/comunidad/mensajes") }] }]} /></>;
   return <><RefrescoVivo k="chat" /><Marco es={es} code="USR-MENSAJES" t={E2("Mensajes", "Messages")} s={nuevos ? `${nuevos} ${E2(nuevos === 1 ? "NUEVO" : "NUEVOS", "NEW")}` : E2("CON LOS NEGOCIOS", "WITH BUSINESSES")} blocks={B} yo={yo} ui={ui} /></>;
 }

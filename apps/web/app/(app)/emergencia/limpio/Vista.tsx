@@ -7,13 +7,14 @@ import "../../n/[id]/limpio/flujo.css";
 import "./urgencia.css";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { AvisoLf, BarraLf, CampoLf, FilaLf, PildoraLf, UnaDeLf } from "@tolatino/ui/limpio-formas";
+import { AvisoLf, BarraLf, FilaLf, Ico, PildoraLf, UnaDeLf } from "@tolatino/ui/limpio-formas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { FotosL } from "../../n/[id]/limpio/FotosL";
 import type { ParaLlamar } from "@/lib/solicitudes";
 import type { PrecioCambio } from "@/lib/urgencia-ronda";
 import { verAviso } from "@/lib/ver-aviso";
-import { ComoL, FaltaL, OpcL } from "../../limpio/Pedir";
+import { CampoOpc, OpcL, YaL } from "../../limpio/Pedir";
+import { TEL_NOTA } from "../../limpio/pedir-comun";
 import { Aviso911, CambioLimpio, ListaLlamar } from "./Piezas";
 
 export type DatosUrgencia = {
@@ -25,17 +26,18 @@ export type DatosUrgencia = {
   vehiculos?: { id: string; t: string }[]; veh?: string | null; onVeh?: (id: string) => void; dest?: string; onDest?: (x: string) => void;
   nota: string; onNota: (x: string) => void; acceso?: string; onAcceso?: (x: string) => void;
   fotos: { id: string; url: string }[]; subiendo: boolean; subir: (f: File | undefined) => void; quitar: (id: string) => void;
-  como: string[]; falta: string[]; error: string | null; llamar: ParaLlamar[]; tope: ParaLlamar[];
+  abierta?: { numero: string; svc: { es: string; en: string }; va: boolean } | null; falta: string[]; error: string | null; llamar: ParaLlamar[]; tope: ParaLlamar[];
   cambio: PrecioCambio | null; onSi: () => void; onNo: () => void; ocupado: boolean; enviar: () => void; capas?: ReactNode;
 };
 
 export function UrgenciaLimpia(p: DatosUrgencia) {
   const { es, auto } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), si = <OpcL es={es} />;
+  const tel = TEL_NOTA.test(`${p.nota} ${p.dest ?? ""} ${p.acceso ?? ""}`), [calle, ...resto] = (p.casa?.t ?? "").split(/, (?=\d{5}|[^,]+, )/);
+  const falta = !p.ek ? E2("Escoge qué pasa", "Choose what is going on") : p.nadie ? E2("Ahora no hay nadie en la app", "Nobody on the app right now") : p.casa && !p.casa.hay ? E2("Agrega tu casa", "Add your home") : tel ? E2("Quita el teléfono del texto", "Remove the phone number") : p.falta[0] ?? null;
   const lista = p.tope.length ? p.tope : p.llamar, verLista = () => document.querySelector('[data-screen-label="Emergencia · llama directo"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
   const pie = p.cambio ? <CambioLimpio p={p.cambio} es={es} ocupado={p.ocupado} onSi={p.onSi} onNo={p.onNo} />
     : p.nadie && p.llamar.length && !p.tope.length ? <div data-pieza="barra-llamar"><button type="button" className="lc-gde" onClick={verLista}>{E2("Ver a quién llamar", "See who to call")}</button></div>
-      : <div className="ur-pie"><FaltaL es={es} L={p.falta} />
-        <button type="button" className="lc-gde ur-rojo" disabled={p.falta.length > 0 || p.ocupado} onClick={p.enviar}>{p.ocupado ? E2("Enviando…", "Sending…") : E2("Pedir ayuda ahora", "Get help now")}</button></div>;
+      : <button type="button" className="lc-gde ur-rojo" data-falta={falta ? "" : undefined} disabled={!!falta || p.ocupado} onClick={p.enviar}>{p.ocupado ? E2("Buscando", "Looking") : falta || E2("Pedir ayuda ahora", "Get help now")}</button>;
   return (
     <div data-lc="" data-screen-label={p.pantalla} className="lf-raiz pd-raiz ur-raiz" data-cambio={p.cambio ? "" : undefined}>
       <div className="lf-pag lf-media">
@@ -43,6 +45,7 @@ export function UrgenciaLimpia(p: DatosUrgencia) {
         <div className="lf-dosc">
           <div className="lf-izq">
             <Aviso911 t={p.linea911} es={es} />
+            {p.abierta ? <YaL es={es} ya={p.abierta} t={p.abierta.va ? E2("Ya tienes una en camino", "You already have one on the way") : E2("Ya tienes una pedida", "You already asked for one")} i="rayo" /> : null}
             <div className="ur-donde"><UnaDeLf ancho l={E2("Dónde es la urgencia", "Where the emergency is")} ops={[{ k: "casa", t: E2("En casa", "At home"), on: !auto, onClick: () => { if (auto) router.replace("/emergencia"); } }, { k: "auto", t: E2("En la carretera", "On the road"), on: auto, onClick: () => { if (!auto) router.replace("/emergencia?r=auto"); } }]} /></div>
             <h2>{E2("¿Qué pasa?", "What is going on?")}</h2>
             <div className="ur-que" role="group" aria-label={E2("¿Qué pasa?", "What is going on?")}>{p.tipos.map((x) => <button key={x.ek} type="button" aria-pressed={p.ek === x.ek} onClick={() => p.onEk(x.ek)}>{p.dibujos[x.ek]}<span>{x.t}</span></button>)}</div>
@@ -54,20 +57,20 @@ export function UrgenciaLimpia(p: DatosUrgencia) {
             {p.nadie && !p.errLugar && !p.buscando && !p.tope.length ? <ListaLlamar L={p.llamar} es={es} /> : null}
             {!p.nadie && p.preguntas ? <div className="ur-preg">{p.preguntas}</div> : null}
             {p.lugar}
-            {p.casa ? <><h2>{E2("Tu casa", "Your home")}</h2><div className="lf-gru"><FilaLf i="pin" t={p.casa.t} d={p.casa.hay ? undefined : E2("Hace falta para saber quién llega", "Needed to know who can reach you")} onClick={p.casa.al} off={p.casa.off} der={<span className="lc-b2">{p.casa.hay ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>} /></div></> : null}
-            {p.vehiculos?.length ? <><h2>{E2("Tu vehículo", "Your vehicle")} {si}</h2><div className="lf-pils ur-aire">{p.vehiculos.map((x) => <PildoraLf key={x.id} on={p.veh === x.id} onClick={() => p.onVeh?.(x.id)}>{x.t}</PildoraLf>)}</div></> : null}
-            {p.onDest ? <CampoLf l={E2("¿A dónde lo llevamos? (si quieres)", "Where do we take it? (optional)")} value={p.dest ?? ""} onChange={(e) => p.onDest!(e.target.value.slice(0, 120))} placeholder={E2("Ej.: Taller Hermanos Peña, calle 9", "E.g. Peña Brothers Auto, 9th St")} /> : null}
-            {!p.nadie ? <CampoLf area rows={2} l={E2("Cuéntales (si quieres)", "Tell them (optional)")} value={p.nota} onChange={(e) => p.onNota(e.target.value.slice(0, 300))} ayuda={p.nota.length > 240 ? `${p.nota.length} / 300` : undefined}
-              placeholder={auto ? E2("Ej.: no prende, se quedó en la esquina con las intermitentes puestas", "E.g. it will not start, it stopped at the corner with the hazards on") : E2("Ej.: se reventó un tubo en el sótano, ya cerré la llave principal", "E.g. a pipe burst in the basement, I already shut the main valve")} /> : null}
-            {!p.nadie && p.onAcceso ? <CampoLf l={E2("Cómo entrar, si no estás (si quieres)", "How to get in, if you are not home (optional)")} value={p.acceso ?? ""} onChange={(e) => p.onAcceso!(e.target.value.slice(0, 80))} placeholder={E2("Ej.: puerta del lado, estoy en casa de la vecina", "E.g. side door, I am at the neighbor’s")} /> : null}
-            <section><h2>{E2("Fotos", "Photos")} {si}</h2><p className="lc-gris">{E2("Si puedes, una foto ayuda a que traigan lo que hace falta.", "If you can, a photo helps them bring what is needed.")}</p>
-              <FotosL es={es} fotos={p.fotos} max={3} subiendo={p.subiendo} subir={p.subir} quitar={p.quitar} /></section>
+            {p.casa ? <><h2>{E2("Tu casa", "Your home")}</h2><div className="lf-gru"><FilaLf i="pin" t={calle} d={resto.join(", ") || undefined} onClick={p.casa.al} off={p.casa.off} der={<span className="lc-b2">{p.casa.hay ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>} /></div></> : null}
+            {!p.nadie && p.vehiculos ? <><h2>{E2("Tu carro", "Your car")} {si}</h2><div className="lf-pils ur-aire" role="group" aria-label={E2("Tu carro", "Your car")}>{p.vehiculos.map((x) => <PildoraLf key={x.id} on={p.veh === x.id} onClick={() => p.onVeh?.(x.id)}>{x.t}</PildoraLf>)}<PildoraLf on={false} onClick={() => router.push(`/cuenta/vehiculos?volver=${encodeURIComponent("/emergencia?r=auto")}`)}><Ico n="mas" s={17} />{p.vehiculos.length ? E2("Otro", "Another") : E2("Agregar", "Add")}</PildoraLf></div></> : null}
+            {!p.nadie && p.onDest ? <CampoOpc es={es} l={E2("¿A dónde lo llevan?", "Where are they taking it?")} value={p.dest ?? ""} onChange={(x) => p.onDest!(x.slice(0, 120))} placeholder={E2("Taller Hermanos Peña", "Peña Brothers Auto")} /> : null}
+            {!p.nadie ? <CampoOpc es={es} area l={E2("Cuéntales", "Tell them")} value={p.nota} onChange={(x) => p.onNota(x.slice(0, 300))} ayuda={p.nota.length > 240 ? `${p.nota.length} / 300` : undefined} placeholder={auto ? E2("Estoy en la esquina con las luces puestas", "I am at the corner with my lights on") : E2("Se reventó un tubo en el sótano", "A pipe burst in the basement")} /> : null}
+            {tel ? <p className="lf-err" role="alert">{E2("Sin teléfonos. El que vaya ve el tuyo.", "No phone numbers. The one who comes sees yours.")}</p> : null}
+            {!p.nadie && p.onAcceso ? <CampoOpc es={es} l={E2("Cómo entrar", "How to get in")} value={p.acceso ?? ""} onChange={(x) => p.onAcceso!(x.slice(0, 80))} placeholder={E2("Puerta del lado", "Side door")} /> : null}
+            {!p.nadie ? <><h2>{E2("Fotos", "Photos")} {si}</h2><FotosL es={es} fotos={p.fotos} max={3} subiendo={p.subiendo} subir={p.subir} quitar={p.quitar} /><p className="pd-no">{E2("Ayuda a que traigan lo que hace falta.", "It helps them bring what is needed.")}</p></> : null}
             {p.error ? <AvisoLf tono="ro" alerta data-pieza="error-envio" caja={verAviso} t={p.error} /> : null}
             {p.tope.length ? <ListaLlamar L={lista} es={es} /> : null}
           </div>
           <aside className="lf-lado"><h2>{E2("Hoy no se cobra nada", "Nothing is charged now")}</h2>
-            <ComoL L={p.como} />
+            <p className="lc-gris">{E2("El primero que acepta, va. Ves su nombre, su precio y cuándo llega.", "The first to accept comes. You see their name, price and arrival time.")}</p>
             {p.rango && !p.cambio ? <div className="lf-caja ur-caja"><div className="lf-kv"><span>{E2("La salida", "The call-out")}</span><b>{p.rango}</b></div><div className="lf-kv"><span>{E2("Se paga", "You pay")}</span><b>{E2("Al terminar", "When done")}</b></div></div> : null}
+            <p className="lf-leg">{E2("Si hace falta más trabajo, te dan el precio antes.", "If more work is needed, they give you the price first.")}</p>
             <div className="lf-solo-c">{pie}</div></aside>
         </div>
       </div>

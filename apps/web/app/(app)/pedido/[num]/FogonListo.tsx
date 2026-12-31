@@ -6,6 +6,7 @@ import { useAncho } from "@/app/_ancho/Ancho";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { conRed, esFallo } from "@/lib/con-red";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { diaLargo } from "@/lib/encargos-comun";
 import { refrescar } from "@/lib/nativo/senal";
 import type { FogonPedido } from "@/lib/fogon-cliente";
 import type { PedidoVista } from "@/lib/pedir";
@@ -38,9 +39,9 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
   const dia1 = !!(hoy && f.codigo), [fechaL = "", horaL = ""] = [cuando.slice(0, cuando.lastIndexOf(", ")), cuando.slice(cuando.lastIndexOf(", ") + 2)];
   const horas = f.horas.map((h) => (h.id === f.hora ? { ...h, llena: false } : h)), dia = horas[0]?.fecha ?? "";
   if (limpio) {
-    const dirL = n.direccion ?? E2(`Zona de ${n.zona}`, `${n.zona} area`);
-    return <PedidoConFecha pantalla="FOGON-LISTO" p={p} es={es} dib={limpio} franja={franja} arriba={tx(f.titulo, es)} t={dia1 ? E2(`Hoy recoges a las ${horaL}`, `Pick up today at ${horaL}`) : E2("Pedido confirmado", "Order confirmed")} s={dia1 ? E2("Da tu código cuando te lo entreguen.", "Give your code when they hand it to you.") : E2(`Lo recoges: ${cuando}.`, `You pick it up: ${cuando}.`)}
-      codigo={f.codigo ? { v: f.codigo, nota: E2("Dilo solo cuando te entreguen tu pedido.", "Say it only when they hand you your order.") } : null} pasos={null} ya={0} guarda={guarda ? tx(guarda, es) : null} lugar={{ t: dirL, d: n.nombre, punto: llegar ? [n.lat!, n.lng!] : null, llegar }}
+    const dirL = n.direccion ?? n.zona, dF = p.encargo?.fecha ? diaLargo(p.encargo.fecha) : null, cuandoL = dF ? E2(`Lo recoges el ${dF.es.split(" de ")[0]} a las ${horaL}.`, `You pick it up ${dF.en} at ${horaL}.`) : E2(`Lo recoges: ${cuando}.`, `You pick it up: ${cuando}.`);
+    return <PedidoConFecha pantalla="FOGON-LISTO" p={p} es={es} dib={limpio} franja={franja} arriba={tx(f.titulo, es)} t={dia1 ? E2(`Hoy recoges a las ${horaL}`, `Pick up today at ${horaL}`) : E2("Pedido confirmado", "Order confirmed")} s={dia1 ? E2("Da tu código cuando te lo entreguen.", "Give your code when they hand it to you.") : cuandoL}
+      codigo={f.codigo ? { v: f.codigo, nota: null } : null} pasos={null} ya={0} guarda={guarda ? tx(guarda, es) : null} lugar={{ t: dirL, d: n.nombre, punto: llegar ? [n.lat!, n.lng!] : null, llegar }}
       cambio={null} decide={false} cancela={cancelaPedido(p) ? { l: E2("Cancelar", "Cancel"), d: p.encargo?.cancela.hasta ? E2(`Gratis hasta el ${p.encargo.cancela.hasta}`, `Free until ${p.encargo.cancela.hasta}`) : null } : null}
       hora={f.cambia ? { horas, sel: f.hora, ocupado, abierta: hoja, abrir: (x) => { setAviso(null); setHoja(x); }, guardar: (id) => void guardar(id) } : null} otras={null} fin={false} aviso={aviso} volver={() => router.push("/cuenta/pedidos")} ve={(x) => router.push(x)} />;
   }

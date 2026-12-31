@@ -63,7 +63,7 @@
   [data-lc] .cl-pag{padding-bottom:80px;max-width:1240px}
   [data-lc] .cl-cug{display:grid;grid-template-columns:232px minmax(0,1fr);gap:48px;align-items:start}
   [data-lc] .cl-cuc{max-width:760px;padding-top:4px}
-  [data-lc] .cl-menu{position:sticky;top:88px;display:flex;flex-direction:column;gap:1px;padding-top:26px;max-height:calc(100dvh - 90px);overflow-y:auto;scrollbar-width:thin}
+  [data-lc] .cl-menu{position:sticky;top:88px;display:flex;flex-direction:column;gap:1px;padding-top:26px}
   [data-lc] .cl-menu>:is(button,[role=link]){display:flex;align-items:center;gap:12px;min-height:44px;flex:none;padding:0 14px;border-radius:14px;font-weight:600;font-size:15.5px;cursor:pointer;box-sizing:border-box}
   [data-lc] .cl-menu>:is(button,[role=link]):hover{background:var(--s)}[data-lc] .cl-menu>[aria-current=page]{background:var(--vs);color:var(--vt)}
   [data-lc] .cl-menu>.cl-quien{min-height:56px;margin-bottom:8px}[data-lc] .cl-quien>span:first-child{width:36px;height:36px;border-radius:18px;background:var(--v);color:var(--b);display:grid;place-items:center;font-size:14px;font-weight:800;flex:none}[data-lc] .cl-quien b{display:block;line-height:1.2}[data-lc] .cl-quien small{font-size:12.5px}
@@ -73,7 +73,59 @@
   [data-lc] .cl-botones{justify-items:start}[data-lc] .cl-botones>*{min-width:240px}[data-lc] .cl-botones .cl-rojo{min-width:0}[data-lc] .cl-botones .lc-gde{width:auto}
   [data-lc] .cl-chat{min-height:55vh}[data-lc] .cl-escribir{position:sticky;margin-top:auto;padding:12px 0 14px}
 }
-/* La portada en el teléfono va sin el buscador bajo la cabecera, como el dibujo (la cabecera es del marco del cliente: aquí solo se esconde en esta pantalla). */
-@media(max-width:1023px){body:has([data-pantalla="USR-HOME"]) [data-cabecera-nueva] .lc-busq{display:none}}
 [data-lc] [data-screen-label="Chat · emergencia"]{top:56px;z-index:14;margin:0;background:var(--b)}
 @media(min-width:1024px){[data-lc] [data-screen-label="Chat · emergencia"]{top:74px}}
+/* 31 dic (MJ) · Medidas del dibujo aprobado */
+[data-lc] .cl-st{min-height:44px;margin-top:28px}[data-lc] .cl-gris{margin:4px 0 12px}
+[data-lc] .cl-yo{padding:8px 0 16px}
+[data-lc] .cl-v{max-width:none}[data-lc] .cl-v small{font-size:inherit}[data-lc] .cl-v small[data-ok]{color:var(--tl-lim-verde-tinta);font-weight:700}
+[data-lc] .cl-dia{width:66px;white-space:normal}
+[data-lc] .cl-ilus{background:var(--s)}[data-lc] .cl-ilus svg{width:56px;height:56px}[data-lc] .cl-favi{width:56px;height:56px;border-radius:16px}
+[data-lc] .cl-hora{flex:none;color:var(--g);font-size:14px}[data-lc] .cl-pto{width:10px;height:10px;border-radius:5px;background:var(--v);flex:none}
+[data-lc] .cl-rm[data-una] .cl-rt>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-lc] .cl-rm[data-avi] .cl-rt>small:first-of-type{color:var(--t)}
+[data-lc] .cl-vivos{display:grid;gap:10px;margin-top:14px}
+[data-lc] .cl-vivo{display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px 12px 12px;border-radius:22px;background:var(--t);color:var(--b);text-align:left}[data-lc] .cl-vivo small{color:inherit;opacity:.82}[data-lc] .cl-vivo>span:first-child{display:grid;flex:none}[data-lc] .cl-vivo[data-tl]{background:var(--vs);color:var(--t)}
+[data-lc] .cl-opc{display:block;width:100%;text-align:left}
+[data-lc] .cl-botones .lc-b2{min-height:44px;border-radius:22px}
+[data-lc] .cl-cuc .lf-nada{padding-top:26px}[data-lc] .cl-cuc .lf-nada svg{width:130px;height:130px}[data-lc] .cl-cuc .lf-nada .cl-dib svg{width:52px;height:52px}
+[data-lc] .cl-invita .lf-cod b{font-size:22px}
+[data-lc] .cl-rej{display:grid;gap:22px;margin-top:14px}
+[data-lc] .cl-rsn{padding:16px 0;border-bottom:1px solid var(--l)}[data-lc] .cl-rsn:last-child{border-bottom:0}[data-lc] .cl-rsn>button{display:flex;align-items:center;gap:14px;width:100%;text-align:left}[data-lc] .cl-rsn>p{margin-top:10px;overflow-wrap:anywhere}[data-lc] .cl-rsn>small{display:block;margin-top:8px}[data-lc] .cl-rsn .cl-es5{display:inline-flex;gap:1px;vertical-align:-2px;margin-right:4px}
+[data-lc] .cl-resp{margin-top:10px;padding:12px 14px;border-radius:16px;background:var(--s)}[data-lc] .cl-resp p{margin-top:2px;overflow-wrap:anywhere}
+[data-lc] .cl-hech{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}[data-lc] .cl-hech li{display:flex;gap:10px;align-items:flex-start}[data-lc] .cl-hech svg{flex:none;margin-top:2px;color:var(--tl-lim-verde-tinta)}
+[data-lc] .cl-abre{text-align:center;margin:0}[data-lc] .cl-glo small{font-size:13px;color:inherit;opacity:.75}
+[data-lc] .cl-enlace{color:var(--tl-lim-rojo);font-weight:700;min-height:44px;margin-top:10px}
+[data-lc] .cl-red{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none}
+[data-lc] .cl-hf .cl-gris{margin-top:10px}
+@media(min-width:1024px){[data-lc] .cl-rej{grid-template-columns:1fr 1fr}[data-lc] .cl-botones>*{min-width:220px}}
+[data-lc] .cl-sug{position:relative}[data-lc] .cl-sug>ul{position:absolute;left:0;right:0;top:100%;margin:6px 0 0;padding:6px;list-style:none;background:var(--b);border:1px solid var(--l);border-radius:16px;z-index:20}[data-lc] .cl-sug li{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 10px;border-radius:12px;cursor:pointer}[data-lc] .cl-sug li[aria-selected=true]{background:var(--s)}[data-lc] .cl-sug li b{display:block}[data-lc] .cl-mapa{margin-top:14px}
+[data-lc] .cl-autg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}[data-lc] .cl-autg button{padding:10px 14px 14px;border-radius:20px;border:2px solid var(--l);text-align:left;min-width:0;overflow-wrap:anywhere}[data-lc] .cl-autg button[aria-pressed=true]{border-color:var(--v)}[data-lc] .cl-autg button>span{display:grid;justify-items:center}[data-lc] .cl-autg b{display:block;margin-top:6px;line-height:1.25}
+[data-lc] .cl-datos{margin-top:14px}
+[data-lc] .cl-ret{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:var(--tl-lim-ambar-tinta)}[data-lc] .cl-ret>span{flex:1;min-width:0}[data-lc] .cl-ret b,[data-lc] .cl-ret small{display:block;color:inherit}
+
+/* 31 dic (MJ) · Lo rojo de la cuenta, sin foto, las parejas de botones y la computadora, como el dibujo */
+[data-lc] .cl-peli{border-radius:20px;background:var(--tl-lim-rojo-suave);color:var(--tl-lim-rojo-tinta);padding:16px;margin:14px 0}[data-lc] .cl-peli p{display:flex;gap:10px;line-height:1.35}[data-lc] .cl-peli p svg{flex:none}[data-lc] .cl-peli p>span{min-width:0;overflow-wrap:anywhere}[data-lc] .cl-peli>div{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}[data-lc] .cl-peli .lc-b1{background:var(--tl-lim-rojo-tinta)}
+[data-lc] .cl-cir[data-gente]{background:var(--v);color:var(--b)}[data-lc] .cl-sem .cl-rt>small{overflow-wrap:anywhere}
+[data-lc] .cl-apoyo{background:var(--tl-lim-aviso)}[data-lc] .cl-apoyo h2{font-size:21px}
+[data-lc] .cl-cuc .lf-nada{max-width:440px}
+[data-lc] .cl-botones[data-dos]{margin-top:14px}[data-lc] .cl-botones[data-dos] .lc-b2{min-height:52px;border-radius:26px}[data-lc] .cl-botones[data-dos]+.cl-gris{margin-top:12px}
+@media(min-width:1024px){
+  [data-lc] .cl-menu>:is(button,[role=link]):not([aria-current=page]){color:var(--tl-lim-tinta-suave)}
+  [data-lc] .cl-botones[data-dos]{grid-template-columns:1fr 1fr;justify-items:stretch}
+  [data-lc] .cl-autg{max-width:480px}
+}
+/* En una ventana baja el menú no cabe entero: se desliza solo, para llegar a «Ayuda». */
+@media(min-width:1024px) and (max-height:880px){[data-lc] .cl-menu{max-height:calc(100dvh - 90px);overflow-y:auto;scrollbar-width:thin}}
+[data-lc] .cl-mod{margin-top:16px}[data-lc] .cl-mod h3{margin:8px 0 6px;font-size:17px}[data-lc] .cl-mod>p{overflow-wrap:anywhere}[data-lc] .cl-mod>.lc-gde,[data-lc] .cl-mod>.lc-b2{margin-top:16px}[data-lc] .cl-mod .cl-kv>b{text-align:right;min-width:0;overflow-wrap:anywhere}
+[data-lc] .cl-datos .cl-kv,[data-lc] .cl-mod .cl-kv{border-bottom:0;padding:5px 0}[data-lc] .cl-datos .cl-kv>span,[data-lc] .cl-mod .cl-kv>span{color:var(--g)}[data-lc] .cl-ret.lf-aviso[data-tono]{background:var(--tl-lim-aviso)}[data-lc] .cl-autg b{margin-top:0}[data-lc] .cl-v small{font-size:15px}
+/* /avisos en la computadora va sin el menú de Mi cuenta: una sola columna al centro */
+@media(min-width:1024px){[data-lc] .cl-apoyo h2{font-size:24px}[data-lc] .cl-form+.cl-botones:has(.lc-gde){justify-items:stretch}[data-lc] .cl-form+.cl-botones .lc-gde{width:100%}
+  [data-lc][data-pantalla="APP-NOTIF"] .cl-menu{display:none}[data-lc][data-pantalla="APP-NOTIF"] .cl-cug{display:block}[data-lc][data-pantalla="APP-NOTIF"] .cl-cuc{max-width:712px;margin:0 auto}}
+/* El menú es solo de la computadora: mientras el navegador dice su ancho, en el teléfono no asoma */
+@media(max-width:1023px){[data-lc] .cl-menu{display:none}}
+[data-lc] .cl-datos .cl-kv>span,[data-lc] .cl-mod .cl-kv>span{flex:none}
+[data-lc] .cl-datos+.cl-gris{margin-top:12px}[data-lc] .cl-chips+.cl-gris{margin-top:10px}
+[data-lc] .cl-invita{padding:10px 0 0;gap:4px}[data-lc] .cl-invita>svg{width:120px;height:120px}[data-lc] .cl-invita h2{font-size:25px;margin:10px 0 6px}[data-lc] .cl-invita p{margin-top:6px;font-size:15px}[data-lc] .cl-invita .lf-cod{margin-top:32px}[data-lc] .cl-invita .lf-cod b{letter-spacing:.02em}
+/* Filas con interruptor o «Siempre», y Nombre con Apellido en la computadora: las medidas del modelo. */
+[data-lc] .cl-filas:has(.cl-sw)>.cl-r:not([data-neo]){min-height:62px;padding:10px 0;box-sizing:border-box;display:grid;align-items:center}
+@media(min-width:1024px){[data-lc] .cl-form:has(>[data-medio]):not(:has(>div:not([data-medio]))){max-width:520px}}

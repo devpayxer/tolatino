@@ -15652,6 +15652,9 @@ const guardianes = {
       const t = sinComent(f);
       if (!/useVerificacion\(/.test(t) || !/\{V\.hoja\}/.test(t) || !/V\.pide\(r, \(\) => \{ void \w+\(\); \}\)/.test(t)) falla(G, f, 0, "la pantalla abre la hoja del banco y vuelve a enviar lo mismo (useVerificacion, V.pide, {V.hoja})");
     }
+    // 31 dic (LV) · Las pantallas que cobran con dos vistas en el mismo archivo (la de hoy y la de cliente.limpio) llevan la hoja del banco en LAS DOS: con una sola, la otra se quedaba sin ella y nadie lo veía.
+    for (const f of ["n/[id]/pagar/Pagar.tsx", "cita/[num]/EstimadoCliente.tsx", "viaje/[num]/ViajeEstado.tsx", "venta/[enlace]/pagar/PagarFogon.tsx", "pastel/p/[id]/pagar/PagarPastel.tsx"].map((x) => `apps/web/app/(app)/${x}`))
+      if (existsSync(f) && (sinComent(f).match(/\{V\.hoja\}/g) ?? []).length < 2) falla(G, f, 0, "las dos vistas de la pantalla (la de hoy y la nueva) llevan la hoja del banco ({V.hoja})");
     if (existsSync(S)) {
       const s = sinComent(S);
       if (!/if \(await soltarVerificaciones\(s\.business_id\)\) return \{ ok: true \};/.test(s)) falla(G, S, 0, "antes de otro intento de Pro, la verificación vieja se mira (si ya cobró, no se cobra otra vez) y se suelta");

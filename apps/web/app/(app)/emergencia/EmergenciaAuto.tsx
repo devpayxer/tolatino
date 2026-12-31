@@ -19,6 +19,7 @@ import { LugarCarro } from "../../_dir/LugarCarro";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import type { DatosUrgencia } from "./limpio/Vista";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,7 +31,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 type Bi = { es: string; en: string };
 
-export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, dirs, vehiculos, dibujos = null }: { tipos: { ek: string; t: Bi }[]; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: Bi; telefono: string | null;
+export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, dirs, vehiculos, dibujos = null, abierta = null }: { abierta?: DatosUrgencia["abierta"]; tipos: { ek: string; t: Bi }[]; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: Bi; telefono: string | null;
   dirs: DirGuardada[]; vehiculos: { id: string; t: string; def: boolean }[]; dibujos?: Record<string, ReactNode> | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [lugar, setLugar] = useState<EntradaLugar | null>(null), [ek, setEk] = useState<string | null>(ek0), [nota, setNota] = useState(""), [dest, setDest] = useState("");
@@ -93,9 +94,9 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   const ayudaLugar = { es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." };
   if (dibujos) return <UrgenciaLimpia es={es} auto pantalla="APP-NEG-AUTO-EMERGENCIA" volver={volver} linea911={es ? linea911.es : linea911.en} dibujos={dibujos} tipos={tipos.map((x) => ({ ek: x.ek, t: es ? x.t.es : x.t.en }))} ek={ek} onEk={(k) => setEk(ek === k ? null : k)}
     rango={rango} n={o?.n ?? 0} buscando={!!lugar && !errLugar && (buscando || !o)} errLugar={lugar ? errLugar : null} nadie={nadie} sinNadie={sinNadie} llamarNegocio={llamar.length ? null : telefono}
-    lugar={<LugarL es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={ayudaLugar} />}
+    lugar={<LugarL es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={ayudaLugar} titulo={{ es: "¿Dónde está el carro?", en: "Where is the car?" }} />}
     vehiculos={vehiculos} veh={veh} onVeh={setVeh} dest={dest} onDest={ek === "u:grua" ? setDest : undefined} nota={nota} onNota={setNota} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={(id) => setFotos((L) => L.filter((z) => z.id !== id))}
-    como={como} falta={miss} error={error} llamar={nadie && !errLugar && !buscando ? llamar : []} tope={tope} cambio={cambio} onSi={() => void enviar(cambio ?? undefined)} onNo={noCambio} ocupado={ocupado} enviar={() => void enviar()} />;
+    abierta={abierta} falta={miss} error={error} llamar={nadie && !errLugar && !buscando ? llamar : []} tope={tope} cambio={cambio} onSi={() => void enviar(cambio ?? undefined)} onNo={noCambio} ocupado={ocupado} enviar={() => void enviar()} />;
   const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={noCambio} /> : nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div data-pieza="falta" className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}

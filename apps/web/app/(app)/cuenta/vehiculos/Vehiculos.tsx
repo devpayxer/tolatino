@@ -7,11 +7,14 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import * as UI from "@tolatino/ui";
-import type { ComponentType } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import type { Vehiculo } from "@/lib/vehiculos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { FormVehiculo, HojaVeh, SZ, campoDelError, datosDe, faltaVeh, formDe, formListo, formVacio, vehName, type ErrVeh, type FormVeh } from "../../n/[id]/Oficios";
+import { Hoja } from "@tolatino/ui/limpio-cliente";
+import { useLimpio } from "../limpio/Interruptor";
+import { Historial } from "./[id]/Historial";
 import { vehElegir, vehGuardar, vehMillaje, vehQuitar } from "./acciones";
 import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
 
@@ -22,9 +25,9 @@ export const mascara = (s: string | null) => (!s ? "" : `••${s.slice(s.lengt
 export const metaVeh = (v: Vehiculo, es: boolean) => [SZ(es)[v.size] ?? "", v.mileage != null ? `${v.mileage.toLocaleString("en-US")} mi` : "", v.tire ? `${es ? "gomas" : "tires"} ${v.tire}` : "",
   v.placa ? `${es ? "placa" : "plate"} ${mascara(v.placa)}` : "", v.vin ? `VIN ${mascara(v.vin)}` : ""].filter(Boolean).join(" · ").toUpperCase();
 
-export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs: Vehiculo[]; retiros: Record<string, number> }) {
+export function Vehiculos({ es, yo, vehs, retiros, det, dib }: { det?: Omit<ComponentProps<typeof Historial>, "es" | "yo"> | null /* dibujo nuevo: el que se está viendo, con lo suyo */; dib?: ReactNode; es: boolean; yo: Yo; vehs: Vehiculo[]; retiros: Record<string, number> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
+  const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition(), limpio = useLimpio();
   const [hoja, setHoja] = useState<null | { k: "veh"; id: string | null } | { k: "mi"; v: Vehiculo }>(null);
   const [f, setF] = useState<FormVeh>(formVacio()), [mi, setMi] = useState("");
   const [err, setErr] = useState(""), [errC, setErrC] = useState<ErrVeh>({});
@@ -63,6 +66,19 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
     { type: "note", tone: "info", ic: "lock", s: E2("Tus vehículos y su historial son tuyos: el taller solo ve el vehículo de su cita.", "Your vehicles and their history are yours: a shop only sees the vehicle on its own booking.") },
     vehs.length > 0 && { type: "acts", btns: [[E2("Agregar vehículo", "Add vehicle"), "primary", "plus", () => abrirVeh(null)]], cols: "minmax(0,260px)" },
   ];
+  if (limpio) {
+    const agregar = { ic: "plus", l: E2("Agregar", "Add"), aria: E2("Agregar vehículo", "Add vehicle"), on: () => abrirVeh(null) }, v = det?.v;
+    const rejilla: Bloque = { type: "pieza", el: <div className="cl-autg">{vehs.map((x) => <button key={x.id} type="button" aria-pressed={x.id === v?.id} onClick={() => router.push(`/cuenta/vehiculos?v=${x.id}`, { scroll: false })}><span aria-hidden="true">{dib}</span><b>{vehName(x, es).replace(/^(\d{4}) (.+)$/, "$2 $1")}</b><small>{x.mileage != null ? `${x.mileage.toLocaleString("en-US")} ${E2("millas", "miles")}` : E2("Sin millaje", "No mileage")}</small></button>)}</div> };
+    return (<>
+      {det && v ? <Historial key={v.id} {...det} es={es} yo={yo} uiDe={ui} arriba={[rejilla]} act={agregar} mas={[["edit", E2("Editar", "Edit"), () => abrirVeh(v)], ...(v.def ? [] : [["check", E2("Usar primero", "Use first"), () => usar(v)] as [string, string, () => void]]), ["close", E2("Quitar vehículo", "Remove vehicle"), () => quitar(v)]]} />
+        : <Marco es={es} code="USR-VEHICULOS" back="/cuenta" t={E2("Mis vehículos", "My vehicles")} s="" act={agregar} blocks={[{ type: "empty", dib, ic: "car", t: E2("Sin vehículos", "No vehicles"), s: E2("Agrégalo una vez y cada taller sabe qué carro es.", "Add it once and every shop knows which car it is."), cta: E2("Agregar vehículo", "Add vehicle"), onCta: () => abrirVeh(null) }]} yo={yo} ui={ui} />}
+      {hoja?.k === "veh" ? <Hoja t={hoja.id ? E2("Editar vehículo", "Edit vehicle") : E2("Agregar vehículo", "Add vehicle")} cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar} data-screen-label="Mis vehículos · vehículo" pie={<button type="button" className="lc-gde" disabled={!formListo(f) || ocupado} onClick={guardar}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</button>}>
+        {err ? <div role="alert" ref={verAviso} className="lf-aviso" data-tono="ro"><p>{err}</p></div> : null}
+        <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} setErrC={setErrC} />
+        <p className="cl-gris">{E2("Tus vehículos y su historial son tuyos: el taller solo ve el vehículo de su cita.", "Your vehicles and their history are yours: a shop only sees the vehicle on its own booking.")}</p>
+        {!formListo(f) ? <p data-te-falta="" className="cl-gris">{faltaVeh(es, f).replace(/ · /g, ", ")}</p> : null}</Hoja> : null}
+    </>);
+  }
   return (<>
     <Marco es={es} code="USR-VEHICULOS" back="/cuenta" t={E2("Mis vehículos", "My vehicles")} s={E2("SU MILLAJE, SU HISTORIAL Y SUS RETIROS", "MILEAGE, HISTORY AND RECALLS")}
       act={{ ic: "plus", l: E2("Agregar", "Add"), on: () => abrirVeh(null) }} blocks={blocks} yo={yo} ui={ui} />

@@ -18,12 +18,14 @@ import { LineaTr, useTraducir } from "../../../Traducir";
 import type { Conversacion, Msj } from "@/lib/mensajes";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { cuando, sistema } from "../Mensajes";
-import { diaCorto } from "../../fechas";
+import { diaCorto, diaL, horaDe } from "../../fechas";
 import { mensajeEnviar, mensajeReportar, mensajesNuevos } from "../acciones";
 import { useAhora } from "@/lib/ahora";
 import { normalizarDatos } from "@/lib/texto-datos";
 import { useMensajesVivo } from "@/lib/vivo-cliente";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { Ico } from "@tolatino/ui/limpio-formas";
+import { HojaForma } from "../../limpio/HojaForma";
 import { useLimpio, useRotulo } from "../../limpio/Interruptor";
 
 // Un teléfono son 10 dígitos (con +1 delante o no); una tarjeta (13–19) no es un teléfono: el servidor la tapa como Soporte (9m).
@@ -46,7 +48,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
     else ui.toast(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "The photo could not be uploaded."));
   };
   const fin = useRef<HTMLDivElement>(null), ultimo = msjs.length ? msjs[msjs.length - 1]!.id : "0";
-  useEffect(() => { fin.current?.scrollIntoView({ block: "end" }); }, [msjs.length]);
+  useEffect(() => { const g = limpio ? document.querySelector(".cl-chat > :last-child") : null; if (g && g.getBoundingClientRect().bottom < window.innerHeight - 120) return; fin.current?.scrollIntoView({ block: "end" }); }, [msjs.length, limpio]); // si el último ya se ve, no se baja: el nombre del negocio queda a la vista
   // 9m · En vivo (SSE propio, /api/vivo): cuando llega algo a ESTA conversación se trae lo nuevo; al conectarse (y al volver de un corte), una vez.
   const traer = useRef<() => void>(() => undefined);
   traer.current = () => {
@@ -110,6 +112,24 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
     onFoto: () => file.current?.click(), fotoL: E2("Agregar una foto", "Add a photo"), subiendo: subiendo ? E2("Subiendo la foto…", "Uploading the photo…") : null,
     adj: foto ? { url: foto.url, quitar: () => setFoto(null), quitarL: E2("Quitar foto", "Remove photo"), nota: foto.revision ? E2("To’Latino la revisa antes de que se vea.", "To’Latino reviews it before it shows.") : undefined } : null,
   });
+  const [motivo, setMotivo] = useState(""); // dibujo nuevo · por qué se reporta
+  if (limpio) {
+    const hora = (iso: string) => { const dd = diaL(iso, yo.tz, es, ahora); return ahora - Date.parse(iso) < 60000 ? E2("Ahora", "Now") : dd === E2("Hoy", "Today") ? horaDe(iso, yo.tz, es) : `${dd}, ${horaDe(iso, yo.tz, es)}`; };
+    const L = B.filter((b) => b.type === "pieza" || b.type === "chat" || (b.type === "note" && !!c.salud && b.ic === "shield")).map((b): Bloque => (b.type !== "chat" ? b : { ...b, ph3: E2("Escribe un mensaje", "Write a message"),
+      abierto: c.negocio.abierto ? E2("Abierto ahora", "Open now") : E2("Cerrado. Contesta cuando abra", "Closed. They reply when they open"), hueco: msjs.length ? undefined : E2("Escríbele. Te contesta aquí y te avisamos.", "Write to them. They reply here and we let you know."),
+      msgs: (msjs.length ? b.msgs : []).map((m, i) => { const x = msjs[i]; return x ? { ...m, suave: x.de === "system" || m.suave, arriba: x.de !== "auto" ? undefined : x.compa ? E2(`El Compa, IA de ${c.negocio.nombre}`, `El Compa, ${c.negocio.nombre}'s AI`) : E2("Respuesta automática", "Automatic reply"),
+        hora: `${x.de === "business" && x.quien ? `${x.quien}, ` : ""}${x.fotoEst === "revision" && x.de === "user" ? E2("En revisión, ", "Under review, ") : ""}${hora(x.at)}` } : m; }) }));
+    const RZ = [...(msjs.some((m) => m.compa) ? [["compa", E2("Una respuesta de El Compa", "An El Compa reply")]] : []), ["spam", E2("Spam o publicidad", "Spam or ads")], ["off", E2("Ofensivo o amenaza", "Offensive or threat")], ["pii", E2("Pide datos o dinero", "Asks for data or money")], ["otro", E2("Otra cosa", "Something else")]] as [string, string][];
+    const mandar = () => start(async () => { const r = await conRed(() => mensajeReportar(hilo!, motivo as "spam", "")); setRep(false); setMotivo(""); ui.toast(r.ok ? E2("Gracias. Lo revisamos en 48 horas", "Thank you. We review it within 48 hours") : (es ? r.msg.es : r.msg.en)); });
+    return (<>
+      <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />
+      <Marco es={es} code="USR-MENSAJES" t={c.negocio.nombre} s="" back="/cuenta/mensajes" blocks={L} yo={yo} ui={ui}
+        der={<>{c.negocio.telefono ? <a className="cl-red" aria-label={E2("Llamar", "Call")} href={`tel:${c.negocio.telefono}`}><Ico n="tel" /></a> : null}<button type="button" className="cl-red" aria-label={E2("Más", "More")} onClick={() => ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: [["store", E2("Ver el negocio", "See the business"), () => router.push(`/n/${c.negocio.id}`)], ...(hilo ? [["help", E2("Reportar conversación", "Report conversation"), () => setRep(true)] as [string, string, () => void]] : [])] })}><span aria-hidden="true">•••</span></button></>} />
+      {rep && hilo ? <HojaForma es={es} t={E2("¿Por qué la reportas?", "Why are you reporting it?")} cerrar={() => setRep(false)} bloques={[{ type: "form", fields: [{ k: E2("Escoge", "Choose"), v: "", onV: () => undefined, chips: RZ.map(([k, l]) => ({ l, on: motivo === k, onClick: () => setMotivo(k) })) }] },
+        { type: "note", s: E2("To'Latino solo la lee si la reportas.", "To'Latino only reads it if you report it.") }, { type: "acts", btns: [[E2("Reportar", "Report"), "primary", "", mandar, !motivo || pend]] }]} /> : null}
+      <div ref={fin} />
+    </>);
+  }
   return (
     <>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />

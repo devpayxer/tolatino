@@ -18,6 +18,7 @@ import { Marco } from "../../../../venta/[enlace]/Marco";
 import { Aviso, Donde, Resumen } from "../../../../venta/[enlace]/piezas";
 import { cuentaPastel, pagarPastel } from "../../../acciones";
 import { cargosDe } from "../../../cargos";
+import { cargosF } from "../../../../pago/limpio/cuenta-fecha";
 import { alergiaTexto, Button, caja, Icon, K, largo, mayus, Miniatura, tx } from "../../../piezas";
 
 /* 30 dic (MG) · El dibujo nuevo, detrás de cliente.limpio: la misma lógica con otra vista, que solo se baja encendida. */
@@ -71,15 +72,15 @@ export function PagarPastel({ v, pago0, es, tarjeta: T, acepta, limpio }: Props)
   const nota = `${E2("Para tu pedido de ", "For your order of ")}${usd(c ? c.total : p.cents)}. ${E2("Se cobra ahora.", "Charged now.")}`;
   const usar = (t: Tarjeta, nueva?: Tarjeta) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); };
   const tipL = ([["p15", "15%"], ["p18", "18%"], ["p20", "20%"]] as const).map(([k, l]) => ({ k, l, m: usd(Math.round((p.cents * Number(k.slice(1))) / 100)) }));
-  if (limpio) return <PagoNuevo es={es} pantalla="PASTEL-PAGAR" paso={null} que={nombre} de={v.negocio.nombre} volver={() => router.push(ruta)} reloj={null} dl={dl} modo={null} cuando={null}
-    fija={{ t: mayus(largo(v.para, es, dl)), d: dl ? E2("Te lo llevan", "Delivered to you") : E2("Lo recoges", "You pick it up"), cambiar: null }}
-    lugar={dl ? null : { t: P?.dirLocal ?? E2(`Zona de ${v.negocio.zona}`, `${v.negocio.zona} area`), d: P?.dirLocal ? v.negocio.nombre : E2("La dirección se ve al pagar.", "The address shows once you pay.") }}
+  if (limpio) return <PagoNuevo es={es} pantalla="PASTEL-PAGAR" que={E2(`${nombre}, ${v.porciones} porciones`, `${nombre}, ${v.porciones} servings`)} de={v.negocio.nombre} volver={() => router.push(ruta)} reloj={null} dl={dl} modo={null} cuando={null}
+    fija={{ t: mayus(largo(v.para, es, dl)), d: dl ? E2("Te lo llevan", "Delivered to you") : E2("Lo recoges", "You pick it up") }}
+    lugar={dl ? null : { t: P?.dirLocal ?? v.negocio.zona, d: P?.dirLocal ? v.negocio.nombre : E2("La dirección exacta te sale al pagar", "You get the exact address when you pay") }}
     dir={dl ? { t: dir ? dir.street : E2("Agrega tu dirección", "Add your address"), d: dir ? dir.apt ?? "" : E2("A dónde te lo llevan", "Where to deliver"), hay: !!dir, ir: irDir } : null}
-    lineas={[{ q: 1, n: nombre, sum: [E2(`${v.porciones} porciones.`, `${v.porciones} servings.`), ops].filter(Boolean).join(" "), p: usd(p.cents), foto }]} mas={null}
+    lineas={[{ q: 1, n: nombre, sum: [E2(`${v.porciones} porciones`, `${v.porciones} servings`), v.sabor && v.relleno ? E2(`${tx(v.sabor, true).toLowerCase()} con ${tx(v.relleno, true).toLowerCase()}`, `${tx(v.sabor, false).toLowerCase()} with ${tx(v.relleno, false).toLowerCase()}`) : v.sabor || v.relleno ? tx(v.sabor ?? v.relleno, es).toLowerCase() : "", alergiaTexto(v, es) ? E2(`alergia: ${alergiaTexto(v, es).toLowerCase()}`, `allergy: ${alergiaTexto(v, es).toLowerCase()}`) : ""].filter(Boolean).join(", "), p: usd(p.cents), foto }]} mas={null}
     propina={P?.pideProp ? { ops: tipL, k: tip, otra: tipAmt, monto: c ? usd(c.propina) : null, elegir: setTip, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); } } : null}
     pago={{ tarjeta, declinada, abrir: () => setHoja(true), abierta: hoja, cerrar: () => setHoja(false), tarjetas, modo: T?.modo ?? null, pk: T?.pk ?? null, nota, usar }} avisame={null}
-    cargos={cargos} total={c ? usd(c.total) : null} cancela={cancelaT} acepta={acepta} errores={[mal, error]} aviso={aviso} hojas={V.hoja}
-    boton={{ t: ocupado ? E2("Enviando…", "Sending…") : E2("Pagar", "Pay"), m: c && !ocupado ? usd(c.total) : null, off: !puede || ocupado, onClick: () => void pagar() }} />;
+    cargos={c ? cargosF(c, E2, dl) : [[E2("Comida", "Food"), usd(p.cents)]]} total={c ? usd(c.total) : null} cancela={cancelaT} acepta={acepta} errores={[mal, error]} aviso={aviso} hojas={V.hoja}
+    boton={{ t: ocupado ? E2("Enviando", "Sending") : E2("Pagar", "Pay"), m: c ? usd(c.total) : null, off: !puede || ocupado, onClick: () => void pagar() }} />;
   const izq = (
     <>
       <div className={`${caja} flex items-center gap-3.5`}>{v.fotoIds[0] ? <Miniatura src={urlFotoPrivada(v.fotoIds[0])} /> : null}<div className="min-w-0"><div className="text-[15px] font-bold">{nombre} · {E2(`${v.porciones} porciones`, `${v.porciones} servings`)}</div>{ops ? <div className="mt-1 break-words text-[12.5px] font-medium leading-[1.45] text-ink/65">{ops}</div> : null}</div></div>

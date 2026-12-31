@@ -47,8 +47,7 @@ export function Vencido({ x, v, es, limpio }: { x: VencidoV; v: VentaV; es: bool
   const c = x.cuenta, subtotal = x.caben.reduce((a, l) => a + l.cents, 0);
   const cargos: [string, string][] = c ? [["Subtotal", usd(c.sub)], [E2("Impuesto", "Tax"), usd(c.tax)], ...(c.servicio ? [[E2("Cargo de servicio", "Service fee"), usd(c.servicio)] as [string, string]] : [])] : [["Subtotal", usd(subtotal)]];
   if (limpio) return <VencidoNuevo es={es} dib={limpio} venta={tx(v.titulo, es)} dice={diceSinCobro(E2)} volver={() => router.push(ruta)} ocupado={ocupado} apartar={x.entra.length ? () => void apartar() : null} aviso={msg}
-    lineas={x.lineas.map((l) => ({ p: l.p, q: l.q, n: tx(l.n, es), foto: foto(l.p), hay: l.caben > 0 ? hay(l) : null, anotada: espera.includes(l.p), anotar: () => void anotar(l.p, l.q) }))}
-    caben={x.caben.map((l) => ({ q: l.q, n: tx(l.n, es), sum: sub(l).replaceAll(" · ", ", "), p: usd(l.cents), foto: foto(l.p) }))} cargos={cargos} total={c ? usd(c.total) : null} />;
+    lineas={x.lineas.map((l) => ({ p: l.p, q: l.q, n: tx(l.n, es), foto: foto(l.p), hay: l.caben > 0 ? hay(l) : null, anotada: espera.includes(l.p), anotar: () => void anotar(l.p, l.q) }))} entero={x.lineas.every((l) => l.caben >= l.q)} />;
   const izq = (
     <>
       <div className="rounded-[22px] border border-line bg-white p-5 lg:p-6">

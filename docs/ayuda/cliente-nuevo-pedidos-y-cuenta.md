@@ -9,7 +9,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (pag
 
 ## Cómo se usa
 1. **Pagar:** revisa cómo lo quieres, a dónde va, la propina y con qué pagas. Toca cada línea para cambiarla. El botón de abajo dice el total.
-2. **La propina** se elige en porcentaje y debajo ves cuánto es. **Otra** te deja escribir el monto.
+2. **La propina** se elige en porcentaje y debajo ves cuánto es. **Otra** te deja escribir el monto. **Nada** es sin propina.
 3. **Tu pedido:** arriba dice en qué va y a qué hora llega o está listo. Más abajo están el recibo, escribir al negocio, la ayuda y cancelar, si todavía se puede.
 4. **Tus citas y reservas** están en Mi cuenta › Reservas. Toca una para cambiarla, cancelarla o pedir ayuda.
 5. **Mi cuenta** junta tus pedidos, reservas, boletos, guardados, reseñas, empleos, mensajes y cotizaciones. Debajo están tu perfil, pagos, direcciones, casa, vehículos, seguros y ajustes.
@@ -21,7 +21,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (pag
 | Tocas pagar dos veces | Se manda una sola vez y se cobra una sola vez. |
 | Tu banco pide confirmar | Se abre la ventana de tu banco. Si no la confirmas, no se cobra. |
 | Tu banco no aprueba la tarjeta | Te lo dice y puedes escoger otra. No se cobró nada. |
-| El negocio todavía no acepta | El dinero está apartado en tu tarjeta, sin cobrar. Si no acepta, se suelta. |
+| El negocio todavía no acepta | El dinero está apartado en tu tarjeta. Se cobra cuando el negocio acepte. Si no acepta, se suelta. Si pueden contestar después de la hora de tu pedido, no te decimos a qué hora llega hasta que acepten. |
 | El pedido se tarda | La pantalla te lo dice y te ofrece lo que puedes hacer: esperar, aceptar la hora nueva o cancelar. |
 | La preparación ya empezó | Ya no se cancela desde la app. Escribe al negocio o pide ayuda. |
 | Cancelas una cita | Antes de confirmar ves si te cuesta algo y cuánto. |
@@ -42,7 +42,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (pag
 
 ### How to use it
 1. **Checkout:** review how you want it, where it goes, the tip and how you pay. Tap a line to change it. The button at the bottom shows the total.
-2. **The tip** is chosen as a percentage, with the amount below it. **Other** lets you type an amount.
+2. **The tip** is chosen as a percentage, with the amount below it. **Other** lets you type an amount. **None** means no tip.
 3. **Your order:** the top says how it is going and when it arrives or is ready. Below are the receipt, messaging the business, help, and canceling if it is still possible.
 4. **Your bookings** are in My account › Bookings. Tap one to change it, cancel it or get help.
 5. **My account** gathers your orders, bookings, tickets, saved items, reviews, jobs, messages and quotes. Below are your profile, payments, addresses, home, vehicles, insurance and settings.
@@ -54,7 +54,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (pag
 | You tap pay twice | It is sent once and charged once. |
 | Your bank asks you to confirm | Your bank's window opens. If you do not confirm, nothing is charged. |
 | Your bank does not approve the card | It tells you, and you can choose another one. Nothing was charged. |
-| The business has not accepted yet | The money is held on your card, not charged. If they do not accept, it is released. |
+| The business has not accepted yet | The money is held on your card. It is charged when the business accepts. If they do not accept, it is released. If they can answer after your order's time, we do not say when it arrives until they accept. |
 | The order is running late | The screen says so and offers what you can do: wait, accept the new time or cancel. |
 | Preparation already started | It can no longer be canceled in the app. Message the business or ask for help. |
 | You cancel a booking | Before confirming you see whether it costs anything and how much. |

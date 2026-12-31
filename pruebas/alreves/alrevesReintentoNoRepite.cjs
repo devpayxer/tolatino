@@ -44,6 +44,7 @@ const casos = [
   [L + 'viajes.ts', 'await cerrarLlave(c,', 'await cerrarLlave(db(),', 'un motor no cierra la llave'],
   [N + 'viaje/ViajeBooking.tsx', 'await llave.lista()', 'null', 'la pantalla no pide su llave'],
   [N + 'pagar/Pagar.tsx', '      {llave.hoja}\n', '', 'la pantalla no pide su llave'],
+  [N + 'pagar/Pagar.tsx', '{V.hoja}{llave.hoja}</>', '{V.hoja}</>', 'la pantalla no pide su llave'],
   [A + 'admin/Transacciones.tsx', 'llave.mandar((clave) => conRedAdm(() => devolverTx(', 'llave.mandar(() => conRedAdm(() => devolverTx(', 'la hoja que mueve dinero no lleva'],
   [A + '(app)/eventos/pagar/[apartado]/page.tsx', 'if (p.estado === "converted" && p.numero)', 'if (p.numero === "")', 'los boletos: el apartado es la llave'],
   [N + 'noche/Reservar.tsx', 'clave = llave.clave;', 'clave = { current: uuid() };', 'una pantalla nueva hace su propia llave'],

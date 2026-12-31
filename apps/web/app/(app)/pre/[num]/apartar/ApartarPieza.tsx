@@ -27,7 +27,7 @@ const exacto = (c: number) => usd(c); // la regla única del dinero: «$99», «
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 
-export function ApartarPieza({ o, es, limpio = false }: { o: OpcionesPieza; es: boolean; limpio?: boolean }) {
+export function ApartarPieza({ o, es, limpio = false, sub, cerrar }: { o: OpcionesPieza; es: boolean; limpio?: boolean; sub?: string /* condición y garantía */; cerrar?: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), num = o.numero;
   const [nota, setNota] = useState(""), [sms, setSms] = useState(true), [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
@@ -53,8 +53,8 @@ export function ApartarPieza({ o, es, limpio = false }: { o: OpcionesPieza; es: 
   const ponDia = (id: string) => { setI(Number(id.slice(1))); setH(null); }, ponHora = (t: string) => { const m = dia?.horas.find((z) => hL(z) === t); if (m != null) setH(m); }, volver = () => router.push(`/pre/${num}`);
   const llegan = o.desde > 0 ? E2(`La consiguen en ${o.desde} días: eliges desde ese día.`, `They can get it in ${o.desde} days: you pick from that day.`) : null, guardan = E2(`Te la guardan ${o.horas} horas desde esa hora.`, `They hold it ${o.horas} hours from that time.`);
   const smsT = E2("Avisos por SMS", "Text updates"), smsD = E2("Cuando el negocio te la confirme. Antes de que venza te avisamos en la app.", "When the business confirms it. Before it expires we let you know in the app.");
-  if (limpio) return <ApartarL es={es} volver={volver} pieza={o.pieza} negocio={o.negocio.nombre} foto={o.negocio.foto} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow) }))} dia={`d${i}`} onDia={ponDia} ayuda={llegan} horas={(dia?.horas ?? []).map(hL)} hora={h != null ? hL(h) : null} onHora={ponHora} guarda={guardan}
-    nota={nota} onNota={setNota} sms={sms} onSms={() => setSms(!sms)} smsT={smsT} smsD={smsD} filas={filas.map(([k, v]) => [enFrase(k), v === "—" ? E2("Sin escoger", "Not chosen") : v.replaceAll(" · ", ", ")])} falta={miss} error={error} ocupado={ocupado} enviar={() => void enviar()} capas={llave.hoja} />;
+  if (limpio) return <ApartarL es={es} volver={cerrar ?? volver} pieza={o.pieza} negocio={o.negocio.nombre} sub={sub ?? o.negocio.nombre} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow) }))} dia={`d${i}`} onDia={ponDia} espera={o.desde} horas={(dia?.horas ?? []).map(hL)} hora={h != null ? hL(h) : null} onHora={ponHora} guarda={o.horas} donde={filas.find(([k]) => k === E2("DÓNDE", "WHERE"))![1]}
+    nota={nota} onNota={setNota} sms={sms} onSms={() => setSms(!sms)} precio={exacto(ll ? o.total : o.precio)} cada={ll ? E2(`${exacto(o.precio)} cada una, instalada`, `${exacto(o.precio)} each, installed`) : null} error={error} ocupado={ocupado} enviar={() => void enviar()} capas={llave.hoja} />;
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>

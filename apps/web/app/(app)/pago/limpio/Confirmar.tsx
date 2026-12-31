@@ -9,7 +9,7 @@ export function ConfirmarL({ es, dibujo, t, d, abrir, ir, irT }: { es: boolean; 
   return (
     <main data-lc="" data-pantalla="PAGO-VERIFICAR" className="lf-raiz"><div className="lf-pag lf-media">
       <BarraLf t={E2("Confirmar el pago", "Confirm payment")} atrasL={irT} onAtras={ir} />
-      <div className="lf-nada">{dibujo}<h1>{t}</h1><p>{d}</p>
+      <div className="lf-nada">{dibujo}<h2>{t}</h2><p>{d}</p>
         {abrir ? <button type="button" className="lc-gde" onClick={abrir}>{E2("Confirmar con mi banco", "Confirm with my bank")}</button> : null}
         <button type="button" className={abrir ? "lc-b2" : "lc-gde"} onClick={ir}>{irT}</button></div>
     </div></main>);

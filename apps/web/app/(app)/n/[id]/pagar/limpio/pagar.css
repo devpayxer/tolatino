@@ -1,0 +1,8 @@
+/* Pagar del dibujo aprobado: lo que las piezas comunes no traen. Todo cuelga de [data-lc]. */
+[data-lc] .lf-lado .lf-kvb{min-height:0;line-height:inherit;position:relative}[data-lc] .lf-lado .lf-kvb::after{content:"";position:absolute;inset:-10px -8px}
+[data-lc] .pg-dice{font-size:17px;padding:10px 0}[data-lc] .pg-llega{margin-bottom:14px}
+[data-lc] .lf-dosb+.lf-gru>.lf-mapa:first-child{margin-top:0}
+[data-lc] .pg-dirs .lf-opc>input{order:1}[data-lc] .pg-dirs .lf-opc>.lc-red{order:2}
+/* El mapa de Recoger llena su caja, sin la línea vacía del nombre: 180 en el teléfono y 220 (lo que cubren las teselas) en la computadora. */
+[data-lc] .lf-gru>.lf-mapa [data-pieza=mini-mapa]>div>div:first-child:not(:last-child){display:none!important}[data-lc] .lf-gru>.lf-mapa [data-pieza=mini-mapa]>div>div{height:180px!important}
+@media(min-width:1024px){[data-lc] .lf-gru>.lf-mapa{height:220px}[data-lc] .lf-gru>.lf-mapa [data-pieza=mini-mapa]>div>div{height:220px!important}}

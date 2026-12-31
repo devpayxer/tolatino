@@ -18,9 +18,9 @@ export type DatosPagar = {
   cantidad: ((i: number, d: 1 | -1) => string | null) | null; resumenDe: (l: Linea) => string; precioDe: (l: Linea) => number;
   dl: boolean; modo: Modo; modos: Modo[]; elegirModo: (k: Modo) => void; hayEnc: boolean; paraOtro: boolean; enP: boolean; conF: boolean; conAlcohol: boolean;
   minutos: { delivery: string | null; pickup: string | null }; soloEntrega: boolean; soloRecoger: boolean; sinEntrega: string | null;
-  dir: { id: string; label: string; street: string; apt: string | null } | null; dirs: DirPagar[]; elegirDir: (id: string) => Promise<boolean>; irDirecciones: (nueva: boolean) => void;
+  dir: { id: string; label: string; street: string; apt: string | null } | null; dirs: DirPagar[]; elegirDir: (id: string) => Promise<boolean>; irDirecciones: (nueva: boolean) => void; editarDir: (id: string) => void;
   local: { t: string; d: string; mapa: { lat: number; lng: number } | null; llegar: (() => void) | null };
-  cuando: string; whenL: string; whenSub: string; chips: { l: string; v: string }[]; elegirCuando: (v: string) => void; hastaL: string | null; otroDia: boolean; elegirOtro: (on: boolean) => void; canOrd: boolean;
+  cuando: string; whenL: string; whenSub: string; chips: { l: string; v: string }[]; elegirCuando: (v: string) => void; hastaL: string | null; otroDia: boolean; elegirOtro: (on: boolean) => void; canOrd: boolean; hoyF: string /* hoy en el reloj del negocio */; mirarDias: (on: boolean) => void; soloAntes: boolean; millas: number | null;
   fechas: { cargando: boolean; error: string | null; dias: DiaPagar[]; diaE: string | null; diaOk: DiaPagar | null; horaOk: string | null; horas: { h: string; t: string; llena: boolean }[]; elegirDia: (d: string) => void; elegirHora: (h: string) => void; paraE: string | null; cancela: string | null; contesta: string | null; err: string | null; mezcla: boolean };
   parada: { par: ParadaVista; paradas: ParadaVista[]; hp: HorasParada | null; local: boolean; elegir: (id: string | null) => void } | null;
   fuera: string | null; bloqueo: string; aviso: string | null; pct: string | null;
@@ -33,7 +33,7 @@ export type DatosPagar = {
   error: { msg: string; menu: boolean; aqui?: true } | null; sinPedidos: boolean; cerrado: { t: string; s: string | null }; corregir: (() => void) | null; soloP: string; aRecoger: (() => void) | null;
   pago: { modo: ModoTarjeta; pk: string | null } | null; conTarjeta: boolean; hayTarjeta: boolean; hayEfectivo: boolean; elegirPago: (k: "card" | "cash") => void; tarjetas: Tarjeta[]; tarjeta: Tarjeta | null; declinada: string | null; usar: (t: Tarjeta, nueva?: Tarjeta) => void; hoja: boolean; setHoja: (b: boolean) => void; notaTarjeta: string;
   cupon: { puesto: { code: string; off: number } | null; en: string; escribe: (s: string) => void; err: string; busca: boolean; aplicar: () => Promise<boolean>; quitar: () => void };
-  k: { sub: number; envio: number; propina: number | null; impL: string; imp: number; servicio: number; pequeno: number; total: number; cuantos: string; explica: string };
+  k: { sub: number; envio: number; propina: number | null; imp: number; servicio: number; pequeno: number; total: number; explica: string };
   hold: string; sinRecogerNadie: string | null; cta: string; enviando: boolean; quieto: boolean; enviar: () => void; acepta: boolean;
   hojas: ReactNode;
 };

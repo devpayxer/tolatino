@@ -5,9 +5,11 @@ import { CampoDineroLf } from "@tolatino/ui/limpio-formas";
 import { useState } from "react";
 import { cajaDinero, LIM_NUM } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import "./propina.css";
 
-export function OtraPropina({ es, de, cierra, poner }: { es: boolean; de: string; cierra: () => void; poner: (v: string) => void }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [v, setV] = useState(de), { type: _, ...c } = cajaDinero(E2, { k: E2("Monto de la propina", "Tip amount"), val: v, onChange: setV, cero: true, ...LIM_NUM.propina }), bien = !!v && !!c.leido?.ok;
-  return <Hoja t={E2("Otra propina", "Another tip")} cerrarL={E2("Cerrar", "Close")} onCerrar={cierra} pie={<button type="button" className="lc-gde" disabled={!bien} onClick={() => { poner(v); cierra(); }}>{bien ? E2("Dejar esta propina", "Leave this tip") : E2("Escribe cuánto", "Enter an amount")}</button>}>
-    <div data-propina-otra><CampoDineroLf {...c} max={8} ayuda={E2("Hasta $100. Con 0 no dejas propina.", "Up to $100. With 0 you leave no tip.")} /></div></Hoja>;
+/* nota: para quién es, dicho por la pantalla que la abre. */
+export function OtraPropina({ es, de, cierra, poner, nota }: { es: boolean; de: string; cierra: () => void; poner: (v: string) => void; nota?: string }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [v, setV] = useState(de), c = cajaDinero(E2, { k: E2("Monto de la propina", "Tip amount"), val: v, onChange: setV, cero: true, ...LIM_NUM.propina }), l = c.leido, bien = !!v && !!l?.ok;
+  return <Hoja t={E2("Otra propina", "Another tip")} cerrarL={E2("Cerrar", "Close")} onCerrar={cierra} pie={<button type="button" className="lc-gde" disabled={!bien} onClick={() => { poner(v); cierra(); }}>{!bien ? E2("Escribe cuánto", "Enter an amount") : Number(v) > 0 ? `${E2("Dejar ", "Leave ")}${l!.t}` : E2("Sin propina", "No tip")}</button>}>
+    <div data-propina-otra><CampoDineroLf k={c.k} val={v} onChange={c.onChange} leido={l} max={8} ayuda={`${nota ? `${nota} ` : ""}${E2("Con 0 no dejas propina.", "With 0 you leave no tip.")}`} /></div></Hoja>;
 }

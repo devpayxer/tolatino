@@ -35,7 +35,7 @@ export function textoCierreTarde(c: CierreTarde, negocio: string, es: boolean): 
   return { ...base, eyebrow: E2("CANCELADO", "CANCELLED"), title: E2("Pedido cancelado", "Order cancelled"), sub: `${c.por === "user" ? E2("Lo cancelaste", "You cancelled it") : E2("Se canceló solo", "It was cancelled automatically")}: ${m.startsWith("DoorDash") ? m : m.charAt(0).toLowerCase() + m.slice(1)}. ${d}` };
 }
 
-type PDecide = { numero: string; t: TardeCliente; es: boolean; pago: { estado: string; monto: string; tarjeta: string | null } | null };
+type PDecide = { numero: string; t: TardeCliente; es: boolean; pago: { estado: string; monto: string; queda?: string | null; tarjeta: string | null } | null };
 /* Lo que se decide y lo que se dice, para la vista de siempre y la nueva (limpio/Tarde.tsx). */
 export function useDecideTarde({ numero, t, es, pago }: PDecide) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (b: { es: string; en: string }) => (es ? b.es : b.en);

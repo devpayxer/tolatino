@@ -1,16 +1,15 @@
 /* «Limpio» · El pastel a la medida (dibujos aprobados): pedir precio, cómo va el pedido y las otras reposterías. */
-[data-lc] .es-pel{display:flex;gap:14px;align-items:center;margin-top:8px}[data-lc] .es-pel>.es-pf{position:relative;width:96px;height:96px;border-radius:16px;overflow:hidden;flex:none;background:var(--s)}[data-lc] .es-pf>*{width:100%;height:100%;object-fit:cover}[data-lc] .es-pel>span:last-child{min-width:0}[data-lc] .es-pel b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}[data-lc] .es-pel small{display:block;color:var(--g)}
 [data-lc] .es-por{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 0 4px}[data-lc] .es-por b{display:block}[data-lc] .es-por small{display:block;color:var(--g)}
 [data-lc].es-ped h2{margin:24px 0 12px}[data-lc].es-ped .lf-campo{margin-top:0}[data-lc].es-ped .lf-campo textarea{min-height:96px}[data-lc].es-ped .lf-campo>small{color:var(--g)}
 [data-lc] .es-fotos{display:flex;gap:12px;flex-wrap:wrap}[data-lc] .es-mini{position:relative;width:96px;height:96px;flex:none}[data-lc] .es-mini>span{display:block;width:100%;height:100%;border-radius:16px;overflow:hidden;background:var(--s) center/cover no-repeat}
-[data-lc] .es-mini button{position:absolute;right:-6px;top:-6px;width:28px;height:28px;border-radius:14px;background:var(--t);color:var(--b);display:grid;place-items:center;padding:0}[data-lc] .es-mini button::after{content:"";position:absolute;inset:-8px}
-[data-lc] .es-sube{display:grid;place-items:center;align-content:center;gap:4px;width:100%;min-height:104px;border:2px dashed var(--tl-lim-borde);border-radius:18px;color:var(--g);font-weight:700;font-size:15px}[data-lc] .es-sube[data-hay]{width:96px;height:96px;min-height:96px}[data-lc] .es-sube:disabled{opacity:.6}
+[data-lc] .es-mini button{position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:17px;background:var(--b);color:var(--t);display:grid;place-items:center;padding:0}[data-lc] .es-mini button::after{content:"";position:absolute;inset:-8px}
+[data-lc] .es-sube{display:grid;place-items:center;align-content:center;gap:4px;width:100%;min-height:104px;border:2px dashed var(--tl-lim-borde);border-radius:18px;color:var(--g);font-weight:700;font-size:15px}[data-lc] .es-sube:disabled{opacity:.6}
 [data-lc] .es-nota{color:var(--g);font-size:15px;margin-top:8px}
 [data-lc] .lf-lado .es-pgr{position:relative;aspect-ratio:1.4;border-radius:18px;overflow:hidden;background:var(--s);margin-bottom:12px}[data-lc] .es-pgr>*{width:100%;height:100%;object-fit:cover}
 [data-lc] .lf-lado h2{margin:0 0 6px}
 [data-lc] .es-pie{text-align:center;color:var(--g);font-size:14px;margin:0 0 8px}
 [data-lc] .es-cotc{display:flex;align-items:center;gap:16px;padding:14px 0 4px}[data-lc] .es-cotc>.es-dib{width:84px;flex:none;display:grid;place-items:center}[data-lc] .es-dib svg{max-width:100%;height:auto}
-[data-lc] .es-cotc>div{min-width:0;overflow-wrap:anywhere}[data-lc] .es-cotc small{display:block;color:var(--g);font-size:15px}[data-lc] .es-cotc h1{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-top:2px}[data-lc] .es-cotc p{color:var(--g);margin-top:4px}
+[data-lc] .es-cotc>div{min-width:0;overflow-wrap:anywhere}[data-lc] .es-cotc small{display:block;color:var(--g);font-size:15px}[data-lc] .es-cotc :is(h1,h2){font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-top:2px}[data-lc] .es-cotc p{color:var(--g);margin-top:4px}
 [data-lc] .es-deci{display:grid;gap:12px;margin:18px 0 6px}[data-lc] .es-deci .lf-caja{margin:0}[data-lc] .es-deci .lc-b2{width:100%;min-height:52px;border-radius:26px;font-size:17px}[data-lc] .es-deci .lc-lnk{justify-content:center}
 [data-lc] .es-cita{font-size:15.5px;color:var(--g);margin-top:8px;overflow-wrap:anywhere}
 [data-lc] .es-esp{display:flex;align-items:center;gap:12px;border-radius:18px;background:var(--s);padding:14px 16px;margin-top:16px}[data-lc] .es-esp .es-av{position:relative;width:42px;height:42px;border-radius:21px;overflow:hidden;background:var(--b);flex:none}[data-lc] .es-esp>span:nth-child(2){flex:1;min-width:0}[data-lc] .es-esp b{display:block}[data-lc] .es-esp small{color:var(--g);display:block}
@@ -21,3 +20,12 @@
 @media(max-width:1023px){[data-lc].es-ped .lf-dias{margin:0 -16px;padding:3px 16px}}
 [data-lc].es-ped h2 .lf-junto{font-size:15px;color:var(--g)}[data-lc].es-ped .lf-dias+p{margin-top:12px}[data-lc].es-ped p+.lf-hrs{margin-top:10px}
 @media(max-width:1023px){[data-lc].es-ped .lf-lado .es-pgr{aspect-ratio:auto;height:220px}}
+/* La tira de pasteles, las fotos de ejemplo y lo pedido (31 dic, MJ) */
+[data-lc] .es-tira{display:flex;gap:14px;align-items:flex-start;overflow-x:auto;scrollbar-width:none;margin:8px -16px 0;padding:0 16px 4px;scroll-padding:16px}[data-lc] .es-tira::-webkit-scrollbar{display:none}
+[data-lc] .es-tira>button{flex:none;width:172px;box-sizing:border-box;text-align:left;border-radius:18px;padding:5px 5px 10px;border:2px solid transparent}[data-lc] .es-tira>button[aria-checked=true]{border-color:var(--t)}
+[data-lc] .es-tf{display:block;position:relative;aspect-ratio:1.3;border-radius:16px;overflow:hidden;margin-bottom:8px;background:var(--s)}[data-lc] .es-tf>*{width:100%;height:100%;object-fit:cover}[data-lc] .es-tira b{display:block;line-height:1.25;overflow-wrap:anywhere}[data-lc] .es-tira em{font-style:normal;color:var(--g)}
+[data-lc] .es-fot5{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}[data-lc] .es-fot5 .es-mini{width:auto;height:104px}[data-lc] .es-fot5>.es-sube:only-child{grid-column:1/-1}
+[data-lc].es-ped .lf-campo textarea+small{margin-top:10px;display:block}[data-lc] .es-lleno{margin:12px 0 0;font-weight:600}
+[data-lc] .es-fots1{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px}[data-lc] .es-fots1>button{height:84px;border-radius:14px;background:var(--s) center/cover no-repeat}
+[data-lc] .es-lkv .lf-kv{padding:12px 0;border-bottom:1px solid var(--l)}[data-lc] .es-lkv .lf-kv b{text-align:right;overflow-wrap:anywhere;max-width:62%}[data-lc] .es-esp .es-av>*{width:100%;height:100%;object-fit:cover}
+@media(min-width:1024px){[data-lc] .es-fot5>.es-sube:only-child{grid-column:auto}[data-lc] .es-tira{margin:8px 0 0;padding:0 0 4px}}

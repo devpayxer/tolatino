@@ -1,17 +1,40 @@
 /* Lo que solo tiene el estado de una solicitud (cliente.limpio): las tarjetas para comparar y quien no ha contestado. */
 [data-lc] .sl-cmp{display:grid;gap:14px;margin-top:18px;align-items:start}
 [data-lc] .sl-t{display:flex;flex-direction:column;border:1.5px solid var(--l);border-radius:22px;padding:16px;min-width:0}
-[data-lc] .sl-t[data-si]{border-color:var(--t)}
 [data-lc] .sl-t>.lf-est{align-self:flex-start;margin:0 0 10px}
+[data-lc] :is(.sl-n,.sl-e)>i img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+[data-lc] .sl-n>i{overflow:hidden}
+[data-lc] .sl-n .lc-est{vertical-align:-2px;margin-left:3px}
 [data-lc] .sl-p{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:12px;line-height:1.2}
-[data-lc] .sl-p small{font-size:14.5px;font-weight:500;color:var(--g);letter-spacing:0;margin-left:6px}
+[data-lc] .sl-p small{display:block;font-size:14.5px;font-weight:500;color:var(--g);letter-spacing:0}
 [data-lc] .sl-t>p{color:var(--g);line-height:1.4;margin-top:8px;font-size:15.5px}
-[data-lc] .sl-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-[data-lc] .sl-dos>*{min-height:46px;justify-content:center;width:100%}
+[data-lc] .sl-t>.sl-dl{flex:1;margin-bottom:14px}
+[data-lc] .sl-t .sl-dl>div{padding:7px 0}
+[data-lc] .sl-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+[data-lc] .sl-dos>*{min-height:44px;justify-content:center;width:100%}
 [data-lc] .sl-e{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;background:var(--s)}
-[data-lc] .sl-e .sl-n{flex:1}
-[data-lc] .sl-e .sl-n>i{width:42px;height:42px;background-color:var(--b)}
-[data-lc] .sl-gira{width:18px;height:18px;border-radius:50%;border:3px solid var(--l);border-left-color:var(--v);flex:none;animation:sl-g 1s linear infinite}
+[data-lc] .sl-e>span{flex:1;min-width:0}
+[data-lc] .sl-e b{display:block;line-height:1.25}
+[data-lc] .sl-e small{color:var(--g)}
+[data-lc] .sl-e>i:first-child{width:42px;height:42px;border-radius:21px;background:var(--b);display:grid;place-items:center;flex:none;overflow:hidden}
+[data-lc] .sl-e>.sl-gira{width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:3px solid var(--tl-lim-pildora);border-top-color:var(--v);flex:none;animation:sl-g 1s linear infinite}
+[data-lc] .sl-deci{margin:18px 0 6px;display:grid;gap:12px}
+[data-lc] .sl-deci>.lf-caja{margin:0}
+[data-lc] .sl-deci>.lf-leg{margin:0}
+[data-lc] .sl-deci .lf-kv b{text-align:right;font-weight:600;max-width:64%}
+[data-lc] .sl-gr{min-height:52px;border-radius:26px;width:100%;justify-content:center}
+[data-lc] .sl-filas{border-top:1px solid var(--l)}
+[data-lc] .sl-kv .lf-kv{padding:12px 0;border-bottom:1px solid var(--l)}
+[data-lc] .sl-kv .lf-kv b{text-align:right;font-weight:600;max-width:62%;overflow-wrap:anywhere;white-space:normal}
+[data-lc] .sl-ft>button{width:calc((100% - 16px)/3);height:84px;border-radius:14px;overflow:hidden;background:var(--s)}
+[data-lc] .sl-ft>button img,[data-lc] .sl-gran img{width:100%;height:100%;object-fit:cover}
+[data-lc] .sl-gran{border-radius:20px;overflow:hidden;background:var(--s)}
+[data-lc] .sl-gran img{max-height:60dvh;object-fit:contain}
+[data-lc] .ap-que b,[data-lc] .ap-que small{display:block}
+[data-lc] .ap-que small{color:var(--g)}
+[data-lc] .lc-gde.ap-bar{display:flex;justify-content:space-between;gap:12px;padding-inline:22px}
 @keyframes sl-g{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){[data-lc] .sl-gira{animation:none}}
-@media(min-width:700px){[data-lc] .sl-cmp[data-varias]{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}[data-lc] .sl-cmp>.sl-e,[data-lc] .sl-cmp>p{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){[data-lc] .sl-e>.sl-gira{animation:none}}
+@media(min-width:700px){[data-lc] .sl-cmp[data-varias]{grid-template-columns:repeat(auto-fit,minmax(196px,1fr));align-items:stretch}[data-lc] .sl-cmp>.sl-e,[data-lc] .sl-cmp>p{grid-column:1/-1}
+  [data-lc] .sl-cmp[data-varias] :is(.sl-dl>div){display:block}[data-lc] .sl-cmp[data-varias] .sl-dl dd{text-align:left}[data-lc] .sl-cmp[data-varias] .sl-dos{grid-template-columns:1fr}[data-lc] .sl-cmp[data-varias] .sl-dos .lc-b1{order:-1}[data-lc] .sl-cmp[data-varias] .sl-t>header{min-height:96px}[data-lc] .sl-cmp[data-varias] .sl-n>i{width:38px;height:38px}[data-lc] .sl-cmp[data-varias] .sl-n b{font-size:15px}
+}

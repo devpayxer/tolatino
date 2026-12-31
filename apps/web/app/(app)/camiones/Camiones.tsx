@@ -29,7 +29,7 @@ export function Camiones({ L, yo, sub, es, limpio, pin, vacio }: { L: (CamionHoy
   const lejos = Math.max(0.3, ...L.map((x) => x.mi)), z = Math.max(9, Math.min(15, Math.round(15 - Math.log2(lejos / 0.5))));
   const mapa = <div className={caja}><MiniMapa desk={desk} centro={yo} z={z} etiqueta={E2("CERCA DE TI", "NEAR YOU")} puntos={L.map((x) => ({ ll: [x.lat, x.lng] as LL, color: x.estado === "aqui" ? "var(--tl-open)" : "var(--tl-ink)" }))}
     pie={L.length ? E2("Violeta: tú. Verde: está ahora. Negro: llega hoy.", "Violet: you. Green: here now. Black: arrives today.") : undefined} /></div>;
-  if (limpio) return <CamionesLimpio L={L} yo={yo} z={z} sub={sub.replace(" · ", ", ")} es={es} pin={pin} vacio={vacio} />;
+  if (limpio) return <CamionesLimpio L={L} yo={yo} z={z} es={es} pin={pin} vacio={vacio} />;
   return <Marco es={es} pantalla="CAMIONES" titulo={E2("Camiones hoy", "Food trucks today")} sub={sub} volver={() => router.push("/c/comida")} atras={E2("Comida", "Food")} izq={desk ? lista : <>{mapa}{lista}</>} der={desk ? mapa : null} />;
 }
 /* La entrada desde Comida. */

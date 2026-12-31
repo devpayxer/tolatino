@@ -28,3 +28,14 @@
 [data-lc].ur-raiz .lf-pag{padding-bottom:170px}
 [data-lc].ur-raiz[data-cambio] .lf-pag{padding-bottom:300px}
 @media(min-width:1024px){[data-lc] .ur-que{grid-template-columns:repeat(3,minmax(0,1fr))}[data-lc].ur-raiz .lf-pag,[data-lc].ur-raiz[data-cambio] .lf-pag{padding-bottom:80px}}
+
+/* 31 dic (MJ) · Tu urgencia: el título grande y quién va. */
+[data-lc] .ur-tit{margin-top:18px}
+[data-lc] .lf-pag .ur-tit h2{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:0}
+[data-lc] .ur-tit p{color:var(--g);margin-top:6px;line-height:1.4}
+[data-lc] .ur-quien{display:flex;align-items:center;gap:12px;margin-top:20px}
+[data-lc] .ur-quien>:is(img,i){width:56px;height:56px;border-radius:28px;object-fit:cover;flex:none;background:var(--s);display:grid;place-items:center}
+[data-lc] .ur-quien>span{flex:1;min-width:0}
+[data-lc] .ur-quien b,[data-lc] .ur-quien small{display:block}
+[data-lc] .ur-quien small{color:var(--g)}
+[data-lc] .ur-quien .lc-est{vertical-align:-2px}

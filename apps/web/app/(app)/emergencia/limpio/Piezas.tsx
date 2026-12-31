@@ -22,7 +22,7 @@ export const FilasTel = ({ L, es }: { L: FilaTel[]; es: boolean }) => <div class
 export function ListaLlamar({ L, es }: { L: ParaLlamar[]; es: boolean }) {
   if (!L.length) return null;
   return <section data-screen-label="Emergencia · llama directo"><h2>{dosIdiomas(es, "Llama directo", "Call directly")}</h2>
-    <p className="lc-gris">{dosIdiomas(es, "Atienden 24/7 y llegan hasta ahí. No les mandamos nada: llama tú y pregunta el precio y cuánto tardan.", "On call 24/7 and they reach you there. We send them nothing: call and ask for the price and how long they take.")}</p><FilasTel L={deLlamar(L, es)} es={es} /></section>;
+    <p className="lc-gris">{dosIdiomas(es, "Atienden a toda hora. El precio y cuánto tardan te lo dicen por teléfono.", "Open around the clock. They tell you the price and how long they take by phone.")}</p><FilasTel L={deLlamar(L, es)} es={es} /></section>;
 }
 
 export function CambioLimpio({ p, es, ocupado, onSi, onNo }: { p: PrecioCambio; es: boolean; ocupado: boolean; onSi: () => void; onNo: () => void }) {

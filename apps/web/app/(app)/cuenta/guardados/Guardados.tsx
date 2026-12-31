@@ -16,15 +16,17 @@ import { evtGuardar, evtQuitarRsvp } from "../../eventos/acciones";
 import { platoGuardar } from "../../n/[id]/acciones-platos";
 import { comGuardar } from "../../comunidad/acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import type { TarjetaL } from "@/lib/tarjetas-limpias";
+import { TarjetaLimpia } from "../../limpio/Tarjeta";
 type MisEventos = { vas: { fid: string; href: string; t: string; s: string; party: number; foto: string | null }[]; guardados: { eid: string; href: string; t: string; s: string; foto: string | null }[] };
-import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
+import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
 import { usd } from "@/lib/dinero-comun";
 import { cuandoVel, type VelPublico } from "@/lib/velorio-comun";
 import { velorioGuardar } from "../../aviso/acciones";
 import { useLimpio, useRotulo } from "../limpio/Interruptor";
 import type { ReactNode } from "react";
 
-export function Guardados({ dib, d, ev, vel, f, es, yo }: { dib?: ReactNode; d: MisGuardados; ev: MisEventos; vel: VelPublico[]; f: "biz" | "items" | "vac" | "nov" | "evt" | "pub" | "vel"; es: boolean; yo: Yo }) {
+export function Guardados({ dib, d, ev, vel, f, es, yo, tarjetas = [] }: { tarjetas?: TarjetaL[]; dib?: ReactNode; d: MisGuardados; ev: MisEventos; vel: VelPublico[]; f: "biz" | "items" | "vac" | "nov" | "evt" | "pub" | "vel"; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi();
@@ -104,5 +106,24 @@ export function Guardados({ dib, d, ev, vel, f, es, yo }: { dib?: ReactNode; d: 
         acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(() => evtGuardar(x.eid), E2("Evento quitado de guardados.", "Event removed from saved."))]] as [string, string, () => void][] })) });
     }
   }
-  return <Marco es={es} code="USR-FAVORITOS" t={E2("Guardados", "Saved")} s={limpio ? "" : `${d.negocios.length}${E2(" NEGOCIOS · ", " BUSINESSES · ")}${d.platos.length}${E2(" PLATOS Y PRODUCTOS · ", " DISHES & PRODUCTS · ")}${d.vacantes.length}${E2(" VACANTES · ", " JOBS · ")}${d.novedades.length}${E2(" NOVEDADES · ", " UPDATES · ")}${d.publicaciones.length}${E2(" PUBLICACIONES · ", " POSTS · ")}${ev.vas.length + ev.guardados.length}${E2(" EVENTOS", " EVENTS")}`} blocks={B} yo={yo} ui={ui} />;
+  if (limpio) {
+    /* 31 dic (MJ) · El dibujo: las siete pestañas, los negocios con su tarjeta y lo demás con su acción y «Quitar». */
+    const P = [["biz", E2("Negocios", "Businesses")], ["items", E2("Platos", "Dishes")], ["evt", E2("Eventos", "Events")], ["vac", E2("Empleos", "Jobs")], ["nov", E2("Novedades", "Updates")], ["pub", E2("Comunidad", "Community")], ["vel", E2("Velorios", "Funerals")]] as const;
+    const L: Bloque[] = [{ type: "chips", items: P.map(([k, l]) => ({ l, on: f === k, onClick: () => router.push(k === "biz" ? "/cuenta/guardados" : `/cuenta/guardados?f=${k}`) })) }];
+    const ver = (h: string): [string, string, () => void] => [E2("Ver", "View"), "secondary", () => router.push(h)], fuera = (fn: () => Promise<{ ok: boolean }>): [string, string, () => void] => [E2("Quitar", "Remove"), "secondary", () => quitar(fn, E2("Quitado de guardados", "Removed from saved"))];
+    const nada: Bloque = { type: "empty", dib, ic: "heart", t: E2("Nada guardado aquí", "Nothing saved here"), s: "" }, lista = (rows: Fila[]) => L.push(rows.length ? { type: "rows", rows } : nada);
+    if (f === "biz") L.push(tarjetas.length ? { type: "pieza", el: <div className="cl-rej">{tarjetas.map((b) => <TarjetaLimpia key={b.id} b={b} origen="/cuenta/guardados" es={es} />)}</div> }
+      : { type: "empty", dib, ic: "heart", t: E2("Todavía no guardas negocios", "No saved businesses yet"), s: E2("Toca el corazón de un negocio y lo tienes aquí.", "Tap the heart on a business and it shows here."), cta: E2("Ver negocios", "See businesses"), onCta: () => router.push("/negocios") });
+    if (f === "items") lista(d.platos.map((x) => { const h = !x.disponible ? `/n/${x.biz}` : x.mod === "menu" ? `/n/${x.biz}?${x.pro ? "tab=menu&" : ""}plato=${encodeURIComponent(x.id)}` : `/n/${x.biz}?tab=${x.mod === "merc" ? "svc" : "shop"}&producto=${encodeURIComponent(x.id)}`;
+      return { key: x.id, ph: x.foto, ini: bi(x.name, es).slice(0, 1), t: bi(x.name, es), tag: !x.disponible ? [E2("No disponible", "Not available"), ""] : x.agotado ? [E2("Agotado", "Sold out"), ""] : null, lin: [x.bname, x.disponible ? `${usd(x.cents)}${x.peso ? E2(" la libra", " a pound") : ""}` : null], on: () => router.push(h), chev: true,
+        acts: [x.disponible && !x.agotado && !(x.mod === "merc" && !x.ord) ? [x.mod === "tienda" ? E2("Apartar", "Hold") : E2("Pedir", "Order"), "secondary", () => router.push(h)] : ver(h), fuera(() => platoGuardar(x.id))] }; }));
+    if (f === "vac") lista(d.vacantes.map((x) => ({ key: x.id, ph: x.foto, ini: x.bname.slice(0, 1), t: bi(x.title, es), lin: [x.bname, `${pagoL(x.payFrom, x.payTo, es)}${x.tips ? E2(", más propinas", ", plus tips") : ""}`], chev: true, on: () => router.push(`/n/${x.biz}/empleo/${x.id}`), acts: [ver(`/n/${x.biz}/empleo/${x.id}`), fuera(() => vacGuardar(x.id))] })));
+    if (f === "nov") lista(d.novedades.map((x) => ({ key: x.id, ph: x.foto, ini: x.bname.slice(0, 1), t: x.title, lin: [x.bname], chev: true, on: () => router.push(`/n/${x.biz}?tab=nov`), acts: [ver(`/n/${x.biz}?tab=nov`), fuera(() => novGuardar(x.id))] })));
+    if (f === "pub") lista(d.publicaciones.map((x) => ({ key: x.id, ph: null, gente: true, ini: x.autor.slice(0, 1), t: x.body.length > 90 ? `${x.body.slice(0, 90).trimEnd()}…` : x.body, lin: [x.autor], chev: true, on: () => router.push(`/comunidad/p/${x.id}`), acts: [ver(`/comunidad/p/${x.id}`), fuera(() => comGuardar(x.id))] })));
+    if (f === "vel") lista(vel.map((x) => { const p = x.servicios.find((z) => z.dia >= x.hoy) ?? x.servicios[x.servicios.length - 1]; return { key: x.id, ph: null, ini: x.nombre.slice(0, 1), t: x.nombre, lin: [x.cancelado ? E2("Se canceló", "Canceled") : p ? cuandoVel(p, es).replace(/ · /g, ", ") : null, E2("Te avisamos si cambia la hora", "We tell you if the time changes")], chev: true, on: () => router.push(`/aviso/${x.id}`), acts: [ver(`/aviso/${x.id}`), fuera(() => velorioGuardar(x.id))] }; }));
+    if (f === "evt") lista([...ev.vas.map((x): Fila => ({ key: `v${x.fid}`, ph: x.foto, ini: x.t.slice(0, 1), t: x.t, tag: [x.party > 1 ? E2(`Van ${x.party}`, `${x.party} going`) : E2("Vas", "Going"), "signal"], lin: [x.s.replace(/ · /g, ", ")], chev: true, on: () => router.push(x.href), acts: [ver(x.href), [E2("Ya no voy", "Not going"), "secondary", () => quitar(() => evtQuitarRsvp(x.fid), E2("Listo. Gracias por liberar el lugar", "Done. Thanks for freeing the spot"))]] })),
+      ...ev.guardados.map((x): Fila => ({ key: `g${x.eid}`, ph: x.foto, ini: x.t.slice(0, 1), t: x.t, lin: [x.s.replace(/ · /g, ", ")], chev: true, on: () => router.push(x.href), acts: [ver(x.href), fuera(() => evtGuardar(x.eid))] }))]);
+    return <Marco es={es} code="USR-FAVORITOS" t={E2("Guardados", "Saved")} s="" blocks={L} yo={yo} ui={ui} />;
+  }
+  return <Marco es={es} code="USR-FAVORITOS" t={E2("Guardados", "Saved")} s={`${d.negocios.length}${E2(" NEGOCIOS · ", " BUSINESSES · ")}${d.platos.length}${E2(" PLATOS Y PRODUCTOS · ", " DISHES & PRODUCTS · ")}${d.vacantes.length}${E2(" VACANTES · ", " JOBS · ")}${d.novedades.length}${E2(" NOVEDADES · ", " UPDATES · ")}${d.publicaciones.length}${E2(" PUBLICACIONES · ", " POSTS · ")}${ev.vas.length + ev.guardados.length}${E2(" EVENTOS", " EVENTS")}`} blocks={B} yo={yo} ui={ui} />;
 }

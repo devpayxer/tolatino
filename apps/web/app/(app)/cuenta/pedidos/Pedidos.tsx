@@ -7,7 +7,9 @@ import { bloquesPuestos } from "./puestos-bloques";
 import { useRouter } from "next/navigation";
 import type { EstPed, FiltroPed, MiPedido, MisPedidos } from "@/lib/mi-cuenta";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
-import { diaCorto, horaDe, mesLargo } from "../fechas";
+import { diaCorto, diaHoraL, diaL, elDia, horaDe, mesLargo, usd2 } from "../fechas";
+import { useAhora } from "@/lib/ahora";
+import { ESTADOS } from "@/lib/puestos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ApartadoCuenta } from "@/lib/apartados";
 import type { MedidaMia } from "@/lib/medida";
@@ -27,7 +29,7 @@ export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] 
 
 export function Pedidos({ dib, puestos = [], medidas = [], semanas = [], d, f, es, yo, pagina, apartados = [] }: { dib?: ReactNode; puestos?: ApartadoCliente[]; medidas?: MedidaMia[] /* C-7c · los pedidos de precio que siguen abiertos */; semanas?: Awaited<ReturnType<typeof misSemanas>> /* C-10 · sus planes de comida por semana */; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const u = useRotulo(), limpio = useLimpio();
+  const u = useRotulo(), limpio = useLimpio(), ahora = useAhora();
   const router = useRouter(), ui = useCuentaUi();
   const ir = (q: string) => router.push("/cuenta/pedidos" + q);
   const B: Bloque[] = [];
@@ -83,7 +85,6 @@ export function Pedidos({ dib, puestos = [], medidas = [], semanas = [], d, f, e
         // P-2 · Un encargo se lista siempre con la fecha para la que es.
         s: u(`#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : E2("PARA RECOGER", "PICKUP")} · ${o.para && o.otro ? E2(`PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`),
         x: items.length ? `${items.slice(0, 2).join(", ")}${items.length > 2 ? E2(` y ${items.length - 2} más`, ` and ${items.length - 2} more`) : ""}` : "",
-        ...(limpio ? { s: `#${o.num}, ${o.mode === "delivery" ? "delivery" : E2("para recoger", "pickup")}`, pie: [o.para ? `${o.otro ? E2("para el", "for") : E2("encargo para el", "special order for")} ${es ? diaTexto(o.para).es : diaTexto(o.para).en}` : diaCorto(o.at, o.tz, es)] } : {}),
         v: money(o.merc && o.cobro.cob > 0 ? (o.may ? o.cobro.cob : o.cobro.cob - o.cobro.dev) : o.real ?? o.total) /* lo del mercado se cobra por lo que pesó: cobrado, lo neto; pesado, lo real; si no, el estimado */, vs: comoSePago({ c: o.cobro, pm: o.pm, en: vivo ? "vivo" : cx ? "cerrado" : "hecho", delivery: o.mode === "delivery", porPeso: o.merc && o.real === null, encargoAceptado: !!o.para && o.aceptado }, E2), chev: true, on: () => router.push(o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`),
         acts: o.st === "hecho" ? [[E2("Volver a pedir", "Order again"), "secondary", () => router.push(`/n/${o.biz}?tab=menu`)], ...(!o.rev ? [[E2("Escribir reseña", "Write review"), "primary", () => router.push(`/n/${o.biz}/resena?pedido=${o.num}`)] as [string, string, () => void]] : [])] : undefined,
       };
@@ -91,7 +92,35 @@ export function Pedidos({ dib, puestos = [], medidas = [], semanas = [], d, f, e
   }
   if (d.sig) B.push({ type: "more", l: E2("Ver más pedidos", "See more orders"), on: () => ir(`?${new URLSearchParams({ ...(f !== "todo" ? { f } : {}), antes: d.sig! })}`) });
   if (pagina) B.push({ type: "more", l: E2("Volver a los más recientes", "Back to the latest"), on: () => ir(f === "todo" ? "" : `?f=${f}`) });
-  /* 30 dic (LV) · En el dibujo el precio no va en columna: va en la línea de cuándo, con lo pagado o no cobrado. */
-  const P = !limpio ? B : B.map((b): Bloque => (b.type !== "rows" ? b : { ...b, rows: b.rows.map((r) => (r.v == null ? r : { ...r, v: undefined, vs: undefined, pie: [...(r.pie ?? []), r.v], pago: r.vs })) }));
-  return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s={limpio ? "" : `${d.n.todo}${d.n.todo === 1 ? E2(" PEDIDO · RECIBO Y ESTADO", " ORDER · RECEIPT AND STATUS") : E2(" PEDIDOS · RECIBOS Y ESTADO", " ORDERS · RECEIPTS AND STATUS")}`} blocks={P} yo={yo} ui={ui} />;
+  if (limpio) {
+    /* 31 dic (MJ) · El dibujo: pestañas sin número; lo que es para otro día, las compras, la comida y los apartados; cada fila con qué, de quién, cuándo y cuánto. */
+    const viejas = new Map(B.flatMap((b) => (b.type === "rows" ? b.rows : [])).map((r) => [r.key, r])), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), menor = (x?: string) => (x ? x.toLowerCase() : x);
+    const dl = (iso: string) => elDia(diaL(iso, yo.tz, es, ahora, true), es), linea = (x: string) => (/^\d+\s*[×x]\s/.test(x) ? x.replace(/^(\d+)\s*[×x]\s*/, "$1 ") : `1 ${x}`), sinCant = (x: string) => x.replace(/^\d+\s*[×x]\s*/, "");
+    const L: Bloque[] = B.filter((b) => b.type === "chips").map((b) => (b.type === "chips" ? { ...b, items: b.items.map((x) => ({ ...x, l: x.l.replace(/ · \d+$/, "") })) } : b));
+    const otroDia: Fila[] = [...medidas.map((m): Fila => ({ key: m.id, ph: null, ini: m.negocio.slice(0, 1), t: nm(m.nombre), tag: m.estado === "precio" ? [E2("Te dieron precio", "Price is in"), "pro"] : [E2("Esperando precio", "Waiting for a price"), ""],
+        lin: [`${m.negocio}, ${E2(`${m.porciones} porciones`, `${m.porciones} servings`)}`, `${E2("Para", "For")} ${dl(m.fecha.slice(0, 10))}${m.cents != null ? `, ${usd2(m.cents)}` : ""}`, m.vence ? `${E2("El precio vale hasta", "Price good until")} ${dl(m.vence.slice(0, 10))}` : null], chev: true, on: () => router.push(`/pastel/p/${m.id}`) })),
+      ...semanas.map((m): Fila => ({ key: `sem-${m.id}`, ph: null, ini: m.negocio.slice(0, 1), t: `${E2("Comida por semana", "Weekly meals")}, ${E2(`${m.dias} platos`, `${m.dias} meals`)}`, tag: m.pide ? [E2("Falta tu respuesta", "Needs you"), "pro"] : m.estado === "activo" ? [E2("Activo", "Active"), "signal"] : [E2("En pausa", "Paused"), ""],
+        lin: [m.negocio, m.estado !== "activo" ? E2("Sin comida ni cobros", "No meals, no charges") : m.dia ? `${E2("Para", "For")} ${dl(m.dia.slice(0, 10))}` : null], chev: true, on: () => router.push(`/semana/p/${m.id}`) }))];
+    if (otroDia.length) L.push({ type: "sec", t: E2("Para otro día", "For another day") }, { type: "rows", rows: otroDia });
+    const TAG = (o: MiPedido): [string, string] => (o.st === "camino" ? [E2("En camino", "On the way"), "action"] : o.st === "curso" ? (o.para && !o.otro && o.aceptado ? [E2("Encargo aceptado", "Order accepted"), "action"] : [E2("En curso", "In progress"), "action"]) : o.st === "hecho" ? (o.mode === "delivery" ? [E2("Entregado", "Delivered"), "signal"] : [E2("Recogido", "Picked up"), "signal"])
+      : o.st === "dev" ? [E2("Devuelto a la tienda", "Returned to store"), ""] : o.st === "no" ? [E2("No lo aceptaron", "Not accepted"), ""] : o.st === "exp" ? [E2("Sin respuesta", "No reply"), ""] : [E2("Cancelado", "Canceled"), ""]);
+    const orden = [...d.filas].sort((a, b) => Number(b.st === "curso" || b.st === "camino") - Number(a.st === "curso" || a.st === "camino"));
+    const ped = (o: MiPedido): Fila => { const v = viejas.get(o.num)!, mas = o.items.length > 3 ? E2(` y ${o.items.length - 3} más`, ` and ${o.items.length - 3} more`) : "", cent = o.merc && o.cobro.cob > 0 ? (o.may ? o.cobro.cob : o.cobro.cob - o.cobro.dev) : o.real ?? o.total;
+      return { key: o.num, ph: o.plato ?? o.foto, ini: o.bname.slice(0, 1), tag: TAG(o), chev: true, on: v.on, acts: v.acts, t: o.merc && o.items.length ? `${sinCant(o.items[0]!)}${o.items.length > 1 ? E2(` y ${o.items.length - 1} más`, ` and ${o.items.length - 1} more`) : ""}` : o.bname, lin: [o.merc ? o.bname : `${o.items.slice(0, 3).map(linea).join(", ")}${mas}`],
+        pie: [o.para ? `${E2("Para", "For")} ${dl(o.para)}` : diaHoraL(o.at, o.tz, es, ahora), usd2(cent)], pago: menor(v.vs) }; };
+    const comida = orden.filter((o) => !o.merc), merc = orden.filter((o) => o.merc), aqui = f === "todo" || f === "curso";
+    if (merc.length) L.push(...(aqui ? [{ type: "sec" as const, t: E2("Compras, apartados y rentas", "Shopping, holds and rentals") }] : []), { type: "rows", rows: merc.map(ped) });
+    if (comida.length) L.push(...(f === "todo" ? [{ type: "sec" as const, t: E2("Comida", "Food") }] : []), { type: "rows", rows: comida.map(ped) });
+    if (!d.filas.length && !otroDia.length && !apartados.length && !puestos.length) L.push({ type: "empty", dib, ic: "bag", t: E2("Nada por aquí", "Nothing here"), s: "", cta: E2("Buscar comida", "Find food"), onCta: () => router.push("/c/comida") });
+    L.push(...B.filter((b) => b.type === "more"));
+    if (f === "todo" && (apartados.length || puestos.length)) L.push({ type: "sec", t: E2("Apartados", "On hold") }, { type: "rows", rows: [
+      ...apartados.map((a): Fila => { const v = viejas.get(a.numero)!, enc = a.encargo; return { key: a.numero, ph: a.foto, ini: a.bname.slice(0, 1), t: v.t!, chev: true, on: v.on, lin: [`${a.bname}${v.vs === E2("AL RECOGER", "AT PICKUP") ? E2(", pagas al recoger", ", pay at pickup") : ""}`],
+        tag: !enc && !a.plan && !a.ship && a.st === "confirmed" && a.hasta ? [`${E2("Apartado hasta", "Held until")} ${dl(a.hasta)}`, "action"] : v.tag,
+        pie: [...(enc ? [`${E2("Para el", "For")} ${nm(enc.para)}`, ...(enc.responde ? [`${E2("contestan antes del", "answer by")} ${nm(enc.responde)}`] : [])] : []), usd2(a.tot)], pago: v.vs === E2("AL RECOGER", "AT PICKUP") ? undefined : menor(v.vs) }; }),
+      ...puestos.map((a): Fila => ({ key: a.numero, ph: null, ini: a.puesto.nombre.slice(0, 1), t: a.lineas.map((l) => `${l.q} ${nm(l.nombre)}`).join(", "), lin: [`${a.puesto.nombre}, ${a.negocio.nombre}`], tag: [nm(ESTADOS[a.estado]), a.estado === "aceptado" ? "signal" : a.estado === "pendiente" ? "action" : ""],
+        pie: [nm(a.dia), usd2(a.total)], pago: E2("pagas en el puesto", "you pay at the stall"), chev: true, on: () => router.push(`/puesto/apartado/${a.numero}`) })),
+    ] });
+    return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s="" blocks={L} yo={yo} ui={ui} />;
+  }
+  return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s={`${d.n.todo}${d.n.todo === 1 ? E2(" PEDIDO · RECIBO Y ESTADO", " ORDER · RECEIPT AND STATUS") : E2(" PEDIDOS · RECIBOS Y ESTADO", " ORDERS · RECEIPTS AND STATUS")}`} blocks={B} yo={yo} ui={ui} />;
 }

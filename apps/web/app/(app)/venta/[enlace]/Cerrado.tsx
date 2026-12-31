@@ -13,7 +13,7 @@ import { Aviso, Button, Foto, K, Tag, tx } from "./piezas";
 
 const CerradoLimpio = dynamic(() => import("./limpio/Cerrado").then((m) => m.CerradoLimpio));
 
-export function Cerrado({ v, es, desk, limpio }: { v: VentaV; es: boolean; desk: boolean; limpio?: boolean }) {
+export function Cerrado({ v, es, desk, limpio, cara = null }: { v: VentaV; es: boolean; desk: boolean; limpio?: boolean; cara?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [sigue, setSigue] = useState(v.avisame), [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<string | null>(null);
@@ -28,9 +28,9 @@ export function Cerrado({ v, es, desk, limpio }: { v: VentaV; es: boolean; desk:
     setOcupado(false);
     if (esFallo(r)) return setMsg(tx(r.msg, es));
     if (!r.ok) { if (r.entrar || ("perfil" in r && r.perfil)) return entrar(); return setMsg("msg" in r ? tx(r.msg, es) : E2("No se pudo. Intenta otra vez.", "It did not work. Try again.")); }
-    setSigue(r.si);
+    setSigue(r.si); if (limpio) setMsg(r.si ? E2("Te avisamos del próximo", "We’ll tell you about the next one") : E2("Ya no te avisamos", "We won’t tell you anymore"));
   };
-  if (limpio) return <CerradoLimpio v={v} es={es} sigue={sigue} ocupado={ocupado} msg={msg} onSeguir={seguir} />;
+  if (limpio) return <CerradoLimpio cara={cara} v={v} es={es} sigue={sigue} ocupado={ocupado} msg={msg} onSeguir={seguir} />;
   const texto = (
     <div className="min-w-0">
       <div className={`${K} uppercase`}>{n}</div>

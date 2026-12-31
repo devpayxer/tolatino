@@ -66,17 +66,19 @@ X.correr(async () => {
     const PRE = `/n/${H.id}/presupuestos?s=${svc}`;
     const m = await pagina(yo.estado, 390);
     await m.goto(B + PRE, { waitUntil: 'load' });
-    const boton = m.getByRole('button', { name: /^Pedir .*presupuesto/ }).locator('visible=true').first(); await boton.waitFor(); await hidratado(boton);
-    const dice = async () => m.locator('.lf-raiz').innerText();
-    ok(await boton.isDisabled() && /Te falta:.*cuéntales qué quieres hacer/i.test(await dice()), 'sin contar nada: dice lo que falta y el botón está apagado');
-    const nota = m.getByLabel('Qué quieres hacer', { exact: true }); await hidratado(nota); await nota.fill('Cambiar la bañera por una ducha y poner loza nueva.');
-    if (/Te falta:.*agrega al menos una foto/i.test(await dice())) {
+    // El botón de abajo dice lo primero que falta y, con todo puesto, «Mandar».
+    const boton = m.locator('.pd-raiz button.lc-gde >> visible=true').first(); await boton.waitFor(); await hidratado(boton);
+    const dice = async () => (await boton.innerText()).trim();
+    ok(await boton.isDisabled() && (await dice()) === 'Cuenta qué necesitas', 'sin contar nada: dice lo que falta y el botón está apagado');
+    const nota = m.getByLabel('Cuéntales qué necesitas', { exact: true }); await hidratado(nota); await nota.fill('Cambiar la bañera por una ducha y poner loza nueva.');
+    await m.waitForFunction(() => ![...document.querySelectorAll('.pd-raiz button.lc-gde')].some((b) => b.textContent.trim() === 'Cuenta qué necesitas'));
+    if ((await dice()) === 'Falta una foto') {
       ok(await boton.isDisabled(), 'sin la foto que pide el servicio sigue apagado');
       const foto = require('fs').readdirSync(ENT.RAIZ + '/apps/web/public/paginas').find((x) => x.startsWith('food-platos-pollo-asado'));
       await m.locator('input[type=file]').first().setInputFiles(ENT.RAIZ + '/apps/web/public/paginas/' + foto);
     }
-    await m.waitForFunction(() => [...document.querySelectorAll('.lf-raiz button')].some((b) => /^Pedir .*presupuesto/.test(b.textContent.trim()) && !b.disabled), null, { timeout: 30000 });
-    ok(!/Te falta:/.test(await dice()) && await boton.isEnabled(), 'con todo puesto no falta nada y el botón se enciende');
+    await m.waitForFunction(() => [...document.querySelectorAll('.pd-raiz button.lc-gde')].some((b) => /^Mandar/.test(b.textContent.trim()) && !b.disabled), null, { timeout: 30000 });
+    ok(/^Mandar( a los (dos|tres))?$/.test(await dice()) && await m.locator('[data-falta]').count() === 0 && await boton.isEnabled(), 'con todo puesto no falta nada y el botón se enciende');
     await boton.dblclick(); await m.waitForURL(/\/pre\//, { timeout: 30000 }); await m.locator('.lf-raiz h1').first().waitFor();
     const num = new URL(m.url()).pathname.split('/').pop();
     const sols = (await db.query(`select number from service_requests where user_id = $1::uuid`, [yo.id])).rows;

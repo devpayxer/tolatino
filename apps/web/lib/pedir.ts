@@ -907,7 +907,7 @@ async function quedanPocos(negocio: string, nombre: string, L: { id: string; ant
 /* ── El pedido (APP-NEG-PEDIDO): solo lo ve quien lo hizo. ── */
 export type PedidoVista = {
   numero: string; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; zona: string /* la ciudad: lo único que se ve de una cocina en casa hasta que acepta */; telefono: string | null; lat: number | null; lng: number | null };
-  status: string; stage: string | null; sinRespuesta: boolean; enviado: string | null; listo: string | null; programado: string | null; respondeHasta: string | null; plazo: PlazoPedido | null /* esperando: hasta cuándo contestan y, si está cerrado, cuándo abre */;
+  status: string; stage: string | null; sinRespuesta: boolean; enviado: string | null; enviadoDia: string | null /* «lunes, 21 de diciembre», para el recibo */; listo: string | null; programado: string | null; respondeHasta: string | null; contestaTarde: boolean /* esperando, y pueden contestar después de la hora de lista: no se promete cuándo llega */; plazo: PlazoPedido | null /* esperando: hasta cuándo contestan y, si está cerrado, cuándo abre */;
   lineas: { q: number; name: string; sum: string; price: string; img: string | null }[]; nota: string | null; pickupNote: string;
   sub: string; tax: string; total: string; taxL: string; count: number; subC: number; taxC: number;
   tiempos: Record<string, string>; canceladoPor: string | null;
@@ -926,7 +926,7 @@ export type PedidoVista = {
   cupon: { code: string; monto: string } | null; // 9n-21 · cupón para seguidores aplicado
   entrega: { to: { label: string; street: string; apt: string | null; zip: string } | null; drop: DropPref | null; ext: string | null; seguimiento: string | null; llega: string | null } | null;
   // Tarjeta en la app: el estado del dinero (retenido, cobrado, liberado, devuelto) y con qué tarjeta.
-  pago: { estado: string; monto: string; devuelto: string | null; tarjeta: string | null } | null;
+  pago: { estado: string; monto: string; devuelto: string | null; queda: string | null /* lo cobrado menos lo ya devuelto: lo más que puede volver */; tarjeta: string | null } | null;
   repartidor: { nombre: string; llego: boolean } | null; // delivery con el equipo del negocio
   rep9n: { codigo: string | null; foto: string | null; mensajes: { t: string; at: string; de: string | null }[] } | null; // 9n · código del cliente, foto de la entrega, mensajes de quien lo llevó en ese momento
 };
@@ -940,14 +940,14 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   await vencer({ userId, numero });
   const r = await db().query<{
     id: string; number: string; business_id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null;
-    status: string; stage: string | null; vencido: boolean; enviado: string | null; listo: string | null; programado: string | null; responde: string | null; plazo: PlazoPedido | null; customer_note: string | null;
+    status: string; stage: string | null; vencido: boolean; enviado: string | null; enviadoDia: string | null; listo: string | null; programado: string | null; responde: string | null; tardio: boolean | null; plazo: PlazoPedido | null; customer_note: string | null;
     subtotal_cents: number; tax_cents: number; total_cents: number; pickup_note: Bi | null; cancelled_by: string | null;
     mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; extra: number; pidio: number | null; zona: string; enc: { k: ClaseEncargo; f: string; p: string; r: string | null; c: string; e: boolean; t: boolean } | null; cxr: string | null; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, c.name as zona, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
-            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
-            o.extra_min as extra, entero_o_nulo(o.details->>'pidio_min')::int as pidio, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
+            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM-DD') as "enviadoDia", to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
+            o.extra_min as extra, entero_o_nulo(o.details->>'pidio_min')::int as pidio, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, (o.status = 'pending' and o.respond_by > ${LISTO_AHORA_SQL}) as tardio,
             case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
             o.customer_note, o.subtotal_cents, o.tax_cents, ${totalPagaSql("o")} as total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
             o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} - least(o.small_order_fee_cents, ${cargosAppSql("o")}) as service_fee_cents, least(o.small_order_fee_cents, ${cargosAppSql("o")}) as small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
@@ -989,10 +989,10 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       personal: await (await import("./encargos")).leerPersonalizado(o.id, { usuario: userId }) } : null,
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at, de: m.de })) } : null,
-    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
+    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, queda: ["captured", "partially_refunded"].includes(pg.st) && pg.amount > pg.refunded ? money(pg.amount - pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, alConfirmar: o.alConfirmar, zona: o.zona, telefono: o.phone, lat: o.lat, lng: o.lng },
-    status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), listo: horaO(o.listo), programado: horaO(o.programado),
-    respondeHasta: horaO(o.responde), plazo: o.plazo,
+    status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), enviadoDia: o.enviadoDia ? diaLargo(o.enviadoDia)[es ? "es" : "en"] : null, listo: horaO(o.listo), programado: horaO(o.programado),
+    respondeHasta: horaO(o.responde), contestaTarde: !!o.tardio, plazo: o.plazo,
     lineas: ls.rows.map((l) => ({
       q: l.q, name: tx(l.name, es), img: l.img, price: money(l.total),
       sum: [(Array.isArray(l.options) ? l.options : []).map((x) => tx(x.o, es)).join(" · "), l.instructions ? `“${l.instructions}”` : ""].filter(Boolean).join(" · "),

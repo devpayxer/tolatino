@@ -7,7 +7,9 @@ import { AvisoLf, BarraLf, DiceLf, FilaLf, Kv, PasosLf, type TrazoLf } from "@to
 import { enFrase, mayu } from "@tolatino/ui/limpio-frase";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
-import { CabEstado, claveL, comas, DatosL, SeguroL } from "../../../limpio/Estado";
+import "../../../pre/[num]/limpio/pre.css";
+import { SeguroHoja } from "../../../pre/[num]/limpio/Vista";
+import { CabEstado, claveL, comas, DatosL } from "../../../limpio/Estado";
 
 type Boton = { t: string; al: () => void; off?: boolean };
 /* Algo que decidir: la pregunta y sus botones. etq = el nombre de hoy de ese bloque. */
@@ -18,7 +20,7 @@ export const DecideL = ({ x, ocupado }: { x: DecideV; ocupado: boolean }) => <di
   {x.botones.length ? <div className="sl-hace">{x.botones.map((b, n) => <button key={b.t} type="button" className={n ? "lc-b2" : "lc-gde"} disabled={ocupado || b.off} onClick={b.al}>{b.t}</button>)}</div> : null}</div>;
 
 export function ViajeLimpio(p: { es: boolean; t: string; numero: string; negocio: string; volver: () => void; dibujo: ReactNode; franja: ReactNode; flash: string | null; aviso: string | null; error: string | null; sup: string; estado: string; color: string; h1: string; d: string; pasos: { label: string; time: string; state: string }[];
-  decide: DecideV[]; grande: Boton | null; acciones: AccionV[]; cancelar: { t: string; d: string; no: string; si: string; abre: string; abierto: boolean; onAbre: (x: boolean) => void; al: () => void } | null; filas: [string, string][]; fotos: string[]; dinero: { v: string; est: string; tarjeta: string | null; incluye: string | null }; ocupado: boolean; hojas: ReactNode }) {
+  decide: DecideV[]; grande: Boton | null; acciones: AccionV[]; cancelar: { t: string; d: string; no: string; si: string; abre: string; abierto: boolean; onAbre: (x: boolean) => void; al: () => void } | null; filas: [string, string][]; fotos: string[]; dinero: { v: string | null /* sin precio todavía, ningún monto */; est: string; tarjeta: string | null; incluye: string | null }; ocupado: boolean; hojas: ReactNode }) {
   const { es } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), ahora = p.pasos.findIndex((x) => x.state === "current"), cx = p.cancelar;
   return (
     <div data-lc="" data-screen-label="APP-NEG-TRANS-ESTADO" className="lf-raiz"><div className="lf-pag lf-media">
@@ -29,12 +31,12 @@ export function ViajeLimpio(p: { es: boolean; t: string; numero: string; negocio
         {p.pasos.length ? <PasosLf l={E2("Cómo va", "Progress")} pasos={p.pasos.map((x) => x.label)} horas={p.pasos.map((x) => x.time)} ya={ahora < 0 ? p.pasos.length - 1 : ahora} avance={ahora < 0 ? 1 : 0.5} /> : null}
         {p.decide.map((x) => <DecideL key={x.etq} x={x} ocupado={p.ocupado} />)}
         {p.grande ? <div className="sl-hace"><button type="button" className="lc-gde" onClick={p.grande.al}>{p.grande.t}</button></div> : null}
-        {cx?.abierto ? <SeguroL pieza="cancelar-viaje" t={cx.t} d={cx.d} no={cx.no} si={cx.si} ocupado={p.ocupado} alNo={() => cx.onAbre(false)} alSi={cx.al} /> : null}
+        {cx?.abierto ? <SeguroHoja es={es} pieza="cancelar-viaje" t={cx.t} d={cx.d} no={cx.no} si={cx.si} ocupado={p.ocupado} alNo={() => cx.onAbre(false)} alSi={cx.al} /> : null}
         <div className="lf-gru sl-filas">{p.acciones.map((a) => <FilaLf key={a.t} i={a.i} t={a.t} d={a.d} onClick={a.al} />)}{cx && !cx.abierto ? <FilaLf i="x" t={cx.abre} onClick={() => cx.onAbre(true)} /> : null}</div>
       </div>
       <aside className="lf-lado"><section data-screen-label="Viaje · tu viaje"><h2>{p.t}</h2><DatosL L={p.filas.map(([k, v]) => [claveL(k), mayu(comas(v))])} /></section>
         {p.fotos.length ? <div data-screen-label="Mudanza · fotos" className="sl-ft">{p.fotos.map((u) => <span key={u} style={{ backgroundImage: fotoFondo(u, 84) }} />)}</div> : null}
-        <section data-screen-label="Viaje · tu dinero"><h2>{E2("Tu dinero", "Your money")}</h2><Kv k={E2("Precio cerrado", "Fixed price")} v={p.dinero.v} />{p.dinero.est ? <p className="lc-gris">{[enFrase(p.dinero.est), p.dinero.tarjeta].filter(Boolean).join(", ")}</p> : null}{p.dinero.incluye ? <p className="lf-leg">{comas(p.dinero.incluye)}</p> : null}</section></aside></div>
+        {p.dinero.v || p.dinero.est || p.dinero.incluye ? <section data-screen-label="Viaje · tu dinero"><h2>{E2("Tu dinero", "Your money")}</h2>{p.dinero.v ? <Kv k={E2("Precio cerrado", "Fixed price")} v={p.dinero.v} /> : null}{p.dinero.est ? <p className="lc-gris">{[enFrase(p.dinero.est), p.dinero.tarjeta].filter(Boolean).join(", ")}</p> : null}{p.dinero.incluye ? <p className="lf-leg">{comas(p.dinero.incluye)}</p> : null}</section> : null}</aside></div>
     </div>{p.hojas}</div>
   );
 }

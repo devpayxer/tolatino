@@ -12,6 +12,8 @@ import { MetodoPago, marcaL } from "../../pago/MetodoPago";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import type { Movimiento } from "@/lib/movimientos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useAhora } from "@/lib/ahora";
+import { diaL, usd2 } from "../fechas";
 
 const PagoCambio = dynamic(() => import("../limpio/PagoCambio").then((m) => m.PagoCambio), { loading: () => null });
 type T = { pm: string; marca: string; ultimos4: string; vence: string; def: boolean };
@@ -22,16 +24,16 @@ const IC: Record<Dep["tipo"], string> = { pro: "store", plan: "calendar", renta:
 const dia = (iso: string, es: boolean, tz: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: tz, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(".", "");
 export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: null }, pagina = false }: { es: boolean; yo: Yo; tarjetas: T[]; pk?: string | null; mov?: { items: Movimiento[]; mas: string | null }; pagina?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const u = useRotulo(), limpio = useLimpio();
+  const u = useRotulo(), limpio = useLimpio(), ahora = useAhora();
   const router = useRouter(), ui = useCuentaUi();
   const [cambia, setCambia] = useState<T | null>(null), [ocupado, setOcupado] = useState(false);
-  const nom = (t: T) => `${marcaL(t.marca)} ·· ${t.ultimos4}`, di = (m: { es: string; en: string }) => (es ? m.es : m.en);
+  const nom = (t: T) => `${marcaL(t.marca)} ${limpio ? "" : "·· "}${t.ultimos4}`, di = (m: { es: string; en: string }) => (es ? m.es : m.en);
   // Una acción a la vez; sin red o a medias, conRed lo dice y nada cambia en la pantalla.
   const hacer = async <R,>(f: () => Promise<R>, repetible = false) => { if (ocupado) return null; setOcupado(true); try { return await conRed(f, { repetible }); } finally { setOcupado(false); } };
   const quitada = () => { ui.setHoja(null); ui.toast(E2("Tarjeta quitada.", "Card removed.")); refrescar(router); };
   const confirmar = (t: T) => ui.setHoja({
     title: E2(`¿Quitar ${nom(t)}?`, `Remove ${nom(t)}?`),
-    sub: E2("Deja de salir al pagar. Lo que ya pagaste con ella no cambia; las devoluciones siguen llegando a esa tarjeta.", "It stops showing when you pay. What you already paid with it does not change; refunds still go to that card."),
+    sub: limpio ? E2("Deja de salir al pagar. Las devoluciones de antes siguen llegando a esa tarjeta.", "It stops showing when you pay. Earlier refunds still go to that card.") : E2("Deja de salir al pagar. Lo que ya pagaste con ella no cambia; las devoluciones siguen llegando a esa tarjeta.", "It stops showing when you pay. What you already paid with it does not change; refunds still go to that card."),
     yes: E2("Quitar tarjeta", "Remove card"),
     onYes: async () => {
       const r = await hacer(() => quitarTarjeta(t.pm));
@@ -44,11 +46,11 @@ export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: nul
     const cambian = D.some((d) => d.modo === "cambia");
     ui.setHoja({
       title: cambian ? E2(`${nom(t)} todavía paga esto`, `${nom(t)} still pays for this`) : E2(`${nom(t)} todavía no se puede quitar`, `${nom(t)} cannot be removed yet`),
-      sub: dice ? di(dice) : cambian ? E2("Elige otra tarjeta en su lugar y esta se quita. Hoy no se cobra nada.", "Choose another card instead and this one is removed. Nothing is charged today.")
+      sub: dice ? di(dice) : cambian && limpio ? E2("Pásalo a otra tarjeta y esta se quita. Hoy no se cobra nada.", "Move it to another card and this one is removed. Nothing is charged today.") : cambian ? E2("Elige otra tarjeta en su lugar y esta se quita. Hoy no se cobra nada.", "Choose another card instead and this one is removed. Nothing is charged today.")
         : E2("Hay algo en curso con ella. Se podrá quitar cuando termine.", "Something is still in progress with it. You can remove it once it finishes."),
       cuerpo: [{ type: "rows", rows: D.map((d) => ({ key: `${d.tipo}-${d.id}`, ic: IC[d.tipo], t: di(d.nombre), x: di(d.detalle), tag: d.modo === "espera" ? [E2("EN CURSO", "IN PROGRESS"), "pro"] : null, chev: !!d.href, on: d.href ? () => router.push(d.href!) : undefined,
         acts: d.soltar ? [[di(d.soltar), "secondary", () => void soltar(t, d)]] : undefined })) }],
-      yes: cambian ? E2("Usar otra tarjeta", "Use another card") : E2("Entendido", "Got it"), onYes: () => { if (cambian) setCambia(t); }, sinNo: !cambian,
+      yes: cambian ? (limpio ? E2("Pasar a otra", "Move to another") : E2("Usar otra tarjeta", "Use another card")) : E2("Entendido", "Got it"), onYes: () => { if (cambian) setCambia(t); }, sinNo: !cambian,
     });
   };
   const soltar = async (t: T, d: Dep) => {
@@ -91,9 +93,23 @@ export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: nul
     ...(mov.mas ? [{ type: "more" as const, l: E2("Ver más antiguos", "See older"), on: () => router.push(`/cuenta/pagos?c=${encodeURIComponent(mov.mas!)}`) }] : []),
     ...(pagina ? [{ type: "more" as const, l: E2("Volver al principio", "Back to the top"), on: () => router.push("/cuenta/pagos") }] : []),
   ];
+  const BL: Bloque[] = !limpio ? B : [
+    /* 31 dic (MJ) · El dibujo: cada tarjeta con «Opciones»; los movimientos con el día a la izquierda y el monto con cómo quedó a la derecha. */
+    { type: "sec", t: E2("Tus tarjetas", "Your cards") },
+    tarjetas.length ? { type: "rows", rows: tarjetas.map((t) => { const op = () => ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: [["close", E2("Quitar tarjeta", "Remove card"), () => void quitar(t)]] });
+      return { key: t.pm, ic: "card", forma: "cir" as const, t: nom(t), lin: [`${E2("Vence", "Expires")} ${t.vence}${t.def ? E2(". La primera al pagar", ". First when you pay") : ""}`], der: [E2("Opciones", "Options"), op] as [string, () => void], on: op }; }) }
+      : { type: "note", s: E2("Sin tarjetas guardadas. Se agregan al pagar.", "No saved cards. You add them when you pay.") },
+    { type: "sec", t: E2("Movimientos", "Activity") },
+    mov.items.length ? { type: "rows", rows: mov.items.map((m) => {
+      const e = m.tipo === "cobro" ? E2("Cobrado", "Charged") : m.tipo === "retenido" ? E2("Retenido, sin cobrar", "Held, not charged") : m.tipo === "liberado" ? E2("Se soltó, sin cobrar", "Released, not charged") : m.tipo === "fallo" ? E2("No pasó", "Did not go through") : m.estado === "done" ? E2("Devuelto", "Refunded") : m.estado === "failed" ? E2("Devolución sin hacer", "Refund not made") : E2("Devolución en camino", "Refund on the way");
+      return { key: m.id, t: m.negocio || e, lin: [[diaL(m.at, yo.tz, es, ahora), m.numero ? `${/^#/.test(m.numero) ? "" : "#"}${m.numero}` : "", m.tarjeta ? m.tarjeta.replace(/\s*[·•]+\s*/g, " ").trim().replace(/^\S+(?= )/, marcaL) : ""].filter(Boolean).join(", ")], v: usd2(m.centavos), vs: e, verde: m.tipo === "devolucion" && m.estado === "done", on: m.href ? () => router.push(m.href!) : undefined };
+    }) } : { type: "note", s: E2("Todavía no hay movimientos.", "No activity yet.") },
+    ...B.filter((b) => b.type === "more"),
+    { type: "note", s: E2("Tus tarjetas las guarda Stripe. To'Latino nunca ve el número completo.", "Stripe keeps your cards. To'Latino never sees the full number.") },
+  ];
   const Cambio = limpio ? PagoCambio : MetodoPago;
   return (<>
-    <Marco es={es} code="USR-PAGOS" back="/cuenta/ajustes" t={E2("Pagos", "Payments")} s={E2("TARJETAS Y MOVIMIENTOS", "CARDS AND ACTIVITY")} blocks={B} yo={yo} ui={ui} />
+    <Marco es={es} code="USR-PAGOS" back="/cuenta/ajustes" t={E2("Pagos", "Payments")} s={E2("TARJETAS Y MOVIMIENTOS", "CARDS AND ACTIVITY")} blocks={BL} yo={yo} ui={ui} />
     {cambia && (
       <Cambio es={es} tarjetas={tarjetas.filter((x) => x.pm !== cambia.pm && deSim(x.pm) === deSim(cambia.pm))} sel={null} declinada={null} modo={deSim(cambia.pm) ? "simulador" : "stripe"} pk={pk} guardarSiempre
         nota={E2(`Lo que paga ${nom(cambia)} pasa a esta tarjeta. Hoy no se cobra nada.`, `What ${nom(cambia)} pays for moves to this card. Nothing is charged today.`)} onClose={() => setCambia(null)} onUsar={(x) => void usar(cambia, x.pm)} />
