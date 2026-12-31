@@ -1,4 +1,4 @@
-import { familiaNueva } from "@/lib/textos-nuevo";
+import { familiaNueva, semillasNuevas } from "@/lib/textos-nuevo";
 import { camionesHoy } from "@/lib/camion";
 import { CamionesFila } from "../../camiones/Camiones";
 import { after } from "next/server";
@@ -223,6 +223,6 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
       filtros={{ grupos, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} vacio={vacio}
-      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
+      semillas={{ items: semillas, titulo: (limpia ? semillasNuevas(t, lang).titulo : t.freeTitle).replace("{c}", nombreCiudad), sub: limpia ? semillasNuevas(t, lang).sub : t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
   );
 }

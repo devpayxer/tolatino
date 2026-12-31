@@ -15,3 +15,5 @@ export function textosNuevos(t: Base, lang: L) {
 /* Las familias de Comida («Qué necesitas»), con el nombre corto del dibujo; la que el equipo renombró sale con el suyo. */
 const FAMILIAS: Record<L, Record<string, string>> = { es: { "Para llevar y al paso": "Para llevar", "Pan, pasteles y encargos": "Pan y pasteles", "Cocina casera y por semana": "Casera y por semana", "Camión y ambulante": "Camión", "Catering, chef y barra": "Catering" }, en: {} };
 export const familiaNueva = (l: string, lang: L) => FAMILIAS[lang][l] ?? l;
+/* Los negocios que todavía no manejan su página, al final de la lista. */
+export const semillasNuevas = (t: { freeTitle: string; freeSub: string }, lang: L) => ({ titulo: deFabrica(t.freeTitle, T[lang].freeTitle, lang === "es" ? "También en {c}" : "Also in {c}"), sub: deFabrica(t.freeSub, T[lang].freeSub, lang === "es" ? "Todavía no manejan su página. Llama o pasa." : "They don't run their page yet. Call or stop by.") });

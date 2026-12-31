@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { semillasNuevas } from "@/lib/textos-nuevo";
 import { Icon, IconoCategoria, ICONO_DE_SUBCATEGORIA, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
 import { fechaEn } from "@/lib/zona";
 import { armarTarjetas } from "@/lib/tarjetas";
@@ -308,6 +309,6 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       filtros={{ grupos: columna, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} extraAcciones={buscarInv} vacio={vacio}
-      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
+      semillas={{ items: semillas, titulo: (limpia ? semillasNuevas(t, lang).titulo : t.freeTitle).replace("{c}", nombreCiudad), sub: limpia ? semillasNuevas(t, lang).sub : t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
   );
 }

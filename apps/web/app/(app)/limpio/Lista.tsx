@@ -94,7 +94,7 @@ export function ListaNueva(p: ListaNuevaProps) {
             {p.n > 0 ? <div className="lc-rejl" data-lista={p.clave}>{x.tarjetas.map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="categoria" linea={b.linea} />)}</div> : null}
             {p.paginas.length > 1 ? <nav className="lc-pgs" data-tl="Paginacion" aria-label={txt.paginas}>{paginaL(ant, txt.prev)}<span>{txt.pagina}</span>{paginaL(sig, txt.next)}</nav> : null}
           </div>
-          {S.items.length ? <Seccion t={S.titulo} data-semillas=""><p className="lc-gris">{enFrase(S.sub)}</p><div className="lc-lbs">{S.items.map((s) => <button key={s.id} type="button" className="lc-lib" aria-haspopup="dialog" onClick={() => setHoja(s)}><span className="lc-cir"><Ic n="tienda" /></span><span><b>{s.name}</b><small>{[enFrase(S.sinReclamar), s.address].filter(Boolean).join(", ")}</small></span><Ic n="sig" s={20} /></button>)}</div></Seccion> : null}
+          {S.items.length ? <Seccion t={S.titulo} data-semillas=""><p className="lc-gris">{enFrase(S.sub)}</p><div className="lc-lbs">{S.items.map((s) => <button key={s.id} type="button" className="lc-lib" aria-haspopup="dialog" onClick={() => setHoja(s)}><span className="lc-cir"><Ic n="tienda" /></span><span><b>{s.name}</b><small>{s.address ?? enFrase(S.sinReclamar)}</small></span><Ic n="sig" s={20} /></button>)}</div></Seccion> : null}
           {p.n > 0 ? <div className="lc-invt"><p><b>{E2("¿Falta uno que conoces?", "Missing one you know?")}</b><small>{E2("Invítalo a publicar gratis.", "Invite them to list for free.")}</small></p><EnlacePagina className="lc-b2" href={x.recomendar}>{E2("Recomendar", "Recommend")}</EnlacePagina></div> : null}
         </div>
       </div>
@@ -109,7 +109,7 @@ export function ListaNueva(p: ListaNuevaProps) {
 
 /* Transporte · «¿A dónde vas?»: el mismo formulario normal de c/[slug]/BuscarViaje.tsx (funciona sin JavaScript). */
 function Viaje({ v }: { v: NonNullable<ExtraLista["viaje"]> }) {
-  const u = new URL(v.accion, "http://x"), campo = (n: string, l: string, val: string, todos: string, L: Op[]) => <label className="lc-campo"><b>{l}</b><select name={n} defaultValue={val}><option value="">{todos}</option>{L.map((o) => <option key={o.id} value={o.id}>{o.l}</option>)}</select></label>;
+  const u = new URL(v.accion, "http://x"), campo = (n: string, l: string, val: string, todos: string, L: Op[]) => <label className="lc-vcampo"><b>{l}</b><select name={n} defaultValue={val}><option value="">{todos}</option>{L.map((o) => <option key={o.id} value={o.id}>{o.l}</option>)}</select></label>;
   return <form className="lc-viaj" action={u.pathname} method="get" data-buscar-viaje="" key={`${v.destino}|${v.dia}`}>{[...u.searchParams].map(([k, q]) => <input key={k} type="hidden" name={k} value={q} />)}<h2>{v.txt.titulo}</h2>
     {campo("destino", v.txt.destino, v.destino, v.txt.todos, v.destinos)}{campo("dia", v.txt.dia, v.dia, v.txt.cualquiera, v.dias)}<button type="submit" className="lc-gde">{v.txt.buscar}</button>{v.txt.nota ? <p className="lc-gris">{v.txt.nota}</p> : null}</form>;
 }
