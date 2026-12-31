@@ -22864,6 +22864,8 @@ const guardianes = {
       if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
       const t = sinComent(f);
       if (!re.test(t)) falla(G, f, 0, "la conversación se pone al día en vivo (/api/vivo), no preguntando");
+      // Mi cuenta › Mensajes tiene dos salidas (la pantalla nueva, con cliente.limpio, y la de siempre): cada una se pone al día sola.
+      if (f.endsWith("/cuenta/mensajes/Mensajes.tsx") && t.split('return <><RefrescoVivo k="chat" />').length !== t.split('code="USR-MENSAJES"').length) falla(G, f, 0, "una de las dos pantallas de Mensajes no se pone al día en vivo");
       if (/Chat\.tsx$|Mensajes\.tsx$/.test(f) && /setInterval\(/.test(t)) falla(G, f, 0, "pregunta cada N segundos (setInterval): Mensajes es en vivo");
     }
     for (const f of ["apps/web/app/panel/MensajesPanel.tsx", "apps/web/lib/vivo-cliente.ts", "apps/web/app/_vivo/RefrescoVivo.tsx"]) if (existsSync(f) && /setInterval\(/.test(sinComent(f))) falla(G, f, 0, "un intervalo fijo en Mensajes");
