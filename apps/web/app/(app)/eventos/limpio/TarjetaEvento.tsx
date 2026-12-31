@@ -3,7 +3,6 @@
    `AficheE` es el ÚNICO lugar que pinta el afiche de un evento ; sin foto, la pieza común de la app (SinFoto). */
 import { Foto } from "@tolatino/ui";
 import { Ic, mayu, salta, SinFoto } from "@tolatino/ui/limpio-cliente";
-import { enFrase } from "./frase";
 import Link from "next/link";
 import { diaCorto, hora } from "@/lib/evt-comun";
 import type { TarjetaEvt } from "@/lib/evt-publico";
@@ -24,7 +23,6 @@ export function Corazon({ on, al, titulo, es, className = "lc-cora" }: { on: boo
 
 export function TarjetaEvento({ k, es, hoy, on, alGuardar }: { k: TarjetaEvt; es: boolean; hoy: string; on: boolean; alGuardar: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const quedan = k.tag?.k === "quedan", van = k.van > 0 ? E2(`${k.van} van`, `${k.van} going`) : "";
   return (
     <article className="lc-crt" data-evento={k.id} data-tl="FlyerEvento">
       <Link href={k.href} prefetch={false}>
@@ -32,9 +30,7 @@ export function TarjetaEvento({ k, es, hoy, on, alGuardar }: { k: TarjetaEvt; es
         <b>{k.title}</b>
         <small>{k.venue}{k.mi != null ? E2(`, a ${k.mi} mi`, `, ${k.mi} mi away`) : ""}</small>
         <small>{hora(k.h0)}. <span className={k.free ? "lc-abi" : "lc-prc"}>{k.price}</span></small>
-        {quedan ? <small className="lc-cer">{enFrase(k.tag!.t)}</small> : null}
-        {k.edad || van ? <small>{[k.edad ? `${k.edad}+` : "", van].filter(Boolean).join(", ")}</small> : null}
-        {k.serie ? <small className="lc-evser">{enFrase(k.serie)}</small> : null}
+        {k.edad ? <small>{`${k.edad}+`}</small> : null}
       </Link>
       <Corazon on={on} al={alGuardar} titulo={k.title} es={es} />
     </article>);

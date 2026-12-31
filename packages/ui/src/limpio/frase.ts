@@ -7,6 +7,8 @@ export function bajito(s: string): string {
 export const mayu = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /* Como frase, y con comas en vez de puntos medios (así habla el dibujo). */
 export const enFrase = (s: string | null | undefined): string => mayu(bajito(s ?? "")).replace(/\s*·\s*/g, ", ");
+/* La hora de un negocio abierto en una tarjeta: «Hasta 8 PM», «Abierto 24 horas». */
+export const horaAbierto = (estado: string): string => enFrase(estado.replace(/^(Abierto|Open) · (?=24)/, "$1 ").replace(/^(Abierto|Open) · /, ""));
 /* En español se dice «Recoger»: «Pickup» solo en inglés. */
 export const recoger = (s: string, es: boolean): string => (es ? s.replace(/\bpick-?up\b/gi, (m) => (m.charAt(0) === "P" ? "Recoger" : "recoger")) : s);
 /* Un nombre dentro de una frase («a 0.4 mi, barbería»): en español baja su primera letra; en inglés no («Dominican»), y las siglas tampoco. */
@@ -23,6 +25,17 @@ export function deliveryPrimero(L: readonly string[]): string[] {
 export function dosDatos(datos: readonly string[], es: boolean, cabe = 38): string {
   const L = datos.filter(Boolean), uno = L[0] ?? "", dos = L.slice(1).find((x) => uno.length + 2 + x.length <= cabe);
   return dos ? `${uno}, ${seguido(dos, es)}` : uno;
+}
+/* La línea del modelo, dicha siempre igual: «Delivery $5, 45 min»; sin tiempo de delivery, «Delivery $4, recoger 20 min»; y si solo es recoger, «Para recoger, 30 min». Vale también para la frase
+   que el negocio escribió («Pickup en 30 min · envío $5.99»). */
+const RECOGER = /^(?:para )?(?:pick-?up|recoger)(?: en| in)?,? (\d+ min)\b(?:, )?/i;
+export function lineaNegocio(datos: readonly string[], es: boolean): string {
+  let min = ""; const L: string[] = [];
+  for (const d of datos) { const m = RECOGER.exec(d); if (!m) { if (d) L.push(d); continue; } min ||= m[1]!; const resto = d.slice(m[0].length); if (resto) L.push(...resto.split(", ").map((x) => mayu(x.replace(/^(?:env[ií]o|delivery)(?= (?:hoy |today )?\$)/i, "Delivery")))); }
+  const D = deliveryPrimero(L), lleva = /^delivery\b|^free delivery|^\$[\d.]+ delivery/i.test(D[0] ?? "");
+  if (min && !lleva) return es ? `Para recoger, ${min}` : `Pickup, ${min}`; // solo recoger: una sola forma; lo demás está en su página
+  if (min && !/\d+ min\b/.test(D[0]!)) D.splice(1, 0, es ? `Recoger ${min}` : `Pickup ${min}`);
+  return recoger(dosDatos(D, es), es).replace(/, Pickup (?=\d)/, ", pickup ");
 }
 /* «0.4 mi» dentro de una frase en español: «a 0.4 mi». */
 export const aMillas = (s: string, es: boolean): string => (es ? s.replace(/^(?=\d[\d.,]*\+? mi\b)/, "a ") : s);

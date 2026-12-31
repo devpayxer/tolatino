@@ -27,6 +27,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   let negocio: { id: string; name: string } | null = null;
   if (neg && u) { const a = await accesoPanel(neg); if (a) negocio = { id: a.negocio.id, name: a.negocio.name }; }
   const h = await horario();
-  if (await clienteLimpio()) return <ReportarNuevo es={lang === "es"} conSesion={!!u} negocio={negocio} agitado={sp.captura === "agitar"} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} dib={<DibujoCliente k="k-persona" n={110} />} />;
+  if (await clienteLimpio()) return <ReportarNuevo es={lang === "es"} conSesion={!!u} negocio={negocio} agitado={sp.captura === "agitar"} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} dib={<DibujoCliente k="k-persona" n={130} />} />;
   return <Reportar es={lang === "es"} conSesion={!!u} negocio={negocio} agitado={sp.captura === "agitar"} horario={{ es: horarioEquipo(h, true), en: horarioEquipo(h, false) }} />;
 }

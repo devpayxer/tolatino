@@ -28306,12 +28306,13 @@ const guardianes = {
     const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/], [BQ, /<span data-foco-marco style=/]]);
     // 30 dic (MF) · Las cajas de la app nueva del cliente: cada una enseña el foco entera desde su hoja (borde o halo en :focus-within); aquí su clase, y abajo que esa regla siga.
     { const LI = "apps/web/app/(app)/limpio/", HO = "packages/ui/src/limpio/", halo = "box-shadow:0 0 0 (?:2|3)px var\\(--(?:t|v|vs)\\)";
-      for (const [a, h, k] of [["Buscar.tsx", "buscar.css", ["lc-bq-caja"]], ["Desplegable.tsx", "buscar.css", ["lc-bq-caja"]], ["Lista.tsx", "lista.css", ["lc-bmen"]], ["Ciudad.tsx", "ciudad.css", ["lc-cib", "lc-tel"]]]) {
+      for (const [a, h, k] of [["Buscar.tsx", "buscar.css", ["lc-bq-caja"]], ["Lista.tsx", "lista.css", ["lc-bmen"]], ["Ciudad.tsx", "ciudad.css", ["lc-cib", "lc-tel"]],
+        ["../publica/limpio/Entrada.tsx", "publica.css", ["lc-p8tel", "lc-p8cod"]], ["../publica/limpio/Paso1.tsx", "publica.css", ["lc-p8bus", "lc-p8bus"]], ["../recuperar/limpio/Vista.tsx", "traspaso.css", ["lc-tr-bus"]]]) {
         if (!existsSync(LI + a) || !existsSync(HO + h)) { falla(G, LI + a, 0, "falta una caja de búsqueda de la app nueva o su hoja"); continue; }
         const s = sinComent(LI + a), css = readFileSync(HO + h, "utf8"), en = [...s.matchAll(/data-foco="caja"/g)];
         if (en.length !== k.length || k.some((c, i) => !s.slice(Math.max(0, en[i].index - 420), en[i].index).includes(`className="${c}"`) || !new RegExp(`\\.${c}:focus-within\\{[^}]*${halo}`).test(css)))
           falla(G, LI + a, 0, "esta caja de búsqueda de la app nueva muestra el foco entera (:focus-within en su hoja): sin eso, quien usa el teclado no ve dónde está");
-        CAJAS.set(LI + a, /data-foco="caja"/);
+        CAJAS.set(a.startsWith("../") ? `apps/web/app/(app)/${a.slice(3)}` : LI + a, /data-foco="caja"/);
       } }
     // 24 dic · En el panel el anillo va en la caja del campo ([data-foco-marco] la dibuja globals.css): cada input sin anillo está dentro de la suya.
     { const b = sinComent(BQ), en = [...b.matchAll(/<input data-foco="caja"/g)].map((m) => m.index), sueltos = b.split('data-foco="caja"').length - 1;

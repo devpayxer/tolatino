@@ -53,10 +53,10 @@ const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = 
     await a.locator('input[aria-label="Agregar foto"]').setInputFiles(ENT.rec('fotos') + '/portada.jpg');
     const foto = a.locator('.lc-fts span img'); ok(await espera(async () => await foto.count() === 1 && await foto.evaluate((i) => i.complete && i.naturalWidth > 0), 25000), 'la foto se sube y su vista previa se ve (no sale rota)');
     await clic(pub); await a.waitForURL(/\/comunidad\/p\/\d+/); const Q = a.url().match(/\/p\/(\d+)/)[1];
-    ok(await contiene(a, 'Publicado. Lo ven tus vecinos') && sql(`select kind || '|' || status from com_posts where id = ${Q}`) === 'pregunta|visible', 'publicada: lo dice y queda en la base'); await nuevo(a);
+    ok(await contiene(a, 'Publicado.') && sql(`select kind || '|' || status from com_posts where id = ${Q}`) === 'pregunta|visible', 'publicada: lo dice y queda en la base'); await nuevo(a);
     // 3 · La conversación
     const b = await persona(BB, 1440); await b.goto(`${B}/comunidad/p/${Q}`); await nuevo(b);
-    ok(!!(await vis(b.locator('[data-screen-label="Publicación · autor"]'))), 'en computadora, quién publica');
+    ok(((await b.locator(`[data-pub="${Q}"] header .lc-pqu b`).first().textContent()) ?? '').startsWith(sql(`select first_name from users where id = '${UA}'`)), 'en computadora, quién publica, con su nombre');
     const comenta = async (p, campo, boton, t) => { await p.getByLabel(campo, { exact: true }).fill(`${t} ${TAG}`); await clic(p.locator('[data-screen-label="Publicación · comentar"]').getByRole('button', { name: boton, exact: true })); };
     await comenta(b, 'Tu comentario', 'Comentar', 'Conozco a alguien muy bueno'); ok(await espera(() => com('count(*)', 'Conozco a alguien muy bueno') === '1'), 'comentar: queda en la base');
     const fila = (p, t) => p.locator('[data-tl="FilaComentario"]').filter({ hasText: t }).first();
@@ -68,17 +68,17 @@ const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = 
     await b.goto(`${B}/comunidad/p/${Q}`); await clic(b.getByRole('button', { name: 'Votar a favor' })); ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === '1'), 'votar la publicación cuenta uno');
     await comenta(b, 'Tu comentario', 'Comentar', 'Este lo borro'); ok(await espera(() => com('count(*)', 'Este lo borro') === '1'), 'otro comentario, para editar y borrar');
     const menu = async (t, op) => { await clic(fila(b, t).getByRole('button', { name: 'Opciones del comentario' })); await clic(b.getByRole('dialog').getByText(op, { exact: true })); };
-    await menu('Este lo borro', 'Editar comentario'); await comenta(b, 'Editar tu comentario', 'Guardar cambios', 'Este lo cambio'); ok(await espera(() => com('count(*)', 'Este lo cambio') === '1'), 'editar un comentario propio');
-    await b.reload(); await menu('Este lo cambio', 'Borrar comentario'); const si = await vis(b.getByRole('dialog').getByRole('button', { name: /^(Sí, )?[Bb]orrar/ })); if (si) await si.click();
+    await menu('Este lo borro', 'Editar'); await comenta(b, 'Editar tu comentario', 'Guardar cambios', 'Este lo cambio'); ok(await espera(() => com('count(*)', 'Este lo cambio') === '1'), 'editar un comentario propio');
+    await b.reload(); await menu('Este lo cambio', 'Borrar'); const si = await vis(b.getByRole('dialog').getByRole('button', { name: /^(Sí, )?[Bb]orrar/ })); if (si) await si.click();
     ok(await espera(() => com('status', 'Este lo cambio') === 'deleted', 20000), 'borrar un comentario propio');
     // 4 · La encuesta y reportar
     await b.goto(`${B}/comunidad/p/${E}`); await clic(b.locator('[data-screen-label="Publicación · encuesta"] button', { hasText: 'Domingo' })); ok(await espera(() => sql(`select coalesce(poll_counts[2], 0) from com_posts where id = ${E}`) === '1') && await contiene(b, '100%'), 'votar la encuesta: cuenta y se ve cómo va');
     await clic(btn(b, 'Opciones')); await clic(b.getByRole('dialog').getByText('Reportar', { exact: true })); ok(!!(await vis(b.locator('[role="dialog"] [data-screen-label*="eportar"], [role="dialog"]'))), 'reportar abre sus pasos'); await b.keyboard.press('Escape');
     // 5 · Perfil, seguir y escribirle
-    await b.goto(`${B}/comunidad/v/${UA}`); await nuevo(b); ok(await btn(b, 'Mensaje').isDisabled() === (yaLeEscribio === '0'), 'sin que te siga ni te haya escrito, no le puedes escribir'); await clic(btn(b, 'Seguir'));
+    await b.goto(`${B}/comunidad/v/${UA}`); await nuevo(b); await clic(btn(b, 'Mensaje')); if (yaLeEscribio === '0') { ok(await contiene(b, 'Todavía no le puedes escribir a') && !b.url().includes('/mensajes'), 'sin que te siga ni te haya escrito, no le puedes escribir, y se dice por qué'); } else ok(await espera(() => b.url().includes('/comunidad/mensajes/')), 'si ya te escribió, le puedes contestar'); await b.goto(`${B}/comunidad/v/${UA}`); await clic(btn(b, 'Seguir'));
     ok(await espera(() => SEG() === '1'), 'seguir queda en la base'); await a.goto(`${B}/comunidad/v/${UB}`); await nuevo(a); await clic(btn(a, 'Mensaje')); await a.waitForURL(/\/comunidad\/mensajes\//);
     await a.fill('input[aria-label="Tu mensaje"]', `Hola vecina ${TAG}`); await clic(btn(a, 'Enviar')); ok(await espera(() => sql(`select count(*) from dm_messages where body like '%Hola vecina ${TAG}%'`) === '1'), 'el mensaje se envía'); await nuevo(a);
-    await b.goto(`${B}/comunidad/mensajes`); ok(await contiene(b, 'sin leer') && await contiene(b, 'Hola vecina') && await contiene(b, 'Nuevo'), 'a quien lo recibe le sale sin leer, con cuántos'); await nuevo(b);
+    await b.goto(`${B}/comunidad/mensajes`); ok(await contiene(b, 'Hola vecina') && await contiene(b, 'Nuevo'), 'a quien lo recibe le sale marcado como nuevo'); await nuevo(b);
     await clic(b.locator('[data-screen-label="Mensajes · conversación"]').first()); ok(await contiene(b, `Hola vecina ${TAG}`), 'y lo abre');
     // 6 · Lo demás, en los dos anchos, y en inglés
     const EN = [['rango', /Tu rango/], ['tabla', /Tabla del/], ['monedas', /Monedas/], ['hoy', /Hoy en el/], ['v/yo', /Mi perfil/]];

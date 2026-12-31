@@ -24,7 +24,7 @@ function horario(dias: { d: string; hp: string }[], es: boolean) {
 export function Tarjeta({ pv, d, es }: { pv: ReturnType<typeof vista>; d: Borrador; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dib = useContext(Dibujos), ciudad = useContext(Ciudad);
   const que = d.cat || d.subs?.length ? pv.subsLine.replace(/ · /g, ", ") : E2("Lo que haces", "What you do");
-  const h = horario(pv.hours, es);
+  const h = horario(pv.hours, es), v = d.sel && !Object.keys(d.sel).length && !(d.cust || []).length ? [] : pv.items;
   return (
     <div className="lc-p8tar">
       <div style={pv.cover ? { background: `${pv.cover} center/cover, var(--s)` } : undefined}>
@@ -33,5 +33,7 @@ export function Tarjeta({ pv, d, es }: { pv: ReturnType<typeof vista>; d: Borrad
       <b>{pv.name || E2("El nombre de tu negocio", "Your business name")}</b>
       <p>{que.charAt(0).toUpperCase() + que.slice(1)}, {ciudad}</p>
       {h ? <p>{h}</p> : null}
+      {v.length ? <ul>{v.slice(0, 4).map((x, i) => <li key={i}><span>{x.name}</span><b>{x.price}</b></li>)}</ul> : null}
+      {v.length > 4 ? <p>{E2(`y ${v.length - 4} más`, `and ${v.length - 4} more`)}</p> : null}
     </div>);
 }

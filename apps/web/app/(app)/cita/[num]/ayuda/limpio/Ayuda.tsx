@@ -42,8 +42,7 @@ export function AyudaForm(p: Form) {
         <FilaLf t={p.svc} d={<>{p.con}<br />{p.linea.replace(/ · /g, ", ")}</>} onClick={p.volver} der={<span className="lc-lnk">{E2("Ver", "See")}</span>} />
       </div>
       <div data-screen-label="Ayuda con la cita · qué pasó">
-        <h2 className="lf-gran ci-mas">{E2("¿Qué pasó?", "What happened?")}</h2>
-        <p className="ci-nota">{E2("Cuéntalo con calma: qué pediste y qué pasó.", "Take your time: what you asked for and what happened.")}</p>
+        <h2 className="lf-gran ci-sec-e">{E2("¿Qué pasó?", "What happened?")}</h2>
         <div>{p.motivos.map((m) => <button key={m.k} type="button" aria-pressed={p.motivo === m.k} className="ci-motivo" onClick={() => p.elegirMotivo(m.k)}><i aria-hidden="true" /><span>{m.t}</span></button>)}</div>
       </div>
       {p.sols.length > 0 && <div data-screen-label="Ayuda con la cita · qué quieres">
@@ -51,8 +50,8 @@ export function AyudaForm(p: Form) {
         <div role="radiogroup" aria-label={E2("Qué quieres", "What would you like")}>{p.sols.map((x) => <OpcionLf key={x.k} tipo="radio" nombre="quiere" on={p.sol === x.k} onCambio={() => p.elegirSol(x.k)} t={x.t} d={x.d.replace(/ · /g, ", ")} />)}</div>
       </div>}
       <div>
-        <span className="ci-etq" aria-hidden="true">{E2("Cuéntalo con tus palabras", "Tell it in your own words")}</span>
-        <div className="lf-campo"><textarea value={p.texto} onChange={(e) => p.escribir(e.target.value)} aria-label={E2("Qué pasó", "What happened")} placeholder={p.ph} rows={3} />{p.texto.length > 450 && <small className="ci-nota">{p.texto.length} / 500</small>}</div>
+        <span className="ci-etq" aria-hidden="true">{E2("Cuéntanos", "Tell us")}</span>
+        <div className="lf-campo"><textarea value={p.texto} onChange={(e) => p.escribir(e.target.value)} aria-label={E2("Qué pasó", "What happened")} placeholder={E2("Con pocas palabras", "In a few words")} rows={3} /></div>
         {p.ley && <AvisoLf t={p.ley} />}
         {p.monto && <div className="ci-deci">{p.monto}</div>}
       </div>
@@ -69,6 +68,7 @@ export function AyudaForm(p: Form) {
         <ol className="ci-como">{p.como.map((t) => <li key={t}>{t}</li>)}</ol>
       </div>
       {p.nota && <p className="ci-nota ci-mas">{p.nota}</p>}
+      <p className="ci-nota ci-mas">{E2("Si estás en peligro, llama al 911.", "If you are in danger, call 911.")}</p>
       <p className="lc-abi ci-mas">{frase(p.plazo)}</p>
       <div className="lf-solo-c">{p.falta[0] && <p className="ci-falta">{p.falta[0]}</p>}{enviar}</div>
     </Marco>);

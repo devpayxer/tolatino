@@ -2769,8 +2769,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 ## 30 dic · Cliente nuevo (LV, MF), sección 1 — lo que quedó anotado
 - [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` nace apagado y es para todos a la vez. Encenderlo es del fundador, en Super Admin › Sistema, cuando estén servidas las secciones que quiera encender.
 - [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Pedir presupuesto» y «¿Qué carro tienes?».
-- [ ] **→ 9b** · (menor, Cliente nuevo) «Sin cita» en Negocios: el dibujo lo trae y hoy no existe ese filtro para toda la ciudad.
-- [ ] **→ 9b** · (menor, Cliente nuevo) El pin gris del dibujo es «cerrado»; aquí es «fuera de tu radio», como hoy. Para pintar cerrado, el mapa tendría que recibir el horario.
+- [ ] **→ 9b** · (menor, pantalla de hoy) En Negocios, «Verificados», «Con cita», «A domicilio» y «Pago en línea» abren Buscar sin negocios (visto el 31 dic con el interruptor apagado). La pantalla nueva ya los trae; la de hoy no se toca porque la nueva la sustituye.
+- [ ] **→ 9b** · (menor, Cliente nuevo) En el mapa nuevo, los botones de acercar, alejar y volver tapan a medias las notas que caen debajo al abrir (dos en Comida, 31 dic). Mover el mapa las enseña.
 - [ ] **→ 9b** · (Cliente nuevo) Al encender `cliente.limpio`, 20 pruebas que leen el dibujo de hoy se ponen rojas y hay que pasarlas al nuevo antes (con el interruptor apagado siguen verdes): bus9t, c6-filtros-dieta, cat-auto-fam, cat018, cat019, cat020, cat021, ciu9t, ciudad, ciudad2, ciudad3, cms9f, com5e, hogar-buscar-problema, mapa, nav9t, pat002, tarAK, viajes-pantalla y vid001. No se quita ninguna.
 
 ## 30 dic · Cliente nuevo (LV, MG), secciones 3 y 6 — lo que quedó anotado
@@ -2791,6 +2791,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
 - [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.
+- [ ] **→ 9b** · (Cliente nuevo, sección 7) Del dibujo, lo que el servidor no da: «Lo que más nos preguntan», foto y estado de lo reciente en Ayuda, «Puedes reabrirlo por 7 días» y «Cierro al mediodía» (dos turnos) al publicar.
 - [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.
 - [ ] **→ 9b** · (latente, 28 dic) Si un negocio se quedara sin dueño y después recibiera otro, la base no anota el cambio y lo vendido antes contaría como del nuevo. Hoy no pasa: la app siempre pone a una persona. Se cubre antes de que algo pueda dejar un negocio sin dueño.
 - [ ] **→ 9b** · (pruebas, 28 dic) `com5ciudad` salió inestable en 52268433266: miraba la llamada capturada antes de que llegara su aviso. Ahora la espera; si vuelve a salir, la causa es otra.

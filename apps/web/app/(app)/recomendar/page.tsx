@@ -1,5 +1,6 @@
 import { yo } from "@/lib/cuenta";
 import { valores } from "@/lib/config";
+import { enOrdenDelDibujo, nombreNuevo } from "@/lib/categorias-nuevo";
 import { categorias } from "@/lib/directorio";
 import { idioma } from "@/lib/idioma";
 import { ciudades, ubicacion } from "@/lib/ubicacion";
@@ -26,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   /* En la app nueva, un vecino de la Comunidad la ve dentro de su marco (menú, rango y tabla); sin cuenta o sin la bienvenida, sola, como siempre. */
   if (await clienteLimpio()) return (
     <RecomendarNuevo com={u?.first_name && (await enComunidad(u.id)).ok ? (await conCuenta("/recomendar")).me : null} dib={<IconoCliente k="k-tienda" n={120} />} v={{
-      lang, ciudad: { id: c.id, n: c.name }, cat, q, cats: cats.map((x) => ({ id: x.id, l: x.name })),
+      lang, ciudad: { id: c.id, n: c.name }, cat, q, cats: enOrdenDelDibujo(cats).map((x) => ({ id: x.id, l: nombreNuevo(x.id, x.label, lang) })),
       yo: u ? { nombre: nombre ?? (lang === "es" ? "Tú" : "You"), primero: u.first_name ?? "" } : null, sms: cfg.sms_promociones === 1,
     }} />
   );

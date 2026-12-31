@@ -26,11 +26,11 @@ export function Transferir({ es, boletos, horas, tz, hasta, code, setCode, tel, 
 }
 export function Nombre({ es, horas, boletos, code, setCode, n, setN, error, ocupado, guardar, onClose }: CtxNombre) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return <En><Hoja t={E2("Cambiar un nombre", "Change a name")} cerrarL={E2("Cerrar", "Close")} onCerrar={onClose} data-screen-label="Boleto · nombre" pie={<button type="button" className="lc-gde" disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</button>}>
+  return <En><Hoja t={E2("Nombre en el boleto", "Name on the ticket")} cerrarL={E2("Cerrar", "Close")} onCerrar={onClose} data-screen-label="Boleto · nombre" pie={<button type="button" className="lc-gde" disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</button>}>
     <Cual es={es} boletos={boletos} code={code} setCode={(c) => { setCode(c); setN(boletos.find((b) => b.code === c)?.nombre ?? ""); }} />
-    <label className="lc-campo"><b>{E2("Nombre en el boleto", "Name on the ticket")}</b><input value={n} maxLength={40} onChange={(e) => setN(e.target.value.slice(0, 40))} placeholder={E2("A nombre de…", "Name…")} aria-label={E2("Nombre en el boleto", "Name on the ticket")} autoComplete="off" /></label>
+    <label className="lc-campo"><b>{E2("Nombre", "Name")}</b><input value={n} maxLength={40} onChange={(e) => setN(e.target.value.slice(0, 40))} placeholder={E2("A nombre de", "In the name of")} aria-label={E2("Nombre en el boleto", "Name on the ticket")} autoComplete="off" /></label>
     {error ? <p className="lc-err" role="alert">{error}</p> : null}
-    <p className="lc-gris lc-leg">{E2(`Gratis hasta ${horas} horas antes del día del boleto. El nombre no va en el QR: tu código sigue igual.`, `Free up to ${horas} hours before the ticket's day. The name is not in the QR: your code stays the same.`)}</p>
+    <p className="lc-gris lc-leg">{E2(`Gratis hasta ${horas} horas antes del día del boleto. Tu código sigue igual.`, `Free up to ${horas} hours before the ticket's day. Your code stays the same.`)}</p>
   </Hoja></En>;
 }
 export function Cancelar({ es, tz, p, sel, setSel, suma, total, todos, error, ocupado, cancelar, onClose }: CtxCancelar) {
@@ -54,6 +54,7 @@ export function Cancelar({ es, tz, p, sel, setSel, suma, total, todos, error, oc
   </Hoja></En>;
 }
 const IC: Record<string, TrazoLc> = { ticket: "bol", edit: "lap", card: "tarj", trash: "x", share: "env2" };
+const ORDEN = ["ticket", "edit", "share", "trash", "card"]; // el orden del modelo
 export function Ayuda({ es, items, onClose }: CtxAyudaOrden) {
-  return <En><Hoja t={es ? "Ayuda con esta orden" : "Help with this order"} cerrarL={es ? "Cerrar" : "Close"} onCerrar={onClose} data-screen-label="Orden · ayuda">{items.map((x) => <Renglon key={x.icon} ic={IC[x.icon] ?? "ayu"} t={x.label} d={x.sub} al={x.onClick} />)}</Hoja></En>;
+  return <En><Hoja t={es ? "Ayuda con esta orden" : "Help with this order"} cerrarL={es ? "Cerrar" : "Close"} onCerrar={onClose} data-screen-label="Orden · ayuda">{[...items].sort((a, b) => ORDEN.indexOf(a.icon) - ORDEN.indexOf(b.icon)).map((x) => <Renglon key={x.icon} ic={IC[x.icon] ?? "ayu"} t={x.label} d={x.sub.replace(/ h antes$/, " horas antes").replace(/ h before$/, " hours before")} al={x.onClick} />)}</Hoja></En>;
 }

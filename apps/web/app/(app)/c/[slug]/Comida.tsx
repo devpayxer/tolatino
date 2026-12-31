@@ -1,4 +1,7 @@
 import { familiaNueva, semillasNuevas, verNNuevo } from "@/lib/textos-nuevo";
+import { MapaEnLista } from "../../limpio/Puerta";
+import { vistaMapa } from "../../mapa/vista";
+import type { ubicacion } from "@/lib/ubicacion";
 import { camionesHoy } from "@/lib/camion";
 import { CamionesFila } from "../../camiones/Camiones";
 import { after } from "next/server";
@@ -35,13 +38,14 @@ import { cocinasDeSemana, fogonesDeCiudad } from "@/lib/otro-dia";
    los chips de lo marcado, Ordenar y las tarjetas A de a 3 por fila (12 por página; 8 en el teléfono). El estado vive en la URL (?sub ?f ?pais ?tipo ?need ?tab
    ?mas ?orden ?p) y el servidor lo valida y decide; todo son enlaces (funciona sin JavaScript). Una sola copia por aparato (lib/ancho). */
 
-type SP = { sub?: string; f?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; orden?: string; p?: string };
+type Ubicado = Awaited<ReturnType<typeof ubicacion>>;
+type SP = { sub?: string; f?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; orden?: string; p?: string; ver?: string; caja?: string };
 type Tab = "need" | "ant" | "pais" | "lugar";
 const TABS: Tab[] = ["ant", "pais", "lugar"];
 const SUBS_VISIBLES = 8, PAISES_VISIBLES = 5;
 
 export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, corto }: {
-  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; corto: string | null;
+  slug: string; cat: string; P: Pagina; loc: Ubicado; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; corto: string | null;
 }) {
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b), titulo = corto ?? P.title[lang], borrar = L("Borrar todo", "Clear all"), t = await textosT(lang), ctx = await contexto(), fams = await familiasComida(cat);
   const paises = paisesDe(P), platos = platosDe(P);
@@ -72,7 +76,11 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
   const spon0: Tarjeta[] = vit.length ? await (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : [];
-  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
+  /* Lo mismo que dirá su tarjeta en la lista de abajo: delivery y recoger salen de lo que el negocio tiene encendido, no de su frase escrita. */
+  const datosDe = (en: { delivery: boolean; pickup: boolean; feeCents: number; prepMin: number } | undefined) => [
+    ...(en?.delivery ? [en.feeCents > 0 ? `Delivery ${usd(en.feeCents)}` : lang === "en" ? "Free delivery" : "Delivery gratis"] : []), ...(en?.pickup ? [lang === "en" ? `Pickup, ${en.prepMin} min` : `Para recoger, ${en.prepMin} min`] : [])];
+  const entregasSpon = limpia && vit.length ? await entregasDe(vit.map((x) => x.id)) : null;
+  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, ...(datosDe(entregasSpon?.get(vit[i]!.id)).length ? { chips: datosDe(entregasSpon?.get(vit[i]!.id)).map((label) => ({ variant: "feature", label })) } : {}), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctx.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctx.dev));
 
   // C-9 · Los camiones de hoy: sin filtros, en la primera página.
@@ -175,8 +183,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     /* «Hoy»: abierto ahora o abre más tarde hoy («Cerrado · abre 11 AM», sin día ni «mañana»). */
     const hoy = b.open || /(abre|opens) \d/.test(tj.status);
     if (limpia) {
-      if (en?.delivery) pildoras.push(pil({ texto: en.feeCents > 0 ? `Delivery ${usd(en.feeCents)}` : L("Delivery gratis", "Free delivery"), tono: "verde" }));
-      if (en?.pickup) pildoras.push(pil({ texto: L(`Para recoger, ${en.prepMin} min`, `Pickup, ${en.prepMin} min`), tono: "verde" }));
+      for (const texto of datosDe(en)) pildoras.push(pil({ texto, tono: "verde" }));
     } else if (hoy && en?.delivery) pildoras.push(pil({ texto: L("Entrega hoy", "Delivery today"), tono: "verde" }));
     else if (hoy && en?.pickup) pildoras.push(pil({ texto: L(`Recoge en ${en.prepMin} min`, `Pickup in ${en.prepMin} min`), tono: "verde" }));
     if (b.oferta) pildoras.push(pil({ texto: b.oferta, tono: "oferta" }));
@@ -208,7 +215,9 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const pasteles = cont.antojo.cake ?? 0;
   // 30 dic (MC, MG) · Lo que se pide hoy para otro día: sin filtros, en la primera página. Si falla, la lista sale sin eso.
   const [fogones, cocinas] = limpia && res.pagina === 0 && !filtrando ? await Promise.all([fogonesDeCiudad(loc.ciudad).catch(() => []), cocinasDeSemana(loc.ciudad).catch(() => [])]) : [[], []];
+  const enMapa = limpia && sp.ver === "mapa";
   const limpio: ExtraLista | undefined = limpia ? {
+    mapa: { on: enMapa, aqui: href({}), vista: enMapa ? <MapaEnLista key="mapa" v={await vistaMapa({ ...sp, cat: slug, ctx: "1", m: undefined }, lang, loc, true)} /> : null },
     tarjetas: deLista(tarjetas, cards, res.items.map((b) => nombresTipo.get(b.subs[0] ?? "") ?? ""), es, "NEG-FOOD"), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
     camiones: camiones.map((x) => ({ id: x.negocio, nombre: x.nombre, foto: x.foto, lugar: x.lugar, aqui: x.estado === "aqui", cuando: x.estado === "aqui" ? L("Está ahora", "Here now") : x.tarde ? L("Todavía no llega", "Not there yet") : L(`Llega a las ${horaPared(x.desde)}`, `Arrives at ${horaPared(x.desde)}`) })),
     accesos: filtrando ? [] : [...(camiones.length ? [{ l: L("Camiones hoy", "Food trucks today"), href: "/camiones", icono: <IconoCategoria id="truck" size={38} /> }] : []), ...(pasteles ? [{ l: L("Pasteles a la medida", "Custom cakes"), href: href({ sub: claveAntojo("cake") }), icono: <IconoCategoria id="fc-cake" size={38} /> }] : []),

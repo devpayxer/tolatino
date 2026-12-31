@@ -11,7 +11,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 2. **En Inicio** ves las categorías, lo de hoy, lo que está abierto, los eventos y lo que habla el barrio.
 3. **En Negocios** están todas las categorías, con cuántos negocios tiene cada una.
 4. **En una categoría**, toca **Filtros**. En la computadora los filtros van a la izquierda. Cada uno dice cuántos negocios deja.
-5. **Mapa** abre los mismos resultados en el mapa. En el teléfono, **Lista** y **Mapa** cambian de uno a otro.
+5. **Mapa** enseña los mismos negocios en el mapa, sin salir de la categoría y con tus filtros puestos. **Lista** lo cierra.
 6. **Toca una tarjeta** y se abre la página del negocio: ahí están su botón, sus fotos y su teléfono. **Volver** te regresa a donde estabas.
 7. **Tu inicial**, arriba, abre tu cuenta: tu panel, pedidos, citas, guardados, mensajes, ajustes y cerrar sesión.
 8. **El corazón** guarda un negocio. Si no has entrado, te pide entrar y lo guarda al volver.
@@ -26,7 +26,8 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 | La foto dice **Cerrado** | Está cerrado ahora. Si se sabe, dice cuándo abre. |
 | No sabes en qué orden salen | En **Relevancia**, los abiertos van primero. Cámbialo en **Ordenar**. |
 | La etiqueta de la foto es muy corta | Es el resumen de la oferta. Entra al negocio para leerla entera. |
-| En el mapa ves puntos sin número | Son negocios sin calificación, o que quedan muy juntos. Toca uno para ver cuál es, o acércate. |
+| En el mapa ves puntos sin número | Son negocios que quedan muy juntos y su nota no cabe. Toca uno para ver cuál es, o acércate. |
+| Unas notas del mapa salen en negro y otras en gris | En negro, los que están abiertos ahora. En gris, los cerrados. |
 
 ## Preguntas frecuentes
 **¿Se pierde algo de lo que ya tenía?** No. Tu cuenta, tus guardados, tus pedidos y tus direcciones son los mismos.
@@ -46,7 +47,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 2. **Home** shows the categories, what is on today, what is open, events and what the neighborhood is talking about.
 3. **Businesses** lists every category, with how many businesses each one has.
 4. **In a category**, tap **Filters**. On a computer the filters are on the left. Each one says how many businesses it leaves.
-5. **Map** opens the same results on the map. On a phone, **List** and **Map** switch between them.
+5. **Map** shows the same businesses on the map, without leaving the category and with your filters on. **List** closes it.
 6. **Tap a card** to open the business page, with its button, photos and phone. **Back** returns you to where you were.
 7. **Your initial**, at the top, opens your account: your dashboard, orders, appointments, saved, messages, settings and sign out.
 8. **The heart** saves a business. If you are not signed in, it asks you to sign in and saves it when you come back.
@@ -61,7 +62,8 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido (`/`
 | The photo says **Closed** | It is closed now. If known, it says when it opens. |
 | You wonder how they are sorted | Under **Relevance**, open businesses come first. Change it in **Sort**. |
 | The label on the photo is very short | It is a summary of the deal. Open the business to read all of it. |
-| The map shows dots with no number | They are businesses with no rating yet, or very close together. Tap one to see which it is, or zoom in. |
+| The map shows dots with no number | They are businesses very close together, so their rating does not fit. Tap one to see which it is, or zoom in. |
+| Some ratings on the map are black and others gray | Black means open now. Gray means closed. |
 
 ### FAQ
 **Do I lose anything I had?** No. Your account, saved businesses, orders and addresses are the same.

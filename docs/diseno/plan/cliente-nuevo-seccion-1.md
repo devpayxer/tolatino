@@ -105,7 +105,7 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 - [x] Avisos de error (useAvisoFallo); pie de página
 - [x] Patrocinados: la página de hoy no tiene; nada que conservar
 
-## Desplegable de la computadora (`limpio/Desplegable.tsx`)
+## Desplegable de la computadora (quitado el 31 dic: en el modelo el buscador de arriba abre la página de Buscar)
 - [x] Fondo, Escape, clic fuera, foco vuelve, tabulador dentro; chip de alcance con ×
 - [x] Caja con borrar, voz (aviso, escuchando, cancelar) y chip de ciudad que abre el selector
 - [x] Explorar: recientes (borrar, quitar), ejemplos, lo más buscado, categorías
@@ -162,7 +162,7 @@ La lógica es la misma: useSelectorCiudad (CiudadSelector.tsx) y usePronto (Ciud
 ### Lo único que se aparta del modelo aprobado (31 dic, MJ y MK)
 Funciones de hoy que el modelo no dibuja; van con sus mismas piezas y no mueven lo dibujado:
 - Buscar: sugerencias mientras escribes, la fila de la categoría, otras pestañas, y «Avísame» y «Recomienda» como enlaces debajo de «¿No es lo que buscas?».
-- Mapa: el radio arriba, acercar y alejar, y el aviso de quien trabaja desde casa. Ciudad: el mapa del radio y pedir otra ciudad.
+- Mapa: se abre dentro de la lista de la categoría, como en el modelo; lleva además acercar, alejar y volver a tu punto. «Destacados» como filtro y el radio quedan en el mapa de toda la ciudad (/mapa). Ciudad: el mapa del radio y pedir otra ciudad.
 - Lista: el aviso «los destacados van primero», «tu fecha», y reclamar un negocio sin dueño.
 
 Se navega distinto porque el dato o la página es otra:

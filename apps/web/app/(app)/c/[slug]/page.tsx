@@ -20,7 +20,7 @@ import { ComidaPagina } from "./Comida";
 
 export const dynamic = "force-dynamic";
 
-type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; destino?: string; dia?: string };
+type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; destino?: string; dia?: string; ver?: string; caja?: string };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [{ slug }, lang] = await Promise.all([params, idioma()]);

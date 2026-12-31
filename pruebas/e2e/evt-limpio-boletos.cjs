@@ -72,7 +72,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     ok(sql(`select status || '|' || total_cents || '|' || discount_cents from ticket_holds where id = '${H}'`) === 'held|10200|300', 'apartado en el servidor: $102 con $3 de descuento');
     // 2 · Pagar
     ok(await contiene(p1, 'Te guardamos los boletos') && /\b[0-8]:\d\d\b/.test(await texto(p1)), 'pagar: el tiempo que quedan guardados');
-    ok(await contiene(p1, 'Visa 4242') && await contiene(p1, 'si en la puerta no muestras ID, no entras') && await contiene(p1, 'Depósito, 4 entradas incluidas'), 'pagar: la tarjeta, la línea de ID (21+) y el depósito de la mesa');
+    ok(await contiene(p1, 'Visa 4242') && await contiene(p1, 'sin identificación no entras') && await contiene(p1, 'Depósito, 4 entradas incluidas'), 'pagar: la tarjeta, la línea de ID (21+) y el depósito de la mesa');
     await p1.locator('[data-screen-label="Pago · nombres"] input').first().fill('Marisol P');
     ok(await desborde(p1) <= 0, 'pagar no se desborda en el teléfono');
     await p1.screenshot({ path: OUT + 'lcb-pagar-m.png', fullPage: true });
@@ -122,7 +122,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.reload(); ok(await enviar(COD[0], C2), 'se manda otro boleto'); await clic(btn(p1, 'Deshacer'));
     ok(await espera(() => sql(`select x.status from ticket_transfers x join tickets t on t.id = x.ticket_id where t.code = '${COD[0]}' order by x.id desc limit 1`) === 'cancelled'), 'Deshacer: vuelve a ti mientras nadie lo reciba');
     // 7 · Cancelar: el monto que se lee es el que se devuelve
-    await p1.goto(`${B}/eventos/orden/${O}`); await clic(p1.getByRole('button', { name: /^Ayuda con esta orden/ })); await clic(p1.getByRole('button', { name: /^Cancelar mis boletos/ }));
+    await p1.goto(`${B}/eventos/orden/${O}`); await clic(p1.getByRole('button', { name: 'Ayuda', exact: true })); await clic(p1.getByRole('button', { name: /^Cancelar mis boletos/ }));
     ok(await contiene(p1, '¿Cuáles cancelas?') && await contiene(p1, 'Te devolvemos'), 'cancelar: escoger cuáles y cuánto vuelve');
     const cajas = p1.locator('[role="group"][aria-label="Boletos a cancelar"] label'); await cajas.filter({ hasNotText: COD[0] }).locator('input').uncheck();
     const dev = await vis(p1.getByRole('button', { name: /^Devolver \$/ })), monto = Math.round(Number((await dev.innerText()).replace(/[^\d.]/g, '')) * 100);
@@ -147,7 +147,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.goto(`${B}/cuenta/boletos`).catch(() => undefined); ok(await espera(async () => await p1.locator(`${SS} [data-boleto], ${SS} .lc-bolq, ${SS} button`).count() >= 1), 'la lista sin señal también abre');
     await p1.screenshot({ path: OUT + 'lcb-sin-senal-lista-m.png', fullPage: true }); await p1.context().setOffline(false);
     await p1.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
-    await p1.goto(`${B}/eventos/orden/${O}`); ok(await contiene(p1, 'You are going!') && await contiene(p1, 'Help with this order') && !/Ayuda con|Agregar a mi|Recibo/.test(await texto(p1)), 'la orden en inglés, sin restos en español');
+    await p1.goto(`${B}/eventos/orden/${O}`); ok(await contiene(p1, 'You are going!') && await contiene(p1, 'Tap the code to see it big') && !/Ayuda con|Agregar a mi|Recibo/.test(await texto(p1)), 'la orden en inglés, sin restos en español');
     ok(!p1.fallos.length && !p2.fallos.length && !p3.fallos.length, `ninguna pantalla lanzó un error (${[...p1.fallos, ...p2.fallos, ...p3.fallos].join(' | ')})`);
     // 9 · Apagado: la de siempre
     pon(false); await p2.goto(`${B}/eventos/${SLUG}/boletos?fecha=${F}`);

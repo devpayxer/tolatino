@@ -1,6 +1,6 @@
 # La app nueva: Ayuda y tu negocio · The new app: Help and your business
 
-_Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayuda (`/soporte`), Escríbenos y tus casos, Reportar un problema, «Creo que me discriminaron», el Centro de ayuda (`/ayuda`), El Compa (`/soporte/compa`, la hoja de Ayuda y su enlace de un uso), Publicar un negocio (`/publica`), recuperar, pasar y recibir un negocio, y Recomienda un negocio, en teléfono, tableta y computadora. Versión: 30 dic 2026. Audiencia: vecino. Tema: cuenta._
+_Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayuda (`/soporte`), Escríbenos y tus casos, Reportar un problema, «Creo que me discriminaron», el Centro de ayuda (`/ayuda`), El Compa (`/soporte/compa`, la hoja de Ayuda y su enlace de un uso), Publicar un negocio (`/publica`), recuperar, pasar y recibir un negocio, y Recomienda un negocio, en teléfono, tableta y computadora. Versión: 31 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - Es la misma ayuda y la misma forma de publicar tu negocio, con otra forma: menos texto y un paso a la vez.
@@ -23,6 +23,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayu
 | Dejas de publicar a la mitad | Toca **Seguir después**. Vuelves al mismo paso con lo que ya escribiste. |
 | La persona no acepta tu negocio | El negocio sigue siendo tuyo. Puedes pedirlo otra vez o cancelar. |
 | El negocio que recuperas ya tiene dueño | Pide un documento y se avisa a quien lo tiene. Lo decide el equipo. |
+| Tu negocio ya sale en To'Latino | En **Publicar**, toca **Mi negocio ya sale en To'Latino**, búscalo por su nombre y recupéralo. |
 
 ## Preguntas frecuentes
 **¿Se pierden mis casos o mi borrador?** No. Son los mismos.
@@ -54,6 +55,7 @@ _Pantallas: la app del vecino con el interruptor `cliente.limpio` encendido: Ayu
 | You stop listing halfway | Tap **Continue later**. You return to the same step with what you wrote. |
 | The person does not accept your business | The business is still yours. You can ask again or cancel. |
 | The business you are claiming has an owner | It asks for a document and lets the current owner know. The team decides. |
+| Your business is already on To'Latino | On **List a business**, tap **My business is already on To'Latino**, find it by name and claim it. |
 
 ### FAQ
 **Do I lose my cases or my draft?** No. They are the same.
