@@ -18,19 +18,13 @@ on conflict (key) do nothing;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, biz_parte, biz_suyo, title, body)
 select n.key, t.grp, t.pref, t.sms, t.sms_mode, t.push, t.push_private, t.app, t.biz_pref, t.biz_parte, t.biz_suyo, n.title::jsonb, n.body::jsonb
   from (values
-    ('cita_nadie_vino', 'cita_noatendio', '{"es":"Tu visita quedó cancelada","en":"Your visit was cancelled"}',
-      '{"es":"{negocio} no llegó a tu visita del {dia} a las {hora}: quedó cancelada.{dinero}","en":"{negocio} did not come to your visit on {dia} at {hora}: it was cancelled.{dinero}"}'),
-    ('cita_nadie_si', 'cita_noat_si', '{"es":"El negocio dice que sí estuvo","en":"The business says they were there"}',
-      '{"es":"{negocio} contestó que sí estuvo en tu visita. Si no fue así, pide que To''Latino lo revise.","en":"{negocio} replied that they were at your visit. If that is not right, ask To''Latino to review it."}'),
-    ('biz_cita_nadie_vino', 'biz_cita_noatendio', '{"es":"Una visita quedó cancelada","en":"A visit was cancelled"}',
-      '{"es":"{cliente} dijo que no llegó nadie el {dia} a las {hora}: la visita {num} quedó cancelada.{dinero}","en":"{cliente} said nobody came on {dia} at {hora}: visit {num} was cancelled.{dinero}"}'),
-    ('biz_help_nadie', 'biz_help_cita', '{"es":"El cliente dice que no ha llegado nadie","en":"The client says nobody has come"}',
-      '{"es":"{cliente} espera la visita {num}. Llama o escribe, y contesta en {horas}: si no, la visita se cancela y vuelve lo pagado.","en":"{cliente} is waiting for visit {num}. Call or message, and reply within {hours}: if not, the visit is cancelled and what was paid is refunded."}'),
-    ('biz_help_nadie_rev', 'biz_help_rev', '{"es":"El cliente dice que no ha llegado nadie","en":"The client says nobody has come"}',
-      '{"es":"{cliente} espera la visita {num}. Llama o escribe. To''Latino ya revisa esta visita y decide.","en":"{cliente} is waiting for visit {num}. Call or message. To''Latino is already reviewing this visit and will decide."}'),
-    ('biz_nadie_retira', 'biz_cita_noatendio', '{"es":"El cliente dice que ya llegaste","en":"The client says you are there"}',
-      '{"es":"{cliente} retiró su aviso de la visita {num}: ya puedes seguir.","en":"{cliente} withdrew their notice about visit {num}: you can go on."}')
-  ) as n(key, igual, title, body) join notif_templates t on t.key = n.igual
+    ('cita_nadie_vino', 'tx', 'cita_noatendio', '{"es":"Tu visita quedó cancelada","en":"Your visit was cancelled"}', '{"es":"{negocio} no llegó a tu visita del {dia} a las {hora}: quedó cancelada.{dinero}","en":"{negocio} did not come to your visit on {dia} at {hora}: it was cancelled.{dinero}"}'),
+    ('cita_nadie_si', 'tx', 'cita_noat_si', '{"es":"El negocio dice que sí estuvo","en":"The business says they were there"}', '{"es":"{negocio} contestó que sí estuvo en tu visita. Si no fue así, pide que To''Latino lo revise.","en":"{negocio} replied that they were at your visit. If that is not right, ask To''Latino to review it."}'),
+    ('biz_cita_nadie_vino', 'biz', 'biz_cita_noatendio', '{"es":"Una visita quedó cancelada","en":"A visit was cancelled"}', '{"es":"{cliente} dijo que no llegó nadie el {dia} a las {hora}: la visita {num} quedó cancelada.{dinero}","en":"{cliente} said nobody came on {dia} at {hora}: visit {num} was cancelled.{dinero}"}'),
+    ('biz_help_nadie', 'biz', 'biz_help_cita', '{"es":"El cliente dice que no ha llegado nadie","en":"The client says nobody has come"}', '{"es":"{cliente} espera la visita {num}. Llama o escribe, y contesta en {horas}: si no, la visita se cancela y vuelve lo pagado.","en":"{cliente} is waiting for visit {num}. Call or message, and reply within {hours}: if not, the visit is cancelled and what was paid is refunded."}'),
+    ('biz_help_nadie_rev', 'biz', 'biz_help_rev', '{"es":"El cliente dice que no ha llegado nadie","en":"The client says nobody has come"}', '{"es":"{cliente} espera la visita {num}. Llama o escribe. To''Latino ya revisa esta visita y decide.","en":"{cliente} is waiting for visit {num}. Call or message. To''Latino is already reviewing this visit and will decide."}'),
+    ('biz_nadie_retira', 'biz', 'biz_cita_noatendio', '{"es":"El cliente dice que ya llegaste","en":"The client says you are there"}', '{"es":"{cliente} retiró su aviso de la visita {num}: ya puedes seguir.","en":"{cliente} withdrew their notice about visit {num}: you can go on."}')
+  ) as n(key, grp, igual, title, body) join notif_templates t on t.key = n.igual and t.grp = n.grp
 on conflict (key) do nothing;
 
 do $m$
