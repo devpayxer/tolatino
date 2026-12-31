@@ -63,8 +63,10 @@ export function UnaDeLf({ l, ops, ancho, ...p }: { l: string; ancho?: boolean; o
   return <div role="group" aria-label={l} className={ancho ? "lf-dosb" : "lf-props"} {...p}>{ops.map((o) => <button key={o.k} type="button" aria-pressed={o.on} disabled={o.off} onClick={o.onClick} {...o.datos}>{o.t}{o.d ? <small>{o.d}</small> : null}</button>)}</div>;
 }
 export type DiaLf = { id: string; dow: string; num: string; off?: boolean; nota?: string; l?: string };
-export function DiasLf({ l, dias, sel, onSel }: { l: string; dias: DiaLf[]; sel: string | null; onSel: (id: string) => void }) {
-  return <div role="group" aria-label={l} className="lf-dias">{dias.map((d) => <button key={d.id} type="button" data-dia={d.id} aria-label={d.l} aria-pressed={sel === d.id} disabled={d.off} onClick={() => onSel(d.id)}><small>{d.off && d.nota ? d.nota : d.dow}</small><b>{d.num}</b></button>)}</div>;
+/* Las dos tiras del modelo: la de siempre pone el motivo («Lleno») en lugar del día y tacha el número (Fogones, pasteles); con `bajo`, la de la página del negocio: el día se queda
+   arriba y el motivo va debajo, sin tachar. El motivo solo sale en los días que no se pueden escoger. */
+export function DiasLf({ l, dias, sel, onSel, bajo }: { l: string; dias: DiaLf[]; sel: string | null; onSel: (id: string) => void; bajo?: boolean }) {
+  return <div role="group" aria-label={l} className="lf-dias" data-bajo={bajo ? "" : undefined}>{dias.map((d) => <button key={d.id} type="button" data-dia={d.id} aria-label={d.l} aria-pressed={sel === d.id} disabled={d.off} onClick={() => onSel(d.id)}><small>{!bajo && d.off && d.nota ? d.nota : d.dow}</small><b>{d.num}</b>{bajo && d.off && d.nota ? <small>{d.nota}</small> : null}</button>)}</div>;
 }
 export function HorasLf({ l, horas, sel, onSel, dos }: { l: string; horas: { id: string; t: string; off?: boolean; nota?: string }[]; sel: string | null; onSel: (id: string) => void; dos?: boolean /* franjas: dos por línea */ }) {
   return <div role="group" aria-label={l} className="lf-hrs" data-dos={dos ? "" : undefined}>{horas.map((h) => <button key={h.id} type="button" data-hora={h.id} aria-pressed={sel === h.id} disabled={h.off} onClick={() => onSel(h.id)}><span>{h.t}</span>{h.nota ? <small>{h.nota}</small> : null}</button>)}</div>;
