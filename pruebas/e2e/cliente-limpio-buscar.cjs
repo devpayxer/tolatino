@@ -38,6 +38,21 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     const e = await pagina(1440, 'en'); await ve(e, '/buscar?q=tacos'); ok(/Businesses/.test(await e.locator('.lc-bq').innerText()) && !/Negocios|Entendimos/.test(await e.locator('.lc-bq').innerText()) && await sale(e) <= 0, 'Buscar en inglés y en computadora');
     // 3 · Computadora: el buscador de la cabecera
     const d = await pagina(1440); await ve(d, '/negocios'); const bu = d.locator('[data-abre-buscar]'); await hidratado(bu); await bu.click(); await d.waitForURL('**/buscar'); await d.locator('.lc-bq-caja input').waitFor(); ok(true, 'computadora: el buscador de arriba abre la página de Buscar');
+    { // 3a · El teclado en las sugerencias: el foco se queda en la caja y la caja dice cuál está elegida
+      const c = d.locator('.lc-bq-caja input'), op = d.locator('[role=listbox] [role=option]'), sel = d.locator('[role=option][aria-selected=true]');
+      const elegida = () => c.evaluate((e) => { const x = document.getElementById(e.getAttribute('aria-activedescendant') ?? ''); return x && x.getAttribute('aria-selected') === 'true' ? [...document.querySelectorAll('[role=option]')].indexOf(x) : -1; });
+      ok(await c.getAttribute('role') === 'combobox' && await c.getAttribute('aria-expanded') === 'false', 'teclado: la caja es un cuadro con lista, cerrada');
+      await c.fill('mofongo'); await op.nth(1).waitFor(); const total = await op.count();
+      ok(await c.getAttribute('aria-expanded') === 'true' && await c.evaluate((e) => document.getElementById(e.getAttribute('aria-controls'))?.getAttribute('role')) === 'listbox' && await elegida() === -1, `teclado: abierta, con ${total} opciones y ninguna elegida`);
+      await c.press('ArrowDown'); await sel.waitFor(); ok(await elegida() === 0, 'teclado: la primera flecha elige «Buscar …»');
+      await c.press('ArrowDown'); await d.waitForTimeout(100); ok(await elegida() === 1 && await sel.count() === 1 && await c.evaluate((e) => e === document.activeElement), 'teclado: la segunda, la primera sugerencia; el foco sigue en la caja');
+      for (let i = 0; i < total + 2; i++) await c.press('ArrowDown'); await d.waitForTimeout(100); ok(await elegida() === total - 1, 'teclado: abajo del todo se queda en la última');
+      ok(await sel.evaluate((e) => { const x = e.getBoundingClientRect(); return x.top >= 0 && x.bottom <= innerHeight; }), 'teclado: la elegida se ve');
+      for (let i = 0; i < total + 2; i++) await c.press('ArrowUp'); await d.waitForTimeout(100); ok(await elegida() === 0, 'teclado: arriba del todo, «Buscar …»');
+      await c.press('Escape'); await op.first().waitFor({ state: 'detached' }); ok(await c.inputValue() === '' && await c.getAttribute('aria-expanded') === 'false', 'teclado: Escape cierra y quita lo escrito');
+      await d.waitForTimeout(300); await c.click(); await c.fill('mofongo'); await op.nth(1).waitFor(); await c.press('ArrowDown'); await c.press('Enter'); await d.waitForURL(/\/buscar\?q=mofongo/); ok(true, 'teclado: Enter en «Buscar …» busca lo escrito');
+      await ve(d, '/buscar'); await c.click(); await c.fill('mofongo'); await op.nth(1).waitFor(); await c.press('ArrowDown'); await c.press('ArrowDown'); await sel.waitFor(); await c.press('Enter'); await d.waitForURL(/\/n\//); ok(true, 'teclado: Enter en una sugerencia la abre');
+    }
     // 3b · Los accesos de Negocios traen negocios (abrían Buscar vacío)
     for (const [l, k] of [['Verificados', 'ver'], ['Con cita en línea', 'cita'], ['Va a tu casa', 'casa'], ['Sin cita', 'walk'], ['Pago en línea', 'online']]) { await ve(d, '/negocios'); await d.locator('.lc-chips').getByRole('link', { name: l, exact: true }).click(); await d.waitForURL('**/buscar?f=' + k); await d.locator('.lc-bq-tarjs .lc-filn').first().waitFor(); ok(await d.locator('.lc-bq-ente button').count() === 1, `acceso «${l}»: trae negocios y se puede quitar`); }
     // 4 · Ciudad

@@ -9,7 +9,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { EsqueletoCliente, Pendiente } from "@/app/Pendiente";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { cambiarIdioma } from "./acciones";
-import { CiudadSelector } from "./CiudadSelector";
 import { CiudadNueva } from "./limpio/PuertaCiudad";
 import { ProveedorBuscador, type BuscadorPagina } from "./BuscadorPagina";
 import { Desplegable, type AnclaBuscar } from "./buscar/Desplegable";
@@ -21,6 +20,8 @@ import { BarraDeMiPagina, vueltaDe } from "@/app/_negocio/BarraNegocio";
 
 // 27 dic · El menú del avatar (tus negocios, Mi cuenta y Cerrar sesión) solo se baja cuando quien tiene negocio lo toca.
 const MenuCuenta = dynamic(() => import("./MenuCuenta").then((m) => m.MenuCuenta));
+// 31 dic · El selector de ciudad, igual: se baja al tocar la ciudad, no en cada pantalla.
+const CiudadSelector = dynamic(() => import("./CiudadSelector").then((m) => m.CiudadSelector));
 // 30 dic (MF) · La cabecera y la barra nuevas (interruptor cliente.limpio), con su letra y su hoja: solo se bajan con él encendido.
 const CabeceraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Cabecera)), BarraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Barra)), EsqueletoNuevo = dynamic(() => import("./limpio/Marco").then((m) => m.EsqueletoNuevo)), Pasos = dynamic(() => import("./limpio/Pasos").then((m) => m.Pasos));
 const IdiomaNuevo = dynamic(() => import("./limpio/Menu").then((m) => m.IdiomaNuevo)), MenuNuevo = dynamic(() => import("./limpio/Menu").then((m) => m.MenuNuevo));

@@ -24831,7 +24831,7 @@ const guardianes = {
     if (!/href: hrefPlato\(x\)/.test(cuerpoFn(fp, "filaPlato"))) falla(G, FP, 0, "la fila del plato no usa hrefPlato");
     const pg = existsSync(PG) ? sinComent(PG) : "";
     if (!/const platoInicial = sp\.plato && \/\^\\d\{1,19\}\$\/\.test\(sp\.plato\) \? sp\.plato : undefined;/.test(pg)) falla(G, PG, 0, "la ficha toma ?plato= sin comprobar que es un id");
-    if ((pg.match(/platoInicial=\{platoInicial\}/g) ?? []).length < 2) falla(G, PG, 0, "la ficha de siempre y la nueva tienen que recibir el plato");
+    if ((pg.match(/platoInicial=\{platoInicial\}/g) ?? []).length < 3) falla(G, PG, 0, "la ficha de siempre, la nueva y la limpia tienen que recibir el plato");
     for (const f of ["apps/web/app/(app)/n/[id]/Ficha.tsx", "apps/web/app/(app)/n/[id]/FichaNueva.tsx"]) {
       const t = existsSync(f) ? sinComent(f) : "";
       if (!/if \(!platoInicial \|\| !mn\) return;/.test(t) || !/if \(platoHecho\.current\) return;\s*platoHecho\.current = true;/.test(t) || !/mn\.abrir\(platoInicial, window\.innerWidth >= 1024\)/.test(t))

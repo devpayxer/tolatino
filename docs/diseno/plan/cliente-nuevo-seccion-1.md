@@ -54,7 +54,7 @@ Los nombres no cambian; lo que se agregue, suma. Todo cuelga de un contenedor co
 ## Negocios (`negocios/page.tsx`, `limpio/Negocios.tsx`)
 - [~] Las categorías con cuántos negocios tiene cada una y tres cosas que hay en ella. Nombre corto y orden del dibujo, con Comida primero.
 - [x] Las seis intenciones: Abierto ahora, Delivery, Verificados, Con cita, A domicilio y Pago en línea.
-- [x] Destacados, Hoy en el barrio, Recomendados por vecinos y Nuevos en el barrio, cuando hay.
+- [x] Destacados, Recomendados por vecinos y Nuevos en el barrio, cuando hay.
 - [x] Publicar mi negocio; ciudad sin abrir; pie.
 
 ## Lista de categoría (`c/[slug]`, `limpio/Lista.tsx`)
@@ -170,3 +170,23 @@ Se navega distinto porque el dato o la página es otra:
 - «Buscar en Comida» abre Buscar dentro de esa categoría. «Recomendar» abre su página. «Pedir» una ciudad abre la página de esa ciudad, donde se deja el teléfono.
 
 Las tarjetas ya no llevan botón, Fotos ni Llamar debajo: esas tres cosas están en la página del negocio, a un toque. «Hoy en el barrio» sigue en Inicio, y publicar un negocio, en Negocios y en el menú de tu cuenta.
+
+## Relevo (31 dic)
+La sección 1 está terminada y aprobada por la sesión que organiza, con `cliente.limpio` apagado. Va en el paquete 21.
+
+**Decidido el 31 dic**
+- Cada resultado de Buscar es la fila del modelo: sin video, caja «HOY», más fotos, guardar ni llamar. Todo sigue en la página del negocio (lo comprueban `vid001` y `tarAK`).
+- Las sugerencias de Buscar se recorren con las flechas, Enter y Escape, y la caja dice a los lectores de pantalla cuál está elegida. No hay vista previa.
+- «Hoy en el barrio» va solo en Inicio. Esto corrige la línea de arriba que lo ponía también en Negocios.
+
+**Pruebas en rojo con el interruptor encendido, para quien encienda** (apagado, todas pasan)
+- `nav9t`, la debe la sección 2 (página del negocio): el servidor tiene que mandar la página entera de una vez, y llega en dos partes.
+- `viajes-pantalla`, la debe la sección 2 (página del negocio): busca «LICENCIA» y la nueva escribe «Licencia». Lo que viene después en esa prueba no se ha visto encendido.
+- `com5e`, la debe Comunidad: los tipos OFERTA, AVISO y NOVEDAD en `/comunidad/hoy`. Sus partes 3 a 5 no se han visto encendidas.
+- `bus9t`, la debe Mi cuenta: «Apartados» en Pedidos y «Letra más grande». Su parte de Buscar ya pasa.
+
+**Al unir y al servir**
+- El reparto de pruebas (`repartoAsignado`) se regenera con las de los tres carriles.
+- Mirar en el sandbox que el mapa muestre las calles: en la máquina de trabajo no hay, y sale liso.
+- Medir la velocidad y los 9 dispositivos antes de encender: encendido, Inicio baja unos 26 KB más de código que hoy.
+- El selector de ciudad de hoy se baja al tocar la ciudad, no en cada pantalla.

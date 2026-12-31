@@ -33,7 +33,7 @@ const shot = (p, nom, full = true) => p.screenshot({ path: OUT + `b9t-${nom}.png
 const espera = async (f, ms = 15000, cada = 100) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, cada)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 // 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. En el nuevo no hay desplegable de escritorio
-// (el buscador de arriba abre /buscar): lo mismo se comprueba en esa página. Lo que allí NO existe (vista previa, flechas) queda anotado y la prueba sale roja al final.
+// (el buscador de arriba abre /buscar): lo mismo se comprueba en esa página. La vista previa no va en el nuevo (decisión del 31 dic, el modelo no la dibuja): se comprueba que no sale.
 const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 const faltan = []; const falta = (m) => { faltan.push(m); console.log('  ✗ FALTA en el diseño nuevo:', m); };
 const BIZ = 'sabor-dominicano', BARB = 'barberia-el-primo', MARISOL = '5705550122';
@@ -147,11 +147,11 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
       await shot(d, '1360-desplegable-explorar', false);
       await d.keyboard.type('mofongo');
       ok(await espera(async () => (await sug.innerText().catch(() => '')).includes('Platos y servicios')), 'escribiendo: la sección «Platos y servicios»');
-      const plato = sug.locator('section', { has: d.getByRole('heading', { name: 'Platos y servicios' }) }).locator('button.lc-bq-fp', { hasText: 'Mofongo de chicharrón' }).first();
+      const plato = sug.getByRole('group', { name: 'Platos y servicios' }).locator('button.lc-bq-fp', { hasText: 'Mofongo de chicharrón' }).first();
       await plato.hover();
       const pv = await plato.innerText();
       ok(pv.includes('Mofongo de chicharrón') && /\$\d/.test(pv) && pv.includes('Sabor Dominicano'), `la sugerencia: el plato, su precio y el negocio («${pv}»)`);
-      if (!(await espera(async () => (await d.locator('[data-vista-previa="item"]').count()) > 0, 3000))) falta('vista previa del plato al pasar el cursor');
+      await d.waitForTimeout(400); ok(await d.locator('[data-vista-previa]').count() === 0, 'sin vista previa al pasar el cursor por el plato, como el modelo');
       await shot(d, '1360-desplegable-plato', false);
       await caja.press('Escape');
       ok(await espera(async () => (await caja.inputValue()) === '' && !(await sug.isVisible())), 'Esc quita lo escrito y cierra las sugerencias');
@@ -160,7 +160,7 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
       const neg = sug.locator('button.lc-bq-fp', { hasText: 'Sabor Dominicano' }).first();
       ok(await espera(async () => neg.isVisible()), 'escribiendo «sabor»: el negocio');
       await neg.hover();
-      if (!(await espera(async () => (await d.locator('[data-vista-previa="biz"]').count()) > 0, 3000))) falta('vista previa del negocio al pasar el cursor');
+      await d.waitForTimeout(400); ok(await d.locator('[data-vista-previa]').count() === 0, 'ni por el negocio');
       const ir = sug.locator('button.lc-bq-fp', { hasText: 'Buscar «sabor»' });
       ok(await espera(async () => /\d+ \S+/.test((await ir.locator('small').innerText()))), `en «Buscar …» se dice cuántos hay de cada cosa («${await ir.locator('small').innerText()}»)`);
       await caja.press('Enter');
@@ -169,10 +169,11 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
       await abre();
       await d.keyboard.type('mofongo');
       ok(await espera(async () => plato.isVisible()), 'esperaba: el plato en las sugerencias');
-      await d.keyboard.press('ArrowDown');
-      if (!(await espera(async () => (await sug.locator('[aria-selected="true"], [data-on]').count()) > 0, 3000))) falta('flechas ↓/↑ y Enter para elegir una sugerencia con el teclado');
-      await plato.click();
-      ok(await espera(async () => new URL(d.url()).pathname === `/n/${BIZ}`), 'elegir el plato abre la ficha del negocio');
+      const pos = await sug.locator('[role="option"]').evaluateAll((L) => L.findIndex((e) => /Mofongo de chicharrón/.test(e.innerText) && /Sabor Dominicano/i.test(e.innerText)));
+      for (let i = 0; i <= pos; i++) await d.keyboard.press('ArrowDown');
+      ok(pos > 0 && await espera(async () => /Mofongo de chicharrón/.test(await sug.locator('[role="option"][aria-selected="true"]').innerText())), 'las flechas llegan al plato y queda elegido');
+      await d.keyboard.press('Enter');
+      ok(await espera(async () => new URL(d.url()).pathname === `/n/${BIZ}`), 'Enter en el plato abre la ficha del negocio');
       await c3.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
       await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
       await (await hidratado(d.locator('[data-abre-buscar]'))).click();
