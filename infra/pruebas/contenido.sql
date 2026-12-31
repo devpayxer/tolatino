@@ -770,6 +770,27 @@ end $envivo$;
 commit;
 
 begin;
+set local lock_timeout = '10s';
+-- 31 dic (el fundador: «Enciende el panel») · El panel nuevo del negocio (panel.limpio) encendido en el SANDBOX para que lo pruebe. En producción nace apagado (1460) y lo
+-- enciende una persona en Super Admin > Sistema > Interruptores. UNA sola vez: con un renglón de auditoría (de aquí o de una persona) no se toca. Vuelta atrás: apagarlo ahí.
+do $panellimpio$
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  perform 1 from feature_flags where key = 'panel.limpio' and not enabled for update;
+  if not found or exists (select 1 from audit_entries where target_kind = 'feature_flag' and target_id = 'panel.limpio' and action = 'sistema.flag') then
+    return;
+  end if;
+  update feature_flags set enabled = true, updated_at = now(), updated_by = null where key = 'panel.limpio';
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  values ('system', null, 'sistema.flag', 'feature_flag', 'panel.limpio', '{"encendido":"no","alcance":"todas las ciudades"}', '{"encendido":"sí","alcance":"todas las ciudades"}',
+    'Encendido en el sandbox para que el fundador pruebe el panel nuevo (31 dic)');
+end $panellimpio$;
+
+commit;
+
+begin;
 set local lock_timeout = '30s';
 set local statement_timeout = '60s';
 -- 24 dic (Hogar H-2) · Servicios de muestra que se cobran por medida y traían opciones pensadas para un precio único: «¿Qué tan grande?» +$70 se sumaba a CADA pie² (200 pie² = $14,700).
