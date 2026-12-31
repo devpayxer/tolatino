@@ -1,4 +1,3 @@
-import { PIDIO_SQL } from "./pedido-minutos";
 import { decideAceptarSolo, type TopeAuto } from "./aceptar-solo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
@@ -37,7 +36,7 @@ import { errorCamion, guardarParada, paradasDe, reservarParada, type PlanParada 
 import type { ParadaVista } from "./camion-comun";
 import { ajustesApertura, apartarApertura, errorApertura, fechasApertura, reservarApertura, type DiaApertura, type PlanApertura } from "./apertura";
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
-import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
+import { LISTO_AHORA_SQL, PIDIO_SQL } from "./pedido-tarde-comun";
 import { diaBoton, diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";

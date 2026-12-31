@@ -129,6 +129,8 @@ export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "syste
 export const NO_RECOGIDO_SQL = `(o.kind = 'order' and o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and o.cancelled_at > now() - interval '7 days')`;
 export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
 
+/* 31 dic · Cuántos minutos pidió el negocio DESPUÉS de aceptar: lo escogido al aceptar no es «pidió más». Un pedido aceptado sin escoger los lleva en extra_min, como siempre. */
+export const PIDIO_SQL = "coalesce(entero_o_nulo(o.details->>'pidio_min')::int, o.extra_min::int)";
 /* A qué hora está listo hoy: la que el cliente aceptó o, si no, la de siempre. */
 export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays td where td.operation_id = o.id and td.accepted_at is not null), o.ready_at)`;
 /* Y a qué hora empieza la franja de un encargo con entrega: la de la hora que aceptó (null: la suya de siempre). */
