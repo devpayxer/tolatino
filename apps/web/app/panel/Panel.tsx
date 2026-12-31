@@ -177,7 +177,7 @@ export type Ctx = {
   pst?: PstPanel; // P-3 · Panel › Puestos del mercado de agricultores
   tel: EsteTelefono;
   d: DatosPanel; es: boolean; E2: (a: string, b: string) => string; desk: boolean; w: number; detCol: boolean;
-  go: (sec: Ruta["sec"], sub?: string | null) => void; det: (id: string) => void; closeDet: () => void; ruta: Ruta;
+  go: (sec: Ruta["sec"], sub?: string | null) => void; det: (id: string, enSuLugar?: boolean) => void; closeDet: () => void; ruta: Ruta;
   verPagina: (tab?: string) => void; // 27 dic · su página, en la pestaña de lo que está cambiando (y de vuelta a esta sección)
   toast: (t: string) => void; run: (f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void) => Promise<boolean>;
   guardaHorario: AlGuardar; // CIT-3 · como run, para lo que escribe un horario: con reservas dentro abre la hoja (Cierre.tsx)
@@ -246,7 +246,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   }, [router, desk, conEq]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 28 dic (LU) · Panel nuevo: a una dirección de su menú (relativa al panel), como `go`. */
   const irA = useCallback((a: string) => { setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null, cierre: null, resolver: false, apaga: null }); router.push(conEq(`${base}${a}`)); if (!desk) window.scrollTo({ top: 0 }); }, [router, desk, conEq, base, setUi]);
-  const det = useCallback((id: string) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); router.push(`${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
+  const det = useCallback((id: string, enSuLugar = false) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); if (enSuLugar) router.replace(`${path}?${q}`, { scroll: false }); else router.push(`${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
   const nav = useCallback((href: string) => router.push(conEq(href), { scroll: false }), [router, conEq]);
   /* 27 dic · Con el panel nuevo, salir a To'Latino o a su página, en la misma pestaña. Con algo sin guardar no se sale: se perdería, y en su página tampoco se vería. La vista del
      equipo y la app Negocios (que no abre la de vecinos) la abren aparte, como antes. */

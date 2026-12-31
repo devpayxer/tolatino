@@ -2,7 +2,6 @@
 /* 28 dic (LU) · Panel nuevo › Pedidos: la lista de lo que está en marcha y el pedido al lado (en el teléfono, uno u otro). Todo lo que se puede hacer sale de los bloques de siempre
    (Pedidos.tsx, MercadoPanel.tsx, Apartados.tsx), con sus permisos y sus condiciones: aquí solo se colocan. */
 import { useEffect, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AvanceLimpio, BotonLimpio, conCentavos, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { abre } from "@/lib/equipo-partes";
@@ -155,8 +154,8 @@ export function DetalleLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cer
 }
 export function PantallaPedidos({ c, extra, D, tras }: { c: Ctx; extra: Bs; D: Bs | null; tras: ReactNode }) {
   // En computadora se entra con el primer pedido nuevo ya abierto, como en el modelo. Solo se mira: reemplaza la dirección (así «atrás» del navegador sale de Pedidos) y no contesta nada. Buscando o viendo los terminados, y a To'Latino mirando el panel, no.
-  const router = useRouter(), path = usePathname(), con = c.consulta ?? "", primero = c.desk && !D && !c.ruta.det && !c.d.soloVer && !BUSCANDO.test(con) ? lineas(c).find((x) => x.g === "nuevos")?.det ?? null : null;
-  useEffect(() => { if (!primero) return; const q = new URLSearchParams(con); q.set("det", primero); router.replace(`${path}?${q}`, { scroll: false }); }, [primero, con, path, router]);
+  const { det } = c, primero = c.desk && !D && !c.ruta.det && !c.d.soloVer && !BUSCANDO.test(c.consulta ?? "") ? lineas(c).find((x) => x.g === "nuevos")?.det ?? null : null;
+  useEffect(() => { if (primero) det(primero, true); }, [primero, det]);
   const { E2 } = c, titulo = E2("Pedidos", "Orders"), puedeAj = abre(c.d, "cat");
   const cerrar = c.desk ? null : <button type="button" className="lm-vol" onClick={c.closeDet}><Trazo d="atras" /> {titulo}</button>;
   return (
