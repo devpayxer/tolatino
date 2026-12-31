@@ -8,7 +8,9 @@
     "./tokens.css": "./src/tokens.css",
     "./esqueleto.css": "./src/esqueleto.css",
     "./vitrina.css": "./src/vitrina.css",
-    "./categoria.css": "./src/categoria.css"
+    "./categoria.css": "./src/categoria.css",
+    "./limpio.css": "./src/limpio.css",
+    "./limpio": "./src/panel/Limpio.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -17,6 +17,7 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 5. Tu sesión queda abierta en ese teléfono. Para salir: **Mi cuenta → Cerrar sesión**. Sin
    conexión no se cierra: te lo dice y sigues dentro. Si en ese teléfono hay escaneos de una puerta o pasos de una entrega hechos sin señal, primero se
    suben los escaneos; si algo no se pudo enviar, te dice cuánto es y te pregunta otra vez. Si sales igual, queda guardado en ese teléfono y se envía si vuelves a entrar ahí pronto; después de unos días ya no se puede enviar.
+6. **¿Tienes un negocio?** Entra con tu mismo teléfono: llegas directo a tu panel. Si venías de un pedido o de otra página, sigues ahí. Después, tu panel está en tu avatar.
 
 ## Qué pasa en cada caso
 | Caso | Qué ve la persona | Qué hacer |
@@ -37,6 +38,7 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Baneada: apelar ahí mismo o tocar **Ver mi cuenta**. Cerrada o fusionada: pasar a una persona de Soporte. |
 | Tú pediste borrar tu cuenta y entras antes de los 30 días | Entras como siempre y el borrado se cancela. | Si todavía quieres borrarla, pídelo otra vez. |
 | El equipo está borrando la cuenta (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Tu número pidió STOP | El código para entrar te llega igual, hasta 5 al día. Después: «Demasiados intentos. Prueba otra vez más tarde.» | Esperar al día siguiente. Para recibir los demás mensajes, responder START. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
 
 ## Con la cuenta suspendida
@@ -79,6 +81,7 @@ straight in; if it is new, we ask for your name.
 5. Your session stays open on that phone. To leave: **My account → Sign out**. Without a connection you
    are not signed out: it tells you and you stay in. If that phone has door scans or delivery steps made without signal, the scans are uploaded first; if
    something could not be sent, it tells you how much and asks again. If you still leave, it stays saved on that phone and is sent if you sign in there again soon; after a few days it can no longer be sent.
+6. **Do you have a business?** Sign in with your same phone: you land straight on your dashboard. If you came from an order or another page, you carry on there. After that, your dashboard is under your avatar.
 
 ### What happens in each case
 | Case | What the person sees | What to do |
@@ -99,6 +102,7 @@ straight in; if it is new, we ask for your name.
 | Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Banned: appeal right there or tap **My account**. Closed or merged: pass to a Support person. |
 | You asked to delete your account and you sign in within 30 days | You sign in as usual and the deletion is cancelled. | If you still want to delete it, ask again. |
 | The team is deleting the account (30 days of grace) | «This account is being deleted: it is fully erased on *the date*. If this is a mistake, contact Support before then.» | Support can ask an Admin to restore it before the date. |
+| Your number asked for STOP | The sign-in code still arrives, up to 5 a day. After that: «Too many tries. Try again later.» | Wait until the next day. To get the other messages, reply START. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
 
 ### With a suspended account

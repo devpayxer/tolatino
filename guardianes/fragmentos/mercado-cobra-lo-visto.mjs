@@ -4,14 +4,15 @@
 //   (2) liquidarMercado no pasa de lo aprobado, ni en el reparto de la comisión.
 //   (3) Volver a pesar, «No hay» y aceptar un cambio corrigen el pedido ya mandado: el OK de antes ya no vale y lo retenido de más se suelta.
 //   (4) Cada retención de más lleva su número en la fila y en la llave.
+//   (7) Con la tarjeta caída no se pide ni se retiene el OK por más; con otra puesta, sus 10 minutos empiezan ahí; y esa espera también se acaba.
 //   (5) Las pantallas mandan lo que enseñan: el total del botón y, si lo hay, lo que se retiene de más.
 // Al revés: pruebas/alreves/alrevesMercadoCobraLoVisto.cjs. Lo que pasa de verdad (reglas y carreras, hasta la pasarela): pruebas/e2e/mer0-dinero.cjs.
 const G = "mercadoCobraLoVisto";
 export const NOMBRE = G;
-const ME = "apps/web/lib/mercado.ts", P = "apps/web/app/(app)/mercado/[num]/", ES = `${P}MercadoEstado.tsx`, AC = `${P}acciones.ts`, BA = "apps/web/lib/barrido.ts", CO = "apps/web/lib/cobros.ts", TX = "apps/web/lib/admin-tx.ts";
+const ME = "apps/web/lib/mercado.ts", P = "apps/web/app/(app)/mercado/[num]/", ES = `${P}MercadoEstado.tsx`, AC = `${P}acciones.ts`, BA = "apps/web/lib/barrido.ts", CO = "apps/web/lib/cobros.ts", OT = "apps/web/lib/otra-tarjeta.ts", PM = "apps/web/app/panel/MercadoPanel.tsx", TX = "apps/web/lib/admin-tx.ts";
 
 export function mercadoCobraLoVisto({ existsSync, falla, sinComent }) {
-  for (const f of [ME, ES, AC, BA, CO, TX]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+  for (const f of [ME, ES, AC, BA, CO, TX, OT, PM]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
   const u = (t) => t.replace(/\s+/g, " "), m = sinComent(ME), fn = (n) => { const i = m.search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : u(m.slice(i, m.indexOf("\n}", i))); };
   const orden = (x, ...p) => { let i = -1; for (const y of p) { i = x.indexOf(y, i + 1); if (i < 0) return false; } return true; };
   const no = (f, que) => falla(G, f, 0, que);
@@ -53,6 +54,15 @@ export function mercadoCobraLoVisto({ existsSync, falla, sinComent }) {
   if (!li.includes("const monto = p.cobra ? Math.min(resto, p.held) : 0;") || !orden(fn("tomarCobros"), 'if (o && !o.ap) o.tope = P.filter((p) => p.kind === "full" && p.st !== "released")', 'cobra: p.kind === "full" || !!o?.ap')) no(ME, "sin el OK escrito, lo retenido de más no se cobra");
   if (!orden(sv, "try {", "pg_advisory_xact_lock(hashtext('merc-mas:' || $1))", "await soltarVerifs((await c.query<Verif>(VERIF_SQL, v)).rows.filter((a) => a.amt !== mas)")) no(ME, "la verificación del banco se suelta con el candado del OK por más, y no la del monto que todavía se pide");
   if (!/when p\.failure_code = 'soltar' then 0 else p\.held_cents end/.test(fn("totales")) || !u(sinComent(TX)).includes("case when m.sol then 0 when m.status = 'released' then m.h")) no(ME, "lo que todavía no salió de la tarjeta no se dice liberado");
+  // (7) Lo de verdad, con las carreras: pruebas/e2e/merc-ok-tarjeta-caida.cjs.
+  const mu = u(m), SINT = "${MAS_VIVO_SQL} and ${CAIDA_SQL} and ${TARJETA_HASTA_SQL} <= now()", CAE = "const CAIDA_SQL = `exists (select 1 from payments cq where cq.operation_id = o.id and cq.kind = 'full' and cq.status = 'held' and cq.failure_code in ${CAPTURA_TERMINAL_SQL})`;";
+  if (!mu.includes(CAE) || ![rm, sv].every((x) => x.includes("and not ${CAIDA_SQL} and ${PIDE_MAS_SQL}`")) || !ma.includes("or ${SIN_OK_SQL} or ${CAIDA_SQL})") || !mi.includes("if (t.caida && (t.mas > 0 || t.viva > 0)) return para({ ...PRIMERO_OTRA, cambio: true });") || !fn("totales").includes("${CAIDA_SQL} as caida")) no(ME, "con la tarjeta caída no se acepta ni se retiene el OK por más");
+  if (!orden(ap, "let m = await mirarYAprobar(", 'if (m.q === "falta" && (await retencionMuerta(m.id)).muerta) {', "m = await mirarYAprobar(userId, numero, visto, 0);", 'if (m.q === "falta") return { ...PRIMERO_OTRA', "await retenerMas(")) no(ME, "antes de retener más se le pregunta al banco por la primera retención");
+  if (!orden(ps, 'if (paso === "mandar" || paso === "mas") {', "if (p) await retencionMuerta(p.id);", "await opConCobros(") || !orden(fn("vencerOkMas"), "await retencionMuerta(p.id);", "await opConCobros(")) no(ME, "al mandar el peso, y antes de darlo por no contestado, se le pregunta al banco por la tarjeta");
+  if (!orden(ps, "const pide = ", "if (pide && t.caida) return no(", "'ok_mas'")) no(ME, "el mercado no pide el OK por más con la tarjeta caída");
+  if (!fn("vencerMercado").includes("${MAS_VIVO_SQL} and not ${CAIDA_SQL} and not (o.details ? 'rec10')") || !fn("vencerMercado").includes(`((\${MAS_VENCIDO_SQL} and not \${CAIDA_SQL}) or (${SINT}))`) || !fn("vencerOkMas").includes("not ${CAIDA_SQL} and ${MAS_VENCIDO_SQL}`, [o.id])).rowCount) {") || !fn("vencerOkMas").includes(`${SINT}\`, [o.id])).rowCount) return null;`) || !mu.includes("make_interval(mins => cfg_int('pedido_otra_tarjeta_min'))")) no(ME, "la espera de la otra tarjeta no gasta los 10 minutos del OK, y también se acaba");
+  if (!orden(u(sinComent(OT)), "o.status_detail = 'pesado'", "not (o.details ? 'ok_mas_no') and not (o.details ? 'approved_at') then (o.details - 'rec10') || jsonb_build_object('weighed_at', now())")) no(OT, "el plazo del OK cuenta desde la otra tarjeta");
+  if (!mu.includes("tt.mas > 0 && !tt.caida ? tt.mas : null") || !u(sinComent(PM)).includes("x.okMas == null && !t.caida;")) no(ME, "la pantalla no pregunta por más con la tarjeta caída");
   // (5)
   const es = u(sinComent(ES)), ac = u(sinComent(AC));
   if (!es.includes("mercAprobar(v.numero, { total: t.real, ...(v.okMas != null ? { deposito: v.okMas } : {}) })") || (es.match(/"Está bien, cobrar ", "Looks good, charge "\)\}\$\{money\(t\.real\)\}/g) ?? []).length !== 2) no(ES, "la pantalla manda el total que enseña en el botón y lo que se retiene de más");

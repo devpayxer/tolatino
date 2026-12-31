@@ -16,6 +16,7 @@ Algunas especialidades de Comida solo salen en tu página cuando To'Latino compr
 |---|---|
 | Al registrarte dijiste **Cocino en mi casa** | El permiso de comida casera se pide para **todo** lo que vendes, sea cual sea tu especialidad. Si tu especialidad pide otro permiso, necesitas los dos. |
 | Cocinas en tu casa y todavía no tienes el permiso | Tu página dice **Todavía no recibe pedidos**: no invita a pedir, a llamar para pedir ni a pasar por tu casa. Al aprobarse, vuelve a decir cómo se pide. |
+| Acabas de publicar | En **Hoy › Lo que falta** salen el permiso que falta y los platos sin precio. Tócalos y llegas a donde se arreglan. |
 | Te mudaste a un local | Escríbenos. Cuando lo anotamos, abre **Tu página › Dirección y mapa**, escribe la dirección del local y toca **Es mi local: mostrarla**. Solo el dueño puede hacerlo. Hasta entonces tu calle no sale en tu página y el permiso de comida casera se sigue pidiendo. |
 | Lo mandaste y está **en revisión** | Lo que lo pide todavía no sale ni se vende. Lo demás de tu negocio sigue igual. |
 | Queda **verificado** | Lo que lo pide sale en tu página en ese momento. |
@@ -54,6 +55,7 @@ Some Food specialties only show on your page once To'Latino has checked your per
 |---|---|
 | When you signed up you said **I cook at home** | The homemade food permit is required for **everything** you sell, whatever your specialty. If your specialty needs another permit, you need both. |
 | You cook at home and do not have the permit yet | Your page says **Not taking orders yet**: it does not invite people to order, to call to order or to stop by your home. Once it is approved, it says how to order again. |
+| You just published | In **Today › What’s left** you see the permit you need and the dishes without a price. Tap them to go where you fix them. |
 | You sent it and it is **in review** | What needs it doesn't show or sell yet. The rest of your business stays the same. |
 | It gets **verified** | What needs it shows on your page right then. |
 | You already sold those dishes before the permit was required | They keep showing and selling as before. Only new ones need it. |

@@ -71,7 +71,7 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   sql(`update feature_flags set enabled = true where key like 'compa.%'`);
   sql(`update compa_pauses set lifted_at = now(), lifted_by = '${AU}', lift_reason = 'prueba compa7h' where lifted_at is null`);
   cfg('compa_msgs_hora', 200); cfg('compa_msgs_dia', 1000); cfg('compa_espera_ms', 4000); cfg('compa_tope_mes_cents', null); cfg('compa_turnos_max', 100); cfg('soporte_casos_dia_max', 50);
-  cfg('compa_canal_msgs_dia', 200); cfg('compa_canal_respuesta_min', null); cfg('compa_link_min', null); cfg('compa_auto_hilo_max', null); cfg('compa_auto_dia_negocio', null);
+  cfg('canal_stop_propia', 1); cfg('compa_canal_msgs_dia', 200); cfg('compa_canal_respuesta_min', null); cfg('compa_link_min', null); cfg('compa_auto_hilo_max', null); cfg('compa_auto_dia_negocio', null);
   sql(`set session_replication_role = replica; update compa_messages set at = at - interval '2 days' where at > now() - interval '1 day'`);
   sql(`set session_replication_role = replica; update compa_inbound set received_at = received_at - interval '2 days' where received_at > now() - interval '1 day'`);
   sql(`set session_replication_role = replica; update compa_outbound set created_at = created_at - interval '2 days' where created_at > now() - interval '1 day'`);
@@ -258,6 +258,7 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   const st = await sms(MARI, 'STOP');
   ok(st.res === 'baja' && st.out[0]?.k === 'baja' && /no te mandamos más mensajes a este número\. Para volver, responde START\./.test(st.out[0].b), 'STOP → baja con su única confirmación');
   ok(sql(`select action || '|' || via || '|' || channel from compa_canal_consent where inbound_id = ${st.id}`) === 'stop|mensaje|sms', 'anotado en compa_canal_consent (stop · mensaje · sms)');
+  const st1b = await sms(MARI, 'STOP'); ok(st1b.res === 'baja' && st1b.out.length === 0, 'un segundo STOP estando ya de baja no se confirma otra vez');
   const st2 = await sms(MARI, '¿cómo reservo una mesa?');
   ok(st2.res === 'en_baja' && st2.out.length === 0, 'después de STOP: no se contesta nada');
   const e7 = await interno({ op: 'canal_enviar', numero: nTL, telefono: MARI, texto: 'Prueba' });

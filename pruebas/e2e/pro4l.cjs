@@ -28,7 +28,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await (await vis(m.getByLabel('Nota para la oficina'))).fill('Me llegó una carta de USCIS sobre mi renovación');
   await m.screenshot({ path: OUT + 'l1-pro-booking-1-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Continuar' })); await verV(m.getByText('HORA', { exact: true }));
-  await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ }));
+  await require('../lib/otro-dia.cjs').otroDiaYHora(m);
   await clic(m.getByRole('button', { name: 'Continuar' })); await verV(m.getByText('CÓMO SE PAGA'));
   ok(!!(await vis(m.getByText('Te dan el total por escrito.'))), 'paso 3: «Antes de empezar: te dan el total por escrito»');
   await m.screenshot({ path: OUT + 'l2-pro-booking-3-m.png', fullPage: true });

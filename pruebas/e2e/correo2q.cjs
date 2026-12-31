@@ -41,7 +41,8 @@ const restaurar = () => { try { sql(`update users set email = nullif('${prev.ema
   // 9b-3 · Una reservación futura de Marisol en Sabor Dominicano: la hace rsv2e de punta a punta (antes se daba por hecho que ya había corrido).
   const rn = requiere('rsv2e', () => sql(`select number from operations where user_id = ${MARI} and business_id = '${BIZ}' and kind = 'table' and scheduled_at > now() order by id desc limit 1`), { que: 'una reservación futura de Marisol' });
   // 9b-3 · Pendiente de verdad: sin respuesta y con tiempo para contestar (la de rsv2e podía venir ya contestada o vencida).
-  sql(`update operations set status = 'pending', status_detail = null, cancelled_at = null, answered_at = null, confirmed_at = null, respond_by = now() + interval '30 minutes' where number = '${rn}'`);
+  sql(`update operations set status = 'pending', status_detail = null, cancelled_at = null, answered_at = null, confirmed_at = null, scheduled_at = ((now() at time zone 'America/New_York')::date + 2 + time '19:00') at time zone 'America/New_York', respond_by = now() + interval '30 minutes' where number = '${rn}'`);
+  // 26 dic · A las 7 PM, con el restaurante abierto: rsv2e la deja a la hora en que corre, y de mañana, con el local cerrado, el panel hace bien en no confirmarla.
   // 21 nov · La confirmación de mesa lleva su llave (rcpt-tbl-<operación>-<hora>): en la segunda vuelta sobre la misma base la reservación es la misma
   // y el correo ya estaba, así que no salía otro. Como con el recibo del pedido de arriba, se quita el de la vuelta anterior.
   sql(`delete from email_outbox where idem_key like 'rcpt-tbl-' || (select id from operations where number = '${rn}' and business_id = '${BIZ}') || '-%'`);

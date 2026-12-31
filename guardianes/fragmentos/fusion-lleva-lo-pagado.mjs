@@ -25,6 +25,8 @@ const SE_QUEDA = {
       "promo_codes.promoter_user_id", "business_referrals.promoter_user_id"] },
   usado: { t: { es: "Ya pasó: es la historia de lo que se compró, se usó o se pidió.", en: "It already happened: the history of what was bought, used or requested." },
     cols: ["ticket_choices.user_id", "follower_coupon_uses.user_id", "discount_attempts.user_id", "private_event_asks.user_id", "private_event_acceptances.user_id", "review_requests.user_id", "operation_delays.proposed_by", "delivery_handoffs.requested_by"] },
+  venta: { t: { es: "Un carrito de una venta con fecha dura minutos y se vence solo; lo que ya se pagó es un pedido y ese sí pasa.", en: "A cart in a dated sale lasts minutes and expires on its own; what was already paid is an order, and that does move." },
+    cols: ["fogon_apartados.user_id"] },
   hoy: { t: { es: "El lugar en la fila de hoy de un local dura horas y no cambia de persona (lo guarda la base): el local lo sigue viendo y llama a su nombre.", en: "A place in today’s line lasts hours and never changes person (the database keeps it so): the business still sees it and calls their name." },
     cols: ["walkin_queue.user_id", "health_queue.user_id"] },
   ayuda: { t: { es: "Los turnos de una ayuda y el «puedes volver» los pasa aid_turnos_fusionar: con dos turnos vivos queda el más próximo. La constancia de quién abrió una lista no cambia de persona.", en: "Aid turns and “you can come back” are moved by aid_turnos_fusionar: with two live turns the nearest one stays. The record of who opened a list never changes person." },
@@ -62,7 +64,7 @@ const SE_QUEDA = {
   repartidor: { t: { es: "Repartir pide papeles y una cuenta de cobro a nombre de esa cuenta: no se pasan solos.", en: "Delivering requires papers and a payout account under that account: they do not move on their own." },
     cols: ["delivery_drivers.user_id", "driver_profiles.user_id", "delivery_quotes.driver_user", "delivery_offer_targets.user_id", "driver_stripe_accounts.user_id", "leg_charges.driver_user", "driver_payouts.user_id", "driver_payouts.requested_by",
       "driver_ledger.user_id", "driver_pay_holds.user_id", "driver_balances.user_id", "driver_adjust_requests.user_id", "driver_documents.user_id", "driver_background_consents.user_id", "driver_background_checks.user_id", "driver_alcohol_certs.user_id",
-      "driver_alcohol_certs.created_by", "driver_alcohol_certs.ended_by", "delivery_positions.rider_user_id", "delivery_tracks.rider_user_id", "delivery_incidents.driver_user", "driver_sanctions.user_id", "delivery_location_signals.rider_user_id"] },
+      "driver_alcohol_certs.created_by", "driver_alcohol_certs.ended_by", "delivery_positions.rider_user_id", "delivery_tracks.rider_user_id", "delivery_incidents.driver_user", "delivery_assignments.driver_user", "delivery_late_steps.driver_user", "delivery_late_steps.resolved_by", "delivery_late_steps.handed_by", "delivery_late_steps.returned_by", "driver_sanctions.user_id", "delivery_location_signals.rider_user_id"] },
   equipo: { t: { es: "Es del equipo de To'Latino: una cuenta del equipo no se fusiona.", en: "It belongs to the To'Latino team: a team account is not merged." }, cols: ["staff_members.user_id", "staff_duty.user_id", "review_accounts.user_id", "beta_testers.user_id"] },
 };
 /* Lo vivo de una cuenta: [qué es, qué hace la fusión, sus columnas]. «frena» lleva además lo que fusionar mira antes de mover. */

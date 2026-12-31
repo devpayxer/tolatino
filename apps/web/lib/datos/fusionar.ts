@@ -90,6 +90,10 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   } },
   "favorites.user_id": { columnas: { target_id: { pasa: "guardar su propio negocio, plato o evento se puede" } } },
   "appointment_alerts.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA } },
+  "fogon_avisame.user_id": { columnas: { business_id: NEGOCIO_PASA } },
+  "medidas.user_id": { columnas: { business_id: NEGOCIO_PASA, pastel_id: NEGOCIO_PASA, operation_id: SUYO, cerrada_por: EQUIPO } },
+  "semana_espera.user_id": { columnas: { plan_id: NEGOCIO_PASA } },
+  "semana_clientes.user_id": { columnas: { business_id: NEGOCIO_PASA, plan_id: NEGOCIO_PASA } },
   "job_saves.user_id": { columnas: { job_id: NEGOCIO_PASA } },
   "post_saves.user_id": { columnas: { post_id: NEGOCIO_PASA } },
   "item_saves.user_id": { columnas: { item_id: NEGOCIO_PASA } },
@@ -223,6 +227,8 @@ export const LO_VIVO: readonly Vivo[] = [
   { tabla: "rsvps", columna: "user_id", t: { es: "Lugares apartados (RSVP)", en: "RSVPs" }, vivo: `x.status = 'going' and ${FECHA_VIVA("x")}`, sobra: "status = 'cancelled'",
     choque: `exists (select 1 from rsvps y where y.event_date_id = x.event_date_id and y.user_id = $2::uuid and y.status in ('going', 'attended'))` },
   { tabla: "waitlist", columna: "user_id", t: { es: "Listas de espera de eventos", en: "Event waitlists" }, vivo: `x.status in ('waiting', 'offered') and ${FECHA_VIVA("x")}`, choque: YA_ESPERA("x"), sobra: "status = 'left'" },
+  { tabla: "fogon_espera", columna: "user_id", t: { es: "Listas de espera de ventas con fecha", en: "Dated sale waitlists" }, vivo: `x.status = 'waiting'`, sobra: "status = 'left'",
+    choque: `exists (select 1 from fogon_espera y where y.producto_id = x.producto_id and y.user_id = $2::uuid and y.status in ('waiting', 'offered'))` },
   { tabla: "reservation_holds", columna: "user_id", t: { es: "Mesas ofrecidas", en: "Tables on offer" },
     vivo: `x.expires_at > now() and exists (select 1 from reservation_waitlist w where w.hold_id = x.id and w.user_id = $1::uuid and w.status = 'offered')`,
     choque: `exists (select 1 from reservation_waitlist w where w.hold_id = x.id and w.user_id = $1::uuid and ${YA_ESPERA_MESA("w")})` },
@@ -246,6 +252,7 @@ async function candadosDeLoVivo(c: PoolClient, desde: string): Promise<void> {
   await c.query(`select id from reservation_waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by id for update`, [desde]);
   await c.query(`select id from reservation_holds where user_id = $1::uuid and expires_at > now() order by id for update`, [desde]);
   await c.query(`select id from coupon_redemptions where user_id = $1::uuid and status = 'issued' order by id for update`, [desde]);
+  await c.query(`select id from semana_clientes where user_id = $1::uuid and estado <> 'terminado' order by id for update`, [desde]); // C-10 · el que sigue vivo frena la fusión (DINERO.comida)
   // 25 dic · Un plan o una renta que la persona está cambiando (reanudar, otra tarjeta): se espera y se mira como quedó.
   await c.query(`select id from plan_subscriptions where user_id = $1::uuid and status <> 'cancelled' order by id for update`, [desde]);
   await c.query(`select id from rentals where user_id = $1::uuid and status in ('held', 'out', 'back') order by id for update`, [desde]);

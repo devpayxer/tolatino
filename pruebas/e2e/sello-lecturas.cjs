@@ -23,7 +23,7 @@ const falla = async (f, re) => { try { await f(); return false; } catch (e) { re
 const S = { staff: null, yo: null }, nada = async () => undefined;
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, reason) values ('staff', $1, $2, $3, $4, $5, $6)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.reason ?? null]);
 const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async () => S.staff, auditar, requerir: async () => S.staff }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
-  'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }), 'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true, usuarioActual: async () => S.yo },
+  'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }), 'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true, usuarioActual: async () => S.yo },
   'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
 const equipo = (id, puede = () => true, cities = []) => ({ id, role: 'admin', roleName: 'Admin', cities, ciudadesRol: cities, ciudadVista: null, colas: ['sello', 'rep', 'ticket', 'sop'], puede });
 const TRES = { existe: true, representa: true, coincide: true };

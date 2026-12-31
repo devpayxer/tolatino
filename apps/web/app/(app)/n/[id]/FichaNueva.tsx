@@ -97,7 +97,8 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+  camion?: React.ReactNode /* C-9 · las paradas del camión, también en Resumen */; fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */;
   puestos?: MercadoPuestos | null;
   fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
@@ -124,7 +125,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   const pr = usePro(prof ?? null, es);
   const fi = useFiesta(fiesta ?? null, es, true);
   const vi = useViaje(trans ?? null, es, true);
-  const accFn = { llamar: () => llamarR.current(), escribir: () => escribirR.current(), llegar: () => llegarR.current() };
+  const accFn = { llamar: () => llamarR.current(), escribir: (srv?: string) => escribirR.current(srv), llegar: () => llegarR.current() };
   const no = useNoche(noche ?? null, es, true, { ...accFn, reservar: (sx, pax) => router.push(`/n/${f.id}/noche?s=${sx}&p=${pax}`), ir: (href) => router.push(href) });
   const ins = useInsc(insc ?? null, es, true, accFn);
   const acc4i = { ...accFn, irTab: () => irCat(), pedir: (href: string) => router.push(href) };
@@ -140,7 +141,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   if (porContrato) f = { ...f, abierto: true, estadoCorto: E2("Por fecha", "By date"), estadoResto: E2("· no hay local", "· no venue"),
     hoy: { eyebrow: E2("CÓMO TRABAJA", "HOW THEY WORK"), title: no!.np.kind === "promo" ? E2("Según la noche", "Depends on the night") : E2("Por contrato", "By contract"), dot: "var(--tl-action)",
       sub: E2("Toca en discotecas y fiestas; no hay local. Pide tu fecha y te mandan el precio por escrito.", "Plays clubs and parties; no venue. Ask for your date and get the price in writing."), cols: [] } };
-  const llamarR = useRef<() => void>(() => undefined), escribirR = useRef<() => void>(() => undefined), llegarR = useRef<() => void>(() => undefined);
+  const llamarR = useRef<() => void>(() => undefined), escribirR = useRef<(srv?: string) => void>(() => undefined), llegarR = useRef<() => void>(() => undefined);
   const irCat = () => (typeof window !== "undefined" && window.innerWidth >= 1024 ? ir("cat") : setTab("cat"));
   const rs = useResenas(resenas, f.id, sesion, es);
   const [guardado, setGuardado] = useState(f.guardado);
@@ -211,15 +212,17 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
       barra: !mn.has ? (
         <div data-screen-label="Ficha · barra de pedido" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
           <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{sePide ? mn.etaCaps : f.telefono ? E2("PIDE LLAMANDO", "CALL TO ORDER") : E2("PAGO EN EL LOCAL", "PAY IN STORE")}</div></div>
-          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{mn.est.canOrd || mn.est.encargos.on ? E2("Ordenar", "Order") : E2("Ver menú", "View menu")}</Button>
+          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{mn.canOrd || mn.est.encargos.on ? E2("Ordenar", "Order") : E2("Ver menú", "View menu")}</Button>
             : f.telefono ? <Button variant="primary" size="lg" icon="phone" onClick={accFn.llamar}>{E2("Llamar", "Call")}</Button> : null}
         </div>) : null,
       capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>,
       top: [], n: 1, pick: () => setTab("cat"), hoy: null };
     if (tienda && f.cat === "NEG-TIENDA" && (tienda.L.length || tienda.V.length || tienda.local?.arts.length)) return { tab: () => <TiendaTab local={tienda.local} L={tienda.L} V={tienda.V} mia={tienda.mia} auto={false} tienda horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />,
       riel: tienda.local?.cta ? <BarraTienda cta={tienda.local.cta} desk es={es} tel={f.telefono} desde={desdeTienda(tienda)} onVer={irCat} onLlamar={accFn.llamar} /> : null, barra: tienda.local?.cta ? <BarraTienda cta={tienda.local.cta} es={es} tel={f.telefono} desde={desdeTienda(tienda)} onVer={irCat} onLlamar={accFn.llamar} /> : null, capas: null, top: [], n: tienda.L.length + tienda.V.filter((x) => x.k !== "plan" || !!tienda.plan).length + (tienda.local?.arts.length ?? 0), pick: () => setTab("cat"), hoy: null };
+    // C-7c · Sin platos en el menú, pero con una venta con fecha o pasteles a la medida: la pestaña sale con eso.
+    if (fogon) return { tab: () => null, riel: null, barra: null, capas: null, top: [], n: 1, pick: () => setTab("cat"), hoy: null };
     return null;
-  }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es, !!fogon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Pestañas (solo con contenido) ──
   const sinLocal = !f.direccion && !f.zona;
@@ -275,7 +278,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   // ── Acciones del encabezado ──
   const avisar = (m: string, ms = 2200) => { setAviso(m); setTimeout(() => setAviso(null), ms); };
   const llamar = f.telefono ? () => { contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; } : null;
-  const escribir = f.mensajes ? () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); } : null;
+  const escribir = f.mensajes ? (srv?: string) => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}${srv ? `?srv=${encodeURIComponent(srv)}` : ""}`); } : null;
   const llegar = !porContrato && f.direccion && f.lat != null && f.lng != null ? () => { contarToque(f.id, "directions", "ficha"); abrirComoLlegar({ lat: f.lat!, lng: f.lng! }); } : null;
   const compartir = async () => { contarToque(f.id, "share", "ficha"); if ((await compartirNativo({ titulo: f.nombre, url: location.href })) === "copiado") avisar(E2("Enlace copiado", "Link copied")); };
   const guardar = async () => {
@@ -300,7 +303,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   const [contacto, setContacto] = useState(false);
   const contactos = [
     llamar ? { k: "llamar", icon: "phone", t: E2("Llamar", "Call"), s: telBonito(f.telefono ?? ""), go: llamar } : null,
-    escribir ? { k: "escribir", icon: "chat", t: E2("Escribir", "Message"), s: E2("Un mensaje por To'Latino", "A message on To'Latino"), go: escribir } : null,
+    escribir ? { k: "escribir", icon: "chat", t: E2("Escribir", "Message"), s: E2("Un mensaje por To'Latino", "A message on To'Latino"), go: () => escribir() } : null,
     llegar ? { k: "llegar", icon: "pin", t: E2("Cómo llegar", "Directions"), s: f.direccion ?? f.zona ?? "", go: llegar } : null,
   ].filter(Boolean) as { k: string; icon: string; t: string; s: string; go: () => void }[];
   const sello = f.verificado ? <span role="img" aria-label={E2("Sello To'Latino", "To'Latino seal")} title={E2("Sello To'Latino", "To'Latino seal")} className="ml-2 inline-flex align-middle text-action"><Icon name="verified" size={22} strokeWidth={2.4} /></span> : null;
@@ -544,6 +547,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
                 {hoyVacia ? null : <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}
                 {oferta}
               </div>
+              {camion}
               {dueno(false)}
               {ley}{conf}
               {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}
@@ -574,7 +578,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
               {reportar}
             </div>
           )}
-          {tab === "cat" && !sv && vende ? <div className="pb-6">{vende.tab(false)}</div> : null}
+          {tab === "cat" && !sv && vende ? <div className="pb-6">{fogon ? <div className="mx-5 mt-4">{fogon}</div> : null}{vende.tab(false)}</div> : null}
           {tab === "cat" && sv && (
             <div className="flex flex-col gap-3.5 pt-4" data-screen-label="Ficha · servicios">
               {miCita ? <div className="px-5">{miCita}</div> : null}
@@ -671,7 +675,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
           <div className="flex min-w-0 flex-col gap-16">
             {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
-            {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
+            {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{fogon ? <div className="mb-6">{fogon}</div> : null}{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (
               <div data-screen-label="Ficha · servicios · desktop" className="flex flex-col gap-[18px]">
                 <div className="hs flex gap-2 overflow-x-auto">{chips.map((c) => <Chip key={c.id} variant={catF === c.id ? "selected" : "filter"} onClick={() => setCatF(c.id)}>{c.label}</Chip>)}</div>
@@ -714,7 +718,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
             {sv ? <TarjetaCita v={sv} cfg={cfg} es={es} dsk={dsk} setDsk={setDsk} pulso={pulso} staffBook={staffBook} grupos={grupos} onVer={() => ir("cat")} /> : rv && (activa === "rsv" || rv.sel != null || !vende?.riel) ? <RsvRiel v={rv} /> : vende?.riel ?? null}
             {escribir || llegar ? (
               <div className="mt-3 flex gap-2">
-                {escribir ? <div className="grid flex-1"><Button variant="secondary" size="md" icon="chat" block onClick={escribir}>{E2("Escribir", "Message")}</Button></div> : null}
+                {escribir ? <div className="grid flex-1"><Button variant="secondary" size="md" icon="chat" block onClick={() => escribir()}>{E2("Escribir", "Message")}</Button></div> : null}
                 {llegar ? <div className="grid flex-1"><Button variant="secondary" size="md" icon="pin" block onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button></div> : null}
               </div>
             ) : null}

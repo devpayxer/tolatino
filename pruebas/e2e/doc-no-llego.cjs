@@ -42,7 +42,7 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
 
 (async () => {
   limpiar();
-  sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', '${MED}', 'prueba-doc-no-llego' where not exists (select 1 from licenses where business_id = '${S}' and member_id = '${MED}' and status = 'valid')`);
+  sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, checked_at, expires_on, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', '${MED}', clock_timestamp(), current_date + 365, 'prueba-doc-no-llego' where not exists (select 1 from licenses where business_id = '${S}' and member_id = '${MED}' and status = 'valid')`);
   require('../lib/negocio-nuevo.cjs').sinTopeDeCitas(TEL);
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${PAC}' and business_id = '${S}' and status in ('pending', 'change_proposed', 'confirmed')`);
   const antes = sql(`select count(*) from operations where user_id = '${PAC}' and business_id = '${S}' and kind = 'appointment' and status = 'done'`);
@@ -64,7 +64,7 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
     console.log('0 · Una cita de verdad, para tener su petición');
     await ficha(); await clic(m.getByText(NOM, { exact: true })); await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/consulta\?/);
     await clic(m.getByText('No tengo seguro', { exact: true })); await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByRole('button', { name: 'Continuar' }));
-    await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ })); await clic(m.getByRole('button', { name: 'Continuar' }));
+    await require('../lib/otro-dia.cjs').otroDiaYHora(m); await clic(m.getByRole('button', { name: 'Continuar' }));
     await clic(m.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita)$/ })); await m.waitForURL(/\/cita\/C-\d+/); const real = m.url().match(/C-\d+/)[0];
     sql(`update operations set details = details || '{"vc":"nl"}', status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = '${real}'`); ok(!!envio, 'la petición quedó guardada');
 

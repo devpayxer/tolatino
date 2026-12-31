@@ -7,6 +7,7 @@
    terminar sí. Todo queda en la auditoría (lib/patrocinio-evento.ts). */
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import { noDesdeFuera } from "@/lib/puerta-aparatos";
 import { aceptarPrecioRenovEvento, avisameLibreEvento, comprarPatrocinioEvento, consultarPuestosEvento, consultarRenovacionEvento, renovarSoloEvento, terminarPorDuenoEvento, type DurE } from "@/lib/patrocinio-evento";
 import type { ResPat } from "@/lib/patrocinio";
 import type { Verificar } from "@/lib/pagos/pasarela";
@@ -22,6 +23,8 @@ async function entrar(id: unknown, evento: unknown): Promise<Acceso | null> {
   const a = await accesoPanel(id, "pay");
   return a && (a.partes.includes("all") || a.partes.includes("evt")) ? a : null;
 }
+/* S-147 · Desde un aparato que está fuera de la puerta no se gasta ni se cambia el patrocinio. */
+async function cerradaAqui(a: Acceso): Promise<(Res & { ok: false }) | null> { const f = await noDesdeFuera(a.negocio.id, a.yo.id); return f && { ok: false, mensaje: f.msg }; }
 const enLaWeb = async () => (await import("@/lib/tiendas/reglas")).compraDigitalAqui();
 /* 3-D Secure: `verificar` abre la hoja del banco en el panel (useVerificacion) y la pantalla vuelve a mandar lo mismo con la misma clave.
    `devuelto`: lo que la pasarela ya devolvió al cancelar una reserva; si no salió, `devolucion` (en camino o fallida) y `aDevolver` (lo que decidió la base). */
@@ -35,6 +38,7 @@ const durDe = (x: unknown): DurE | null => (x === "week" || x === "month" || x =
 export async function pevComprar(id: string, evento: string, x: { dur?: unknown; desde?: unknown; pm?: unknown; renovar?: unknown; clave?: unknown; renovarDe?: unknown; visto?: unknown }): Promise<Sal> {
   const a = await entrar(id, evento);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   if (!(await enLaWeb())) return EN_APP;
   const dur = durDe(x?.dur);
   if (!dur) return no("Elige 1 semana, 1 mes o hasta el evento.", "Choose 1 week, 1 month or until the event.");
@@ -60,12 +64,14 @@ export async function pevPuestosRenovar(id: string, evento: string, sid: string,
 export async function pevAvisame(id: string, evento: string): Promise<Res> {
   const a = await entrar(id, evento);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   return sal(await avisameLibreEvento(a.negocio.id, evento, a.yo.id));
 }
 
 export async function pevRenovarSolo(id: string, evento: string, sid: string, on: boolean): Promise<Res> {
   const a = await entrar(id, evento);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   if (on === true && !(await enLaWeb())) return EN_APP;
   return sal(await renovarSoloEvento(a.negocio.id, evento, a.yo.id, S(sid, 18), on === true));
 }
@@ -74,6 +80,7 @@ export async function pevRenovarSolo(id: string, evento: string, sid: string, on
 export async function pevAceptarPrecio(id: string, evento: string, sid: string, visto: unknown): Promise<Res> {
   const a = await entrar(id, evento);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   if (!(await enLaWeb())) return EN_APP;
   return sal(await aceptarPrecioRenovEvento(a.negocio.id, evento, a.yo.id, S(sid, 18), visto));
 }
@@ -81,5 +88,6 @@ export async function pevAceptarPrecio(id: string, evento: string, sid: string, 
 export async function pevTerminar(id: string, evento: string, sid: string): Promise<Res> {
   const a = await entrar(id, evento);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   return sal(await terminarPorDuenoEvento(a.negocio.id, evento, a.yo.id, S(sid, 18)));
 }

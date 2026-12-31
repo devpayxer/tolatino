@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import sharp from "sharp";
+import { CASO_DELICADO } from "./delicado-equipo";
 import { db } from "./db";
 import { ANCHOS, cifrasGuardadas, clavesVariantes, leerSiHay, variantesDe } from "./fotos-variantes";
 import { borrarObjeto, existeObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
@@ -152,6 +153,7 @@ const LADOS = `
     select o.user_id as cliente, o.business_id as negocio, o.id as op from m join operations o on m.owner_kind in ('appointment', 'trip') and o.id = m.nid
     union all select o.user_id, case when encargo_foto_negocio(o.id) then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
                 from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid join operations o on o.id = l.operation_id
+    union all select f.cliente, f.negocio, null::bigint from m cross join lateral medida_foto_de(m.id) f where m.owner_kind = 'medida'
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and (r.damage_photo = m.id or r.said_photo = m.id)
@@ -196,7 +198,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref,
             (q.subject_kind = 'help_request' and exists (select 1 from help_requests h join businesses b on b.id = h.business_id
-                                                          where h.id = entero_o_nulo(q.subject_id) and b.category_id = 'NEG-SALUD')) as salud
+                                                          where h.id = entero_o_nulo(q.subject_id) and (b.category_id = 'NEG-SALUD' or ${CASO_DELICADO("h.operation_id", "h.business_id")}))) as salud
        from queue_items q
       where q.status = 'open' and (
             (q.queue = any($2::text[]) and q.subject_kind = 'help_request' and q.subject_id in (select h.id::text from help_requests h where h.operation_id in (select op from lado where op is not null)))
@@ -204,7 +206,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
       order by q.id`, [id, COLAS_AYUDA])).rows;
   for (const c of C) {
     if (!e.colas.includes(c.cola) || (e.ciudades.length && !(c.ciudad && e.ciudades.includes(c.ciudad)))) continue;
-    // 9j · Una ayuda de Salud: además, el motivo escrito y vigente de esta persona («vidrio roto»), como la foto de la ayuda.
+    // 9j · Una ayuda reservada (S-99; antes, solo de Salud): además, el motivo escrito y vigente de esta persona («vidrio roto»), como la foto de la ayuda.
     if (c.salud && !(await e.vidrio(c.ref))) continue;
     return { ok: true, por: "equipo", ...base, caso: c, staff: e.id };
   }

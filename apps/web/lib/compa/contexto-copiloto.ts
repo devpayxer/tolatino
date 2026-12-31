@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "../admin";
 import { caso as casoCola } from "../admin-colas";
-import { motivoAyuda, quiereAyuda } from "../ayuda-motivos";
+import { motivoAyuda, quiereAyuda, rubroMotivo } from "../ayuda-motivos";
 import { AYUDA_DE } from "../colas";
 import { db } from "../db";
 const ES = (es: string, _en: string) => es; // el contexto del copiloto va en español: los rótulos por E2 salen con su texto en español
@@ -78,6 +78,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (!(s.puede("sop", "ver") && s.puede("sop", "editar"))) return null;
   const k = await casoEquipo(s, numero);   // la misma lectura de la ficha: su permiso y sus ciudades
   if (!k || k.status === "resolved" || k.status === "merged") return null;
+  if (k.delicado) return null; // Seguridad · S-99 · de lo reservado, ni con el caso abierto: al modelo no va nada
   const lang: Lang = k.persona.lang === "en" ? "en" : "es", nombre = paraModelo(k.persona.nombre.split(" ")[0] ?? "", 40);
   const leeNotas = s.puede("sop", "ver");   // la ficha muestra las notas internas a quien ve Soporte
   const priv = k.op ? await sensible(k.op.num, k.persona.id, k.negocio?.id ?? null) : false;
@@ -135,6 +136,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!s.puede("colas", "aprobar")) return null;
   const k = await casoCola(s, id);   // la misma lectura de la ficha: la cola es de su rol y de su ciudad
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
+  if (k.delicado) return null; // Seguridad · S-99
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
   if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga
@@ -144,7 +146,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   const lang: Lang = u?.lang === "en" ? "en" : "es", nombre = paraModelo(String(h.quien ?? "").split(" ")[0] ?? "", 40);
   const negocio = k.negocio?.name ? paraModelo(k.negocio.name, 80) : "";
   const tipo = KIND[h.k] ?? { es: "operación", en: "transaction" }, numero = `${/^\d/.test(h.num) ? "#" : ""}${h.num}`;
-  const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub);
+  const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : rubroMotivo(h.reason, h.casa, h.rub));
   const quiere = h.k === "order" && h.wants === "devolver" && !h.items.length ? "Que le devuelvan el dinero del pedido" : h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
   // P-2b · Un encargo se hizo para una fecha: no se repone. El borrador lo sabe y no promete otro.
   const encargo = h.k === "order" && !!h.encargo;

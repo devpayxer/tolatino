@@ -285,3 +285,7 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 - Elegir las pruebas locales por pantalla tocada (`scripts/ci/alcance.mjs`) — encargo en curso.
 - Guardián de pruebas frágiles (campos por posición, texto ambiguo) — encargo en curso.
 - Rojas de la corrida nocturna (roja 7 de 8 noches, 57 min dos veces al día compitiendo por el tope) — encargo en curso.
+- **27 dic · El build de la app ya no usa la caché de webpack** (`apps/web/next.config.ts`). La imagen del paquete 14 no salió en el repaso 52123032818: sin caché previa, el proceso
+  que compila el servidor llegaba a su tope de 3072 MB. Medido con el código del 14: de ~3090 a 2296–2324 MB de montón (76 % del tope) y de 5,9 a 3,6 GB en total; lo construido es
+  igual byte a byte y una construcción limpia tarda lo mismo o menos. **Lo que cuesta:** un cambio de pantalla en el servidor compila todo (~110 s en vez de ~50; ver el Dockerfile).
+  Descartado, medido: dejarla solo en disco (2793 MB), quitar el catálogo de textos (−50 MB), quitar las páginas de dibujo (−30 MB), no minificar el servidor (2722 MB).

@@ -50,13 +50,14 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
         and (o.kind = 'order' and (o.scheduled_at is null or o.ready_at <= now() + make_interval(mins => $1::int))
              or o.kind = 'market_order' and o.status_detail = 'listo' and o.scheduled_at + make_interval(mins => o.extra_min) <= now() + make_interval(mins => $1::int))
         and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
+        and not op_cobro_por_aclarar(o.id)
         and ($2::text is null or (o.business_id = $2 and o.number = $3))
       order by o.ready_at, o.id limit 50`, [antes, solo?.negocio ?? null, solo?.numero ?? null])).rows;
   let n = 0;
   await B.cada(L, (x) => `${x.biz}:${x.numero}`, async (x) => {
     if (x.n >= intentos) { await nadie(x.biz, x.numero, avisarNegocio, "nadie_acepta"); return; }
     const r = await ofrecer(x.biz, x.numero, null, null);
-    if (!r.ok) { if (/en línea/.test(r.msg.es)) await nadie(x.biz, x.numero, avisarNegocio, "nadie_en_linea"); return; }
+    if (!r.ok) { if (/ya cobró/.test(r.msg.es)) return; if (/en línea/.test(r.msg.es)) await nadie(x.biz, x.numero, avisarNegocio, "nadie_en_linea"); return; }
     n++;
     for (const a of ("avisos" in r ? r.avisos ?? [] : [])) await avisar(a.uid, "drv_oferta", a.vars, { href: "/repartidor", ref: ["order", x.numero] }).catch(() => undefined);
   });

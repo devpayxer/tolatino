@@ -23,6 +23,11 @@ import { anotarSenales, senalesDeUbicacion } from "./ubicacion-senales";
 
 export type Pos = { lat: number; lng: number; at: string; acc: number | null };
 export type RutaToken = { token: string; numero: string; negocio: string; cadaS: number; minM: number };
+/* Otra sesión del mismo repartidor (su teléfono, otra pestaña) comparte esta entrega ahora mismo: no se le quita sola. */
+export type RutaEnOtra = { enOtra: true };
+/* Cuánto se espera sin recibir nada del que comparte antes de que otra página lo tome sola. Un túnel no basta para perderlo, ni un navegador parado con
+   ubic_cada_s alto (puede tardar 4 intervalos en mandar: por eso el máximo con 5). */
+const RATO_S = 180;
 const MAX_LOTE = 60;
 const huella = (t: string) => createHash("sha256").update(t).digest("hex");
 const ISO = (c: string) => `to_char(${c} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -63,15 +68,27 @@ export async function empezar(c: PoolClient, opId: string, userId: string, paso:
   return { token, numero: o.numero, negocio: o.negocio, ...(await ritmo()) };
 }
 
-/* La app se abrió otra vez con la entrega en curso: token nuevo solo si la ruta sigue abierta para ESTE repartidor (nunca abre una). */
-export async function reanudar(userId: string, numero: string): Promise<RutaToken | null> {
+/* La app se abrió otra vez con la entrega en curso: token nuevo solo si la ruta sigue abierta para ESTE repartidor (nunca abre una).
+   26 dic · Dar un token anula el anterior, así que una página que lo pide SOLA no se lo quita a la que está compartiendo: lo decide aquí la última posición RECIBIDA (o, si aún no
+   hay, cuándo se dio el token). Pasa si es la misma que compartía (`previo`, la huella de su token: recargó o se cerró la app), si la otra lleva RATO_S sin mandar, o si la persona
+   tocó «Compartir» (`pide`). Si esa página no puede compartir (`puede` false: sin permiso o sin GPS), solo se le dice si otra lo hace: nunca se lleva el token. Una computadora
+   (o lo que no se sabe qué es) tampoco lo toma sola: su punto es una casa quieta, no el repartidor; solo con el botón, o si ya lo tenía ella. */
+export async function reanudar(userId: string, numero: string, o: { pide?: boolean; previo?: string | null; puede?: boolean; telefono?: boolean } = {}): Promise<RutaToken | RutaEnOtra | null> {
   if (!NUM_REPARTO.test(numero)) return null;
   return tx(async (c) => {
-    const t = (await c.query<{ id: string; op: string; city: string }>(
-      `select t.id::text, t.operation_id::text as op, t.city_id as city from delivery_tracks t join operations o on o.id = t.operation_id
+    const t = (await c.query<{ id: string; op: string; city: string; hash: string | null }>(
+      `select t.id::text, t.operation_id::text as op, t.city_id as city, t.token_hash as hash from delivery_tracks t join operations o on o.id = t.operation_id
         where o.number = $1 and o.kind in ${KIND_REPARTO} and t.rider_user_id = $2 and t.sharing_until is null for update of t`, [numero, userId])).rows[0];
     if (!t || !(await encendida(c, userId))) return null;
     if (!(await c.query<{ ok: boolean }>(`select ruta_activa($1::bigint, $2::uuid, $3) as ok`, [t.op, userId, t.city])).rows[0]?.ok) return null;
+    if (o.pide !== true && t.hash && t.hash !== o.previo) {
+      const otra = (await c.query<{ viva: boolean }>(
+        `select t.token_at > now() - make_interval(secs => $2::int) or exists (select 1 from delivery_positions p where p.operation_id = t.operation_id and p.received_at > now() - make_interval(secs => $2::int)) as viva
+           from delivery_tracks t where t.id = $1::bigint`, [t.id, Math.max(RATO_S, 5 * (await ritmo()).cadaS)])).rows[0];
+      if (otra?.viva) return { enOtra: true };
+    }
+    if (o.puede === false) return null;
+    if (o.pide !== true && o.telefono !== true && t.hash !== o.previo) return null;
     const token = randomBytes(32).toString("base64url");
     await c.query(`update delivery_tracks set token_hash = $2, token_at = now() where id = $1::bigint`, [t.id, huella(token)]);
     const n = (await c.query<{ negocio: string }>(`select b.name as negocio from businesses b join operations o on o.business_id = b.id where o.id = $1::bigint`, [t.op])).rows[0];
@@ -208,6 +225,8 @@ export async function rutaAdmin(s: Staff, numero: string, motivo: string): Promi
   if (!NUM_REPARTO.test(String(numero ?? ""))) return { ok: false, msg: "Ese pedido no existe." };
   const m = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
   if (m.length < 10) return { ok: false, msg: "Escribe el motivo (al menos 10 letras): ver la ruta de una persona queda en la auditoría." };
+  const V = await import("./sistema/vidrio"); // S-99 · lo reservado, solo con la operación abierta
+  if (await V.operacionCerrada(s.id, numero)) return { ok: false, msg: (await (await import("./idioma")).idioma()) === "en" ? V.OPERACION_CERRADA.en : V.OPERACION_CERRADA.es };
   return tx(async (c) => {
     const o = (await c.query<{ id: string; city: string; tz: string; negocio: string; dlat: number | null; dlng: number | null }>(
       `select o.id::text, o.city_id as city, zona_ciudad(o.city_id) as tz, b.name as negocio, st_y(a.geo::geometry) as dlat, st_x(a.geo::geometry) as dlng

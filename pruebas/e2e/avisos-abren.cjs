@@ -24,10 +24,11 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
   }
   ok(panel.size >= 20 && otros.size >= 50 && panel.has('/pagina/resenas') && otros.has('/pedido/§'), `se leyeron los enlaces (${panel.size} del panel, ${otros.size} de lo demás)`);
 
-  const tel = telLibre(), BIZ = 'sabor-dominicano', MERC = 'mercado-agricultores-hzl', FE = 'iglesia-fuente-de-vida', TURNOS = 'iglesias.turnos', turnosEstaba = sql(`select enabled from feature_flags where key = '${TURNOS}'`) === 't';
+  const tel = telLibre(), BIZ = 'sabor-dominicano', MERC = 'mercado-agricultores-hzl', FE = 'iglesia-fuente-de-vida', CAMION = 'chimi-el-primo' /* C-9 · sus paradas solo abren en un negocio con camión */, TURNOS = 'iglesias.turnos', turnosEstaba = sql(`select enabled from feature_flags where key = '${TURNOS}'`) === 't', limpioEstaba = sql(`select enabled from feature_flags where key = 'panel.limpio'`) === 't';
   const id = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test, notif_prefs) values ('+1${tel}', now(), 'Dueña', 'Prueba', 'hzl', 'es', true, '{"quiet": false}') returning id`);
   const m = sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ('${BIZ}', '${id}', 'staff', 'Dueña Prueba', 'active', '{all}') returning id`);
   const m2 = sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ('${MERC}', '${id}', 'staff', 'Dueña Prueba', 'active', '{all}') returning id`);
+  const mCam = sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ('${CAMION}', '${id}', 'staff', 'Dueña Prueba', 'active', '{all}') returning id`);
   const m3 = sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ('${FE}', '${id}', 'staff', 'Dueña Prueba', 'active', '{all}') returning id`);
   const b = await chromium.launch(), err = [];
   try {
@@ -38,7 +39,12 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
     console.log('1 · El panel');
     // Los puestos son de un mercado de agricultores y los turnos de una iglesia (con su interruptor encendido): esas pantallas se abren en el suyo (en otro negocio no existen).
     sql(`update feature_flags set enabled = true where key = '${TURNOS}'`);
-    for (const [r, donde] of [...panel].sort()) { const de = /(^|\/)puestos$/.test(r) ? MERC : r === '/turnos' ? FE : BIZ, x = await abre(`/panel/${de}${r}`), va = r === '/citas' ? '/hoy' : r, bien = !x.no && x.st === 200 && x.url === `/panel/${de}${va}`; /* «Mis citas» es de quien solo lleva las suyas (mis-citas.cjs la abre con esa persona); a la dueña la lleva a Hoy, con todas */ ok(bien, `/panel/{negocio}${r}${bien ? '' : ` → ${x.st} ${x.url} (${donde.join(', ')})`}`); }
+    // 30 dic (LU) · Un enlace que solo está escrito en app/panel/limpio/ solo se pinta con panel.limpio encendido: se abre como se ve, con él encendido; apagado, quien lo tenga guardado cae en Hoy.
+    const limpio = (d) => d.every((x) => x.startsWith('app/panel/limpio/')), LIMPIO = (si) => sql(`update feature_flags set enabled = ${si} where key = 'panel.limpio'`);
+    LIMPIO(false); for (const [r, d] of [...panel].filter(([, d]) => limpio(d))) { const x = await abre(`/panel/${BIZ}${r}`); ok(!x.no && x.st === 200 && x.url === `/panel/${BIZ}/hoy`, `con el panel nuevo apagado, ${r} lleva a Hoy (${x.st} ${x.url}, ${d.join(', ')})`); }
+    for (const [r, donde] of [...panel].sort()) { LIMPIO(limpio(donde)); const de = /(^|\/)puestos$/.test(r) ? MERC : r === '/turnos' ? FE : r === '/paradas' ? CAMION : BIZ, x = await abre(`/panel/${de}${r}`), va = r === '/citas' ? '/hoy' : r, bien = !x.no && x.st === 200 && x.url === `/panel/${de}${va}`; /* «Mis citas» es de quien solo lleva las suyas (mis-citas.cjs la abre con esa persona); a la dueña la lleva a Hoy, con todas */ ok(bien, `/panel/{negocio}${r}${bien ? '' : ` → ${x.st} ${x.url} (${donde.join(', ')})`}`); }
+
+    LIMPIO(limpioEstaba);
 
     console.log('2 · Lo demás');
     const rutas = archivos(path.join(APP, 'app'), /^(page|route)\.tsx?$/).map((f) => '/' + path.relative(path.join(APP, 'app'), path.dirname(f)).split(path.sep).filter((x) => !/^\(.*\)$/.test(x)).join('/'));
@@ -60,7 +66,7 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
     }
     ok(!err.length, `sin errores en la página ${err.join(' | ').slice(0, 200)}`);
   } catch (e) { fallas++; console.log('  ✗ se detuvo:', String(e.stack || e).slice(0, 700)); } finally {
-    await b.close(); sql(`delete from business_members where id in ('${m}', '${m2}', '${m3}'); update feature_flags set enabled = ${turnosEstaba} where key = '${TURNOS}'; delete from notifications where user_id = '${id}' and body = 'Aviso de prueba'; update sessions set signed_out_at = now() where user_id = '${id}' and signed_out_at is null;`);
+    await b.close(); sql(`delete from business_members where id in ('${m}', '${m2}', '${m3}', '${mCam}'); update feature_flags set enabled = ${turnosEstaba} where key = '${TURNOS}'; update feature_flags set enabled = ${limpioEstaba} where key = 'panel.limpio'; delete from notifications where user_id = '${id}' and body = 'Aviso de prueba'; update sessions set signed_out_at = now() where user_id = '${id}' and signed_out_at is null;`);
   }
   console.log(fallas ? `\n✗ ${fallas} de ${n}` : `\nOK (${n} comprobaciones)`); process.exit(fallas ? 1 : 0);
 })();

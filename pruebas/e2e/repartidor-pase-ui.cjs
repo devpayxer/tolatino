@@ -1,5 +1,6 @@
 // repartidor2-6 (24 dic, 1282) · Pasar un pedido que ya salió a otro repartidor, en la pantalla real: el mercado lo pide en su panel, quien lo lleva lo ve, quien lo recibe toca «Ya lo tengo»
 // y el panel lo dice. Teléfono y computadora. Precondiciones propias (dos repartidores y un pedido de esta corrida); al final el pedido queda cancelado y los dos fuera del equipo.
+const { asentada } = require('../lib/hidratado.cjs');
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs'); const { medios } = require('../lib/negocio-nuevo.cjs');
@@ -26,7 +27,7 @@ const uno = async ({ MERC, DUE, PRE, KIND, DET, num, pie }) => {
     const PC = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'es-US' }, TL = { ...devices['iPhone 13'], locale: 'es-US' };
     const t = await abre(TL, DUE, 'panel-tel'), d = await abre(PC, DUE, 'panel-pc'), r1 = await abre(TL, T1, 'beto'), r2 = await abre(TL, T2, 'carla'), r2pc = await abre(PC, T2, 'carla-pc');
     for (const [p, k] of [[t, 'tel'], [d, 'pc']]) {
-      await p.goto(B + `/panel/${MERC}/hoy?det=${PRE}:${num}`); await V(p.getByRole('button', { name: 'Pasar a otro repartidor' })).click();
+      await p.goto(B + `/panel/${MERC}/hoy?det=${PRE}:${num}`); await asentada(p); await V(p.getByRole('button', { name: 'Pasar a otro repartidor' })).click();
       await V(p.getByText('¿QUIÉN LO RECIBE?')).waitFor(); await V(p.getByText(/^Carla/)).click(); await V(p.getByText('Falló su vehículo', { exact: true })).click();
       ok(await V(p.getByRole('button', { name: 'Pasar a Carla' })).isDisabled(), `sin decir dónde, no se puede (${k})`);
       await V(p.getByLabel('¿DÓNDE SE ENCUENTRAN?')).fill(LUGAR); await V(p.getByText('¿QUIÉN LO RECIBE?')).scrollIntoViewIfNeeded(); await shot(p, `pase-pedir-${k}.png`); ok(await cabe(p), `no se desborda (${k})`);

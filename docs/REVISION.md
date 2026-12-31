@@ -7,6 +7,16 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
+- **Por confirmar, apagar una función con algo sin terminar:** hoy no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
+
+## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
+- **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.
+- **El avatar:** quien tiene negocio ve un menú con sus negocios, Mi cuenta y Cerrar sesión. En computadora, además, la barra dice «Mi negocio» donde decía «Publicar mi negocio».
+- **Mi cuenta:** el negocio sale justo debajo de la tarjeta de vecino, en teléfono y computadora (antes, casi al final y solo en el teléfono).
+- **De vuelta:** en el panel, toca el nombre del negocio y «Usar To'Latino como vecino».
+- Comparado con (BU): Airbnb (la misma cuenta cambia de viajero a anfitrión) y Eventbrite (el lado del organizador en el menú de la cuenta).
+
 ## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
 - **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
 - **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
@@ -15,13 +25,65 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 25 dic · Paquete 8: dinero, papeles y Colas (sin servir todavía)
+## 27 dic · Paquete 14: la comisión que queda, el cierre del Fogón y el pastel a la medida (sin servir todavía)
+- **La comisión que enseña el equipo es la que queda de verdad (HGR-65).** Un boleto de $40 que cancela el comprador deja $3.00 a To'Latino, y Super Admin decía $0.22. Ahora el panel del negocio y Super Admin usan la misma regla. No mueve dinero.
+- **«Te llega» de un evento privado con el depósito soltado** decía el depósito entero: ahora $0.
+- **Fogón, cierre:** sus pedidos salen en Hoy, se puede compartir una venta programada, el panel dice qué falta para prenderlo, y el precio del envío se dice en el primer paso.
+- **«Próxima apertura»** dice que se ofrece al cerrar, en vez de culpar al horario.
+- **Pastel a la medida:** la persona cuenta su idea y pide precio, el negocio lo pone, y la persona lo paga en la app. En producción nace apagado, con interruptor por ciudad; en el sandbox está **encendido** y con un pastel de ejemplo en Sabor Dominicano.
+- **La app se construye con menos memoria:** no cambia nada de lo que se ve. Un despliegue puede tardar cerca de un minuto más.
+- **Qué mirar:** Super Admin, Transacciones, Boletos, uno cancelado por el comprador; la ficha de un negocio con Fogón, Dinero, con la comisión y los cargos por separado; y el panel de ese negocio en Hoy.
+
+## 27 dic · Paquete 13 (con la tanda 14 dentro): el Fogón, los textos del Hogar y la barra del Super Admin
+- **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos. En el sandbox están **encendidos en las cinco ciudades**, igual que «pedir para la próxima apertura»; en producción nacen apagados y se encienden por ciudad.
+- **Fogón, lo que quedó sin marcar.** Si nadie marca un pedido en su día, avisamos al negocio; en **Quién recoge** o en **Hoy** toca **Qué pasó**: Se lo entregué, No lo recogió o Devolver. El equipo también puede cerrarlo. El cliente recibe el aviso y tiene 7 días para pedir ayuda.
+- **Cancelar una venta de varios días** pregunta primero por los días que ya pasaron: esos no se devuelven solos.
+- **Un cobro en efectivo por decidir** sale a la vez que el pedido; antes llegaba tarde y movía los botones al ir a tocarlos.
+- **Visitas de un plan del Hogar.** Cada final (no había nadie, no pudieron entrar, sin marcar) dice qué pasó con el dinero de ese mes. Al terminar, «La cubre tu plan. No le pagas nada al negocio», con su aviso. Si toda la devolución va en camino, la visita dice solo eso, sin «Lo pagaste con tu plan» al lado.
+- **Cuando el cliente no paga nada** (plan, garantía o gratis), «Listo» ya no dice «antes de pagar» ni «$0».
+- **«En el taller» y «Pasa por él»** salen solo si el carro está en el local; a domicilio, «En curso» y «Terminado · revísalo».
+- **Mis citas** enseña «Trabajo aprobado»: los nombres, sin precios. En **Transacciones** y en **Negocios › Dinero**, la comisión baja con lo devuelto.
+- **Super Admin en computadora:** con muchas ciudades, la barra de arriba ya no tapa el buscador ni se sale; las ciudades se deslizan. El teléfono no cambia.
+- **Qué mirar:** (1) una visita de plan terminada, en Mi cuenta › Citas; (2) una cita de Auto a domicilio, ahí mismo; (3) la barra del Super Admin en una ventana estrecha.
+
+## 26 dic · Paquete 11: planes del Hogar y la ubicación del repartidor (sin servir todavía)
+- **El Repartidor abierto en dos sitios.** Una pestaña olvidada le quitaba la entrega al teléfono, que dejaba de compartir su ubicación sin decirlo, y el cliente dejaba de verlo. Ahora comparte uno solo y el otro lo dice, con **Compartir** para pasarla ahí. Si el que comparte lleva 3 minutos callado, el que esté abierto la toma solo. Al recargar o reabrir la app vuelve al momento. Una computadora nunca la toma sola: solo con el botón.
+- **Elegido mientras tanto (se puede cambiar): 3 minutos** de espera, para que un túnel no cambie de teléfono.
+- **Qué mirar:** con una entrega en curso, abre el Repartidor en el teléfono y en la computadora con la misma cuenta; la segunda dice «se comparte desde otro teléfono o pestaña».
+
+## 26 dic · Paquete 10: eventos, dinero que falla tarde, planes parados y avisos del equipo (sin servir todavía)
+- **Plan del Hogar parado y visita sin marcar** (regla de la sesión organizadora, sale de JP: «si el negocio no va, no se cobra»). Si el servicio o el negocio dejó de estar y la visita de ese mes pasó sin que nadie la marcara, al volver el plan no cobra ese mes solo. Se cobra una vez si el negocio la marca, o si el cliente dice que sí y el negocio calla; si nadie contesta, se cierra sin cobro y sin otra visita. La pregunta dice antes qué se cobra. Sin migración. Guardián `planUnMesUnPago` (11) con su «al revés».
+- **Un plan que queda en pausa por falta de tarjeta** avisa ese mismo día a la persona y al negocio (1387).
+- **Lo pagado en persona cuando la tarjeta no deja cobrar al entregar** se anota por partes, cada una con su monto, y el recibo no da por pagado lo que falta.
+- **Equipo.** Si al salir alguien un servicio se queda sin nadie marcado, el panel lo dice en Hoy, Servicios y Citas, con «Marcar» para elegir a otra persona (Belleza, Tiendas y Profesionales). En «¿Quién la atiende?» las filas se apagan mientras la pantalla se pone al día, para que ningún toque se pierda.
+- **El aviso del equipo dice lo mismo que el panel.** Once avisos tienen su plantilla para quien no lleva Cobros («El pago no está confirmado. Avísale a quien lleva los cobros.» y qué hacer, o solo qué hacer en los cuatro de envíos y mercado), o no le llegan si no tiene nada que hacer (1386).
+- **Seguridad · S-58, S-61, S-63, S-69, S-78, S-80, S-91, S-117, S-122, S-123, S-126, S-147, S-148, S-149, S-150 y S-151.** Hechas, con sus pruebas. El dinero de la entrega entera lo leyó otro modelo, ya unida (`f0ab552a4`).
+- **Las reglas de publicar una novedad** (permiso, especialidad, carro y propiedad) quedan juntas en la 1388: al unir ramas, una borraba la condición de otra.
+- **Al devolver boletos desde Colas,** a quien se los pasaron le llega un solo aviso.
+- **A quien no tiene «Cobros»,** una solicitud vencida se le dice solo como vencida, sin hablar del depósito.
+- La prueba `aviso-fijo-canales` fallaba detrás de `avi9l` por el tope de números por minuto: no era la app.
+- **El guardián `cobroComoFue`** exige ahora las dos lecturas de lo retenido en el tope del depósito; antes se conformaba con una.
+
+## 25 dic · Paquete 9: Hogar (servido el 26 dic, 03:04 UTC)
+Elegido por ser lo más prudente y reversible; se puede cambiar:
+- **Lo recibido en persona antes de terminar cuenta para el tope del estado;** lo confirma el abogado.
+- **Quien cancela el plan tras su primera visita solo pagó un mes.** Los meses fijos cambian al instante.
+- Una visita tarde con el plan cancelado o pausado cuenta como hecha; una visita pasada sin marcar cuenta como dada en la alerta.
+- «Nadie en casa» sin fecha nueva va al equipo. «Cambiar de día» ofrece 14 días; con meses fijos y la visita lejana, empieza hasta 60 días antes.
+- La cola «plan» usa los permisos de Disputas y un plazo de 48 h. El informe llega a 5000 planes. El tercer rechazo de la tarjeta avisa al negocio.
+- Cancelar la visita sin cargo cuenta como usada (HGR-3). No se nombra el servicio en lo delicado (HGR-46). Los casos viejos no se tocan (HGR-38).
+- La ayuda desde una visita de plan que canceló la persona va al equipo.
+- Si se edita la dirección de la misma casa tras cotizar, la visita va a la nueva (HGR-60).
+- 25 dic · Seguridad · S-145. Cerrada, con su prueba y su guardián. Leída por otro modelo.
+- **«Lo que guardas en el panel, queda guardado»:** prueba nueva, `panel-guarda`. En cada subida mira un negocio y tres pantallas; el recorrido de los siete negocios se corre aparte, en cada hito y antes de producción.
+
+## 25 dic · Paquete 8: dinero, papeles y Colas (servido el 25 dic, 23:36 UTC)
 - Seguridad · S-114. El cargo de un «Cobrar ahora» que hicimos esperar vuelve solo cuando se sabe que el dinero no salió: si se intentó mandar, se le pregunta a Stripe y cuenta la respuesta dada una hora o más después del último intento. La hora la eligió Claude; la coordinadora estuvo de acuerdo. Si el equipo reanuda antes de saberse, el pago sale y el cargo se queda.
 - 25 dic · Seguridad · S-99 · Ajuste en la vista del equipo, con sus guardianes, su «al revés» y sus pruebas. Revisado por otro modelo.
 - 25 dic · Seguridad · S-141 (Colas). Cerrada en `c00b73055`, con su guardián, su «al revés» y su prueba.
 - 25 dic · Seguridad · S-146. Hecha, con su prueba. Leída por otro modelo.
 
-## 25 dic · Paquete 7: Servicios, la Puerta y la cuenta, Mercados y rentas (sin servir todavía)
+## 25 dic · Paquete 7: Servicios, la Puerta y la cuenta, Mercados y rentas (servido el 25 dic, 19:40 UTC)
 - **Servicios (S-118, S-128, S-130 y S-133).** Quien renta su silla abre solo sus citas y sus clientes; «Voy tarde» con su prueba; el equipo recibe una alerta más en Planes › Ingresos. **Qué mirar:** Tu página › Equipo › alguien que renta su silla › Qué puede hacer; y Dirección y mapa de una cocina que pasa a local.
 - **Teléfonos de la puerta (S-67).** Un teléfono que el negocio revoca no vuelve a abrir su puerta hasta que lo permite el negocio (Panel › Eventos › Teléfonos de la puerta) o el Super Admin, con motivo. La persona sigue en otro aparato distinto que ya usaba desde un día antes; si no, pide permiso. El dueño se permite con su llave de acceso o desde otro aparato suyo conocido; sin ninguno, lo permite el Super Admin tras comprobar quién es. **Elegido por seguro y reversible:** el margen de un día, y que un teléfono del mismo tipo espere permiso.
 - **La cuenta del portero que no puede entrar (S-129).** Su teléfono borra la lista de asistentes y dice «Tu cuenta no puede entrar ahora»; el organizador ve «SIN ACCESO» y que ponga a otra persona, sin el motivo; el Super Admin ve «CUENTA SIN ACCESO». Si la cuenta vuelve antes de que pase la fecha, lo contado sin señal sube. Migración 1370.

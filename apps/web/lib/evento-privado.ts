@@ -1,3 +1,4 @@
+import { soloCobros } from "./aviso-dinero";
 import { notaLinea } from "./nota-linea";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { LOGO_NEG } from "./foto-se-ve";
@@ -11,7 +12,7 @@ import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, type Retenida } from "./cobros";
+import { QUEDA, alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, type Retenida } from "./cobros";
 import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener, pagoDicho } from "./deposito-comun";
@@ -254,14 +255,14 @@ async function ev(c: Q, op: string, kind: string, actor: "user" | "member" | "sy
 
 /* ── Avisos ── */
 /* 25 nov (revisión de efe56b9 y de ae940a7) · unaVez: el aviso que se reintenta no se repite a quien ya lo tiene (quien pagó o cada dueño: avisos › avisar). */
-async function avisarEvp(numero: string, quien: "cliente" | "negocio", tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
+async function avisarEvp(numero: string, quien: "cliente" | "negocio", tpl: string, extra: Record<string, string | (Bi & { sin?: Bi })> = {}, unaVez?: string) {
   const o = await leerEvpComo({ sistema: "avisos-evp" }, "o.number = $1", [numero]);
   if (!o) return false;
   const A = await import("./avisos"), cfg = await valores("evp_responder_h", "evp_propuesta_h");
   const vars = { negocio: o.negocio, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, dia: { es: diaEvp(o.ymd, true), en: diaEvp(o.ymd, false) }, hora: horaL(o.m), personas: String(o.p), total: dinero(o.tot), dep: dinero(o.dep), resto: dinero(Math.max(0, o.tot - o.dep)),
     horas: String(quien === "negocio" ? cfg.evp_responder_h : cfg.evp_propuesta_h), dev: "", motivo: "", que: "", ...extra };
   if (quien === "cliente") return A.avisar(o.uid, tpl, vars, { href: `/privado/${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
-  return A.avisarNegocio(o.biz, tpl, vars, { href: `/panel/${o.biz}/hoy?det=evp:${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
+  return A.avisarNegocio(o.biz, tpl, { ...vars, dep: soloCobros(vars.dep, tpl === "evp_biz_ok" ? { es: "sí", en: "yes" } : undefined), dinero: extra.dinero && typeof extra.dinero === "object" && extra.dinero.sin ? { ...extra.dinero, sin: extra.dinero.sin } : soloCobros(extra.dinero ?? "") }, { href: `/panel/${o.biz}/hoy?det=evp:${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
 }
 export async function avisarEvpNueva(numero: string) { await avisarEvp(numero, "negocio", "evp_nueva"); }
 
@@ -795,7 +796,7 @@ export async function evpHoy(negocio: string): Promise<FilaEvp[]> {
 }
 export type EvpPanelV = {
   numero: string; st: string; detail: string | null; who: string; pedido: EvpVista["pedido"]; ymd: string; m: number; dur: number; p: number; resp: number | null; pasada: boolean;
-  quotes: Quote[]; acuerdo: Quote | null; asks: { kind: string; nota: string; p: number | null; ymd: string | null; m: number | null; at: number }[]; dicho: string | null /* el pago como se dice (pagoDicho) */; pago: { st: string | null; monto: number; devuelto: number; comision: number };
+  quotes: Quote[]; acuerdo: Quote | null; asks: { kind: string; nota: string; p: number | null; ymd: string | null; m: number | null; at: number }[]; dicho: string | null /* el pago como se dice (pagoDicho) */; pago: { st: string | null; monto: number; devuelto: number; neto: number /* lo suyo, ya sin la comisión que queda */ };
   taxBp: number; aj: AjustesEvp; hilo: string | null; eventos: { at: number; kind: string; note: Bi | null }[]; motivoNo: string | null; motivoNeg: string | null; perdio: boolean; cancelH: number; hLeft: number;
   cfg: { propuestaH: number; cancelarH: number };
   /* 25 nov (regla 13) · Lo que de la devolución no está hecho (cobros › devolucionesDe): el panel dice lo que pasó con el depósito, nunca «se le devuelve». */
@@ -814,7 +815,7 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
     db().query<{ kind: string; nota: string; p: number | null; ymd: string | null; m: number | null; at: number }>(
       `select a.kind, a.note as nota, a.party_size as p, (a.starts_at at time zone $2)::date::text as ymd, (extract(hour from a.starts_at at time zone $2) * 60 + extract(minute from a.starts_at at time zone $2))::int as m,
               (extract(epoch from a.created_at) * 1000)::float8 as at from private_event_asks a where a.operation_id = $1::bigint order by a.id`, [o.id, o.tz]),
-    qAcceso<{ fee: number }>({ negocio }, `select fee_cents as fee from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id]),
+    qAcceso<{ neto: number }>({ negocio }, `select k.neto from payments p cross join ${QUEDA("p")} k where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id]),
 
     db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and ciudad_da_tasa($2) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city, o.biz]),
     qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [o.uid, o.biz]),
@@ -828,7 +829,7 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
     numero, st: o.status, detail: o.detail, who: o.cliente ?? "Cliente",
     pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: lee ? o.nota : null },
     ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: lee ? A.rows : A.rows.map((z) => ({ ...z, nota: "" })),
-    dicho: pagoDicho(o.status, o.pst, o.codigo), pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
+    dicho: pagoDicho(o.status, o.pst, o.codigo), pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, neto: P.rows[0]?.neto ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
     motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null, perdio: !!d.perdio, cancelH: acuerdo?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left,
     cfg: { propuestaH: cfg.evp_propuesta_h, cancelarH: cfg.evp_cancelar_h },
     devolucion: o.status === "cancelled" ? await devolucionesDe(o.id) : { camino: 0, fallida: 0 },

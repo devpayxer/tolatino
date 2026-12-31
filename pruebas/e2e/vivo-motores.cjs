@@ -112,7 +112,8 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     {
       const b = await negocio('NEG-HOGAR', '{svc}');
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-      const fecha = async () => (await PL.opcionesPlan(b, it))?.dias[0]?.fechas[0] ?? mas(9);
+      // Del 1 al 21: así su visita cae siempre antes del 28, el día de cobro que se pone abajo.
+      const fecha = async () => (await PL.opcionesPlan(b, it))?.dias.flatMap((d) => d.fechas).find((f) => Number(f.slice(8)) <= 21) ?? mas(9);
       const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id(), visto: { total: 14900 } }, E);
       const num = await motor('plan mensual', b, crear, null, null); await require('../lib/plan-sin-meses.cjs')(q, num); // la regla de los planes vendidos antes; la de los nuevos, plan-meses-cambio
       const sub = () => v1(`select s.id::text, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
@@ -130,7 +131,8 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(s.st === 'active' && s.razon === null && s.visita > hoy && s.cobro === s.visita && (await pagos()) === 0 && (await citas()).join() === s.visita, 'el negocio vuelve: el barrido lo reanuda con su próxima visita y su cobro ese día; lo parado no se cobra', { s, c: await citas() });
       ok(avisados.some((a) => a.u === yo && a.tpl === 'plan_sigue'), 'y al cliente se le avisa que sigue');
       // Un mes cobrado con su visita por delante, y la persona pide borrar su cuenta.
-      await q(`update plan_subscriptions set next_charge_on = $2::date where id = $1::bigint`, [s.id, hoy]); await PL.barrerPlanes({ numero: num }); s = await sub();
+      // El cobro se adelanta a hoy; con el día 28, el siguiente queda después de esa visita también a fin de mes.
+      await q(`update plan_subscriptions set next_charge_on = $2::date, charge_day = 28 where id = $1::bigint`, [s.id, hoy]); await PL.barrerPlanes({ numero: num }); s = await sub();
       ok(s.ok === 1 && (await pagos()) === 1, 'con las dos partes, su mes se cobra como siempre', s);
       const pagada = s.visita; ok(pagada < s.cobro, 'la próxima visita ya está pagada', s);
       await borrar(yo, true); await PL.barrerPlanes({ numero: num }); s = await sub();
@@ -152,14 +154,16 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     {
       const CF = L('cobro-fuera'), d0 = P.devolver.bind(P); let devs = [], comoDev = null;
       P.devolver = async (...a) => { devs.push(a); return comoDev ?? d0(...a); };
-      // Un plan nuevo con su mes cobrado hoy y la visita pagada dentro de 5 días.
+      // Un plan nuevo con su mes cobrado hoy y la visita pagada dentro de 5 días; a fin de mes, el último día (si es hoy, a las 23:59). La app cobra cada visita en su mismo mes y el siguiente
+      // cobro cae un mes después: un cobro del 30 de diciembre con su visita el 4 de enero y otro cobro el 2 no existe (30 dic).
+      const finMes = new Date(Date.UTC(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)), 0)).toISOString().slice(0, 10), DIA5 = mas(5) < finMes ? mas(5) : finMes, HORA5 = DIA5 === hoy ? '23:59' : '10:00';
       const pagado = async (cobra = true) => {
         const b = await negocio('NEG-HOGAR', '{svc}');
         const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
         const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es); await require('../lib/plan-sin-meses.cjs')(q, r.numero);
         const num = r.numero, sub = () => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
-        await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = $1`, [num, mas(5)]);
-        await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date, updated_at = now() from operations o where o.id = s.operation_id and o.number = $1`, [num, mas(5), hoy]);
+        await q(`update operations set scheduled_at = ($2::date + $3::time) at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = $1`, [num, DIA5, HORA5]);
+        await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date, charge_day = least(28, extract(day from $3::date))::int, updated_at = now() from operations o where o.id = s.operation_id and o.number = $1`, [num, DIA5, hoy]);
         if (cobra) await PL.barrerPlanes({ numero: num });
         const s = await sub(), pago = () => v1(`select id::text, status as st, amount_cents::int as monto, refunded_cents::int as dev, (select count(*)::int from refunds r where r.payment_id = p.id) as n, (select r.status from refunds r where r.payment_id = p.id order by r.id desc limit 1) as rst from payments p where p.operation_id = $1::bigint and p.kind = 'plan'`, [s.op]);
         const cita = () => v1(`select id::text, status as st from operations where kind = 'appointment' and details->>'plan' = $1 order by operations.id desc limit 1`, [num]);
@@ -176,7 +180,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       r = await cancela(x); await PL.barrerPlanes({ numero: x.num }); ok(!r.ok && (await x.pago()).n === 1 && devs.length === 0, 'otra vez: ni se cancela ni se devuelve de nuevo', r);
 
       x = await pagado(); r = await cancela(x); p = await x.pago(); av = x.aviso();
-      ok(r.ok && !r.dinero && p.dev === 0 && p.n === 0 && av?.tpl === 'plan_cancelado', 'con el negocio vivo, como siempre: no se devuelve', { r, p, av });
+      ok(r.ok && !r.dinero && p.dev === 0 && p.n === 0 && av?.tpl === 'plan_cancelado' && (await x.cita()).st === 'confirmed', 'con el negocio vivo, como siempre: no se devuelve y la visita pagada sigue en pie', { r, p, av });
 
       x = await pagado(); await estado(x.b, 'suspended'); await q(`update operations set status = 'done', status_detail = 'done' where id = $1::bigint`, [(await x.cita()).id]);
       r = await cancela(x); p = await x.pago(); ok(r.ok && p.n === 0 && !(await x.alerta()), 'la visita ya se hizo: no se devuelve', p);

@@ -30,7 +30,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await m.screenshot({ path: OUT + 'j1-salud-booking-1-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Continuar' }));
   await verV(m.getByText('HORA', { exact: true }));
-  await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ })); await m.screenshot({ path: OUT + 'j2-salud-booking-2-m.png', fullPage: true });
+  await require('../lib/otro-dia.cjs').otroDiaYHora(m); await m.screenshot({ path: OUT + 'j2-salud-booking-2-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Continuar' }));
   await verV(m.getByText('Si es una emergencia, llama al 911. No esperes una cita.'));
   ok(!!(await vis(m.getByText('Hoy, al enviar'))), 'paso 3: «Hoy, al enviar · Nada»');

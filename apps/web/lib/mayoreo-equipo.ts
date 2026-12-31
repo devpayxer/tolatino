@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { db } from "./db";
 import { auditar, type Staff } from "./admin";
 import { avisar, avisarNegocio } from "./avisos";
@@ -38,7 +39,7 @@ export async function cancelarMayoreoEquipo(s: Staff, x: { numero: string; motiv
   // Los avisos llevan el motivo de la lista; lo escrito a mano queda en su pedido. Una vez cada uno, también si el segundo toque termina lo que faltaba.
   const din = dineroAlCancelar(r.devolucion), dinNeg = dineroAlCancelarVarios([r.devolucion], "negocio"), motivo = motivoCxNegTexto(mo.m, null), ref: [string, string] = ["order", x.numero];
   await avisar(o.uid, "cx_equipo", { negocio: o.negocio, num: x.numero, motivo, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } }, { href: `/mercado/${x.numero}`, ref, unaVez: `cx_equipo:${o.id}` }).catch(() => undefined);
-  await avisarNegocio(o.bid, "biz_cx_equipo", { num: x.numero, motivo, dinero: dinNeg }, { href: `/panel/${o.bid}/hoy?det=merc:${x.numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
+  await avisarNegocio(o.bid, "biz_cx_equipo", { num: x.numero, motivo, dinero: soloCobros(dinNeg) }, { href: `/panel/${o.bid}/hoy?det=merc:${x.numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
   await encargoDicho(o.id);
   return { ok: true, ...(r.ya ? { ya: true as const } : {}), devolucion: [r.devolucion].reduce(contar, sinDevoluciones()) };
 }

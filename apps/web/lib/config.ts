@@ -27,10 +27,10 @@ export type ClaveConfig =
   | "sp_seguro_guardar_h" | "sp_total_escrito_dias" | "sp_notas_purga_dias" | "sp_fotos_ayuda_dias"
   // PR-1 · Profesionales: las salidas de una consulta y de un caso (1180, lib/total-escrito.ts)
   | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d" | "pro_ayuda_meses"
-  | "ayuda_negocio_h" | "cita_noatendio_min" | "sp_nollego_veces" | "sp_nollego_meses" | "cita_nollego_resp_h" | "cita_nollego_deshacer_min" | "cita_final_corrige_h"
+  | "ayuda_negocio_h" | "cita_noatendio_min" | "nadie_llego_min" | "sp_nollego_veces" | "sp_nollego_meses" | "cita_nollego_resp_h" | "cita_nollego_deshacer_min" | "cita_final_corrige_h"
   | "noche_aclarar_h" | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
-  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "vivienda_senal_min" | "vivienda_senal_pct" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
+  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "vivienda_senal_min" | "vivienda_senal_pct" | "lic_aviso_dias" | "especialidad_plazo_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
   | "evt_revision_h" | "evt_fechas_max" | "evt_dias_adelante" | "evt_fotos_max" | "evt_dias_seguidos_max"
   // 6b · RSVP (0107)
@@ -40,7 +40,7 @@ export type ClaveConfig =
   // 6d · transferir, cancelar, lista de espera y cortesías
   | "bol_transferir_h" | "bol_cancelar_h" | "espera_oferta_min" | "evt_cortesias_max" | "bol_transferencias_dia_max"
   // 6e · cambios del evento y la liquidación del martes
-  | "evt_aviso_max" | "evt_pago_dia" | "evt_retener_nuevo_cents" | "evt_cancelaciones_confianza" | "evt_cancelaciones_dias" | "evt_ajuste_dias" | "evt_cancelar_lote"
+  | "fogon_aviso_max" | "evt_aviso_max" | "evt_pago_dia" | "evt_retener_nuevo_cents" | "evt_cancelaciones_confianza" | "evt_cancelaciones_dias" | "evt_ajuste_dias" | "evt_cancelar_lote"
   // 0266 · a partir de cuántos días un martes retenido por una devolución fallida sale en el Inicio del Super Admin
   | "evt_devolucion_alerta_dias"
   // 6j · recordatorios, aviso de vendido y señales de Confianza (0115)
@@ -106,7 +106,7 @@ export type ClaveConfig =
   // 9w-2 · el pago del lunes a los repartidores independientes y el costo de Connect (0269)
   | "repartidor_pago_dia" | "connect_cuenta_mes_cents" | "connect_pago_cents" | "connect_instant_bp" | "connect_tope_mes_cents"
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
-  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "codigos_stop_dia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
   // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
   | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
   | "pedido_otra_tarjeta_min" // 25 dic · cuánto se espera la otra tarjeta de un pedido de comida aceptado (1287, lib/pedido-sin-cobro.ts)
@@ -117,7 +117,7 @@ export type ClaveConfig =
   // 9o · Despliegues: la vigilancia de 10 minutos y sus umbrales de la vuelta atrás, y el aviso del mantenimiento a los vecinos (0145; Configuración › Despliegues)
   | "vuelta_vigilancia_min" | "vuelta_5xx_pct" | "vuelta_p95_ms" | "vuelta_errores_nuevos" | "vuelta_salud_fallos" | "mantenimiento_aviso_h"
   // 9n · Repartidor: la oferta con cuenta regresiva, el código del cliente, la foto de la entrega y los mensajes al cliente (0144; Configuración › Repartidor)
-  | "oferta_seg" | "entrega_codigo_intentos" | "entrega_foto_dias" | "rep_mensajes_max"
+  | "oferta_seg" | "entrega_codigo_intentos" | "cobro_tarde_dia" | "entrega_foto_dias" | "rep_mensajes_max"
   // 9n-4 · Repartidor (asignación automática y programados) y «Me lo devolvieron» sin respuesta (0148; Configuración › Repartidor y › Iglesias, Bienes Raíces y Autos)
   | "rep_auto_intentos" | "rep_programado_min" | "ayuda_devuelto_dias"
   // 9w-4 · El despacho por tramos: lo programado empieza a buscar antes, el punto que vale, las vencidas que desconectan y cuántos por ronda (0271; Configuración › Repartidor)
@@ -156,7 +156,7 @@ export type ClaveConfig =
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)
   // C-6 · leer la carta de una foto: gasto al día y veces por negocio (0856; Configuración › El Compa)
   | "carta_tope_dia_cents" | "carta_negocio_dia"
-  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "mayoreo_no_recogido_veces" | "mayoreo_no_recogido_dias" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
+  | "camion_zona_mi" | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "medida_precio_dias" | "medida_responder_h" | "medida_abiertas_max" | "medida_dia_max" | "retener_medida_dias" | "apertura_dias_max" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "mayoreo_no_recogido_veces" | "mayoreo_no_recogido_dias" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
   // 9t · «Avísame si se libera» de una mesa: cuántos minutos se guarda la mesa que se libera (0180; Configuración › Avisos)
   | "rsv_espera_min"
   // 9t · Fotos que se suben: a la vez, lugar y espera del turno por proceso (0212; Configuración › Apps; los lee lib/subida.ts)

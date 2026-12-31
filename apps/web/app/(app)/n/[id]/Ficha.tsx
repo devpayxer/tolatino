@@ -78,7 +78,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const h2 = "font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]";
 
 export type SillaFicha = { k: string; name: string; meta: string; logo: string | null; href: string; miembro: string };
-export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, silla }: { fila?: FilaPublica | null; puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
+export function Ficha({ fogon = null, camion = null, fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, silla }: { camion?: React.ReactNode; fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */; fila?: FilaPublica | null; puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
   const router = useRouter();
   const [tab, setTabS] = useState(tabInicial === "menu" || (tabInicial === "svc" && (svc || ofi || salud || prof || merc || fiesta || trans || noche || insc || fe || inm || dl) && (f.pro || !!merc?.ord || !!merc?.lleno)) || (tabInicial === "rsv" && rsv) || (tabInicial === "rev" && f.pro && resenas) || (tabInicial === "nov" && novedades) || (tabInicial === "jobs" && jobs.length) || (tabInicial === "evt" && eventos.length && f.pro) || (tabInicial === "shop" && tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro) ? tabInicial : "res");
   // Sin sesión: «Entra» y vuelve al pago con el carrito igual (vive en el teléfono).
@@ -107,12 +107,12 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   // Transporte (Fase 4 · 4x): precio cerrado, la próxima salida y la licencia.
   const vi = useViaje(trans ?? null, es, f.pro, tope);
   // Noche (Fase 4 · 4nb): el cover de esta noche, la fila con su hora real, la lista y las mesas.
-  const no = useNoche(noche ?? null, es, f.pro, { llegar: () => llegar(), escribir: () => escribir(), llamar: () => llamar(), reservar: (svc, pax) => router.push(`/n/${f.id}/noche?s=${svc}&p=${pax}`), ir: (href) => router.push(href) }, tope);
+  const no = useNoche(noche ?? null, es, f.pro, { llegar: () => llegar(), escribir: (srv?: string) => escribir(srv), llamar: () => llamar(), reservar: (svc, pax) => router.push(`/n/${f.id}/noche?s=${svc}&p=${pax}`), ir: (href) => router.push(href) }, tope);
   // Educación, Niños y Deporte (Fase 4 · 4ed): cursos, programas o membresías con sus grupos; inscribirse en la app llega con 4ee.
-  const ins = useInsc(insc ?? null, es, f.pro, { llamar: () => llamar(), escribir: () => escribir(), llegar: () => llegar() }, tope);
+  const ins = useInsc(insc ?? null, es, f.pro, { llamar: () => llamar(), escribir: (srv?: string) => escribir(srv), llegar: () => llegar() }, tope);
   // Iglesias, Bienes Raíces y Venta de Autos (Fase 4 · 4id): pestaña por tipo, tarjeta de arriba, lista, hoja; pedir en la app llega con 4ie.
   // 4ie · «Pedir visita», «Prueba de manejo», «Pedir fecha» e «Inscribirme» ya llevan a su solicitud (Free también: 10 al mes, §6 #6).
-  const acc4i = { llamar: () => llamar(), escribir: () => escribir(), llegar: () => llegar(), irTab: () => (f.pro ? setTab("svc") : irSvc()), pedir: (href: string) => router.push(href) };
+  const acc4i = { llamar: () => llamar(), escribir: (srv?: string) => escribir(srv), llegar: () => llegar(), irTab: () => (f.pro ? setTab("svc") : irSvc()), pedir: (href: string) => router.push(href) };
   const fv = useFe(fe ?? null, es, f.pro, acc4i, tope);
   const iv = useInm(inm ?? null, es, f.pro, acc4i, tope);
   const dv = useDealer(dl ?? null, es, f.pro, acc4i, tope);
@@ -175,7 +175,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
       <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
     </button>
   ) : null;
-  const escribir = () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); };
+  const escribir = (srv?: string) => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}${srv ? `?srv=${encodeURIComponent(srv)}` : ""}`); };
   const llamar = () => { if (!f.telefono) return; contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; };
   const llegar = () => {
     if (f.lat == null || f.lng == null) return;
@@ -430,7 +430,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           <div className="flex flex-none gap-2">
             <Button variant={guardado ? "soft" : "secondary"} size="md" icon="heart" onClick={guardar}>{guardado ? t.saved : t.save}</Button>
             <Button variant="secondary" size="md" icon="share" onClick={compartir}>{copiado ? t.copied : t.share}</Button>
-            {f.mensajes && <Button variant="secondary" size="md" icon="chat" onClick={escribir}>{t.msg}</Button>}
+            {f.mensajes && <Button variant="secondary" size="md" icon="chat" onClick={() => escribir()}>{t.msg}</Button>}
             {f.telefono && <Button variant="secondary" size="md" icon="phone" onClick={llamar}>{t.call}</Button>}
           </div>
         </div>
@@ -484,7 +484,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           </div>
           <div className="mt-3.5 flex gap-[9px]">
             {f.telefono && <div className="flex min-w-0 flex-1"><Button icon="phone" block onClick={llamar}>{t.call}</Button></div>}
-            {f.mensajes && <IconButton icon="chat" label={t.msg} onClick={escribir} />}
+            {f.mensajes && <IconButton icon="chat" label={t.msg} onClick={() => escribir()} />}
             <IconButton icon="heart" label={guardado ? t.saved : t.save} active={guardado} onClick={guardar} />
             <IconButton icon="share" label={t.share} onClick={compartir} />
           </div>
@@ -501,7 +501,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
       {/* ── Contenido ── */}
         {tab === "menu" && mn ? (
           <div className="lg:grid lg:items-start lg:gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_372px]">
-            <div className="min-w-0"><MenuMovil mn={mn} /><MenuDesk mn={mn} unaColumna={false} /><div className="mt-7 hidden max-w-[520px] lg:max-[1099px]:block"><PedidoTarjeta mn={mn} /></div></div>
+            <div className="min-w-0">{fogon ? <div className="mx-5 mt-4 lg:mx-0 lg:mb-6 lg:mt-6">{fogon}</div> : null}<MenuMovil mn={mn} /><MenuDesk mn={mn} unaColumna={false} /><div className="mt-7 hidden max-w-[520px] lg:max-[1099px]:block"><PedidoTarjeta mn={mn} /></div></div>
             <aside className="hidden pt-6 min-[1100px]:sticky min-[1100px]:top-[96px] min-[1100px]:block"><PedidoTarjeta mn={mn} /></aside>
           </div>
         ) : tab === "svc" && sv ? (
@@ -598,6 +598,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
               {fila && <div className="mx-5 mt-3.5 lg:hidden"><FilaTarjeta fila={fila} negocio={f.id} es={es} /></div>}
               {rv && <div className="mx-5 mt-3.5 lg:hidden"><RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /></div>}
               {oferta && <div className="mx-5 mt-3.5 lg:mx-0 lg:mt-0">{oferta}</div>}
+              {(mn && f.pro ? camion : fogon) ? <div className="mx-5 mt-[26px] lg:mx-0 lg:mt-0">{mn && f.pro ? camion /* C-9 · dónde está, también en Resumen */ : fogon}</div> : null}
               {mn && (f.pro || freeOn) && mn.tiles.length > 0 && (
                 <>
                   <div className="px-5 pt-[26px] lg:hidden"><MenuResumen mn={mn} desk={false} onAll={f.pro ? () => setTab("menu") : undefined} /></div>
@@ -739,7 +740,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
                   <div className="mt-2.5 text-pretty text-[13px] font-medium leading-[1.6] text-ink/60">
                     {sePide ? (mn.m.tarjeta ? (es ? "Pide aquí. Al pagar viene puesta la tarjeta." : "Order here. At checkout your card comes selected.") : mn.est.modes.includes("delivery") ? (es ? "Pide aquí: te lo llevan o pasas a recoger. Pagas en efectivo." : "Order here: delivered or picked up. You pay cash.") : es ? "Pide aquí y pasa a recoger. Pagas en el local." : "Order here and pick it up. You pay at the store.") : (es ? "Llama para pedir o pasa por el local. Pago en el local." : "Call to order or stop by. Pay in store.")}
                   </div>
-                  {(f.pro || freeOn) && mn.canOrd && (
+                  {(f.pro || freeOn) && mn.est.canOrd && (
                     // Panel v2 · svc: «Pickup 25 min» y «Delivery $3».
                     <div className="mt-3.5 flex flex-wrap gap-1.5">
                       {mn.est.modes.includes("pickup") && <Chip variant="slot">{`${es ? "Recoger" : "Pickup"} ${mn.est.readyMin} min`}</Chip>}
@@ -790,7 +791,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           <div className="min-w-0 flex-1">
             <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{es ? "Desde" : "From"} {usd(mn.m.desde)}</div>
             <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">
-              {!sePide ? aviso : f.pro ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : es ? "PARA RECOGER" : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PARA RECOGER · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
+              {!sePide ? aviso : f.pro || mn.est.camion?.solo ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : es ? "PARA RECOGER" : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PARA RECOGER · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
             </div>
           </div>
           {sePide ? (

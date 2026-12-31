@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
@@ -9,7 +10,7 @@ import { cajasVuelven, cancelarEncargo, devolverEncargo, encargoDicho } from "./
 import { deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cobrarAntesDeSalir } from "./encargo-salida";
-import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
+import { deClase, diaTexto, esPedido, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · La vida de un encargo después de enviarse, sea un pedido o un apartado (lo dice la operación, no la categoría): cobrar al aceptar, cancelar, el paso
    a «En cocina» en su día, el recordatorio al negocio y TODOS sus avisos. Las reglas (fechas, cupo, plazos, devolución) son del motor, lib/encargos.ts.
@@ -17,25 +18,26 @@ import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./en
      respuesta de la pasarela queda «cobro pendiente» y el barrido insiste.
    - Los avisos llevan la fecha y lo que de verdad pasó con el dinero; nunca el texto ni la foto. Guardián encargoConFecha. */
 type Bi = { es: string; en: string };
-type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean; entrega: boolean; mayoreo: boolean; local: string | null };
+type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean; entrega: boolean; mayoreo: boolean; clase: string; local: string | null; lugar: string | null /* C-9 · la parada del camión */ };
 const DATO = `select o.id::text, o.number as numero, o.user_id::text as uid, coalesce(nullif(u.first_name, ''), '') as cliente, o.business_id as biz, b.name as negocio, o.status,
-          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, e.mayoreo, case when o.pay_mode = 'local' then o.details->>'pago_local' end as local, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms, e.modo = 'delivery' as entrega
+          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, e.mayoreo, e.clase, case when o.pay_mode = 'local' then o.details->>'pago_local' end as local, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms, e.modo = 'delivery' as entrega, camion_lugar(o.id) as lugar
      from operations o join operation_encargos e on e.operation_id = o.id join users u on u.id = o.user_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
     where true`;
 const porId = async (id: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.id = $1::bigint`, [id])).rows[0] ?? null;
 const porNumero = async (n: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.number = $1`, [n])).rows[0] ?? null;
 const conEspacio = (x: Bi): Bi => ({ es: ` ${x.es}`, en: ` ${x.en}` });
-const base = (d: D) => ({ negocio: d.negocio, num: d.numero, dia: diaTexto(d.fecha), hora: d.entrega ? { es: `entrega de ${franjaTexto(d.hora)}`, en: `delivery ${franjaTexto(d.hora)}` } : horaPared(d.hora), franja: franjaTexto(d.hora) });
+const base = (d: D) => ({ negocio: d.negocio, num: d.numero, dia: diaTexto(d.fecha), hora: d.entrega ? { es: `entrega de ${franjaTexto(d.hora)}`, en: `delivery ${franjaTexto(d.hora)}` } : horaPared(d.hora), franja: franjaTexto(d.hora), ...(d.lugar ? { lugar: d.lugar } : {}) });
 /* A dónde lleva el aviso: la página del pedido (1051) o la del apartado (A-12). */
 const sitio = (d: D) => d.mayoreo ? { cliente: `/mercado/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=merc:${d.numero}`, ref: ["order", d.numero] as [string, string] } : ({ cliente: `/${d.apartado ? "apartado" : "pedido"}/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=${d.apartado ? "apt" : "ped"}:${d.numero}`, ref: [d.apartado ? "apartado" : "order", d.numero] as [string, string] });
 /* P-3 · Un pedido de mayoreo dice lo mismo con sus palabras (siempre con el día). La llave de «una vez» es la del encargo: los barridos miran esa. */
 const MAYOREO: Record<string, string> = { enc_ok: "may_ok", enc_no: "may_no", enc_exp: "may_exp", enc_cx: "may_cx", enc_cx_neg: "may_cx_neg", enc_tarjeta: "may_tarjeta", enc_cobro: "may_cobro", enc_listo: "may_listo", enc_camino: "may_camino",
   biz_enc_req: "biz_may_req", biz_enc_cx: "biz_may_cx", biz_enc_tarjeta: "biz_may_tarjeta", biz_enc_prep: "biz_may_prep", biz_enc_tarde: "biz_may_tarde", biz_enc_camino: "biz_may_camino" };
-const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : tpl);
+/* F-1 · Un pedido para otro día dice lo mismo con sus palabras (1391): «pedido», nunca «encargo». */
+const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "fogon" && tpl === "enc_ok" ? "ape_fogon" /* nadie lo aceptó: quedó hecho al pagar (1401); su llave es la de siempre */ : d.clase === "semana" && tpl === "enc_ok" ? "sem_cobrada" /* 1432 · la comida de una semana */ : d.clase === "parada" && tpl === "enc_ok" ? "cam_ok" /* 1433 · un camión */ : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
-async function alNegocio(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
+async function alNegocio(d: D, tpl: string, x: import("./aviso-dinero").VarsNegocio = {}) {
   return (await import("./avisos")).avisarNegocio(d.biz, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).panel, ref: sitio(d).ref, unaVez: `${tpl}:${d.id}` });
 }
 
@@ -101,7 +103,7 @@ export async function cancelarEncargoCliente(userId: string, numero: string, mot
   const d = r.ya ? null : await porId(r.opId); // un segundo toque no avisa: lo hace quien lo cerró o, si se cortó, el barrido (lib/devolucion-sola.ts)
   if (d) {
     await alCliente(d, "enc_cx", { dinero: dineroAlCancelar(r.devolucion) });
-    await alNegocio(d, "biz_enc_cx", { dinero: dineroAlNegocio(r.devolucion) });
+    await alNegocio(d, "biz_enc_cx", { dinero: soloCobros(dineroAlNegocio(r.devolucion)) });
     await encargoDicho(r.opId);
   }
   return { ok: true, devolucion: r.devolucion };
@@ -122,16 +124,16 @@ export async function cobrarEncargo(opId: string): Promise<CobroEncargo> {
     const quitado = await tx(async (c) => {
       await ponerAcceso(c, { sistema: "encargos" });
       await tomarCobros(c, opId);
-      const o = (await c.query<{ status: string; stage: string | null }>(
-        `select o.status, o.stage from operations o where o.id = $1::bigint and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [opId])).rows[0];
+      const o = (await c.query<{ status: string; stage: string | null; clase: string }>(
+        `select o.status, o.stage, (select e.clase from operation_encargos e where e.operation_id = o.id) as clase from operations o where o.id = $1::bigint and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [opId])).rows[0];
       if (o?.status !== "confirmed" || !["accepted", "preparing"].includes(o.stage ?? "")) return false;
       const p = (await c.query<{ st: string }>(`select status as st from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
       if (p?.st !== "held") return false;
       await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', cancel_reason = 'tarjeta', updated_at = now() where id = $1::bigint`, [opId]);
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'card_declined', 'system', $2::jsonb)`,
-        [opId, JSON.stringify({ es: "La tarjeta no se dejó cobrar: el encargo no quedó en pie", en: "The card could not be charged: the special order did not go through" })]);
+        [opId, JSON.stringify(deClase({ es: "La tarjeta no se dejó cobrar: el encargo no quedó en pie", en: "The card could not be charged: the special order did not go through" }, o.clase))]);
       await cajasVuelven(c, opId);
-      await deber(c, { opId, idem: `ccx-${opId}`, motivo: { es: "La tarjeta del encargo no se dejó cobrar", en: "The special order's card could not be charged" }, por: "policy", actorId: null });
+      await deber(c, { opId, idem: `ccx-${opId}`, motivo: deClase({ es: "La tarjeta del encargo no se dejó cobrar", en: "The special order's card could not be charged" }, o.clase), por: "policy", actorId: null });
       return true;
     });
     if (quitado) return "rechazada";
@@ -152,12 +154,16 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   if (e === "rechazada") {
     const dev = await devolverEncargo(opId, null);
     await alCliente(d, "enc_tarjeta", { dinero: dineroAlCancelar(dev) });
-    await alNegocio(d, "biz_enc_tarjeta");
+    if (d.clase !== "fogon" && d.clase !== "semana" && d.clase !== "parada") await alNegocio(d, "biz_enc_tarjeta"); // F-2 · en una venta con fecha el negocio no llegó a saber de él
     await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, ["nada", "liberada", "retenida"].includes(dev.e) ? [] : [dev]); // solo si se había cobrado
     await encargoDicho(opId);
     return e;
   }
   const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
+  if (d.clase === "fogon") await alNegocio(d, "biz_enc_fogon", { cliente: d.cliente });
+  if (d.clase === "parada" && !(await db().query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'accepted' and actor <> 'system'`, [opId])).rowCount) await alNegocio(d, "biz_cam_pedido", { cliente: d.cliente }); // C-9 · nadie lo aceptó: quedó hecho al pagar
+  // C-7c · Un pastel a la medida: aprobaron su precio y pagaron. Aquí, y no al pagar, para que también salga si lo termina el barrido.
+  if (d.clase === "encargo") { const P = await import("./medida"), id = await P.medidaDe(opId); if (id) await P.alNegocio(id, "biz_med_pago", `biz_med_pago:${id}`); }
   await alCliente(d, "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
     : e === "pendiente" ? { es: "El cobro de tu tarjeta está pendiente; te avisamos cuando pase.", en: "Your card charge is pending; we will let you know when it goes through." }
     : d.local === "tarjeta" ? { es: `Pagas ${usd(d.total)} con tarjeta en el local al recoger.`, en: `You pay ${usd(d.total)} by card at the store at pickup.` }
@@ -188,7 +194,7 @@ export async function prepararEncargos(): Promise<number> {
 async function recordarEncargos(): Promise<void> {
   const L = (await db().query<{ id: string }>(
     `select o.id::text from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
-      where e.prep_from > now() - interval '1 day' and e.prep_from < now() + interval '1 day' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing')
+      where e.clase <> 'parada' and e.prep_from > now() - interval '1 day' and e.prep_from < now() + interval '1 day' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing')
         and (e.prep_from at time zone c.timezone)::date = (now() at time zone c.timezone)::date
         and (extract(hour from now() at time zone c.timezone) >= 8 or e.prep_from <= now())
         and (o.confirmed_at at time zone c.timezone)::date < (e.prep_from at time zone c.timezone)::date

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { CAPTURA_TERMINAL } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
@@ -9,7 +10,7 @@ import { FRANJA_MIN } from "./encargos-comun";
 import { DISPUTA_VIVA } from "./mercado";
 import { totalPagaSql } from "./reparto-comun";
 import { CERRO_RELOJ_SQL, DEL_RELOJ_SQL, paginaDe, panelDe, verNumero, AVISO_CLIENTE_SQL, CLIENTE_CANCELA_SQL, EFECTIVA_SQL, esMotivoTarde, ESPERA_DESDE_SQL, ESPERA_DOORDASH_SQL, MISMA_HORA_MANANA, MOTIVO_TARDE_L, NADIE_DESDE_SQL, GUARDA_MAS_SQL, GUARDA_NUEVA_SQL, GUARDA_VECES, HASTA_SQL, RECUERDA_SQL, REP_NO_LLEGA_SQL, AYUDA_VIVA_SQL, NO_RECOGIDO_SQL, OTRA_HORA_MIN, OTRA_HORA_VECES,
-  PLAZO_CANCELA_SQL, PLAZO_SOLO_SQL, PLAZO_TARDE_EQUIPO_SQL, PROMETIDA_SQL, VIGENTE_SQL, PROPONE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_LISTO_SQL, SIN_RECOGER_SQL, aLas, cuando, type CierreTarde, type SinRecoger, type TardeCliente, type TardePanel } from "./pedido-tarde-comun";
+  PLAZO_CANCELA_SQL, PLAZO_SOLO_SQL, PLAZO_TARDE_EQUIPO_SQL, PROMETIDA_SQL, VIGENTE_SQL, PROPONE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_LISTO_SQL, SIN_RECOGER_SQL, FOGON_SIN_MARCAR_SQL, aLas, cuando, type CierreTarde, type SinRecoger, type TardeCliente, type TardePanel } from "./pedido-tarde-comun";
 
 /* S-89 (docs/diseno/plan/s89-pedido-que-no-queda-listo.md) · El pedido del día o el encargo aceptado que llega a su hora sin estar listo (o sin salir), y el listo que
    nadie recoge. Antes se quedaban para siempre: el cliente, pagado y sin salida. Comparado con DoorDash (el negocio ajusta el tiempo; lo que tarda demasiado se
@@ -26,7 +27,7 @@ export type ResTarde = { ok: true; hora?: Bi } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const NUMERO = /^(?:M-)?\d{1,12}$/;
 const CAMBIO = no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
-const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
+const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase = 'encargo')`;
 const pared = (x: string) => `to_char(${x} at time zone c.timezone, 'YYYY-MM-DD HH24:MI')`;
 const oNada = (x: string | null, hoy: string): Bi | null => (x ? cuando(x, hoy) : null);
 /* Lo que pasaría a esa hora: listo para recoger, saldría o (un encargo con entrega) llegaría. */
@@ -79,7 +80,7 @@ async function horasQuePuede(c: Q, op: string, enc: boolean, visto: Date | null 
        cross join lateral (select y.min, case when $3::timestamptz > now() and extract(epoch from $3::timestamptz)::numeric % 300 = 0 and y.at - $3::timestamptz between interval '0' and interval '${VISTO_MIN} minutes' then $3::timestamptz else y.at end as at from (select m.min, case when m.min = ${MISMA_HORA_MANANA}
            then ((${PROMETIDA_SQL} at time zone c.timezone) + make_interval(days => greatest(1, ceil(extract(epoch from now() + interval '2 hours' - ${PROMETIDA_SQL}) / 86400)::int))) at time zone c.timezone
            else to_timestamp(ceil(extract(epoch from now() + make_interval(mins => m.min)) / 300) * 300) end as at from unnest($2::int[]) m(min)) y) x
-      where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
+      where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and x.at <= coalesce(camion_hasta(o.id), x.at) and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
       order by x.at`, [op, [...(enc ? OTRA_HORA_MIN.encargo : OTRA_HORA_MIN.pedido)], visto])).rows;
 }
 /* COM-26 · Se manda la hora que decía el botón (visto): si ya no es una de las que se pueden, no se cambia por otra; se vuelve a mirar la lista.
@@ -175,36 +176,40 @@ export async function guardarMas(negocio: string, numero: string, userId: string
 /* Queda «No recogido» cuando se cumple lo que se le dijo al cliente: lo hace el reloj, o el negocio si algo lo dejó pendiente. La comida se hizo: lo cobrado se queda. El
    alcohol no se entrega a otra persona: vuelve al estante y se devuelve su parte (como cuando no pasa la identificación, con su misma llave). Con una ayuda abierta o una
    disputa no se cierra: eso lo resuelve quien ya lo tiene. */
+export const AYUDA_EQ = no("El cliente pidió ayuda con este pedido: decídela en Colas › Ayuda.", "The customer asked for help with this order: decide it in Queues › Help.");
 class NoSale extends Error { constructor(readonly msg: Bi) { super(msg.es); } }
-export async function cerrarNoRecogido(q: { negocio: string; userId: string } | { sistema: true }, numero: string): Promise<{ ok: true; ya?: true; dinero: Bi } | { ok: false; msg: Bi }> {
+export async function cerrarNoRecogido(q: { negocio: string; userId: string } | { sistema: true } | { equipo: string; motivo: string } /* ya con su permiso: fogon-cerrar › cerrarPedidoEquipo */, numero: string): Promise<{ ok: true; ya?: true; dinero: Bi } | { ok: false; msg: Bi }> {
   if (!NUMERO.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
-  if (numero.startsWith("M-")) return (await import("./mayoreo-tarde")).cerrarMayoreoNoRecogido(q, numero); // mayoreo: vuelve todo, por el motor de los encargos
-  const negocio = "negocio" in q ? q.negocio : null, actor = "negocio" in q ? q.userId : null;
-  const o0 = (await qAcceso<{ id: string; abierto: boolean }>(negocio ? { negocio } : { sistema: "pedido-tarde" }, `select o.id::text, ${SIN_RECOGER_SQL} as abierto from operations o where o.number = $1 and o.kind = 'order' and ($2::text is null or o.business_id = $2)`, [numero, negocio])).rows[0];
+  if (numero.startsWith("M-")) return "equipo" in q ? CAMBIO : (await import("./mayoreo-tarde")).cerrarMayoreoNoRecogido(q, numero); // mayoreo: vuelve todo, por el motor de los encargos
+  const negocio = "negocio" in q ? q.negocio : null, actor = "negocio" in q ? q.userId : "equipo" in q ? q.equipo : null, por = "negocio" in q ? "business" : "equipo" in q ? "admin" : "system";
+  // Fogón · Pasó su día sin marcar: no hace falta «Listo» ni esperar su plazo. El equipo cierra solo esos; el reloj, ninguno.
+  type Vive = { listo: boolean; pasado: boolean }; const abierto = (x: Vive) => ("equipo" in q ? x.pasado : x.listo || (!!negocio && x.pasado)), entra = negocio ? { negocio } : "equipo" in q ? { equipo: q.equipo } : { sistema: "pedido-tarde" as const };
+  const o0 = (await qAcceso<Vive & { id: string }>(entra, `select o.id::text, ${SIN_RECOGER_SQL} as listo, ${FOGON_SIN_MARCAR_SQL} as pasado from operations o where o.number = $1 and o.kind = 'order' and ($2::text is null or o.business_id = $2)`, [numero, negocio])).rows[0];
   if (!o0) return no("Ese pedido no existe.", "That order does not exist.");
-  if (o0.abierto) await cobrarOperacion(o0.id); // un encargo con el cobro a medias: se termina antes, fuera de la transacción
+  if (abierto(o0)) await cobrarOperacion(o0.id); // un encargo con el cobro a medias: se termina antes, fuera de la transacción
   const r = await tx(async (c0): Promise<{ ok: true; ya?: true; mandar?: string[] } | { ok: false; msg: Bi }> => {
     const c = c0 as PoolClient;
-    if (!(await hayAcceso(c))) await ponerAcceso(c, negocio ? { negocio } : { sistema: "pedido-tarde" });
+    if (!(await hayAcceso(c))) await ponerAcceso(c, entra);
     await c.query(`select 1 from payments where operation_id = $1::bigint order by payments.id for update`, [o0.id]);
     await c.query(`select 1 from operations o where o.id = $1::bigint for update of o`, [o0.id]);
-    const o = (await c.query<{ vivo: boolean; hecho: boolean; toca: boolean; ciudad: string; app: boolean; pago: string | null; alcohol: boolean; ayuda: boolean; disputa: boolean }>(
-      `select ${SIN_RECOGER_SQL} as vivo, o.status = 'cancelled' and o.cancel_reason = 'no_recogido' as hecho, coalesce(now() >= ${SE_CIERRA_SQL}, false) as toca, o.city_id as ciudad, o.pay_mode = 'app' as app, o.alcohol,
+    const x = (await c.query<Vive & { stage: string | null; hecho: boolean; toca: boolean; ciudad: string; app: boolean; pago: string | null; alcohol: boolean; ayuda: boolean; disputa: boolean }>(
+      `select ${SIN_RECOGER_SQL} as listo, ${FOGON_SIN_MARCAR_SQL} as pasado, o.stage, o.status = 'cancelled' and o.cancel_reason = 'no_recogido' as hecho, coalesce(now() >= ${SE_CIERRA_SQL}, false) as toca, o.city_id as ciudad, o.pay_mode = 'app' as app, o.alcohol,
               (select case when p.status in ('held', 'released') and p.failure_code = any($2::text[]) then 'failed' else p.status end from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pago, ${AYUDA_VIVA_SQL} as ayuda,
               exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa
-         from operations o where o.id = $1::bigint`, [o0.id, [...CAPTURA_TERMINAL]])).rows[0]!;
+         from operations o where o.id = $1::bigint`, [o0.id, [...CAPTURA_TERMINAL]])).rows[0]!, o = { ...x, vivo: abierto(x), toca: x.toca || (!("sistema" in q) && x.pasado) };
     if (o.hecho) return { ok: true, ya: true };
     if (!o.vivo) return CAMBIO;
     if (!o.toca) return no("Todavía no: se le guarda hasta la hora que le dijimos al cliente.", "Not yet: it is held until the time we told the client.");
     if (o.disputa) return no("El cliente reclamó este cobro a su banco: lo resuelve el equipo de To'Latino.", "The client disputed this charge with their bank: the To'Latino team resolves it.");
+    if (o.ayuda && "equipo" in q) return AYUDA_EQ;
     if (o.ayuda) return no("El cliente pidió ayuda con este pedido: contéstale. Si en 24 horas no la pasa a To'Latino, puedes cerrarlo.", "The client asked for help with this order: answer them. If they do not send it to To'Latino within 24 hours, you can close it.");
     if (o.app && !["captured", "partially_refunded", "refunded"].includes(o.pago ?? "")) return o.pago === "failed" ? no("La tarjeta de este pedido no se dejó cobrar: no hay nada que quedarse. Ciérralo con «Cancelar pedido».", "The card for this order could not be charged: there is nothing to keep. Close it with “Cancel order”.") : no("El banco todavía no cobra este pedido. Prueba en un momento.", "The bank has not charged this order yet. Try again in a moment.");
     const alc = o.alcohol ? await alcoholAlEstante(c, o0.id, o.app) : { monto: 0, ids: [] };
-    await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = 'no_recogido', updated_at = now() where id = $1::bigint`, [o0.id, negocio ? "business" : "system"]);
+    await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = 'no_recogido', updated_at = now() where id = $1::bigint`, [o0.id, por]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'not_collected', $2, $3, $4::jsonb)`,
-      [o0.id, negocio ? "member" : "system", actor, JSON.stringify(negocio ? { es: "El negocio dijo que nadie lo recogió", en: "The business said nobody picked it up" } : { es: "Se cerró solo: nadie lo recogió", en: "Closed automatically: nobody picked it up" })]);
+      [o0.id, negocio ? "member" : por, actor, JSON.stringify("equipo" in q ? { es: "To'Latino lo cerró: nadie lo recogió", en: "To'Latino closed it: nobody picked it up" } : negocio ? { es: "El negocio dijo que nadie lo recogió", en: "The business said nobody picked it up" } : { es: "Se cerró solo: nadie lo recogió", en: "Closed automatically: nobody picked it up" })]);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ($1, $2, 'pedido.no_recogido', 'operation', $3, $4, $5::jsonb, $6::jsonb, $7)`,
-      [negocio ? "user" : "system", actor, o0.id, o.ciudad, JSON.stringify({ pedido: `#${numero}`, estado: "ready" }), JSON.stringify({ pedido: `#${numero}`, estado: "cancelado", motivo: "no_recogido", devuelve: alc.monto, efectivo: !o.app }), MOTIVO_TARDE_L.no_recogido.es]);
+      ["equipo" in q ? "staff" : negocio ? "user" : "system", actor, o0.id, o.ciudad, JSON.stringify({ pedido: `#${numero}`, estado: o.stage ?? "preparing" }), JSON.stringify({ pedido: `#${numero}`, estado: "cancelado", motivo: "no_recogido", devuelve: alc.monto, efectivo: !o.app }), "equipo" in q ? q.motivo : MOTIVO_TARDE_L.no_recogido.es]);
     return { ok: true, mandar: alc.ids };
   }).catch((e: unknown) => { if (e instanceof NoSale) return { ok: false as const, msg: e.msg }; throw e; });
   if (!r.ok) return r;
@@ -256,11 +261,14 @@ const CUANDO_CLIENTE = `coalesce(d.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_S
 const LLAVE_CLIENTE = `'ord_tarde:' || o.id || case when d.new_at is null then '' else ':' || d.times end`;
 const marca = (k: string) => db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k]);
 /* El recordatorio dice hasta cuándo se lo guardan y qué pasa con el dinero: es lo que vale. */
-type FilaG = { id: string; num: string; uid: string; biz: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean };
-const colsG = (hasta: string) => `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, ${pared(hasta)} as hasta,
+type FilaG = { id: string; num: string; uid: string; biz: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean; cam: boolean; ido: boolean };
+const colsG = (hasta: string) => `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, camion_de(o.id) as cam, camion_ido(o.id) as ido, ${pared(hasta)} as hasta,
   not negocio_abierto(o.business_id, ((${hasta} - interval '5 minutes') at time zone c.timezone)::timestamp) and exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open) as apura`;
 const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), ya: Bi = x.apura ? { es: " A esa hora el local ya está cerrado: pasa cuanto antes o escríbeles.", en: " The business is already closed by then: go as soon as you can or message them." } : { es: "", en: "" },
     id: Bi = { es: `${ya.es}${x.alcohol ? " Lleva tu identificación." : ""}`, en: `${ya.en}${x.alcohol ? " Bring your ID." : ""}` };
+  // C-9 · En un camión se guarda hasta que se va, y nunca se va sin devolver antes de media hora de su hora (T12).
+  if (x.ido) return { es: "El camión ya se fue y pasó más de media hora de tu hora. Queda como no recogido y no se devuelve, porque ya se preparó" + (x.alcohol ? "; solo vuelve lo del alcohol." : "."), en: "The truck has left and more than half an hour passed since your time. It is marked as not picked up and is not refunded, because it was already prepared" + (x.alcohol ? "; only the alcohol is refunded." : ".") };
+  if (x.cam) return { es: `Te espera al menos 30 minutos desde tu hora, y hasta que el camión se vaya: a más tardar ${h.es}.${x.alcohol ? " Lleva tu identificación." : ""} Después queda como no recogido y no se devuelve, porque ya se preparó${x.alcohol ? "; solo vuelve lo del alcohol" : ""}.`, en: `It waits at least 30 minutes from your time, and until the truck leaves: ${h.en} at the latest.${x.alcohol ? " Bring your ID." : ""} After that it is marked as not picked up and is not refunded, because it was already prepared${x.alcohol ? "; only the alcohol is refunded" : ""}.` };
   if (x.may) return { es: `Te lo guardan hasta ${h.es}.${id.es} Después se cancela${x.app ? " y se te devuelve lo que pagaste" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is cancelled${x.app ? " and you get back what you paid" : ""}.` };
   return x.app ? { es: `Te lo guardan hasta ${h.es}.${id.es} Después queda como no recogido y no se devuelve, porque ya se preparó${x.alcohol ? "; solo vuelve lo del alcohol" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is marked as not picked up and is not refunded, because it was already prepared${x.alcohol ? "; only the alcohol is refunded" : ""}.` }
     : { es: `Te lo guardan hasta ${h.es}.${id.es}`, en: `They will hold it until ${h.en}.${id.en}` }; };
@@ -278,8 +286,9 @@ async function recordar(x: FilaG, k: string): Promise<void> {
   // Mayoreo: al cerrarse vuelve todo, así que quien vende se entera antes (por si ya se lo llevaron y no lo marcó). Sin ese aviso no se anota el recordatorio, y sin recordatorio no se cierra.
   if (x.may && !k.startsWith("mas")) {
     const h = cuando(x.hasta, x.hoy), d: Bi = x.app ? { es: " y se le devuelve todo", en: " and fully refunded" } : { es: "", en: "" };
-    if ((await (await import("./avisos")).avisarNegocio(x.biz, "biz_sin_recoger", { num: verNumero(x.num), hora: h, dinero: d }, { href: panelDe(x.biz, x.num), ref: ["order", x.num], unaVez: `biz_sin_recoger:${x.id}:${k}` })) === false) return;
+    if ((await (await import("./avisos")).avisarNegocio(x.biz, "biz_sin_recoger", { num: verNumero(x.num), hora: h, dinero: soloCobros(d) }, { href: panelDe(x.biz, x.num), ref: ["order", x.num], unaVez: `biz_sin_recoger:${x.id}:${k}` })) === false) return;
   }
+  if (x.ido) { if ((await (await import("./avisos")).avisar(x.uid, "cam_se_fue", { num: x.num, negocio: x.negocio }, { href: paginaDe(x.num), ref: ["order", x.num], unaVez: `cam_se_fue:${x.id}` })) !== false) await marca(llave); return; }
   if ((await (await import("./avisos")).avisar(x.uid, "ord_sin_recoger", { num: verNumero(x.num), negocio: x.negocio, que: guarda(x) }, { href: paginaDe(x.num), ref: ["order", x.num], unaVez: llave })) !== false) await marca(llave);
 }
 /* Una alerta por pedido: se cierra sola cuando deja de estar atrasado. */

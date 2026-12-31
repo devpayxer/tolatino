@@ -4,7 +4,7 @@ import { esDuenoHoy, MARCA_VIVA } from "./cita-por-asignar";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
-import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
+import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, CON_LICENCIA, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { AVISOS, citaDelNegocio, porAsignar, ev, horaLibre, sigueLibre, vencerCitas, type Op } from "./citas-flujo";
 import { abrirPropuesta, aDom, cambiarPersona, deberDevolucion, LIMITE_SQL, llegadaPuede, LLEGUE_ANTES_MIN, negocioCancela, propuestaAbierta } from "./citas-salidas";
 import { repararEstimados } from "./estimados";
@@ -66,21 +66,23 @@ const diaCorto = (ymd: string): Bi => { const d = Number(ymd.slice(8)), m = Numb
 
 /* ── Pasarla a otra persona ── */
 /* Lo que hace falta saber del equipo, leído una vez: vale para una cita o para toda una lista (CIT-3, sin una consulta por cita). `items` y `dias`: los servicios y los días de esas citas. */
-export type Equipo = { x: Ctx; g: Persona[]; occ: Awaited<ReturnType<typeof ocupadas>>; kinds: Map<string, string>; dueno: Persona | null; hacen: { item: string; id: string; si: boolean; va: boolean }[]; lic: { id: string; ymd: string }[] };
+export type Equipo = { x: Ctx; g: Persona[]; occ: Awaited<ReturnType<typeof ocupadas>>; kinds: Map<string, string>; dueno: Persona | null; hacen: { item: string; id: string; si: boolean; va: boolean }[]; lic: { id: string; ymd: string; svc: string | null }[] };
 export async function leerEquipo(c: Q, biz: string, items: (string | null)[], dias: string[], sinOp: string | null = null, desde: string | null = null): Promise<Equipo | null> {
   const x = await contexto(c, biz, CATS, { loAceptado: true });
   if (!x) return null;
   const I = [...new Set(items.filter((z): z is string => !!z))];
   const M = (await c.query<{ id: string; kind: string; nombre: string; foto: string | null; si: boolean }>(`select id::text, kind, display_name as nombre, photo_url as foto, status = 'active' as si from business_members where business_id = $1`, [biz])).rows, d = M.find((m) => m.kind === "owner" && m.si);
   return {
-    x, g: await gente(c, x), occ: await ocupadas(c, desde && diaDe(x, desde) >= DIAS ? { ...x, hoy: desde } : x, sinOp), // `desde`: el relevo de una cita lejana mira la agenda de ese día
+    x, g: await gente(c, x, I.length === 1 ? I[0]! : null), occ: await ocupadas(c, desde && diaDe(x, desde) >= DIAS ? { ...x, hoy: desde } : x, sinOp), // `desde`: el relevo de una cita lejana mira la agenda de ese día
     kinds: new Map(M.map((r) => [r.id, r.kind])),
-    dueno: d ? { id: d.id, nombre: d.nombre, corto: primerNombre(d.nombre), kind: "owner", silla: null, foto: d.foto, auto: false, resp: x.pol.resp, dep: 0, recibe: false, mismo: true, wk: null, cuenta: null } : null, // aunque no reciba citas ni salga en la página
+    dueno: d ? { id: d.id, nombre: d.nombre, corto: primerNombre(d.nombre), kind: "owner", silla: null, foto: d.foto, auto: false, resp: x.pol.resp, dep: 0, recibe: false, mismo: true, wk: null, cuenta: null, lic: null } : null, // aunque no reciba citas ni salga en la página
     hacen: I.length ? (await c.query<{ item: string; id: string; si: boolean; va: boolean }>(
       `select s.item_id::text as item, s.member_id::text as id, not ($3::boolean and (i.subcategory_id is not null or i.template_id is not null) and s.price_cents is not distinct from 0 and not i.is_free) as si, m.leaving is not null as va
          from staff_services s join items i on i.id = s.item_id join business_members m on m.id = s.member_id where ${MARCA_VIVA} and s.item_id = any($1::bigint[]) and i.business_id = $2`, [I, biz, cadaSilla(x.model)])).rows : [], // el precio de una silla solo cuenta con sillas rentadas
-    lic: (await c.query<{ id: string; ymd: string }>(
-      `select distinct l.member_id::text as id, d.ymd from licenses l cross join unnest($2::text[]) as d(ymd) where l.business_id = $1 and l.member_id is not null and l.status = 'valid' and licencia_vale(l.id, (d.ymd::date + time '12:00') at time zone $3)`, [biz, [...new Set(dias)], x.tz])).rows, // quién tiene su licencia al día ESE día
+    // S-58 · Doctores y Profesionales: quién puede ESE día y para ESE servicio, con la misma regla que al reservar (puede_atender). items y dias van en parejas, uno por cita.
+    lic: CON_LICENCIA.includes(x.cat) ? (await c.query<{ id: string; ymd: string; svc: string | null }>(
+      `select m.id::text as id, d.ymd, d.svc::text as svc from (select distinct z.svc, z.ymd, (z.ymd::date + time '12:00') at time zone $4 as at from unnest($2::bigint[], $3::text[]) as z(svc, ymd)) d cross join business_members m
+        where m.business_id = $1 and m.status = 'active' and (trabaja_con_licenciados($1) or cardinality(clases_del_articulo(d.svc, d.at)) > 0) and puede_atender($1, d.svc, m.id, d.at)`, [biz, items, dias, x.tz])).rows : [],
   };
 }
 export const svcDe = (o: Pick<Op, "det">): string | null => { const s = enteroONulo(o.det?.svcId); return s == null ? null : String(s); };
@@ -89,7 +91,7 @@ export type ParaPasar = Pick<Op, "id" | "biz" | "mid" | "ymd" | "hm" | "dur" | "
 function pueden(E: Equipo, o: ParaPasar, conElla = false): { no: Bi | null; L: Persona[]; fijo?: true } {
   const nadie = (es: string, en: string, fijo?: true) => ({ no: { es, en }, L: [], ...(fijo ? { fijo } : {}) }); // fijo: ni el dueño (el dinero está en una silla)
   const svc = svcDe(o), marcados = svc ? E.hacen.filter((h) => h.item === svc) : [], hacen = marcados.filter((h) => !h.va); // quien ya está saliendo no toma nada nuevo
-  const ella = conElla ? E.g.find((p) => p.id === o.mid && p.recibe && (!marcados.length || marcados.some((h) => h.id === p.id))) : null;
+  const ella = conElla ? E.g.find((p) => p.id === o.mid && p.recibe && (p.lic == null || p.lic > 0) && (!marcados.length || marcados.some((h) => h.id === p.id))) : null;
   if (ella) return { no: null, L: [ella] };
   const pagada = conDinero(o), sillas = E.x.model === "chair", de = o.mid ? E.kinds.get(o.mid) : null;
   // El depósito está donde quedó el día que se pidió, aunque hoy trabajen de otra forma; sin ese dato (citas de antes), manda la silla de esa persona.
@@ -100,7 +102,7 @@ function pueden(E: Equipo, o: ParaPasar, conElla = false): { no: Bi | null; L: P
   if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
   if (!L.length) return nadie("No hay otra persona en tu equipo que haga este servicio y reciba citas.", "Nobody else on your team does this service and takes bookings.");
   if (o.det?.rubro === "salud" || o.det?.rubro === "pro") {
-    L = L.filter((p) => E.lic.some((l) => l.id === p.id && l.ymd === o.ymd));
+    L = L.filter((p) => E.lic.some((l) => l.id === p.id && l.ymd === o.ymd && l.svc === svc)); // S-58 · su licencia vale el día de la cita, para ese servicio
     if (!L.length) return nadie("Nadie más en tu equipo tiene su licencia verificada para esta cita.", "Nobody else on your team has a verified license for this booking.");
   }
   return { no: null, L };
@@ -119,7 +121,7 @@ export function libresPara(E: Equipo, o: ParaPasar & Partial<Pick<Op, "detail">>
     return vale ? { no: null, L: [...q.L, D] } : q;
   }
   if (q.no) return q;
-  const L = q.L.filter((p) => trabaja(x, p, i, m, o.dur) && !E.occ.some((z) => z.m === p.id && z.ymd === o.ymd && m < z.e && z.s < m + o.dur + o.buf));
+  const L = q.L.map((p) => ({ ...p, lic: null })).filter((p) => trabaja(x, p, i, m, o.dur) /* su licencia ya se miró para ese día, también lejano */ && !E.occ.some((z) => z.m === p.id && z.ymd === o.ymd && m < z.e && z.s < m + o.dur + o.buf));
   return L.length ? { no: null, L } : nadie("Nadie más está libre a esa hora. Propón otra hora o cancélala.", "Nobody else is free at that time. Propose another time or cancel it.");
 }
 /* A quién se le puede pasar. `no`: por qué a nadie. La misma cuenta la usan la lista del panel y la acción, que la repite dentro del candado. */
@@ -188,7 +190,8 @@ async function agenda(c: Q, o: Op, E0?: Equipo): Promise<{ no: Bi } | { no: null
   const E = E0 ?? (await leerEquipo(c, o.biz, [svcDe(o)], [o.ymd], o.id));
   if (!E) return { no: CERRADO };
   const { x, occ } = E, q = pueden(E, o, true);
-  if (q.no) return { no: q.no };
+  // S-58 · Quien la tiene no puede por su licencia y nadie más puede: se dice eso, que es lo que se arregla.
+  if (q.no) { const suya = E.g.find((p) => p.id === o.mid && p.recibe); return { no: suya?.lic != null && suya.lic <= 0 ? bi("Quien tiene esta cita no tiene su licencia al día: no puede tomar otra hora. Renuévala o pásala a otra persona.", "The license of whoever has this booking is not current: they cannot take another time. Renew it or hand the booking over.") : q.no }; }
   const otra = !!o.mid && q.L[0]!.id !== o.mid;
   // Una confirmada que acepta otra hora se vuelve a mirar con quien la tenía (citas-flujo › sigueLibre): si ya salió del equipo, se pasa o se cancela; si no, la hora tiene que estar libre para las dos.
   if (otra && o.status === "confirmed" && !E.g.some((p) => p.id === o.mid)) return { no: bi("Quien tiene esta cita ya no está en tu equipo. Pásala a otra persona o cancélala.", "Whoever has this booking is no longer on your team. Hand it over or cancel it.") };
@@ -396,6 +399,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
         `select coalesce(sum(amount_cents - coalesce(refunded_cents, 0)) filter (where status in ('captured', 'partially_refunded')), 0)::int as vuelve, coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
                 coalesce(bool_or(cobro_en_disputa(id)), false) as banco from payments where operation_id = $1::bigint and kind in ('full', 'deposit')`, [o.id])).rows[0]!, soy = await esDuenoHoy(c, negocio, yo);
       m.retenido += await retenidoTrabajo(c, o.id);
+      if (!pagar) Object.assign(m, { vuelve: 0, retenido: 0, banco: false }); // S-148 · sin Cobros, tampoco cuánto vuelve
       return { pasar: { puede: false, no: ASIGNA.msg, personas: [] }, hora: { puede: false, no: ASIGNA.msg }, propuesta: null, cancelar: { puede: soy, no: soy ? null : SOLO_DUENO, ...m }, camino: null, llegue: null, nadie: null };
     }
     const quieta = sinEmpezar(o), dom = aDom(o.det), llega = dom && (quieta || o.detail === "road") && o.fin < o.lleg_tope, enCamino = o.detail === "road" ? bi("Ya marcaste que vas en camino.", "You already marked that you are on the way.") : dom ? bi("Ya marcaste «Llegué».", "You already marked “I arrived”.") : bi("Ya recibiste el carro.", "You already received the car.");
@@ -406,7 +410,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
     return {
       pasar: { puede: !q.no, no: q.no, personas: q.L.map(({ id, nombre, corto, foto }) => ({ id, nombre, corto, foto })) }, hora: { puede: !h, no: h },
       propuesta: p ? { de: p.side === "business" ? "negocio" : "cliente", ymd: p.ymd, m: p.m, hasta: p.hasta } : null,
-      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0, banco },
+      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: !pagar ? 0 : dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: pagar && o.pay === "held" ? o.amount ?? o.dep : 0, banco: pagar && banco },
       camino: llega && quieta ? { puede: !llegadaPuede(o, "camino"), min: o.cam_min } : null,
       llegue: llega ? { puede: !llegadaPuede(o, "llegue"), min: LLEGUE_ANTES_MIN } : null,
       nadie: dom ? { puede: !quieta && !nadie, no: nadie, ausente: avisoAusente(o.det) ? { llamo: await llamoAlCliente(c, o.id) } : null } : null,

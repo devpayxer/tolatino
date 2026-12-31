@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { valor } from "./config";
+import { QUEDA } from "./cobros";
 import { PRECIO_PRO, PRUEBA_DIAS } from "./plan";
 import { qAcceso } from "@/lib/acceso-db";
 import { nombreOTel } from "./nombre-equipo";
@@ -52,9 +53,10 @@ export async function ingresos(s: Staff) {
     qAcceso<{ ini: string; fee: number; n: number }>({ equipo: s.id },
       `with s as (select generate_series(date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks', date_trunc('week', now() at time zone 'America/New_York'), interval '1 week') as ini)
        select to_char(s.ini, 'YYYY-MM-DD') as ini,
-              coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / nullif(p.amount_cents, 0)), 0)::int as fee, count(p.id)::int as n
+              coalesce(sum(k.com + k.serv), 0)::int as fee, count(p.id) filter (where p.status <> 'refunded')::int as n
          from s left join (payments p join businesses b on b.id = p.business_id and ${C})
-           on p.status in ('captured', 'partially_refunded') and date_trunc('week', p.captured_at at time zone 'America/New_York') = s.ini
+           on p.status in ('captured', 'partially_refunded', 'refunded') and date_trunc('week', p.captured_at at time zone 'America/New_York') = s.ini
+           left join ${QUEDA("p")} k on p.id is not null
         group by s.ini order by s.ini`, [s.cities]),
     db().query<{ ini: string; pro: number }>(
       `with s as (select generate_series(date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks', date_trunc('week', now() at time zone 'America/New_York'), interval '1 week') as ini)
@@ -63,10 +65,10 @@ export async function ingresos(s: Staff) {
            on e.kind = 'charged' and date_trunc('week', e.at at time zone 'America/New_York') = s.ini
         group by s.ini order by s.ini`, [s.cities]),
     qAcceso<{ cat: string; fee: number }>({ equipo: s.id }, 
-      `select coalesce(c.name ->> 'es', b.category_id) as cat, sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / nullif(p.amount_cents, 0))::int as fee
-         from payments p join businesses b on b.id = p.business_id left join categories c on c.id = b.category_id
-        where ${C} and p.status in ('captured', 'partially_refunded') and p.captured_at > now() - interval '90 days'
-        group by 1 having sum(p.fee_cents) > 0 order by 2 desc limit 8`, [s.cities]),
+      `select coalesce(c.name ->> 'es', b.category_id) as cat, sum(k.com + k.serv)::int as fee
+         from payments p join businesses b on b.id = p.business_id left join categories c on c.id = b.category_id cross join ${QUEDA("p")} k
+        where ${C} and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '90 days'
+        group by 1 having sum(k.com + k.serv) > 0 order by 2 desc limit 8`, [s.cities]),
   ]);
   return { semanas: W.rows.map((w, i) => ({ ...w, pro: P.rows[i]?.pro ?? 0 })), categorias: K.rows };
 }

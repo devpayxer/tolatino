@@ -3,6 +3,7 @@
 //   (2) la pantalla la lee de porDevolverTx, con esa misma cuenta, los mismos cobros por tipo que devolverTx (COBROS_TX) y la misma pregunta por la disputa;
 //   (3) «Devolver» sale solo si queda algo y ninguna disputa lo frena, y el monto propuesto y el «Hasta» salen de ahí, nunca del depósito o del total de la operación;
 //   (5) Colas › Ayuda y Soporte devuelven de TODOS los cobros de una cita por anotarDevolucionOperacion, con la cuenta única en la ficha, y cada parte cierra su caso por su llave; la puerta toma los cobros por id antes de leer lo que queda;
+//   (2b) HGR-63: la comisión de la fila es la que queda tras lo devuelto, cobro por cobro, con la misma cuenta que el panel del negocio;
 //   (4) todo tipo que la pantalla deja devolver tiene sus cobros en COBROS_TX.
 //   (6) tras una devolución rechazada, el intento siguiente manda a la pasarela otra llave (LLAVES_GASTADAS), siempre la misma para esa fila;
 //   (7) la hoja de Colas, con una parte ya hecha, propone el total del caso; y el mensaje de Soporte a la persona cuenta todo lo que volvió desde el anterior.
@@ -26,6 +27,10 @@ export function devolverDiceLoQueQueda({ existsSync, readFileSync, falla, sinCom
   if (!p.includes("($2::jsonb -> o.kind) ? p.kind") || !p.includes("JSON.stringify(COBROS_TX)") || !/import \{ COBROS_TX as KINDS \} from "@\/lib\/devolver-equipo";/.test(tx) || /const KINDS\b/.test(tx) || !/devolverOperacion\(\{[^}]*kinds: KINDS\[o\.kind\]!/.test(tx)) falla(G, TX, 0, "la pantalla y la acción devuelven de los mismos cobros (COBROS_TX)");
   if (!p.includes("exists (select 1 from payments p2 where p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena") || !/from payments p where p\.operation_id = \$1::bigint and cobro_en_disputa\(p\.id\)`/.test(tx)) falla(G, L, 0, "la disputa que frena es la misma en la pantalla y en la acción: de cualquiera de sus cobros");
   if (!/dev: devs\.get\(x\.num\) \?\? null/.test(l)) falla(G, L, 0, "cada fila lleva lo que se puede devolver (dev)");
+  // (2b) HGR-63 (27 dic)
+  { const PQ = '${QUEDA("p")} ', AD = `${W}/lib/admin-dinero.ts`, ad = existsSync(AD) ? sinComent(AD) : "", imp = /import \{[^}]*\bQUEDA\b[^}]*\} from "\.\/cobros";/;
+    if (!p.includes("coalesce(sum(kq.com), 0)::int as comision") || !p.includes(`left join ${PQ}kq on p.id is not null`) || !c.includes("p.amount_cents as monto, kq.com as comision, kq.serv as servicio") || !c.includes(`left join business_members m on m.id = o.member_id cross join ${PQ}kq`) || !imp.test(l)) falla(G, L, 0, "la comisión de la fila no baja con lo devuelto, o no es la misma cuenta que el panel del negocio");
+    if (!ad.includes("p.amount_cents as monto, k.com as comision, p.refunded_cents as devuelto") || !ad.includes(`left join business_members m on m.id = o.member_id cross join ${PQ}k\n`) || !imp.test(ad)) falla(G, AD, 0, "la comisión de los últimos cobros del negocio no baja con lo devuelto, o no es la misma cuenta que el panel del negocio"); }
   // (3)
   const b = ui.split("\n").find((x) => x.includes("DEVUELVE.has(x.k) &&")) ?? "";
   if (!/&& !!x\.dev && x\.dev\.queda > 0 && !x\.dev\.frena && !x\.dev\.camino \? \[/.test(b)) falla(G, UI, 0, "«Devolver» sale si queda algo por devolver, ninguna disputa lo frena y no hay otra en camino");
@@ -62,7 +67,8 @@ export function devolverDiceLoQueQueda({ existsSync, readFileSync, falla, sinCom
   // (9) SOP-1
   { const ry = fn(se, "resolverYDevolver"), pa = sinComent(`${W}/lib/llave-pantalla.ts`), cae = ry.indexOf('if (fila?.status === "failed") return no('), otro = ry.indexOf("otroMonto(fila.amount)");
     if (cae < 0 || cae > otro || !/if \(fila\.status !== "done"\) return no\(YA_VA\(/.test(ry) || !/if \(P\.some\(\(x\) => x\.status !== "done"\)\) return no\(YA_VA\(/.test(ry)) falla(G, SE, 0, "Soporte dice «ya se devolvieron» solo de lo que quedó hecho");
-    if (!ry.includes("if (!previa) await conLlavePropia();") || (se.match(/`tk-\$\{randomUUID\(\)\}`/g) ?? []).length !== 2) falla(G, SE, 0, "un intento que no cabe no gasta la llave de la hoja: corregir el monto vale");
+    if ((ry.match(/if \(!previa\) await conLlavePropia\(\);/g) ?? []).length !== 2 || // las dos vías: el depósito y el cobro suelto
+       (se.match(/`tk-\$\{randomUUID\(\)\}`/g) ?? []).length !== 2) falla(G, SE, 0, "un intento que no cabe no gasta la llave de la hoja: corregir el monto vale");
     if (!pa.includes("(r as { otra?: unknown }).otra)") || !fn(c, "anotarDevolucionPago").includes("!(await algoVivo(c, p.id, x.idem))) return { ok: false, msg: NO_SALIO, otra: true };") || !c.includes("msg: STRIPE_NO, otra: true };")) falla(G, C, 0, "lo que la pasarela rechazó entero no cuenta como devuelto: el monto corregido es otro intento");
     if (!/r\.status <> 'failed' and starts_with\(r\.idem_key, \$1\)/.test(sinComent(`${W}/lib/drive-staff.ts`)) || !/if \(ya\?\.estado === "failed" && centavos !== "resto" && centavos !== Number\(ya\.monto\)\) return \{ ok: false, msg: NO_SALIO, otra: true \};/.test(sinComent(`${W}/lib/repartidor-dinero.ts`))) falla(G, C, 0, "una devolución de DoorDash o de un tramo que la pasarela rechazó se dice devuelta"); }
   // (8) Seguridad · S-124

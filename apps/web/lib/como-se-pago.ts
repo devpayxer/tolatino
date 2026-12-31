@@ -63,12 +63,17 @@ export function dicePago(q: Quedo, E2: Dos, como: "pagaste" | "cobraron" = "paga
   if (q.e === "parte") return `${si(q.cobrado)} ${q.muerta ? E2(`Los otros ${usd(q.falta)} no se pudieron cobrar.`, `The other ${usd(q.falta)} could not be charged.`) : E2(`Tu banco todavía no confirma los otros ${usd(q.falta)}.`, `Your bank has not confirmed the other ${usd(q.falta)} yet.`)}`;
   return q.devuelto >= q.cobrado ? E2(`Te devolvimos ${usd(q.devuelto)}.`, `We refunded ${usd(q.devuelto)}.`) : si(q.cobrado - q.devuelto);
 }
+/* Un carrito que venció sin llegar a pedido: nunca hubo cobro (el cobro solo nace con el pedido). */
+export const diceSinCobro = (E2: Dos): string => E2("No se te cobró nada.", "You weren’t charged.");
 /* Lo que ya se cobró y ya volvió, en algo que no se dio. */
 export const diceVuelta = (cobrado: number, devuelto: number, E2: Dos): string => devuelto > 0 ? E2(`Se cobraron ${usd(cobrado)}; te devolvimos ${usd(devuelto)} a tu tarjeta.`, `${usd(cobrado)} was charged; we refunded ${usd(devuelto)} to your card.`) : E2(`Se cobraron ${usd(cobrado)}.`, `${usd(cobrado)} was charged.`);
 /* «Elige otra tarjeta»: qué pasó con la de antes. Con una parte ya cobrada no se dice que no se cobró nada. */
 export const diceOtraTarjeta = (falta: number, yaCobrado: number, E2: Dos): string => yaCobrado > 0
   ? E2(`Ya se cobraron ${usd(yaCobrado)}. Los ${usd(falta)} que faltan no se dejaron cobrar en la tarjeta de antes. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `${usd(yaCobrado)} was already charged. The ${usd(falta)} left could not be charged to the earlier card. Your order still stands: add another card and it continues.`)
   : E2(`Tu banco ya no deja cobrar ${usd(falta)} en la tarjeta de antes y no se te cobró nada. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `Your bank no longer allows the ${usd(falta)} charge on the earlier card and you were not charged anything. Your order still stands: add another card and it continues.`);
+/* La misma tarjeta caída, en el estado del pedido: lo que se promete cobrar o enviar depende de otra. hay: la página enseña dónde elegirla (faltaTarjeta); si no, no se manda a buscarla. */
+export const diceEligeOtra = (E2: Dos, hay = true): string => hay ? E2("La tarjeta de antes ya no se deja cobrar: elige otra arriba.", "The earlier card can no longer be charged: choose another one above.")
+  : E2("No se pudo cobrar tu tarjeta y no se te cobró nada.", "Your card could not be charged and you were not charged anything.");
 /* El rótulo corto de un depósito o un pago, en la página y en el panel. «op»: el estado de la reserva; «dicho»: el pago pasado por pagoDicho. Aceptada y sin cobrar no es «retenido»: el banco
    todavía no lo confirma. «f» para «la matrícula». Sin rótulo propio (undefined), la pantalla pone el suyo. */
 export function rotuloPago(op: string, dicho: string | null, E2: Dos, f = false): string | undefined {

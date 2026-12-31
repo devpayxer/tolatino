@@ -40,6 +40,25 @@ export async function cupoParaDos(userId: string): Promise<Bi | null> {
       where k.created_by = $1::uuid and k.role in ('counterpart', 'origin') and k.created_at > now() - interval '24 hours' and s.service = 'mandao'`, [userId])).rows[0];
   return r && r.n + 2 > r.tope ? TOPE.persona! : null;
 }
+/* S-78 · La otra persona (o quien entrega) pidió STOP: no le llegan su link ni su código. Se le dice a quien pide ANTES de pagar (al cotizar) y se vuelve a mirar al
+   pagar (mandao-cliente.ts › pedirMandao). Para que no sirva de lista, cada persona puede preguntar por tantos números distintos al día como links puede mandar
+   (mandao_sms_persona_dia). `aviso` null = a todos les llega; `no` = no se pudo mirar o ya preguntó por muchos. */
+export async function avisoDeBaja(userId: string, personas: { nombre: string; telefono: string }[]): Promise<{ aviso: Bi | null } | { no: Bi; tope: boolean }> {
+  const { mirarBaja } = await import("./sms/baja"), tope = (await db().query<{ t: number }>(`select cfg_int('mandao_sms_persona_dia') as t`).catch(() => null))?.rows[0]?.t ?? 0;
+  const de: string[] = [];
+  for (const p of personas) {
+    const b = await mirarBaja("baja_mandao", userId, p.telefono, tope);
+    if (b === "tope") return { no: { es: "Hoy ya preparaste Mandaos para muchas personas distintas. Intenta mañana.", en: "You've set up Mandaos for many different people today. Try tomorrow." }, tope: true };
+    if (b === null) return { no: { es: "No pudimos revisar el teléfono de la otra persona. Intenta otra vez.", en: "We couldn't check the other person's phone. Try again." }, tope: false };
+    if (b === "baja") de.push(p.nombre.trim().split(/\s+/)[0] || p.nombre);
+  }
+  if (!de.length) return { aviso: null };
+  return { aviso: de.length > 1
+    ? { es: `${de.join(" y ")} pidieron no recibir nuestros mensajes (STOP): no les llegarán el link ni el código. Antes de pagar, pídeles que respondan START al último mensaje de To'Latino.`,
+      en: `${de.join(" and ")} asked not to get our texts (STOP): the link and the code won't reach them. Before you pay, ask them to reply START to To'Latino's last text.` }
+    : { es: `${de[0]} pidió no recibir nuestros mensajes (STOP): no le llegarán el link ni el código. Antes de pagar, pídele que responda START al último mensaje de To'Latino.`,
+      en: `${de[0]} asked not to get our texts (STOP): the link and the code won't reach them. Before you pay, ask them to reply START to To'Latino's last text.` } };
+}
 /* 9w-12l1 (B-1) · De quién es el link: la otra persona ('counterpart': recibe, o entrega en «Que me traigan algo») o quien entrega en «De una persona a
    otra» ('origin'). Los dos reciben SIEMPRE su link (seguir + su código). */
 export type ParteLink = "counterpart" | "origin";

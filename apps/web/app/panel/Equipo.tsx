@@ -54,7 +54,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
       { k: E2("PIDEN UNIRSE", "ASK TO JOIN"), v: String(req.length), s: E2("por responder", "to answer"), fg: req.length ? "var(--tl-action)" : undefined },
       { k: E2("INVITADOS", "INVITED"), v: String(inv.length), s: E2("sin aceptar", "not accepted") },
     ],
-    tools: [{ icon: "search", l: E2("Ver página", "View page"), onClick: () => window.open(`/n/${d.id}`, "_blank") }, { icon: "plus", l: E2("Invitar", "Invite"), onClick: () => c.det("stf:new") }],
+    tools: [{ icon: "search", l: c.lim ? E2("Ver mi página", "View my page") : E2("Ver página", "View page"), onClick: () => (c.lim ? c.verPagina("staff") : void window.open(`/n/${d.id}`, "_blank")) }, { icon: "plus", l: E2("Invitar", "Invite"), onClick: () => c.det("stf:new") }],
   });
   const pic = (m: Persona): Partial<Fila> => (m.photo ? { img: `url("${m.photo}")` } : { imgIni: m.name.slice(0, 1) });
   if (req.length) out.push({ type: "rows", k: E2(`PIDEN UNIRSE A TU EQUIPO · ${req.length}`, `ASK TO JOIN YOUR TEAM · ${req.length}`), items: req.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: [L(c, m.role), cuando(c, m.invitedAt, c.ahora)].filter(Boolean).join(" · "), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.det(`stf:${m.id}`) })) });

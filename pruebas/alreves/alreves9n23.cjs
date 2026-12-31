@@ -32,8 +32,10 @@ const casos = [
   ['apps/web/lib/visitas-inm.ts', '    const t = r && !soloLectura() ? descifrar(r.enc) : null;', '    const t = r ? descifrar(r.enc) : null;'],
   ['apps/web/lib/citas-panel.ts', 'motivo: !soloLectura() ? p?.reason ?? null : null,', 'motivo: p?.reason ?? null,'],
   // 23 dic (S-73) · el texto de Mensajes y de lo que contestó El Compa, en la vista del equipo
+  ['apps/web/lib/mensajes.ts', 'case when $4::boolean or not $5::boolean then null', 'case when not $5::boolean then null', 'la pregunta del cliente en Inicio'],
+  ['apps/web/lib/mensajes.ts', "m.sender = 'user' and m.hidden_at is null order by m.id desc limit 1) end as pregunta", "m.sender = 'user' order by m.id desc limit 1) end as pregunta", 'la pregunta del cliente en Inicio'],
   ['apps/web/lib/mensajes.ts', 'case when $4::boolean then null else t.last_text end as last', 't.last_text as last', 'la lista de Mensajes sale sin el texto'],
-  ['apps/web/lib/mensajes.ts', 'antes : null, soloLectura()]', 'antes : null, false]', 'la lista de Mensajes sale sin el texto'],
+  ['apps/web/lib/mensajes.ts', 'antes : null, soloLectura(), conPregunta]', 'antes : null, false, conPregunta]', 'la lista de Mensajes sale sin el texto'],
   ['apps/web/lib/mensajes.ts', '  if (soloLectura()) {\n    const k = ', '  if (!t.id) {\n    const k = ', 'sin leer el texto'],
   ['apps/web/lib/compa/respuesta-auto.ts', 'const conTexto = puede && !(await import("../vista-equipo")).soloLectura();', 'const conTexto = puede;', 'lo que contestó El Compa no sale'],
   [P, 'hoy: ruta.sec === "hoy" && vMsg ?', 'zz: await qAcceso({ negocio: d.id }, `select last_text from chat_threads where business_id = $1`, [d.id]), hoy: ruta.sec === "hoy" && vMsg ?', 'por su cuenta'],
@@ -50,7 +52,9 @@ const casos = [
   ['apps/web/lib/evento-privado.ts', 'const lee = !soloLectura() && !!(', 'const lee = !!('],
   // (5) la pantalla y el 360°
   [PN, 'off: soloVer || !(e.F.dirty', 'off: !(e.F.dirty'],
-  [PN, '<AvisoSoloLectura es={es} negocio={d.name} />', 'null'],
+  [PN, '"none", margin: "0 auto" }}><AvisoSoloLectura es={es} negocio={d.name} />', '"none", margin: "0 auto" }}>', 'lleva el aviso fijo «VISTA DEL EQUIPO'],
+  [PN, 'aviso={soloVer ? <AvisoSoloLectura es={es} negocio={d.name} /> : null}', 'aviso={null}', 'el panel nuevo lleva el aviso fijo'],
+  ['apps/web/app/panel/limpio/Marco.tsx', '{p.aviso ? <div ref={p.avisoRef} style={{ position: "sticky"', '{p.aviso ? <div ref={p.avisoRef} style={{ position: "static"', 'el panel nuevo lleva el aviso fijo'],
   [PN, 'router.push(conEq(href), { scroll: false })', 'router.push(href, { scroll: false })'],
   [N, 'window.open(`/panel/${n.id}?equipo=1`, "_blank")', 'window.open(`/panel/${n.id}`, "_blank")'],
   [N, '  "negocio.ver_panel": E2("abrió en solo lectura el panel de", "opened read-only the dashboard of"),\n', ''],

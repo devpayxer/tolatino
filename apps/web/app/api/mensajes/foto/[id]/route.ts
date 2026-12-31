@@ -4,6 +4,7 @@ import { auditar, staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
 import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
+import { casoAbierto } from "@/lib/sistema/vidrio";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
@@ -70,7 +71,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                   and exists (select 1 from content_reports cr where cr.target_kind = 'chat' and cr.target_id = $1 and cr.status = 'open'))
              or (q.queue = 'medios' and q.subject_kind = 'media' and q.subject_id = $2))
           order by (q.queue = 'medios') desc limit 1`, [m.hilo, id])).rows[0];
+      // Seguridad · S-99 · La de una conversación con un negocio reservado: además, con el caso abierto por esta persona (su motivo, 10 minutos).
+      const del = !!caso && (await db().query<{ del: boolean }>(`select hilo_reservado($1::bigint) as del`, [m.hilo])).rows[0]?.del !== false;
       if (caso && colas.includes(caso.q as (typeof colas)[number])) {
+        if (del && !(await casoAbierto(s.id, "chat_thread", m.hilo))) return no();
         ver = () => tx((c) => auditar(c, { actor: s.id, action: "mensajes.foto.ver", targetKind: "chat_message", targetId: m.msg, city: m.city, after: { foto: id, por: caso.q === "medios" ? "foto en revisión" : "conversación reportada" } }));
         ok = true;
       }

@@ -16,6 +16,7 @@ import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { antesDe, hastaEl, horasTxt, laHora } from "@/lib/plazo-txt";
 import { verBloque } from "./ver-bloque";
+import { cabezaDe, filaDe } from "./con-nombre";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
@@ -98,11 +99,11 @@ const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
 /* Fila de una reservación (reqRow k='rsv'): pendiente con Confirmar / Otra hora / No hay mesa; las demás con su etiqueta. */
 export function rsvRow(c: Ctx, x: FilaMesa, conActs = true): Fila {
   const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : TG(E2)[x.st];
-  return {
+  return filaDe(c, x.who, x.numero, {
     icon: "restaurant", t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${x.who} · ${es ? x.s.es : x.s.en}`,
     tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs || x.chg, onClick: () => c.det(`rsv:${x.numero}`),
     acts: conActs && x.st === "pend" ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg ? "1.5px solid var(--tl-ink)" : undefined,
-  };
+  });
 }
 /* C-11a (S12) · Los que tocaron «Avísame si se libera»: cuántos, para qué hora y para cuántas personas. No hay nada que contestar: la mesa que se libera se le ofrece sola al primero. */
 const grupos = (E2: Ctx["E2"], n: number) => (n === 1 ? E2("1 espera", "1 waiting") : E2(`${n} esperan`, `${n} waiting`));
@@ -133,7 +134,7 @@ export function rsvDetalle(c: Ctx): Sec {
   const P = `${x.p} ${x.p === 1 ? E2("persona", "guest") : E2("personas", "guests")}`, cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.h)}`, who = { numero: x.numero, who: x.quien };
   const tg = TG(E2)[x.st];
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${E2("RESERVACIÓN", "RESERVATION")} · ${x.quien.toUpperCase()}`, t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${cuando} · ${P} · ${areaL(c, x.area)}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet },
+    cabezaDe(c, x.quien, x.numero, { type: "head", eye: `${E2("RESERVACIÓN", "RESERVATION")} · ${x.quien.toUpperCase()}`, t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${cuando} · ${P} · ${areaL(c, x.area)}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet }),
     { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: x.otro ? `${x.otro} (${E2("reservó", "booked by")} ${x.quien})` : x.quien }, { k: E2("CUÁNDO", "WHEN"), v: cuando }, { k: E2("PERSONAS", "GUESTS"), v: String(x.p) }, { k: E2("ÁREA", "AREA"), v: areaL(c, x.area) }] },
   ];
   // 9n-2 · Su historial con tu negocio (L271): cuántas veces no llegó en el último año; solo lo de tu negocio.
@@ -190,7 +191,8 @@ function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): B
   if (!g) return [];
   const cobros = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay"); // devolver lo cobrado es de quien maneja Cobros (lo decide el servidor)
   const m = usd(g.monto), n = x.quien.split(" ")[0];
-  const [tone, t]: ["info" | "warn", string] = g.st === "active" ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). No se ha cobrado nada: solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). Nothing was charged: only if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
+  const [tone, t]: ["info" | "warn", string] = !cobros ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). Solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). It is only charged if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
+    : g.st === "active" ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). No se ha cobrado nada: solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). Nothing was charged: only if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
     : g.st === "due" ? ["warn", E2(`Garantía de ${m}: ${n} tiene 48 horas para contestar.${g.cobraDesde ? ` No se cobra ${antesDe(g.cobraDesde, true)}.` : ""}`, `Guarantee of ${m}: ${n} has 48 hours to reply.${g.cobraDesde ? ` It is not charged ${antesDe(g.cobraDesde, false)}.` : ""}`)]
     : g.st === "disputed" ? ["warn", E2(`${n} no está de acuerdo con el cargo de ${m}. Está detenido mientras lo mira To’Latino. Si tiene razón, quítalo tú.`, `${n} disagrees with the ${m} charge. It is on hold while To’Latino reviews it. If they are right, remove it yourself.`)]
     : g.st === "charging" ? ["info", E2(`Se está cobrando la garantía de ${m}.`, `The ${m} guarantee is being charged.`)]
@@ -199,7 +201,7 @@ function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): B
     : g.st === "owed_back" ? ["info", E2(`La garantía de ${m} va de vuelta completa al cliente.`, `The ${m} guarantee is on its way back in full to the client.`)]
     : g.st === "refunded" ? ["info", E2(`La garantía de ${m} se devolvió completa.`, `The ${m} guarantee was refunded in full.`)]
     : ["info", E2("Garantía sin cargo.", "Guarantee released with no charge.")];
-  const quita = g.st === "due" || g.st === "disputed" || g.st === "charging" || (g.st === "charged" && cobros), cobrada = g.st === "charged";
+  const quita = !cobros ? !!(g as { quita?: boolean }).quita : g.st === "due" || g.st === "disputed" || g.st === "charging" || g.st === "charged", cobrada = g.st === "charged";
   return [{ type: "note", tone, icon: "card", t },
     ...(quita ? [{ type: "acts" as const, items: [{ l: cobrada ? E2(`Devolver ${usd(g.monto - g.devuelto)}`, `Refund ${usd(g.monto - g.devuelto)}`) : E2("Quitar el cargo", "Remove the charge"), v: "secondary" as const, icon: null, off: c.pending,
       onClick: () => c.run(() => mesaPerdonar(c.d.id, x.numero), cobrada ? E2(`${n} recibe ${usd(g.monto - g.devuelto)} de vuelta.`, `${n} gets ${usd(g.monto - g.devuelto)} back.`) : E2(`Quitaste el cargo. ${n} ya lo sabe.`, `You removed the charge. ${n} has been told.`)) }] }] : [])];
@@ -304,7 +306,7 @@ export function reservasModBloques(c: Ctx): Sec {
       { k: E2("MESAS", "TABLES"), v: String(allT), s: v.walk ? `${v.walk}${E2(" sin reservar", " kept free")}` : E2("todas se reservan", "all bookable") },
     ],
     tools: [
-      { icon: "search", l: E2("Ver página", "View page"), onClick: () => window.open(`/n/${d.id}?tab=rsv`, "_blank", "noopener") },
+      { icon: "search", l: c.lim ? E2("Ver mi página", "View my page") : E2("Ver página", "View page"), onClick: () => (c.lim ? c.verPagina("rsv") : void window.open(`/n/${d.id}?tab=rsv`, "_blank", "noopener")) },
       { icon: "ban", l: E2("Cerrar un día", "Close a day"), onClick: () => { c.setUi({ rsvBk: c.ui.rsvBk ?? { d: 1, sv: "all", ar: "all" } }); verBloque("rsv-blk"); } },
       { icon: "home", l: E2("Ver en Hoy", "See in Today"), onClick: () => c.go("hoy") },
     ] });

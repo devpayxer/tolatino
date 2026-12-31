@@ -112,7 +112,7 @@ const quien = (n) => op(n, 'member_id');
     for (const [n, uid, acc] of [[N.auto, Sol.id, 'ord'], [N.hogar, Sol.id, 'ord'], [N.bell, Sol.id, 'ord'], [N.auto, Leo.id, 'svc']]) X.miembro(n.id, 'Equipo CN', { uid, acc, recibe: false }); await Sol.p.goto(B + '/'); await Leo.p.goto(B + '/');
     for (const [k, rubro] of [['auto', 'auto'], ['hogar', 'hogar'], ['bell', '']]) {
       const n = N[k], x = cita(n.id, Ana, rubro, 45, { dep: 2000 }); malo(await cx(n, x, ' a '), /motivo/, `${k}: sin motivo no`);
-      r = await ver(n, x, Sol.p); ok(r?.cancelar?.puede === false && r.cancelar.vuelve === 2000, `${k}: sin permiso de Cobros, el panel dice que no`); malo(await cx(n, x, 'No puedo llegar', Sol.p), /permiso de Cobros/, `${k}: y el servidor tampoco`); ok(est(x) === 'confirmed||' && salio(x) === '0|0', `${k}: nada cambió`);
+      r = await ver(n, x, Sol.p); ok(r?.cancelar?.puede === false && r.cancelar.vuelve === 0, `${k}: sin permiso de Cobros, el panel dice que no (y no manda cuánto volvería)`); malo(await cx(n, x, 'No puedo llegar', Sol.p), /permiso de Cobros/, `${k}: y el servidor tampoco`); ok(est(x) === 'confirmed||' && salio(x) === '0|0', `${k}: nada cambió`);
       bien(await prop(n, x, 2, 1200), 'proponer'); rs = await Promise.all([cx(n, x), cx(n, x)]); const g = rs.find((y) => y?.ok);
       ok(rs.filter((y) => y?.ok).length === 1 && est(x) === 'cancelled||negocio' && op(x, `cancelled_by || '|' || (details->>'perdio') || '|' || (details->>'motivoNeg')`) === 'business|false|Se enfermó quien atiende', `${k}: dos a la vez, una; cancelada por el negocio, con su motivo`);
       ok(pago(x) === 'refunded|2000' && salio(x) === '1|2000' && g.devolucion.hechas === 1, `${k}: a 45 minutos, vuelven los $20 enteros, una vez`);

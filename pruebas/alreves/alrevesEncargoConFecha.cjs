@@ -9,10 +9,11 @@ const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrati
 const NE = 'apps/web/lib/encargo-no-entregado.ts', NC = 'apps/web/lib/encargo-no-entregado-comun.ts', NA = 'apps/web/lib/nadie-abre.ts', MC = 'apps/web/lib/mercado.ts', AM = 'apps/web/app/panel/acciones-mercado.ts', AP2 = 'apps/web/app/panel/acciones-pedidos.ts', AC2 = 'apps/web/lib/ayuda-cita.ts';
 const RC = 'apps/web/lib/reparto-comun.ts', RP = 'apps/web/lib/repartidor.ts', RO = 'apps/web/lib/repartidor-ofertas.ts', RA = 'apps/web/lib/repartidor-auto.ts', RT = 'apps/web/lib/ruta.ts', AY = 'apps/web/lib/ayuda.ts', RS = 'apps/web/lib/resenas.ts', MS = 'packages/db/migrations/0552_encargos_entrega.sql';
 const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', CO = 'apps/web/app/admin/Colas.tsx', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
+const MA = require('../lib/ultima-fn.cjs').archivoUltimaFn('operation_encargos_antes'); // la 1390 (F-1) volvió a definirla
 const casos = [
   // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
-  [G, M, 'new.modo, new.cobro_pct) is distinct from', 'new.modo) is distinct from'],
+  [G, MA, 'new.modo, new.cobro_pct, new.clase) is distinct from', 'new.modo, new.clase) is distinct from'],
   [G, E, 'Math.min(24, x.responderH)', 'x.responderH'],
   [G, E, '${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp', '${PLAZO_HORAS("$6::text", "$5", "null::timestamptz")} as resp'],
   // Cancelar: sin candado, el de otro, sin mirar el plazo, fuera de la transacción, otra llave, sin releer; el barrido repite, toca otros pedidos o no corre.
@@ -29,7 +30,7 @@ const casos = [
   [G, B, '(await import("./encargos")).barrerEncargosSinDevolver()', '0'],
   // El cupo: contar sin candado (motor y base), un candado que se suelta antes, no mirar lleno ni la hora.
   [G, E, 'await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);', ''],
-  [G, M, 'perform encargo_candado(new.business_id, new.fecha);', ''],
+  [G, MA, 'perform encargo_candado(new.business_id, new.fecha);', ''],
   [G, M, 'pg_advisory_xact_lock(', 'pg_try_advisory_lock('],
   [G, E, 'if (d?.lleno) return no(', 'if (false) return no('],
   [G, E, 'if (!d || !d.horas.includes(x.hora)) return no(', 'if (!d) return no('],
@@ -60,8 +61,8 @@ const casos = [
   [G, PD, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
   [G, PD, 'if (E) await guardarEncargo(c,', 'if (E) await guardarLuego(c,'],
   [G, PD, 'if (!conTarjeta && !E.efectivo)', 'if (false)'],
-  [G, PD, 'const auto = !E && ', 'const auto = '],
-  [G, PD, 'if (!E) for (const [id, q] of cuenta)', 'for (const [id, q] of cuenta)'],
+  [G, PD, ': !E && solo.auto', ': solo.auto'],
+  [G, PD, 'if (deHoy) for (const [id, q] of cuenta)', 'for (const [id, q] of cuenta)'],
   // A la cocina hoy; «Listo» o «Entregado» antes de su día; aceptado sin cobro; cancelar por el camino de siempre; inventario de más; copiar sin personalizar.
   [G, PS, '${o.enc ? "accepted" : "preparing"}', 'preparing'],
   [G, PS, 'if (o.enc && paso === "listo" && !o.enc.listo) return', 'if (false) return'],

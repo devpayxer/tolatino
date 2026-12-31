@@ -2,7 +2,8 @@ import "server-only";
 import { db } from "./db";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { vencerCitas } from "./citas-flujo";
-import { filtroHoy, licenciados } from "./citas-salud";
+import { filtroHoy } from "./citas-salud";
+import { enteroONulo } from "./llave-sql";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { moverHora, propuestaAbierta, YA_HAY_PROPUESTA } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
@@ -42,9 +43,9 @@ async function agenda(c: Q, o: Fila): Promise<{ ok: true; x: Ctx; per: Persona; 
   const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR", "NEG-SALUD"], { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
   const off = x ? await puedeVisita(c, x) : "apagado";
   if (!x || (off && off !== "tope")) return { ok: false, msg: { es: "Este negocio no cambia citas en línea por ahora. Llama o escríbele.", en: "This business is not changing bookings online right now. Call or message them." } };
-  // Doctores · la misma regla que al pedirla (citas-salud › preparar): si el consultorio trabaja con personas con licencia, quien tiene la cita tiene que conservar la suya.
-  const salud = o.det.rubro === "salud", lic = salud ? await licenciados(c, o.biz) : null;
-  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe && (!lic?.size || lic.has(p.id)));
+  // Doctores · la misma regla que al pedirla (citas-salud › preparar): quien tiene la cita tiene que poder atender ese servicio; hasta qué día, lo corta huecos (S-58).
+  const salud = o.det.rubro === "salud";
+  const per = (await gente(c, x, salud ? enteroONulo(o.det.svcId) : null)).find((p) => p.id === o.mid && p.recibe && (p.lic == null || p.lic > 0));
   if (!per) return { ok: false, msg: { es: `Quien tiene tu cita ya no recibe citas en línea. Llama o escríbele a ${x.name} para cambiarla.`, en: `Whoever has your booking no longer takes online bookings. Call or message ${x.name} to change it.` } };
   const occ = await ocupadas(c, x, o.id), dom = aDom(o);
   return { ok: true, x, per, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ); return dom ? franjas(h) : salud ? h.filter(filtroHoy(x, k, o.det.tele === true)) : h; } };

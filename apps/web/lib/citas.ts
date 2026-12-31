@@ -87,21 +87,22 @@ export type CitasPublica = {
 };
 
 export type Ctx = {
-  id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[];
+  id: string; cat: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[];
   off: Record<string, { reason?: string }>; hoy: string; now: number; model: CitasPublica["model"]; mes: string;
   horas: Record<number, [number, number][]>; especiales: { desde: string; hasta: string; closed: boolean; ranges: [number, number][] }[]; temporadas: { desde: string; hasta: string }[];
   cerradoHasta: string | null; cerradoHoy: boolean; pol: Politica; cuenta: string | null; barberia: boolean; tienda: boolean;
 };
-export type Persona = PersonaPub & { recibe: boolean; mismo: boolean; wk: ([number, number] | null)[] | null; cuenta: string | null }; // cuenta: a dónde va el depósito
+export type Persona = PersonaPub & { recibe: boolean; mismo: boolean; wk: ([number, number] | null)[] | null; cuenta: string | null; // cuenta: a dónde va el depósito
+  lic: number | null }; // S-58 · Doctores y Profesionales: cuántos días seguidos desde hoy puede atender por su licencia (0 = ninguno; -1 = ninguno y nunca tuvo una verificada); null = no aplica
 
 export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-TIENDA"], o: LoAceptado = {}, dias = DIAS): Promise<Ctx | null> {
   const b = (await c.query<{
-    id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
-    hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[]; cat: string;
+    id: string; cat: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
+    hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[];
   }>(
-    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, ${LOGO_NEG("b")} as foto, b.modules_on as mods, b.modules_off as off,
+    `select b.id, b.category_id as cat, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, ${LOGO_NEG("b")} as foto, b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            b.svc_model as model, b.category_id as cat, ${SUBS_A_LA_VISTA("b")} as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
+            b.svc_model as model, ${SUBS_A_LA_VISTA("b")} as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
             to_jsonb(p) as pol, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join booking_policies p on p.business_id = b.id
       where b.id = $1 and ${ESTADO_NEGOCIO("$3")} and b.category_id = any($2::text[])`, [negocio, cats, !!o.loAceptado])).rows[0]; // el Booking de Belleza pide solo Belleza (Auto y Hogar tienen el suyo, Fase 4)
@@ -118,13 +119,17 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
   // Cuenta de cobro para depósitos: una simulada solo en el sandbox (aunque haya clave: 9 dic, modo por cuenta); una real, solo con la clave de Stripe.
   const cuenta = pasarela.cuentaUsable(b.acct);
   return {
-    id: b.id, name: b.name, tz: b.tz, city: b.city, plan: b.plan, address: b.address, alConfirmar: b.alConfirmar, phone: b.phone, foto: b.foto, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, now: hm2m(b.hm), mes: b.mes,
+    id: b.id, cat: b.cat, name: b.name, tz: b.tz, city: b.city, plan: b.plan, address: b.address, alConfirmar: b.alConfirmar, phone: b.phone, foto: b.foto, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, now: hm2m(b.hm), mes: b.mes,
     model: b.model ?? "emp", horas, especiales: e.esp.map((x) => ({ desde: x.desde, hasta: x.hasta, closed: x.closed, ranges: rng(x.ranges ?? []) })), temporadas: e.temporadas,
     cerradoHasta: b.cerrado_hasta, cerradoHoy: b.cerrado_hoy, pol, cuenta, barberia: (b.subs ?? []).includes("NEG-BELL-01"), tienda: b.cat === "NEG-TIENDA",
   };
 }
 
-export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
+/* S-58 · En Doctores y Profesionales cada persona trae hasta qué día puede atender (dias_que_atiende, 1302): `rangos` no le da horas después, así que lo respeta todo lo que sale de aquí
+   (reservar, proponer, «otra hora», cambiar, pasar la cita, la etiqueta de la tarjeta). `svc`: el servicio, para pedir también el permiso que ese trámite exige. Guardián licenciaValeUnaSola. */
+export const CON_LICENCIA = ["NEG-SALUD", "NEG-PRO"];
+export async function gente(c: Q, x: Ctx, svc: string | null = null): Promise<Persona[]> {
+  const lic = CON_LICENCIA.includes(x.cat) ? new Map((await c.query<{ id: string; n: number }>(`select member_id::text as id, dias as n from dias_que_atiende($1, $2::bigint, $3)`, [x.id, svc, DIAS + 1])).rows.map((r) => [r.id, r.n])) : null;
   const r = await c.query<{ id: string; nombre: string; kind: Persona["kind"]; silla: number | null; foto: string | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mismo: boolean; wk: Persona["wk"]; macct: string | null }>(
     `select m.id::text, m.display_name as nombre, m.kind, m.chair_seat as silla, m.photo_url as foto, m.chair_auto as auto, m.chair_response_min as resp, m.chair_deposit_cents as dep,
             m.takes_bookings as recibe, m.same_as_business_hours as mismo, m.weekly_schedule as wk, silla_cuenta_cobro(m.id) as macct
@@ -142,7 +147,7 @@ export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
       id: m.id, nombre: m.nombre, corto: m.nombre.split(" ")[0] ?? m.nombre, kind: m.kind, silla: silla ? m.silla : null, foto: m.foto,
       auto: silla ? m.auto : x.pol.auto, resp: silla ? (m.resp ?? x.pol.resp) : x.pol.resp,
       dep: cuenta ? dep : 0,
-      recibe: m.recibe, mismo: m.mismo, wk: m.wk, cuenta,
+      recibe: m.recibe, mismo: m.mismo, wk: m.wk, cuenta, lic: lic?.size ? lic.get(m.id) ?? -1 : null,
     };
   });
 }
@@ -193,7 +198,7 @@ export async function citasPublica(negocio: string, userId: string | null, op: s
   const usados = new Set(S.flatMap((s) => s.hacen.map((h) => h.id)));
   return {
     negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone, foto: x.foto }, model: x.model, secciones: secciones.filter((s) => S.some((v) => v.sec === s.id)),
-    servicios: S, extras, gente: G.filter((p) => p.recibe && usados.has(p.id)).map(({ recibe: _r, mismo: _m, wk: _w, cuenta: _c, ...p }) => p),
+    servicios: S, extras, gente: G.filter((p) => p.recibe && usados.has(p.id)).map(({ recibe: _r, mismo: _m, wk: _w, cuenta: _c, lic: _l, ...p }) => p),
     pol: x.pol, can: off === null, off, dom: !D?.listo ? null : D.modo === "casa" ? "solo" : "elige", mia, hoy: x.hoy, abierto: ab.rows[0]?.a ?? false,
     w: x.tienda ? { uno: { es: "persona", en: "person" }, varios: { es: "personas", en: "people" }, silla: { es: "Puesto", en: "Station" } }
       : x.barberia ? { uno: { es: "barbero", en: "barber" }, varios: { es: "barberos", en: "barbers" }, silla: { es: "Silla", en: "Chair" } }
@@ -278,10 +283,11 @@ export const YA_CIERRA: Record<"cliente" | "negocio", Bi> = {
   cliente: { es: "El negocio ya no abre a esa hora. Toca «No, gracias» y elige otra.", en: "The business is no longer open at that time. Tap “No, thanks” and choose another." },
   negocio: { es: "Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", en: "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”." },
 };
-export type Turno = Pick<Persona, "mismo" | "wk">;
+export type Turno = Pick<Persona, "mismo" | "wk"> & Partial<Pick<Persona, "lic">>; // sin `lic`, no se mira la licencia
 export const trabaja = (x: Ctx, p: Turno, i: number, m: number, dur: number) => rangos(x, p, i).some(([a, z]) => a <= m && m + dur <= z);
 function rangos(x: Ctx, p: Turno, i: number): [number, number][] {
   const ymd = fecha(x.hoy, i), dow = dowDe(ymd);
+  if (p.lic != null && i >= p.lic) return []; // S-58 · ese día su licencia ya no vale
   if (i === 0 && x.cerradoHoy) return [];
   if (x.cerradoHasta && ymd <= x.cerradoHasta) return [];
   if (x.temporadas.length && !x.temporadas.some((t) => t.desde <= ymd && ymd <= t.hasta)) return [];
@@ -699,6 +705,7 @@ export async function progresoCita(userId: string, numero: string): Promise<Prog
 
 export type CitaVista = {
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
+  garantiaSinCargo: boolean; // 27 dic · la visita que vuelve sin cargo por garantía (nació a $0): lib/cita-cubierta.ts
   numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
   svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; desde: boolean; hasta: number | null; precioPuesto: boolean; /* 22 dic (D4) · Belleza: reservó con «desde» y el negocio puso el precio final al cerrar */ dep: number;
@@ -765,7 +772,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     enviada: string; contestada: string | null; cancelada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; pfallo: string | null; cobro: number | null; devuelto: number | null; disputa: boolean; del_banco: number; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; falto: Falto | null; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
+    fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ay_nadie: PedirAyuda["nadie"];
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean; rep_dia: string | null; ee: import("./silencio-texto").EsperaEstimado | null;
   } & FilaPregunta>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, ${LOGO_NEG("b")} as foto, b.svc_model as model, ${SUBS_A_LA_VISTA("b")} as subs,
@@ -811,7 +818,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     negocio: { id: r.biz, nombre: r.nombre, direccion: vaAlCliente(r.det) ? null : r.direccion, alConfirmar: !vaAlCliente(r.det) && r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
-    gratis: (d as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
+    gratis: (d as { gratis?: boolean }).gratis === true, garantiaSinCargo: !!(r.det as { warr?: string }).warr, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, cancelada: r.cancelada ? hm2m(r.cancelada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: pagoDicho(r.status, r.pago, r.pfallo), cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 }, banco: { abierta: r.disputa, devolvio: r.del_banco },
     svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,

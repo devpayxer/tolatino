@@ -22,7 +22,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 - **Mi perfil:** editar presentación (160 letras), cómo te dicen (20), desde qué año vives aquí y **ocultar mis cuentas**; accesos a
   Siguiendo y seguidores, Bloqueados y silenciados, y Mensajes.
 - **Seguir:** lo que publica la persona sale en **Comunidad › Siguiendo**, aunque viva en otra ciudad. Le llega el aviso «Tienes un
-  seguidor nuevo» (uno cada 30 días por persona). **Seguir no da puntos.**
+  seguidor nuevo» (uno cada 30 días por persona; nunca con un silencio de por medio, de cualquiera de los dos). **Seguir no da puntos.**
 - **Silenciar:** dejas de ver lo que publica y comenta, y sus avisos no te llegan. **No se entera.** Con **Deshacer**.
 - **Bloquear:** es **mutuo e invisible**. Ni tú ves nada de esa persona ni ella de ti: ni el muro, ni los hilos, ni el perfil, ni las
   menciones, ni los avisos (tampoco los que ya habían llegado), ni los mensajes, ni las listas. **Dejan de seguirse** en los dos
@@ -122,7 +122,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 - **My profile:** edit your intro (160 characters), what people call you (20), since which year you live here and **hide my counts**; links to Following and
   followers, Blocked and muted, and Messages.
 - **Follow:** what the person posts shows in **Community › Following**, even if they live in another city. They get the notice «You have a new follower» (one
-  every 30 days per person). **Following gives no points.**
+  every 30 days per person; never when either of you muted the other). **Following gives no points.**
 - **Mute:** you stop seeing what they post and comment, and their notices do not reach you. **They do not find out.** With **Undo**.
 - **Block:** it is **mutual and invisible**. You see nothing of that person and they see nothing of you: not the wall, the threads, the profile, the
   mentions, the notices (not even the ones that had already arrived), the messages or the lists. **You stop following each other** both ways and the

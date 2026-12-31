@@ -19,6 +19,18 @@ const limpiar = () => sql(`set session_replication_role = replica; delete from n
   delete from op_private where operation_id in (select id from operations where user_id = '${PAC}'); delete from operation_events where operation_id in (select id from operations where user_id = '${PAC}'); delete from operation_lines where operation_id in (select id from operations where user_id = '${PAC}');
   delete from operations where user_id = '${PAC}'; delete from user_insurances where user_id = '${PAC}'; delete from items where business_id = '${S}' and name->>'es' = 'Paquete de prueba'; set session_replication_role = origin`);
 
+// Seguridad · S-99 · «Abrir con motivo», fila por fila y con los botones de verdad, hasta que `listo` diga que ya está.
+const conMotivo = async (p, listo, max = 20) => {
+  const bot = () => p.getByRole('button', { name: 'Abrir con motivo' }).filter({ visible: true }), si = p.getByRole('button', { name: 'Abrir', exact: true }).filter({ visible: true });
+  for (let i = 0; i < max && !(await listo()); i++) {
+    const k = await bot().count(); if (!k) break;
+    await bot().first().click(); await p.getByText('La persona pidió ayuda y hay que revisar su caso.').filter({ visible: true }).first().click(); await si.first().click();
+    let ya = false; for (let j = 0; j < 80 && !ya; j++) { ya = !(await si.count()) && (await bot().count()) === k - 1; if (!ya) await new Promise((r) => setTimeout(r, 250)); }
+    if (!ya) throw new Error('ASSERT abrir con motivo no abrió la fila');
+  }
+  for (let j = 0; j < 40 && !(await listo()); j++) await new Promise((r) => setTimeout(r, 250)); // la última tarda en volver a pintarse
+  return listo();
+};
 (async () => {
   limpiar(); const H0 = sql(`select uninsured from health_settings where business_id = '${S}'`), P0 = sql(`select new_patients from health_settings where business_id = '${S}'`);
   sql(`update health_settings set uninsured = true, new_patients = true where business_id = '${S}'`);
@@ -60,7 +72,10 @@ const limpiar = () => sql(`set session_replication_role = replica; delete from n
     const tx = await (await visE(m.locator('[data-pieza="sesion"]'))).innerText(); ok(/^Sería tu sesión \d de 5\.$/.test(tx.trim()), `con seguro: «${tx.trim()}»`); await foto(m, 'seguro-m'); sql(`update operations set details = details || '{"sesEs":3}' where number = '${c4}'`);
     console.log('D · Permisos'); let r = await accion(m, SESION, [S, c4, 1]); ok(r?.ok === false, 'un paciente no la corrige'); r = await accion(con, SESION, ['urgencias-express-hazleton', c4, 1]); ok(r?.ok === false, 'ni otro consultorio');
     for (const n of [0, 4, 1.5, 'x']) { r = await accion(con, SESION, [S, c4, n]); ok(r?.ok === false, `ni a la sesión ${n}`); } r = await accion(con, SESION, [S, c2, 1]); ok(r?.ok === false, 'ni una a la que no llegó'); hecha(c4, 31); r = await accion(con, SESION, [S, c4, 1]); ok(r?.ok === false, 'ni 31 días después'); hecha(c4, 4);
-    const ad = await abre('5705550199', D); await ad.goto(B + `/panel/${S}/hoy?equipo=1&det=cita:${c4}`); await visE(ad.getByText(/son datos de salud/)); ok(!/SESIÓN DEL PAQUETE|3 de 3/.test(await ad.locator('body').innerText()), 'el equipo de To\'Latino no la ve');
+    const ad = await abre('5705550199', D); await ad.goto(B + `/panel/${S}/hoy?equipo=1&det=cita:${c4}`); await visE(ad.getByText('Esta parte es reservada')); ok(!/SESIÓN DEL PAQUETE|3 de 3/.test(await ad.locator('body').innerText()), 'el equipo de To\'Latino no la ve');
+    // S-99 · En Transacciones sale reservada; con motivo se abre la cita, y ni así dice qué sesión del paquete es.
+    const dice = () => ad.locator('body').innerText(); await ad.goto(B + `/admin/transacciones?tab=sal&q=${S}`); await visE(ad.getByText(/ · Reservado · (Cobro \d+|Sin cobro en la app)$/)); ok(!(await dice()).includes(c4), 'en Transacciones, reservada y sin su número');
+    ok(await conMotivo(ad, async () => (await dice()).includes(c4)), 'con motivo se abre'); ok(/Cita de salud · nada se cobra en la app/.test(await dice()) && !/SESIÓN DEL PAQUETE|3 de 3|de tu paquete/i.test(await dice()), 'y ni abierta dice la sesión');
     ok(err.length === 0, 'sin errores en la página: ' + err.join(' · '));
   } finally { limpiar(); sql(`update health_settings set uninsured = ${H0 === 't'}, new_patients = ${P0 === 't'} where business_id = '${S}'`); await b.close(); }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

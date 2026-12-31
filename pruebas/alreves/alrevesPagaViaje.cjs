@@ -16,6 +16,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 const M = 'packages/db/migrations/0312_quien_paga_el_viaje.sql', M2 = 'packages/db/migrations/0313_quien_paga_carreras.sql', L = 'apps/web/lib/reparto-paga.ts', C = 'apps/web/lib/cobros.ts', A = 'apps/web/app/admin/acciones-tarifas.ts';
 const T = 'apps/web/app/admin/Tarifas.tsx', AY = 'docs/ayuda/panel-quien-paga-el-viaje.md';
 const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo', K = 'driveTeLlegaConserva', P = 'apps/web/lib/pagos/pasarela.ts', U = 'devolucionUnaTrasDrive', PC = 'apps/web/app/panel/Cobros.tsx', DD = 'apps/web/lib/drive-dinero.ts', M5 = 'packages/db/migrations/0432_drive_parte_devolucion.sql';
+const MFN = require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_conserva_drive'); // la última definición (23 dic: 0818)
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // (1) La base decide y congela.
@@ -59,9 +60,9 @@ const casos = [
   [G, 'el arrastre semanal sin DoorDash', C, ' - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto', ' - coalesce(lv.via, 0))::int as neto', true],
   // 9dd-6 (revisión de 2186245e, A) · Lo que paga To'Latino (keep_transfer) no sale de la transferencia: ni devuelto ni comisión en proporción lo cuentan.
   [K, 'Cobros cuenta como devuelto lo que pagó To\'Latino (keep_transfer)', C, 'coalesce(sum(kt.dev), 0)::int as devuelto', 'coalesce(sum(p.refunded_cents), 0)::int as devuelto', true],
-  [K, 'la comisión de la semana se prorratea con todo lo devuelto', C, 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision', 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision', true],
+  [K, 'la comisión de la semana se prorratea con todo lo devuelto', C, 'coalesce(sum(kt.com + kt.serv), 0)::int as comision', 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision', true],
   [K, 'el arrastre semanal cuenta lo que pagó To\'Latino', C, 'sum(kt.dev)::bigint as dev', 'sum(p.refunded_cents)::bigint as dev', true],
-  [K, 'lo que se descuenta deja de mirar keep_transfer', C, "and k.keep_transfer and k.status = 'done') kt", "and k.status = 'done') kt", true],
+  [K, 'lo que se descuenta deja de mirar keep_transfer', 'apps/web/lib/cobros.ts', "and kt.keep_transfer and kt.status = 'done')", "and kt.status = 'done')", true],
   // (B) Cancelar el viaje y después el pedido: el simulador topa como Stripe y la devolución va partida.
   [K, 'el simulador revierte más de lo que queda de la transferencia', P, "\n                                    and ($3::boolean or transfer_reversed_cents + ((refunded_cents - platform_refunded_cents + $2)::bigint * (captured_cents - fee_cents) / captured_cents) <= captured_cents - fee_cents)`", '`', true],
   // (B, 0432) Una sola devolución por todo: la cancelación ni la parte ni decide quién la paga.
@@ -81,7 +82,7 @@ const casos = [
   [U, "la parte se le revierte al negocio con la devolución todavía en camino", DD, "(r.kind = 'refund_share' and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null)))", "(r.kind = 'refund_share')", true],
   [U, "un «no» de Stripe a la parte no avisa a nadie", DD, "    if (!r.parte) return;", "    if (r.parte) return;", true],
   [U, "lo que queda de la transferencia se calcula en la app", DD, "`select drive_transferencia_resta($1::bigint) as n`, [p.id]", "`select $1::bigint as n`, [p.neto]", true],
-  [U, "la base deja una devolución estándar después del reverso", M5, "  if not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)", "  if false and not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)", true],
+  [U, "la base deja una devolución estándar después del reverso", MFN, "  if not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)", "  if false and not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)", true],
   [U, "la base acepta la parte de una devolución de otra transacción", M5, " or dv.created_at <> now() or", " or", true],
   [U, "la base acepta la parte de una devolución estándar", M5, "if dv.id is null or not dv.keep_transfer or", "if dv.id is null or", true],
   [U, "la base deja la parte pasar de lo que queda de la transferencia", M5, "if new.amount_cents > drive_transferencia_resta(p.id) then", "if new.amount_cents > 1000000 then", true],
@@ -92,8 +93,8 @@ const casos = [
   [U, "la parte huérfana no cuenta: al negocio se le cobra otra vez", C, "credito = Math.min(todo, r.huerfana);", "credito = 0;", true],
   [U, "el crédito de la parte huérfana no se anota", DD, "  if ((x.credito ?? 0) > 0) await c.query(", "  if (false) await c.query(", true],
   [U, "con la parte recién hecha no se vuelve a mirar su devolución (carrera con el webhook)", DD, "  if (hechos > 0 && R.some((r) => r.parte)) {", "  if (false) {", true],
-  [U, "la base reconoce la devolución del cierre por un cierre que paga To'Latino", M5, "where p.id = new.payment_id and not k.keep_transfer and k.customer_refund_cents > 0 and new.idem_key", "where p.id = new.payment_id and k.customer_refund_cents > 0 and new.idem_key", true],
-  [U, "la base reconoce la devolución del cierre por la llave de otro cobro", M5, "new.idem_key = 'drive-dev-' || k.delivery_id || '-p' || p.id)", "new.idem_key like 'drive-dev-' || k.delivery_id || '-p%')", true],
+  [U, "la base reconoce la devolución del cierre por un cierre que paga To'Latino", MFN, "where p.id = new.payment_id and not k.keep_transfer and k.customer_refund_cents > 0 and new.idem_key", "where p.id = new.payment_id and k.customer_refund_cents > 0 and new.idem_key", true],
+  [U, "la base reconoce la devolución del cierre por la llave de otro cobro", MFN, "new.idem_key = 'drive-dev-' || k.delivery_id || '-p' || p.id)", "new.idem_key like 'drive-dev-' || k.delivery_id || '-p%')", true],
   [U, "la base cuenta un crédito mayor que lo ya cobrado", M5, "      if new.amount_cents > drive_parte_huerfana(p.id) then", "      if false then", true],
   [U, "la huérfana cuenta también la de una devolución resuelta a mano", M5, "and k.status = 'failed' and k.manual_at is null\n", "and k.status = 'failed'\n", true],
   [U, "lo que queda de la transferencia, nulo con un cobro de $0", M5, "/ nullif(p.amount_cents, 0))::integer, 0)\n", "/ nullif(p.amount_cents, 0))::integer)\n", true],

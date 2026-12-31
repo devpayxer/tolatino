@@ -8,6 +8,8 @@ import { etiquetaCentro, ubicacion } from "@/lib/ubicacion";
 import { AppShell } from "./AppShell";
 import { actividad, contexto } from "@/lib/eventos";
 import { after } from "next/server";
+import { negociosMenu } from "@/lib/panel";
+import { panelLimpio } from "@/lib/panel-limpio";
 import { CompuertaApp } from "@/app/_cascara/Compuerta";
 import { landingEncendida } from "@/app/acceso/datos";
 
@@ -33,10 +35,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     radio: abierta ? `${loc.rad} mi${ctr ? ` · ${ctr}` : ""}` : es ? "pronto" : "soon",
     radioMovil: abierta ? `${loc.rad} mi` : loc.c.name,
   };
+  const [nAvisos, negocios] = u ? await Promise.all([noLeidos(u.id).catch(() => 0), u.first_name ? negociosMenu(u.id).catch(() => []) : []]) : [0, []];
+  // La vuelta al panel desde su página va con el panel nuevo (panel.limpio). Solo se lee para quien tiene negocio: ninguna visita sin sesión paga la consulta.
+  const vuelta = negocios.length ? await panelLimpio() : false;
   const c = (s: string) => s.replace("{c}", loc.c.name);
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <AppShell lang={lang} t={{ searchIn: c(t.searchIn), searchDesk: c(t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: await noLeidos(u.id).catch(() => 0) } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra}>
+    <AppShell lang={lang} t={{ searchIn: c(t.searchIn), searchDesk: c(t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta}>
       {aviso}{children}
     </AppShell>
     </AnchoInicial>

@@ -9,6 +9,7 @@ import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar, pagosPausarAnterior } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, mayoristaConfirmar, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { ABRIR_CON_MOTIVO, hojaAbrir } from "./Reservado";
 import { quitarPausaTraspaso, reanudarPagos, soltarCongelados } from "./previo-negocio";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
@@ -42,7 +43,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
       { k: E2("COBRADO · 90 D", "CHARGED · 90 D"), v: money(k.cobrado), s: E2(`${k.n} ${k.n === 1 ? "cobro" : "cobros"} con tarjeta`, `${k.n} card ${k.n === 1 ? "charge" : "charges"}`) + (k.sillas ? E2(` · aparte, ${money(k.sillas)} de sillas rentadas`, ` · plus ${money(k.sillas)} from rented chairs`) : "") },
       { k: E2("RETENIDO AHORA", "HELD NOW"), v: money(k.retenido), s: E2("esperando que el negocio acepte", "waiting for the business to accept") },
       { k: E2("DEVUELTO", "REFUNDED"), v: money(k.devuelto), s: E2("90 días", "90 days") },
-      { k: E2("COMISIÓN TO’LATINO", "TO’LATINO FEE"), v: money(k.comision), s: E2("sobre lo cobrado", "on what was charged"), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
+      { k: E2("COMISIÓN TO’LATINO", "TO’LATINO FEE"), v: money(k.comision), s: k.servicio ? E2(`la que queda · aparte, ${money(k.servicio)} de cargos al cliente`, `what remains · plus ${money(k.servicio)} in customer charges`) : E2("la que queda tras lo devuelto", "what remains after refunds"), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
     ] },
     { type: "group", k: "STRIPE" },
     { type: "kv", cols: desk ? 3 : 1, items: [
@@ -120,7 +121,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   return (
     <>
       <PanelBloques bloques={[...B, pagos, ...L, ...may, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
-      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.silla ? ` · ${E2(`en la cuenta de ${x.silla}`, `in ${x.silla}’s account`)}` : ""}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
+      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: x.reservado ? "lock" : "card", actions: x.reservado && x.op ? [{ label: ABRIR_CON_MOTIVO(E2), variant: "secondary", onClick: () => setConf(hojaAbrir(E2, "operation", x.op)) }] : undefined, title: `${x.reservado ? E2(`Cobro ${x.ref}`, `Charge ${x.ref}`) : x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.silla ? ` · ${E2(`en la cuenta de ${x.silla}`, `in ${x.silla}’s account`)}` : ""}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
         tag: x.disputa ? DS[x.disputa] ?? E2("DISPUTA", "DISPUTE") : PG[x.estado]?.[0] ?? x.estado, tone: x.disputa ? (x.disputa === "won" ? "signal" : "danger") : PG[x.estado]?.[1] ?? "neutral" }))} />
         : <A.AdminNote tone="info" icon="card">{E2("Sin cobros con tarjeta todavía.", "No card charges yet.")}</A.AdminNote>}
     </>

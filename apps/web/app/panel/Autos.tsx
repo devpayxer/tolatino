@@ -14,7 +14,7 @@ import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import {
   BODIES, BODY, BUYERS_GUIDE, DRIVE, ESTADO_CARRO, FUEL, GARANTIA, LINEA_AUTOS_SUB, MESES_BHPH, MESES_PAGO, NO_OBLIGATORIA, PARABRISAS, SALVAGE, SIN_GARANTIA, TITULO, TOPE_CARROS_FREE, TRANS,
-  anioDeVin, bhphTexto, conCdl, conInventario, garantiaTexto, limpiarVin, lineaAutos, marcaDeVin, nombreCarro, notasCarro, pagoTexto, pctBp, pideMillas, puertaK, puertaTexto, usaPlacasGenerales, reglasAutos, resumenAutos, sinVin,
+  anioDeVin, bhphTexto, conCdl, conInventario, enPausaLic, garantiaTexto, limpiarVin, lineaAutos, marcaDeVin, nombreCarro, notasCarro, pagoTexto, pctBp, pideMillas, puertaK, puertaTexto, usaPlacasGenerales, reglasAutos, resumenAutos, sinVin,
   tituloAutos, totalPagoTexto, usd, vinValido, visibleCarro,
   type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type Pago, type PlanCarro, type Puerta, type Titulo, type Trans,
 } from "@/lib/autos-comun";
@@ -35,7 +35,7 @@ const estL = (s: EstadoCarro, E2: (es: string, en: string) => string) => ESTADO_
 export function filaInventario(c: Ctx): Fila | null {
   const h = c.svc?.autos, { E2 } = c;
   if (!h || !conInventario(h.kind)) return null;
-  const vis = h.carros.filter((x) => visibleCarro(x.status) && x.adm == null).length;
+  const vis = enPausaLic(h) ? 0 : h.carros.filter((x) => visibleCarro(x.status) && x.adm == null).length;
   return { icon: "car", t: E2("Inventario", "Inventory"), s: h.carros.length ? E2(`${h.carros.length} vehículos · ${vis} en tu página`, `${h.carros.length} vehicles · ${vis} on your page`) : E2("Agrega el primero: VIN, precio y fotos.", "Add the first one: VIN, price and photos."),
     tag: vis ? E2("EN TU PÁGINA", "LIVE") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "inventario") };
 }
@@ -46,6 +46,18 @@ export function filaHerramientaAutos(c: Ctx): Fila | null {
   return { icon: "car", t: tituloAutos(h, es), s: resumenAutos(h, es), tag: E2("TU HERRAMIENTA", "YOUR TOOL"), tone: "action", chev: true, onClick: () => c.go("mod", "herramienta") };
 }
 
+/* S-58 · Sus carros salen con la licencia de dealer al día: por qué están en pausa, o hasta cuándo siguen mientras se revisa la renovación. */
+function notaLicencia(c: Ctx): Bloque | null {
+  const { est, hasta } = c.svc!.autos!.anuncio, { E2, es } = c, d = hasta ? new Date(`${hasta}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "UTC" }) : "";
+  if (est === "ok") return null;
+  const t = est === "gracia" ? E2(`Revisamos la renovación de tu licencia de dealer. Tus carros siguen en tu página, sin el sello, hasta el ${d}.`, `We are reviewing your dealer license renewal. Your cars stay on your page, without the seal, until ${d}.`)
+    : est === "revision" ? E2("Tus carros están en pausa: salen en tu página en cuanto verifiquemos tu licencia de dealer.", "Your cars are paused: they show on your page as soon as we verify your dealer license.")
+    : est === "vencida" ? E2("Tus carros están en pausa: tu licencia de dealer venció. No se borró nada y vuelven solos cuando verifiquemos la renovada.", "Your cars are paused: your dealer license expired. Nothing was deleted and they come back on their own once we verify the renewed one.")
+    : est === "fecha" ? E2("Tus carros están en pausa: a tu licencia de dealer le falta la fecha de vencimiento. Escríbela en Tus licencias.", "Your cars are paused: your dealer license is missing its expiration date. Add it in Your licenses.")
+    : E2("Tus carros están en pausa: para que salgan en tu página hace falta tu licencia de dealer verificada.", "Your cars are paused: they need your verified dealer license to show on your page.");
+  return { type: "note", tone: est === "gracia" || est === "revision" ? "warn" : "danger", icon: "law", t, cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") };
+}
+
 /* ── Inventario: la lista ── */
 export function inventarioBloques(c: Ctx): Sec {
   const h = c.svc!.autos!, { E2, es, ui } = c, f = (ui.autoF as string) || "all";
@@ -53,7 +65,8 @@ export function inventarioBloques(c: Ctx): Sec {
     s: E2("Cada vehículo con su VIN, su millaje, su título y el total en la puerta que calcula To’Latino.", "Each vehicle with its VIN, mileage, title and the out-the-door total calculated by To’Latino."),
     act: { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det("auto:new") } }];
   out.push({ type: "note", tone: "ink", icon: "lock", t: bi(lineaAutos(h.kind, h.pro), es) });
-  const vis = h.carros.filter((x) => visibleCarro(x.status) && x.adm == null);
+  out.push(notaLicencia(c));
+  const vis = enPausaLic(h) ? [] : h.carros.filter((x) => visibleCarro(x.status) && x.adm == null);
   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("EN TU PÁGINA", "ON YOUR PAGE"), v: String(vis.length), s: !h.pro ? E2(`Free: hasta ${TOPE_CARROS_FREE}`, `Free: up to ${TOPE_CARROS_FREE}`) : undefined },
     { k: E2("APARTADOS", "ON HOLD"), v: String(h.carros.filter((x) => x.status === "pending").length) }, { k: E2("VENDIDOS · 30 DÍAS", "SOLD · 30 DAYS"), v: String(h.vendidos30) }] });
   const F: [string, string, (x: CarroAuto) => boolean][] = [["all", E2("Todos", "All"), () => true], ["lot", E2("En el lote", "On the lot"), (x) => visibleCarro(x.status) && x.adm == null],

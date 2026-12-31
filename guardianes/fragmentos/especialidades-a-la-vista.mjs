@@ -12,6 +12,7 @@ const LIB = "apps/web/lib", APP = "apps/web/app", VP = `${LIB}/visible-publico.t
 const PANEL = "la herramienta o el panel del dueño", ALTA = "el alta: lo que el dueño elige", u = (t) => t.replace(/\s+/g, " ");
 // archivo → [lecturas tal cual de businesses.subcategory_ids, por qué]
 export const CRUDO = {
+  "lib/camion-equipo.ts": [1, "C-9: si el negocio es un camión, para enseñarle sus paradas al equipo; no enseña la especialidad"],
   "app/(app)/publica/acciones.ts": [1, ALTA],
   "lib/autos.ts": [2, PANEL],
   "lib/catalogo-sub.ts": [1, "edadMinima: la edad que se exige sale de todas las del negocio"],
@@ -23,6 +24,7 @@ export const CRUDO = {
   "lib/confianza.ts": [4, PANEL],
   "lib/datos/exportar.ts": [1, "la copia de los datos del dueño"],
   "lib/deporte.ts": [1, "herramientaDeporte: no salen de aquí"],
+  "lib/especialidad-servicio.ts": [3, `${PANEL}: escoger la especialidad de cada servicio (S-91)`],
   "lib/equipo-permisos.ts": [2, "decide si se puede dar «Profesional»: no salen de aquí"],
   "lib/fe.ts": [3, `${PANEL}; la ficha lee subsVista; y MIXTA_SQL: si además de tienda es otra cosa`],
   "lib/inmuebles.ts": [3, `${PANEL}; y faltaLicencia, que mira TODAS para pedir la licencia`],
@@ -31,7 +33,7 @@ export const CRUDO = {
   "lib/ninos.ts": [1, "herramientaNinos: no salen de aquí"],
   "lib/oficios.ts": [1, PANEL],
   "lib/onb/alta-auto.ts": [2, ALTA],
-  "lib/onb/alta-catalogo.ts": [3, ALTA],
+  "lib/onb/alta-catalogo.ts": [5, ALTA],
   "lib/onb/alta-lista.ts": [1, ALTA],
   "lib/panel.ts": [1, PANEL],
   "lib/permisos-negocio.ts": [3, PANEL],

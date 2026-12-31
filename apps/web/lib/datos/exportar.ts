@@ -12,12 +12,14 @@ import { celda } from "../csv";
 import { VE_LA_NOTA } from "../lugar-pedido";
 import { AVISO_CERRADO } from "../solicitud-cerrada";
 import { zipPorPartes } from "../pases/zip";
-import { OPERACION_DELICADA } from "../operacion-delicada";
+import { CASO_DELICADO, NEGOCIO_DELICADO, OPERACION_DELICADA, SOPORTE_DELICADO } from "../delicado-equipo";
 import { EN_SILLA, PAGO_DE_SILLA } from "../dinero-silla";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
 import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
 import { cargosQuitadosSql } from "../reparto-comun";
+import { TABLA_ESPERA } from "../salud-espera";
+import { TABLA_FILA } from "../salud-fila";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -52,20 +54,40 @@ export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Se
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
 
-/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada, lo que habló con ese negocio y lo que su reseña guarda de
+/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada (también en su ayuda), lo que habló con ese negocio y lo que su reseña guarda de
    la visita (Profesionales, entero). La condición, por tabla; las columnas, juntas: solo se vacían en una fila marcada. Su seguro médico, nunca. El archivo que pide la propia persona
    lo trae todo: es suyo. Guardián inscripcionesReservadas. */
-const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"]);
+const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "items", "first_version", "facts", "answers", "insurer", "plan", "member_last4", "text", "summary", "promised_reply", "reply", "chips"]);
+const SIN_DE_QUE = (k: string) => `(${k}.operation_id is null and ${k}.help_request_id is null and ${k}.business_id is null)`; // lo escrito sin decir de qué es
+const DESTINO = (t: string, clase: string) => `(${t}.${clase} = 'business' and negocio_delicado(${t}.target_id))`;
 const OCULTO_AL_EQUIPO: Record<string, string> = {
   operations: OPERACION_DELICADA("operations"),
-  chat_threads: "conversacion_reservada(chat_threads.business_id)",
+  help_requests: "operacion_reservada_equipo(help_requests.operation_id)",
+  chat_threads: "hilo_reservado(chat_threads.id)", // 1261 · por su negocio, y el chat que quedó reservado
   chat_messages: "hilo_reservado(chat_messages.thread_id)",
+  compa_messages: "compa_conversacion_reservada_equipo(compa_messages.conversation_id)", // 1261 · las copias que guarda El Compa, igual
+  compa_handoffs: "compa_conversacion_reservada_equipo(compa_handoffs.conversation_id)",
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
+  // S-99 · Lo demás que dice con quién fue, qué era o cuánto costó: por la misma regla (lib/delicado-equipo.ts). El texto de un aviso no lo lee el equipo (S-73).
+  notifications: "true",
+  payments: CASO_DELICADO("payments.operation_id", "payments.business_id"),
+  support_cases: `(${SOPORTE_DELICADO("support_cases")} or ${SIN_DE_QUE("support_cases")})`,
+  support_messages: `coalesce((select ${SOPORTE_DELICADO("ks")} or ${SIN_DE_QUE("ks")} from support_cases ks where ks.id = support_messages.case_id), true)`,
+  service_requests: "((service_requests.subcategory_id is not null and subcategoria_delicada(service_requests.subcategory_id)) or exists (select 1 from request_targets rt where rt.request_id = service_requests.id and negocio_delicado(rt.business_id)))",
+  favorites: DESTINO("favorites", "kind"),
+  follows: DESTINO("follows", "target_kind"),
+  appointment_alerts: NEGOCIO_DELICADO("appointment_alerts.business_id"),
+  waitlist_entries: CASO_DELICADO("waitlist_entries.operation_id", "waitlist_entries.business_id"),
+  plan_subscriptions: CASO_DELICADO("plan_subscriptions.operation_id", "plan_subscriptions.business_id"),
 };
+/* S-99 · En una fila marcada solo queda esto: qué clase de cosa es, su número, su estado y sus fechas. Todo lo demás (negocio, monto, motivo, dirección) va vacío. */
+const QUEDA = /^(id|user_id|number|kind|status|city_id|lang|sender|channel|stars|sort|.*_at|at)$/;
+export const vaciaAlEquipo = (tabla: string | undefined, col: string): boolean => !!tabla && Object.hasOwn(OCULTO_AL_EQUIPO, tabla) && !QUEDA.test(col);
 /* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
    avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
-const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again"]);
+/* S-99 · Tampoco su lugar en la fila o en la lista de espera de un consultorio: el equipo solo sabe cuántos hay (rls.json). */
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again", TABLA_FILA, TABLA_ESPERA]);
 const sinAvisosDeTurno = (q: Consulta): Consulta => {
   if (q.tabla !== "notifications") return q;
   const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);
@@ -89,6 +111,7 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     if (tabla && !columnaSale(tabla, k)) continue;
     if (tabla && columnaInterna(tabla, k)) continue; // 22 nov · «internas» del mapa de datos (el nombre de búsqueda de la puerta, la ruta de la copia de revisión)
     if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }
+    if (f.__delicada__ === true && vaciaAlEquipo(tabla, k)) { o[k] = null; continue; } // S-99
     if (f.__cerrado__ === true && k === "body") { o[k] = null; continue; } // S-103 · el aviso de una solicitud que ya no es de su negocio: sin lo de la persona
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
@@ -175,6 +198,16 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
     if (c) continue;
     const comp = (await qAcceso({ sistema: "exportar" }, `select o.number as pedido, k.nombre, k.giro, k.telefono, k.calle, k.ciudad, k.estado, k.zip, k.orden_compra from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
     out.push({ nombre: pre + "datos_de_tu_negocio_en_tus_pedidos", sql: `select x.pedido, x.nombre, x.giro, x.telefono, x.calle, x.ciudad, x.estado, x.zip, x.orden_compra from rows from (jsonb_to_recordset($1::jsonb) as (pedido text, nombre text, giro text, telefono text, calle text, ciudad text, estado text, zip text, orden_compra text)) with ordinality as x(pedido, nombre, giro, telefono, calle, ciudad, estado, zip, orden_compra, orden) order by x.orden`, args: [JSON.stringify(comp)], fuera: new Set(), siHay });
+    const past = (await qAcceso({ sistema: "exportar" }, `select m.id::text as pedido_de_precio, d.idea, d.alergenos::text as alergias, d.alergia_nota, d.incluye as lo_que_incluye, d.mensaje, (select p.cents from medida_precios p where p.id = (select max(q.id) from medida_precios q where q.medida_id = m.id)) as precio_cents from medidas m join medida_datos d on d.medida_id = m.id where m.user_id = $1::uuid order by m.created_at, m.id`, [k])).rows;
+    out.push({ nombre: pre + "lo_que_contaste_de_tus_pasteles", sql: `select x.pedido_de_precio, x.idea, x.alergias, x.alergia_nota, x.lo_que_incluye, x.mensaje, x.precio_cents from rows from (jsonb_to_recordset($1::jsonb) as (pedido_de_precio text, idea text, alergias text, alergia_nota text, lo_que_incluye text, mensaje text, precio_cents int)) with ordinality as x(pedido_de_precio, idea, alergias, alergia_nota, lo_que_incluye, mensaje, precio_cents, orden) order by x.orden`, args: [JSON.stringify(past)], fuera: new Set(), siHay });
+    // C-10 · Lo que aceptó en la comida por semana, cada semana con lo que se cobró, y las alergias que puso.
+    const sac = (await qAcceso({ sistema: "exportar" }, `select a.cliente_id::text as plan, a.texto->>'es' as texto, a.cents as precio_cents, a.total_cents, a.desde::text, to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as aceptado, array_to_string(d.alergenos, ', ') as alergias, d.alergia_nota, case semana_peticion(k.id) when 'aceptada' then 'La cocina dijo que puede' when 'rechazada' then 'La cocina dijo que no puede' when 'pendiente' then 'Sin contestar' end as respuesta_de_la_cocina from semana_aceptos a join semana_clientes k on k.id = a.cliente_id left join semana_datos d on d.cliente_id = k.id where k.user_id = $1::uuid order by a.id`, [k])).rows;
+    out.push({ nombre: pre + "lo_que_aceptaste_en_la_comida_por_semana", sql: `select x.plan, x.texto, x.precio_cents, x.total_cents, x.desde, x.aceptado, x.alergias, x.alergia_nota, x.respuesta_de_la_cocina from rows from (jsonb_to_recordset($1::jsonb) as (plan text, texto text, precio_cents int, total_cents int, desde text, aceptado text, alergias text, alergia_nota text, respuesta_de_la_cocina text)) with ordinality as x(plan, texto, precio_cents, total_cents, desde, aceptado, alergias, alergia_nota, respuesta_de_la_cocina, orden) order by x.orden`, args: [JSON.stringify(sac)], fuera: new Set(), siHay });
+    const sca = (await qAcceso({ sistema: "exportar" }, `select x.cliente_id::text as plan, s.recoge_on::text as dia, x.estado, x.motivo, x.total_cents, o.number as pedido, (select string_agg(y.cantidad || ' ' || (p.nombre->>'es'), ', ' order by p.sort) from semana_caja_platos y join semana_platos p on p.id = y.plato_id where y.caja_id = x.id and y.cantidad > 0) as platos from semana_cajas x join semana_clientes k on k.id = x.cliente_id join semanas s on s.id = x.semana_id left join operations o on o.id = x.operation_id where k.user_id = $1::uuid order by s.recoge_on, x.id`, [k])).rows;
+    out.push({ nombre: pre + "tus_semanas_de_comida", sql: `select x.plan, x.dia, x.estado, x.motivo, x.total_cents, x.pedido, x.platos from rows from (jsonb_to_recordset($1::jsonb) as (plan text, dia text, estado text, motivo text, total_cents int, pedido text, platos text)) with ordinality as x(plan, dia, estado, motivo, total_cents, pedido, platos, orden) order by x.orden`, args: [JSON.stringify(sca)], fuera: new Set(), siHay });
+    // C-9 · Lo que pidió para recoger en la parada de un camión: el lugar y la hora que aceptó.
+    const cam = (await qAcceso({ sistema: "exportar" }, `select o.number as pedido, q.lugar, to_char(q.hora at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hora, to_char(q.contesto_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as aceptaste_el_cambio from camion_pedidos q join operations o on o.id = q.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
+    out.push({ nombre: pre + "donde_recogiste_en_un_camion", sql: `select x.pedido, x.lugar, x.hora, x.aceptaste_el_cambio from rows from (jsonb_to_recordset($1::jsonb) as (pedido text, lugar text, hora text, aceptaste_el_cambio text)) with ordinality as x(pedido, lugar, hora, aceptaste_el_cambio, orden) order by x.orden`, args: [JSON.stringify(cam)], fuera: new Set(), siHay });
     const apar = (await qAcceso({ sistema: "exportar" }, `select a.numero as apartado, l.nombre as producto, l.detalle, l.por, l.price_cents, l.qty as cantidad, l.falta as ya_no_habia from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid order by a.id, l.id`, [k])).rows;
     out.push({ nombre: pre + "lo_que_apartaste_en_el_mercado", sql: `select x.apartado, x.producto, x.detalle, x.por, x.price_cents, x.cantidad, x.ya_no_habia from rows from (jsonb_to_recordset($1::jsonb) as (apartado text, producto jsonb, detalle jsonb, por text, price_cents int, cantidad int, ya_no_habia boolean)) with ordinality as x(apartado, producto, detalle, por, price_cents, cantidad, ya_no_habia, orden) order by x.orden`, args: [JSON.stringify(apar)], fuera: new Set(), siHay });
   }
@@ -208,7 +241,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 and not ${PAGO_DE_SILLA("p.operation_id")}
                         and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
-    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
+    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
                      from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),

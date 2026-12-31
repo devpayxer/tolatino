@@ -25,8 +25,7 @@ import { revisarEscritos, type Revisado } from "@/lib/escrito-a-mano";
 import { controlAlta } from "@/lib/onb/sugerencias";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
-import { fechaEn } from "@/lib/zona";
-import { idioma } from "@/lib/idioma";
+import { diaMes2 } from "@/lib/zona";
 
 /* Publica tu negocio v2: el borrador vive en el servidor (onboarding_drafts) para seguir desde otro teléfono. La
    pantalla lo guarda solo, con pausas; el servidor valida tamaño y forma. Las fotos nunca van aquí (son media). */
@@ -158,7 +157,7 @@ const NN = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toL
 const hhmm = (h: number) => { const H = ((Math.round(h * 2) / 2) % 24 + 24) % 24; return `${String(Math.floor(H)).padStart(2, "0")}:${H % 1 ? "30" : "00"}`; };
 
 export type RespPublicar =
-  | { ok: true; negocio: { id: string; nombre: string; minutos: number; hasta: string; items: number; fotos: number; sigue?: Sigue[] } }
+  | { ok: true; negocio: { id: string; nombre: string; minutos: number; hasta: { es: string; en: string }; items: number; fotos: number; sigue?: Sigue[] } }
   | { ok: false; mensaje: { es: string; en: string }; paso?: string; campo?: "promo" };
 
 class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: deshace todo el pedido (ni negocio ni plan ni nada)
@@ -172,8 +171,8 @@ async function publicadoDe(userId: string): Promise<RespPublicar> {
        from onboarding_drafts o join businesses b on b.id = o.business_id left join business_stats_cache s on s.business_id = b.id
       where o.user_id = $1 and o.completed_at is not null`, [userId])).rows[0];
   if (!r) return { ok: false, mensaje: { es: "No se pudo publicar.", en: "Couldn’t publish." } };
-  // La fecha como la escribe publicar() (en el idioma de quien publica).
-  const hasta = r.hasta ? fechaEn(r.hasta, (await idioma()) === "es", r.tz, { day: "numeric", month: "short" }).replace(".", "") : "";
+  // La fecha como la escribe publicar(), en los dos idiomas (COM-39).
+  const hasta = r.hasta ? diaMes2(r.hasta, r.tz) : { es: "", en: "" };
   return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await sigueDe(r.id) } };
 }
 export async function publicar(dIn: Borrador): Promise<RespPublicar> {
@@ -238,7 +237,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   if (escrito && !promoOk) return no("Ese código no existe o ya venció. Corrígelo o bórralo para publicar.", "That code does not exist or has expired. Fix it or clear it to publish.", "F1", "promo");
   const dias = promoOk ? promo!.dias : 30;
   const fin = new Date(Date.now() + dias * 864e5);
-  const hasta = fechaEn(fin, (await idioma()) === "es", loc.c.tz, { day: "numeric", month: "short" }).replace(".", "");
+  const hasta = diaMes2(fin, loc.c.tz);
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) y 23 dic · Ninguna categoría escribe ya lo que vende en category_attrs.items (no salía en la página ni se podía editar): son filas reales de items (lib/onb/alta-auto.ts, alta-catalogo.ts y alta-lista.ts).

@@ -32,7 +32,7 @@ const casos = [
   [`${N}Oficios.tsx`, '(cotEnPausa(s.k, op.cotOff, pre) && !a.walk) || ', '', 'cotizaciones en pausa'],
   ['apps/web/lib/admin-tx.ts', "as aprobado, ${CITA_DESDE(\"o\")} as desde, ${CITA_HASTA(\"o\")} as hasta, coalesce(", "as aprobado, false as desde, null::int as hasta, coalesce(", 'dice también si su precio está abierto'],
   ['docs/ayuda/pre-estimado.md', '- **Lo que te contestan es lo que vale tu cita.**', '- **Lo que te contestan vale en tu cita.**', null],
-  ['apps/web/lib/admin-tx.ts', "in ('auto', 'hogar') and not ${CITA_DESDE(\"o\")}", "in ('auto', 'hogar')", 'la lista diría $0'], // el fallo que se vio al unir (24 dic)
+  ['apps/web/lib/admin-tx.ts', "in ('auto', 'hogar') and not ${CITA_DESDE(\"o\")} then (select t.total from cita_total_final(o.id) t) else", "in ('auto', 'hogar') then (select t.total from cita_total_final(o.id) t) else", 'la lista diría $0'], // el fallo que se vio al unir (24 dic)
   ['apps/web/lib/compa/contexto-vecino.ts', "in ('auto', 'hogar') and not ${CITA_DESDE(\"o\")}", "in ('auto', 'hogar')", 'la lista diría $0'],
   ['apps/web/lib/vehiculos.ts', "o.status = 'done' or ${CITA_DESDE(\"o\")} then", "o.status = 'done' then", 'la lista diría $0'],
   ['apps/web/lib/admin-buscar.ts', '${CITA_DESDE("o")} as desde', 'false as desde', 'dice también si su precio está abierto'],
