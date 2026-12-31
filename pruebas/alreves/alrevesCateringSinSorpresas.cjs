@@ -7,6 +7,8 @@ const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
 const L = 'apps/web/lib/', C = L + 'catering.ts', K = L + 'catering-cobro.ts', P = L + 'catering-panel.ts', E = L + 'catering-equipo.ts', A = 'apps/web/app/panel/acciones-catering.ts', Y = 'apps/web/app/(app)/evento-comida/acciones.ts', M = 'packages/db/migrations/1480_catering_base.sql';
 const W = L + 'chef-semana.ts', N = 'packages/db/migrations/1485_chef_semana_quien_va_y_camion.sql';
 const casos = [
+  [U('payments_propina_catering'), "o.status <> 'done' or o.user_id is distinct from new.user_id", 'false'],
+  [U('payments_propina_catering'), 'if new.fee_cents <> 0 or', 'if false or'],
   [U('catering_propuestas_antes'), 'if e.semana_id is not null then select', 'if false then select'],
   [U('catering_propuestas_antes'), "if new.kind <> 'change' and not flag_en_ciudad(", 'if false and not flag_en_ciudad('],
   [U('catering_aceptaciones_antes'), "if q.kind <> 'change' and not flag_en_ciudad(", 'if false and not flag_en_ciudad('],

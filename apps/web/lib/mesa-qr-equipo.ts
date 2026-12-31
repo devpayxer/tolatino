@@ -46,7 +46,9 @@ export async function perdonarCuentaEquipo(s: Staff, x: { cuenta: string; motivo
   try {
     return await txAcceso({ equipo: s.id }, async (c): Promise<Res> => {
       if (await esSuNegocio(c, s.id, q.biz)) return SUYO;
-      for (const p of (await c.query<{ u: string }>(`select user_id::text as u from mesa_personas where cuenta_id = $1::bigint`, [id])).rows) if (await esSuPersona(c, s.id, p.u)) return SUYO;
+      for (const p of (await c.query<{ u: string }>(`select user_id::text as u from mesa_personas where cuenta_id = $1::bigint`, [id])).rows) {
+        if (await esSuPersona(c, s.id, p.u)) return SUYO;
+      }
       const r = await cerrarEn(c, id, (z) => z.estado === "sin_pagar", "perdonada", s.id, m);
       if (!r.ok) return r;
       await auditar(c, { actor: s.id, action: "mesa.perdonar", targetKind: "business", targetId: q.biz, city: q.city, before: { cuenta: id, falta: q.suma.falta }, after: { estado: "perdonada" }, reason: m });

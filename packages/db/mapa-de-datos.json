@@ -263,7 +263,7 @@
     "mesa_cuentas": {"equipo": ["cerrada_por"]},
     "mesa_lineas": {"equipo": ["quitada_por"], "reglas": [{"col": "ronda_id", "accion": "vaciar", "fusion": "no", "por": [{"tabla": "mesa_rondas", "id": "id", "persona": "user_id"}], "set": {"nota": "null"}}]},
     "chef_semanas": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "chef_de_cada_semana", "fusion": "mover" } ] },
-    "catering_cambios": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "cambios_de_tus_eventos_con_comida", "fusion": "mover" } ] },
+    "catering_cambios": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "cambios_de_tus_eventos_con_comida", "fusion": "no" } ] },
     "catering_aceptaciones": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "ley", "exporta": "aceptaciones_de_eventos_con_comida", "fusion": "no" } ] },
     "catering_propuestas": { "equipo": ["created_by"] },
     "catering_ajustes": { "equipo": ["updated_by"] },

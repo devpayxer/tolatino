@@ -125,7 +125,7 @@ Se escanea, se ve la carta sin cuenta, se pide por rondas y se paga desde el tel
 | 2 | Motor: pedir, proponer, aceptar, resto, cambios, cancelar, propina, avisos y barrido | 1481 |
 | 3 | Chef, barra y camión: quién va, visitas de cada semana, los 12 sugeridos | 1485 |
 | 4 | Espejo en el Super Admin, exportar, unir cuentas, ayuda ES/EN | – |
-| 5 | Mesa con QR: cobra con la tarjeta guardada (`lib/cobro-fuera.ts`), sin tocar el cobro común. Cada pago es un recibo propio (`MQ-`) de quien pagó | 1490 |
+| 5 | Mesa con QR: cobra con la tarjeta guardada (`lib/cobro-fuera.ts`), sin tocar el cobro común. Cada pago es un recibo propio (`MQ-`) de quien pagó | 1490 a 1492 |
 | 6 | Conectar pantallas, sobre la de pagar nueva, con el OK del fundador | – |
 
 Dinero, permisos y datos nacen con su guardián y su «al revés». **Costo:** el de EA, 19 a 21 horas y 43 % de los tokens de una semana. Como H-4a, H-5 y las mesas no existían, puede pasarse.

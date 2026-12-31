@@ -415,9 +415,8 @@ begin
   if position('''dine_in''' in coalesce(de_hoy, '')) = 0 then
     ampliada := regexp_replace(regexp_replace(de_hoy, '\s+NOT VALID$', ''), '^(CHECK \(\(kind = ANY \(ARRAY\[[^]]*)\]', '\1, ''dine_in''::text]');
     if ampliada is null or position('''dine_in''' in ampliada) = 0 then raise exception 'operations_kind_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;
-    alter table operations drop constraint operations_kind_check;
-    execute format('alter table operations add constraint %I %s not valid', 'operations_kind_check', ampliada);
-    alter table operations validate constraint operations_kind_check;
+    -- Una sola orden y el commit. Lo de antes ya cumple la regla ampliada; se comprueba en la 1491, sin frenar escrituras.
+    execute format('alter table operations drop constraint operations_kind_check, add constraint operations_kind_check %s not valid', ampliada);
   end if;
 end $$;
 commit;

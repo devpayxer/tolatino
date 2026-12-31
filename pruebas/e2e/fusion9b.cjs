@@ -81,6 +81,9 @@ const tel = () => { if (!pila.length) pila = telefonosLibres('570555', 50); retu
    mirar: { donde } se mueve a H; { donde, queda: '<columna o tabla de CON_LA_OTRA>' } se queda en D por apuntar a H; { donde, choque: true } se queda
    por chocar con lo que H ya tiene. `x` es el ayudante: q1 (una fila), y lo de la base común (cuentas, negocios, publicaciones). */
 const equipoCasa = async (x) => (await x.q1(`with h as (insert into user_homes (user_id, address_id) values ($1, $2) returning id, user_id) insert into home_equipment (user_id, home_id, city_id, kind) select user_id, id, 'hzl', 'calefaccion' from h returning id`, [x.D, x.dir])).id;
+// Lo que nace sin sus disparadores (sus reglas las prueban chef-motor y mesa-qr-motor), y una cuenta de mesa cerrada.
+const callado = async (x, f) => { await x.q(`set local session_replication_role = replica`); const r = await f(); await x.q(`set local session_replication_role = origin`); return r; };
+const mesaF = (x, biz, n) => callado(x, async () => (await x.q1(`with m as (insert into salon_mesas (business_id, city_id, nombre, codigo) values ($1, 'hzl', $2, mesa_codigo()) returning id) insert into mesa_cuentas (mesa_id, business_id, city_id, estado, cerrada_at) select id, $1, 'hzl', 'pagada', now() from m returning id`, [biz, n])).id);
 const CASOS = {
   'user_addresses.user_id': async (x) => [{ donde: `id = '${x.dir}'` }],
   'user_homes.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_homes (user_id, address_id) values ($1, $2) returning id`, [x.D, x.dir])).id}'` }],
@@ -123,6 +126,17 @@ const CASOS = {
     return [{ donde: `id = '${await una(x.biz)}'` }, { donde: `id = '${await una(x.bizH)}'`, que: 'el negocio es de la cuenta que queda' }];
   },
   // C-10 (1432) · Los planes de comida por semana ya terminados pasan con su historia (uno vivo no deja unir las cuentas: fusion-dinero), y quien pidió que le avisen.
+  // 31 dic (1485, 1490) · El plan de un chef y lo de una mesa se mueven con la persona, también en el negocio de la cuenta que queda. Nacen sin disparadores; la fusión los mueve con ellos.
+  'chef_semanas.user_id': async (x) => {
+    const uno = (op, biz) => callado(x, async () => { const p = (await x.q1(`insert into catering_propuestas (operation_id, business_id, city_id, version, kind, starts_at, duration_min, party_size, lines, incluye, subtotal_cents, tax_pct, tax_cents, total_cents, deposit_pct, deposit_cents, plazo_dias, plazo_at, valid_until)
+        values ($1, $2, 'hzl', 1, 'quote', now(), 60, 10, '[{}]', '{"es":"Comida","en":"Food"}', 5000, 0, 0, 5000, 25, 0, 3, now(), now()) returning id`, [op, biz])).id;
+      return (await x.q1(`insert into chef_semanas (origen_id, propuesta_id, user_id, business_id, city_id, total_cents, pm, estado, motivo) values ($1, $2, $3, $4, 'hzl', 5000, 'pm_sim_visa_4242_f9b', 'terminado', 'persona') returning id`, [op, p, x.D, biz])).id; });
+    return [{ donde: `id = ${await uno(x.op, x.biz)}` }, { donde: `id = ${await uno(x.opH, x.bizH)}`, que: 'el chef es de la cuenta que queda' }];
+  },
+  'mesa_personas.user_id': async (x) => { const a = await mesaF(x, x.biz, 'P1'), b = await mesaF(x, x.bizH, 'P2'); await callado(x, () => x.q(`insert into mesa_personas (cuenta_id, user_id, city_id) values ($3, $1, 'hzl'), ($4, $1, 'hzl'), ($4, $2, 'hzl')`, [x.D, x.H, a, b]));
+    return [{ donde: `cuenta_id = ${a}` }, { donde: `cuenta_id = ${b} and user_id = '${x.D}'`, choque: true }]; },
+  'mesa_rondas.user_id': async (x) => { const a = await mesaF(x, x.bizH, 'R1'); return [{ donde: `id = ${await callado(x, async () => (await x.q1(`insert into mesa_rondas (cuenta_id, business_id, city_id, user_id, n, estado, clave) values ($3, $2, 'hzl', $1, 1, 'servida', gen_random_uuid()) returning id`, [x.D, x.bizH, a])).id)}`, que: 'el local es de la cuenta que queda' }]; },
+  'mesa_pagos.user_id': async (x) => { const a = await mesaF(x, x.biz, 'G1'); return [{ donde: `id = ${await callado(x, async () => (await x.q1(`insert into mesa_pagos (cuenta_id, business_id, city_id, user_id, modo, monto_cents, sub_cents, tax_cents, fee_cents, pm, estado, clave) values ($3, $2, 'hzl', $1, 'todo', 1060, 1000, 60, 100, 'pm_sim_f9b', 'fallo', gen_random_uuid()) returning id`, [x.D, x.biz, a])).id)}` }]; },
   'semana_clientes.user_id': async (x) => {
     const pone = async (biz) => (await x.q1(`with p as (select id from semana_planes where business_id = $1), n as (insert into semana_planes (business_id, city_id, tax_class, dias3_cents, recoge_dow, recoge_desde, recoge_hasta, corte_min, antes_dias, cupo) select $1, 'hzl', 'exento', 3000, 0, 600, 840, 1200, 3, 20 where not exists (select 1 from p) returning id) select id from p union all select id from n`, [biz])).id;
     const uno = async (biz) => { const p = await pone(biz), k = (await x.q1(`insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm) values ($1, $2, 'hzl', $3, 3, 'pm_sim_visa_4242') returning id`, [p, biz, x.D])).id; await x.q1(`update semana_clientes set estado = 'terminado', terminado_por = 'persona' where id = $1 returning id`, [k]); return k; };
