@@ -75,6 +75,7 @@ export function Vehiculos({ es, yo, vehs, retiros, det, dib }: { det?: Omit<Comp
       {hoja?.k === "veh" ? <Hoja t={hoja.id ? E2("Editar vehículo", "Edit vehicle") : E2("Agregar vehículo", "Add vehicle")} cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar} data-screen-label="Mis vehículos · vehículo" pie={<button type="button" className="lc-gde" disabled={!formListo(f) || ocupado} onClick={guardar}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</button>}>
         {err ? <div role="alert" ref={verAviso} className="lf-aviso" data-tono="ro"><p>{err}</p></div> : null}
         <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} setErrC={setErrC} />
+        <p className="cl-gris">{E2("Tus vehículos y su historial son tuyos: el taller solo ve el vehículo de su cita.", "Your vehicles and their history are yours: a shop only sees the vehicle on its own booking.")}</p>
         {!formListo(f) ? <p data-te-falta="" className="cl-gris">{faltaVeh(es, f).replace(/ · /g, ", ")}</p> : null}</Hoja> : null}
     </>);
   }

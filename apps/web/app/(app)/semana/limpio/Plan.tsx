@@ -25,7 +25,7 @@ export type DatosPlan = {
   listas: { key: string; t: string; platos: Platos; ver: (() => void) | null; nota?: string | null }[]; semanas: FilaSemana[];
   pausar: (() => void) | null; tarjeta: { t: string; d: string; accion: string; on: () => void } | null; escribir: () => void; terminar: { etiqueta: string; on: () => void } | null; confirmar: ReactNode;
   lado: { t: string; kv: [string, string][]; total: [string, string] | null; notas: string[] } | null;
-  pausa: { n: number; max: number; onN: (d: number) => void; boton: ReactNode; cerrar: () => void } | null;
+  pausa: { n: number; max: number; rango: string /* qué semanas quedan sin comida */; onN: (d: number) => void; boton: ReactNode; cerrar: () => void } | null;
   hoja: { pago: NonNullable<Pago>; sel: string; nota: string; usar: (t: Tarjeta) => void; cerrar: () => void } | null;
 };
 
@@ -38,7 +38,7 @@ export function PlanLimpio(d: DatosPlan) {
         {d.pausa ? <Hoja data-pantalla="SEMANA-PAUSAR" t={E2("¿Cuántas semanas?", "How many weeks?")} cerrarL={E2("Cerrar", "Close")} onCerrar={d.pausa.cerrar} pie={d.pausa.boton}>
           <div className="lf-fsw"><span>{E2("Semanas", "Weeks")}<small className="lc-gris">{E2(`Hasta ${d.pausa.max}`, `Up to ${d.pausa.max}`)}</small></span>
             <CantidadLf q={d.pausa.n} menosL={E2("Menos semanas", "Fewer weeks")} masL={E2("Más semanas", "More weeks")} offMenos={d.pausa.n <= 1} offMas={d.pausa.n >= d.pausa.max} onMenos={() => d.pausa!.onN(-1)} onMas={() => d.pausa!.onN(1)} /></div>
-          <p className="lc-gris">{E2("Sin comida ni cobros. Al terminar te preguntamos si sigues. Si no respondes, no se cobra nada.", "No meals, no charges. When it ends, we ask if you want to continue. If you don’t reply, nothing is charged.")}</p></Hoja> : null}
+          <p>{d.pausa.rango}</p><p className="lc-gris">{E2("Sin comida ni cobros. Al terminar te preguntamos si sigues. Si no respondes, no se cobra nada.", "No meals, no charges. When it ends, we ask if you want to continue. If you don’t reply, nothing is charged.")}</p></Hoja> : null}
         {d.confirmar}
         {d.hoja ? <MetodoPago es={d.es} tarjetas={d.hoja.pago.tarjetas} sel={d.hoja.sel} declinada={null} modo={d.hoja.pago.modo} pk={d.hoja.pago.pk} guardarSiempre nota={d.hoja.nota} onClose={d.hoja.cerrar} onUsar={d.hoja.usar} Vista={TarjetasLimpias} /> : null}
       </>}

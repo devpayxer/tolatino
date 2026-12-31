@@ -42,7 +42,7 @@ const RUN = Date.now().toString(36);
       'turnos', 'vecinos', 'invitar', 'avisos', 'ajustes', 'ajustes/borrar', 'ajustes/ciudad', 'ajustes/privacidad', 'perfil', 'moderacion'].map((x) => '/cuenta/' + x), '/avisos'];
     const abre = async (p, ruta, nueva) => {
       const r = await p.goto(B + ruta, { waitUntil: 'load' });
-      if (!r || r.status() >= 400 || !new URL(p.url()).pathname.startsWith(ruta)) throw new Error(`ASSERT ${ruta}: no abrió (${r && r.status()}, quedó en ${p.url()})`);
+      if (!r || r.status() >= 400 || !new URL(p.url()).pathname.startsWith(ruta.split('?')[0])) throw new Error(`ASSERT ${ruta}: no abrió (${r && r.status()}, quedó en ${p.url()})`);
       await p.locator(nueva ? '.lf-raiz[data-lc] h1 >> visible=true' : '[data-screen-label] >> visible=true').first().waitFor({ timeout: 20000 });
     };
 

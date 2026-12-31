@@ -11,7 +11,7 @@ import { Foto } from "../../../n/[id]/encargo";
 import "./ayuda.css";
 
 export type DatosAyuda = { p: PedidoVista; es: boolean; puede: boolean; delivery: boolean; step: string; keys: Motivo[]; R: Record<Motivo, [string, string, string]>; k: Motivo | null; elegir: (k: Motivo) => void; lineas: ItemAyuda[]; sel: Record<string, number>; setSel: (s: Record<string, number>) => void; porPlato: boolean;
-  opciones: [Quiere, string, string][]; quiere: Quiere; setQuiere: (q: Quiere) => void; txt: string; setTxt: (t: string) => void; conSuFoto: boolean; foto: string; setFoto: (x: string) => void; setSubiendo: (x: boolean) => void; error: string; listo: boolean; enviando: boolean; enviar: () => void; volver: () => void; ve: (href: string) => void };
+  opciones: [Quiere, string, string][]; quiere: Quiere; setQuiere: (q: Quiere) => void; txt: string; setTxt: (t: string) => void; conSuFoto: boolean; foto: string; setFoto: (x: string) => void; setSubiendo: (x: boolean) => void; error: string; listo: boolean; enviando: boolean; plazo: string; enviar: () => void; volver: () => void; ve: (href: string) => void };
 export function AyudaNueva(a: DatosAyuda) {
   const { p, es, k, sel } = a, E2 = (x: string, y: string) => dosIdiomas(es, x, y), id = useId(), n = p.negocio.nombre, [toco, setToco] = useState(false), sin = a.opciones.length > 0 && !toco; // hasta que la persona diga qué quiere, no se envía
   const boton = k && a.puede ? <button type="button" className="lc-gde" disabled={!a.listo || sin} onClick={a.enviar}>{a.enviando ? E2("Enviando…", "Sending…") : E2("Enviar", "Send")}</button> : null;
@@ -34,6 +34,7 @@ export function AyudaNueva(a: DatosAyuda) {
           <CampoLf area l={E2("Cuéntanos un poco", "Tell us a little")} value={a.txt} maxLength={300} onChange={(e) => a.setTxt(e.target.value.slice(0, 300))} placeholder={E2("Faltó el mofongo", "The mofongo was missing")} />
           {a.conSuFoto ? <div data-foto-ayuda><Foto limpio id={a.foto} nombre={E2("Foto de cómo llegó", "Photo of how it arrived")} boton={E2("Agregar una foto", "Add a photo")} err={false} onId={a.setFoto} es={es} sesion volver={`/pedido/${p.numero}/ayuda`} onSubiendo={a.setSubiendo} />
             <p className="lf-leg">{E2(`Solo la ven tú, ${n} y, si revisa tu caso, el equipo de To’Latino.`, `Only you, ${n} and, if they review your case, the To’Latino team can see it.`)}</p></div> : null}</>}
+        {boton ? <p className="lf-leg" data-plazo-ayuda="">{a.plazo}</p> : null}
         {boton ? <div className="lf-solo-c">{boton}</div> : null}
       </div>
       {boton ? <div className="lf-barra">{boton}</div> : null}

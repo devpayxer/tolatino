@@ -7,6 +7,7 @@
    Con «flota» (30): como YourMechanic Fleet y Fleetio, cuántos vehículos, de qué tipos y cada cuánto; la lista es de quien atiende TODOS los tipos. */
 import { enFrase } from "@tolatino/ui/limpio-frase";
 import { conRed, esFallo } from "@/lib/con-red";
+import { refrescar } from "@/lib/nativo/senal";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -124,7 +125,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
       : fl && (!Number.isInteger(nFlota) || nFlota < FLOTA_N.min || nFlota > FLOTA_N.max) ? E2("Di cuántos son, de 1 a 200", "Say how many, 1 to 200") : fl && !fTipos.length ? E2("Di qué carros son", "Say what cars they are") : fl && !fCada ? E2("Di cada cuánto", "Say how often")
       : nota.trim().length < 10 ? (fl ? E2("Cuenta qué necesitan", "Say what they need") : E2("Cuenta qué necesitas", "Say what you need")) : tr && TR_CALLE.test(nota) ? E2("Quita la dirección del texto", "Remove the address") : fotosM === "req" && !fotos.length ? E2("Falta una foto", "Add a photo") : !n ? E2("Escoge a quién pedirle", "Choose who to ask") : null;
     const clase = tr ? "tras" : fl ? "flota" : "a3", suyos = op.servicios.filter((x) => iguales.includes(x.id) && admitePq("auto", x.k, { cta: x.cta }));
-    const usar = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) { v.setVehs(r.lista); router.refresh(); } else setError(r ? nm(r.msg) : E2("No se pudo. Revisa tu conexión.", "Could not. Check your connection.")); };
+    const usar = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) { v.setVehs(r.lista); refrescar(router); } else setError(r ? nm(r.msg) : E2("No se pudo. Revisa tu conexión.", "Could not. Check your connection.")); };
     return <CotizarAutoL es={es} volver={volver} ya={ya} clase={clase} clases={clases} apagado={apagado} U={U} of={v} veh={vehM} cp={cp} alVeh={() => v.setSheet("veh")} usarVeh={(id) => void usar(id)} trabajos={suyos.length > 1 ? suyos.map((x) => ({ k: x.id, t: nm(x.name), on: x.id === svcId, al: () => { if (x.id !== svcId) router.replace(`${location.pathname}?s=${x.id}`, { scroll: false }); } })) : []}
       tamano={pideTam ? (["c", "s", "v"] as const).map((k, i) => ({ k, t: SZ(es)[k]!, on: zSel === i, al: () => tamano(i) })) : null} lugares={tr ? <><LugarL {...lugO} titulo={{ es: "Sale de", en: "Leaves from" }} /><LugarL {...lugD} titulo={{ es: "Llega a", en: "Goes to" }} /></> : null}
       tr={tr ? { dias: diasDe(es, fechas), fecha, min: fechas?.desde, max: fechas?.hasta, onFecha: setFecha, enc, onEnc: setEnc, rueda, onRueda: setRueda } : null}

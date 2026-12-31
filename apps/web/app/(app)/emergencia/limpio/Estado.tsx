@@ -60,6 +60,7 @@ export function UrgLimpia(p: { s: SolicitudVista; es: boolean; auto: boolean; k:
         {err ? <AvisoLf tono="ro" alerta caja={verAviso} t={err} /> : null}
         {p.cambio ? <div className="lf-caja"><CambioLimpio p={p.cambio} es={es} ocupado={ocupado} onSi={p.onSi} onNo={p.onNo} /></div> : null}
         {tarda || nadieAhi || llego ? <div className="sl-deci" data-pieza="urgencia-botones">
+          {tarda || (nadieAhi && c!.reciente) ? <p className="lc-gris">{E2("Buscar a otro no te cuesta nada.", "Finding someone else costs you nothing.")}</p> : null}
           {tarda ? <button type="button" className="lc-gde" disabled={ocupado} onClick={() => tocar("nollego")}>{E2("No, busca a otro", "No, find someone else")}</button>
             : nadieAhi ? (c!.reciente ? <button type="button" className="lc-gde" disabled={ocupado} onClick={() => tocar("nollego")}>{E2("Yo estaba, busca a otro", "I was there, find someone else")}</button> : <button type="button" className="lc-gde" onClick={otra}>{E2("Pedir otra urgencia", "Ask for another emergency")}</button>)
               : <div className="lf-caja">{salida ? <Kv k={E2("La salida", "The call-out")} v={salida} /> : null}<p className="lf-leg">{E2("Pagas al terminar. Si hace falta más, primero te mandan el precio.", "You pay when it is done. If more is needed, they send you the price first.")}</p></div>}</div> : null}

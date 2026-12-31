@@ -64,7 +64,7 @@ export function EstimadoLimpio(p: P) {
     <>
       {p.error && !pide && <AvisoLf tono="ro" alerta caja={verAviso} t={p.error} />}
       {xt && <div data-screen-label="Cita auto · algo más" className="ci-deci">
-        <article className="ci-e ci-mas5">{xt.foto && <div className="ci-xfoto" style={fondo(xt.foto, 540)} />}<b>{nm(xt.t)}</b><p>{nm(xt.why)}</p><div className="ci-linp"><span><b>{dinero(xt.tot)}</b><small>{deQue(xt)}</small></span></div></article>
+        <article className="ci-e ci-mas5">{xt.foto && <div className="ci-xfoto" style={fondo(xt.foto, 540)} />}<b>{nm(xt.t)}</b><p>{nm(xt.why)}</p><div className="ci-linp"><span><b>{dinero(xt.tot)}</b><small>{deQue(xt)}</small></span></div><button type="button" className="lc-lnk" onClick={() => setVer(xt)}>{E2("Ver el detalle", "See the detail")}</button></article>
         <div className="lf-caja"><Kv k={E2("Ya aprobaste", "You already approved")} v={dinero(p.totAhora)} /><Kv total k={E2("Quedaría en", "It would be")} v={dinero(p.totAhora + p.sube)} />
           {p.conTarjeta && p.mas.retiene > 0 && <Kv k={p.tarjeta && !p.faltaTarjeta ? E2(`Se retiene en ${p.tarjeta.t}`, `Held on ${p.tarjeta.t}`) : E2("Se retiene", "Held")} v={E2(`${dinero(p.mas.retiene)} más`, `${dinero(p.mas.retiene)} more`)} />}
           {p.sube < xt.tot && <p className="ci-nota">{T.cubreT}</p>}
