@@ -2,7 +2,7 @@
 // de pagos, el rol de la app (RLS) y la pasarela envuelta: se puede hacer que la suelta tarde o no conteste, y que la base corte al guardar.
 // Lo usan guardar-con-retencion, cobro-dicho y no-se-entrega-sin-cobro. Nada queda listado: cierra() esconde los negocios.
 const { hoyCiudad } = require('./hoy-ciudad.cjs'), ENT = require('./entorno.cjs'), crypto = require('crypto');
-const { cargar, cargarApp } = require('./ts-servidor.cjs'), { telLibre } = require('./negocio-nuevo.cjs');
+const { cargar, cargarApp, baseDelCodigo } = require('./ts-servidor.cjs'), { telLibre } = require('./negocio-nuevo.cjs');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 process.env.TOLATINO_ENTORNO = process.env.TOLATINO_ENTORNO || 'pruebas';
 const RUN = crypto.randomBytes(3).toString('hex'), id = () => crypto.randomUUID(), J = (x) => JSON.stringify(x), dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,8 +16,8 @@ const plan = { liberar: null, cobrar: null }, lib0 = P.liberar.bind(P), cob0 = P
 P.liberar = async (pi) => { const f = plan.liberar; plan.liberar = null; return f ? f(pi, lib0) : lib0(pi); };
 P.cobrar = async (pi, a, b) => { const f = plan.cobrar; plan.cobrar = null; if (f) await f(pi); return cob0(pi, a, b); };
 // La base corta al guardar el cobro, una vez: una sentencia que falla de verdad en la misma transacción.
-let falla = null; const cone = DA.db().connect.bind(DA.db());
-DA.db().connect = async (...a) => { if (a.length) return cone(...a); const c = await cone(); if (!falla) return c; const F = falla, q0 = c.query.bind(c), s0 = c.release.bind(c);
+let falla = null; const DEL_CODIGO = baseDelCodigo(DA).db(), cone = DEL_CODIGO.connect.bind(DEL_CODIGO); // la conexión del servidor, no la de la prueba
+DEL_CODIGO.connect = async (...a) => { if (a.length) return cone(...a); const c = await cone(); if (!falla) return c; const F = falla, q0 = c.query.bind(c), s0 = c.release.bind(c);
   c.query = (s, ...r) => (typeof s === 'string' && /insert into payments /.test(s) && ++F.n === 1 ? q0(`do $$ begin raise exception 'prueba: se cortó al guardar'; end $$`) : q0(s, ...r));
   c.release = (...z) => { c.query = q0; c.release = s0; return s0(...z); }; return c; };
 const cortaUna = () => { const F = falla = { n: 0 }; return () => { falla = null; return F.n; }; };

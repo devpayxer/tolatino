@@ -112,9 +112,9 @@ async function pedido(u, o = {}) {
   });
   {
     const ACC = await ACCT();
-    const ret = await cobros.retenerPedido({ negocio: BIZ, cuenta: ACC, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
+    const ret = await D0.tx((c) => cobros.retenerPedido({ negocio: BIZ, cuenta: ACC, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, c));
     if (!ret.ok) throw new Error('retener: ' + ret.codigo);
-    await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: BIZ, city: CIU, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+    await D0.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: u, negocio: BIZ, city: CIU, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
     if (!pend) { const cob = await cobros.cobrarOperacion(op); if (!cob?.ok) throw new Error('cobrar'); } // pendiente: la tarjeta queda retenida; se cobra al aceptar
   }
   return { op, num, total, envio };

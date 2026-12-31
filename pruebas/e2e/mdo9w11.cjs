@@ -27,7 +27,7 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     X = await prepararGuardado();
     const { pide, uIndep, publicar, suelta, P, D } = X;
     const tel10 = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
-    await suelta(`update delivery_drivers set online = false where kind = 'independent' and user_id <> $1`, [uIndep]);
+    await suelta(`update delivery_drivers set online = false where kind = 'independent' and online and user_id <> $1`, [uIndep]);
     await suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'repartidor.dinero'`);
     await suelta(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) values ($1, 'casa', '118 E Broad St', '', '18201', 'hzl', true, st_geogfromtext('POINT(-75.9746 40.9584)'), 'numero')`, [pide]);
     await suelta(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ($1, 'pm_sim_visa_4242_9a11b001', 'visa', '4242', '12/30', true, 'active', true)`, [pide]);

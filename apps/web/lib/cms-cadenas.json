@@ -3119,11 +3119,11 @@
   {
    "id": "WEB-GENERAL.freeSub",
    "screen": "WEB-GENERAL",
-   "es": "NEGOCIOS FREE · LLAMA O PASA",
-   "en": "FREE LISTINGS · CALL OR STOP BY",
+   "es": "TODAVÍA NO MANEJAN SU PÁGINA",
+   "en": "THEY DON’T RUN THEIR PAGE YET",
    "max_len": 50,
    "locked": false,
-   "sha256": "2c152f0f0c9dcf2e199b42e0e676470d7803e3b0aab2e77228a9841750412427"
+   "sha256": "8c21f6953fe825d69254f8fa58a2c60ff6e17647c8751bb6c4a42abcac6997a0"
   },
   {
    "id": "WEB-GENERAL.freeTitle",
