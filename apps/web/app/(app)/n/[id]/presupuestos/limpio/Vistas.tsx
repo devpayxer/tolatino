@@ -42,7 +42,7 @@ export function CotizarAutoL(p: Comun & { t: string; U: { p: string; pe: string 
     {p.veh !== "no" ? <><h2>{E2("Tu carro", "Your car")} {p.veh === "opt" ? <OpcL es={es} /> : null}</h2><div className="lf-gru"><DatoL es={es} auto veh={p.of.veh} casa={null} cp={p.cp} vacio={E2("Agrega tu vehículo", "Add your vehicle")} al={p.alVeh} /></div></> : null}
     {p.tamano ? <><h2>{E2("Tamaño de tu carro", "Your car size")}</h2><PilsPd l={E2("Tamaño de tu carro", "Your car size")} ops={p.tamano} /></> : null}
     {p.lugares}
-    {p.tr ? <><h2>{E2("¿Qué día?", "Which day?")}</h2><DiasLf l={E2("Qué día", "Which day")} dias={p.tr.dias} sel={p.tr.fecha || null} onSel={p.tr.onFecha} />
+    {p.tr ? <><h2>{E2("¿Qué día?", "Which day?")}</h2><DiasLf bajo l={E2("Qué día", "Which day")} dias={p.tr.dias} sel={p.tr.fecha || null} onSel={p.tr.onFecha} />
       <CampoLf type="date" l={E2("Fecha deseada", "Wanted date")} ayuda={E2("Si es más adelante, ponla aquí.", "If it is later on, set it here.")} value={p.tr.fecha} min={p.tr.min} max={p.tr.max} onChange={(e) => p.tr!.onFecha(e.target.value)} />
       <SiNoL es={es} t={E2("¿Enciende?", "Does it start?")} v={p.tr.enc} al={p.tr.onEnc} /><SiNoL es={es} t={E2("¿Rueda?", "Does it roll?")} v={p.tr.rueda} al={p.tr.onRueda} /></> : null}
     {p.fl ? <><CampoLf l={E2("Cuántos vehículos", "How many vehicles")} ayuda={E2("Hasta 200", "Up to 200")} inputMode="numeric" value={p.fl.n} onChange={(e) => p.fl!.onN(e.target.value)} placeholder="12" />

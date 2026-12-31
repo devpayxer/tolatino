@@ -92,8 +92,8 @@ export function useDetalles({ h, es, pago = null }: { h: RsvHold; es: boolean; p
     setEnviando(false);
   };
 
-  const smsT = E2("Avísame por SMS cuando confirmen y el día de la reservación", "Text me when they confirm and on the day");
-  return { smsT, h, es, pago, E2, occ, setOcc, needs, setNeeds, note, setNote, other, setOther, otherName, setOtherName, sms, setSms, error, enviando, tarjetas, setTarjetas, pm, setPm, hoja, setHoja, gar, mia, left, exp, P, areaL, nombre, ed, edConf, meta, volver, title, pol, cta, ctaNote, notaFrase, enviar };
+  const smsP = { t: E2("Avisos por SMS", "Text alerts"), d: E2("Cuando confirmen y el día de la reservación", "When they confirm and on the day") };
+  return { smsP, h, es, pago, E2, occ, setOcc, needs, setNeeds, note, setNote, other, setOther, otherName, setOtherName, sms, setSms, error, enviando, tarjetas, setTarjetas, pm, setPm, hoja, setHoja, gar, mia, left, exp, P, areaL, nombre, ed, edConf, meta, volver, title, pol, cta, ctaNote, notaFrase, enviar };
 }
 
 export function Detalles({ limpio, ...p }: PropsDetalles & { limpio?: boolean }) {

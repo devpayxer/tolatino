@@ -88,7 +88,7 @@ export function usePreEstimado({ op, svcId, es, yo, pide = null, dom = false, di
     auto ? E2("Si te sirve, reservas con un toque. El precio real sale en el estimado, después de verlo. Nada se hace ni se cobra sin tu OK.", "If it works for you, book with one tap. The real price comes in the estimate after they see it. Nothing is done or charged without your OK.")
       : E2("Si te sirve, reservas con un toque. El precio completo te llega antes de empezar. Nada se hace ni se cobra sin tu OK.", "If it works for you, book with one tap. The full price reaches you before they start. Nothing is done or charged without your OK.")];
   const tams = pideTam ? (["c", "s", "v"] as const).map((k, n) => ({ k, n, t: SZ(es)[k]!, p: s.a?.sz?.[n] ? dinero(s.a.sz[n]!) : "" })) : [];
-  return { op, s, es, yo, pide, dom, dirs, E2, nm, router, v, auto, equipo, areas, luces, setLuces, area, setArea, nota, setNota, code, setCode, marca, setMarca, edad, setEdad, cuando, setCuando, fotos, setFotos, subiendo, error, ocupado, rps, setRps, seguro, setSeguro, zSel, setZSel, lugar, setLugar, setZona, fileRef, P, vehM, vehU, cp, dato, pideTam, tams, fotosM, luzM, pideVin, miss, entrar, subir, enviar, WHEN, como };
+  return { resp, op, s, es, yo, pide, dom, dirs, E2, nm, router, v, auto, equipo, areas, luces, setLuces, area, setArea, nota, setNota, code, setCode, marca, setMarca, edad, setEdad, cuando, setCuando, fotos, setFotos, subiendo, error, ocupado, rps, setRps, seguro, setSeguro, zSel, setZSel, lugar, setLugar, setZona, fileRef, P, vehM, vehU, cp, dato, pideTam, tams, fotosM, luzM, pideVin, miss, entrar, subir, enviar, WHEN, como };
 }
 
 export function PreEstimado({ limpio, ...p }: PropsPreEstimado & { limpio?: boolean }) {

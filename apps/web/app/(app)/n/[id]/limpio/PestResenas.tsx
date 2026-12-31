@@ -12,7 +12,7 @@ import { fotoFondo } from "@tolatino/ui";
 import { useAvisoFallo } from "../../../AvisoFallo";
 import { LineaTr } from "../../../Traducir";
 import { masResenas } from "../acciones-resena";
-import { aspectos, aspNota, aspTit, revWhen, type CtlResenas } from "../Resenas";
+import { aspectos, aspTit, revWhen, type CtlResenas } from "../Resenas";
 import { Cara, enFrase, Notas } from "./Comun";
 
 const E = (es: boolean) => (a: string, b: string) => dosIdiomas(es, a, b);
@@ -22,27 +22,27 @@ const cuando = (d: number, es: boolean) => mayu(bajito(revWhen(d, es)));
 function origen(c: Tarjeta, es: boolean): string | null {
   const T = E(es);
   if (c.src === "vis") return null;
-  if (c.src === "dl") return T("Compra confirmada, delivery", "Confirmed purchase, delivery");
-  if (c.src === "pk") return T("Compra confirmada, para recoger", "Confirmed purchase, pickup");
+  if (c.src === "dl" || c.src === "pk") return T("Compra confirmada", "Confirmed purchase");
   if (c.src === "rsv") return T("Reserva confirmada", "Confirmed reservation");
   return c.pro ? T(`Cita confirmada, con ${c.pro}`, `Confirmed appointment, with ${c.pro}`) : T("Cita confirmada", "Confirmed appointment");
 }
 
 function Resena({ v, c, corta }: { v: CtlResenas; c: Tarjeta; corta?: boolean }) {
-  const { es, r } = v, T = E(es), p = v.card(c, corta ? { summary: true } : {}), o = origen(c, es), h = p.helpful;
+  const { es, r } = v, T = E(es), p = v.card(c), o = origen(c, es), h = p.helpful;
   const util = h ? h.label.replace(/^(Útil|Helpful)/, T("Me sirvió", "Helpful")).replace(/ · (\d+)/, " ($1)") : "", on = !!h?.color && h.color.includes("action");
+  const rango = [c.rango ? (es ? c.rango.es : c.rango.en) : "", c.pts ? T(`+${c.pts} puntos`, `+${c.pts} points`) : ""].filter(Boolean).join(", ");
   return (
     <article className="lcr-rsn" data-mia={p.mine ? "" : undefined} data-resena={c.id}>
       <header><Cara nombre={c.name} /><div><b>{c.name}{p.mine ? `, ${T("tu reseña", "your review")}` : ""}</b>
-        <small><span role="img" aria-label={T(`${c.stars} de 5 estrellas`, `${c.stars} out of 5 stars`)}>{Array.from({ length: c.stars }, (_, i) => <Estrella key={i} s={15} />)}</span> {cuando(c.d, es)}{c.editada ? T(", editada", ", edited") : ""}</small>
-        <small>{enFrase(p.who)}</small></div></header>
+        <small><span role="img" aria-label={T(`${c.stars} de 5 estrellas`, `${c.stars} out of 5 stars`)}>{Array.from({ length: c.stars }, (_, i) => <Estrella key={i} s={15} />)}</span><span>{cuando(c.d, es)}{c.editada ? T(", editada", ", edited") : ""}</span></small>
+        {rango ? <small>{rango}</small> : null}</div></header>
       {o ? <p className="lcr-vrf"><Ic n="ok" s={17} />{o}</p> : <p><small>{T("Visitante", "Visitor")}</small></p>}
-      {p.facts.length ? <ul className="lcr-hechos">{p.facts.map((f) => <li key={f.label} data-tono={f.color.includes("danger") ? "mal" : f.color.includes("open") ? "bien" : undefined}>{f.label}</li>)}</ul> : null}
       <p>{p.body}</p>{p.translate ? <LineaTr t={p.translate} mt={3} /> : null}
-      {p.recommend ? <p className="lc-gris">{p.recommend.label} {p.recommend.text.replace(/ · /g, ", ")}</p> : null}
+      {p.facts.length ? <p className="lc-gris">{p.facts.map((f, i) => (i ? f.label.replace(/^\p{Lu}(?=\p{Ll}| )/u, (l) => l.toLowerCase()) : f.label)).join(", ")}</p> : null}
+      {p.recommend && !corta ? <p className="lc-gris">{p.recommend.label} {p.recommend.text.replace(/ · /g, ", ")}</p> : null}
       {p.photos.length ? <div className="lcr-fot">{p.photos.map((f, i) => <button key={i} type="button" aria-label={T(`Ver foto ${i + 1}`, `See photo ${i + 1}`)} style={{ backgroundImage: f.image }} onClick={f.onClick} />)}</div> : null}
       {p.reply && c.reply ? <div className="lcr-resp"><b>{c.reply.offer ? T(`Quiere arreglarlo, ${r.negocio.name}`, `Wants to make it right, ${r.negocio.name}`) : T(`Respuesta de ${r.negocio.name}`, `Reply from ${r.negocio.name}`)}</b>
-        <small>{cuando(c.reply.d, es)}{c.reply.ed ? T(", editada", ", edited") : ""}</small><div>{p.reply.text}</div></div> : null}
+        {c.reply.ed ? <small>{T("Editada", "Edited")}</small> : null}<div>{p.reply.text}</div></div> : null}
       {h || p.edit || p.report ? <div className="lcr-pie">
         {h ? <button type="button" className="lcr-util" aria-pressed={h.onClick ? on : undefined} disabled={!h.onClick} onClick={h.onClick}><Ic n="gus" s={18} />{util}</button> : null}
         {p.edit ? <button type="button" className="lcr-util" onClick={p.edit.onClick}>{p.edit.label}</button> : null}
@@ -73,17 +73,12 @@ function Pide({ v }: { v: CtlResenas }) {
 }
 const Escribir = ({ v }: { v: CtlResenas }) => v.r.propio ? null : <button type="button" className="lc-b2 lcr-anc" onClick={v.escribir}>{v.r.tengo ? E(v.es)("Ver tu reseña", "See your review") : E(v.es)("Escribir una reseña", "Write a review")}</button>;
 
-/* Cuántas son de alguien que compró, reservó o visitó. En su pestaña y en el Resumen, con 5 reseñas o más. */
-function Verif({ v }: { v: CtlResenas }) {
-  const { r, es } = v, T = E(es), vl = r.negocio.verL, okVer = r.ver > 0 && (!vl || vl.ok != null);
-  return <p className="lcr-ver" data-si={okVer ? "" : undefined}><Ic n={okVer ? "ok" : "gente"} s={17} />{vl ? (okVer ? `${r.ver} ${bajito(vl.ok ?? "")}` : enFrase(vl.no)) : okVer ? T(`${r.ver} verificadas por pedido o reserva`, `${r.ver} verified by order or booking`) : T("Reseñas de visitantes, aún sin pedidos verificados", "Visitor reviews, no verified orders yet")}</p>;
-}
-/* En el Resumen, debajo de las notas: «tu pedido de hoy», las primeras (dos; tres en Free, como las manda el servidor) y el botón (sin reseñas, el botón ya lo pone la página). */
+/* En el Resumen, debajo de las notas: «tu pedido de hoy», las primeras (dos; tres en Free, como las manda el servidor). Escribir una está en su pestaña; sin reseñas, el botón lo pone la página. */
 export function ResenasDeResumen({ v }: { v: CtlResenas }) {
-  return <>{v.r.n >= 5 && v.r.avg != null ? <Verif v={v} /> : null}<Pide v={v} />{v.r.destacadas.map((c) => <Resena key={c.id} v={v} c={c} corta />)}{v.r.n > 0 ? <Escribir v={v} /> : null}</>;
+  return <><Pide v={v} />{v.r.destacadas.map((c) => <Resena key={c.id} v={v} c={c} corta />)}</>;
 }
 
-export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMenu: () => void }) {
+export function PestResenas({ v, desk }: { v: CtlResenas; desk: boolean }) {
   const { r, es } = v, T = E(es);
   const [q, setQ] = useState({ f: "all", star: 0, sort: "rec" });
   const [lista, setLista] = useState<{ cards: Tarjeta[]; n: number; cursor: string | null } | null>(null);
@@ -99,7 +94,7 @@ export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean;
   };
   useEffect(() => { if (r.n > 0) void pedir(q, null, false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cambiar = (o: Partial<typeof q>) => { const nq = { ...q, ...o }; setQ(nq); void pedir(nq, null); };
-  const filt = q.f !== "all" || !!q.star, rich = r.n >= 5 && r.avg != null, asp = aspectos(v).map((x) => ({ k: enFrase(x.k), v: x.v })), vl = r.negocio.verL;
+  const rich = r.n >= 5 && r.avg != null, asp = aspectos(v).map((x) => ({ k: enFrase(x.k), v: x.v })), vl = r.negocio.verL;
   const FL: [string, string][] = [["all", T("Todas", "All")], ...(vl && vl.ok == null ? [] : [["ver", T("Confirmadas", "Verified")] as [string, string]]), ["ph", T("Con fotos", "With photos")],
     ...(r.negocio.pro ? [["reply", T("Con respuesta", "Replied")] as [string, string]] : []), ["crit", T("Críticas, 1 a 3 ★", "Critical, 1 to 3 ★")]];
   const SO: [string, string][] = [["rec", T("Más recientes", "Newest")], ["help", T("Más útiles", "Most helpful")], ["hi", T("Más altas", "Highest")], ["lo", T("Más bajas", "Lowest")]];
@@ -113,22 +108,19 @@ export function PestResenas({ v, desk, onMenu }: { v: CtlResenas; desk: boolean;
   const cuantas = (n: number) => n === 1 ? T("1 reseña", "1 review") : T(`${n} reseñas`, `${n} reviews`);
   return (
     <div data-screen-label={desk ? "Ficha · reseñas · desktop" : "Ficha · reseñas"}>
-      {rich ? <Notas nota={r.avg!} n={r.n} l={cuantas(r.n)} datos={asp} />
+      {rich ? <Notas nota={r.avg!} n={r.n} l={cuantas(r.n)} datos={asp.slice(0, 3)} />
         : r.n ? <div className="lcr-vac"><b>{T(`${r.n} ${r.n === 1 ? "reseña" : "reseñas"} en To'Latino`, `${r.n} ${r.n === 1 ? "review" : "reviews"} on To'Latino`)}</b><p className="lc-gris">{T("Con menos de 5 reseñas no mostramos promedio.", "With fewer than 5 reviews we show no average.")}</p></div>
         : <div className="lcr-vac"><b>{T("Aún sin reseñas", "No reviews yet")}</b><p className="lc-gris">{T("¿Ya fuiste? Cuéntanos cómo te fue.", "Been there? Tell us how it went.")}</p></div>}
-      {rich ? <Verif v={v} /> : null}
-      {asp.length ? <p className="lcr-nota">{rich ? null : <><b>{enFrase(aspTit(v))}: </b>{asp.map((a) => `${a.k} ${a.v}`).join(", ")}. </>}{aspNota(v)}</p> : null}
-      {rich ? <div className="lcr-barras" role="group" aria-label={T("Filtrar por estrellas", "Filter by stars")}>{r.bars.map(([n, p]) => <button key={n} type="button" aria-pressed={q.star === n} aria-label={T(`${n} estrellas, ${p}%`, `${n} stars, ${p}%`)} onClick={() => cambiar({ star: q.star === n ? 0 : n })}><span>{n} ★</span><i><i style={{ width: `${p}%` }} /></i><span>{p}%</span></button>)}</div> : null}
+      {asp.length && !rich ? <p className="lcr-nota"><b>{enFrase(aspTit(v))}: </b>{asp.map((a) => `${a.k} ${a.v}`).join(", ")}.</p> : null}
       {r.temas?.length ? <div data-bloque="temas"><h3>{T("Lo que más mencionan", "What people mention most")}</h3><ul className="lcr-temas">{r.temas.map((x) => <li key={x.k}>{enFrase(es ? x.es : x.en)}, {x.n}</li>)}</ul><p className="lcr-nota">{T("Cuántas reseñas lo mencionan. Sale de lo que escriben los clientes.", "How many reviews mention it. Taken from what customers write.")}</p></div> : null}
       {r.prompt ? <Pide v={v} /> : <Escribir v={v} />}
-      {r.top.length ? <><h3>{T("Los más recomendados", "Most recommended")}</h3><div className="lc-riel lcr-top">{r.top.map((d) => <button key={d.id} type="button" onClick={onMenu}><i style={d.ph ? { backgroundImage: fotoFondo(d.ph, 240) } : undefined} /><b>{es ? d.name.es : d.name.en || d.name.es}</b><small>{d.n}{T(" la recomiendan", " recommend it")}</small></button>)}</div></> : null}
       {r.n > 0 ? <>
-        <div className="lcn-chips" role="group" aria-label={T("Filtros", "Filters")} style={{ marginTop: 14 }}>{FL.map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={q.f === k} onClick={() => cambiar({ f: k })}>{l}</button>)}</div>
-        <div className="lcr-cnt"><b>{lista ? (filt ? T(`${cuantas(lista.n)} con estos filtros`, `${cuantas(lista.n)} with these filters`) : cuantas(lista.n)) : ""}</b>
+        <div className="lcn-chips" role="group" aria-label={T("Filtros", "Filters")} style={{ marginTop: 14 }}>{FL.map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={q.f === k && !q.star} onClick={() => cambiar({ f: k, star: 0 })}>{l}</button>)}
+          {[5, 4, 3, 2, 1].map((n) => <button key={n} type="button" className="lcn-chip" aria-pressed={q.star === n} onClick={() => cambiar({ f: "all", star: q.star === n ? 0 : n })}>{n === 1 ? T("1 estrella", "1 star") : T(`${n} estrellas`, `${n} stars`)}</button>)}</div>
+        <div className="lcr-cnt"><b>{lista ? cuantas(lista.n) : ""}</b>
           <label>{T("Ordenar", "Sort")} <select value={q.sort} onChange={(e) => cambiar({ sort: e.target.value })}>{SO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></div>
-        {filt ? <button type="button" className="lc-lnk" onClick={() => cambiar({ f: "all", star: 0 })}>{T("Quitar filtros", "Clear filters")}</button> : null}
         {(lista?.cards ?? []).map((c) => <Resena key={c.id} v={v} c={c} />)}
-        {lista && !lista.cards.length ? <div className="lcr-vac"><b>{T("Ninguna reseña con estos filtros", "No reviews with these filters")}</b><p className="lc-gris">{T("Prueba con otros o quítalos.", "Try others or clear them.")}</p></div> : null}
+        {lista && !lista.cards.length ? <p className="lc-gris lcr-vac">{T("No hay reseñas así todavía.", "No reviews like that yet.")}</p> : null}
         {lista?.cursor ? <button type="button" className="lc-b2 lcr-anc" disabled={cargando} onClick={() => pedir(q, lista.cursor)}>{T("Ver más reseñas", "See more reviews")}</button> : null}</> : null}
       <div className="lcr-como"><h3>{T("Cómo funcionan las reseñas", "How reviews work")}</h3><ul>{como.map(([ic, t, z]) => <li key={ic}><Ic n={ic as "ok"} s={18} /><span><b>{t}</b> {z}</span></li>)}</ul></div>
       {fallo}

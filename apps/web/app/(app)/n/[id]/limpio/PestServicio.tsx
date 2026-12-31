@@ -6,7 +6,7 @@ import { Foto } from "@tolatino/ui";
 import { Hoja, Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { useState, type ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { Cara, enFrase, FilaServicio } from "./Comun";
+import { alMes, Cara, enFrase, FilaServicio } from "./Comun";
 
 /* Los nombres de icono que traen las notas de hoy, dichos con los trazos del estilo nuevo. */
 const TRAZO: Record<string, TrazoLc> = { shield: "escu", verified: "escu", law: "escu", emergency: "ale", warning: "ale", ban: "x", language: "msj", bubble: "msj", chat: "msj", wifi: "msj", dollar: "tarj", card: "tarj", calendar: "cal", dateFree: "cal", clock: "hora",
@@ -29,11 +29,11 @@ export const Renglon = ({ a, b }: { a: ReactNode; b?: ReactNode }) => <div class
 
 export type FilaD = { id: string; nombre: string; meta?: string; desc?: string; precio?: string; foto?: string | null; cta?: string; al?: () => void; ver?: () => void; extra?: ReactNode };
 export type SecD = { title: string; items: FilaD[] };
-function FilaS({ x }: { x: FilaD }) {
+export function FilaS({ x }: { x: FilaD }) {
   const meta = x.meta ? enFrase(x.meta) : "";
   /* Sin descripción ni nada aparte, es la fila común. La descripción se recorta a 3 renglones; lo de abajo (donativo, depósito, cupo), nunca. */
   if (!x.desc && !x.extra && !(x.al && x.ver)) return <FilaServicio nombre={x.nombre} meta={meta} precio={x.precio} foto={x.foto} escoger={x.cta} al={x.al} />;
-  const dentro = <><span><b>{x.nombre}</b>{x.desc ? <small className="lcs-desc">{x.desc}</small> : null}{meta ? <small>{meta}</small> : null}{x.precio ? <em>{x.precio}</em> : null}{x.extra}</span>{x.foto ? <span className="lcs-mini" aria-hidden="true"><Foto src={x.foto} alt="" ancho={64} /></span> : null}</>;
+  const dentro = <><span><b>{x.nombre}</b>{x.desc ? <small className="lcs-desc">{x.desc}</small> : null}{meta ? <small>{meta}</small> : null}{x.precio ? <em>{alMes(x.precio)}</em> : null}{x.extra}</span>{x.foto ? <span className="lcs-mini" aria-hidden="true"><Foto src={x.foto} alt="" ancho={96} /></span> : null}</>;
   /* Dos toques distintos (abrir la hoja, o «Cómo llegar»/«Llamar» directo): la fila se parte en dos botones. */
   if (x.al && x.ver) return <div className="lcn-sv lcs-doble" data-servicio=""><button type="button" onClick={x.ver}>{dentro}</button><button type="button" className="lc-b2" onClick={x.al}>{x.cta}</button></div>;
   const boton = x.al && x.cta ? <span className="lc-b2">{x.cta}</span> : null;
@@ -61,7 +61,7 @@ export type Pie = { k?: string; v?: string; cta: string; al: () => void; ic?: st
 export function HojaSvc({ es, pantalla, t, foto, fotos, cerrar, pie, children }: { es: boolean; pantalla: string; t: string; foto?: string | null; fotos?: string[]; cerrar: () => void; pie?: Pie | null; children: ReactNode }) {
   return (
     <Hoja t={t} cerrarL={dosIdiomas(es, "Cerrar", "Close")} onCerrar={cerrar} data-screen-label={pantalla}
-      pie={pie ? <div className="lcs-pief">{pie.falta ? <span className="lcs-falta" data-te-falta="">{pie.falta.replace(/ · /g, ", ")}</span> : null}<div className="lcs-pie">{pie.v ? <span>{pie.k ? <small>{pie.k}</small> : null}<b>{pie.v}</b></span> : null}
+      pie={pie ? <div className="lcs-pief">{pie.falta ? <span className="lcs-falta" data-te-falta="">{pie.falta.replace(/ · /g, ", ")}</span> : null}<div className="lcs-pie">{pie.v ? <span>{pie.k ? <small>{pie.k}</small> : null}<b>{alMes(pie.v)}</b></span> : null}
         <button type="button" className="lc-gde" data-rojo={pie.rojo ? "" : undefined} disabled={pie.off} onClick={pie.al}>{pie.ic ? <Ic n={trazo(pie.ic)} s={20} /> : null}{pie.cta}</button></div></div> : undefined}>
       {foto ? <span className="lcs-foto" aria-hidden="true"><Foto src={foto} alt="" ancho={560} /></span> : null}
       {fotos && fotos.length ? <div className="lcs-minis" aria-hidden="true">{fotos.map((u) => <Foto key={u} src={u} alt="" ancho={88} />)}</div> : null}
@@ -69,13 +69,13 @@ export function HojaSvc({ es, pantalla, t, foto, fotos, cerrar, pie, children }:
     </Hoja>
   );
 }
-export const Precio = ({ v, s, children }: { v: ReactNode; s?: ReactNode; children?: ReactNode }) => <div className="lcs-precio"><b>{v}</b>{s ? <span>{s}</span> : null}{children}</div>;
+export const Precio = ({ v, s, children }: { v: ReactNode; s?: ReactNode; children?: ReactNode }) => <div className="lcs-precio"><b>{typeof v === "string" ? alMes(v) : v}</b>{s ? <span>{s}</span> : null}{children}</div>;
 
 /* Elegir uno (o marcar varios): filas con su botón redondo o su casilla. */
 export type Op = { id: string; t: string; s?: string; d?: string; on: boolean; al: () => void };
 export function Elegir({ t, s, nombre, varios, L, extra }: { t: string; s?: ReactNode; nombre: string; varios?: boolean; L: Op[]; extra?: ReactNode }) {
   return <div className="lcs-g" role={varios ? "group" : "radiogroup"} aria-label={t}><h3>{t}</h3>{s ? <small>{s}</small> : null}
-    {L.map((o) => <label key={o.id} className="lcn-opc"><input type={varios ? "checkbox" : "radio"} name={nombre} checked={o.on} onChange={o.al} onClick={varios ? undefined : () => { if (o.on) o.al(); }} /><span><b>{o.t}</b>{o.s ? <small>{o.s}</small> : null}</span>{o.d ? <b>{o.d}</b> : null}</label>)}{extra}</div>;
+    {L.map((o) => <label key={o.id} className="lcn-opc"><input type={varios ? "checkbox" : "radio"} name={nombre} checked={o.on} onChange={o.al} onClick={varios ? undefined : () => { if (o.on) o.al(); }} /><span><b>{o.t}</b>{o.s ? <small>{o.s}</small> : null}</span>{o.d ? <b>{alMes(o.d)}</b> : null}</label>)}{extra}</div>;
 }
 /* Píldoras para escoger un dato (la casa, el seguro, la fecha). */
 export const Pildoras = ({ t, L, ayuda }: { t: string; L: { l: string; on: boolean; al: () => void }[]; ayuda?: ReactNode }) =>

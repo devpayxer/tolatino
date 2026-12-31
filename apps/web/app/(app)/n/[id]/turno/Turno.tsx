@@ -12,6 +12,8 @@ import { apodoOk, limpiaApodo, PERSONAS_MAX, personasTexto, type DiaTurnos } fro
 import { turnoApartar } from "./acciones";
 
 const TurnoL = dynamic(() => import("./TurnoL").then((m) => m.TurnoL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useTurno)
+/* Solo el diseño nuevo: la foto del lugar y el turno que la persona ya tiene. */
+export type ExtraTurno = { foto?: string | null; mio?: { ymd: string; min: number; nombre: string; aqui: boolean } | null };
 export type PropsTurno = Parameters<typeof useTurno>[0];
 export function useTurno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es: boolean; negocio: { id: string; nombre: string }; dias: DiaTurnos[]; yo: boolean; tengo: boolean; vuelve: string | null; primero: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [ocupado, start] = useTransition();
@@ -27,8 +29,8 @@ export function useTurno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es
   return { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar };
 }
 
-export function Turno({ limpio, ...p }: PropsTurno & { limpio?: boolean }) {
-  return limpio ? <TurnoL {...p} /> : <TurnoDeSiempre {...p} />;
+export function Turno({ limpio, foto, mio, ...p }: PropsTurno & { limpio?: boolean } & ExtraTurno) {
+  return limpio ? <TurnoL {...p} foto={foto} mio={mio} /> : <TurnoDeSiempre {...p} />;
 }
 function TurnoDeSiempre(p: PropsTurno) {
   const { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar } = useTurno(p);

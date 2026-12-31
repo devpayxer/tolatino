@@ -23,3 +23,6 @@
 [data-lc] .lcs-num{width:48px;height:48px;border-radius:14px;background:var(--s);text-align:center;font-weight:700}[data-lc] .lcs-num[aria-checked=true]{background:var(--t);color:var(--b)}
 [data-lc] .lcs-compara{border:1.5px dashed var(--tl-lim-pildora);border-radius:18px;padding:14px 16px;display:grid;gap:10px}[data-lc] .lcs-compara>.lc-b2{width:100%;white-space:normal}
 [data-lc] .lcs-red{display:flex;flex-direction:column;gap:8px}[data-lc] .lcs-red>.lc-b2,[data-lc] .lcs-red>.lc-b1{min-height:50px;border-radius:25px;width:100%;white-space:normal}
+/* «Sabe el precio antes» y la emergencia. */
+[data-lc] .lcs-emer{display:flex;align-items:center;gap:13px;width:100%;min-height:62px;padding:13px 16px;border-radius:18px;background:var(--tl-lim-rojo-suave);color:var(--tl-lim-rojo);margin:0 0 18px;box-sizing:border-box}.lcs-emer>span{flex:1;min-width:0}.lcs-emer b{display:block}[data-lc] .lcs-emer small{color:inherit}
+[data-lc] .lcs-antes>span[aria-hidden]{width:46px;height:46px;flex:none!important;display:grid;place-items:center}.lcs-antes>span[aria-hidden] svg{max-width:46px;max-height:46px}

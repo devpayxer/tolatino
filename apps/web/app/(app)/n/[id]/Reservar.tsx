@@ -93,6 +93,8 @@ export function useRsv(r: RsvPublica | null, es: boolean, sesion: boolean, edita
     // 6i · Grupo grande en un restaurante que recibe eventos privados.
     onEvp: () => router.push(`/n/${r.negocio.id}/evento-privado${p ? `?p=${p}` : ""}`),
     // Cambiar una reservación ya confirmada (no una solicitud): la actual sigue en pie hasta que confirmen el cambio.
+    // La página solo trae una reservación del cliente: si la que cambia es otra, no se dice en qué va.
+    editSabe: !!editar && r.mia?.numero === editar,
     editConf: !!editar && r.mia?.numero === editar && r.mia.st === "ok" ? r.mia : null,
     qp, setQp, Q,
     barLabel: selOk != null ? `${diaL(dia.ymd, i, es)} · ${hora(selOk)}` : E2("Reservar mesa", "Book a table"),

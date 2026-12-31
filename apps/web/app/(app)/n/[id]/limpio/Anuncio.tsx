@@ -27,4 +27,6 @@ export function Abierto({ t, fotos, precio, al, sub, tres, es, cerrar, comparte,
     {tres?.length ? <div className="lct-tres">{tres.map(([k, v]) => <div key={k}><b>{v}</b><small>{k}</small></div>)}</div> : null}
     {children}</Hoja>;
 }
+/* De quién es el anuncio: tocarlo vuelve a su página, que está debajo. */
+export const Quien = ({ foto, nombre, s, al }: { foto: string | null; nombre: string; s: string; al: () => void }) => <button type="button" className="lct-quien" onClick={al}><span>{foto ? <Foto src={foto} alt="" ancho={52} /> : <Ic n="tienda" />}</span><span><b>{nombre}</b><small>{s}</small></span><Ic n="sig" s={20} /></button>;
 export const Caja = ({ t, children, ...p }: { t: string; children: ReactNode; [k: `data-${string}`]: string | undefined }) => <section {...p}><h2>{t}</h2><div className="lct-caj">{children}</div></section>;

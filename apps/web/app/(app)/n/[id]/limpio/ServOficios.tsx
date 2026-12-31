@@ -2,7 +2,8 @@
 /* 30 dic (MG) · Talleres y servicios del hogar en la página nueva. El gancho (useOficio), las reglas del botón (modoDe, etiquetaBase), el total y el depósito son los de Oficios.tsx;
    aquí solo cambia el dibujo. El servidor recalcula todo al enviar. */
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Ic } from "@tolatino/ui/limpio-cliente";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
 import { usd as dinero, enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
@@ -30,15 +31,39 @@ function Mio({ v, sz, cp = v.cp }: { v: Of; sz?: boolean; cp?: Of["cp"] }) {
     accion={tiene ? E2("Cambiar", "Change") : E2("Agregar", "Add")} al={() => v.setSheet(auto ? "veh" : "casa")} />;
 }
 
-export function OfTabL({ v, desk }: { v: Of; desk: boolean }) {
+/* «Hasta 5 cuartos, con filtro. 30 min»: lo que escribió el negocio y cuánto dura. Sin descripción, el detalle de siempre. Lo que cambia el precio (mínimo, recargo) sigue en su hoja. */
+export function metaOficio(v: Of, id: string, meta?: string) {
+  const s = v.op.servicios.find((x) => x.id === id), d = s ? v.nm(s.desc).trim().replace(/\.$/, "") : "";
+  return !d || /TODAVÍA NO|NOT YET|NO HOME/.test(meta ?? "") ? meta : `${d}.${s?.dur ? ` ${s.dur} min` : ""}`;
+}
+export function OfTabL({ v, desk, dib }: { v: Of; desk: boolean; dib?: DibujosPrecio }) {
   const { E2 } = v;
   const fila = (it: Of["top"][number]): FilaD => {
     const llama = !v.op.can || it.llama || (it.k === "grua" && !it.desp) || it.k === "emer";
     const cta = it.emer && it.lbl ? it.lbl : llama ? E2("Llamar", "Call") : it.walk ? E2("Ver", "See") : it.lbl && !/^(Reservar|Book)$/.test(it.lbl) ? it.lbl : E2("Escoger", "Choose");
-    return { id: it.id, nombre: it.name, meta: it.meta, precio: it.pm ? E2("Pregunta el precio", "Ask for the price") : it.price, foto: it.foto, cta, al: () => v.abrir(it.id),
+    return { id: it.id, nombre: it.name, meta: metaOficio(v, it.id, it.meta), precio: it.pm ? E2("Pregunta el precio", "Ask for the price") : it.price, foto: null, cta, al: () => v.abrir(it.id),
       extra: it.pm ? <u data-pm="">{E2("El precio depende de la medida", "The price depends on the tire size")}</u> : null };
   };
-  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} arriba={<Mio v={v} />} notas={v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))} />;
+  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} notas={v.notes.filter(([ic]) => ic === "emergency")} secs={[{ title: "", items: v.secs.flatMap((s) => s.items).map(fila) }]} despues={desk ? null : <SabePrecio v={v} dib={dib} />} />;
+}
+
+/* «Sabe el precio antes» y la emergencia, como en el dibujo. Cada entrada sale solo si algún servicio la admite (las mismas reglas de su hoja) y abre su página con ese servicio. */
+export type DibujosPrecio = Partial<Record<"fotos" | "compara" | "pieza" | "mover" | "compra", ReactNode>>;
+export function SabePrecio({ v, dib }: { v: Of; dib?: DibujosPrecio }) {
+  const router = useRouter(), { op, E2, auto } = v, S = op.servicios.map((s) => ({ s, m: modoDe(op, s, !!v.tienda) })), b = op.negocio.id;
+  const urge = S.find((x) => x.m.emer || x.m.desp), abre = op.can && !op.cotOff;
+  const pre = abre ? S.find(({ s, m }) => (PRE_K[op.rubro] ?? []).includes(s.k) && !m.nodom && !m.pm) : undefined;
+  const pq = abre && !op.solOff.pq ? S.find(({ s, m }) => admitePq(op.rubro, s.k, { cta: s.cta }) && !m.nodom) : undefined;
+  const pz = abre && auto && !op.solOff.pz ? S.find(({ s }) => admitePz({ cta: s.cta })) : undefined;
+  if (!urge && !pre && !pq && !pz) return null;
+  const F = ({ d, t, x, al }: { d: ReactNode; t: string; x: string; al: () => void }) => <button type="button" className="lcn-con lcs-antes" onClick={al}><span aria-hidden="true">{d}</span><span><b>{t}</b><small>{x}</small></span><Ic n="sig" s={20} /></button>;
+  return <section className="lcn-blq" data-screen-label="Resumen · sabe el precio antes">
+    {urge ? <button type="button" className="lcs-emer" onClick={() => router.push(auto ? `/emergencia?r=auto&b=${b}` : `/emergencia?b=${b}`)}><Ic n="rayo" s={24} lleno /><span><b>{auto ? E2("¿Te quedaste en la carretera?", "Stuck on the road?") : E2("¿Es una emergencia?", "Is it an emergency?")}</b><small>{E2("Pide ayuda ahora, a toda hora", "Get help now, any time")}</small></span><Ic n="sig" s={20} /></button> : null}
+    {pre || pq || pz ? <><div className="lc-st"><h2>{E2("Sabe el precio antes", "Know the price first")}</h2></div>
+      {pre ? <F d={dib?.fotos} t={E2("Manda fotos", "Send photos")} x={E2("Te dan un precio, gratis", "They give you a price, free")} al={() => router.push(`/n/${b}/preestimado?s=${pre.s.id}`)} /> : null}
+      {pq ? <F d={dib?.compara} t={E2("Compara", "Compare")} x={auto ? E2("La misma pregunta a hasta tres talleres", "The same question to up to three shops") : E2("La misma pregunta a hasta tres negocios", "The same question to up to three businesses")} al={() => router.push(`/n/${b}/presupuestos?s=${pq.s.id}`)} /> : null}
+      {pz ? <F d={dib?.pieza} t={E2("Pregunta por una pieza", "Ask about a part")} x={E2("Te dicen si la tienen y te la guardan", "They tell you if they have it and hold it")} al={() => router.push(`/n/${b}/pieza?s=${pz.s.id}`)} /> : null}</> : null}
+  </section>;
 }
 
 /* La hoja del servicio. */
@@ -55,9 +80,9 @@ export function OfHojaL({ v }: { v: Of }) {
   const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
   const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
   const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
-  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("Elige 1, cambia el precio", "Choose 1, changes the price"), done: q.sz != null,
+  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("Escoge 1, cambia el precio", "Choose 1, changes the price"), done: q.sz != null,
     opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
-  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("Elige 1", "Choose 1"), done: sel != null,
+  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("Escoge 1", "Choose 1"), done: sel != null,
     opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? `, ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
   if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`Te lo devuelven en ${a.days[0]}–${a.days[1]} días`, `Back in ${a.days[0]}–${a.days[1]} days`) : op.tool.cut ? E2(`Hoy, si lo dejas antes de las ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `Today, if dropped off by ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("Cuándo te lo devuelven", "When you get it back")),
     done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
@@ -67,7 +92,7 @@ export function OfHojaL({ v }: { v: Of }) {
   const conPre = v.pre?.svc === s.id, marcas = marcasDichas(s.marcas, es);
   const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo, nodom } = modoDe(op, s, !!v.tienda, conPre);
   const cta = etiquetaBase(op, s, es, !!v.tienda, false, conPre) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
-    : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Elige otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
+    : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Escoge: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Escoge otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Escoger día y hora", "Choose day and time") : E2("Escoger franja", "Choose a time window"));
   const go = () => {
     if (desp) return router.push(`/emergencia?r=auto&b=${op.negocio.id}${a.sym?.find((k) => k.startsWith("u:")) ? `&ek=${encodeURIComponent(a.sym.find((k) => k.startsWith("u:"))!)}` : ""}`);
     if (emer) return router.push(`/emergencia?b=${op.negocio.id}${a.sym?.[0] ? `&ek=${encodeURIComponent(a.sym[0])}` : ""}`);
@@ -128,11 +153,11 @@ function FormVehiculoL({ es, f, setF, vin, errC, setErrC }: PropsFormVeh) {
   const { E2, M, anios, viejos, antes, setAntes, viejo, sugerida, miMal, gomaDice, setEscribe, gomaT } = useFormVehiculo(es, f), otraMk = !!f.mk && !TOPV.includes(f.mk);
   return <>
     <Pildoras t={E2("Marca", "Make")} L={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, al: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })), { l: otraMk ? mkName(f.mk, es) : E2("Otra marca", "Other make"), on: otraMk, al: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
-    {f.mkOpen ? <div className="lcs-campo"><select className="lcs-in" aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })}><option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select></div> : null}
+    {f.mkOpen ? <div className="lcs-campo"><select className="lcs-in" aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })}><option value="">{E2("Escoge la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select></div> : null}
     {M ? <Pildoras t={E2("Modelo", "Model")} L={[...M.map(([n, sz]) => ({ l: n, on: f.model === n, al: () => setF({ ...f, model: n, sz, tire: f.model === n ? f.tire : "" }) })), ...(f.model && !M.some((m) => m[0] === f.model) ? [{ l: f.model, on: true, al: () => setF({ ...f, model: f.model }) }] : [])]} />
       : f.mk ? <CampoLf l={f.mk === "otra" ? E2("Marca y modelo", "Make and model") : E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} /> : null}
     <Pildoras t={E2("Año", "Year")} L={[...anios.map((y) => ({ l: String(y), on: f.y === y, al: () => { setAntes(false); setF({ ...f, y }); } })), { l: viejo ? String(f.y) : E2("Más antiguo", "Older"), on: viejo, al: () => setAntes(!antes) }]} />
-    {antes ? <div className="lcs-campo"><select className="lcs-in" aria-label={E2("Año, antes de 2000", "Year, before 2000")} value={viejo ? String(f.y) : ""} onChange={(e) => { setAntes(false); setF({ ...f, y: e.target.value ? Number(e.target.value) : f.y }); }}><option value="">{E2("Elige el año", "Pick the year")}</option>{viejos.map((y) => <option key={y} value={y}>{y}</option>)}</select></div> : null}
+    {antes ? <div className="lcs-campo"><select className="lcs-in" aria-label={E2("Año, antes de 2000", "Year, before 2000")} value={viejo ? String(f.y) : ""} onChange={(e) => { setAntes(false); setF({ ...f, y: e.target.value ? Number(e.target.value) : f.y }); }}><option value="">{E2("Escoge el año", "Pick the year")}</option>{viejos.map((y) => <option key={y} value={y}>{y}</option>)}</select></div> : null}
     <CampoLf l={E2("Millaje (si quieres)", "Mileage (optional)")} inputMode="numeric" value={f.mi} error={miMal} onChange={(e) => setF({ ...f, mi: tecleo(e.target.value).slice(0, 12) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} />
     <Pildoras t={E2("Tipo", "Type")} L={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, al: () => setF({ ...f, sz: k }) }))} />
     <CampoLf l={E2("Medida de las gomas (si quieres)", "Tire size (optional)")} value={f.tire} onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onChange={(e) => setF({ ...f, tire: e.target.value.toUpperCase().slice(0, 20) })} placeholder={E2("Ej.: 225/65R17", "E.g. 225/65R17")} error={gomaDice ? gomaT : null} ayuda={gomaDice ? undefined : gomaT} />
