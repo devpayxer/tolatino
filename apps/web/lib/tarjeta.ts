@@ -16,8 +16,15 @@ export function hora12(hm: string) {
 }
 const min = (hm: string) => { const [h = 0, m = 0] = hm.split(":").map(Number); return h * 60 + m; };
 
+/* Un texto en dos idiomas de category_attrs: guardado como [es, en] o como { es, en } (hay negocios de las dos formas). Si falta un idioma sale el otro; sin ninguno, null y
+   ese dato no se pinta. 31 dic: la licencia en la segunda forma daba un chip sin texto, que tumbaba Negocios y Buscar en la app nueva. */
+function enIdioma(x: unknown, lang: Lang): string | null {
+  const [es, en] = Array.isArray(x) ? x : x && typeof x === "object" ? [(x as { es?: unknown }).es, (x as { en?: unknown }).en] : [];
+  return (lang === "es" ? [es, en] : [en, es]).find((s): s is string => typeof s === "string" && s.trim() !== "") ?? null;
+}
+
 /* «Abierto · hasta 8 PM» · «Cerrado · abre 11 AM» · «Cerrado · abre vie 8 AM» · «Abierto · 24 horas». */
-export function estado(dias: Dia[], ahora: { dow: number; hm: string }, abierto: boolean, lang: Lang, nota?: { es: string; en: string } | null, cerradoHoy = false, cerradoTemp = false) {
+export function estado(dias: Dia[], ahora: { dow: number; hm: string }, abierto: boolean, lang: Lang, nota?: { es?: string; en?: string } | null, cerradoHoy = false, cerradoTemp = false) {
   const es = lang === "es";
   if (cerradoTemp) return { open: false, text: es ? "Cerrado temporalmente" : "Temporarily closed" }; // To'Latino lo cerró unos días
   if (cerradoHoy) {
@@ -28,7 +35,8 @@ export function estado(dias: Dia[], ahora: { dow: number; hm: string }, abierto:
     }
     return { open: false, text: es ? "Cerrado hoy" : "Closed today" };
   }
-  if (nota) { const x = nota[lang]; return { open: true, text: x.charAt(0).toUpperCase() + x.slice(1) }; }
+  const dicho = enIdioma(nota, lang);
+  if (dicho) return { open: true, text: dicho.charAt(0).toUpperCase() + dicho.slice(1) };
   const t = min(ahora.hm), de = (d: number) => dias.find((x) => x.weekday === ((d % 7) + 7) % 7);
   if (abierto) {
     const hoy = de(ahora.dow), ayer = de(ahora.dow - 1);
@@ -88,22 +96,20 @@ export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: 
   return pide ? ordenar : { label: E2("Ver menú", "View menu"), icon: "restaurant", accion: "ficha" };
 }
 
-type BiOpt = { es?: string; en?: string } | undefined;
 /* Chips de la tarjeta: tiempo, costo y el dato verificado propio de cada categoría. */
 export function chipsTarjeta(cat: string, pro: boolean, tags: string[], attrs: Record<string, unknown>, lang: Lang) {
-  const es = lang === "es", tj = (attrs.tarjeta ?? {}) as { eta?: BiOpt; fee?: BiOpt };
+  const es = lang === "es", tj = (attrs.tarjeta ?? {}) as { eta?: unknown; fee?: unknown };
   const out: { variant: string; label: string }[] = [];
   // Vitrina (AK) · «Pickup 20 min» es una CARACTERÍSTICA (chip gris), no un horario libre: el verde («slot») es solo para horas libres de Booking.
-  if (tj.eta?.[lang]) out.push({ variant: "feature", label: tj.eta[lang]! });
-  if (tj.fee?.[lang]) out.push({ variant: "feature", label: tj.fee[lang]! });
+  for (const x of [enIdioma(tj.eta, lang), enIdioma(tj.fee, lang)]) if (x) out.push({ variant: "feature", label: x });
   if (!pro) return out;
   const v = (label: string) => out.push({ variant: "verified", label });
   if (cat === "NEG-SALUD" && tags.includes("medesp")) v(es ? "El médico habla español" : "Doctor speaks Spanish");
-  const licL = attrs.licL as [string, string] | undefined;
+  const licL = enIdioma(attrs.licL, lang);
   // Solo con una licencia VERIFICADA (la marca «lic» la pone el servidor al verificarla: licencias_refrescar).
-  if (cat === "NEG-PRO" && licL && tags.includes("lic")) v(licL[es ? 0 : 1]);
-  const nt = attrs.nt as { edad?: number; dress?: [string, string] } | undefined;
-  if (cat === "NEG-NOCHE" && nt) v(`${es ? "Edad " : "Age "}${nt.edad}+${nt.dress ? " · " + nt.dress[es ? 0 : 1] : ""}`);
+  if (cat === "NEG-PRO" && licL && tags.includes("lic")) v(licL);
+  const nt = attrs.nt as { edad?: number; dress?: unknown } | undefined, vestir = enIdioma(nt?.dress, lang);
+  if (cat === "NEG-NOCHE" && nt) v(`${es ? "Edad " : "Age "}${nt.edad}+${vestir ? " · " + vestir : ""}`);
   if (cat === "NEG-MERC" && tags.includes("pesa")) v(es ? "Pesan delante de ti" : "Weighed in front of you");
   const edad = attrs.edad as [number, number] | undefined;
   if (cat === "NEG-NINOS" && Array.isArray(edad))
