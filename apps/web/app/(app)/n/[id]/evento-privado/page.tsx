@@ -1,3 +1,4 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { notFound } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -15,5 +16,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const x = await paginaEvp(id, u?.id ?? null);
   if (!x) notFound();
   const p0 = /^\d{1,3}$/.test(sp.p ?? "") ? Number(sp.p) : 0;
-  return <PedirEvp x={x} es={lang === "es"} p0={p0} />;
+  return <PedirEvp limpio={await clienteLimpio()} x={x} es={lang === "es"} p0={p0} />;
 }

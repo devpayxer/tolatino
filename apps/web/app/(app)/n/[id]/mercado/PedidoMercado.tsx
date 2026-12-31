@@ -5,6 +5,7 @@
    calcular y decide. Compuesto con el sistema de diseño (Button, Icon, MetodoPago). */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { OpcionesMerc } from "@/lib/mercado";
@@ -34,7 +35,9 @@ const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 const T17 = "font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]";
 
-export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+const MercadoL = dynamic(() => import("./MercadoL").then((m) => m.MercadoL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePedidoMercado)
+export type PropsPedidoMercado = Parameters<typeof usePedidoMercado>[0];
+export function usePedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [cart, setCart] = useState<CarritoMerc | null>(null), [listo, setListo] = useState(false);
@@ -85,12 +88,13 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const faltaMin = modo === "delivery" && o.min > sub0 ? o.min - sub0 : 0;
   const quitar = (linea: CarritoMerc["lines"][number]) => { if (!cart) return; const n = { ...cart, lines: cart.lines.filter((l) => l !== linea) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); };
   const fr = (o.dias.find((d) => d.k === dia)?.[modo === "pickup" ? "pk" : "dl"] ?? []);
-  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, ...sinT.map((x) => sinTasa(x.p.name)[es ? "es" : "en"]), ...malas.map((x) => E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)), o.paro ? o.paro.t[es ? "es" : "en"] : !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
-    modo === "delivery" && (!o.dir || !o.dir.dentro) ? E2("Una dirección dentro de la zona", "An address inside the area") : null, modo === "delivery" && local ? E2("El envío se paga con tarjeta", "Delivery is paid by card") : null,
-    soloP || null, buscaDrive ? E2("Un momento: estamos viendo el costo del envío", "One moment: checking the delivery cost") : null, OD && !avisosDD ? E2("Aceptar los avisos de entrega de DoorDash", "Accept DoorDash’s delivery messages") : null,
-    !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null,
-    conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null,
-    conAlcohol && (!confirmaE || (vigenteE !== true && estadoFecha(fechaN) !== "ok")) ? E2("Confirmar tu edad (21 o más)", "Confirm your age (21 or older)") : null].filter((x): x is string => !!x);
+  // Cada falta con el paso donde se arregla (0 el pedido, 1 cuándo, 2 revisar): el diseño nuevo va paso a paso; el de siempre enseña la lista entera, en este orden.
+  const faltaEn: [number, string | null][] = [[0, !lineas.length ? E2("Agrega productos", "Add products") : null], ...sinT.map((x): [number, string] => [0, sinTasa(x.p.name)[es ? "es" : "en"]]), ...malas.map((x): [number, string] => [0, E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)]), [1, o.paro ? o.paro.t[es ? "es" : "en"] : !hora ? E2("Elige la hora", "Pick the time") : null], [0, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null],
+    [0, modo === "delivery" && (!o.dir || !o.dir.dentro) ? E2("Una dirección dentro de la zona", "An address inside the area") : null], [2, modo === "delivery" && local ? E2("El envío se paga con tarjeta", "Delivery is paid by card") : null],
+    [0, soloP || null], [2, buscaDrive ? E2("Un momento: estamos viendo el costo del envío", "One moment: checking the delivery cost") : null], [2, OD && !avisosDD ? E2("Aceptar los avisos de entrega de DoorDash", "Accept DoorDash’s delivery messages") : null],
+    [2, !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null],
+    [2, conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null],
+    [2, conAlcohol && (!confirmaE || (vigenteE !== true && estadoFecha(fechaN) !== "ok")) ? E2("Confirmar tu edad (21 o más)", "Confirm your age (21 or older)") : null]], miss = faltaEn.flatMap(([, x]) => (x ? [x] : [])), falta0 = faltaEn.find(([n, x]) => n === 0 && x)?.[1] ?? null;
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = yo && !!pago && !local && !tarjeta && miss.length === 1, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const enviarO = () => (soloTarjeta ? setHoja(true) : void enviar());
@@ -147,6 +151,24 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     const vieja = lineas[i]!.l, n = { ...cart, lines: cart.lines.map((l) => (l === vieja ? { item: l.item, ...x } : l)) };
     guardarCarritoMerc(n); setCart(n); setEdit(null); setError(null);
   };
+  const filas: [string, string, boolean?][] = [[E2("Estimado de los productos", "Products estimate"), money(sub0 + tax)], ...(extra ? [[E2("Extra retenido por peso (10 %)", "Extra held for weight (10%)"), money(extra)] as [string, string]] : []), ...(modo === "delivery" ? [[E2("Envío", "Delivery"), buscaDrive ? "…" : envio ? money(envio) : E2("Gratis", "Free")] as [string, string]] : []),
+    ...(KC.servicio ? [[E2("Cargo de servicio", "Service fee"), money(KC.servicio)] as [string, string]] : []), ...(KC.pequeno ? [[E2("Pedido pequeño", "Small order fee"), money(KC.pequeno)] as [string, string]] : [])];
+  const cargosT = E2(`El cargo de servicio es de To’Latino (no del mercado): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${o.cargos.bp / 100} % del pedido, entre ${money(o.cargos.min)} y ${money(o.cargos.max)}, solo con tarjeta.${KC.pequeno ? ` Menos de ${money(o.cargos.bajo)} lleva ${money(o.cargos.pequeno)} de pedido pequeño.` : ""} Se calcula otra vez sobre lo que de verdad recibes: si recibes menos, puede bajar; nunca sube. Si no se vende nada o te devolvemos todo, también se devuelve.`,
+          `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} It is worked out again on what you really get: if you get less it can go down; it never goes up. If nothing is sold or we refund it all, it is refunded too.`);
+  const cobros = [[E2("Hoy, al enviar", "Today, when you send"), `${E2("Se retiene ", "")}${money(retener)}${E2("", " held")}`, extra ? E2("No se cobra todavía. Incluye un 10 % extra en lo que va por peso.", "Nothing is charged yet. Includes 10% extra for by-weight items.") : E2("No se cobra todavía.", "Nothing is charged yet.")], extra ? [E2("Al pesar", "When weighed"), E2("Peso real", "Real weight"), E2("Te mandan la foto de la balanza y se cobra lo que pesó.", "They send the scale photo and you pay what it weighed.")] : [E2("Al prepararlo", "When prepared"), E2("Lo que haya", "What is in stock"), E2("Se cobra solo lo que de verdad te preparan.", "You only pay for what they really prepare.")], [E2("Al terminar", "When done"), E2("Se libera", "Released"), E2("Lo que sobre de la retención, en 3–5 días.", "Whatever is left of the hold, in 3–5 days.")]];
+  const bueno = [...(pesoT ? [o.pesaDelante && modo === "pickup" ? E2("Lo que va por peso se pesa delante de ti y se cobra el peso real.", "What goes by weight is weighed in front of you and you pay the real weight.") : E2("Lo que va por peso se cobra por su peso real, con la foto de la balanza.", "By-weight items are charged at their real weight, with the scale photo.")] : []),
+          sub === "no" ? E2("Si algo no hay, se quita y no se cobra.", "If something is out, it is removed and not charged.") : E2("Si algo no hay, te preguntan antes; si no contestas en 10 minutos, se quita y no se cobra.", "If something is out, they ask first; if you do not answer in 10 minutes, it is removed and not charged."),
+          ...(o.plazo ? [`${plazoFrase({ ...o.plazo, poco: false }, o.negocio.nombre, es)} ${local ? E2("Si no, el pedido se cancela solo.", "Otherwise the order cancels on its own.") : E2("Si no, se libera la retención.", "Otherwise the hold is released.")}`] : []), ...(o.ebt ? [E2("La app no cobra EBT. Este mercado lo acepta en su tienda.", "The app does not take EBT. This market accepts it in store.")] : [])];
+  const dirT = !o.dir ? "" : o.dir.dentro ? `${E2("A ", "To ")}${o.dir.label} · ${o.dir.street}` : o.dir.mi == null ? E2("No encontramos tu dirección en el mapa. Revisa la calle en Mis direcciones, o elige recogerlo.", "We couldn’t find your address on the map. Check it in My addresses, or choose pickup.") : E2(`Tu dirección queda a ${o.dir.mi} mi y el mercado lleva hasta ${o.zona} mi. Elige recogerlo.`, `Your address is ${o.dir.mi} mi away; the market delivers up to ${o.zona} mi. Choose pickup.`);
+  const notaT = `${E2("Se retienen ", "Holding ")}${money(retener)}. ${E2("Se cobra lo que pese.", "You pay what it weighs.")}`;
+  return { o, es, yo, pago, E2, nm, router, listo, modo, setModo, sub, setSub, nota, setNota, dia, setDia, hora, setHora, tarjetas, setTarjetas, tarjeta, setTarjeta, enMercado, setEnMercado, hoja, setHoja, error, setError, ocupado, llave, fechaN, setFechaN, confirmaE, setConfirmaE, vigenteE, errEdad, setErrEdad, alcErr, setAlcErr, lineas, est, avisosDD, setAvisosDD, edit, setEdit, alcIds, conAlcohol, quitarAlcohol, local, KC, OD, soloP, buscaDrive, envio, total, retener, quitar, fr, miss, falta0, soloTarjeta, tarjetaL2, enviarO, V, editada, guardarLinea, filas, cargosT, cobros, bueno, dirT, notaT };
+}
+
+export function PedidoMercado({ limpio, ...p }: PropsPedidoMercado & { limpio?: boolean }) {
+  return limpio ? <MercadoL {...p} /> : <PedidoMercadoDeSiempre {...p} />;
+}
+function PedidoMercadoDeSiempre(p: PropsPedidoMercado) {
+  const { o, es, yo, pago, E2, nm, router, listo, modo, setModo, sub, setSub, nota, setNota, dia, setDia, hora, setHora, tarjetas, setTarjetas, tarjeta, setTarjeta, enMercado, setEnMercado, hoja, setHoja, error, setError, ocupado, llave, fechaN, setFechaN, confirmaE, setConfirmaE, vigenteE, errEdad, setErrEdad, alcErr, setAlcErr, lineas, est, avisosDD, setAvisosDD, edit, setEdit, alcIds, conAlcohol, quitarAlcohol, local, KC, OD, soloP, buscaDrive, envio, total, retener, quitar, fr, miss, soloTarjeta, tarjetaL2, enviarO, V, editada, guardarLinea, filas, cargosT, cobros, bueno, dirT, notaT } = usePedidoMercado(p);
   if (!listo) return <div className="min-h-dvh bg-paper" />;
   const radio = (on: boolean) => `box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`;
   const opcion = (on: boolean, dis = false) => `flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}${dis ? " opacity-40" : ""}`;
@@ -174,7 +196,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         </div>
         {o.sinEnvio && <div data-sin-envio className="mt-2 text-[12px] font-medium text-ink/60">{E2("Este mercado todavía no hace envíos por la app.", "This market is not delivering through the app yet.")}</div>}
         {modo === "delivery" && soloP && <div role="status" data-solo-recoger className="mt-2 rounded-[13px] bg-danger/[.08] px-3.5 py-2.5 text-[12.5px] font-semibold text-danger">{soloP}</div>}
-        {modo === "delivery" && (o.dir ? <div className={`mt-2 rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-semibold ${o.dir.dentro ? "bg-paper text-ink/70" : "bg-danger/[.08] text-danger"}`}>{o.dir.dentro ? `${E2("A ", "To ")}${o.dir.label} · ${o.dir.street}` : o.dir.mi == null ? E2("No encontramos tu dirección en el mapa. Revisa la calle en Mis direcciones, o elige recogerlo.", "We couldn’t find your address on the map. Check it in My addresses, or choose pickup.") : E2(`Tu dirección queda a ${o.dir.mi} mi y el mercado lleva hasta ${o.zona} mi. Elige recogerlo.`, `Your address is ${o.dir.mi} mi away; the market delivers up to ${o.zona} mi. Choose pickup.`)}</div>
+        {modo === "delivery" && (o.dir ? <div className={`mt-2 rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-semibold ${o.dir.dentro ? "bg-paper text-ink/70" : "bg-danger/[.08] text-danger"}`}>{dirT}</div>
           : <button type="button" onClick={() => router.push("/cuenta/direcciones")} className="inline-flex min-h-11 items-center mt-2 text-[12.5px] font-bold text-action">{E2("Agrega tu dirección en Mis direcciones", "Add your address in My addresses")}</button>)}
       </div>
       <div className="mt-4"><div className={K}>{E2("SI ALGO NO HAY", "IF SOMETHING IS OUT")}</div>
@@ -200,16 +222,13 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         : <div className="mt-3 text-[13px] font-semibold text-ink/60">{dia === "hoy" ? E2("Ya no hay horas hoy. Elige mañana.", "No more times today. Choose tomorrow.") : E2("Mañana no abre.", "Closed tomorrow.")}</div>}</>}
     </div>);
 
-  const filas: [string, string, boolean?][] = [[E2("Estimado de los productos", "Products estimate"), money(sub0 + tax)], ...(extra ? [[E2("Extra retenido por peso (10 %)", "Extra held for weight (10%)"), money(extra)] as [string, string]] : []), ...(modo === "delivery" ? [[E2("Envío", "Delivery"), buscaDrive ? "…" : envio ? money(envio) : E2("Gratis", "Free")] as [string, string]] : []),
-    ...(KC.servicio ? [[E2("Cargo de servicio", "Service fee"), money(KC.servicio)] as [string, string]] : []), ...(KC.pequeno ? [[E2("Pedido pequeño", "Small order fee"), money(KC.pequeno)] as [string, string]] : [])];
   const revisa = (
     <div data-screen-label="Pedido del mercado · revisa" className={`${caja} flex flex-col gap-3.5`}>
       <div className={T17}>{E2("3 · Revisa y envía", "3 · Review and send")}</div>
       <div className="flex flex-col">{filas.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-ink/[.06] py-2.5 text-[13px] font-semibold"><span className="text-ink/70">{k}</span><span>{v}</span></div>)}
         <div className="flex justify-between gap-3 py-3 text-[15px] font-extrabold"><span>{local ? E2("Pagas en el mercado", "You pay at the market") : E2("Hoy se retiene", "Held today")}</span><span>{local ? money(total) : money(retener)}</span></div></div>
       {(KC.servicio > 0 || KC.pequeno > 0) && <div className="flex items-start gap-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60" data-cargos-info><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>
-        {E2(`El cargo de servicio es de To’Latino (no del mercado): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${o.cargos.bp / 100} % del pedido, entre ${money(o.cargos.min)} y ${money(o.cargos.max)}, solo con tarjeta.${KC.pequeno ? ` Menos de ${money(o.cargos.bajo)} lleva ${money(o.cargos.pequeno)} de pedido pequeño.` : ""} Se calcula otra vez sobre lo que de verdad recibes: si recibes menos, puede bajar; nunca sube. Si no se vende nada o te devolvemos todo, también se devuelve.`,
-          `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} It is worked out again on what you really get: if you get less it can go down; it never goes up. If nothing is sold or we refund it all, it is refunded too.`)}</div>}
+        {cargosT}</div>}
       {alcErr && <RechazoAlcohol es={es} motivo={alcErr.motivo} dato={alcErr.dato} msg={alcErr.msg} items={alcErr.items.length ? alcErr.items : alcIds} nombres={lineas.filter((x) => (alcErr.items.length ? alcErr.items : alcIds).includes(x.l.item)).map((x) => nm(x.p.name))}
         onQuitar={() => quitarAlcohol(alcErr.items)} onPickup={modo === "delivery" && o.pk ? () => { setModo("pickup"); setAlcErr(null); } : null} onTarjeta={pago ? () => { setEnMercado(false); setAlcErr(null); } : null} />}
       {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); setErrEdad(null); }} entrega={modo} errorEdad={errEdad} />}
@@ -230,12 +249,10 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
           <a href="/privacidad" target="_blank" rel="noopener" className="mt-2 inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Cómo usamos tus datos", "How we use your data")}</a>
         </div>)}
       {!local && <div><div className={K}>{E2("CÓMO SE COBRA", "HOW YOU ARE CHARGED")}</div>
-        {[[E2("Hoy, al enviar", "Today, when you send"), `${E2("Se retiene ", "")}${money(retener)}${E2("", " held")}`, extra ? E2("No se cobra todavía. Incluye un 10 % extra en lo que va por peso.", "Nothing is charged yet. Includes 10% extra for by-weight items.") : E2("No se cobra todavía.", "Nothing is charged yet.")], extra ? [E2("Al pesar", "When weighed"), E2("Peso real", "Real weight"), E2("Te mandan la foto de la balanza y se cobra lo que pesó.", "They send the scale photo and you pay what it weighed.")] : [E2("Al prepararlo", "When prepared"), E2("Lo que haya", "What is in stock"), E2("Se cobra solo lo que de verdad te preparan.", "You only pay for what they really prepare.")], [E2("Al terminar", "When done"), E2("Se libera", "Released"), E2("Lo que sobre de la retención, en 3–5 días.", "Whatever is left of the hold, in 3–5 days.")]].map(([k, v, s]) => (
+        {cobros.map(([k, v, s]) => (
           <div key={k} className="flex items-start justify-between gap-3 border-b border-ink/[.06] py-2.5"><div><div className="text-[13px] font-bold">{k}</div><div className="text-[11.5px] font-medium text-ink/60">{s}</div></div><div className="text-[13px] font-bold">{v}</div></div>))}</div>}
       <div className="rounded-[14px] bg-paper px-3.5 py-3"><div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-        {[...(pesoT ? [o.pesaDelante && modo === "pickup" ? E2("Lo que va por peso se pesa delante de ti y se cobra el peso real.", "What goes by weight is weighed in front of you and you pay the real weight.") : E2("Lo que va por peso se cobra por su peso real, con la foto de la balanza.", "By-weight items are charged at their real weight, with the scale photo.")] : []),
-          sub === "no" ? E2("Si algo no hay, se quita y no se cobra.", "If something is out, it is removed and not charged.") : E2("Si algo no hay, te preguntan antes; si no contestas en 10 minutos, se quita y no se cobra.", "If something is out, they ask first; if you do not answer in 10 minutes, it is removed and not charged."),
-          ...(o.plazo ? [`${plazoFrase({ ...o.plazo, poco: false }, o.negocio.nombre, es)} ${local ? E2("Si no, el pedido se cancela solo.", "Otherwise the order cancels on its own.") : E2("Si no, se libera la retención.", "Otherwise the hold is released.")}`] : []), ...(o.ebt ? [E2("La app no cobra EBT. Este mercado lo acepta en su tienda.", "The app does not take EBT. This market accepts it in store.")] : [])].map((t) => <div key={t} className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/75">{t}</div>)}</div>
+        {bueno.map((t) => <div key={t} className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/75">{t}</div>)}</div>
       {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       {miss.length > 0 && !soloTarjeta && <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("TE FALTA", "STILL NEEDED")}</div>{miss.map((m) => <div key={m} className="mt-1 text-[12.5px] font-semibold text-pro-ink">{m}</div>)}</div>}
       <div className="hidden lg:flex"><Button block icon={soloTarjeta ? "card" : "bag"} disabled={(miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button></div>
@@ -265,7 +282,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       {edit && editada && <HojaMerc key={`${edit.i}-${JSON.stringify(editada.p.grp)}`} es={es} p={editada.p} linea={editada.l} puede foto={editada.p.foto} avisoCaja={edit.msg} onClose={() => setEdit(null)} onOk={(x) => guardarLinea(edit.i, x)} cta={E2("Guardar cambios", "Save changes")}
         precio={<span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{`${money(editada.p.cents)}${editada.p.k === "peso" ? "/lb" : ""}`}</span>} />}
       {hoja && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={`${E2("Se retienen ", "Holding ")}${money(retener)}. ${E2("Se cobra lo que pese.", "You pay what it weighs.")}`}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={notaT}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); setEnMercado(false); }} />)}
     </div>
   );

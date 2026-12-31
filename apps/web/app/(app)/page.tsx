@@ -12,7 +12,9 @@ import { nombreNuevo } from "@/lib/categorias-nuevo";
 import { textosNuevos } from "@/lib/textos-nuevo";
 import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
 import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
-import { InicioNuevo } from "./limpio/Puerta";
+import { EnMarcha, InicioNuevo } from "./limpio/Puerta";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { pedidoEnMarcha } from "@/lib/otro-dia";
 import { hoyOSemana } from "@/lib/hoy";
 import { barrioHablando } from "@/lib/comunidad-inicio";
 import { eventosSemana } from "@/lib/evt-publico";
@@ -46,10 +48,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const [puntos, cercanos] = await Promise.all([limpio ? [] : puntosInicio(loc, 40).catch(() => []), cercanosInicio(loc, lang, limpio ? 10 : 3).catch(() => [])]);
   // 30 dic (MF) · Si la ciudad no ha guardado su orden en el Super Admin, el Inicio nuevo sale en el orden del dibujo aprobado; si lo guardó, manda el suyo.
   if (limpio && !cfg.propio) cfg = { ...cfg, bloques: enOrdenNuevo(cfg.bloques) };
+  const vivo = limpio && u ? await pedidoEnMarcha(u.id).catch(() => null) : null;
   const comunes = { h, bloques: cfg.bloques, aviso: cfg.aviso ? cfg.aviso[lang] : null, anuncios, semana, es: lang === "es", hoy: hoy.historias, hoySemana: hoy.semana, barrio, abrir: /^\d{1,18}$/.test(sp.com ?? "") ? sp.com! : null, conSesion: !!u?.first_name, mapa: { centro: [loc.lat, loc.lng] as [number, number], puntos, rad: loc.rad, cercanos: cercanos.map(({ id, name, cat, mi, photo, open }) => ({ id, name, cat, mi, photo, open })) } };
   return (<>
     {limpio ? <InicioNuevo {...comunes} mapa={{ centro: comunes.mapa.centro, pines: cercanos.flatMap((x) => (x.open && x.lat != null && x.lng != null ? [{ id: x.id, name: x.name, lat: Number(x.lat), lng: Number(x.lng), nota: x.rating && x.reviews >= 5 ? x.rating.toFixed(1) : lang === "es" ? "Nuevo" : "New" }] : [])).slice(0, 7) }} cats={HOME_CATS_NUEVO.flatMap((id) => cats.find((c) => c.id === id) ?? []).map((c) => ({ id: c.id, label: nombreNuevo(c.id, c.label, lang), slug: c.slug, icono: <IconoCliente k={ICONO_DE_CATEGORIA[c.id] ?? "k-pagina"} n={68} /> }))}
-      abierto={await tarjetasLimpias(loc.ciudad, await negociosPorId(loc, abierto.map((x) => x.id)), lang, u?.id ?? null)} iconoPublica={<IconoCliente k="k-pagina" n={76} />}
+      abierto={await tarjetasLimpias(loc.ciudad, await negociosPorId(loc, abierto.map((x) => x.id)), lang, u?.id ?? null)} iconoPublica={<IconoCliente k="k-pagina" n={76} />} enMarcha={vivo ? <EnMarcha key="vivo" p={vivo} es={lang === "es"} dib={<DibujoCliente k="z-moto" n={58} />} /> : null}
       t={{ allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: textosNuevos(t, lang).publicaT, publishBody: textosNuevos(t, lang).publicaB, publishCta: t.publishCta }} />
     : <Inicio {...comunes} cats={cats} inicio={HOME_CATS} abierto={abierto}
       t={{ allCats: t.allCats, catsTitle: t.catsTitle, openNow: t.openNow, seeAll: t.seeAll, forBiz: t.forBiz, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta }} />}

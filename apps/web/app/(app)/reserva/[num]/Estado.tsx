@@ -21,6 +21,9 @@ import { antesDe, hastaEl } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { plazoMesaFrase } from "@/lib/plazo-txt";
 import { fotoFondo } from "@tolatino/ui";
+import dynamic from "next/dynamic";
+
+const ReservaNueva = dynamic(() => import("./limpio/Reserva").then((m) => m.ReservaNueva), { loading: () => null });
 
 type N = "Icon" | "Button" | "Chip" | "Tag";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,7 +39,7 @@ const NEED: Record<string, [string, string]> = { bebe: ["Silla para bebé", "Hig
 const WHY = [["planes", "Cambié de planes", "Plans changed"], ["otro", "Encontré otro lugar", "Found another place"], ["hora", "Me equivoqué de hora", "Wrong time"], ["grupo", "Cambió el grupo", "Group changed"]] as const;
 const tel = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
 
-export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, es, franja = null }: { franja?: ReactNode; r: RsvVista; otras: number[]; espera?: EsperaVista; otros?: OtroConMesa[]; telefono: string; es: boolean }) {
+export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, es, franja = null, limpio = false, dib = null }: { limpio?: boolean; dib?: ReactNode; franja?: ReactNode; r: RsvVista; otras: number[]; espera?: EsperaVista; otros?: OtroConMesa[]; telefono: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const L = (x: [string, string] | undefined, d = "") => (x ? (es ? x[0] : x[1]) : d);
   const router = useRouter();
@@ -168,17 +171,19 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
     if (!x.ok) setError(es ? x.msg.es : x.msg.en); else setFlash(msg);
     refrescar(router);
   };
+  const altSub = !r.alt ? "" : E2(`En lugar de ${otroDia(r.alt) ? `${whenIn} ` : ""}${aT} · ${P(r.p)}. Te guardan esta opción ${hastaEl(r.alt.hasta, true)}; si no contestas, la solicitud se cierra.`, `Instead of ${otroDia(r.alt) ? `${dL}, ` : ""}${T} · ${P(r.p)}. They hold this option ${hastaEl(r.alt.hasta, false)}; if you don't reply, the request closes.`);
+  const altOps = !r.alt ? [] : ([
+          ["check", E2(`Aceptar ${propL(r.alt!)}`, `Accept ${propL(r.alt!)}`), E2("Tu mesa queda confirmada", "Your table is confirmed"), false, () => contestar(r.alt!, true, listoL(r.alt!))],
+          ["calendar", E2("Buscar otra hora", "Look for another time"), E2("Otra hora u otro día", "Another time or day"), false, () => hacer("nogracias", undefined, "", () => tab(`&p=${r.p}&d=${Math.max(0, r.dia)}`))],
+          ["ban", E2("No, gracias", "No, thanks"), E2("Se cierra la solicitud", "The request is closed"), true, () => hacer("nogracias", undefined, E2("Cerramos tu solicitud.", "We closed your request."))],
+        ] as const);
   const propuesta = alt && r.alt && (
     <div data-screen-label="Reserva · hora propuesta" className="rounded-[18px] border-[1.5px] border-ink bg-white p-4">
       <div className={K}>{otroDia(r.alt) ? E2("DÍA Y HORA PROPUESTOS", "SUGGESTED DAY AND TIME") : E2("HORA PROPUESTA", "SUGGESTED TIME")}</div>
       <div className="mt-[9px] font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{propT(r.alt)}</div>
-      <div className="mt-[5px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar de ${otroDia(r.alt) ? `${whenIn} ` : ""}${aT} · ${P(r.p)}. Te guardan esta opción ${hastaEl(r.alt.hasta, true)}; si no contestas, la solicitud se cierra.`, `Instead of ${otroDia(r.alt) ? `${dL}, ` : ""}${T} · ${P(r.p)}. They hold this option ${hastaEl(r.alt.hasta, false)}; if you don't reply, the request closes.`)}</div>
+      <div className="mt-[5px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{altSub}</div>
       <div className="mt-3 flex flex-col gap-2">
-        {([
-          ["check", E2(`Aceptar ${propL(r.alt)}`, `Accept ${propL(r.alt)}`), E2("Tu mesa queda confirmada", "Your table is confirmed"), false, () => contestar(r.alt, true, listoL(r.alt!))],
-          ["calendar", E2("Buscar otra hora", "Look for another time"), E2("Otra hora u otro día", "Another time or day"), false, () => hacer("nogracias", undefined, "", () => tab(`&p=${r.p}&d=${Math.max(0, r.dia)}`))],
-          ["ban", E2("No, gracias", "No, thanks"), E2("Se cierra la solicitud", "The request is closed"), true, () => hacer("nogracias", undefined, E2("Cerramos tu solicitud.", "We closed your request."))],
-        ] as const).map(([i, l, s, dg, on]) => (
+        {(altOps).map(([i, l, s, dg, on]) => (
           <button key={i} type="button" disabled={ocupado} onClick={on} className="flex w-full items-center gap-3 rounded-[14px] border border-ink/[.12] px-3.5 py-3 text-left">
             <span className={`grid size-[34px] flex-none place-items-center rounded-[10px] ${dg ? "bg-danger/10" : "bg-action/10"}`}><Icon name={i} size={16} color={dg ? "var(--tl-danger)" : "var(--tl-action)"} /></span>
             <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold leading-[1.3]">{l}</div><div className="mt-0.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{s}</div></div>
@@ -188,18 +193,22 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       </div>
     </div>
   );
+  const propSub = !r.prop ? "" : E2(`Tu mesa ${otroDia(r.prop) ? `${suMesa} ` : ""}${aT} sigue en pie. Si no contestas ${antesDe(r.prop.hasta, true)}, se queda como está.`, `Your ${otroDia(r.prop) ? `${dL}, ` : ""}${T} table stands. If you don't reply ${antesDe(r.prop.hasta, false)}, it stays as it is.`);
   // C-11a · Para tu mesa ya confirmada: sigue en pie hasta que contestes (mismas piezas que la hora propuesta).
   const otraHora = ok && r.prop && (
     <div data-screen-label="Reserva · otra hora para tu mesa" className="rounded-[18px] border-[1.5px] border-ink bg-white p-4">
       <div className={K}>{otroDia(r.prop) ? E2("TE PROPONEN OTRO DÍA", "THEY SUGGEST ANOTHER DAY") : E2("TE PROPONEN OTRA HORA", "THEY SUGGEST ANOTHER TIME")}</div>
       <div className="mt-[9px] font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{propT(r.prop)}</div>
-      <div className="mt-[5px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`Tu mesa ${otroDia(r.prop) ? `${suMesa} ` : ""}${aT} sigue en pie. Si no contestas ${antesDe(r.prop.hasta, true)}, se queda como está.`, `Your ${otroDia(r.prop) ? `${dL}, ` : ""}${T} table stands. If you don't reply ${antesDe(r.prop.hasta, false)}, it stays as it is.`)}</div>
+      <div className="mt-[5px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{propSub}</div>
       <div className="mt-3 flex flex-col gap-2">
         <div className="flex"><Button variant="primary" icon="check" block disabled={ocupado} onClick={() => contestar(r.prop, true, listoL(r.prop!))}>{E2(`Aceptar ${propL(r.prop)}`, `Accept ${propL(r.prop)}`)}</Button></div>
         <div className="flex"><Button variant="secondary" block disabled={ocupado} onClick={() => contestar(r.prop, false, E2(`Tu mesa sigue ${otroDia(r.prop!) ? `${whenIn} ` : ""}${aT}.`, `Your table stays ${otroDia(r.prop!) ? `${whenIn} ` : ""}at ${T}.`))}>{E2(`Me quedo ${otroDia(r.prop) ? `${whenIn} ` : ""}${aT}`, `Keep ${otroDia(r.prop) ? `${dL}, ` : ""}${T}`)}</Button></div>
       </div>
     </div>
   );
+  const chgD = !r.chg ? "" : r.chg.st === "no"
+        ? E2(`No pudieron hacer el cambio. Tu reservación ${aT} sigue en pie.`, `They couldn't make the change. Your ${T} reservation stands.`)
+        : E2(`Tu reservación ${aT} sigue en pie hasta que ${n} confirme el cambio.`, `Your ${T} reservation stands until ${n} confirms the change.`);
   // El cambio que pediste a una reservación confirmada (prototipo rvs.hasChg): pendiente, o no confirmado con «Entendido».
   const cambio = r.chg && (
     <div data-screen-label="Reserva · cambio solicitado" className="rounded-[18px] border-[1.5px] border-ink bg-white px-4 py-3.5">
@@ -208,9 +217,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
         <Tag tone={r.chg.st === "no" ? "danger" : "neutral"}>{r.chg.st === "no" ? E2("NO CONFIRMADO", "NOT CONFIRMED") : E2("PENDIENTE", "PENDING")}</Tag>
       </div>
       <div className="mt-2 text-[13.5px] font-bold leading-[1.3]">{`${diaL(r.chg.ymd, r.chg.dia, es, true)} · ${hora(r.chg.h)} · ${P(r.chg.p)}`}</div>
-      <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{r.chg.st === "no"
-        ? E2(`No pudieron hacer el cambio. Tu reservación ${aT} sigue en pie.`, `They couldn't make the change. Your ${T} reservation stands.`)
-        : E2(`Tu reservación ${aT} sigue en pie hasta que ${n} confirme el cambio.`, `Your ${T} reservation stands until ${n} confirms the change.`)}</div>
+      <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{chgD}</div>
       {r.chg.st === "no" && <button type="button" disabled={ocupado} onClick={() => hacer("chgvisto", undefined, "")} className="inline-flex min-h-11 items-center mt-[9px] text-[12.5px] font-bold text-action">{E2("Entendido", "Got it")}</button>}
     </div>
   );
@@ -234,19 +241,21 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       ))}</div>
     </div>
   );
+  const wD = espera.st !== "anotada" ? "" : E2(`Si se libera una mesa para ${P(r.p)} ${whenIn} ${aT}, te avisamos y te la guardamos ${espera.min} minutos.`, `If a table for ${P(r.p)} opens up ${whenIn} at ${T}, we let you know and hold it for ${espera.min} minutes.`);
   // 9t · «Avísame si se libera a esa hora» (rvs.wAsk) y «Estás en la lista de espera» (rvs.wOn).
   const esperaR = lost && (espera.st === "anotada" ? (
     <div data-screen-label="Reserva · lista de espera" className="flex items-start gap-2.5 rounded-[14px] bg-signal/[.12] px-3.5 py-3">
       <span className="grid flex-none pt-px"><Icon name="bell" size={16} color="var(--tl-open-text)" /></span>
       <div className="min-w-0">
         <div className="text-[13px] font-bold leading-[1.35] text-open-text">{E2("Estás en la lista de espera", "You're on the waitlist")}</div>
-        <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-open-text">{E2(`Si se libera una mesa para ${P(r.p)} ${whenIn} ${aT}, te avisamos y te la guardamos ${espera.min} minutos.`, `If a table for ${P(r.p)} opens up ${whenIn} at ${T}, we let you know and hold it for ${espera.min} minutes.`)}</div>
+        <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-open-text">{wD}</div>
         <button type="button" disabled={ocupado} onClick={() => enEspera("soltar", espera.id, E2("Saliste de la lista de espera.", "You left the waitlist."))} className="inline-flex min-h-11 items-center mt-[9px] text-[12.5px] font-bold text-action">{E2("Salir de la lista", "Leave the waitlist")}</button>
       </div>
     </div>
   ) : espera.st === "puede" ? (
     <div className="flex"><Button variant="secondary" icon="bell" block disabled={ocupado} onClick={() => enEspera("anotar", undefined, E2("Te anotamos en la lista de espera.", "You're on the waitlist."))}>{E2("Avísame si se libera a esa hora", "Notify me if it opens up")}</Button></div>
   ) : null);
+  const ofD = espera.st !== "ofrecida" ? "" : E2(`Te la guardamos ${espera.min} minutos. También te avisamos en tu teléfono.`, `We hold it for ${espera.min} minutes. We also notified your phone.`);
   // 9t · «Se liberó una mesa» (rvs.hasOffer): la mesa ya está guardada a tu nombre; «Tomar la mesa» abre la solicitud con esa mesa.
   const oferta = espera.st === "ofrecida" && (
     <div data-screen-label="Reserva · mesa liberada" className="rounded-[18px] border-[1.5px] border-open bg-white p-4">
@@ -255,7 +264,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
         <div className="min-w-0 flex-1">
           <div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{E2("Se liberó una mesa", "A table opened up")}</div>
           <div className="mt-1 text-[13.5px] font-bold leading-[1.35]">{`${dL} · ${T} · ${P(r.p)}`}</div>
-          <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Te la guardamos ${espera.min} minutos. También te avisamos en tu teléfono.`, `We hold it for ${espera.min} minutes. We also notified your phone.`)}</div>
+          <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ofD}</div>
         </div>
       </div>
       <div className="mt-3 flex gap-2">
@@ -280,17 +289,18 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       ))}
     </div>
   );
+  const holdT = E2(`Te guardan la mesa hasta ${aLas(holdM).slice(2)}.`, `Your table is held until ${hora(holdM)}.`);
   const tarde = lateOn && (
     <div className={caja}>
       {r.tarde ? (
         <div className="flex items-center gap-[11px]">
           <span className="grid size-9 flex-none place-items-center rounded-[11px] bg-signal/[.16]"><Icon name="clock" size={17} color="var(--tl-open-text)" /></span>
-          <div className="min-w-0"><div className="text-[13.5px] font-bold leading-[1.3]">{E2(`Avisaste que llegas ${r.tarde} min tarde`, `You said you will be ${r.tarde} min late`)}</div><div className="mt-[3px] text-[12px] font-medium leading-[1.45] text-ink/60">{E2(`Te guardan la mesa hasta ${aLas(holdM).slice(2)}.`, `Your table is held until ${hora(holdM)}.`)}</div></div>
+          <div className="min-w-0"><div className="text-[13.5px] font-bold leading-[1.3]">{E2(`Avisaste que llegas ${r.tarde} min tarde`, `You said you will be ${r.tarde} min late`)}</div><div className="mt-[3px] text-[12px] font-medium leading-[1.45] text-ink/60">{holdT}</div></div>
         </div>
       ) : (
         <>
           <div className={K}>{E2("¿VAS TARDE?", "RUNNING LATE?")}</div>
-          <div className="mt-1.5 text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Te guardan la mesa hasta ${aLas(holdM).slice(2)}.`, `Your table is held until ${hora(holdM)}.`)}</div>
+          <div className="mt-1.5 text-[12px] font-medium leading-[1.5] text-ink/60">{holdT}</div>
           <div className="mt-2.5 flex flex-wrap gap-[7px]">{[5, 10, 15].map((k) => <Chip key={k} variant={late === k ? "selected" : "filter"} onClick={() => setLate(k)}>{`${k} min`}</Chip>)}</div>
           <div className="mt-3 flex"><Button variant="secondary" icon="clock" block disabled={ocupado} onClick={() => hacer("tarde", late, E2(`Avisamos a ${n}: llegas ${late} min tarde.`, `We told ${n}: you'll be ${late} min late.`))}>{`${E2("Avisar a ", "Tell ")}${n}`}</Button></div>
         </>
@@ -310,12 +320,13 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       <div className="mt-[11px] flex flex-col gap-2.5">{pol.map(([i, l]) => <div key={i} className="flex items-start gap-2.5"><span className="grid flex-none pt-px"><Icon name={i} size={15} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{l}</span></div>)}</div>
     </div>
   );
+  const gCausa = g?.st !== "due" ? "" : `${g.causa === "late" ? E2(`Cancelaste después de la hora para hacerlo gratis (${hastaEl(g.gratisHasta, true)}).`, `You cancelled after the free cancellation time (${hastaEl(g.gratisHasta, false)}).`) : E2(`${n} marcó que no llegaste.`, `${n} marked you as a no-show.`)} ${E2("Si no estás de acuerdo, cuéntalo: el cobro se detiene y lo mira To’Latino.", "If you disagree, tell us: the charge is put on hold and To’Latino reviews it.")}`;
   // C-11a · «No estoy de acuerdo» con el cargo pendiente: frena el cobro y lo mira To'Latino.
   const garantiaR = g?.st === "due" && (
     <div data-screen-label="Reserva · cargo pendiente" className={caja}>
       <div className={K}>{E2("CARGO PENDIENTE", "PENDING CHARGE")}</div>
       <div className="mt-2 font-display text-[22px] font-extrabold leading-none tracking-[-0.03em]">{X}</div>
-      <div className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{g.causa === "late" ? E2(`Cancelaste después de la hora para hacerlo gratis (${hastaEl(g.gratisHasta, true)}).`, `You cancelled after the free cancellation time (${hastaEl(g.gratisHasta, false)}).`) : E2(`${n} marcó que no llegaste.`, `${n} marked you as a no-show.`)}{" "}{E2("Si no estás de acuerdo, cuéntalo: el cobro se detiene y lo mira To’Latino.", "If you disagree, tell us: the charge is put on hold and To’Latino reviews it.")}</div>
+      <div className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{gCausa}</div>
       <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} rows={2} aria-label={E2("Qué pasó", "What happened")} placeholder={E2("Qué pasó (opcional)", "What happened (optional)")} className="mt-2.5 w-full resize-none rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] text-ink outline-none" />
       <div className="mt-2.5 flex"><Button variant="secondary" icon="warning" block disabled={ocupado} onClick={() => hacer("noestoy", undefined, E2("Detuvimos el cobro. Lo mira To’Latino y te avisa.", "We put the charge on hold. To’Latino reviews it and lets you know."))}>{E2("No estoy de acuerdo", "I disagree")}</Button></div>
     </div>
@@ -335,24 +346,49 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       )}
     </>
   );
+  const cxD = r.cargoSiCancela !== null ? E2(`Ya pasó la hora para cancelar gratis. ${n} puede cobrarte ${dinero(r.cargoSiCancela)} a tu ${g?.tarjeta ?? "tarjeta"}. Antes tienes 48 horas para decir si no estás de acuerdo.`, `The free cancellation time has passed. ${n} can charge you ${dinero(r.cargoSiCancela)} to your ${g?.tarjeta ?? "card"}. You have 48 hours first to say if you disagree.`)
+          : cxFree ? E2(`Cancelas gratis. ${n} libera la mesa para otra persona.`, `You cancel for free. ${n} frees the table for someone else.`)
+          : E2(`Faltan menos de ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"}: ${n} lo verá como cancelación tardía. No hay cargo.`, `Less than ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} left: ${n} will see it as a late cancellation. No charge.`);
+  const cxSi = r.cargoSiCancela !== null ? E2(`Sí, cancelar con cargo de ${dinero(r.cargoSiCancela)}`, `Yes, cancel with a ${dinero(r.cargoSiCancela)} charge`) : E2("Sí, cancelar", "Yes, cancel");
   const cancelar = (
     <>
       <div className="font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.025em]">{pend ? E2("¿Cancelar tu solicitud?", "Cancel your request?") : E2("¿Cancelar tu reservación?", "Cancel your reservation?")}</div>
       <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/65">
-        {r.cargoSiCancela !== null ? E2(`Ya pasó la hora para cancelar gratis. ${n} puede cobrarte ${dinero(r.cargoSiCancela)} a tu ${g?.tarjeta ?? "tarjeta"}. Antes tienes 48 horas para decir si no estás de acuerdo.`, `The free cancellation time has passed. ${n} can charge you ${dinero(r.cargoSiCancela)} to your ${g?.tarjeta ?? "card"}. You have 48 hours first to say if you disagree.`)
-          : cxFree ? E2(`Cancelas gratis. ${n} libera la mesa para otra persona.`, `You cancel for free. ${n} frees the table for someone else.`)
-          : E2(`Faltan menos de ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"}: ${n} lo verá como cancelación tardía. No hay cargo.`, `Less than ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} left: ${n} will see it as a late cancellation. No charge.`)}
+        {cxD}
       </div>
       <div className="mt-3.5 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("¿POR QUÉ? · OPCIONAL", "WHY? · OPTIONAL")}</div>
       <div className="mt-[9px] flex flex-wrap gap-[7px]">{WHY.map(([k, a, b]) => <Chip key={k} variant={why === k ? "selected" : "filter"} onClick={() => setWhy(why === k ? "" : k)}>{es ? a : b}</Chip>)}</div>
       <div className="mt-3.5 flex flex-col gap-2">
         {fallo}
-        <div className="flex"><Button variant="primary" block disabled={ocupado} onClick={() => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation."))}>{r.cargoSiCancela !== null ? E2(`Sí, cancelar con cargo de ${dinero(r.cargoSiCancela)}`, `Yes, cancel with a ${dinero(r.cargoSiCancela)} charge`) : E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+        <div className="flex"><Button variant="primary" block disabled={ocupado} onClick={() => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation."))}>{cxSi}</Button></div>
         <div className="flex"><Button variant="secondary" block onClick={() => { setCx(false); setError(""); }}>{E2("No, mantenerla", "No, keep it")}</Button></div>
       </div>
     </>
   );
   const num = `${E2("RESERVACIÓN #", "RESERVATION #")}${r.numero}`;
+
+  if (limpio) return <ReservaNueva es={es} n={n} num={`${E2("Reservación #", "Reservation #")}${r.numero}`} dib={dib} franja={franja} flash={flash} error={cx ? "" : error} cerrar={() => tab()} ocupado={ocupado}
+    estado={{ pill: eyebrow, tinta: icFg, t: title, d: `${ok && r.chgOk ? E2("Cambio confirmado. ", "Change confirmed. ") : ""}${sub}`, dia: dL, hora: T }}
+    sitio={r.negocio.alConfirmar ? "" : r.negocio.direccion ?? ""} llegar={acts.filter(([i]) => i === "pin").map(([, l, on]) => ({ l, on: on! }))[0] ?? null}
+    oferta={espera.st === "ofrecida" ? { linea: `${dL}, ${T}, ${P(r.p)}`, d: ofD, tomar: () => router.push(`/n/${r.negocio.id}/reservar?hold=${espera.hold}`), no: () => enEspera("soltar", espera.id, E2("Soltamos la mesa para otra persona.", "We released the table for someone else.")) } : null}
+    garantia={g?.st === "due" ? { monto: X, d: gCausa, nota, escribir: (t) => setNota(t.slice(0, 200)), no: () => hacer("noestoy", undefined, E2("Detuvimos el cobro. Lo mira To’Latino y te avisa.", "We put the charge on hold. To’Latino reviews it and lets you know.")) } : null}
+    propuesta={alt && r.alt ? { k: otroDia(r.alt) ? E2("Día y hora propuestos", "Suggested day and time") : E2("Hora propuesta", "Suggested time"), t: propT(r.alt), d: altSub, ops: altOps.map((o) => ({ t: o[1], d: o[2], rojo: o[3], on: o[4] })) } : null}
+    otra={ok && r.prop ? { k: otroDia(r.prop) ? E2("Te proponen otro día", "They suggest another day") : E2("Te proponen otra hora", "They suggest another time"), t: propT(r.prop), d: propSub, si: E2(`Aceptar ${propL(r.prop)}`, `Accept ${propL(r.prop)}`), no: E2(`Me quedo ${otroDia(r.prop) ? `${whenIn} ` : ""}${aT}`, `Keep ${otroDia(r.prop) ? `${dL}, ` : ""}${T}`),
+      onSi: () => contestar(r.prop, true, listoL(r.prop!)), onNo: () => contestar(r.prop, false, E2(`Tu mesa sigue ${otroDia(r.prop!) ? `${whenIn} ` : ""}${aT}.`, `Your table stays ${otroDia(r.prop!) ? `${whenIn} ` : ""}at ${T}.`)) } : null}
+    cambio={r.chg ? { no: r.chg.st === "no", t: `${diaL(r.chg.ymd, r.chg.dia, es, true)}, ${hora(r.chg.h)}, ${P(r.chg.p)}`, d: chgD, visto: () => hacer("chgvisto", undefined, "") } : null}
+    horas={lost ? otras.map((h) => ({ t: hora(h), on: () => tab(`&p=${r.p}&d=${r.dia}&h=${h}`) })) : []}
+    otros={lost ? otros.map((o) => ({ id: o.id, t: o.nombre, d: [o.r ? `★ ${o.r}` : "", o.mi != null ? `${o.mi} mi` : "", o.sub ?? ""].filter(Boolean).join(", "), foto: o.foto, h: hora(o.h), on: () => router.push(`/n/${o.id}?tab=rsv&p=${r.p}&d=${o.i}&h=${o.h}`) })) : []}
+    espera={!lost ? null : espera.st === "anotada" ? { d: wD, on: () => enEspera("soltar", espera.id, E2("Saliste de la lista de espera.", "You left the waitlist.")) } : espera.st === "puede" ? { d: "", on: () => enEspera("anotar", undefined, E2("Te anotamos en la lista de espera.", "You're on the waitlist.")) } : null}
+    pasos={pasos} tarde={lateOn ? { avisado: r.tarde ? E2(`Avisaste que llegas ${r.tarde} min tarde`, `You said you will be ${r.tarde} min late`) : "", hold: holdT, min: late, elegir: setLate, avisar: () => hacer("tarde", late, E2(`Avisamos a ${n}: llegas ${late} min tarde.`, `We told ${n}: you'll be ${late} min late.`)) } : null}
+    filas={rows} sms={r.sms && !cxd && !lost ? `${E2("Te avisamos por SMS al ", "We text you at ")}${tel(telefono)}` : ""} reglas={ok || pend ? pol.map(([, l]) => l) : []}
+    acciones={acts.filter(([i]) => i !== "pin").map(([i, l, on]) => ({ i, l, on: on! }))}
+    sifui={r.siFuimos === "puede" ? () => hacer("sifuimos", undefined, E2(`Le dijimos a ${n} que sí fuiste.`, `We told ${n} you did come.`)) : null}
+    otraVez={cxd || lost || r.st === "done" || r.st === "nos" ? () => tab(`&p=${r.p}`) : null} llamar={!cxd && !ok ? llamar : null}
+    escribir={cxd ? null : () => router.push(`/cuenta/mensajes/${r.negocio.id}?op=${encodeURIComponent(r.numero)}`)}
+    cambiar={cancelaReserva(r) && (pend || (ok && !r.chg && r.minutosFaltan > 0)) ? { t: pend ? E2("Cambiar solicitud", "Change request") : E2("Cambiar reservación", "Change reservation"), on: () => tab(`&editar=${r.numero}&p=${r.p}&d=${Math.max(0, r.dia)}&h=${r.h}`) } : null}
+    cancelar={cancelaReserva(r) ? { t: pend ? E2("Cancelar solicitud", "Cancel request") : E2("Cancelar reservación", "Cancel reservation"), on: () => { setWhy(""); setError(""); setCx(true); } } : null}
+    hoja={cx ? { q: pend ? E2("¿Cancelar tu solicitud?", "Cancel your request?") : E2("¿Cancelar tu reservación?", "Cancel your reservation?"), d: cxD, motivos: WHY.map(([k, a, b]) => ({ k, t: es ? a : b })), why, elegir: (k) => setWhy(why === k ? "" : k), error, si: cxSi,
+      onSi: () => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation.")), cerrar: () => { setCx(false); setError(""); } } : null} />;
 
   return (
     <div data-pantalla="APP-NEG-RESERVA-ESTADO" className="min-h-dvh bg-paper pb-10 lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">

@@ -5,6 +5,7 @@
    teléfono un paso a la vez; en escritorio todo en una página con la columna. El servidor decide horas, seguro y precio. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
@@ -29,14 +30,17 @@ type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots";
 const { Icon, Button, Chip, StepHeader, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
+export const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+export const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For my child"], ["otro", "Para otra persona", "For someone else"]] as const;
-const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimiento", "Follow-up"], ["receta", "Receta o resultados", "Prescription or results"], ["papeles", "Papeles (trabajo, escuela)", "Forms (work, school)"], ["chequeo", "Chequeo", "Checkup"]] as const;
+export const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For my child"], ["otro", "Para otra persona", "For someone else"]] as const;
+export const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimiento", "Follow-up"], ["receta", "Receta o resultados", "Prescription or results"], ["papeles", "Papeles (trabajo, escuela)", "Forms (work, school)"], ["chequeo", "Chequeo", "Checkup"]] as const;
 
-export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDias, edadMin, es, yo, dia0 = null }: { van?: Record<string, { n: number; de: number }>; dia0?: string | null; why0?: string | null; sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
+/* 30 dic (MG) · La vista del diseño nuevo solo se baja con cliente.limpio encendido; la lógica es la misma (useConsulta). */
+const ConsultaL = dynamic(() => import("./ConsultaL").then((m) => m.ConsultaL), { loading: () => null });
+export type PropsConsulta = Parameters<typeof useConsulta>[0];
+export function useConsulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDias, edadMin, es, yo, dia0 = null }: { van?: Record<string, { n: number; de: number }>; dia0?: string | null; why0?: string | null; sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const conSeg = preguntaSeguro(sa.tipo), sitio = sitioSalud(sa.tipo, es), Sitio = mayus(sitio); // DO-2 · qué se pregunta y cómo se le dice al lugar
@@ -95,6 +99,28 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const T = [conSeg ? E2("Tu seguro", "Your insurance") : E2("Tu mascota", "Your pet"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")];
+  const filas: [string, string][] = [...(conSeg ? [[E2("SEGURO", "INSURANCE"), segRef ? nombreSeguro(segRef, sa.cat, es) : "—"], [E2("PACIENTE", "PATIENT"), PARA.find((z) => z[0] === para)?.[es ? 1 : 2] ?? "—"]] as [string, string][] : [[E2("PARA", "FOR"), E2("Tu mascota", "Your pet")] as [string, string]]), [E2("CUÁNDO", "WHEN"), cuandoL],
+    [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")], [E2("IDIOMA", "LANGUAGE"), hablaEs ? E2("Español", "Spanish") : !prof && sa.h.langs.includes("es") ? E2("Hay quien habla español", "Someone speaks Spanish") : `${E2("Inglés", "English")}${interp ? E2(" · pides intérprete", " · you ask for an interpreter") : ""}`],
+    [E2("DÓNDE", "WHERE"), tele ? E2("Por video · acuerdas el enlace por Mensajes", "By video · you agree on the link in Messages") : sa.negocio.direccion ?? (sa.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : sa.negocio.nombre)]];
+  const sesion = van[para] ?? null, delPaquete = !!sesion && !s.gratis && !(cp?.ok && !cp.sinSeguro); // DO-7 · sigue un paquete y paga sin seguro: el precio es de todas sus sesiones, no de esta
+  // Si confirma al instante no hay plazo que decir (como en Booking y Visita). Con un seguro que revisar, la cita espera aunque confirme solo: ahí sí se dice.
+  const alInstante = sa.auto && !(cp?.ok && !cp.sinSeguro);
+  const enviarL = alInstante ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
+  const sinSegL = !sa.h.sin ? E2("AQUÍ NO ATIENDEN SIN SEGURO", "NOT SEEN WITHOUT INSURANCE HERE") : s.gratis ? E2("GRATIS", "FREE") : sinP ? E2(`PAGAS ${esDesde(s) ? "DESDE " : ""}${usd(sinP)}`, `YOU PAY ${esDesde(s) ? "FROM " : ""}${usd(sinP)}`) : E2("PREGUNTA EL PRECIO", "ASK THE PRICE"), pagoSinL = sinP ? `${esDesde(s) ? E2("DESDE ", "FROM ") : ""}${usd(sinP)}${E2(" · EN LA CONSULTA", " · AT THE VISIT")}` : E2("PREGUNTA EL PRECIO", "ASK FOR THE PRICE");
+  const pieL = sesion && delPaquete ? E2(`SESIÓN ${sesion.n} DE ${sesion.de} DE TU PAQUETE`, `SESSION ${sesion.n} OF ${sesion.de} IN YOUR PACKAGE`) : `${E2("EN LA CONSULTA: ", "AT THE VISIT: ")}${P.l}`;
+  const duraL = `${E2("DURA", "LASTS")} ${H?.dur ?? s.dur} MIN · ${hablaEs ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sa.h.interp ? E2("INTÉRPRETE SIN COSTO SI LO PIDES", "FREE INTERPRETER IF YOU ASK") : E2("PUEDES PEDIR INTÉRPRETE", "YOU CAN ASK FOR AN INTERPRETER")}`;
+  const personas = [{ id: "any", t: E2("Cualquiera", "Anyone"), s: E2("EL PRIMERO LIBRE", "FIRST AVAILABLE") }, ...sa.gente.filter((p) => !s.who.length || s.who.includes(p.id)).map((p) => ({ id: p.id, t: p.nombre, s: p.langs.includes("es") ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sa.h.interp ? E2("CON INTÉRPRETE SIN COSTO", "WITH A FREE INTERPRETER") : E2("NO HABLA ESPAÑOL", "DOES NOT SPEAK SPANISH") }))];
+  const saber = [E2("Cancelar no cuesta nada. Si no puedes ir, avisa cuanto antes.", "Canceling costs nothing. If you cannot go, let them know as soon as you can."), conSeg ? queLlevar({ tele, seguro: !!cp && cp.ok && !cp.sinSeguro, sinid: sa.h.sinid }, es) : tele ? queLlevar({ tele, seguro: false, sinid: true }, es) : E2("Llévala con correa o en su jaula, y con sus vacunas si las tienes a mano.", "Bring your pet on a leash or in a carrier, and its shot records if you have them handy."),
+        conSeg ? E2(`To’Latino no da consejo médico. La cita es una solicitud hasta que ${sitio} la confirma.`, `To’Latino does not give medical advice. The visit is a request until ${sitio} confirms it.`) : E2(`La cita es una solicitud hasta que ${sitio} la confirma.`, `The visit is a request until ${sitio} confirms it.`)];
+  const vacioL = H?.nota ? (es ? H.nota.es : H.nota.en) : H ? E2("Ese día no hay citas. Elige otro.", "No visits that day. Pick another.") : E2(`No hay horas para pedir en línea. Llama ${alSitio(sa.tipo)}.`, `No times to book online. Call ${sitio}.`);
+  return { sa, es, yo, E2, nm, router, s, v, conSeg, sitio, Sitio, tele, edadMin, notaDias, segSel, segRef, elegirSeg, pagoSin, setPagoSin, pideSin, para, setPara, why, setWhy, nota, setNota, con, setCon, paso, setPaso, i, setI, hSel, setH, H, cargando, mayor, setMayor, interp, setInterp, sms, setSms, error, ocupado, espero, esperaMsg, esperaDia, llenos, cp, P, hablaEs, dias, slots, hayLibres, cuandoL, listo, okPaso, falta, entrar, volver, enviar, sigue, T, filas, sesion, delPaquete, alInstante, enviarL, sinSegL, pagoSinL, pieL, duraL, personas, saber, vacioL };
+}
+
+export function Consulta({ limpio, ...p }: PropsConsulta & { limpio?: boolean }) {
+  return limpio ? <ConsultaL {...p} /> : <ConsultaDeSiempre {...p} />;
+}
+function ConsultaDeSiempre(p: PropsConsulta) {
+  const { sa, es, yo, E2, nm, router, s, v, conSeg, sitio, Sitio, tele, edadMin, notaDias, segSel, segRef, elegirSeg, pagoSin, setPagoSin, pideSin, para, setPara, why, setWhy, nota, setNota, con, setCon, paso, setPaso, i, setI, hSel, setH, H, cargando, mayor, setMayor, interp, setInterp, sms, setSms, error, ocupado, espero, esperaMsg, esperaDia, llenos, cp, P, hablaEs, dias, slots, hayLibres, cuandoL, listo, okPaso, falta, entrar, volver, enviar, sigue, T, filas, sesion, delPaquete, alInstante, enviarL, sinSegL, pagoSinL, pieL, duraL, personas, saber, vacioL } = useConsulta(p);
   const radio = (on: boolean, t: string, sub: string, tag: string, onClick: () => void, key: string) => (
     <button key={key} type="button" role="radio" aria-checked={on} onClick={onClick} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
       <span className={`box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
@@ -108,14 +134,14 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
       {conSeg && <div><div className="flex items-center justify-between gap-2"><span className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</span><span className="font-mono text-[9px] font-bold tracking-[0.1em] text-pro-ink">{E2("OBLIGATORIO", "REQUIRED")}</span></div>
         <div role="radiogroup" aria-label={E2("Tu seguro", "Your insurance")} className="mt-2.5 flex flex-col gap-2">
           {sa.segs.filter((x) => x.kind !== "none").map((x) => radio(segSel === x.id, nombreSeguro(x, sa.cat, es), [x.last4 ? `••• ${x.last4}` : "", PARA.find((z) => z[0] === x.para)?.[es ? 1 : 2] ?? ""].filter(Boolean).join(" · ").toUpperCase(), E2("EN TU CUENTA", "IN YOUR ACCOUNT"), () => elegirSeg(x.id), x.id))}
-          {radio(segSel === "none", E2("No tengo seguro", "No insurance"), !sa.h.sin ? E2("AQUÍ NO ATIENDEN SIN SEGURO", "NOT SEEN WITHOUT INSURANCE HERE") : s.gratis ? E2("GRATIS", "FREE") : sinP ? E2(`PAGAS ${esDesde(s) ? "DESDE " : ""}${usd(sinP)}`, `YOU PAY ${esDesde(s) ? "FROM " : ""}${usd(sinP)}`) : E2("PREGUNTA EL PRECIO", "ASK THE PRICE"), "", () => elegirSeg("none"), "none")}
+          {radio(segSel === "none", E2("No tengo seguro", "No insurance"), sinSegL, "", () => elegirSeg("none"), "none")}
         </div>
         <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => { if (segSel) v.elegir(segSel); v.setSegHoja("form"); }}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
           : <Button variant="secondary" size="md" icon="users" onClick={entrar}>{E2("Entra para usar tu seguro", "Sign in to use your insurance")}</Button>}</div>
         {cp && <div className="mt-2.5 flex items-start gap-[7px] text-[12px] font-bold leading-[1.45]" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><span className="grid flex-none pt-px"><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" /></span>{cp.t}.</div>}
         {cp && !cp.ok && (
           <div data-screen-label="Booking · no aceptan tu seguro" className="mt-3 flex flex-col gap-2">
-            {pideSin && radio(pagoSin, E2("Pagar el precio sin seguro", "Pay the uninsured price"), sinP ? `${esDesde(s) ? E2("DESDE ", "FROM ") : ""}${usd(sinP)}${E2(" · EN LA CONSULTA", " · AT THE VISIT")}` : E2("PREGUNTA EL PRECIO", "ASK FOR THE PRICE"), "", () => setPagoSin(!pagoSin), "sin")}
+            {pideSin && radio(pagoSin, E2("Pagar el precio sin seguro", "Pay the uninsured price"), pagoSinL, "", () => setPagoSin(!pagoSin), "sin")}
             <div className="flex"><Button variant="secondary" size="md" icon="search" onClick={() => router.push("/c/doctores")}>{E2("Buscar otro lugar", "Find another place")}</Button></div>
           </div>)}
       </div>}
@@ -146,7 +172,7 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
       {sa.gente.length > 0 && (
         <div><div className={K}>{E2("¿CON QUIÉN?", "WITH WHOM?")}</div>
           <div role="radiogroup" aria-label={E2("¿Con quién?", "With whom?")} className="mt-2 flex flex-col gap-2">
-            {[{ id: "any", t: E2("Cualquiera", "Anyone"), s: E2("EL PRIMERO LIBRE", "FIRST AVAILABLE") }, ...sa.gente.filter((p) => !s.who.length || s.who.includes(p.id)).map((p) => ({ id: p.id, t: p.nombre, s: p.langs.includes("es") ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sa.h.interp ? E2("CON INTÉRPRETE SIN COSTO", "WITH A FREE INTERPRETER") : E2("NO HABLA ESPAÑOL", "DOES NOT SPEAK SPANISH") }))]
+            {personas
               .map((o) => radio(con === o.id, o.t, o.s, "", () => { setCon(o.id); setH(null); }, o.id))}
           </div></div>)}
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div>{H?.tope && <p className="m-0 mt-2 text-[12.5px] leading-[1.45] text-ink/70">{es ? H.tope.es : H.tope.en}</p>}</div>
@@ -154,7 +180,7 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
         <div aria-busy={cargando}><div className={K}>{E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
-          <div className="text-[13.5px] font-bold leading-[1.4]">{H?.nota ? (es ? H.nota.es : H.nota.en) : H ? E2("Ese día no hay citas. Elige otro.", "No visits that day. Pick another.") : E2(`No hay horas para pedir en línea. Llama ${alSitio(sa.tipo)}.`, `No times to book online. Call ${sitio}.`)}</div>
+          <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(H.sig.m)}`, `See the next open day · from ${horaL(H.sig.m)}`)}</button>}
         </div>
       )}
@@ -165,14 +191,10 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
           {esperaMsg && <div role="alert" className="mt-2 rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-danger">{esperaMsg}</div>}
           {llenos.some((d) => espero.includes(d.ymd)) && <div role="status" className="mt-2 text-[12px] font-semibold leading-[1.5] text-action">{E2(`Estás en la lista. Avisamos por orden y la hora no queda apartada: entra pronto a pedirla. ${Sitio} solo ve cuántas personas esperan, y tu lugar se borra al pasar el día.`, `You are on the list. We notify people in order and the time is not held: come in soon to request it. ${Sitio} only sees how many people are waiting, and your spot is deleted once the day passes.`)}</div>}
         </div>)}
-      <div className="flex items-center gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]"><Icon name="clock" size={15} color="var(--tl-action)" /><span className="text-[12.5px] font-bold leading-[1.4] text-action-hover">{`${E2("DURA", "LASTS")} ${H?.dur ?? s.dur} MIN · ${hablaEs ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sa.h.interp ? E2("INTÉRPRETE SIN COSTO SI LO PIDES", "FREE INTERPRETER IF YOU ASK") : E2("PUEDES PEDIR INTÉRPRETE", "YOU CAN ASK FOR AN INTERPRETER")}`}</span></div>
+      <div className="flex items-center gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]"><Icon name="clock" size={15} color="var(--tl-action)" /><span className="text-[12.5px] font-bold leading-[1.4] text-action-hover">{duraL}</span></div>
       {hSel != null && <div className="text-[12.5px] font-bold">{cuandoL}</div>}
     </div>
   );
-  const filas: [string, string][] = [...(conSeg ? [[E2("SEGURO", "INSURANCE"), segRef ? nombreSeguro(segRef, sa.cat, es) : "—"], [E2("PACIENTE", "PATIENT"), PARA.find((z) => z[0] === para)?.[es ? 1 : 2] ?? "—"]] as [string, string][] : [[E2("PARA", "FOR"), E2("Tu mascota", "Your pet")] as [string, string]]), [E2("CUÁNDO", "WHEN"), cuandoL],
-    [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")], [E2("IDIOMA", "LANGUAGE"), hablaEs ? E2("Español", "Spanish") : !prof && sa.h.langs.includes("es") ? E2("Hay quien habla español", "Someone speaks Spanish") : `${E2("Inglés", "English")}${interp ? E2(" · pides intérprete", " · you ask for an interpreter") : ""}`],
-    [E2("DÓNDE", "WHERE"), tele ? E2("Por video · acuerdas el enlace por Mensajes", "By video · you agree on the link in Messages") : sa.negocio.direccion ?? (sa.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : sa.negocio.nombre)]];
-  const sesion = van[para] ?? null, delPaquete = !!sesion && !s.gratis && !(cp?.ok && !cp.sinSeguro); // DO-7 · sigue un paquete y paga sin seguro: el precio es de todas sus sesiones, no de esta
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{E2("TU CITA", "YOUR VISIT")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(s.name)} · {sa.negocio.nombre}</div></div>
@@ -208,16 +230,13 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
   const bueno = (
     <div className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {[E2("Cancelar no cuesta nada. Si no puedes ir, avisa cuanto antes.", "Canceling costs nothing. If you cannot go, let them know as soon as you can."), conSeg ? queLlevar({ tele, seguro: !!cp && cp.ok && !cp.sinSeguro, sinid: sa.h.sinid }, es) : tele ? queLlevar({ tele, seguro: false, sinid: true }, es) : E2("Llévala con correa o en su jaula, y con sus vacunas si las tienes a mano.", "Bring your pet on a leash or in a carrier, and its shot records if you have them handy."),
-        conSeg ? E2(`To’Latino no da consejo médico. La cita es una solicitud hasta que ${sitio} la confirma.`, `To’Latino does not give medical advice. The visit is a request until ${sitio} confirms it.`) : E2(`La cita es una solicitud hasta que ${sitio} la confirma.`, `The visit is a request until ${sitio} confirms it.`)].map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}
+      {saber.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}
     </div>
   );
   const trae = <><Visitas fases={s.fases} conSeguro={conSeg} es={es} /><QueTraer trae={s.trae} tele={tele} quien={sa.negocio.nombre} mascota={!conSeg} es={es} /></>;
   const emer = !conSeg ? null : <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es una emergencia, llama al 911. No esperes una cita.", "If it is an emergency, call 911. Do not wait for an appointment.")}</span></div>;
   const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
-  // Si confirma al instante no hay plazo que decir (como en Booking y Visita). Con un seguro que revisar, la cita espera aunque confirme solo: ahí sí se dice.
-  const alInstante = sa.auto && !(cp?.ok && !cp.sinSeguro), antes = alInstante ? null : <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
-  const enviarL = alInstante ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
+  const antes = alInstante ? null : <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
 
   return (
     <div className="min-h-[100dvh] bg-paper">
@@ -235,7 +254,7 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
             <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
           {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
-          {paso === 2 && <div className="mt-[7px] text-center font-mono text-[9px] font-semibold tracking-[0.08em] text-ink/60">{(sesion && delPaquete ? E2(`SESIÓN ${sesion.n} DE ${sesion.de} DE TU PAQUETE`, `SESSION ${sesion.n} OF ${sesion.de} IN YOUR PACKAGE`) : `${E2("EN LA CONSULTA: ", "AT THE VISIT: ")}${P.l}`).toUpperCase()}</div>}
+          {paso === 2 && <div className="mt-[7px] text-center font-mono text-[9px] font-semibold tracking-[0.08em] text-ink/60">{pieL.toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label="APP-NEG-SALUD-BOOKING · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">

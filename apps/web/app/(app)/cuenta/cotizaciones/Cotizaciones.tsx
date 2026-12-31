@@ -11,8 +11,9 @@ import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
 import { diaCorto } from "../fechas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { misSolicitudesMas } from "./acciones";
+import type { ReactNode } from "react";
 
-export function Cotizaciones({ d, es, yo }: { d: { filas: MiSolicitud[]; sigue: string | null }; es: boolean; yo: Yo }) {
+export function Cotizaciones({ dib, d, es, yo }: { dib?: ReactNode; d: { filas: MiSolicitud[]; sigue: string | null }; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [mas, setMas] = useState<MiSolicitud[]>([]), [sigue, setSigue] = useState<string | null | undefined>(undefined), [pend, ir] = useTransition();
@@ -23,7 +24,7 @@ export function Cotizaciones({ d, es, yo }: { d: { filas: MiSolicitud[]; sigue: 
   };
   const tipo = (x: MiSolicitud) => (x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Cotización", "Quote") : x.mode === "em" ? E2("Urgencia", "Emergency") : E2("Pre-estimado", "Pre-estimate"));
   const B: Bloque[] = [];
-  if (!filas.length) B.push({ type: "empty", ic: "dollar", t: E2("Todavía no has pedido cotizaciones", "You have not asked for quotes yet"),
+  if (!filas.length) B.push({ type: "empty", dib, ic: "dollar", t: E2("Todavía no has pedido cotizaciones", "You have not asked for quotes yet"),
     s: E2("Pide un pre-estimado, una cotización o una pieza a los negocios de tu ciudad y aquí ves cada una con su estado.", "Ask businesses in your city for a pre-estimate, a quote or a part and every request shows here with its status."), cta: E2("Ver negocios", "See businesses"), onCta: () => router.push("/negocios") });
   else B.push({ type: "rows", rows: filas.map((x): Fila => {
     const est = x.mode === "em" && x.estado === "elegida" ? ([E2("TOMADA", "TAKEN"), "signal"] as [string, string]) : EST[x.estado];

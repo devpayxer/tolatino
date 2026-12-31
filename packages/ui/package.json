@@ -16,6 +16,8 @@
     "./limpio-cliente": "./src/limpio/Cliente.tsx",
     "./limpio-iconos": "./src/limpio/IconoCliente.tsx",
     "./limpio-frase": "./src/limpio/frase.ts",
+    "./limpio-formas": "./src/limpio/Formas.tsx",
+    "./limpio-dibujos": "./src/limpio/DibujoCliente.tsx",
     "./limpio-ciudad.css": "./src/limpio/ciudad.css"
   },
   "scripts": {

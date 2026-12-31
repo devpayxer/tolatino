@@ -1,6 +1,7 @@
 "use client";
 /* F-3 (dibujos fogon-venta y fogon-carrito) · La venta: portada, datos, secciones pegadas, productos con unidades y el carrito con reloj (hoja en el teléfono, riel en la
    computadora). El servidor decide todo: aquí solo se pinta lo que contesta. Los toques van en fila: ninguno se pierde ni se duplica. */
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -24,8 +25,10 @@ const mover = (lineas: LineaIn[], l: LineaIn, d: number): LineaIn[] => {
   return lineas.map((x, k) => (k === i ? { ...x, q: x.q + d } : x)).filter((x) => x.q > 0);
 };
 const conEleccion = (p: ProductoV) => p.opciones.length > 0 || !!p.piezas;
+const VentaLimpia = dynamic(() => import("./limpio/Vista").then((m) => m.VentaLimpia));
+const HojaLimpia = dynamic(() => import("./limpio/Vista").then((m) => m.HojaLimpia));
 
-export function Venta({ v, cesta: cesta0, es, vencido = false }: { v: VentaV; cesta: CestaV | null; es: boolean; vencido?: boolean }) {
+export function Venta({ v, cesta: cesta0, es, vencido = false, limpio = false }: { v: VentaV; cesta: CestaV | null; es: boolean; vencido?: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), desk = useAncho() >= 1024;
   const [cesta, setCesta] = useState(cesta0), [aviso, setAviso] = useState<string | null>(null), [abierta, setAbierta] = useState(false), [hoja, setHoja] = useState<{ p: ProductoV; espera: boolean } | null>(null), [sec, setSec] = useState(v.secciones[0]?.id ?? ""), [exp, setExp] = useState("");
@@ -163,7 +166,17 @@ export function Venta({ v, cesta: cesta0, es, vencido = false }: { v: VentaV; ce
     </>) : null;
   const riel = desk && cesta && abiertaVenta ? <div data-carrito className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white p-5 shadow-[var(--shadow-float)]">{titulo}{contenido}</div> : null;
 
-  if (v.estado === "cerrada" || v.estado === "cancelada") return <Cerrado v={v} es={es} desk={desk} />;
+  if (v.estado === "cerrada" || v.estado === "cancelada") return <Cerrado v={v} es={es} desk={desk} limpio={limpio} />;
+  if (limpio) return (
+    <>
+      <VentaLimpia v={v} es={es} desk={desk} previo={previo} abiertaVenta={abiertaVenta} abre={abre} cierraTxt={momentoLargo(v.cierra, v.tz, es)} datos={datos} cesta={cesta} n={n} reloj={txtReloj} avisado={avisado} abierta={abierta} hoja={!!hoja} aviso={aviso}
+        grupos={grupos.map((g) => ({ id: g.id, t: g.t, l: g.l.map((p) => ({ p, q: enCarro(p.id), espera: v.esperas.find((e) => e.producto === p.id) ?? null, agotado: !previo && p.quedan <= 0 && !enCarro(p.id) })) }))}
+        foto={(id) => v.productos.find((p) => p.id === id)?.foto ?? null} setAbierta={setAbierta} avisarme={avisarme} pagar={pagar} pagarOferta={() => router.push(`/venta/${v.enlace}/pagar`)}
+        mas={(p) => { if (conEleccion(p)) setHoja({ p, espera: false }); else poner((l) => mover(l, { p: p.id, q: 1 }, 1)); }}
+        espera={(x) => (x.espera ? salir(x.p.id) : conEleccion(x.p) ? setHoja({ p: x.p, espera: true }) : esperar({ p: x.p.id, q: 1 }))}
+        mueve={(i, d) => { const e = cesta?.entra[i]; if (e) poner((x) => mover(x, e, d)); }} />
+      {hoja ? <HojaProducto limpio es={es} desk={desk} p={hoja.p} todos={v.productos} espera={hoja.espera} onCerrar={() => setHoja(null)} onListo={(l) => { setHoja(null); if (hoja.espera) esperar(l); else poner((x) => mover(x, l, l.q)); }} /> : null}
+    </>);
   return (
     <>
       {!desk ? (
@@ -197,7 +210,7 @@ export function Venta({ v, cesta: cesta0, es, vencido = false }: { v: VentaV; ce
 }
 
 /* La hoja del producto con opciones o caja surtida: el mismo marcado que la del menú (MenuCliente › Plato). */
-function HojaProducto({ es, desk, p, todos, espera, onCerrar, onListo }: { es: boolean; desk: boolean; p: ProductoV; todos: ProductoV[]; espera: boolean; onCerrar: () => void; onListo: (l: LineaIn) => void }) {
+function HojaProducto({ es, desk, p, todos, espera, onCerrar, onListo, limpio = false }: { limpio?: boolean; es: boolean; desk: boolean; p: ProductoV; todos: ProductoV[]; espera: boolean; onCerrar: () => void; onListo: (l: LineaIn) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [ch, setCh] = useState<Record<string, number[]>>({}), [s, setS] = useState<Record<string, number>>({}), [q, setQ] = useState(1), [nota, setNota] = useState("");
   const sabores = p.sabores.map((id) => todos.find((x) => x.id === id)).filter((x): x is ProductoV => !!x);
@@ -205,6 +218,9 @@ function HojaProducto({ es, desk, p, todos, espera, onCerrar, onListo }: { es: b
   const unit = p.precio + p.opciones.reduce((a, g) => a + (ch[g.id] ?? []).reduce((b, i) => b + (g.o[i]?.cents ?? 0), 0), 0);
   const nombre = tx(p.nombre, es);
   const listo = () => onListo({ p: p.id, q, ...(Object.keys(ch).length ? { ch } : {}), ...(p.piezas ? { s: Object.entries(s).filter(([, n]) => n > 0).map(([id, n]) => ({ p: id, q: n })) } : {}), ...(nota.trim() ? { nota: nota.trim() } : {}) });
+  if (limpio) return <HojaLimpia es={es} p={p} nombre={nombre} sabores={sabores} ch={ch} s={s} q={q} nota={nota} van={van} falta={falta} total={usd(unit * q)} espera={espera} onCerrar={onCerrar} listo={listo} setNota={setNota}
+    marca={(g, max, i) => setCh((x) => { const c = x[g] ?? []; return { ...x, [g]: max === 1 ? [i] : c.includes(i) ? c.filter((y) => y !== i) : c.length < max ? c.concat(i) : c }; })}
+    sabor={(id, d) => setS((y) => (d < 0 ? { ...y, [id]: Math.max(0, (y[id] ?? 0) - 1) } : van >= p.piezas! ? y : { ...y, [id]: (y[id] ?? 0) + 1 }))} cantidad={(d) => setQ((x) => Math.max(1, x + d))} />;
   const cuerpo = (
     <>
       <div className="relative">
