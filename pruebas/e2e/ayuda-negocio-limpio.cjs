@@ -48,6 +48,12 @@ const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia
     console.log('2 · El Compa');
     for (const p of [x, o, od]) { await p.goto(`${B}/soporte/compa`); ok(await contiene(p, IA) && !!(await vis(p.locator('a[href="/ayuda/privacidad-de-el-compa"]'))) && !!(await vis(btn(p, 'Con una persona'))), 'dice que es una IA, enlaza su privacidad y ofrece una persona'); await bien(p, p === x ? 'compa-sin' : 'compa'); }
     const claro = await o.evaluate(() => { const f = [...document.querySelectorAll('.lc-fcon')]; return f.length === 5 && f.every((e) => getComputedStyle(e).display === 'flex' && e.getBoundingClientRect().height >= 44); }); ok(claro, 'sus cinco opciones son renglones que se tocan bien');
+    for (const p of [o, od]) {
+      await p.goto(`${B}/soporte/compa`); await clic(p.getByText('Mi cuenta', { exact: true }).last()); ok(await contiene(p, 'Alguien entró a mi cuenta') && !(await texto(p)).includes('Un pago o cobro'), 'al escoger, las opciones se van y quedan las que siguen');
+      await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('mi tarjeta es 4242 4242 4242 4242'); await clic(btn(p, 'Enviar'));
+      ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, 'mi tarjeta es [tapado]') && !(await texto(p)).includes('4242'), 'un dato que no se comparte: avisa, y el número se ve tapado');
+      ok(await espera(() => p.evaluate(() => { const g = [...document.querySelectorAll('.lc-cp-m > *')].pop().getBoundingClientRect(), c = document.querySelector('.lc-cp-p').getBoundingClientRect(); return g.bottom <= c.top + 1; })), 'y lo último que dijo queda a la vista'); await bien(p, 'compa-tapado');
+    }
 
     console.log('3 · Pasar y recibir');
     const da = await persona(T.da, 390), re = await persona(T.re, 1440), fila = (c) => sql(`select ${c} from negocio_traspasos where business_id = '${NEG}' order by id desc limit 1`);

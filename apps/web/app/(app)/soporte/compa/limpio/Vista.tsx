@@ -65,7 +65,7 @@ function Marco({ lang, mode, desktop, title, sub, onClose, onBack, personLabel, 
     <div data-lc="" data-compa-n="" className="lc-cp-pag">
       <div className="lc-cp-col">
         <div className="lc-ata"><button type="button" className="lc-red" aria-label={es ? "Volver" : "Back"} onClick={onBack}><Ic n="atras" /></button><h1>El Compa</h1>{persona}</div>
-        <div className="lc-cp-g">{charla}{bodyRef ? null : confirma}</div>
+        <div className="lc-cp-g" ref={bodyRef}>{charla}{bodyRef ? null : confirma}</div>
         {pie}
       </div>
     </div>
