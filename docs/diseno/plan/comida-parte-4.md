@@ -67,3 +67,11 @@ la cartera se cierra a mitad: no hay pedido ni dinero retenido · estación borr
 ## Piezas, en serie
 1. Combos y libras en el cobro (1500). 2. Propinas (1501, 1503). 3. Otra persona y repetir (1502). 4. Tramos de envío (1504). 5. Estaciones, ticket y tope (1505, 1506). 6. Cierre, informes y notas (1507, 1508). 7. Carteras (1509). 8. Super Admin (1510), ayuda ES/EN y revisión de dos miradas.
 Guardianes, cada uno con su «al revés»: comboCobradoCompleto, propinaUnaVez, recibePrivado, envioPorDistancia, cocinaSinDatos, carteraSinPedidoSuelto, notaClientePrivada. El tope sin pasarse lo cierra la base (1506) y lo prueba c4b-franja-base.
+
+## Cómo quedó (31 dic)
+El motor está construido, probado y apagado: 1500 a 1510. Pantallas: ninguna; el fundador no aprueba diseño nuevo por ahora. Lo cambiable:
+- **Cierre (D1, D2):** lo cobrado por la app cuenta el día en que el pedido se cerró, también si se canceló con el cobro hecho. Lo devuelto cuenta el día en que volvió, o el del cierre si volvió antes.
+- **Pastel a la medida (Z1):** la distancia cambia el envío. El mínimo es el más bajo de los tramos, porque el precio lo puso el negocio.
+- **Propina de después:** no es «el cobro» del pedido. Soporte y Colas no la eligen para devolver, y devolverla deja el pedido como pagado. Se devuelve entera, desde Transacciones.
+- **Cash App:** apagada. Stripe la admite con reparto al negocio; falta probar la comisión con la cuenta real. Solo pedidos de hoy y sin alcohol.
+- **Al conectar pantallas:** pagar manda `pago.cartera` con la que se usó; al volver de Cash App se reenvía el mismo pedido con la misma clave; una cartera no se ofrece para guardar.
