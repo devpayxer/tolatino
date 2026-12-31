@@ -7,7 +7,7 @@ import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto, sugeridosCatalogo } from "./acciones";
 import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, panelDe, puntoBase, rows, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas, puntoObligado } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
@@ -34,18 +34,6 @@ export type VistaPublica = {
   inicial: { paso: string; d: Partial<Borrador> } | null; publicado: Publicado | null; prueba: boolean;
   vende: boolean; // KF · false dentro de las apps de las tiendas: el alta no ofrece Pro
 };
-/* Lo que recibe la vista nueva (cliente.limpio, limpio/Vista.tsx): todo el estado y las acciones ya decididos aquí; ella solo pinta. */
-export type CtxPublica = {
-  v: VistaPublica; es: boolean; desk: boolean; dw: number; st: Paso; idx: number; flow: boolean; d: Borrador;
-  up: (p: Partial<Borrador> | ((d: Borrador) => Partial<Borrador>)) => void;
-  ui: UiB & { ph: string; cd: string; codeSent: boolean; sendN: number; back: boolean; bkName: string; needName: boolean; fn: string; ln: string; askNew: boolean; err: string | null; busy: boolean; prueba: string | null };
-  setUi: (p: Partial<CtxPublica["ui"]>) => void;
-  H: { show: boolean; tag: string; t: string; s: string }; goB: { label: string; disabled: boolean; onClick: () => void }; alt: { label: string; onClick: () => void } | null; note: string;
-  atras: () => void; salir: () => void; go: (s: Paso) => void; pedirCodigo: (reenvio?: boolean) => Promise<void>; reiniciar: () => Promise<void>;
-  usuario: VistaPublica["usuario"]; publicado: Publicado | null; dup: { id: string; name: string } | null; onClaim: () => void;
-  toast: (t: string) => void; toastT: string | null; pv: ReturnType<typeof vista>; NAMES: string[]; subsDone: string[]; pasos: { onClick?: () => void }[];
-  ph: string; cd: string; auto: AutoAlta | null; conCat: boolean; setSinPunto: (x: boolean) => void; cuerpoF1: ReactNode; cuerpoH1: ReactNode;
-};
 const enviar = (url: string, cuerpo: unknown) => enviarJson<{ mensaje?: { es: string; en: string }; codigoPrueba?: string; nombre?: string | null } & Record<string, unknown>>(url, cuerpo);
 function useAncho() {
   const [w, setW] = useState(0);
@@ -54,7 +42,7 @@ function useAncho() {
 }
 const leerLocal = (): Partial<Borrador> | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; } };
 
-export function Publica({ v, Vista }: { v: VistaPublica; Vista?: ComponentType<CtxPublica> }) {
+export function Publica({ v }: { v: VistaPublica }) {
   catalogoVivo(v.subs); // 9n · las subcategorías vivas del Catálogo (antes de que los pasos lean la lista)
   plantillasVivas(v.catalogo); // 9n · plantilla de horario, ejemplos y límites del plan del Catálogo
   const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -284,7 +272,6 @@ export function Publica({ v, Vista }: { v: VistaPublica; Vista?: ComponentType<C
 
   if (!dw) return <div style={{ minHeight: 600, background: "var(--tl-white)" }} />;
   const a1 = st === "A1";
-  if (Vista) return <Vista {...{ v, es, desk, dw, st, idx, flow, d, up, ui, setUi, H, goB, alt, note, atras, salir, go, pedirCodigo, reiniciar, usuario, publicado, dup, toast, toastT, pv, NAMES, subsDone, pasos: phases, ph, cd, auto, conCat, setSinPunto, cuerpoF1, cuerpoH1 }} onClaim={() => { if (dup) router.push(`/recuperar/${dup.id}?volver=publica`); }} />;
   return (
     <div data-screen-label={`ONB-NEG-${st}${desk ? " · desktop" : " · móvil"}`} style={{ minHeight: "100%", background: L.bg, fontFamily: "Manrope,system-ui,sans-serif", color: "var(--tl-ink)", boxSizing: "border-box" }}>
       <style>{KF}</style>

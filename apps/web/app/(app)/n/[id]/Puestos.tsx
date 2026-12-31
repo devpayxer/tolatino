@@ -23,7 +23,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.16em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.08] bg-white p-4";
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const DIAS: [string, string][] = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
-export const aproximado = (p: ProductoPuesto) => p.por === "lb" || /\b(unas|unos|about|aprox|approx)/i.test(`${p.detalle.es} ${p.detalle.en}`);
+const aproximado = (p: ProductoPuesto) => p.por === "lb" || /\b(unas|unos|about|aprox|approx)/i.test(`${p.detalle.es} ${p.detalle.en}`);
 
 export function PuestosFicha({ m, es, sesion, desk }: { m: MercadoPuestos; es: boolean; sesion: boolean; desk?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es);
@@ -106,11 +106,10 @@ function Tarjeta({ p, es, apartable, onApartar, pagosTxt }: { p: PuestoPublico; 
   );
 }
 
-/* 30 dic (MG) · Lo que hace la hoja, sin dibujo: la pintan Hoja (la de siempre) y limpio/PestPuestos.tsx (interruptor cliente.limpio). */
-export function useApartarPuesto({ m, p, es, sesion, primero }: { m: MercadoPuestos; p: PuestoPublico; es: boolean; sesion: boolean; primero?: string }) {
+function Hoja({ m, p, es, sesion, onClose }: { m: MercadoPuestos; p: PuestoPublico; es: boolean; sesion: boolean; onClose: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), router = useRouter();
   const d = p.proximo!;
-  const [q, setQ] = useState<Record<string, number>>(primero ? { [primero]: 1 } : {}), [nota, setNota] = useState(""), [aviso, setAviso] = useState<string | null>(null), [busy, setBusy] = useState(false), [precios, setPrecios] = useState<Record<string, number>>({});
+  const [q, setQ] = useState<Record<string, number>>({}), [nota, setNota] = useState(""), [aviso, setAviso] = useState<string | null>(null), [busy, setBusy] = useState(false), [precios, setPrecios] = useState<Record<string, number>>({});
   // Seguridad · S-65 · La llave la da el servidor; si cambió lo que se aparta desde el último envío, otra.
   const mandado = useRef<string | null>(null), llave = useLlave("puesto", p.id, es, sesion, () => { mandado.current = null; });
   const precio = (x: ProductoPuesto) => precios[x.id] ?? x.cents;
@@ -136,10 +135,6 @@ export function useApartarPuesto({ m, p, es, sesion, primero }: { m: MercadoPues
     if (r.producto && r.quedan != null) setQ((s) => ({ ...s, [r.producto!]: Math.min(s[r.producto!] ?? 0, r.quedan!) }));
     if (r.fecha || r.producto) refrescar(router);
   };
-  return { E2, nm, d, q, nota, setNota, aviso, busy, precio, lineas, total, aprox, poner, apartar, llave };
-}
-function Hoja({ m, p, es, sesion, onClose }: { m: MercadoPuestos; p: PuestoPublico; es: boolean; sesion: boolean; onClose: () => void }) {
-  const { E2, nm, d, q, nota, setNota, aviso, busy, precio, lineas, total, aprox, poner, apartar, llave } = useApartarPuesto({ m, p, es, sesion });
   return (
     <div data-screen-label="Puesto · apartar" className="fixed inset-0 z-[60]">
       <div onClick={onClose} className="absolute inset-0 bg-ink/50" />

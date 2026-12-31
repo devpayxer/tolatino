@@ -2042,7 +2042,3 @@ export async function vendidoHoy(negocio: string): Promise<{ cents: number | nul
   if (soloLectura() && (await qAcceso<{ si: boolean }>({ negocio }, `select exists (select 1 from operations o where o.business_id = $1 and o.kind not in ('plan', 'quote', 'tickets') and greatest(o.done_at, o.cancelled_at) > now() - interval '26 hours' and ${RESERVADA_PANEL} is not false) as si`, [negocio])).rows[0]?.si !== false) return { cents: null, n: 0 };
   return (await import("./vendido-hoy")).vendidoHoy(negocio);
 }
-/* 31 dic (Panel nuevo) · Lo vendido hace siete días a esta hora. La vista del equipo no la lee: puede llevar lo reservado (S-99). */
-export async function semanaPasadaHoy(negocio: string): Promise<number | null> {
-  return soloLectura() ? null : (await import("./vendido-hoy")).semanaPasadaHoy(negocio);
-}

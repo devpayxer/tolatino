@@ -1,5 +1,3 @@
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
@@ -17,5 +15,5 @@ export default async function Page() {
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/turnos")}`);
   const es = (await idioma()) === "es";
   const [m, me] = await Promise.all([misTurnos(u.id), yoMarco(u, es)]);
-  return <MisTurnos es={es} yo={me} turnos={m.turnos} volver={m.volver} dib={(await clienteLimpio()) ? <IconoCliente k="mercado" n={54} /> : undefined} />;
+  return <MisTurnos es={es} yo={me} turnos={m.turnos} volver={m.volver} />;
 }

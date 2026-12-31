@@ -5,8 +5,6 @@ import { misBoletos } from "@/lib/boletos";
 import { yoMarco } from "../yo";
 import { MisBoletos } from "./MisBoletos";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { MisBoletosNuevo } from "../../eventos/limpio/PuertaBoletos";
 
 export const generateMetadata = titulo("Boletos · To'Latino", "Tickets · To'Latino");
 export const dynamic = "force-dynamic";
@@ -17,6 +15,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/boletos")}`);
   const es = lang === "es";
   const [d, me] = await Promise.all([misBoletos(u.id, es), yoMarco(u, es)]);
-  if (await clienteLimpio()) return <MisBoletosNuevo d={d} f={sp.f === "pasados" ? "pasados" : "proximos"} es={es} yo={me} />;
   return <MisBoletos d={d} f={sp.f === "pasados" ? "pasados" : "proximos"} es={es} yo={me} />;
 }

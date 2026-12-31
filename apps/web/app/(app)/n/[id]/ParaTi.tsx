@@ -14,10 +14,17 @@ import { carroParaTi } from "./acciones-para-ti";
 import { Caja } from "./Kit4i";
 
 const campo = "box-border min-h-11 w-full rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[16px] font-medium";
-export function notaParaTi(c: Cuenta, es: boolean) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+export function ParaTi({ item, estado, trade, es }: { item: string; estado: string; trade: boolean; es: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nombre = (k: string) => (es ? ESTADOS[k]!.es : ESTADOS[k]!.en);
+  const [st, setSt] = useState(estado), [val, setVal] = useState(""), [r, setR] = useState<RespParaTi | null>(null), [va, setVa] = useState(false);
+  const cambia = (f: () => void) => { f(); setR(null); };
+  const cambio = trade ? numeroDe(val, leerDolares, 0) : 0; // mal escrito = NaN: la caja lo dice y no se calcula
+  const calcula = async () => { setVa(true); try { setR(await carroParaTi(item, st, cambio)); } catch { setR(null); } finally { setVa(false); } };
   const dia = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  return [
+  const linea = (k: string, v: string, fuerte = false) => (
+    <div key={k} className={`flex items-baseline justify-between gap-3 py-1.5 text-[13.5px] ${fuerte ? "border-t border-ink/[.1] font-extrabold" : "font-semibold text-ink/70"}`}><span className="min-w-0 text-pretty">{k}</span><span className="flex-none tabular-nums text-ink">{v}</span></div>);
+  const pct = (c: Cuenta) => pctFino(c.tasaBp, es);
+  const nota = (c: Cuenta) => [
     c.cambio > 0 && (c.baja ? E2("En este estado tu carro a cambio se resta antes del impuesto, si lo entregas en la misma compra.", "In this state your trade-in comes off before tax, if you hand it over in the same purchase.")
       : c.baja === false ? E2("En este estado tu carro a cambio no baja el impuesto.", "In this state your trade-in does not lower the tax.") : E2("No sabemos si en este estado tu carro a cambio baja el impuesto: aquí no lo baja.", "We do not know if your trade-in lowers the tax in this state: here it does not.")),
     c.cambio > 0 && E2("El valor de tu carro es el que pusiste; el dealer lo confirma por escrito al verlo.", "Your car’s value is the one you entered; the dealer confirms it in writing after seeing it."),
@@ -26,17 +33,6 @@ export function notaParaTi(c: Cuenta, es: boolean) {
     !c.casa && c.fuente && c.fecha && E2(`Impuesto del estado: ${c.fuente}, ${dia(c.fecha)}.`, `State tax: ${c.fuente}, ${dia(c.fecha)}.`),
     E2("Es un estimado: el precio del anuncio no cambia.", "This is an estimate: the listing’s price does not change."),
   ].filter(Boolean).join(" ");
-}
-export function ParaTi({ item, estado, trade, es }: { item: string; estado: string; trade: boolean; es: boolean }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nombre = (k: string) => (es ? ESTADOS[k]!.es : ESTADOS[k]!.en);
-  const [st, setSt] = useState(estado), [val, setVal] = useState(""), [r, setR] = useState<RespParaTi | null>(null), [va, setVa] = useState(false);
-  const cambia = (f: () => void) => { f(); setR(null); };
-  const cambio = trade ? numeroDe(val, leerDolares, 0) : 0; // mal escrito = NaN: la caja lo dice y no se calcula
-  const calcula = async () => { setVa(true); try { setR(await carroParaTi(item, st, cambio)); } catch { setR(null); } finally { setVa(false); } };
-  const linea = (k: string, v: string, fuerte = false) => (
-    <div key={k} className={`flex items-baseline justify-between gap-3 py-1.5 text-[13.5px] ${fuerte ? "border-t border-ink/[.1] font-extrabold" : "font-semibold text-ink/70"}`}><span className="min-w-0 text-pretty">{k}</span><span className="flex-none tabular-nums text-ink">{v}</span></div>);
-  const pct = (c: Cuenta) => pctFino(c.tasaBp, es);
-  const nota = (c: Cuenta) => notaParaTi(c, es);
   return (
     <Caja k={trade ? E2("PARA TU ESTADO Y TU CARRO A CAMBIO", "FOR YOUR STATE AND YOUR TRADE-IN") : E2("PARA TU ESTADO", "FOR YOUR STATE")} label="Carro · para ti">
       <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/70">{E2("El total del anuncio es con el impuesto del dealer. Calcula el tuyo.", "The listing’s total uses the dealer’s tax. Work out yours.")}</div>

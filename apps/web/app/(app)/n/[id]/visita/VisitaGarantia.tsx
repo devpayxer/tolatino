@@ -3,7 +3,6 @@
    qué cubre (lo de tu cita, sin nada que elegir), cuándo y, en casa, cómo entran. Lo que no cubre se dice aparte: va en otra cita y se paga. Si el negocio ya no puede recibirla, dice por qué y
    deja escribirle o pedir que To'Latino lo revise. Las horas, lo que cubre y si se puede los decide el servidor (lib/visita-garantia.ts). */
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import type { HorasGarantia } from "@/lib/visita-garantia";
@@ -25,10 +24,7 @@ type Bi = { es: string; en: string };
 /* Lo que la pantalla enseña de la cita original: solo texto; lo que se reserva lo arma el servidor. `de`: la cita original (C-…). Sin `g`, la garantía ya no vale. */
 export type GarantiaVista = { num: string; de: string; svc: Bi; opts: Bi[]; adds: Bi[]; auto: boolean; franja: boolean; veh: string | null; lugar: string | null; inq: boolean };
 
-/* 30 dic (MG) · La vista del diseño nuevo solo se baja con cliente.limpio encendido; la lógica es la misma (useVisitaGarantia). */
-const VisitaGarantiaL = dynamic(() => import("./VisitaGarantiaL").then((m) => m.VisitaGarantiaL), { loading: () => null });
-export type PropsVisitaGarantia = Parameters<typeof useVisitaGarantia>[0];
-export function useVisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: string; nombre: string; telefono: string | null }; g: GarantiaVista | null; alto: Bi | null; es: boolean }) {
+export function VisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: string; nombre: string; telefono: string | null }; g: GarantiaVista | null; alto: Bi | null; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es);
   const DOW = [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")];
   const DL = [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")];
@@ -67,18 +63,6 @@ export function useVisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: stri
   };
   const falta = alto ? "" : hSel == null ? (franja ? E2("Elige la franja", "Choose the window") : E2("Elige día y hora", "Choose day and time")) : g?.inq && !landlord ? E2("Confirma el permiso de tu landlord", "Confirm your landlord’s permission") : "";
 
-  const filas: [string, string][] = !g ? [] : [[E2("SERVICIO", "SERVICE"), nm(g.svc)], ...(g.opts.length ? [[E2("OPCIONES", "OPTIONS"), g.opts.map(nm).join(" · ")] as [string, string]] : []), ...(g.adds.length ? [["EXTRAS", g.adds.map(nm).join(" · ")] as [string, string]] : []),
-    ...(g.veh ? [[E2("VEHÍCULO", "VEHICLE"), g.veh] as [string, string]] : []), [E2("DÓNDE", "WHERE"), g.lugar ?? E2("En el local", "At the shop")], [E2("CUÁNDO", "WHEN"), nueva ?? "—"], ["TOTAL", "$0"]];
-  const T = E2("Reservar la visita sin cargo", "Book the free visit");
-  const vacioL = dia ? franja ? E2(`No quedan franjas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No windows left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : E2(`No quedan horas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No times left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : "";
-  return { neg, g, es, E2, nm, DOW, router, llave, franja, i, setI, hSel, setH, acceso, setAcceso, accNota, setAccNota, landlord, setLandlord, error, ocupado, G, cargando, alto, cuando, slots, hayLibres, listo, volver, enviar, revisar, falta, vacioL, filas, T };
-}
-
-export function VisitaGarantia({ limpio, ...p }: PropsVisitaGarantia & { limpio?: boolean }) {
-  return limpio ? <VisitaGarantiaL {...p} /> : <VisitaGarantiaDeSiempre {...p} />;
-}
-function VisitaGarantiaDeSiempre(p: PropsVisitaGarantia) {
-  const { neg, g, es, E2, nm, DOW, router, llave, franja, i, setI, hSel, setH, acceso, setAcceso, accNota, setAccNota, landlord, setLandlord, error, ocupado, G, cargando, alto, cuando, slots, hayLibres, listo, volver, enviar, revisar, falta, vacioL, filas, T } = useVisitaGarantia(p);
   const aviso = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-signal/[.14] px-3.5 py-[13px]">
       <span className="grid flex-none pt-px"><Icon name="shield" size={16} color="var(--tl-open-text)" /></span>
@@ -106,7 +90,7 @@ function VisitaGarantiaDeSiempre(p: PropsVisitaGarantia) {
         <div aria-busy={cargando}><div className={K}>{franja ? E2("LLEGA ENTRE", "ARRIVES BETWEEN") : E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? cuando(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div aria-busy={cargando} className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
-          <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>
+          <div className="text-[13.5px] font-bold leading-[1.4]">{dia ? franja ? E2(`No quedan franjas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No windows left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : E2(`No quedan horas ${i > 1 ? "el " : ""}${diaDe(dia.ymd, i)}`, `No times left ${i > 1 ? "on " : ""}${diaDe(dia.ymd, i)}`) : ""}</div>
           {G.sig && <button type="button" onClick={() => { setI(G.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(G.sig.m)}`, `See the next open day · from ${horaL(G.sig.m)}`)}</button>}
         </div>
       )}
@@ -119,6 +103,8 @@ function VisitaGarantiaDeSiempre(p: PropsVisitaGarantia) {
       )}
     </div>
   );
+  const filas: [string, string][] = !g ? [] : [[E2("SERVICIO", "SERVICE"), nm(g.svc)], ...(g.opts.length ? [[E2("OPCIONES", "OPTIONS"), g.opts.map(nm).join(" · ")] as [string, string]] : []), ...(g.adds.length ? [["EXTRAS", g.adds.map(nm).join(" · ")] as [string, string]] : []),
+    ...(g.veh ? [[E2("VEHÍCULO", "VEHICLE"), g.veh] as [string, string]] : []), [E2("DÓNDE", "WHERE"), g.lugar ?? E2("En el local", "At the shop")], [E2("CUÁNDO", "WHEN"), nueva ?? "—"], ["TOTAL", "$0"]];
   const resumen = g && (
     <div data-pieza="garantia-cubre" className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{E2("LO QUE CUBRE", "WHAT IT COVERS")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{neg.nombre}</div></div>
@@ -127,6 +113,7 @@ function VisitaGarantiaDeSiempre(p: PropsVisitaGarantia) {
     </div>
   );
   const boton = <Button variant="primary" block disabled={!listo} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : E2("Reservar sin cargo", "Book at no charge")}</Button>;
+  const T = E2("Reservar la visita sin cargo", "Book the free visit");
 
   return (
     <div className="min-h-[100dvh] bg-paper">

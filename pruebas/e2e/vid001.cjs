@@ -12,9 +12,6 @@ const B = ENT.B, OUT = ENT.OUT;
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const espera = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* sigue */ } await new Promise((r) => setTimeout(r, 300)); } return false; };
-// 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. Lo que el nuevo no tiene queda anotado y la prueba sale roja al final.
-const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
-const faltan = []; const falta = (m) => { faltan.push(m); console.log('  ✗ FALTA en el diseño nuevo:', m); };
 let BB = null, POSTB = null, NOVB = false; const BIZ = 'sabor-dominicano', DUENO = '5705550133', ADMIN = '5705550199';
 const MOTIVO = 'Tiene música de otros artistas.';
 
@@ -94,30 +91,19 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
       select '${BB}', city_id, 'oferta', 'Hoy hay sancocho de la casa', 'Desde las 11.', now() + interval '1 day', '${D0}', 900, 1200 from businesses where id = '${BB}' returning id`).split('\n')[0];
     const NOMBREBB = sql(`select name from businesses where id = '${BB}'`);
     await pv.goto(B + '/buscar?q=' + encodeURIComponent(NOMBREBB)); await pv.waitForLoadState('networkidle').catch(() => {});
-    if (await esNuevo(pv)) {
-      // En el nuevo, cada resultado de Buscar es una fila (a.lc-filn): aquí se busca lo mismo que en la tarjeta de siempre.
-      const fila = pv.locator(`a.lc-filn[data-negocio="${BB}"]`).first(); await fila.waitFor();
-      // Decisión del 31 dic: como el modelo, la fila lleva la portada quieta y no trae video, «HOY» ni botones; el video sigue en la página del negocio (abajo).
-      ok(await fila.locator('video').count() === 0 && await fila.locator('img').count() === 1, 'el resultado de Buscar lleva una foto quieta, sin video');
-      ok(await fila.locator('[data-anillo]').count() === 0, 'la tarjeta ya no lleva el anillo del logo');
-      ok(await pv.locator('button[data-oferta]').count() === 0 && await fila.locator('button, [role=button]').count() === 0, 'la fila es un solo enlace: sin caja HOY ni botones');
-      const VP = await nueva(390, 844); await VP.goto(B + '/n/' + BB); await VP.locator('video').first().waitFor({ state: 'attached', timeout: 15000 }); ok(await VP.locator('video').count() > 0, 'el video sigue en la página del negocio');
-    } else {
-      const cartaV = pv.locator('article[data-vitrina="pro"]', { has: pv.locator('video[data-video-tarjeta]'), hasText: NOMBREBB }).first(); // `has` se busca DENTRO de la tarjeta: no puede empezar por `article`
-      ok(await cartaV.locator('[data-celda="grande"] video[data-video-tarjeta]').count() === 1 && await cartaV.locator('[data-celda="chica"] video').count() === 0, 'el video está en la celda GRANDE de la galería (y en ninguna otra)');
-      ok(await cartaV.locator('[data-anillo]').count() === 0, 'la tarjeta ya no lleva el anillo del logo');
-      // La caja «HOY» de la tarjeta (con algo publicado en las últimas 24 h) es un botón que abre «Hoy en el barrio» de ese negocio.
-      const cajaHoy = cartaV.locator('button[data-oferta]');
-      ok(await cajaHoy.count() > 0, 'la caja HOY de la tarjeta es un botón (hay novedad de hoy)');
-      // La barra fija de arriba tapa la caja si se desplaza justo al borde (anchos, 18 nov): se centra antes de tocarla.
-      await cajaHoy.first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await cajaHoy.click();
-      ok(await espera(async () => (await pv.locator('[data-visor-hoy]').count()) > 0 && (await texto(pv)).includes('Hoy hay sancocho de la casa')), 'la caja HOY abre «Hoy en el barrio» con la novedad de hoy');
-      ok((await texto(pv)).includes('Ver la página'), 'con «Ver la página»');
-      await pv.screenshot({ path: OUT + 'c001-visor-390.png' });
-      await pv.keyboard.press('Escape');
-      ok(await espera(async () => (await pv.locator('[data-visor-hoy]').count()) === 0), 'Esc lo cierra');
-
-    }
+    const cartaV = pv.locator('article[data-vitrina="pro"]', { has: pv.locator('video[data-video-tarjeta]'), hasText: NOMBREBB }).first(); // `has` se busca DENTRO de la tarjeta: no puede empezar por `article`
+    ok(await cartaV.locator('[data-celda="grande"] video[data-video-tarjeta]').count() === 1 && await cartaV.locator('[data-celda="chica"] video').count() === 0, 'el video está en la celda GRANDE de la galería (y en ninguna otra)');
+    ok(await cartaV.locator('[data-anillo]').count() === 0, 'la tarjeta ya no lleva el anillo del logo');
+    // La caja «HOY» de la tarjeta (con algo publicado en las últimas 24 h) es un botón que abre «Hoy en el barrio» de ese negocio.
+    const cajaHoy = cartaV.locator('button[data-oferta]');
+    ok(await cajaHoy.count() > 0, 'la caja HOY de la tarjeta es un botón (hay novedad de hoy)');
+    // La barra fija de arriba tapa la caja si se desplaza justo al borde (anchos, 18 nov): se centra antes de tocarla.
+    await cajaHoy.first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await cajaHoy.click();
+    ok(await espera(async () => (await pv.locator('[data-visor-hoy]').count()) > 0 && (await texto(pv)).includes('Hoy hay sancocho de la casa')), 'la caja HOY abre «Hoy en el barrio» con la novedad de hoy');
+    ok((await texto(pv)).includes('Ver la página'), 'con «Ver la página»');
+    await pv.screenshot({ path: OUT + 'c001-visor-390.png' });
+    await pv.keyboard.press('Escape');
+    ok(await espera(async () => (await pv.locator('[data-visor-hoy]').count()) === 0), 'Esc lo cierra');
 
     console.log('4 · Sube otro: el aprobado sigue; el equipo no lo aprueba con motivo y el panel lo dice');
     await subirPanel(pd, V2, 'Cambiar video');
@@ -172,7 +158,6 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     ok(await espera(async () => sql(`select status from business_videos where id = ${VA}`) === 'quitado'), 'queda QUITADO (la fila sigue, con su estado)');
     await pv.goto(B + `/n/${BIZ}`);
     ok(await pv.locator('[data-portada-video]').count() === 0, 'la ficha vuelve a la foto de portada');
-    ok(!faltan.length, `nada falta en el diseño nuevo${faltan.length ? ' → ' + faltan.join(' | ') : ''}`);
     console.log(`\nvid001 · ${n} comprobaciones en verde`);
   } finally {
     if (POSTB) try { sql(`update business_posts set status = 'removed' where id = ${POSTB}`); } catch (e) { console.error('limpieza', e.message); }

@@ -7,12 +7,10 @@ import type { ciudadDe } from "@/lib/perfil";
 import { ciudadCambiar } from "../../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { useLimpio, useRotulo } from "../../limpio/Interruptor";
 
 type C = Awaited<ReturnType<typeof ciudadDe>>;
 export function Ciudad({ c, es, yo }: { c: C; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi();
   const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "—");
   const yo1 = c.abiertas.find((x) => x.id === c.id);
@@ -27,10 +25,5 @@ export function Ciudad({ c, es, yo }: { c: C; es: boolean; yo: Yo }) {
     acts: [[c.ok ? E2("Cambiar a esta", "Switch to this one") : E2(`Desde el ${fecha(c.puede)}`, `From ${fecha(c.puede)}`), "secondary", () => (c.ok ? cambiar(x.id, x.name) : ui.toast(E2("Tu ciudad se cambia cada 30 días.", "Your city can change every 30 days.")))]] as [string, string, () => void][] })) });
   else B.push({ type: "note", tone: "info", ic: "info", s: E2("Por ahora hay una sola ciudad abierta. Las demás abren pronto: en el selector de ciudad del inicio te puedes anotar.", "For now there is only one open city. The others open soon: you can sign up from the city selector on home.") });
   B.push({ type: "note", tone: "info", ic: "globe", s: E2("Para mirar negocios de otra ciudad no hace falta cambiarla: usa el selector de ciudad del inicio.", "To browse businesses elsewhere you do not need to change it: use the city selector on home."), a: E2("Mirar otra ciudad", "Browse another city"), onA: () => router.push("/ciudad") });
-  if (limpio) return <Marco es={es} code="USR-CIUDAD" back="/cuenta/ajustes" t={E2("Mi ciudad", "My city")} s="" yo={yo} ui={ui} blocks={[
-    { type: "note", s: E2("Es donde publicas y votas en Comunidad. Después no la cambias por 30 días.", "It is where you post and vote in Community. After that you can't change it for 30 days.") },
-    { type: "form", fields: [{ k: E2("Ciudad", "City"), v: "", onV: () => undefined, chips: c.abiertas.map((x) => ({ l: x.name, on: x.id === c.id, onClick: () => (x.id === c.id ? undefined : c.ok ? cambiar(x.id, x.name) : ui.toast(E2(`La puedes cambiar desde el ${fecha(c.puede)}`, `You can change it from ${fecha(c.puede)}`))) })),
-      h: !c.ok ? E2(`La puedes cambiar desde el ${fecha(c.puede)}.`, `You can change it from ${fecha(c.puede)}.`) : otras.length ? undefined : E2("Por ahora es la única ciudad abierta.", "It is the only open city for now.") }] },
-    { type: "acts", btns: [[E2("Mirar otra ciudad", "Browse another city"), "secondary", "globe", () => router.push("/ciudad")]] }]} />;
-  return <Marco es={es} code="USR-CIUDAD" back="/cuenta/ajustes" t={E2("Mi ciudad", "My city")} s={u((c.name ? `${c.name}, ${c.estado}` : ""))} blocks={B} yo={yo} ui={ui} />;
+  return <Marco es={es} code="USR-CIUDAD" back="/cuenta/ajustes" t={E2("Mi ciudad", "My city")} s={(c.name ? `${c.name}, ${c.estado}` : "").toUpperCase()} blocks={B} yo={yo} ui={ui} />;
 }

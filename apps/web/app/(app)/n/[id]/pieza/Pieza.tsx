@@ -4,7 +4,6 @@
    precio, condición y garantía; tú apartas con el que quieras. El servidor decide todo; aquí solo se muestra. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
@@ -27,9 +26,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none";
 
-const PiezaL = dynamic(() => import("./PiezaL").then((m) => m.PiezaL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePieza)
-export type PropsPieza = Parameters<typeof usePieza>[0];
-export function usePieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, plazoH, valeH, apagado = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; maxN: number; pide?: AskServicio | null; plazoH: number; valeH: number; apagado?: boolean }) {
+export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, plazoH, valeH, apagado = false }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; maxN: number; pide?: AskServicio | null; plazoH: number; valeH: number; apagado?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -70,14 +67,6 @@ export function usePieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, 
   const como = [E2(`Mandas la pregunta a ${n || "hasta " + maxN} ${n === 1 ? "negocio" : "negocios"} de piezas.`, `You send the question to ${n || "up to " + maxN} parts ${n === 1 ? "business" : "businesses"}.`),
     ll ? E2(`Cada uno responde en ${horasTxt(plazoH, true)}: las tiene, las consigue en N días o no las tiene, con el precio por llanta ya instalada, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have them, can get them in N days or do not, with the price per installed tire, condition and warranty.`) : E2(`Cada uno responde en ${horasTxt(plazoH, true)}: la tiene, la consigue en N días o no la tiene, con precio, condición y garantía.`, `Each one replies within ${horasTxt(plazoH, false)}: they have it, can get it in N days or do not have it, with price, condition and warranty.`),
     E2(`Eliges uno y la apartas: la recoges en el negocio y pagas en caja. El precio vale ${horasTxt(valeH, true)}.`, `You pick one and hold it: you pick it up at the business and pay at the counter. The price is good for ${horasTxt(valeH, false)}.`)];
-  return { op, svcId, cands, es, yo, maxN, pide, plazoH, valeH, apagado, E2, router, v, s, nm, ll, setMedidaT, nLl, setNLl, pref, setPref, pieza, setPieza, parte, setParte, lado, setLado, vin, setVin, nota, setNota, rps, setRps, zSel, tamano, sel, setSel, fotos, setFotos, subiendo, error, ocupado, fileRef, P, vehM, vehU, cp, pideTam, pideVin, medida, miss, entrar, subir, enviar, n, hay, lugar, como };
-}
-
-export function Pieza({ limpio, ...p }: PropsPieza & { limpio?: boolean }) {
-  return limpio ? <PiezaL {...p} /> : <PiezaDeSiempre {...p} />;
-}
-function PiezaDeSiempre(p: PropsPieza) {
-  const { op, svcId, cands, es, yo, maxN, pide, plazoH, valeH, apagado, E2, router, v, s, nm, ll, setMedidaT, nLl, setNLl, pref, setPref, pieza, setPieza, parte, setParte, lado, setLado, vin, setVin, nota, setNota, rps, setRps, zSel, tamano, sel, setSel, fotos, setFotos, subiendo, error, ocupado, fileRef, P, vehM, vehU, cp, pideTam, pideVin, medida, miss, entrar, subir, enviar, n, hay, lugar, como } = usePieza(p);
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>

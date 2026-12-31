@@ -42,12 +42,7 @@ function Interruptor({ on }: { on: boolean }) {
   );
 }
 
-/* 30 dic (MF) · Lo que recibe la vista de la app nueva (limpio/Vista.tsx): el estado y los manejadores de aquí, ya hechos. Solo pinta. */
-export type CtxRecomendar = {
-  v: VistaRec; escritorio: boolean; f: F; up: (o: Partial<F>) => void; falta: string[]; error: string | null; enviando: boolean; enviar: () => void; ctaL: string; atras: () => void; publicar: () => void; otra: () => void;
-  enviada: null | { name: string; cat: string; where: string; casa: boolean; con: string; show: boolean; at: string; ciudad: string }; who: string; sms: string; how: string[]; knows: readonly (readonly [string, string])[];
-};
-export function Recomendar({ v, Vista }: { v: VistaRec; Vista?: ComponentType<CtxRecomendar> }) {
+export function Recomendar({ v }: { v: VistaRec }) {
   const es = v.lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = usePathname(), sp = useSearchParams();
   const dw = useAncho(), D = dw >= 1024;
@@ -122,8 +117,6 @@ export function Recomendar({ v, Vista }: { v: VistaRec; Vista?: ComponentType<Ct
   );
   const boton = <Button variant="primary" size="lg" block disabled={enviando} onClick={enviar}>{ctaL}</Button>;
 
-  if (Vista) return <Vista v={v} escritorio={D} f={f} up={up} falta={miss} error={error} enviando={enviando} enviar={() => void enviar()} ctaL={ctaL} atras={atras} publicar={() => router.push("/publica")} otra={() => setSent(null)}
-    enviada={sent ? { ...sent, cat: catL(sent.cat) } : null} who={who} sms={sms} how={how} knows={knows} />;
   if (!dw) return <div style={{ minHeight: 600, background: "var(--tl-paper)" }} />;
   return (
     <div data-screen-label={`APP-NEG-RECOMENDAR${sent ? " · enviada" : ""}${D ? " · desktop" : " · móvil"}`} style={{ minHeight: "100%", background: "var(--tl-paper)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif" }}>

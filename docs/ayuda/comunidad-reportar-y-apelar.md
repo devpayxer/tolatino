@@ -5,7 +5,6 @@ Avisos de moderación** (`/cuenta/moderacion`; `?k=…&id=…` abre uno) y **Pub
 Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **Reportar** (3 pasos): **¿Por qué lo reportas?** (Venta, spam o cadena · Datos de otra persona · Insulto o acoso · Información falsa ·
   Se recomienda a sí mismo · Otra cosa; en una conversación: acoso, spam, datos privados, otra cosa) → **¿Algo más que debamos saber?**
   (opcional, hasta 300 letras; «Si alguien está en peligro ahora mismo, llama al 911.») → **«Ya no lo ves. Lo revisamos en 48 h.»**
@@ -71,7 +70,6 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
 ## English
 
 ### What it does
-- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **Report** (3 steps): **Why are you reporting it?** (Sales, spam or chain message · Another person's data · Insult or harassment · False information ·
   Recommends themselves · Something else; in a conversation: harassment, spam, private data, something else) → **Anything else we should know?** (optional, up
   to 300 characters; «If someone is in danger right now, call 911.») → **«You won't see it anymore. We review it within 48 h.»**

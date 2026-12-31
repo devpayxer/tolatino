@@ -3,9 +3,6 @@ import { idioma } from "@/lib/idioma";
 import { audienciasDe, buscarAyuda, listaAyuda, temasAyuda } from "@/lib/compa/ayuda-indice";
 import { CentroAyuda } from "./CentroAyuda";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
-import { CentroNuevo } from "./limpio/Puerta";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Centro de ayuda · To'Latino", "Help center · To'Latino", { description: "Respuestas cortas a lo que más nos preguntan, en español y en inglés." });
@@ -20,6 +17,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const q = String(sp.q ?? "").trim().slice(0, 120);
   const t = temas.some((x) => x.key === sp.t) ? String(sp.t) : null;
   const [lista, hallados] = await Promise.all([q ? Promise.resolve([]) : listaAyuda(aud, lang, t), q.length >= 2 ? buscarAyuda(q, lang, aud) : Promise.resolve(null)]);
-  if (await clienteLimpio()) return <CentroNuevo es={lang === "es"} q={q} t={t} temas={temas} lista={lista} hallados={hallados} conSesion={!!u} equipo={aud.includes("equipo")} dib={<DibujoCliente k="k-persona" n={72} />} />;
   return <CentroAyuda es={lang === "es"} q={q} t={t} temas={temas} lista={lista} hallados={hallados} conSesion={!!u} equipo={aud.includes("equipo")} />;
 }

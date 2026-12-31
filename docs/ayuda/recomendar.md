@@ -7,8 +7,6 @@ Si conoces un negocio que todavía no está en To'Latino, lo recomiendas: lo bus
 dejaste su teléfono, le escribimos de tu parte una sola vez para que publique gratis. Nada se publica sin que el
 negocio diga que sí. Te avisamos cuando publique.
 
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
-
 ## Cómo se usa
 1. Desde Buscar («Recomienda un negocio»), una categoría, o la ciudad «Próximamente».
 2. Escribe el nombre, elige qué es y dónde está (o marca que no tiene local).
@@ -38,8 +36,6 @@ negocio diga que sí. Te avisamos cuando publique.
 ### What it does
 If you know a business that is not on To'Latino yet, you recommend it: we look it up, check that it exists and, if you left its phone number, we
 text it once on your behalf so it can list for free. Nothing is published unless the business says yes. We notify you when it publishes.
-
-- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 1. From Search ("Recommend a business"), a category, or the "Coming soon" city.

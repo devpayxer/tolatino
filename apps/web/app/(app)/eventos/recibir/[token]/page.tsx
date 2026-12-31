@@ -4,8 +4,6 @@ import { idioma } from "@/lib/idioma";
 import { verTransferencia } from "@/lib/boletos-despues";
 import { Recibir } from "./Recibir";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { RecibirNuevo } from "../../limpio/PuertaBoletos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Te mandaron un boleto · To'Latino", "You were sent a ticket · To'Latino", { robots: { index: false, follow: false }, referrer: "no-referrer" });
@@ -17,6 +15,5 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const t = decodeURIComponent(token);
   const x = await verTransferencia(t, u ? { id: u.id, phone: u.phone } : null, lang === "es");
   if (!x) notFound();
-  if (await clienteLimpio()) return <RecibirNuevo x={x} token={t} es={lang === "es"} />;
   return <Recibir x={x} token={t} es={lang === "es"} />;
 }

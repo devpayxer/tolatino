@@ -7,8 +7,6 @@ import { Orden } from "./Orden";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaBoletos } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { OrdenNueva } from "../../limpio/PuertaBoletos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu orden · To'Latino", "Your order · To'Latino", { robots: { index: false } });
@@ -22,6 +20,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // 6e · Cancelado por el organizador, cambió de fecha (y la elección) y sus avisos.
   const cambio = await (await import("@/lib/evt-cambios")).cambioOrden(u.id, o.numero);
   // 8c · El primer boleto: el momento útil para ofrecer los avisos (cambios del evento, recordatorios).
-  const Pinta = (await clienteLimpio()) ? OrdenNueva : Orden;
-  return <><Pinta franja={<FranjaSeFue persona={u.id} numero={o.numero} cancela={cancelaBoletos(o)} es={lang === "es"} />} o={o} es={lang === "es"} cambio={cambio} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Orden franja={<FranjaSeFue persona={u.id} numero={o.numero} cancela={cancelaBoletos(o)} es={lang === "es"} />} o={o} es={lang === "es"} cambio={cambio} /><MomentoAvisos es={lang === "es"} /></>;
 }

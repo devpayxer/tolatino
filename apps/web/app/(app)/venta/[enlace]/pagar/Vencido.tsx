@@ -1,8 +1,7 @@
 "use client";
 /* F-3 (dibujo fogon-vencido) · Se acabó el reloj: qué tenía, qué queda ahora y volver a apartar lo que alcanza. El servidor dice las cantidades y la cuenta. */
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { conRed, esFallo } from "@/lib/con-red";
 import { usd } from "@/lib/dinero-comun";
 import { diceSinCobro } from "@/lib/como-se-pago";
@@ -13,9 +12,7 @@ import { dejarDeEsperar, esperarProducto, guardarCesta } from "../acciones";
 import { Marco } from "../Marco";
 import { Aviso, Button, caja, Foto, Icon, K, Resumen, Tag, tx } from "../piezas";
 
-const VencidoNuevo = dynamic(() => import("../../../pago/limpio/Fecha").then((m) => m.VencidoLimpio), { loading: () => null }); // 30 dic (MG) · detrás de cliente.limpio
-
-export function Vencido({ x, v, es, limpio }: { x: VencidoV; v: VentaV; es: boolean; limpio?: ReactNode /* la ilustración: con ella, el dibujo nuevo */ }) {
+export function Vencido({ x, v, es }: { x: VencidoV; v: VentaV; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = `/venta/${v.enlace}`;
   const [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<string | null>(null);
@@ -42,12 +39,6 @@ export function Vencido({ x, v, es, limpio }: { x: VencidoV; v: VentaV; es: bool
     setEspera((l) => (quitar ? l.filter((y) => y !== id) : [...l, id]));
   };
   const sub = (l: VencidoV["caben"][number]) => [...l.ops.map((o) => tx(o, es)), ...l.sabores.map((s) => `${s.q}× ${tx(s.n, es)}`), l.nota ? `“${l.nota}”` : ""].filter(Boolean).join(" · ");
-  const foto = (p: string) => v.productos.find((y) => y.id === p)?.foto ?? null;
-  const hay = (l: VencidoV["lineas"][number]) => (l.caben >= l.q ? E2("Todavía hay", "Still available") : E2(`${l.caben === 1 ? "Queda" : "Quedan"} ${l.caben}`, `${l.caben} left`));
-  const c = x.cuenta, subtotal = x.caben.reduce((a, l) => a + l.cents, 0);
-  const cargos: [string, string][] = c ? [["Subtotal", usd(c.sub)], [E2("Impuesto", "Tax"), usd(c.tax)], ...(c.servicio ? [[E2("Cargo de servicio", "Service fee"), usd(c.servicio)] as [string, string]] : [])] : [["Subtotal", usd(subtotal)]];
-  if (limpio) return <VencidoNuevo es={es} dib={limpio} venta={tx(v.titulo, es)} dice={diceSinCobro(E2)} volver={() => router.push(ruta)} ocupado={ocupado} apartar={x.entra.length ? () => void apartar() : null} aviso={msg}
-    lineas={x.lineas.map((l) => ({ p: l.p, q: l.q, n: tx(l.n, es), foto: foto(l.p), hay: l.caben > 0 ? hay(l) : null, anotada: espera.includes(l.p), anotar: () => void anotar(l.p, l.q) }))} entero={x.lineas.every((l) => l.caben >= l.q)} />;
   const izq = (
     <>
       <div className="rounded-[22px] border border-line bg-white p-5 lg:p-6">
@@ -78,8 +69,9 @@ export function Vencido({ x, v, es, limpio }: { x: VencidoV; v: VentaV; es: bool
         </div>
       </div>
     </>);
+  const c = x.cuenta, subtotal = x.caben.reduce((a, l) => a + l.cents, 0);
   const der = x.caben.length ? <Resumen es={es} lineas={x.caben.map((l) => ({ q: l.q, n: tx(l.n, es), sum: sub(l), p: usd(l.cents) }))} total={c ? usd(c.total) : null}
-    cargos={cargos} /> : null;
+    cargos={c ? [["Subtotal", usd(c.sub)], [E2("Impuesto", "Tax"), usd(c.tax)], ...(c.servicio ? [[E2("Cargo de servicio", "Service fee"), usd(c.servicio)] as [string, string]] : [])] : [["Subtotal", usd(subtotal)]]} /> : null;
   return (
     <>
       <Marco es={es} pantalla="FOGON-VENCIDO" titulo={E2("Tu pedido", "Your order")} sub={`${tx(v.titulo, es)} · ${v.negocio.nombre}`} atras={v.negocio.nombre} volver={() => router.push(ruta)} izq={izq} der={der}

@@ -41,7 +41,7 @@ Panel › Hoy › **Viajes que esperan tu respuesta** y **Vehículo, envíos y m
 
 ## FAQ
 - **¿Quién ve los datos de la persona que recibe la caja?** Solo tú y el negocio.
-- **¿Me cobran por pedir un precio?** No. Solo si aceptas el precio.
+- **¿Me cobran por pedir el precio de la mudanza?** No. Solo si aceptas el precio.
 - **¿Puede subir el precio el día de la mudanza?** No: el precio es cerrado.
 - **¿Puedo cancelar la caja después de que la recogieron?** No desde la app; usa la ayuda con el viaje, que está abierta desde que la recogen.
 - **¿Y si no vienen por la caja o a la mudanza?** Pasada una hora puedes cancelar desde «Tu viaje» y pedimos la devolución de todo.
@@ -79,7 +79,7 @@ accepts. Accepted: Left · Arrived.
 
 ### FAQ
 - **Who sees the recipient's details?** Only you and the business.
-- **Do I pay to ask for a price?** No. Only if you accept it.
+- **Do I pay to ask for a moving price?** No. Only if you accept it.
 - **Can the price go up on moving day?** No: the price is fixed.
 - **Can I cancel the box after pickup?** Not from the app; use trip help, which is open from the moment it is picked up.
 - **What if they do not come for the box or to the move?** After one hour you can cancel from «Your trip» and we request a refund of everything.

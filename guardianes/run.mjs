@@ -795,7 +795,7 @@ const guardianes = {
       "apps/web/app/(app)/CiudadSelector.tsx": ["ciudad_abierta"], "apps/web/lib/textos-fijas.ts": ["ciudad_abierta"], "apps/web/lib/textos-acceso.ts": ["ciudad_abierta"],
       "apps/web/app/panel/Equipo.tsx": ["equipo_invitado"], "apps/web/app/panel/acciones-equipo.ts": ["equipo_invitado"],
       // CTA-2 · Pasar un negocio: a quien lo recibe le llega el enlace (lib/sms/codigo.ts › smsTraspaso).
-      "apps/web/app/(app)/cuenta/ajustes/negocio/[id]/pasar/Pasar.tsx": ["traspaso_invitacion"], "apps/web/app/(app)/cuenta/ajustes/negocio/[id]/pasar/limpio/Vista.tsx": ["traspaso_invitacion"],
+      "apps/web/app/(app)/cuenta/ajustes/negocio/[id]/pasar/Pasar.tsx": ["traspaso_invitacion"],
       // 9n-2 · «Pedir reseña» en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS).
       "apps/web/app/panel/Pedidos.tsx": ["resena_pedir"],
       "apps/web/lib/textos.ts": ["foto_rep_quitada", "foto_rep_queda"], "apps/web/app/panel/Menu.tsx": ["biz_quedan_pocos"], "apps/web/app/(app)/n/[id]/apartar/Apartar.tsx": ["lay_listo", "lay_pronto"], 
@@ -8493,16 +8493,7 @@ const guardianes = {
       [/note: E2\("EL COMPA LO PREPARÓ · CONFÍRMALO TÚ", "EL COMPA PREPARED IT · YOU CONFIRM"\)/, "«EL COMPA LO PREPARÓ · CONFÍRMALO TÚ»"]])
       if (!re.test(v)) falla(G, V, 0, `falta ${q}`);
     if ((v.match(/<C\.CompaFrame\b/g) ?? []).length !== 1) falla(G, V, 0, "un solo marco CompaFrame (con el aviso y la persona)"); }
-    // La app nueva (cliente.limpio) cambia el marco por el suyo: ese también pinta el aviso y «Con una persona» sin condición, en la hoja y en la página.
-    const LV = "apps/web/app/(app)/soporte/compa/limpio/Vista.tsx";
-    if (existsSync(LV)) { const l = sinComent(LV);
-      for (const [re, q] of [[/const persona = <button type="button" className="[^"]*" onClick=\{onPerson\}>\{personLabel\}<\/button>;/, "«Con una persona» sin condición"],
-        [/const aviso = <p className="[^"]*">\{enFraseNodo\(disclaimer\)\}<\/p>;/, "el aviso de IA sin condición"],
-        [/^      \{aviso\}$/m, "el aviso al pie, sin condición"], [/onClick=\{onPerson\}>\{person2Label\}<\/button>/, "«Hablar con una persona» en la hoja"],
-        [/<header>[\s\S]*?<\/span><\/span>\{persona\}\n/, "«Con una persona» en la cabecera de la hoja"], [/<h1>El Compa<\/h1>\{persona\}<\/div>/, "«Con una persona» en la cabecera de la página"],
-        [/<b>\{frase\(confirm\.note\.replace\(" · ", ", "\)\)\}<\/b>/, "«El Compa lo preparó, confírmalo tú»"]]) if (!re.test(l)) falla(G, LV, 0, `falta ${q}`);
-      if ((l.match(/^\s*\{pie\}$/gm) ?? []).length !== 2) falla(G, LV, 0, "el pie (con el aviso de IA) va en la hoja y en la página"); }
-    for (const x of codigo) if (/^apps\/web\/.*\.tsx$/.test(x) && x !== V && x !== EN && x !== LV && /\bCompaFrame\b/.test(sinComent(x))) falla(G, x, 0, "El Compa del vecino se pinta solo en CompaVecino.tsx o en el enlace de WhatsApp/SMS (con el aviso de IA y «Con una persona»)");
+    for (const x of codigo) if (/^apps\/web\/.*\.tsx$/.test(x) && x !== V && x !== EN && /\bCompaFrame\b/.test(sinComent(x))) falla(G, x, 0, "El Compa del vecino se pinta solo en CompaVecino.tsx o en el enlace de WhatsApp/SMS (con el aviso de IA y «Con una persona»)");
     if (existsSync(C) && !/Eres El Compa, el asistente de IA de To'Latino[^"]*Eres una IA y lo dices si te preguntan/.test(sinComent(C))) falla(G, C, 0, "el sistema del modelo dice que es una IA");
     // 7e · El panel (DASH-COMPA): la nota fija de IA (verbatim de §1c) siempre que El Compa está, «Con una persona» sin condición, el rótulo
     // «EL COMPA · IA» en cada respuesta; y los DOS sistemas dicen que es una IA.
@@ -15652,9 +15643,6 @@ const guardianes = {
       const t = sinComent(f);
       if (!/useVerificacion\(/.test(t) || !/\{V\.hoja\}/.test(t) || !/V\.pide\(r, \(\) => \{ void \w+\(\); \}\)/.test(t)) falla(G, f, 0, "la pantalla abre la hoja del banco y vuelve a enviar lo mismo (useVerificacion, V.pide, {V.hoja})");
     }
-    // 31 dic (LV) · Las pantallas que cobran con dos vistas en el mismo archivo (la de hoy y la de cliente.limpio) llevan la hoja del banco en LAS DOS: con una sola, la otra se quedaba sin ella y nadie lo veía.
-    for (const f of ["n/[id]/pagar/Pagar.tsx", "cita/[num]/EstimadoCliente.tsx", "viaje/[num]/ViajeEstado.tsx", "venta/[enlace]/pagar/PagarFogon.tsx", "pastel/p/[id]/pagar/PagarPastel.tsx"].map((x) => `apps/web/app/(app)/${x}`))
-      if (existsSync(f) && (sinComent(f).match(/\{V\.hoja\}/g) ?? []).length < 2) falla(G, f, 0, "las dos vistas de la pantalla (la de hoy y la nueva) llevan la hoja del banco ({V.hoja})");
     if (existsSync(S)) {
       const s = sinComent(S);
       if (!/if \(await soltarVerificaciones\(s\.business_id\)\) return \{ ok: true \};/.test(s)) falla(G, S, 0, "antes de otro intento de Pro, la verificación vieja se mira (si ya cobró, no se cobra otra vez) y se suelta");
@@ -24831,7 +24819,7 @@ const guardianes = {
     if (!/href: hrefPlato\(x\)/.test(cuerpoFn(fp, "filaPlato"))) falla(G, FP, 0, "la fila del plato no usa hrefPlato");
     const pg = existsSync(PG) ? sinComent(PG) : "";
     if (!/const platoInicial = sp\.plato && \/\^\\d\{1,19\}\$\/\.test\(sp\.plato\) \? sp\.plato : undefined;/.test(pg)) falla(G, PG, 0, "la ficha toma ?plato= sin comprobar que es un id");
-    if ((pg.match(/platoInicial=\{platoInicial\}/g) ?? []).length < 3) falla(G, PG, 0, "la ficha de siempre, la nueva y la limpia tienen que recibir el plato");
+    if ((pg.match(/platoInicial=\{platoInicial\}/g) ?? []).length < 2) falla(G, PG, 0, "la ficha de siempre y la nueva tienen que recibir el plato");
     for (const f of ["apps/web/app/(app)/n/[id]/Ficha.tsx", "apps/web/app/(app)/n/[id]/FichaNueva.tsx"]) {
       const t = existsSync(f) ? sinComent(f) : "";
       if (!/if \(!platoInicial \|\| !mn\) return;/.test(t) || !/if \(platoHecho\.current\) return;\s*platoHecho\.current = true;/.test(t) || !/mn\.abrir\(platoInicial, window\.innerWidth >= 1024\)/.test(t))
@@ -28304,16 +28292,6 @@ const guardianes = {
     if (!gl.includes(':focus-visible:not([data-foco="caja"]) {') || (gl.match(/:focus-visible:not\(/g) ?? []).length !== 1)
       falla(G, GL, 0, 'el anillo de foco tiene una sola excepción, [data-foco="caja"] (el texto de una caja de búsqueda); cualquier otro control lo conserva');
     const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/], [BQ, /<span data-foco-marco style=/]]);
-    // 30 dic (MF) · Las cajas de la app nueva del cliente: cada una enseña el foco entera desde su hoja (borde o halo en :focus-within); aquí su clase, y abajo que esa regla siga.
-    { const LI = "apps/web/app/(app)/limpio/", HO = "packages/ui/src/limpio/", halo = "box-shadow:0 0 0 (?:2|3)px var\\(--(?:t|v|vs)\\)";
-      for (const [a, h, k] of [["Buscar.tsx", "buscar.css", ["lc-bq-caja"]], ["Lista.tsx", "lista.css", ["lc-bmen"]], ["Ciudad.tsx", "ciudad.css", ["lc-cib", "lc-tel"]],
-        ["../publica/limpio/Entrada.tsx", "publica.css", ["lc-p8tel", "lc-p8cod"]], ["../publica/limpio/Paso1.tsx", "publica.css", ["lc-p8bus", "lc-p8bus"]], ["../recuperar/limpio/Vista.tsx", "traspaso.css", ["lc-tr-bus"]]]) {
-        if (!existsSync(LI + a) || !existsSync(HO + h)) { falla(G, LI + a, 0, "falta una caja de búsqueda de la app nueva o su hoja"); continue; }
-        const s = sinComent(LI + a), css = readFileSync(HO + h, "utf8"), en = [...s.matchAll(/data-foco="caja"/g)];
-        if (en.length !== k.length || k.some((c, i) => !s.slice(Math.max(0, en[i].index - 420), en[i].index).includes(`className="${c}"`) || !new RegExp(`\\.${c}:focus-within\\{[^}]*${halo}`).test(css)))
-          falla(G, LI + a, 0, "esta caja de búsqueda de la app nueva muestra el foco entera (:focus-within en su hoja): sin eso, quien usa el teclado no ve dónde está");
-        CAJAS.set(a.startsWith("../") ? `apps/web/app/(app)/${a.slice(3)}` : LI + a, /data-foco="caja"/);
-      } }
     // 24 dic · En el panel el anillo va en la caja del campo ([data-foco-marco] la dibuja globals.css): cada input sin anillo está dentro de la suya.
     { const b = sinComent(BQ), en = [...b.matchAll(/<input data-foco="caja"/g)].map((m) => m.index), sueltos = b.split('data-foco="caja"').length - 1;
       const dentro = en.filter((i) => /<span data-foco-marco style=(?:(?!<\/label>|<\/div>)[\s\S])*$/.test(b.slice(Math.max(0, i - 700), i))).length;

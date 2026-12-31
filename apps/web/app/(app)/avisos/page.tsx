@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
-import { misAvisos, marcarVistos, negociosDeAvisos } from "@/lib/avisos";
+import { misAvisos, marcarVistos } from "@/lib/avisos";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { yoMarco } from "../cuenta/yo";
 import { Bandeja } from "./Bandeja";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const generateMetadata = titulo("Notificaciones · To'Latino", "Notifications · To'Latino");
 export const dynamic = "force-dynamic";
@@ -16,6 +15,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/avisos")}`);
   const [d, me] = await Promise.all([misAvisos(u.id, typeof sp.antes === "string" ? sp.antes : null), yoMarco(u, lang === "es")]);
-  const [caras] = await Promise.all([(await clienteLimpio()) ? negociosDeAvisos(u.id, d.filas.map((x) => x.id)) : undefined, marcarVistos(u.id)]);
-  return <Bandeja d={d} es={lang === "es"} yo={me} pagina={!!sp.antes} caras={caras} />;
+  await marcarVistos(u.id);
+  return <Bandeja d={d} es={lang === "es"} yo={me} pagina={!!sp.antes} />;
 }

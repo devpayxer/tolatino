@@ -55,7 +55,7 @@ export function CamposEncargo({ campos, valores, onValor, error, es, sesion, vol
 }
 
 /* La subida de una foto privada. La usan la hoja del producto y la ayuda de un encargo que llegó mal (con su propio texto en el botón). */
-export function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo, boton, limpio }: { limpio?: boolean /* cliente.limpio: los mismos botones con el dibujo nuevo */; id: string; nombre: string; err: boolean; onId: (x: string) => void; es: boolean; sesion: boolean; volver: string; onSubiendo: (x: boolean) => void; boton?: string }) {
+export function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo, boton }: { id: string; nombre: string; err: boolean; onId: (x: string) => void; es: boolean; sesion: boolean; volver: string; onSubiendo: (x: boolean) => void; boton?: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const input = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(false), [fallo, setFallo] = useState(""), [ver, setVer] = useState(false);
@@ -67,13 +67,6 @@ export function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo, bo
     if (r?.ok && r.id) onId(r.id);
     else setFallo(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto. Prueba de nuevo.", "Could not upload the photo. Try again."));
   };
-  if (limpio) return (
-    <div>
-      <input ref={input} type="file" accept="image/*" hidden aria-label={nombre} onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
-      {id ? <div className="lf-acts"><button type="button" className="lc-b2" aria-expanded={ver} onClick={() => setVer(!ver)}>{ver ? E2("Cerrar", "Close") : E2("Ver la foto", "View the photo")}</button><button type="button" className="lc-b2" onClick={() => { onId(""); setVer(false); }}>{E2("Quitar", "Remove")}</button></div>
-        : <button type="button" className="lc-b2" disabled={subiendo} onClick={() => (sesion ? input.current?.click() : location.assign(`/entrar?volver=${encodeURIComponent(volver)}`))}>{subiendo ? E2("Subiendo…", "Uploading…") : boton ?? (sesion ? E2("Agregar una foto", "Add a photo") : E2("Entra para subir la foto", "Sign in to upload the photo"))}</button>}
-      {id && ver ? <div role="img" aria-label={nombre} className="lf-verfoto" style={{ backgroundImage: fotoFondo(urlFotoPrivada(id), 640) }} /> : null}{fallo || err ? <p role="alert" className="lf-err">{fallo || nombre}</p> : null}
-    </div>);
   return (
     <div className="mt-2">
       <input ref={input} type="file" accept="image/*" className="hidden" aria-label={nombre} onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />

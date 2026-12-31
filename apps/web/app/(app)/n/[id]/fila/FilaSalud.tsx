@@ -1,7 +1,6 @@
 "use client";
 /* DO-4 · Doctores · «Voy para allá»: apartar un lugar en una clínica sin cita y ver cómo va. Siempre dice que no es una cita ni una hora. Se pone al día sola cada 15 s con la pantalla a la vista. */
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { refrescar } from "@/lib/nativo/senal";
@@ -19,9 +18,7 @@ type Bi = { es: string; en: string };
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-const FilaSaludL = dynamic(() => import("./FilaSaludL").then((m) => m.FilaSaludL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useFilaSalud)
-export type PropsFilaSalud = Parameters<typeof useFilaSalud>[0];
-export function useFilaSalud({ es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo }: {
+export function FilaSalud({ es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo }: {
   es: boolean; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null }; on: boolean; n: number; espera: { min: number; hace: number } | null; servicios: { id: string; name: Bi; trae: string[] }[]; svc0: string | null; mio: MiLugar | null; vivo: boolean; yo: boolean;
 }) {
   const router = useRouter(), E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es);
@@ -38,18 +35,9 @@ export function useFilaSalud({ es, negocio, on, n, espera, servicios, svc0, mio,
     refrescar(router);
   };
   const ir = () => abrirComoLlegar({ dir: negocio.direccion, nombre: negocio.nombre });
-  const antes = mio ? (mio.antes === 0 ? E2("Nadie va antes que tú", "No one is ahead of you") : mio.antes === 1 ? E2("1 lugar antes que tú", "1 spot ahead of you") : E2(`${mio.antes} lugares antes que tú`, `${mio.antes} spots ahead of you`)) : "";
-  const mover = (que: "llegue" | "nove") => { if (mio) void hacer(() => lugarMover(mio.id, que)); }, apartar = () => void hacer(() => apartarLugar(negocio.id, svc ?? "", personas));
-  return { mover, apartar, es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo, router, E2, nm, svc, setSvc, personas, setPersonas, ocupado, error, hacer, ir, antes };
-}
-
-export function FilaSalud({ limpio, ...p }: PropsFilaSalud & { limpio?: boolean }) {
-  return limpio ? <FilaSaludL {...p} /> : <FilaSaludDeSiempre {...p} />;
-}
-function FilaSaludDeSiempre(p: PropsFilaSalud) {
-  const { es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo, router, E2, nm, svc, setSvc, personas, setPersonas, ocupado, error, hacer, ir, antes } = useFilaSalud(p);
   const grave = <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-[13px]"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es grave, llama al 911. No esperes en la fila.", "If it is serious, call 911. Do not wait in line.")}</span></div>;
   const falla = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const antes = mio ? (mio.antes === 0 ? E2("Nadie va antes que tú", "No one is ahead of you") : mio.antes === 1 ? E2("1 lugar antes que tú", "1 spot ahead of you") : E2(`${mio.antes} lugares antes que tú`, `${mio.antes} spots ahead of you`)) : "";
 
   const lugar = mio && vivo && (
     <div data-pieza="mi-lugar" role="status" className={`${caja} flex flex-col gap-3.5`}>

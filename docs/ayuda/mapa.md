@@ -32,11 +32,6 @@ El mapa es nuestro (OpenStreetMap), no de Google.
   abre las indicaciones en la web. El mapa y las direcciones de To'Latino son nuestros: no le preguntamos a nadie.
 - **Muchos negocios:** si en tu zona hay más de 400, al soltar el mapa después de moverlo salen los del cuadro que estás viendo.
 
-## Con la app nueva
-Cuando To'Latino la encienda (ver [La app nueva](cliente-nuevo.md)): en el teléfono el mapa ocupa la pantalla y **Lista** lo cambia por la lista;
-cada pin lleva la calificación del negocio, o **Nuevo** si todavía no la tiene; el morado es el destacado. El botón de arriba, con las millas,
-cambia el punto o la distancia.
-
 ## Preguntas frecuentes
 **¿Por qué no veo la casa de un negocio que trabaja desde casa?** Por seguridad: el mapa solo muestra la zona.
 
@@ -74,11 +69,6 @@ nearest first. If you arrive from a category, the map keeps the same filters you
 - **Directions** opens your phone's maps app (Maps on iPhone; on Android, the one you choose) with the business as the destination. On a computer
   it opens the directions on the web. To'Latino's map and addresses are ours: we don't ask anyone else.
 - **Many businesses:** if your area has more than 400, when you release the map after moving it, the ones in the box you are looking at show.
-
-### With the new app
-Once To'Latino turns it on (see [The new app](cliente-nuevo.md)): on a phone the map fills the screen and **List** swaps it for the list; each pin
-shows the business rating, or **New** if it has none yet; purple is a featured one. The button at the top, with the miles, changes the point or
-the distance.
 
 ### FAQ
 **Why don't I see the house of a business that works from home?** For safety: the map only shows the area.

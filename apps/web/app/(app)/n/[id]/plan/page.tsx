@@ -1,4 +1,3 @@
-import { clienteLimpio } from "@/lib/cliente-limpio";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -23,5 +22,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!op.can || op.rubro !== "hogar" || !s || !o) redirect(`/n/${id}?tab=svc`);
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
-  return <Plan limpio={await clienteLimpio()} op={op} svcId={s.id} o={o} es={lang === "es"} yo={!!u} pago={pago} />;
+  return <Plan op={op} svcId={s.id} o={o} es={lang === "es"} yo={!!u} pago={pago} />;
 }

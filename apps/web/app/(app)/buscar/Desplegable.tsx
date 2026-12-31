@@ -9,13 +9,14 @@
    si lo apagó en Privacidad; escuchando, el panel lo dice con «Cancelar») y el chip de la ciudad que estás viendo (abre «Ciudad que estás
    viendo» bajo el chip). */
 import * as UI from "@tolatino/ui";
-import { useEffect, useRef, type ComponentType } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import type { ExplorarBuscar, FilaSug, SugBuscar } from "@/app/api/buscar/route";
 import type { TarjetaEvt } from "@/lib/evt-publico";
 import { dinero } from "@/lib/evt-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { TarjetaNegocio } from "../TarjetaNegocio";
 import { useVoz } from "./voz";
-import { useDesplegable } from "./usar-desplegable";
 import { Peligro } from "./Peligro";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -23,12 +24,36 @@ type N = "Icon" | "Tag" | "Button" | "SearchPanel" | "SearchResultRow" | "EventC
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Tag, Button, SearchPanel, SearchResultRow, EventCard } = UI as unknown as Record<N, ComponentType<any>>;
 
+const RECIENTES = "tl-buscar-recientes"; // los mismos de la página de Buscar
+const leer = (): string[] => { try { const x = JSON.parse(localStorage.getItem(RECIENTES) ?? "[]"); return Array.isArray(x) ? x.filter((s) => typeof s === "string").slice(0, 8) : []; } catch { return []; } };
+const guardar = (l: string[]) => { try { localStorage.setItem(RECIENTES, JSON.stringify(l.slice(0, 8))); } catch { /* sin almacenamiento */ } };
+
 export type AnclaBuscar = { left: number; top: number; width: number };
 
 export function Desplegable({ lang, ancla, ciudad, lugar, ph, phTodo, cat, onClose, onCiudad }: { lang: "es" | "en"; ancla: AnclaBuscar | null; ciudad: string; lugar: string; ph: string; phTodo: string; cat: { slug: string; label: string } | null; onClose: () => void; onCiudad: (r: DOMRect) => void }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const router = useRouter();
+  const [q, setQ] = useState(""), [hl, setHl] = useState(-1);
+  const [sug, setSug] = useState<SugBuscar | null>(null), [ex, setEx] = useState<ExplorarBuscar | null>(null), [rec, setRec] = useState<string[]>([]);
+  const [alcance, setAlcance] = useState(cat);
   const inRef = useRef<HTMLInputElement>(null);
-  const { q, setQ, hl, setHl, sug, ex, rec, quitarReciente, borrarRecientes, alcance, setAlcance, ir, buscar, filas, secciones, tecla } = useDesplegable(cat, onClose, inRef);
+  useEffect(() => { setRec(leer()); inRef.current?.focus(); }, []);
+  useEffect(() => {
+    const c = new AbortController();
+    fetch("/api/buscar?explorar=1", { signal: c.signal }).then((r) => r.json()).then(setEx).catch(() => {});
+    return () => c.abort();
+  }, []);
+  useEffect(() => {
+    if (!q.trim()) { setSug(null); setHl(-1); return; }
+    const c = new AbortController();
+    const id = setTimeout(() => {
+      fetch(`/api/buscar?drop=1&q=${encodeURIComponent(q)}${alcance ? `&cat=${alcance.slug}` : ""}`, { signal: c.signal })
+        .then((r) => r.json()).then((x: SugBuscar) => { setSug(x); setHl(-1); }).catch(() => {});
+    }, 150);
+    return () => { clearTimeout(id); c.abort(); };
+  }, [q, alcance]);
+
+  const ir = (href: string) => { onClose(); router.push(href); };
   // 9t-2 · La voz: lo que contestó al aviso (o eligió en Privacidad) llega con lo de explorar; hasta entonces, sin micrófono.
   const vz = ex?.voz;
   const V = useVoz({ lang, conSesion: !!vz?.sesion, inicial: vz?.on, onTexto: (x) => { setQ(x); buscar(x); } });
@@ -36,6 +61,31 @@ export function Desplegable({ lang, ancla, ciudad, lugar, ph, phTodo, cat, onClo
   const cancelarVoz = useRef(V.cancelar);
   cancelarVoz.current = V.cancelar;
   useEffect(() => () => cancelarVoz.current(), []);
+  const buscar = (texto: string) => {
+    const s = texto.trim();
+    if (!s && !alcance) return;
+    if (s) { const l = [s, ...leer().filter((x) => x.toLowerCase() !== s.toLowerCase())]; guardar(l); }
+    const p = new URLSearchParams();
+    if (s) p.set("q", s);
+    if (alcance) p.set("cat", alcance.slug);
+    ir(`/buscar?${p}`);
+  };
+  // Las filas en el orden de las flechas: 0 = «Buscar …», luego las de cada sección.
+  const filas: FilaSug[] = sug?.filas ?? [];
+  const secciones = [...new Set(filas.map((x) => x.seccion))];
+  const tecla = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (!sug) { if (e.key === "Enter") buscar(q); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); setHl((h) => Math.min(filas.length, h + 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHl((h) => Math.max(0, h - 1)); }
+    else if (e.key === "Enter") { e.preventDefault(); const r = hl > 0 ? filas[hl - 1] : null; if (r) ir(r.href); else buscar(q); }
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+
   // La vista previa: la fila con el cursor; sin ninguna, la primera (prototipo pvVals).
   const pvFila = hl > 0 ? filas[hl - 1] : hl === 0 ? null : filas[0] ?? null;
   const pv = pvFila?.pv ?? null;
@@ -107,12 +157,12 @@ export function Desplegable({ lang, ancla, ciudad, lugar, ph, phTodo, cat, onClo
       <div className="flex flex-col gap-[18px] border-r border-ink/[.07] px-[22px] py-5">
         {rec.length > 0 && (
           <div className="flex flex-col gap-1">
-            <div className="flex items-baseline justify-between px-2 pb-1"><span className={mono}>{E2("RECIENTES", "RECENT")}</span><button type="button" onClick={borrarRecientes} className="inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Borrar", "Clear")}</button></div>
+            <div className="flex items-baseline justify-between px-2 pb-1"><span className={mono}>{E2("RECIENTES", "RECENT")}</span><button type="button" onClick={() => { guardar([]); setRec([]); }} className="inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Borrar", "Clear")}</button></div>
             {rec.slice(0, 6).map((x) => (
               <div key={x} className="flex items-center gap-2.5 rounded-[11px] p-2 hover:bg-paper">
                 <Icon name="clock" size={16} color="rgba(11,14,18,.6)" />
                 <button type="button" onClick={() => buscar(x)} className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{x}</button>
-                <button type="button" aria-label={E2("Quitar", "Remove")} onClick={() => quitarReciente(x)} className="grid"><Icon name="close" size={12} strokeWidth={2} color="rgba(11,14,18,.6)" /></button>
+                <button type="button" aria-label={E2("Quitar", "Remove")} onClick={() => { const l = rec.filter((y) => y !== x); guardar(l); setRec(l); }} className="grid"><Icon name="close" size={12} strokeWidth={2} color="rgba(11,14,18,.6)" /></button>
               </div>
             ))}
           </div>

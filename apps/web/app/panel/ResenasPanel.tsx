@@ -90,6 +90,6 @@ export function resenaDetalle(c: Ctx): Sec {
 export function hoyResenas(c: Ctx): Bloque[] {
   const { E2, d } = c, L = c.res?.hoy ?? [];
   if (!d.pro || !L.length) return [];
-  return [{ type: "rows", lim: "resenas", k: E2("RESEÑAS SIN RESPONDER", "UNANSWERED REVIEWS"), link: E2("Ver Reseñas", "See Reviews"), onLink: () => c.go("pag", "resenas"),
+  return [{ type: "rows", k: E2("RESEÑAS SIN RESPONDER", "UNANSWERED REVIEWS"), link: E2("Ver Reseñas", "See Reviews"), onLink: () => c.go("pag", "resenas"),
     items: L.map((x) => ({ ...fila(c, x, true), onClick: () => c.nav(`/panel/${d.id}/pagina/resenas?det=rev:${x.id}`) })) }];
 }

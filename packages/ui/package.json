@@ -10,26 +10,7 @@
     "./vitrina.css": "./src/vitrina.css",
     "./categoria.css": "./src/categoria.css",
     "./limpio.css": "./src/limpio.css",
-    "./limpio": "./src/panel/Limpio.tsx",
-    "./limpio-lista.css": "./src/limpio/lista.css",
-    "./limpio-buscar.css": "./src/limpio/buscar.css",
-    "./limpio-cliente": "./src/limpio/Cliente.tsx",
-    "./limpio-iconos": "./src/limpio/IconoCliente.tsx",
-    "./limpio-frase": "./src/limpio/frase.ts",
-    "./limpio-mas": "./src/limpio/Mas.tsx",
-    "./limpio-comunidad.css": "./src/limpio/comunidad.css",
-    "./limpio-eventos.css": "./src/limpio/eventos.css",
-    "./limpio-hilo.css": "./src/limpio/hilo.css",
-    "./limpio-vecino.css": "./src/limpio/vecino.css",
-    "./limpio-boletos.css": "./src/limpio/boletos.css",
-    "./limpio-evento.css": "./src/limpio/evento.css",
-    "./limpio-traspaso.css": "./src/limpio/traspaso.css",
-    "./limpio-formas": "./src/limpio/Formas.tsx",
-    "./limpio-dibujos": "./src/limpio/DibujoCliente.tsx",
-    "./limpio-ayuda.css": "./src/limpio/ayuda.css",
-    "./limpio-ciudad.css": "./src/limpio/ciudad.css",
-    "./limpio-publica.css": "./src/limpio/publica.css",
-    "./limpio-compa.css": "./src/limpio/compa.css"
+    "./limpio": "./src/panel/Limpio.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

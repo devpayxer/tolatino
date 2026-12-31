@@ -4,7 +4,6 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
 **Super Admin › Colas › Ayuda con pedidos**. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
   pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
@@ -34,7 +33,6 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
 ## English
 
 ### What it does
-- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **El Compa first:** tapping **Help** opens the **El Compa** sheet (To'Latino's AI assistant) over your item, with fixed options; **Something
   went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly
   AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.

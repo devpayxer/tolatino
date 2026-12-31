@@ -1,3 +1,0 @@
-/* 31 dic (ML) · «23 dic 2026» o «29 dic» → «23 de diciembre»: las fechas cortas de siempre, dichas como el dibujo de la app nueva. Lo que no sea una fecha corta sale tal cual. */
-const MES: Record<string, string> = { ene: "enero", feb: "febrero", mar: "marzo", abr: "abril", may: "mayo", jun: "junio", jul: "julio", ago: "agosto", sep: "septiembre", sept: "septiembre", oct: "octubre", nov: "noviembre", dic: "diciembre" };
-export const mesLargo = (s: string): string => s.replace(/^(\d{1,2}) (\p{L}{3,4})\.?(?: \d{4})?$/u, (t, d: string, m: string) => (MES[m.toLowerCase()] ? `${d} de ${MES[m.toLowerCase()]}` : t));

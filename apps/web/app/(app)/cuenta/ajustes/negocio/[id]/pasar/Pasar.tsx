@@ -4,7 +4,7 @@
    solo se ve por sus 4 últimos hasta que lo aceptan, y nunca se dice si tiene cuenta. */
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useState } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fechaEn } from "@/lib/zona";
 import type { EstadoTr, TraspasoDueno, TraspasoTerminado } from "@/lib/traspaso";
@@ -15,26 +15,17 @@ type Bi = { es: string; en: string };
 export type Miembro = { id: string; nombre: string; rol: { es?: string; en?: string } | null };
 const OTRA = "otra";
 
-/* 30 dic (MF) · Lo que recibe la vista de la app nueva (limpio/Vista.tsx): en cuál de los cinco estados está y los manejadores de aquí, ya hechos. Solo pinta. */
-export type PropsPasar = { es: boolean; yo: Yo; tel: string; pruebas: boolean; equipo: Miembro[]; e: { negocio: { id: string; nombre: string }; t: TraspasoDueno | null; freno: Bi | null; terminado: TraspasoTerminado | null } | null; error: Bi | null };
-export type CtxPasar = { es: boolean; nombre: string; aviso: string | null; cuando: (iso: string) => string; ajustes: () => void; v:
-  | { k: "no"; porque: string } | { k: "terminado"; x: TraspasoTerminado } | { k: "curso"; t: TraspasoDueno; busy: boolean; cancelar: () => void } | { k: "freno"; t: TraspasoDueno | null; porque: string }
-  | { k: "form"; t: TraspasoDueno | null; equipo: Miembro[]; quien: string; setQuien: (id: string) => void; num: string; setNum: (v: string) => void; listo: boolean; busy: boolean; pedirCodigo: () => void; enviado: boolean; cambiar: () => void;
-    para: string; tel: string; prueba: string | null; code: string; setCode: (v: string) => void; err: string; mandar: () => void } };
-export function Pasar({ es, yo, tel, pruebas, equipo, e, error, Vista }: PropsPasar & { Vista?: ComponentType<CtxPasar> }) {
+export function Pasar({ es, yo, tel, pruebas, equipo, e, error }: { es: boolean; yo: Yo; tel: string; pruebas: boolean; equipo: Miembro[]; e: { negocio: { id: string; nombre: string }; t: TraspasoDueno | null; freno: Bi | null; terminado: TraspasoTerminado | null } | null; error: Bi | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [quien, setQuien] = useState(equipo.length ? "" : OTRA), [num, setNum] = useState(""), [code, setCode] = useState(""), [err, setErr] = useState(""), [enviado, setEnviado] = useState(false), [prueba, setPrueba] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const titulo = E2("Pasar mi negocio", "Hand over my business"), red = E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.");
   const cuando = (iso: string) => fechaEn(iso, es, yo.tz, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
   const marco = (s: string, B: Bloque[]) => <Marco es={es} code="USR-AJUSTES" back="/cuenta/ajustes" t={titulo} s={s} blocks={B} yo={yo} ui={ui} />;
-  const pinta = (v: CtxPasar["v"]) => (Vista ? <Vista es={es} nombre={e?.negocio.nombre ?? ""} aviso={ui.aviso} cuando={cuando} ajustes={() => router.push("/cuenta/ajustes")} v={v} /> : null);
-  if (Vista && !e) return pinta({ k: "no", porque: error ? (es ? error.es : error.en) : "" });
   if (!e) return marco(E2("TU NEGOCIO", "YOUR BUSINESS"), [{ type: "empty", ic: "store", t: E2("No se puede abrir", "It can’t be opened"), s: error ? (es ? error.es : error.en) : "", cta: E2("Ir a Ajustes", "Go to Settings"), onCta: () => router.push("/cuenta/ajustes") }]);
   const { negocio, t, freno } = e, s = negocio.nombre.toUpperCase();
 
   // Ya es de la otra persona: quien lo dio ve a quién y cuándo, y nada más del negocio.
-  if (Vista && e.terminado) return pinta({ k: "terminado", x: e.terminado });
   if (e.terminado) return marco(s, [
     { type: "note", tone: "ok", ic: "check", t: E2("Ya no es tuyo", "It is no longer yours"), s: E2("El equipo de To'Latino aprobó el traspaso. Saliste de su panel y tu tarjeta ya no paga su plan.", "The To'Latino team approved the handover. You left its dashboard and your card no longer pays for its plan.") },
     { type: "kv", kw: "124px", rows: [{ k: E2("NUEVO DUEÑO", "NEW OWNER"), v: e.terminado.a }, { k: E2("SE APROBÓ", "APPROVED"), v: cuando(e.terminado.fecha) }] },
@@ -48,7 +39,6 @@ export function Pasar({ es, yo, tel, pruebas, equipo, e, error, Vista }: PropsPa
       ui.toast(r?.ok ? E2("Traspaso cancelado. El negocio sigue siendo tuyo.", "Handover canceled. The business is still yours.") : r ? (es ? r.mensaje.es : r.mensaje.en) : red);
       if (r) refrescar(router);
     };
-    if (Vista) return pinta({ k: "curso", t, busy, cancelar: () => void cancelar() });
     return marco(s, [
       { type: "note", tone: acepto ? "ok" : "info", ic: acepto ? "check" : "clock", t: acepto ? E2("Ya lo aceptaron", "They accepted it") : E2("Esperando que lo acepten", "Waiting for them to accept"),
         s: acepto ? E2("Falta que el equipo de To'Latino lo revise: espera 72 horas desde el aviso que te mandamos. Hasta que se apruebe, el negocio sigue siendo tuyo.", "The To'Latino team still has to review it: they wait 72 hours from the notice we sent you. Until it is approved, the business is still yours.")
@@ -66,7 +56,6 @@ export function Pasar({ es, yo, tel, pruebas, equipo, e, error, Vista }: PropsPa
   const B: Bloque[] = [];
   const FIN: Partial<Record<EstadoTr, string>> = { declined: E2("No lo aceptaron", "It was declined"), canceled: E2("Se canceló", "It was canceled"), expired: E2("Venció sin respuesta", "It expired with no answer"), rejected: E2("El equipo de To'Latino no lo aprobó", "The To'Latino team did not approve it") };
   if (t && FIN[t.estado]) B.push({ type: "rows", rows: [{ ic: "clock", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Tu último traspaso", "Your last handover"), x: `${FIN[t.estado]} · ${cuando(t.termino ?? t.vence)}` }] });
-  if (Vista && freno) return pinta({ k: "freno", t, porque: es ? freno.es : freno.en });
   if (freno) { B.push({ type: "note", tone: "warn", ic: "lock", t: E2("Ahora no se puede pasar", "It can’t be handed over now"), s: es ? freno.es : freno.en }); return marco(s, B); }
 
   const digitos = num.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""), listo = quien === OTRA ? digitos.length === 10 : !!quien;
@@ -82,9 +71,6 @@ export function Pasar({ es, yo, tel, pruebas, equipo, e, error, Vista }: PropsPa
     if (r?.ok) { setEnviado(false); setNum(""); ui.toast(E2("Pedido enviado.", "Request sent.")); refrescar(router); return; }
     setErr(r ? (es ? r.mensaje.es : r.mensaje.en) : red); setCode("");
   };
-  if (Vista) return pinta({ k: "form", t, equipo, quien, setQuien, num, setNum: (v) => setNum(v.replace(/[^\d()+\- ]/g, "")), listo, busy, pedirCodigo: () => void pedirCodigo(), enviado, cambiar: () => { setEnviado(false); setErr(""); },
-    para: quien === OTRA ? digitos.replace(/^(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3") : equipo.find((m) => m.id === quien)?.nombre ?? "", tel: tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3"),
-    prueba: pruebas ? prueba : null, code, setCode: (v) => { setCode(v.replace(/\D/g, "").slice(0, 6)); setErr(""); }, err, mandar: () => void mandar() });
   if (!enviado) {
     B.push({ type: "note", tone: "info", ic: "shield", t: E2("Cómo funciona", "How it works"), s: E2("La otra persona lo acepta con su teléfono y el equipo de To'Latino lo aprueba. Hasta entonces el negocio sigue siendo tuyo. Después sales de su panel y tu tarjeta deja de pagar.", "The other person accepts it with their phone and the To'Latino team approves it. Until then the business is still yours. After that you leave its dashboard and your card stops paying.") });
     B.push({ type: "note", tone: "info", ic: "users", t: E2("Qué verá el nuevo dueño", "What the new owner will see"), s: E2("Las ventas y los clientes de antes, para atender garantías y reclamos. No verá lo que cobraste ni lo que llegó a tu banco.", "Past sales and customers, to handle warranties and claims. They won’t see what you were paid or what went to your bank.") });

@@ -37,14 +37,7 @@ export function panelMenuPorPermiso({ existsSync, falla, sinComent }) {
   // 28 dic · Aceptar cobra: tocar varias veces mientras el servidor contesta aceptaba también el pedido de la fila que sube.
   const UI = "packages/ui/src/panel/Limpio.tsx", u = existsSync(UI) ? lee(UI) : "", fila = (f) => (archivos.includes(f) ? lee(`${D}/${f}`) : "");
   if (!u.includes("if (!toqueDeRebote(e, fila)) a.onClick?.();") || !u.includes("fila !== undefined ? <BotonDeFila key={i} a={a} fila={fila} />")) falla(G, UI, 0, "un botón de fila no descarta el toque que cae en la fila de otra persona");
-  if (!fila("Inicio.tsx").includes('<BotonDeFila v="primary" a={x.a} fila={x.key} />')) falla(G, D, 0, "«Aceptar» en una lista no usa el botón de fila");
-  if (/\breqRow\(|\bBotonDeFila\b/.test(fila("Pedidos.tsx"))) falla(G, `${D}/Pedidos.tsx`, 0, "la lista de Pedidos trae un botón suelto: se acepta en Inicio o dentro del pedido");
-  // 31 dic · «El lunes pasado a esta hora llevabas…»: dinero de otro día. Solo con «Hoy y pedidos», nunca lo de un dueño anterior y nunca en la vista del equipo.
-  const VH = "apps/web/lib/vendido-hoy.ts", CO = "apps/web/lib/cobros.ts";
-  pide(VH, lee(VH), "or not coalesce(operacion_de_dueno_anterior($1, o.id), true))", "lo vendido hace una semana cuenta lo de un dueño anterior");
-  pide(VH, lee(VH), "($2::int = 0 or case when o.status = 'done' then o.done_at else o.cancelled_at end <= ${HASTA} and ${SUYO})", "lo vendido hace una semana no se corta a esta hora o no mira de quién era");
-  pide(CO, lee(CO), 'return soloLectura() ? null : (await import("./vendido-hoy")).semanaPasadaHoy(negocio);', "lo vendido hace una semana sale en la vista del equipo");
-  pide(P, p, 'ruta.sec === "hoy" && !ruta.sub && ord && vendido != null ? await import("@/lib/cobros")', "lo vendido hace una semana se lee sin «Hoy y pedidos»");
+  if (!fila("Inicio.tsx").includes('<BotonDeFila v="primary" a={x.a} fila={x.key} />') || !fila("Pedidos.tsx").includes("<BotonDeFila a={x.a} fila={x.det} />")) falla(G, D, 0, "«Aceptar» en una lista no usa el botón de fila");
   const BL = "packages/ui/src/panel/Bloques.tsx", bl = lee(BL), pn = lee("apps/web/app/panel/Panel.tsx");
   if (!bl.includes("if (enCurso) { if (margen) filasOcupadas(false); return true; }") || !bl.includes("if (si) detener(true); else if (enCurso) margen = setTimeout(() => { margen = undefined; detener(false); }, 600);")) falla(G, BL, 0, "con una acción en curso los botones de fila siguen respondiendo");
   if (!/start\(async \(\) => \{ filasOcupadas\(true\);/.test(pn) || !pn.includes("useLayoutEffect(() => { filasOcupadas(pending); return () => filasOcupadas(false); }, [pending]);")) falla(G, "apps/web/app/panel/Panel.tsx", 0, "el panel no detiene los botones de fila mientras el servidor contesta");

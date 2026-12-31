@@ -44,7 +44,7 @@ export function hoyEvp(c: Ctx): Bloque[] {
   };
   const out: Bloque[] = [];
   if (esperan.length) out.push({ type: "rows", k: `${E2("EVENTOS PRIVADOS QUE ESPERAN TU RESPUESTA", "PRIVATE EVENTS AWAITING YOUR REPLY")} · ${esperan.length}`, items: esperan.map(fila) });
-  if (resto.length) out.push({ type: "rows", lim: "evp", k: E2("PRÓXIMOS EVENTOS PRIVADOS", "UPCOMING PRIVATE EVENTS"), items: resto.map(fila) });
+  if (resto.length) out.push({ type: "rows", k: E2("PRÓXIMOS EVENTOS PRIVADOS", "UPCOMING PRIVATE EVENTS"), items: resto.map(fila) });
   return out;
 }
 

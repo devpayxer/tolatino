@@ -4,20 +4,14 @@
    dos: el gobierno primero y a la vista, y aquí mismo el reporte. Diseño: los bloques de «Reportar un problema». Todo lo decide el servidor. */
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { uuid } from "@/lib/uuid";
 import { reportarVivienda } from "./acciones";
 
 type Bi = { es: string; en: string };
 const HUD_TEL = "1-800-669-9777", HUD_WEB = "https://www.hud.gov/fairhousing/fileacomplaint";
-export type PropsDiscri = Parameters<typeof Discriminacion>[0];
-export type CtxDiscri = {
-  es: boolean; conSesion: boolean; lugar: { negocio: string; nombre: string; item: string | null; propiedad: Bi | null } | null; horario: Bi; dib?: ReactNode;
-  txt: string; setTxt: (v: string) => void; err: string; hecho: string | null; pend: boolean; enviar: () => void; atras: () => void; verCaso: () => void; escribir: () => void;
-  tel: string; llamar: () => void; hud: () => void;
-};
-export function Discriminacion({ es, conSesion, lugar, horario, Vista, dib }: { Vista?: ComponentType<CtxDiscri>; dib?: ReactNode; es: boolean; conSesion: boolean; lugar: { negocio: string; nombre: string; item: string | null; propiedad: Bi | null } | null; horario: Bi }) {
+export function Discriminacion({ es, conSesion, lugar, horario }: { es: boolean; conSesion: boolean; lugar: { negocio: string; nombre: string; item: string | null; propiedad: Bi | null } | null; horario: Bi }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [txt, setTxt] = useState(""), [err, setErr] = useState(""), [hecho, setHecho] = useState<string | null>(null), [clave] = useState(() => uuid()), [pend, start] = useTransition(), [desk, setDesk] = useState(false);
   useEffect(() => { const f = () => setDesk(window.innerWidth >= 1024); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
@@ -61,9 +55,6 @@ export function Discriminacion({ es, conSesion, lugar, horario, Vista, dib }: { 
       { type: "acts", items: [{ l: pend ? E2("Enviando…", "Sending…") : conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send"), v: "primary", icon: "check", off: pend, onClick: enviar }, { l: E2("Cancelar", "Cancel"), v: "secondary", off: pend, onClick: atras }] }]
       : [{ type: "acts", items: [{ l: E2("Escríbenos", "Write to us"), v: "primary", icon: "chat", onClick: () => router.push("/soporte?nuevo=1&tema=negocio") }] }]),
   ]).filter(Boolean) as Bloque[];
-  if (Vista) return <Vista {...{ es, conSesion, lugar, horario, dib, txt, err, hecho, pend, enviar, atras }} tel={HUD_TEL} setTxt={(x) => { setTxt(x); setErr(""); }}
-    verCaso={() => router.push(`/soporte?caso=${hecho}`)} escribir={() => router.push("/soporte?nuevo=1&tema=negocio")}
-    llamar={() => { window.location.href = `tel:${HUD_TEL.replace(/-/g, "")}`; }} hud={() => window.open(HUD_WEB, "_blank", "noopener")} />;
   return (
     <div data-pantalla="APP-DISCRIMINACION" data-screen-label={`Creo que me discriminaron · ${desk ? "desktop" : "móvil"}`} className="min-h-full bg-paper text-ink">
       <div className="mx-auto flex flex-col gap-4" style={{ maxWidth: desk ? 640 : "none", padding: desk ? "26px 30px 64px" : "16px 16px 110px" }}><PanelBloques bloques={B} h1={desk ? 28 : 22} /></div>

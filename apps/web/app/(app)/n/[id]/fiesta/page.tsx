@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
-import { clienteLimpio } from "@/lib/cliente-limpio";
 import { idioma } from "@/lib/idioma";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingFiesta } from "@/lib/fiestas-reservas";
@@ -24,5 +23,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   const dia = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : fe?.day ?? null;
-  return <BookingFiestaV limpio={await clienteLimpio()} b={b} es={lang === "es"} pago={pago} yo={!!u} inicial={{ dia, e: fe?.e ?? "", g: fe?.g ?? null }} />;
+  return <BookingFiestaV b={b} es={lang === "es"} pago={pago} yo={!!u} inicial={{ dia, e: fe?.e ?? "", g: fe?.g ?? null }} />;
 }

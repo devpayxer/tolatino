@@ -10,11 +10,10 @@ import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
 import { useAhora } from "@/lib/ahora";
 import type { Publicacion as P } from "@/lib/comunidad";
 import type { Hilo as H, OrdenHilo } from "@/lib/comunidad-hilo";
-import { Avatar, MONO, Marco, Reglas, useAncho, useComUi, type ComUi, type YoCom } from "../../Marco";
-import type { Dibujos } from "../../limpio/Marco";
+import { Avatar, MONO, Marco, Reglas, useAncho, useComUi, type YoCom } from "../../Marco";
 import { useAccionesPub } from "../../Muro";
 import { Tarjeta } from "../../Tarjeta";
-import { useTraducir, type Tr } from "../../../Traducir";
+import { useTraducir } from "../../../Traducir";
 import { Hilo } from "./Hilo";
 import { Linea988 } from "../../Linea988";
 
@@ -24,10 +23,7 @@ type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 
-/* 30 dic (MF) · Con cliente.limpio encendido, limpio/PuertaHilo.tsx pone `Vista`. Sin ella, la de siempre. */
-export type PropsPublicacion = { es: boolean; yo: YoCom; ciudad: string; d: P | null; h: H | null; orden: OrdenHilo; nueva: boolean; editada: boolean; crisis?: boolean; Vista?: ComponentType<CtxPublicacion>; dib?: Dibujos };
-export type CtxPublicacion = { es: boolean; yo: YoCom; ciudad: string; pub: Pub | null; h: H | null; borrada: boolean; orden: OrdenHilo; nueva: boolean; crisis: boolean; ui: ComUi; tr: Tr; D: boolean; acc: ReturnType<typeof useAccionesPub>; alPub: (f: (p: Pub) => Pub) => void; dib?: Dibujos };
-export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisis = false, Vista, dib }: PropsPublicacion) {
+export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisis = false }: { es: boolean; yo: YoCom; ciudad: string; d: P | null; h: H | null; orden: OrdenHilo; nueva: boolean; editada: boolean; crisis?: boolean }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024, tr = useTraducir(es);
@@ -37,7 +33,6 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
   useEffect(() => { if (editada) ui.setAviso({ t: E2("Cambios guardados.", "Changes saved.") }); }, [editada]); // eslint-disable-line react-hooks/exhaustive-deps
   const acc = useAccionesPub(es, yo.tz, ui, (_id, f) => setPub((p) => (p ? f(p) : p)), () => setBorrada(true), (p) => { setBorrada(false); setPub(p); }, () => router.push("/comunidad"), () => router.push("/comunidad"));
   const R = reglas(yo.ciudad);
-  if (Vista) return <Vista {...{ es, yo, ciudad, pub: d ? pub : null, h, borrada, orden, nueva, crisis, ui, tr, D, acc, dib }} alPub={(f) => setPub((x) => (x ? f(x) : x))} />;
   if (!d || !pub || !h || borrada) {
     return (
       <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={E2("Publicación", "Post")} sub={ciudad.toUpperCase()} back="/comunidad">

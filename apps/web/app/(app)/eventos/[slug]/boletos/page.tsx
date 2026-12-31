@@ -4,8 +4,6 @@ import { pantallaBoletos } from "@/lib/boletos";
 import { idioma } from "@/lib/idioma";
 import { Boletos } from "./Boletos";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { EscogerNuevo } from "../../limpio/PuertaBoletos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Boletos · To'Latino", "Tickets · To'Latino", { robots: { index: false } });
@@ -25,6 +23,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     m: sp.m && /^\d{1,18}$/.test(sp.m) ? sp.m : null,
     a: String(sp.a ?? "").split(",").filter((x) => /^\d{1,18}$/.test(x)),
   };
-  if (await clienteLimpio()) return <EscogerNuevo p={p} es={lang === "es"} yo={!!u} ini={ini} />;
   return <Boletos p={p} es={lang === "es"} yo={!!u} ini={ini} />;
 }

@@ -61,7 +61,6 @@ const estado = (E2: (a: string, b: string) => string): Record<RespuestaAlergia, 
   ajuste: E2("El negocio te propone un cambio. Míralo y decide antes de que se cobre.", "The business suggests a change. Review it and decide before you are charged."),
   rechazada: E2("El negocio no puede atender tu petición. No se te cobra.", "The business can’t meet your request. You are not charged."),
 });
-export const alergiaDice = (es: boolean, r: RespuestaAlergia): string => estado((a, b) => dosIdiomas(es, a, b))[r];
 /* decide: solo con el cambio propuesto y el pedido todavía esperando. «No, cancelar» lleva a la pantalla de cancelar de siempre. */
 /* El pedido ya había entrado en un envío anterior, sin la alergia que se marcó después. */
 export function AlergiaNoLlego({ es, negocio, pendiente }: { es: boolean; negocio: string; pendiente: boolean }) {

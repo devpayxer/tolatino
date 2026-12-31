@@ -9,8 +9,6 @@
 // Teléfono 390 y escritorio 1360. No toca la base.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const http = require('http');
-// 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. Se comprueba lo mismo en los dos.
-const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 const B = ENT.B, OUT = ENT.OUT;
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const traer = (ruta) => new Promise((res, rej) => http.get(B + ruta, { headers: { accept: 'text/html' } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res(b)); }).on('error', rej));
@@ -26,9 +24,7 @@ const tocados = (p) => p.evaluate(() => { const L = [...document.querySelectorAl
       await p.goto(B + '/buscar?q=' + encodeURIComponent('Café Quisqueya'), { waitUntil: 'networkidle' });
       ok((await tocados(p)).n === 0 && (await p.locator('.tl-barra-nav').count()) === 0, `${nom} · sin navegar, nada está marcado y no existe la línea de arriba`);
       await p.route('**/*', async (r) => { const h = r.request().headers(); if (h['rsc'] === '1' && !h['next-router-prefetch']) await new Promise((x) => setTimeout(x, 2500)); await r.continue(); });
-      // En el nuevo, el resultado es la fila del negocio (un enlace); el botón con router.push se sigue midiendo abajo con la pestaña del marco.
-      const nuevo = await esNuevo(p);
-      const fila = () => (nuevo ? p.locator('a.lc-filn', { hasText: /Café\s*Quisqueya/ }) : p.getByRole('button', { name: /^Café\s*Quisqueya$/ }));
+      const fila = () => p.getByRole('button', { name: /^Café\s*Quisqueya$/ });
       const tarjeta = fila().first();
       await tarjeta.waitFor();
       await tarjeta.click({ noWaitAfter: true });

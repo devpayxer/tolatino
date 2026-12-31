@@ -7,11 +7,6 @@ import { veloriosGuardados } from "@/lib/velorio";
 import { yoMarco } from "../yo";
 import { Guardados } from "./Guardados";
 import { titulo } from "@/lib/titulo";
-import { negociosPorId } from "@/lib/categoria";
-import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
-import { ubicacion } from "@/lib/ubicacion";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 
 export const generateMetadata = titulo("Guardados · To'Latino", "Saved · To'Latino");
 export const dynamic = "force-dynamic";
@@ -23,7 +18,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/guardados")}`);
   const [d, me, ev, vel] = await Promise.all([misGuardados(u.id, lang), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es"), veloriosGuardados(u.id)]);
   const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" || sp.f === "pub" || sp.f === "vel" ? sp.f : "biz";
-  const limpio = await clienteLimpio();
-  const tarjetas = limpio && f === "biz" && d.negocios.length ? await ubicacion(u).then(async (loc) => { const L = await negociosPorId(loc, d.negocios.map((x) => x.id)); return tarjetasLimpias(loc.ciudad, L, lang, u.id); }) : [];
-  return <Guardados tarjetas={tarjetas} dib={limpio ? <DibujoCliente k="k-cora" n={130} /> : undefined} d={d} ev={ev} vel={vel} f={f} es={lang === "es"} yo={me} />;
+  return <Guardados d={d} ev={ev} vel={vel} f={f} es={lang === "es"} yo={me} />;
 }

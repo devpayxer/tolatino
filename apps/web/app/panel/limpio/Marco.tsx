@@ -46,7 +46,7 @@ export default function MarcoLimpio(p: MarcoProps) {
   const enPedidos = ruta.sec === "hoy" && ruta.sub === "pedidos", atras = E2("Atrás", "Back"), columna = desk && w >= 1200 && !!D && !enPedidos, hoja = desk && w < 1200 && !!D && !enPedidos;
   const mas = ruta.sec === "mas" && !agregar, masB = mas ? S.filter((b) => b && b.type !== "note") : []; // en el teléfono: funciones, negocio, El Compa, Ayuda y ajustes, y Volver al final
   const pantalla = enPedidos ? <PantallaPedidos c={c} extra={S} D={D} tras={<div className="lm-pad">{p.enVivo}</div>} />
-    : !desk && D ? <DetalleLimpio c={c} bloques={D} cerrar={<button type="button" className="lm-vol" onClick={c.closeDet}><Trazo d="atras" /> {atras}</button>} />
+    : !desk && D ? <DetalleLimpio c={c} bloques={D} cerrar={<button type="button" className="lm-lk" style={{ alignSelf: "flex-start" }} onClick={c.closeDet}><Trazo d="atras" /> {atras}</button>} />
     : <div className="lm-an">{p.enVivo}{agregar ? <AgregarFuncion c={c} ir={ir} /> : mas ? <>
         <div className="lm-cb"><div><h1 className="lm-h1">{desk ? E2("Ayuda y ajustes", "Help and settings") : E2("Más", "More")}</h1></div></div>
         {desk ? <PanelBloquesLimpio bloques={S} atras={atras} /> : <>
@@ -54,7 +54,7 @@ export default function MarcoLimpio(p: MarcoProps) {
           <div className="lm-ms">{bloques([[...fuera.filter((e) => e.g === "fun" || e.g === "inicio").map(Nav), Agregar], fuera.filter((e) => e.g === "base" || e.g === "tuyo").map(Nav)])}</div>
           <PanelBloquesLimpio bloques={masB.slice(0, 1)} atras={atras} /><h2 className="lm-st">{E2("Ayuda y ajustes", "Help and settings")}</h2><PanelBloquesLimpio bloques={masB.slice(1)} atras={atras} />{salir}</>}</>
       : ruta.sec === "hoy" && !ruta.sub ? <Inicio c={c} bloques={S} ir={ir} /> : <PanelBloquesLimpio bloques={S} atras={atras} />}</div>;
-  const sinBarra = !!p.guarda;
+  const sinBarra = !!p.guarda || (!desk && !!D && ruta.det?.startsWith("ped:"));
   return (
     <div data-limpio="" style={{ "--lm-arriba": `${p.avisoH}px` } as CSSProperties}>
       <div inert={p.inerte} aria-hidden={p.inerte || undefined} style={{ display: "contents" }}>

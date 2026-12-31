@@ -42,15 +42,15 @@ export async function categoriaActivaEn(cat: string, ciudad: string) {
 }
 
 export async function categoriaPorSlug(slug: string) {
-  const r = await db().query<{ id: string; es: string; short: { es: string; en: string }; page: Pagina; page_admin: Partial<Pagina> }>(
-    `select k.id, k.short->>'es' as es, k.short, k.page, k.page_admin - 'tiles' as page_admin from categories k where k.status = 'on' order by k.sort`);
+  const r = await db().query<{ id: string; es: string; page: Pagina; page_admin: Partial<Pagina> }>(
+    `select k.id, k.short->>'es' as es, k.page, k.page_admin - 'tiles' as page_admin from categories k where k.status = 'on' order by k.sort`);
   const c = r.rows.find((x) => slugCat(x.es) === slug);
   if (!c || !c.page || !("title" in c.page)) return null;
   // 17 dic · Las fotos de los mosaicos que ponía el equipo (page_admin.tiles, 0217) ya no salen: la página nueva (C-018 → C-021) pinta iconos y banderas.
   // Lo subido sigue guardado (nada se borra); aquí solo no se lee.
   const sv = await db().query<{ id: string }>(`select id from subcategorias_vivas where category_id = $1`, [c.id]);
   const vivas = new Set(sv.rows.map((x) => x.id));
-  return { id: c.id, corto: c.page_admin?.title ? null : c.short, page: sinApagadas({ ...c.page, ...c.page_admin } as Pagina, vivas) };
+  return { id: c.id, page: sinApagadas({ ...c.page, ...c.page_admin } as Pagina, vivas) };
 }
 
 /* Una subcategoría que el equipo quitó (Super Admin › Catálogo) no sale como mosaico ni como capítulo: la regla de
@@ -91,8 +91,7 @@ export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[]; sqls?: C
 /* C-019 → C-021 · Una condición ya armada por la vista de la categoría (grupo con «o» dentro, entre grupos «y»): recibe `add` para meter sus valores como parámetros
    ($n) y devuelve el texto SQL. La vista nunca arma SQL con texto de la URL: solo valores validados contra lo que la categoría ofrece. */
 export type Cond = (add: (v: unknown) => string) => string;
-export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number;
-  /* 30 dic (MF) · Solo la app nueva: en «Relevancia», los abiertos van antes que los cerrados. Pro sigue primero. */ abiertosPrimero?: boolean } & PedidoGrupos;
+export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
 /* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
    cafetería (49), panadería (42) y restaurante (el resto). S-106 · Sale de sus especialidades a la vista; si la que lo decide no está a la vista, no se dice ninguno. La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
 export const LUGARES = ["truck", "casa", "cafe", "panaderia", "restaurante"] as const;
@@ -265,7 +264,7 @@ export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total
   const off = `$${params.length}`;
   // Pro primero siempre (prototipo negVals). En «Relevancia» los Pro rotan cada día para repartir la vitrina.
   const orden = BAJA_FIESTA(p.cat) + {
-    rel: `${p.abiertosPrimero ? "open desc, " : ""}case when pro then mod(rn - mod(dia, greatest(npro, 1)) + npro, greatest(npro, 1)) end, score desc, id`,
+    rel: `case when pro then mod(rn - mod(dia, greatest(npro, 1)) + npro, greatest(npro, 1)) end, score desc, id`,
     near: `mi asc nulls last, id`,
     top: `rating desc nulls last, id`,
     rev: `reviews desc, id`,
@@ -316,14 +315,6 @@ export async function nuevos(p: Punto, n: number): Promise<Resultado[]> {
     [p.ciudad, n],
   );
   return r.rows.map(conFotos);
-}
-
-/* Los negocios de una lista ya elegida (p. ej. abiertoAhora), en su orden y con lo que pide la tarjeta. */
-export async function negociosPorId(p: Punto, ids: string[]): Promise<Resultado[]> {
-  if (!ids.length) return [];
-  const r = await db().query<Resultado & ConFotosJ>(`${CTE(p)} select ${COLUMNAS}, ${FOTOS("b")} ${DESDE} and b.id = any($2::text[]) limit 48`, [p.ciudad, ids.slice(0, 48)]);
-  const por = new Map(r.rows.map((x) => [x.id, conFotos(x)]));
-  return ids.flatMap((id) => por.get(id) ?? []);
 }
 
 /* Cuántos negocios activos tiene cada categoría desde el punto y radio elegidos (tarjetas de Negocios). */

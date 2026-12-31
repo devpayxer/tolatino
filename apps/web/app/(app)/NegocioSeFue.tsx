@@ -3,7 +3,7 @@
    para quien tiene algo vivo con él (n/[id]/page.tsx). La misma InfoCard en las dos. Nunca dice por qué. Quién la ve lo decide el servidor (lib/negocio-se-fue.ts). */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { NegocioIdo } from "@/lib/negocio-se-fue";
 
@@ -12,37 +12,30 @@ type N = "InfoCard" | "Icon" | "Button";
 const { InfoCard, Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 const TXT = "text-pretty text-[13.5px] font-medium leading-[1.5] text-ink";
 
-/* Con cliente.limpio: lo mismo, con el aviso del dibujo nuevo (su hoja ya la trae la pantalla). */
-const Franja = ({ t, children, ...p }: { t: string; children: ReactNode; [k: `data-${string}`]: string | undefined }) => <div role="note" className="lf-aviso" {...p}><b>{t}</b><p>{children}</p></div>;
-
 /* ayuda: si esa pantalla tiene «Pedir ayuda» (la del plan, no). Solo se ofrece lo que ahí se puede hacer. */
-export function AvisoSeFue({ negocio, aceptado, cancela, ayuda = true, es, limpio }: { limpio?: boolean; negocio: string; aceptado: boolean; cancela: boolean; ayuda?: boolean; es: boolean }) {
+export function AvisoSeFue({ negocio, aceptado, cancela, ayuda = true, es }: { negocio: string; aceptado: boolean; cancela: boolean; ayuda?: boolean; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const cola = cancela && ayuda ? E2("Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.", "If you would rather not wait, you can cancel it or ask for help here.")
     : cancela ? E2("Si prefieres no esperar, aquí puedes cancelarlo.", "If you would rather not wait, you can cancel it here.")
       : ayuda ? E2("Si prefieres no esperar, puedes pedir ayuda.", "If you would rather not wait, you can ask for help.") : null;
-  const dice = aceptado
-    ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
-    : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`);
-  if (limpio) return <Franja data-negocio-se-fue="franja" t={E2("Sobre este negocio", "About this business")}>{dice} {cola}</Franja>;
   return (
     <div data-negocio-se-fue="franja" role="note">
       <InfoCard label={E2("SOBRE ESTE NEGOCIO", "ABOUT THIS BUSINESS")}>
-        <div className={TXT}>{dice}{" "}{cola}</div>
+        <div className={TXT}>{aceptado
+          ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
+          : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cola}</div>
       </InfoCard>
     </div>
   );
 }
 
 /* S-46 · Lo suyo ya había empezado cuando el equipo frenó el negocio: su pago está en revisión, con la hora en que se le contesta (lib/pago-en-revision.ts). */
-export function AvisoPagoEnRevision({ antes, es, limpio }: { limpio?: boolean; antes: string; es: boolean }) {
+export function AvisoPagoEnRevision({ antes, es }: { antes: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const dice = E2(`Estamos revisando tu pago. Te contestamos antes de ${antes}.`, `We are reviewing your payment. We will answer you before ${antes}.`);
-  if (limpio) return <Franja data-pago-en-revision="" t={E2("Sobre tu pago", "About your payment")}>{dice}</Franja>;
   return (
     <div data-pago-en-revision role="note">
       <InfoCard label={E2("SOBRE TU PAGO", "ABOUT YOUR PAYMENT")}>
-        <div className={TXT}>{dice}</div>
+        <div className={TXT}>{E2(`Estamos revisando tu pago. Te contestamos antes de ${antes}.`, `We are reviewing your payment. We will answer you before ${antes}.`)}</div>
       </InfoCard>
     </div>
   );

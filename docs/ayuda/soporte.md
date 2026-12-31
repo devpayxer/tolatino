@@ -10,7 +10,6 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 - Si tu problema es con **un pedido, una cita o un boleto**, primero ábrelo y toca **Ayuda**. En un pedido o una cita te responde el negocio y, si
   no, To'Latino lo revisa. Lo de un boleto lo revisa To'Latino directamente. Esas ayudas salen aquí arriba en **To'Latino está revisando**.
 - Cada caso tiene un número (**TK-…**) y un estado: **Recibido** · **Lo están viendo** · **Te respondieron** · **Resuelto**.
-- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Cómo se usa
 0. Con El Compa encendido, arriba sale **El Compa te ayuda al instante** con **Pregúntale al Compa** (los pasos guiados, `el-compa.md`) y, debajo,
@@ -27,8 +26,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 |---|---|
 | Escribes un número de tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Tapamos lo que reconocemos antes de guardarlo («[tapado]»); no los escribas. Nunca te pedimos esos datos. |
 | Escribes fuera del horario del equipo | Te dice cuándo te escriben (por ejemplo, el lunes desde las 9 AM). |
-| Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad, va primero y no choca con los de otro tema; si ya tienes varios de seguridad abiertos ese día, te lleva a uno de ellos para que escribas ahí, y te recuerda el 911. Si es de otro tema pero urgente (alguien entró a tu cuenta, te amenazan), pasa lo mismo, con más margen. Si escribes por correo, tu mensaje entra en ese caso. |
-| Te sientes en riesgo o alguien entró a tu cuenta | En **Escríbenos** elige **Me siento en riesgo o alguien entró a mi cuenta**. Lo ve una persona del equipo. Si estás en peligro ahora, llama al 911. |
+| Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad (alguien entró a tu cuenta), nunca se frena y va primero. |
 | El equipo te devuelve dinero | Ves «Te devolvimos $… a tu tarjeta» en el caso y te llega el aviso de la devolución. Tu banco lo muestra en 3 a 5 días hábiles. |
 | El equipo une tu caso con otro igual | Dice «Este caso se unió a TK-…» y te lleva al que sigue abierto. |
 | Tocas un enlace de un caso que no es tuyo | No existe para ti. |
@@ -60,7 +58,6 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
   replies and, if not, To'Latino reviews it. A ticket problem goes straight to To'Latino. Those help requests show up here at the top in **To'Latino
   is reviewing**.
 - Each case has a number (**TK-…**) and a status: **Received** · **In review** · **They replied** · **Resolved**.
-- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 0. With El Compa on, at the top you see **El Compa helps you right away** with **Ask El Compa** (the guided steps, `el-compa.md`) and, below it,
@@ -77,8 +74,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 |---|---|
 | You type a card number, your social security number, your immigration number, a code or a password | We cover what we recognize before saving it («[tapado]»); do not type them. We never ask you for that data. |
 | You write outside the team's hours | It tells you when they will write to you (for example, Monday from 9 AM). |
-| You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety, it goes first and other topics do not hold it back; if you already have several safety cases open that day, it takes you to one of them so you can write there, and reminds you of 911. An urgent case about something else (someone got into your account, someone threatens you) works the same way, with more room. If you write by email, your message goes into that case. |
-| You feel unsafe or someone got into your account | In **Write to us** pick **I feel unsafe or someone got into my account**. A person on the team sees it. If you are in danger now, call 911. |
+| You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety (someone got into your account), it is never held back and goes first. |
 | The team refunds you money | You see «We refunded $… to your card» in the case and you get the refund notice. Your bank shows it in 3 to 5 business days. |
 | The team merges your case with an identical one | It says «This case was merged into TK-…» and takes you to the one that stays open. |
 | You tap a link to a case that is not yours | It does not exist for you. |

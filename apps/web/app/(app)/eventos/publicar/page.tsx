@@ -6,8 +6,6 @@ import { valores } from "@/lib/config";
 import { ubicacion } from "@/lib/ubicacion";
 import { Publicar, type VistaPub } from "./Publicar";
 import { titulo } from "@/lib/titulo";
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { PublicarNuevo } from "../limpio/PuertaEventos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Publica tu evento · To'Latino", "Publish your event · To'Latino");
@@ -30,6 +28,5 @@ export default async function Page() {
         order by (m.kind = 'owner') desc, b.created_at limit 12`, [u.id])).rows;
     orgs = await Promise.all(B.map(async (b) => ({ ...b, formatos: await formatosDe(b.cat), bloqueado: (await organizadorDe(b.id)).bloqueado })));
   }
-  if (await clienteLimpio()) return <PublicarNuevo v={{ lang, ciudad: loc.c.name, tz: loc.c.tz, yo: !!u, orgs, revisionH: cfg.evt_revision_h }} />;
   return <Publicar v={{ lang, ciudad: loc.c.name, tz: loc.c.tz, yo: !!u, orgs, revisionH: cfg.evt_revision_h }} />;
 }

@@ -4,7 +4,6 @@
    nada; el primer cobro es el día de la primera visita. Compuesto con el sistema de diseño. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
@@ -24,15 +23,13 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 import { usd as dinero } from "@/lib/dinero-comun";
 import { conRed } from "@/lib/con-red";
-export const DC = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
+const DC = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
-export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const PlanL = dynamic(() => import("./PlanL").then((m) => m.PlanL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePlan)
-export type PropsPlan = Parameters<typeof usePlan>[0];
-export function usePlan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId: string; o: OpcionesPlan; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId: string; o: OpcionesPlan; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -66,14 +63,6 @@ export function usePlan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; sv
     E2("Si llegan y no hay nadie, esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.", "If they arrive and nobody is home, that visit is made up once a month at no cost. The next one counts as done."),
     mesesL ? E2("Cambias el día de una visita o cancelas desde tu plan. Si cancelas, no se cobra el mes siguiente.", "Change the day of a visit or cancel from your plan. If you cancel, next month is not charged.")
       : E2("Pausas, saltas una visita o cancelas desde tu plan. Lo que quitas a tiempo y no has pagado no se cobra.", "Pause, skip a visit or cancel from your plan. What you remove in time and have not paid for is not charged.")];
-  return { op, svcId, o, es, yo, pago, E2, router, v, s, nm, dow, setDow, fi, setFi, nota, setNota, acceso, setAcceso, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, llave, precio, dia, fecha, fL, win, cp, miss, entrar, enviar, mesesL, como };
-}
-
-export function Plan({ limpio, ...p }: PropsPlan & { limpio?: boolean }) {
-  return limpio ? <PlanL {...p} /> : <PlanDeSiempre {...p} />;
-}
-function PlanDeSiempre(p: PropsPlan) {
-  const { op, svcId, o, es, yo, pago, E2, router, v, s, nm, dow, setDow, fi, setFi, nota, setNota, acceso, setAcceso, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, llave, precio, dia, fecha, fL, win, cp, miss, entrar, enviar, mesesL, como } = usePlan(p);
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}

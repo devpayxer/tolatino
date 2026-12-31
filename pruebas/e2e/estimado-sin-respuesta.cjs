@@ -37,7 +37,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       pasa(n, 10); await barre(n); ok(avisos(n, 'est_espera2') === 0 && est(n) === 'confirmed|est|', 'a las 14 h, nada más');
       pasa(n, 10); zona(n, NOCHE); await barre(n); ok(avisos(n, 'est_espera2') === 0, 'de madrugada tampoco sale el segundo'); zona(n, DIA);
       await barre(n); await barre(n); ok(avisos(n, 'est_espera2') === 1 && avisos(n, 'biz_est_espera2') === 1, 'a las 24 h, el de la hora límite, a las dos partes, una vez');
-      const t = aviso(n, 'est_espera2'); ok(/antes del \d{1,2} (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) a las \d+(:\d\d)? [AP]M/.test(t) && /lo tomamos como que no/.test(t), `dice la hora («${t}»)`);
+      const t = aviso(n, 'est_espera2'); ok(/antes del \d+\/\d+ a las \d+(:\d\d)? [AP]M/.test(t) && /lo tomamos como que no/.test(t), `dice la hora («${t}»)`);
       const h = Number(op(n, `round(extract(epoch from (details #>> '{ee,hasta}')::timestamptz - now()) / 3600)`)), l = Number(op(n, `(select extract(hour from (details #>> '{ee,hasta}')::timestamptz at time zone c.timezone) from cities c where c.id = city_id)`));
       ok(h >= 23 && h <= 36 && l >= 9 && l <= 21, `quedan ${h} h y termina de día (${l}:00)`);
       pasa(n, h - 1); await barre(n); ok(est(n) === 'confirmed|est|', 'una hora antes, sigue esperando');

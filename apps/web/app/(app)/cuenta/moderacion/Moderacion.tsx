@@ -16,13 +16,9 @@ import { pedirRevisionFoto } from "../../acciones";
 import { apelarAccion } from "./acciones";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { HojaForma } from "../limpio/HojaForma";
-import { useLimpio, useRotulo } from "../limpio/Interruptor";
-import { EstadoLf } from "@tolatino/ui/limpio-formas";
 
 export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es: boolean; yo: Yo; uno: AvisoMod | null; buscado: boolean; lista: MisAvisos | null; derechos?: { numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const u = useRotulo(), limpio = useLimpio(), [apela, setApela] = useState<AvisoMod | null>(null);
   const router = useRouter(), ui = useCuentaUi();
   const [txt, setTxt] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: yo.tz });
@@ -64,7 +60,7 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
           : a.auto ? E2("Varios vecinos lo reportaron. Queda oculto mientras una persona de To'Latino lo revisa; si no rompe las reglas, vuelve a verse.", "Several neighbors reported it. It stays hidden while a person from To'Latino reviews it; if it does not break the rules, it shows again.")
           : a.k === "sanction" && a.efecto ? (es ? a.efecto.es : a.efecto.en) : E2("Solo tú lo ves. Nada se borra.", "Only you can see it. Nothing is deleted.") },
       { type: "kv", rows: ([
-        a.k !== "sanction" && a.texto ? { k: a.k === "media" ? E2("PUBLICACIÓN", "POST") : E2(`TU ${u(k.es)}`, `YOUR ${u(k.en)}`), v: a.texto } : null,
+        a.k !== "sanction" && a.texto ? { k: a.k === "media" ? E2("PUBLICACIÓN", "POST") : E2(`TU ${k.es.toUpperCase()}`, `YOUR ${k.en.toUpperCase()}`), v: a.texto } : null,
         { k: E2("CUÁNDO", "WHEN"), v: dia(a.at) },
         a.hasta && a.fin !== "levantada" ? { k: a.fin ? E2("TERMINÓ", "ENDED") : E2("TERMINA", "ENDS"), v: dia(a.hasta) } : null,
         !ap && !a.fin && !a.derechos ? { k: E2("PUEDES APELAR HASTA", "YOU CAN APPEAL UNTIL"), v: dia(a.vence) } : null,
@@ -102,18 +98,18 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
     B.push({ type: "sec", t: E2("Avisos de derechos de autor", "Copyright notices"), s: E2("Alguien dice que usa una obra suya. Toca uno para verlo y contestar.", "Someone says it uses a work of theirs. Tap one to see it and answer.") });
     B.push({ type: "rows", rows: derechos.map((d) => ({ key: d.numero, ic: "shield", t: `${bi(COSA_D[d.cosa])}${d.n > 1 ? E2(` y ${d.n - 1} más`, ` and ${d.n - 1} more`) : ""}${d.negocio ? ` · ${d.negocio}` : ""}`, s: `${d.numero} · ${dia(d.at)}`, chev: true, on: () => router.push(`/cuenta/derechos/${d.numero}`) })) });
   }
-  if (fotos.length && !limpio) {
+  if (fotos.length) {
     B.push({ type: "sec", t: E2("Tus fotos sin publicar", "Your unpublished photos"), s: E2("Toca una para ver por qué y pedir que la revise una persona.", "Tap one to see why and ask a person to review it.") });
-    B.push({ type: "rows", rows: fotos.map((a) => ({ key: `${a.k}${a.id}`, ...(a.fotoRev?.estado === "rechazada" ? { ic: "image" } : { ph: a.foto, phIc: true }), t: que(a), s: a.fotoRev?.motivo ? u(bi(a.fotoRev.motivo)) : u(dia(a.at)),
+    B.push({ type: "rows", rows: fotos.map((a) => ({ key: `${a.k}${a.id}`, ...(a.fotoRev?.estado === "rechazada" ? { ic: "image" } : { ph: a.foto, phIc: true }), t: que(a), s: a.fotoRev?.motivo ? bi(a.fotoRev.motivo).toUpperCase() : dia(a.at).toUpperCase(),
       tag: a.apelacion ? (a.apelacion.estado === "open" ? [E2("UNA PERSONA LA VA A MIRAR", "A PERSON WILL LOOK"), "action"] : a.apelacion.estado === "lifted" ? [E2("PUBLICADA", "PUBLISHED"), "signal"] : [E2("SE MANTIENE", "STANDS"), "neutral"]) : estadoFoto(a),
       x: [`${[lugar(a), cual(a)].filter(Boolean).join(" · ")}.`, a.puedeApelar && !a.apelacion ? E2(`Puedes pedir revisión hasta el ${dia(a.vence)}.`, `You can ask for a review until ${dia(a.vence)}.`) : ""].filter(Boolean).join(" "),
       chev: true, on: () => router.push(`/cuenta/moderacion?k=${a.k}&id=${encodeURIComponent(a.id)}`) })) });
   }
-  if (otros.length && !limpio) {
+  if (otros.length) {
     B.push({ type: "sec", t: E2("Lo que ocultamos o sancionamos", "What we hid or sanctioned"), s: E2("Toca uno para ver el motivo y apelar.", "Tap one to see the reason and appeal.") });
     B.push({ type: "rows", rows: otros.map((a) => ({ key: `${a.k}${a.id}`, ic: a.k === "sanction" ? "warning" : "shield", t: que(a), s: a.motivo ? bi(a.motivo) : "",
       tag: a.apelacion ? (a.apelacion.estado === "open" ? [E2("APELACIÓN EN REVISIÓN", "APPEAL UNDER REVIEW"), "action"] : a.apelacion.estado === "lifted" ? [E2("LEVANTADA", "LIFTED"), "signal"] : [E2("SE MANTIENE", "STANDS"), "neutral"])
-        : a.puedeApelar ? [E2(`APELA HASTA EL ${u(dia(a.vence))}`, `APPEAL BY ${u(dia(a.vence))}`), "danger"] : null,
+        : a.puedeApelar ? [E2(`APELA HASTA EL ${dia(a.vence).toUpperCase()}`, `APPEAL BY ${dia(a.vence).toUpperCase()}`), "danger"] : null,
       chev: true, on: () => router.push(`/cuenta/moderacion?k=${a.k}&id=${encodeURIComponent(a.id)}`) })) });
   }
   if (L.decididas.length) {
@@ -121,32 +117,6 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
     B.push({ type: "rows", rows: L.decididas.map((d) => ({ key: d.numero, ic: d.estado === "lifted" ? "check" : "shield", t: `${d.numero} · ${es ? APELABLE[d.k].es : APELABLE[d.k].en}`, s: bi(d.decision),
       tag: d.estado === "lifted" ? [E2("LEVANTADA", "LIFTED"), "signal"] : [E2("SE MANTIENE", "STANDS"), "neutral"], x: dia(d.decidida),
       chev: true, on: () => router.push(`/cuenta/moderacion?k=${d.k}&id=${encodeURIComponent(d.id)}`) })) });
-  }
-  if (limpio) {
-    /* 31 dic (MJ) · El dibujo: cada aviso en su caja con el motivo y hasta cuándo se apela; apelar, en su hoja (la misma acción y los mismos límites de la página del aviso). */
-    const mandar = async () => {
-      if (!apela || busy) return;
-      const x = txt.trim(); if (x.length < MIN_APELACION) return setErr(E2(`Cuéntanos un poco más: al menos ${MIN_APELACION} letras.`, `Tell us a bit more: at least ${MIN_APELACION} characters.`));
-      setBusy(true); setErr(null);
-      const r = apela.fotoRev ? await pedirRevisionFoto(apela.id, x).catch(() => null) : await apelarAccion(apela.k, apela.id, x).catch(() => null); setBusy(false);
-      if (!r || !r.ok) return setErr(r && "msg" in r && r.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
-      setApela(null); setTxt(""); ui.toast(E2("Recibimos tu apelación", "We received your appeal")); refrescar(router);
-    };
-    const caja = (a: AvisoMod): Bloque => { const ap = a.apelacion, ef = estadoFoto(a), abre = () => router.push(`/cuenta/moderacion?k=${a.k}&id=${encodeURIComponent(a.id)}`), puede = a.puedeApelar && !ap && !a.derechos;
-      const pil: [string, "vi" | "av" | "ok" | ""] = ap ? (ap.estado === "open" ? [E2("La revisa otra persona", "Another person is reviewing it"), "vi"] : ap.estado === "lifted" ? [E2("Levantada", "Lifted"), "ok"] : [E2("Se mantiene", "Stands"), ""])
-        : a.fotoRev ? [ef![0].charAt(0) + ef![0].slice(1).toLowerCase(), a.fotoRev.estado === "retenida" ? "vi" : "av"] : a.k === "sanction" ? [que(a), "av"] : a.auto ? [E2("Oculta por reportes", "Hidden by reports"), "av"] : [E2("Oculta", "Hidden"), "av"];
-      const tit = a.k === "sanction" ? E2(`Aviso del ${dia(a.at)}`, `Notice from ${dia(a.at)}`) : a.donde ? [lugar(a), cual(a)].filter(Boolean).join(", ").replace(/ · /g, ", ") : E2(`Tu ${APELABLE[a.k].es} del ${dia(a.at)}`, `Your ${APELABLE[a.k].en} from ${dia(a.at)}`);
-      const mot = a.fotoRev?.motivo ?? a.motivo, kv = [mot && [E2("Motivo", "Reason"), bi(mot)], a.hasta && [E2("Termina", "Ends"), dia(a.hasta)], puede && [E2("Puedes apelar hasta", "You can appeal until"), dia(a.vence)]].filter((x): x is string[] => !!x);
-      return { type: "pieza", el: <article className="lf-caja cl-mod"><EstadoLf tono={pil[1]}>{pil[0]}</EstadoLf><h3>{tit}</h3>{a.k === "sanction" ? (a.efecto ? <p>{bi(a.efecto)}</p> : null) : a.texto ? <p>«{a.texto}»</p> : null}
-        {kv.map(([k, v]) => <div key={k} className="cl-kv"><span>{k}</span><b>{v}</b></div>)}
-        {ap?.estado === "open" ? <p className="cl-gris">{E2("Te contestamos en 72 horas.", "We answer within 72 hours.")}</p> : null}
-        {puede ? <button type="button" className="lc-gde" onClick={() => { setTxt(""); setErr(null); setApela(a); }}>{E2("Apelar", "Appeal")}</button> : <button type="button" className="lc-b2" onClick={abre}>{E2("Ver", "View")}</button>}</article> }; };
-    return (<>
-      <Marco es={es} code="USR-MODERACION" t={t} s="" yo={yo} ui={ui} back="/cuenta/ajustes" blocks={[{ type: "note", s: E2("Lo que ocultamos de lo tuyo y tus apelaciones. Solo tú lo ves.", "What we hid of yours and your appeals. Only you can see it.") }, ...L.items.map(caja), ...B]} />
-      {apela ? <HojaForma es={es} t={E2("Apelar", "Appeal")} cerrar={() => setApela(null)} bloques={[{ type: "note", s: E2("La revisa otra persona, no quien lo decidió. Se apela una sola vez.", "Another person reviews it, not the one who decided. You can appeal once.") },
-        { type: "form", fields: [{ k: E2("¿Por qué crees que es un error?", "Why do you think it is a mistake?"), v: txt, ta: true, max: MAX_APELACION, ph: E2("Cuéntanos", "Tell us"), err: err ?? undefined, h: E2(`Al menos ${MIN_APELACION} letras.`, `At least ${MIN_APELACION} characters.`), onV: (v) => { setTxt(v.slice(0, MAX_APELACION)); if (err) setErr(null); } }] },
-        { type: "acts", btns: [[busy ? E2("Enviando…", "Sending…") : E2("Enviar", "Send"), "primary", "", () => void mandar(), busy || txt.trim().length < MIN_APELACION]] }]} /> : null}
-    </>);
   }
   return <Marco es={es} code="USR-MODERACION" t={t} s={s} yo={yo} ui={ui} back="/cuenta" blocks={B} />;
 }

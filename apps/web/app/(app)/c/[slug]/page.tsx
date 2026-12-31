@@ -1,5 +1,3 @@
-import { clienteLimpio } from "@/lib/cliente-limpio";
-import { nombreNuevo } from "@/lib/categorias-nuevo";
 import { db } from "@/lib/db";
 import type { Metadata } from "next";
 import { BASE_URL } from "@/lib/correo";
@@ -20,7 +18,7 @@ import { ComidaPagina } from "./Comida";
 
 export const dynamic = "force-dynamic";
 
-type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; destino?: string; dia?: string; ver?: string; caja?: string };
+type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; destino?: string; dia?: string };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [{ slug }, lang] = await Promise.all([params, idioma()]);
@@ -41,18 +39,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ctx = await contexto();
   after(() => evento("ver_categoria", { ref: c.id, ciudad: loc.c.id, userId: u?.id ?? null, props: { filtros: String(sp.f ?? "").slice(0, 80) || null, sub: typeof sp.sub === "string" ? sp.sub.slice(0, 40) : null } }, ctx));
   const P = c.page;
-  // 30 dic (MF) · En la app nueva el título es el nombre corto del dibujo («Comida»), salvo que el equipo haya escrito otro título para la página.
-  const corto = c.corto && (await clienteLimpio()) ? nombreNuevo(c.id, c.corto[lang], lang) : null;
   // C-018 → C-021 · Las 17 categorías usan la página nueva (filtros a la izquierda, tarjetas A, 12 por página; 8 en el teléfono): Comida con su propia
   // configuración (Comida.tsx) y las otras 16 con la suya (lib/categoria-vista.ts, CFGS). La carcasa es una sola (Armazon.tsx).
   const ancho = await anchoInicial(), movil = ancho < 1024, fs = await filtros(c.id, lang), nombreCiudad = ciudad?.name ?? "";
   if (c.id === "NEG-FOOD") {
-    return (<><ComidaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={movil} fs={fs} nombreCiudad={nombreCiudad} corto={corto} /><PieWeb /></>);
+    return (<><ComidaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={movil} fs={fs} nombreCiudad={nombreCiudad} /><PieWeb /></>);
   }
   if (!tieneVista(c.id)) notFound();
   // 4u · Fiestas: «Tu fecha» de la cuenta entra como un chip aparte (solo los que tienen ese día libre).
   const tuFecha = c.id === "NEG-FIESTA" && u ? (await db().query<{ day: string }>(
     `select p.day::text as day from user_event_plans p join cities ci on ci.id = p.city_id where p.user_id = $1 and p.day >= (now() at time zone ci.timezone)::date`, [u.id])).rows[0]?.day ?? null : null;
-  return (<><CategoriaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={movil} fs={fs} nombreCiudad={nombreCiudad} tuFecha={tuFecha} corto={corto}
+  return (<><CategoriaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={movil} fs={fs} nombreCiudad={nombreCiudad} tuFecha={tuFecha}
     viaje={c.id === "NEG-TRANS" ? await busquedaViaje(loc, { destino: sp.destino, dia: sp.dia }) : null} /><PieWeb /></>);
 }

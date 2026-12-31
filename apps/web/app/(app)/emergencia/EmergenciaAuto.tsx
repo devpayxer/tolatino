@@ -5,9 +5,8 @@
    Una urgencia de Auto es ahora (sin «para cuándo» ni «cómo entrar»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar } from "@/lib/solicitudes";
@@ -19,20 +18,16 @@ import { LugarCarro } from "../../_dir/LugarCarro";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
-import type { DatosUrgencia } from "./limpio/Vista";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
-// La vista del dibujo aprobado (cliente.limpio): se pide solo con el interruptor encendido.
-const UrgenciaLimpia = dynamic(() => import("./limpio/Vista").then((m) => m.UrgenciaLimpia), { loading: () => null });
-const LugarL = dynamic(() => import("../n/[id]/limpio/LugarL").then((m) => m.LugarL), { loading: () => null });
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 type Bi = { es: string; en: string };
 
-export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, dirs, vehiculos, dibujos = null, abierta = null }: { abierta?: DatosUrgencia["abierta"]; tipos: { ek: string; t: Bi }[]; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: Bi; telefono: string | null;
-  dirs: DirGuardada[]; vehiculos: { id: string; t: string; def: boolean }[]; dibujos?: Record<string, ReactNode> | null }) {
+export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, dirs, vehiculos }: { tipos: { ek: string; t: Bi }[]; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: Bi; telefono: string | null;
+  dirs: DirGuardada[]; vehiculos: { id: string; t: string; def: boolean }[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [lugar, setLugar] = useState<EntradaLugar | null>(null), [ek, setEk] = useState<string | null>(ek0), [nota, setNota] = useState(""), [dest, setDest] = useState("");
   const [veh, setVeh] = useState<string | null>(vehiculos.find((x) => x.def)?.id ?? vehiculos[0]?.id ?? null);
@@ -90,14 +85,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   const como = [E2("Se manda a los negocios Pro 24/7 que llegan a donde está tu carro.", "It goes to the Pro 24/7 businesses that can reach your car."),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
     E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves antes de pedir.", "Nothing is charged now. You pay the business when the job is done, at the call-out price you see before requesting.")];
-  const volver = () => router.push(desde ? `/n/${desde}?tab=svc` : "/"), noCambio = () => { setCambio(null); setVez((x) => x + 1); }, sinNadie = E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.");
-  const ayudaLugar = { es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." };
-  if (dibujos) return <UrgenciaLimpia es={es} auto pantalla="APP-NEG-AUTO-EMERGENCIA" volver={volver} linea911={es ? linea911.es : linea911.en} dibujos={dibujos} tipos={tipos.map((x) => ({ ek: x.ek, t: es ? x.t.es : x.t.en }))} ek={ek} onEk={(k) => setEk(ek === k ? null : k)}
-    rango={rango} n={o?.n ?? 0} buscando={!!lugar && !errLugar && (buscando || !o)} errLugar={lugar ? errLugar : null} nadie={nadie} sinNadie={sinNadie} llamarNegocio={llamar.length ? null : telefono}
-    lugar={<LugarL es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={ayudaLugar} titulo={{ es: "¿Dónde está el carro?", en: "Where is the car?" }} />}
-    vehiculos={vehiculos} veh={veh} onVeh={setVeh} dest={dest} onDest={ek === "u:grua" ? setDest : undefined} nota={nota} onNota={setNota} fotos={fotos} subiendo={subiendo} subir={(f) => void subir(f)} quitar={(id) => setFotos((L) => L.filter((z) => z.id !== id))}
-    abierta={abierta} falta={miss} error={error} llamar={nadie && !errLugar && !buscando ? llamar : []} tope={tope} cambio={cambio} onSi={() => void enviar(cambio ?? undefined)} onNo={noCambio} ocupado={ocupado} enviar={() => void enviar()} />;
-  const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={noCambio} /> : nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
+  const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={() => { setCambio(null); setVez((x) => x + 1); }} /> : nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div data-pieza="falta" className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
       <div className="flex items-center justify-between gap-2"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED NOW")}</span></div>
@@ -107,13 +95,13 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   return (
     <div data-screen-label="APP-NEG-AUTO-EMERGENCIA" className="min-h-[100dvh] bg-paper pb-[190px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={volver} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(desde ? `/n/${desde}?tab=svc` : "/")} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><h1 className="m-0 font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Auxilio en carretera", "Roadside help")}</h1>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A DONDE ESTÁS", "SENT TO THE PRO 24/7 BUSINESSES THAT CAN REACH YOU")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
         <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.06] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
-        <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={ayudaLugar} />
+        <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={{ es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." }} />
         <div className={`flex flex-col gap-4 p-4 ${caja}`}>
           <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué pasa?", "What is going on?")}</div>
             <div className="mt-1 text-[12px] font-medium text-ink/60">{E2("Elige lo más cercano. Solo reciben tu pedido los que hacen ese trabajo.", "Pick the closest one. Only businesses that do that job get your request.")}</div></div>
