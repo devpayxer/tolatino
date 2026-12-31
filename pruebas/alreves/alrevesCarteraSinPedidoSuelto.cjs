@@ -9,7 +9,7 @@ const bien = require('../lib/alreves-casos.cjs')('carteraSinPedidoSuelto', [
   [PA, 'm.cartera !== (x.cartera ?? null)', 'false', 'el pago que la declara'],
   [PA, ' || m.cartera === "cashapp";', ';', 'se aprueba en su app'],
   [PA, 'return_url: VOLVER()', '', 'a dónde volver'],
-  [CO, '...(x.cartera ? { cartera: x.cartera } : {}), ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio }', '...(aNombreDe ? { aNombreDe } : {}), ...(x.cartera ? { cartera: x.cartera } : { usuario: { id: x.userId, negocio: x.negocio } })', 'a nombre de quien paga'],
+  [CO, '...(x.cartera ? { cartera: x.cartera } : {}),\n    ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio }', '...(aNombreDe ? { aNombreDe } : {}), ...(x.cartera ? { cartera: x.cartera } : { usuario: { id: x.userId, negocio: x.negocio } })', 'a nombre de quien paga'],
   [CO, 'update payments set cartera = $2', 'update payments set cartera = null, method = $2', 'queda en el cobro'],
   [VE, "(a.status = 'verificada' and a.kind = 'en_sesion'", "(a.status = 'verificada' and a.kind = 'nada'", 'ya no suelta lo aprobado'],
   [M, "('pagos.cash_app', false", "('pagos.cash_app', true", 'nacen apagadas'],

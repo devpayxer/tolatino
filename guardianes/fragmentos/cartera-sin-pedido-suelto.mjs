@@ -17,7 +17,7 @@ export function carteraSinPedidoSuelto({ existsSync, readFileSync, falla, sinCom
   if (!pa.includes("m.cartera !== (x.cartera ?? null)")) no(PA, "el simulador solo acepta una cartera en el pago que la declara");
   if (!pa.includes(`m.cartera === "cashapp"`)) no(PA, "Cash App siempre se aprueba en su app, también en el simulador");
   if (!pa.includes(`x.cartera === "cashapp" ? { payment_method_types: ["cashapp"], return_url: VOLVER() }`)) no(PA, "hacia Stripe, Cash App va con su método y a dónde volver");
-  if (!co.includes("...(x.cartera ? { cartera: x.cartera } : {}), ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio }")) no(CO, "el pago con cartera va a nombre de quien paga: sin eso, lo que no se termina no se suelta solo");
+  if (!co.includes("...(x.cartera ? { cartera: x.cartera } : {}),\n    ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio }")) no(CO, "el pago con cartera va a nombre de quien paga: sin eso, lo que no se termina no se suelta solo");
   if (!co.includes("update payments set cartera = $2")) no(CO, "con cuál se pagó queda en el cobro");
   if (!/a\.status = 'verificada' and a\.kind = 'en_sesion'/.test(sinComent(VE))) no(VE, "el barrido ya no suelta lo aprobado que nunca llegó a pedido");
   if (/\('pagos\.(apple_pay|google_pay|cash_app)', true/.test(readFileSync(M, "utf8"))) no(M, "las carteras nacen apagadas");
