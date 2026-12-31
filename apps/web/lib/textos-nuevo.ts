@@ -17,3 +17,6 @@ const FAMILIAS: Record<L, Record<string, string>> = { es: { "Para llevar y al pa
 export const familiaNueva = (l: string, lang: L) => FAMILIAS[lang][l] ?? l;
 /* Los negocios que todavía no manejan su página, al final de la lista. */
 export const semillasNuevas = (t: { freeTitle: string; freeSub: string }, lang: L) => ({ titulo: deFabrica(t.freeTitle, T[lang].freeTitle, lang === "es" ? "También en {c}" : "Also in {c}"), sub: deFabrica(t.freeSub, T[lang].freeSub, lang === "es" ? "Todavía no manejan su página. Llama o pasa." : "They don't run their page yet. Call or stop by.") });
+/* Los accesos de Negocios y «Ver 44 negocios», como los dice el modelo. */
+export const atajosNuevos = <I extends { cita: string; domicilio: string }>(i: I, lang: L): I => (lang === "es" ? { ...i, cita: deFabrica(i.cita, T.es.intents.cita, "Con cita en línea"), domicilio: deFabrica(i.domicilio, T.es.intents.domicilio, "Va a tu casa") } : i);
+export const verNNuevo = (seeN: string, n: number, lang: L) => deFabrica(seeN, T[lang].seeN, lang === "es" ? (n === 1 ? "Ver {n} negocio" : "Ver {n} negocios") : n === 1 ? "See {n} business" : "See {n} businesses");

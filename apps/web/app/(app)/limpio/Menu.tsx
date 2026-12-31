@@ -21,7 +21,7 @@ export function MenuNuevo({ es, nombre, negocios, onIdioma, onClose }: { es: boo
   if (p) return <Hoja t={p.title} cerrarL={cerrarL} onCerrar={() => setP(null)} data-hoja="menu" pie={<><button type="button" className="lc-b2" onClick={() => setP(null)}>{E2("Volver", "Back")}</button><button type="button" className="lc-gde" onClick={() => p.onYes()}>{p.yes}</button></>}>{p.sub ? <p>{p.sub}</p> : null}{aviso ? <p role="alert" className="lc-mal">{aviso}</p> : null}</Hoja>;
   const fila = (k: string, i: TrazoLc, t: string, f: () => void, s?: string) => <button key={k} type="button" className="lc-fila" onClick={f}><span className="lc-cir"><Ic n={i} /></span><span><b>{t}</b>{s ? <small>{s}</small> : null}</span><Ic n="sig" s={20} /></button>;
   const F: [TrazoLc, string, string][] = [["yo", E2("Mi cuenta", "My account"), "/cuenta"], ["bolsa", E2("Pedidos", "Orders"), "/cuenta/pedidos"], ["cal", E2("Citas y reservas", "Appointments and bookings"), "/cuenta/citas"], ["cor", E2("Guardados", "Saved"), "/cuenta/guardados"],
-    ["env", E2("Mensajes", "Messages"), "/cuenta/mensajes"], ["filtro", E2("Ajustes", "Settings"), "/cuenta/ajustes"], ["camp", E2("Avisos", "Notifications"), "/avisos"]];
+    ["msj", E2("Mensajes", "Messages"), "/cuenta/mensajes"], ["filtro", E2("Ajustes", "Settings"), "/cuenta/ajustes"], ["camp", E2("Avisos", "Notifications"), "/avisos"]];
   return (
     <Hoja t={nombre || E2("Tu cuenta", "Your account")} cerrarL={cerrarL} onCerrar={onClose} data-hoja="menu">
       {negocios.map((n) => fila(n.id, "tienda", n.dueno ? E2("Abrir mi panel", "Open my dashboard") : E2("Abrir el panel", "Open the dashboard"), ir(`/panel/${n.id}`), n.name))}

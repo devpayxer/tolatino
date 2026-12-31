@@ -5,7 +5,7 @@
 .lc-cib{display:flex;align-items:center;gap:10px;height:50px;border-radius:25px;background:var(--s);padding:0 4px 0 18px}.lc-cib:focus-within{box-shadow:0 0 0 2px var(--t)}
 [data-lc] .lc-cib input{flex:1;min-width:0;border:0;background:none;outline:0;height:100%;font:inherit;font-size:16px;color:inherit;text-overflow:ellipsis}
 [data-lc] .lc-fila{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 0;box-sizing:border-box;border-bottom:1px solid var(--l);text-align:left}
-.lc-fila>span:not(.lc-cir,.lc-ico,.lc-punto){flex:1;min-width:0}.lc-fila b{display:block;line-height:1.3;overflow-wrap:anywhere}.lc-fila small{text-wrap:pretty}
+.lc-fila>span:not(.lc-cir,.lc-ico,.lc-punto,.lc-b2){flex:1;min-width:0}.lc-fila b{display:block;line-height:1.3;overflow-wrap:anywhere}.lc-fila small{text-wrap:pretty}
 .lc-ico{display:grid;place-items:center;width:22px;flex:none}.lc-ico[data-busca]{animation:lc-late 1s ease-in-out infinite alternate;color:var(--v)}
 .lc-cir{width:46px;height:46px;border-radius:23px;background:var(--s);display:grid;place-items:center;flex:none}
 .lc-punto{width:26px;height:26px;border-radius:13px;border:2px solid var(--tl-lim-borde);box-sizing:border-box;flex:none;transition:border-width .15s}.lc-punto[data-si]{border:8px solid var(--t)}

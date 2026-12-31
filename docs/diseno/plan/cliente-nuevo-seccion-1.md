@@ -161,7 +161,6 @@ La lógica es la misma: useSelectorCiudad (CiudadSelector.tsx) y usePronto (Ciud
 
 ### Lo único que se aparta del modelo aprobado (31 dic, MJ y MK)
 Funciones de hoy que el modelo no dibuja; van con sus mismas piezas y no mueven lo dibujado:
-- Negocios: «Hoy en el barrio», al final, después de «¿Tienes un negocio?».
 - Buscar: sugerencias mientras escribes, la fila de la categoría, otras pestañas, y «Avísame» y «Recomienda» como enlaces debajo de «¿No es lo que buscas?».
 - Mapa: el radio arriba, acercar y alejar, y el aviso de quien trabaja desde casa. Ciudad: el mapa del radio y pedir otra ciudad.
 - Lista: el aviso «los destacados van primero», «tu fecha», y reclamar un negocio sin dueño.
@@ -170,4 +169,4 @@ Se navega distinto porque el dato o la página es otra:
 - «Ver todo» de Abierto ahora abre Buscar con «abierto ahora» (no hay lista de todas las categorías juntas).
 - «Buscar en Comida» abre Buscar dentro de esa categoría. «Recomendar» abre su página. «Pedir» una ciudad abre la página de esa ciudad, donde se deja el teléfono.
 
-Las tarjetas ya no llevan botón, Fotos ni Llamar debajo: esas tres cosas están en la página del negocio, a un toque.
+Las tarjetas ya no llevan botón, Fotos ni Llamar debajo: esas tres cosas están en la página del negocio, a un toque. «Hoy en el barrio» sigue en Inicio, y publicar un negocio, en Negocios y en el menú de tu cuenta.

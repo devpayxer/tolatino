@@ -191,7 +191,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         peligro: PB?.peligro ? { linea: es ? PB.peligro.linea.es : PB.peligro.linea.en, href: PB.peligro.href } : null,
         falta: prob?.falta ? { t: es ? prob.falta.es : prob.falta.en, slug: catDe(prob.falta.cat)?.slug ?? null } : null,
         subsLado: C.subs.slice(0, 6).map((s) => ({ l: es ? s.es : s.en, m: `${(es ? s.catCorto : s.catCortoEn).toUpperCase()} · ${s.n}`, href: tileHref(es ? s.es : s.en, s.cat) })),
-        probar: (prob ? [...cats].sort((a, b) => Number(b.id === dom) - Number(a.id === dom)) : cats).slice(0, 8).map((c) => ({ l: c.label, slug: c.slug })),
+        probar: (prob ? [...cats].sort((a, b) => Number(b.id === dom) - Number(a.id === dom)) : cats).slice(0, 8).map((c) => ({ l: limpio ? nombreNuevo(c.id, c.label, lang) : c.label, slug: c.slug })),
         catDominante: dom,
         vecinos: V ? { total: V.total, mas: V.mas, items: V.items.map((x) => filaVecino(x, E, es)) } : null,
         eventos: EV && EV.total ? { total: EV.total, f: ef, items: EV.items } : null,
