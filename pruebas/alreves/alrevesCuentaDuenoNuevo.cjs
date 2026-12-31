@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'cuentaDelDuenoNuevo', M = 'packages/db/migrations/1144_cuenta_de_cobro_por_dueno.sql', M5 = 'packages/db/migrations/1145_cobro_recuerda_su_cuenta.sql';
 const MS = require('../lib/ultima-fn.cjs').archivoUltimaFn('event_settlements_antes'); // la última que la define (hoy la 1333)
 const M7 = 'packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql', LQ = 'apps/web/lib/evt-liquidacion.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts'; // S-72: el boleto es de quien era el dueño al venderse
+const M8 = 'packages/db/migrations/1474_dueno_que_se_va.sql'; // S-156
 const casos = [
   [G, M, "after update of owner_user_id on businesses", "after insert on businesses"],
   [G, M, "    delete from stripe_accounts where business_id = new.id;\n", ""],
@@ -75,7 +76,21 @@ const casos = [
   [G, "apps/web/lib/drive-panel.ts", " and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id))", ""],
   [G, "apps/web/lib/reparto-paga.ts", " or not operacion_de_dueno_anterior($1, l.operation_id)", " or true"],
   [G, "apps/web/lib/cobros.ts", " or not operacion_de_dueno_anterior($1, l.operation_id)", " or true"],
-  [G, "packages/db/migrations/1147_cambiar_banco_con_codigo.sql", "and o.at > p_at order", "order"],
+  [G, M8, "and o.at > p_at order", "order"], // la regla de la 1147, hoy en la 1474
+  [G, M8, ", negocio_ultimo_dueno(p_negocio)))", "))"],
+  [G, M8, "after update of owner_user_id on businesses for each row\n  when", "after insert on businesses for each row\n  when"],
+  [G, M8, "    insert into business_owner_exits (business_id, owner) values (new.id, old.owner_user_id);\n", "    null;\n"],
+  [G, M8, "      insert into business_owner_changes (business_id, from_owner, to_owner) values (new.id, v, new.owner_user_id);\n", "      null;\n"],
+  [G, M8, "order by x.at desc, x.id desc limit 1", "order by x.at, x.id limit 1"],
+  [G, M8, "using ((select acceso_ve_todo())) with check", "using (true) with check"],
+  [G, M8, "business_owner_exits_fija before update or delete", "business_owner_exits_fija before truncate"],
+  [G, M8, "     and not exists (select 1 from fogon_liquidaciones l where l.business_id = a.negocio)\n", ""],
+  [G, M8, "     and not exists (select 1 from event_settlements s where s.business_id = a.negocio)\n", ""],
+  [G, M8, "(not z.limpia or ", "("],
+  [G, M8, "     and not exists (select 1 from negocio_traspasos t where t.business_id = a.negocio and t.status = 'applied')\n", ""],
+  [G, M8, "u.purged_at is not null and m.removed_reason = 'left' as limpia", "true as limpia"],
+  [G, M8, "  on conflict (business_id) do nothing;", "  on conflict (business_id) do nothing; delete from business_owner_dudas;"],
+  [G, M8, "negocio_sin_dueno(), negocio_ultimo_dueno(text), negocio_dueno_al", "negocio_sin_dueno(), negocio_dueno_al"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

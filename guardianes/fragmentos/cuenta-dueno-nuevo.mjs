@@ -29,6 +29,20 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   f7("evt_tramo_retener_nuevo", /negocio_dueno_al\(biz, o\.payout_cleared_at\) is not distinct from k\.uid.*s\.cleared_nuevo and evt_tramo_dueno\(biz, s\.tramo\) is not distinct from k\.uid.*s\.net_cents > 0 and evt_tramo_dueno\(biz, s\.tramo\) is not distinct from k\.uid/, "el organizador nuevo hereda la confianza del anterior");
   f7("event_settlements_antes", /from evt_tramo_calc\(new\.event_date_id, new\.tramo\).* from evt_tramo_cuenta\(new\.event_date_id, new\.tramo\).* evt_liq_deuda_de\(new\.business_id, a\.stripe_account_id, new\.id\).* new\.destination := a\.stripe_account_id;/, "la liquidación no va a la cuenta de quien vendió, o descuenta la deuda de otro dueño");
   f7("evt_liq_deuda_de", /\(evt_tramo_calc\(s\.event_date_id, s\.tramo\)\)\.base.* s\.destination = acct and s\.status in .* s\.destination = acct\), 0\)/, "un dueño paga la deuda de otro");
+  // S-156 (1474) · El historial también cuando el negocio pasa un tiempo sin dueño.
+  const M8 = "packages/db/migrations/1474_dueno_que_se_va.sql", m8 = uno(readFileSync(M8, "utf8")), f8 = (n, re, m) => pide(M8, uno(ultimaFn(n)), re, m);
+  pide(M8, m8, /create trigger negocio_sin_dueno after update of owner_user_id on businesses for each row when \(\(old\.owner_user_id is null\) <> \(new\.owner_user_id is null\)\) execute function negocio_sin_dueno\(\)/, "quedarse sin dueño, o volver a tenerlo, no se anota");
+  f8("negocio_sin_dueno", /if new\.owner_user_id is null then insert into business_owner_exits \(business_id, owner\) values \(new\.id, old\.owner_user_id\);/, "no queda quién era el dueño");
+  f8("negocio_sin_dueno", /cuenta_que_queda\(v\) <> cuenta_que_queda\(new\.owner_user_id\) then insert into business_owner_changes \(business_id, from_owner, to_owner\) values \(new\.id, v, new\.owner_user_id\);/, "el siguiente dueño no entra en el historial");
+  f8("negocio_ultimo_dueno", /where x\.business_id = p_negocio order by x\.at desc, x\.id desc limit 1/, "el último dueño es otro");
+  f8("negocio_dueno_al", /o\.at > p_at order by o\.at, o\.id limit 1\), \(select b\.owner_user_id from businesses b where b\.id = p_negocio\), negocio_ultimo_dueno\(p_negocio\)\)\)/, "sin dueño, lo vendido se queda sin nadie");
+  pide(M8, m8, /alter table business_owner_exits force row level security;.{0,120}create policy acceso on business_owner_exits to tolatino_app using \(\(select acceso_ve_todo\(\)\)\) with check \(\(select acceso_ve_todo\(\)\)\);/, "se lee quién se fue");
+  pide(M8, m8, /create trigger business_owner_exits_fija before update or delete/, "lo anotado se puede cambiar");
+  pide(M8, m8, /'applied'\) and not exists \(select 1 from event_settlements s where s\.business_id = a\.negocio\) and not exists \(select 1 from fogon_liquidaciones l where l\.business_id = a\.negocio\)/, "rellenar lo de antes parte una liquidación ya hecha");
+  pide(M8, m8, /where a\.llega is not null .{0,120}and not exists \(select 1 from lo_de_antes z where z\.negocio = a\.negocio and not z\.sabido and \(not z\.limpia or /, "lo de antes se rellena sin que conste");
+  pide(M8, m8, /u\.purged_at is not null and m\.removed_reason = 'left' as limpia/, "vale como prueba una fila que no cerró la purga");
+  pide(M8, m8, /and o\.at >= a\.salio and cuenta_que_queda\(o\.from_owner\) = cuenta_que_queda\(a\.era\)\) or a\.n = 1 and a\.hoy is null and not exists \(.{0,90}\) on conflict \(business_id\) do nothing; get diagnostics quedan/, "lo dudoso no queda en la lista del equipo");
+  pide(M8, m8, /revoke execute on function negocio_sin_dueno\(\), negocio_ultimo_dueno\(text\), .* from public;/, "cualquiera pregunta quién se fue");
   // El código
   const C = "apps/web/app/panel/acciones-cobros.ts", c = lee(C), D = `${L}cuenta-cobro-dueno.ts`, d = lee(D);
   pide(C, c, /const k = await claveDeCuenta\(a\.negocio\.id\); .{0,300}acct = await pasarela\.cuentaCrear\(k\.clave, a\.negocio\.name, \{ meta: \{ business_id: a\.negocio\.id \}, idem: k\.idem \}\);/, "la cuenta del dueño nuevo se pide con la clave de la anterior (Stripe devuelve la vieja)");

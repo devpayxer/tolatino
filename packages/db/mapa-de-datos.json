@@ -481,6 +481,7 @@
     "payout_holds": { "equipo": ["held_by", "released_by"] },
     "stripe_accounts": { "equipo": ["paused_by"], "reglas": [ { "col": "owner_user_id", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "business_owner_changes": { "reglas": [ { "col": "from_owner", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "to_owner", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
+    "business_owner_exits": { "reglas": [ { "col": "owner", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "stripe_accounts_past": { "equipo": ["paused_by"], "reglas": [ { "col": "owner_user_id", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "subcategories": { "equipo": ["created_by"] },
     "subscription_events": { "equipo": ["actor_id"] },
