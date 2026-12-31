@@ -51,6 +51,7 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 Probar Fogón, pastel, comida por semana y camión · lista de 66 pantallas · pantallas de «No ha llegado nadie» y probar «Llamar» en su iPhone; la regla del depósito ya se le contó (REVISION) · correo del dominio y después la cuenta de Apple.
 
 Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer después de terminar el curso (regla de hoy, sin cambiar); contárselo sin prisa.
+- **Al vender un negocio, ¿los clientes y sus notas pasan al dueño nuevo?** (se le pregunta con las pantallas de Comida 4; todo está apagado). La fila VIII dice que la historia de clientes se queda con el negocio; Comida 4 (1511) enseña solo los del dueño de hoy, y por prudencia tampoco enseña las notas. Nada se borra: se cambia en un sitio según lo que diga. El dinero no entra en la pregunta: es de cada dueño (KB, 3).
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
 - Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
