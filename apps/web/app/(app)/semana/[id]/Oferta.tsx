@@ -1,6 +1,7 @@
 "use client";
 /* C-10 (dibujos semana-escoger, semana-apuntarse y semana-llena) · Escoger tamaño y platos, y apuntarse. Comparado (BU): CookUnity (platos a escoger con el corte a la vista) y HelloFresh (cuántos a la
    semana primero; qué se cobra y cuándo antes de confirmar). El precio y el permiso los pone el servidor: se manda el total que la persona vio. Lo de alergias solo vive en la memoria de la pantalla. */
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -16,19 +17,25 @@ import { Encabezado } from "../../pastel/piezas";
 import { Marco } from "../../venta/[enlace]/Marco";
 import { Aviso, Button, caja, Chip, Donde, H2, Icon, K, Resumen, tx } from "../../venta/[enlace]/piezas";
 import { apuntar, avisame } from "../acciones";
-import { AvisoAlergia, CajaAlergias, Escogidos, fecha, FilaTarjeta, HojaTarjeta, Lleva, momento, nombreSemana, platosSemana, useHacer, type Pago } from "../piezas";
+import { AvisoAlergia, CajaAlergias, Escogidos, fecha, fechaL, FilaTarjeta, FOTO_SEMANA, HojaTarjeta, Lleva, momento, momentoL, nombreSemana, platosSemana, useHacer, type Pago } from "../piezas";
+
+const Llena = dynamic(() => import("../limpio/Oferta").then((m) => m.Llena), { loading: () => null });
+const Escogiendo = dynamic(() => import("../limpio/Oferta").then((m) => m.Escogiendo), { loading: () => null });
+const Apuntando = dynamic(() => import("../limpio/Oferta").then((m) => m.Apuntando), { loading: () => null });
 
 const DIAS = (es: boolean) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 type Borrador = { semana: string; dias: number; cuantos: Record<string, number> };
 
-export function NoSeOfrece({ msg, negocio, es }: { msg: { es: string; en: string }; negocio: string; es: boolean }) {
+export function NoSeOfrece({ msg, negocio, es, limpio }: { msg: { es: string; en: string }; negocio: string; es: boolean; limpio: boolean }) {
   const router = useRouter(), ir = () => router.push(`/n/${negocio}`);
+  if (limpio) return <Llena es={es} pantalla="SEMANA-NO" nombre={nombreSemana(es)} pil={dosIdiomas(es, "No disponible", "Not available")} t={tx(msg, es)} s={dosIdiomas(es, "Puedes ver el resto de su menú.", "You can see the rest of their menu.")}
+    boton={{ t: dosIdiomas(es, "Ver el negocio", "See the business"), off: false, on: ir }} volver={ir} atras={dosIdiomas(es, "El negocio", "The business")} foto={FOTO_SEMANA} aviso={null} />;
   return <Marco es={es} pantalla="SEMANA-NO" titulo={nombreSemana(es)} sub="" volver={ir} atras={dosIdiomas(es, "El negocio", "The business")}
     izq={<Encabezado k={dosIdiomas(es, "NO DISPONIBLE", "NOT AVAILABLE")} t={tx(msg, es)} s={dosIdiomas(es, "Puedes ver el resto de su menú.", "You can see the rest of their menu.")} />}
     der={<div className="grid"><Button variant="action" block onClick={ir}>{dosIdiomas(es, "Ver el negocio", "See the business")}</Button></div>} />;
 }
 
-export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boolean; sesion: boolean; pago: Pago; acepta: boolean }) {
+export function Oferta({ h, es, sesion, pago, acepta, limpio }: { h: HojaSemana; es: boolean; sesion: boolean; pago: Pago; acepta: boolean; limpio: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), desk = useAncho() >= 1024, o = h.oferta, a = h.abierta, LL = `tl-semana:${o.negocio}`;
   const { ocupado, aviso, setAviso, hacer, entrar, router } = useHacer(es, `/semana/${o.negocio}`);
   const [paso, setPaso] = useState<"plan" | "pago">("plan");
@@ -57,6 +64,8 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
   const alNegocio = () => router.push(`/n/${o.negocio}`);
   if (!a) {
     const pedirAviso = async () => { if (!sesion) return entrar(); if (await hacer(() => conRed(() => avisame(o.negocio), { repetible: true }))) setEspero(true); };
+    if (limpio) return <Llena es={es} pantalla="SEMANA-LLENA" nombre={nombreSemana(es)} pil={h.sigue ? E2("Llena", "Full") : E2("Sin menú o sin lugar", "No menu or no room")} t={h.sigue ? E2(`Hay lugar desde el ${fechaL(h.sigue, true)}`, `There’s room from ${fechaL(h.sigue, false)}`) : E2("Las próximas semanas están llenas", "The coming weeks are full")}
+      s={E2("Te avisamos cuando puedas escoger. Hasta entonces no se cobra nada.", "We’ll let you know when you can choose. Nothing is charged until then.")} boton={{ t: espero ? E2("Te avisaremos", "We’ll let you know") : E2("Avísame cuando abra", "Tell me when it opens"), off: ocupado || espero, on: () => void pedirAviso() }} volver={alNegocio} atras={o.nombre} foto={FOTO_SEMANA} aviso={aviso} />;
     const b = <Button variant="action" block disabled={ocupado || espero} onClick={() => void pedirAviso()}>{espero ? E2("Te avisaremos", "We’ll let you know") : E2("Avísame cuando abra", "Tell me when it opens")}</Button>;
     return (<>
       <Marco es={es} pantalla="SEMANA-LLENA" titulo={nombreSemana(es)} sub={o.nombre} volver={alNegocio} atras={o.nombre}
@@ -71,7 +80,7 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
   const escogidos = a.platos.filter((p) => cuantos[p.id]).map((p) => ({ nombre: p.nombre, foto: p.foto, n: cuantos[p.id]! }));
   const elegirTam = (d: number) => { setDias(d); if (suma > d) setCuantos({}); };
   const seguir = () => {
-    if (suma && suma !== dias) return setAviso(E2(`Escoge ${dias} platos.`, `Choose ${dias} meals.`));
+    if (suma && suma !== dias) return setAviso(limpio ? E2(`Escoge ${dias} platos, llevas ${suma}`, `Choose ${dias} meals, you have ${suma}`) : E2(`Escoge ${dias} platos.`, `Choose ${dias} meals.`));
     if (!av.ok) return setAviso(tx(av.msg, es));
     if (!sesion) {
       try { sessionStorage.setItem(LL, JSON.stringify({ semana: a.id, dias, cuantos } satisfies Borrador)); } catch { /* sin almacenamiento: se pierde lo escogido */ }
@@ -89,6 +98,14 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
   if (paso === "pago") {
     const t = tarjetas.find((x) => x.pm === pm) ?? null, dow = new Date(`${a.corte.slice(0, 10)}T12:00:00Z`).getUTCDay();
     const cargos: [string, string][] = [["Subtotal", usd(T.cents)], [E2("Impuesto", "Tax"), usd(T.tax)], ...(T.cargos.servicio ? [[E2("Cargo de servicio", "Service fee"), usd(T.cargos.servicio)] as [string, string]] : []), ...(T.cargos.pequeno ? [[E2("Pedido pequeño", "Small order fee"), usd(T.cargos.pequeno)] as [string, string]] : [])];
+    const reglas = [E2(`Saltas, pausas o terminas con un toque, hasta el ${DIAS(true)[dow]} a las ${horaPared(a.corte.slice(11))}.`, `Skip, pause or end with one tap, until ${DIAS(false)[dow]} at ${horaPared(a.corte.slice(11))}.`), E2("Después de cobrar, o si no recoges, esa semana no se devuelve.", "Once charged, or if you don’t pick up, that week isn’t refunded."), E2("Si la cocina no puede, no pagas o se te devuelve todo.", "If the kitchen can’t make it, you don’t pay or you get it all back.")];
+    const usar = (x: NonNullable<Pago>["tarjetas"][number]) => { if (!tarjetas.some((y) => y.pm === x.pm)) setNuevas((L) => [x, ...L]); setPm(x.pm); setHoja(false); };
+    if (limpio) return <Apuntando es={es} negocio={o.nombre} volver={() => setPaso("plan")} atras={E2("Tus platos", "Your meals")}
+      cuando={E2(`${usd(T.total)} el ${momentoL(a.corte, true)}`, `${usd(T.total)} on ${momentoL(a.corte, false)}`)} despues={E2(`Después, lo mismo cada ${DIAS(true)[dow]}, solo por las semanas que no saltes. Te avisamos un día antes.`, `Then the same every ${DIAS(false)[dow]}, only for the weeks you don’t skip. We remind you a day before.`)}
+      cobra={E2(`Se cobra ahí cada ${DIAS(true)[dow]}`, `It’s charged there every ${DIAS(false)[dow]}`)}
+      recoge={{ t: E2(`Recoges los ${DIAS(true)[o.dow]}${o.dow === 0 || o.dow === 6 ? "s" : ""}`, `Pickup on ${DIAS(false)[o.dow]}s`), d: E2(`${horaPared(o.desde)} a ${horaPared(o.hasta)}`, `${horaPared(o.desde)} to ${horaPared(o.hasta)}`) }} zona={{ t: o.zona, d: E2("La dirección te sale con el primer cobro", "The address shows with the first charge") }}
+      pago={pago} tarjetas={tarjetas} t={t} pm={pm} hoja={hoja} setHoja={setHoja} total={T.total} nota={E2(`Se cobra cada semana: ${usd(T.total)}.`, `Charged every week: ${usd(T.total)}.`)} usar={usar} ocupado={ocupado} reglas={reglas}
+      lleva={escogidos.length ? escogidos.map((x) => `${x.n} ${tx(x.nombre, es)}`) : [E2(`${dias} El menú de la cocina`, `${dias} The kitchen’s menu`)]} cargos={[[E2("Comida", "Food"), usd(T.cents)], ...(T.cargos.servicio ? [[E2("Servicio", "Service"), usd(T.cargos.servicio)] as [string, string]] : []), [E2("Impuesto", "Tax"), usd(T.tax)], ...(T.cargos.pequeno ? [[E2("Pedido pequeño", "Small order"), usd(T.cargos.pequeno)] as [string, string]] : [])]} totalT={usd(T.total)} acepto={acepto} alternar={() => setAcepto((x) => !x)} aceptoT={tx(T.acepto, es)} acepta={acepta} apuntarme={() => void apuntarme()} aviso={aviso} />;
     const boton = <Button variant="action" block disabled={ocupado || !pago} onClick={() => void apuntarme()}>{ocupado ? E2("Enviando…", "Sending…") : E2("Apuntarme", "Sign me up")}</Button>;
     const izq = (
       <>
@@ -97,7 +114,7 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
         <div className={caja}><div className={K}>{E2("RECOGES", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2(`Los ${DIAS(true)[o.dow]}${o.dow === 0 || o.dow === 6 ? "s" : ""}, ${horaPared(o.desde)} a ${horaPared(o.hasta)}`, `${DIAS(false)[o.dow]}s, ${horaPared(o.desde)} to ${horaPared(o.hasta)}`)} s={E2(`Zona de ${o.zona}. La dirección se ve con el primer cobro.`, `${o.zona} area. The address shows with the first charge.`)} /></div></div>
         <div className={caja}><div className={K}>{E2("PAGO", "PAYMENT")}</div>
           <div className="mt-[11px]">{pago ? <FilaTarjeta es={es} t={t} off={ocupado} on={() => setHoja(true)} /> : <p className="m-0 text-[13px] font-semibold text-danger">{E2("El pago con tarjeta no está disponible ahora.", "Card payment is not available right now.")}</p>}</div>
-          <ul className="m-0 mt-3 flex list-none flex-col gap-2.5 border-t border-ink/[.07] p-0 pt-3.5">{[E2(`Saltas, pausas o terminas con un toque, hasta el ${DIAS(true)[dow]} a las ${horaPared(a.corte.slice(11))}.`, `Skip, pause or end with one tap, until ${DIAS(false)[dow]} at ${horaPared(a.corte.slice(11))}.`), E2("Después de cobrar, o si no recoges, esa semana no se devuelve.", "Once charged, or if you don’t pick up, that week isn’t refunded."), E2("Si la cocina no puede, no pagas o se te devuelve todo.", "If the kitchen can’t make it, you don’t pay or you get it all back.")].map((x) => (
+          <ul className="m-0 mt-3 flex list-none flex-col gap-2.5 border-t border-ink/[.07] p-0 pt-3.5">{reglas.map((x) => (
             <li key={x} className="flex items-start gap-2.5 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="mt-0.5 grid flex-none"><Icon name="check" size={14} strokeWidth={2.2} /></span>{x}</li>))}</ul></div>
       </>);
     const der = (
@@ -114,11 +131,17 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
       </>);
     return (<>
       <Marco es={es} pantalla="SEMANA-APUNTARSE" titulo={E2("Apuntarte", "Sign up")} sub={o.nombre} volver={() => setPaso("plan")} atras={E2("Tus platos", "Your meals")} izq={izq} der={der} barra={boton} />
-      {hoja && pago ? <HojaTarjeta es={es} pago={{ ...pago, tarjetas }} sel={pm} total={T.total} onClose={() => setHoja(false)} onUsar={(x) => { if (!tarjetas.some((y) => y.pm === x.pm)) setNuevas((L) => [x, ...L]); setPm(x.pm); setHoja(false); }} /> : null}
+      {hoja && pago ? <HojaTarjeta es={es} pago={{ ...pago, tarjetas }} sel={pm} total={T.total} onClose={() => setHoja(false)} onUsar={usar} /> : null}
       {aviso ? <Aviso msg={aviso} /> : null}
     </>);
   }
 
+  if (limpio) {
+    const marcas = [...al.alergenos.flatMap((k) => { const n = NOMBRES[k as keyof typeof NOMBRES]?.n; return n ? [tx(n, es)] : []; }), ...(al.nota.trim() ? [al.nota.trim()] : [])].join(", ").toLowerCase();
+    return <Escogiendo es={es} nombre={nombreSemana(es)} negocio={o.nombre} corte={E2(`Escoge los tuyos, o déjalo así y te va el menú de la cocina. Cambias hasta el ${momentoL(a.corte, true)}.`, `Choose your own, or leave it and you get the kitchen’s menu. Change until ${momentoL(a.corte, false)}.`)} volver={alNegocio}
+      tamanos={o.tamanos.map((p) => ({ dias: p.dias, precio: usd(p.cents) }))} dias={dias} elegirTam={elegirTam} semana={E2(`Para el ${fechaL(a.dia, true)}`, `For ${fechaL(a.dia, false)}`)} platos={a.platos} cuantos={cuantos} suma={suma} al={al} setAl={setAl} atiende={h.alergias}
+      onCuantos={setCuantos} onLleno={() => setAviso(E2(`Ya tienes ${dias} platos`, `You already have ${dias} meals`))} precio={usd(T.cents)} seguir={seguir} avisoAlergia={marcas ? E2(`Marcaste una alergia: ${marcas}`, `You marked an allergy: ${marcas}`) : null} aviso={aviso} />;
+  }
   const izq = (
     <>
       <div className={caja}><div className="text-[14px] font-bold">{E2("¿Cuántos platos a la semana?", "How many meals a week?")}</div>

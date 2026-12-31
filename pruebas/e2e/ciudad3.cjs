@@ -1,6 +1,9 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); }; // 9b-1 · antes solo imprimía: la corrida la contaba «en verde con 0 ✓»
 const { chromium } = require('playwright');
+const { hidratado } = require('../lib/hidratado.cjs');
+// 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. Se comprueba lo mismo en los dos.
+const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 (async () => {
   const b = await chromium.launch(); const err = [];
   const c = await b.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
@@ -17,12 +20,12 @@ const { chromium } = require('playwright');
   await c.addCookies([{ name: 'tl_loc', value: 'alw|centro|5', url: ENT.B }]);
   await p.goto(ENT.B + '/');
   // Re-corrida: si la cuenta quedó en la lista de una corrida anterior, se quita primero (la prueba arma su punto de partida).
-  const ya = p.getByText('Te avisamos cuando llegue · quitar');
+  const ya = p.getByText(/Te avisamos cuando llegue( ·|,) quitar/);
   if (await ya.first().isVisible().catch(() => false)) { await ya.first().click(); await p.getByText('Te quitamos de la lista.').waitFor(); }
   await p.getByText('Avísame cuando llegue a Allentown').click();
   await p.getByText(/Te escribimos solo cuando Allentown abra/).waitFor();
   ok(/\d/.test(await p.locator('text=EN LA LISTA DE ESPERA').locator('xpath=..').textContent()), 'se anotó: «Te escribimos solo cuando Allentown abra» y la lista de espera con su número');
-  await p.getByText('Te avisamos cuando llegue · quitar').click();
+  await p.getByText(/Te avisamos cuando llegue( ·|,) quitar/).click();
   await p.getByText('Te quitamos de la lista.').waitFor();
   ok(true, 'se quitó: «Te quitamos de la lista.»');
   await p.getByText('Avísame cuando llegue a Allentown').click();
@@ -30,7 +33,9 @@ const { chromium } = require('playwright');
   // la elección quedó en la cuenta: otro dispositivo sin cookie tl_loc abre en Allentown
   await p.getByText('Ver Hazleton').click();
   await p.waitForTimeout(1500);
-  ok(/\d+ MI/.test(await p.locator('text=/\\d+ MI/').first().textContent()), 'tras «Ver Hazleton» el encabezado vuelve al radio');
+  // En el nuevo el radio del encabezado del teléfono va en el nombre del botón de la ciudad.
+  if (await esNuevo(p)) ok(/Hazleton.*\d+ mi/.test(await p.locator('[data-abre-ciudad]').getAttribute('aria-label')), 'tras «Ver Hazleton» el encabezado vuelve al radio');
+  else ok(/\d+ MI/.test(await p.locator('text=/\\d+ MI/').first().textContent()), 'tras «Ver Hazleton» el encabezado vuelve al radio');
   const cookies = (await c.cookies()).filter(x => x.name === 'tl_s');
   const c2 = await b.newContext({ viewport: { width: 393, height: 852 } });
   await c2.addCookies(cookies.map(x => ({ name: x.name, value: x.value, url: ENT.B })));

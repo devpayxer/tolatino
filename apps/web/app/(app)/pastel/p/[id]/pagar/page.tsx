@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { yo } from "@/lib/cuenta";
 import { misTarjetas, tarjetaDe } from "@/lib/cobros";
 import { idioma } from "@/lib/idioma";
@@ -21,5 +22,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!v.precio || v.lleno) redirect(`/pastel/p/${id}`);
   const pago = await pagoMedida(u.id, id), T = await tarjetaDe(v.negocio.id), modo = T.modo;
   const tarjeta = T.on && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <PagarPastel v={v} pago0={pago} es={lang === "es"} tarjeta={tarjeta} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
+  return <PagarPastel limpio={await clienteLimpio()} v={v} pago0={pago} es={lang === "es"} tarjeta={tarjeta} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
 }

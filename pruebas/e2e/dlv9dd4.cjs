@@ -116,9 +116,9 @@ async function pedido(Bz, u, o = {}) {
     for (const it of o.items ?? []) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1, $2, '{"es":"x","en":"x"}', 1, 100, 100, 0)`, [id, it]);
     return id;
   });
-  const ret = await cobros.retenerPedido({ negocio: Bz.id, cuenta: Bz.acct, clave: crypto.randomUUID(), total, subtotal: sub, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
+  const ret = await D.tx((c) => cobros.retenerPedido({ negocio: Bz.id, cuenta: Bz.acct, clave: crypto.randomUUID(), total, subtotal: sub, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, c));
   if (!ret.ok) throw new Error('retener: ' + ret.codigo);
-  await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: Bz.id, city: Bz.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+  await D.tx((c) => cobros.registrarRetencion(c, { opId: op, userId: u, negocio: Bz.id, city: Bz.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM }));
   const cob = await cobros.cobrarOperacion(op);
   if (!cob?.ok) throw new Error('cobrar');
   return { op, num };

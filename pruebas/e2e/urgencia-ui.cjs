@@ -147,6 +147,16 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
     if (CAP) await eqm.screenshot({ path: `${CAP}/21-panel-antes-de-encender-tel-es.png`, fullPage: true });
     await eqm.getByRole('button', { name: 'Encender 24/7' }).click(); await eqm.waitForTimeout(1500);
     ok(sql(`select h24::text from trade_settings where business_id = '${H.a}'`) === 'true', 'encendido');
+    console.log('app nueva: con quien ya va en camino, «Está mal» cancela esa urgencia');
+    X.limpiar(); sql(`update request_targets set fell_at = fell_at - interval '30 days' where business_id in ('${H.a}', '${H.b}', '${A.a}', '${A.b}') and fell_at is not null`);
+    const lim = sql(`select enabled::text from feature_flags where key = 'cliente.limpio'`), E9 = await X.pedir('auto'), C9 = await X.tomada(A.a, E9);
+    const s9 = await llamar(X.eq, panel(A.a), 'panel/acciones-urgencias.ts', 'urgenciaSoltarDireccion', [A.a, C9, true]), D9 = await X.tomada(A.b, E9);
+    try {
+      sql(`update feature_flags set enabled = true where key = 'cliente.limpio'`);
+      for (let i = 0; i < 20; i++) { await clm.goto(B + `/pre/${E9}`, { waitUntil: 'load' }); if (await clm.getByRole('button', { name: 'Está mal' }).count()) break; await clm.waitForTimeout(1500); }
+      await clm.getByRole('button', { name: 'Está mal' }).click(); await clm.getByRole('button', { name: 'Cancelar esta' }).click(); await clm.waitForTimeout(2500);
+      const fin = sql(`select status from operations where number = '${D9}'`); ok(s9.ok === true && fin === 'cancelled', `la visita queda cancelada (${fin})`);
+    } finally { sql(`update feature_flags set enabled = ${lim} where key = 'cliente.limpio'`); }
     ok(!errores.length, 'sin errores de página' + (errores.length ? ': ' + errores[0] : ''));
     console.log(`✓ urgencia-ui: ${cuantas()} comprobaciones`);
   } finally {

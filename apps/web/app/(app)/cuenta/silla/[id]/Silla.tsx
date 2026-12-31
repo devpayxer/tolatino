@@ -2,16 +2,17 @@
 /* Tu cuenta de cobro (silla rentada, 3d): estado, qué recibe y el botón para conectar en Stripe. Compuesto con el marco
    de Mi cuenta (empty, kv, note, acts). */
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useLimpio } from "../../limpio/Interruptor";
 import type { CobroSilla } from "@/lib/sillas";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { conectarCobro } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
 
-export function Silla({ s, vuelta, es, yo }: { s: CobroSilla; vuelta: boolean; es: boolean; yo: Yo }) {
+export function Silla({ s, vuelta, es, yo, dib }: { dib?: ReactNode /* la ilustración del dibujo nuevo */; s: CobroSilla; vuelta: boolean; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const router = useRouter(), ui = useCuentaUi();
+  const router = useRouter(), ui = useCuentaUi(), limpio = useLimpio();
   const [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const dep = s.dep ? usd(s.dep) : null;
   const conectar = async () => {
@@ -30,5 +31,13 @@ export function Silla({ s, vuelta, es, yo }: { s: CobroSilla; vuelta: boolean; e
   ];
   if (vuelta && !on) B.unshift({ type: "note", tone: "warn", ic: "warning", s: E2("Todavía falta completar el alta en Stripe. Toca «Terminar de conectar».", "The Stripe signup is not finished yet. Tap “Finish connecting”.") });
   if (error) B.unshift({ type: "note", tone: "danger", ic: "warning", s: error, fallo: true });
+  if (limpio) {
+    const estado = on ? E2("Conectada", "Connected") : s.estado === "restricted" ? E2("Stripe pide un dato", "Stripe needs info") : s.estado === "pending" ? E2("Sin terminar", "Not finished") : E2("Sin conectar", "Not connected"), v0 = B.find((b) => b.type === "empty");
+    return <Marco es={es} code="USR-PERFIL" back="/cuenta" t={E2("Mi silla", "My chair")} s="" yo={yo} ui={ui} blocks={[
+      ...B.filter((b) => b.type === "note" && b.tone !== "info"),
+      v0?.type === "empty" && { ...v0, dib, ...(on ? { s: E2(`Los depósitos de tus citas llegan a tu banco terminado en ${s.banco ?? "····"}. To'Latino se queda con su comisión.`, `Your booking deposits go to your bank ending in ${s.banco ?? "····"}. To'Latino keeps its fee.`) } : {}) },
+      { type: "pieza", el: <div className="lf-caja cl-datos">{([[E2("Silla", "Chair"), s.negocio.nombre], [E2("Estado", "Status"), estado], [E2("Depósito que pides", "Deposit you ask for"), dep ?? E2("Ninguno", "None")]] as const).map(([k, v]) => <div key={k} className="cl-kv"><span>{k}</span><b>{v}</b></div>)}</div> },
+      { type: "note", s: E2("Tus precios, tu agenda y el depósito los ajusta el dueño del local en su panel. Tus datos y tu banco los pones en Stripe: To'Latino no los ve.", "The shop owner sets your prices, schedule and deposit in their dashboard. You enter your details and bank in Stripe: To'Latino never sees them.") }]} />;
+  }
   return <Marco es={es} code="USR-PERFIL" back="/cuenta" t={E2("Tu cuenta de cobro", "Your payout account")} s={on ? E2("CONECTADA", "CONNECTED") : E2("SIN CONECTAR", "NOT CONNECTED")} yo={yo} ui={ui} blocks={B} />;
 }

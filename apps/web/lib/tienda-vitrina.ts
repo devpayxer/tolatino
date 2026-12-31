@@ -35,3 +35,6 @@ export async function vitrinaTienda(negocio: string, conPlan: boolean): Promise<
   const cta = ctaTienda(C.rows[0]?.cta, !!C.rows[0]?.tel); // la cita, si la recibe, tiene su propia barra (FichaNueva)
   return { arts: A.rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } })), cambios: R.rows[0]?.d ?? null, cta: cta === "reservar" ? "ver" : cta };
 }
+
+/* 30 dic (MG) · Los nombres de las secciones de una tienda, para los filtros de su vitrina en la página nueva (cliente.limpio). Los artículos ya traen su sección. */
+export const seccionesTienda = async (negocio: string) => (await db().query<{ id: string; name: Bi }>("select id::text, name from item_sections where business_id = $1 and module = 'shop' and removed_at is null and visible order by sort, item_sections.id limit 40", [negocio])).rows;

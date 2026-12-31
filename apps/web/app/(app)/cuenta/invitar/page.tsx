@@ -6,6 +6,8 @@ import { miCodigo, misInvitados } from "@/lib/invitar";
 import { yoMarco } from "../yo";
 import { Invitar } from "./Invitar";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 
 export const generateMetadata = titulo("Invita vecinos · To'Latino", "Invite neighbors · To'Latino");
 export const dynamic = "force-dynamic";
@@ -16,5 +18,5 @@ export default async function Page() {
   const [u, lang] = await Promise.all([yo(), idioma()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/invitar")}`);
   const [me, nv, code, inv] = await Promise.all([yoMarco(u, lang === "es"), numeroVecino(u.id), miCodigo(u.id), misInvitados(u.id)]);
-  return <Invitar es={lang === "es"} yo={me} nombre={u.nick || u.first_name} ciudad={nv?.ciudad ?? "Hazleton"} code={code} invitados={inv} />;
+  return <Invitar dib={(await clienteLimpio()) ? <IconoCliente k="k-gente" n={112} /> : undefined} es={lang === "es"} yo={me} nombre={u.nick || u.first_name} ciudad={nv?.ciudad ?? "Hazleton"} code={code} invitados={inv} />;
 }

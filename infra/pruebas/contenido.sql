@@ -770,6 +770,27 @@ end $envivo$;
 commit;
 
 begin;
+set local lock_timeout = '10s';
+-- 31 dic (el fundador: «Enciende el panel») · El panel nuevo del negocio (panel.limpio) encendido en el SANDBOX para que lo pruebe. En producción nace apagado (1460) y lo
+-- enciende una persona en Super Admin > Sistema > Interruptores. UNA sola vez: con un renglón de auditoría (de aquí o de una persona) no se toca. Vuelta atrás: apagarlo ahí.
+do $panellimpio$
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  perform 1 from feature_flags where key = 'panel.limpio' and not enabled for update;
+  if not found or exists (select 1 from audit_entries where target_kind = 'feature_flag' and target_id = 'panel.limpio' and action = 'sistema.flag') then
+    return;
+  end if;
+  update feature_flags set enabled = true, updated_at = now(), updated_by = null where key = 'panel.limpio';
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  values ('system', null, 'sistema.flag', 'feature_flag', 'panel.limpio', '{"encendido":"no","alcance":"todas las ciudades"}', '{"encendido":"sí","alcance":"todas las ciudades"}',
+    'Encendido en el sandbox para que el fundador pruebe el panel nuevo (31 dic)');
+end $panellimpio$;
+
+commit;
+
+begin;
 set local lock_timeout = '30s';
 set local statement_timeout = '60s';
 -- 24 dic (Hogar H-2) · Servicios de muestra que se cobran por medida y traían opciones pensadas para un precio único: «¿Qué tan grande?» +$70 se sumaba a CADA pie² (200 pie² = $14,700).
@@ -873,4 +894,125 @@ begin
     end if;
   end loop;
 end $planes$;
+commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '120s';
+-- 31 dic (cliente nuevo, sección 1) · Lo que el modelo aprobado enseña y a la muestra le faltaba: la nota de los negocios (casi todos decían «Nuevo»), el horario y la foto de los dos de auxilio
+-- 24/7, y dos negocios de comida sin dueño para «También en Hazleton». Solo donde está vacío: un negocio con una reseña no se toca, y otra vuelta no cambia nada. Los planes gratis y uno de cada
+-- ocho Pro se quedan sin reseñas a propósito, para que «Nuevo» también se vea; los negocios «To'Latino Demo», igual.
+do $cliente_nuevo$
+declare
+  vecinos uuid[]; b record; n int; cincos int; meta numeric; h int; rid bigint; s record; dia bigint; serie uuid;
+  confirman constant text[] := array['Confirmo. Yo voy ahí hace años y nunca me han quedado mal.', 'Lo mismo digo. Buen precio y buen trato.', 'Mi mamá no va a otro sitio.', 'Me lo recomendó una vecina y ahora lo recomiendo yo.',
+    'Sí, muy buenos. Díganles que van de parte de la Wyoming.', 'A mí también me fue muy bien con ellos.', 'Gente seria. Cumplen con lo que dicen.', 'Totalmente de acuerdo. Hablan español y te explican todo.',
+    'Fui la semana pasada y salí contenta.', 'De los mejores de Hazleton.', 'Siempre que puedo les mando a alguien.', 'Mi esposo y yo somos clientes fijos.', 'No falla. Lleguen temprano, que se llena.', 'Buenísimo, y queda cerca de todo.'];
+  frases constant text[] := array[
+    'Muy buen trato y todo salió como lo pedí. Vuelvo seguro.', 'Me atendieron en español de principio a fin y sin apuro.', 'Llegué sin conocer el sitio y me explicaron todo con paciencia.',
+    'Puntuales y con buen precio. Se lo recomendé a mi hermana.', 'Todo limpio y ordenado, y la gente muy amable.', 'Es la tercera vez que voy y siempre quedo contento.',
+    'Me resolvieron el mismo día y me dijeron el precio antes de empezar.', 'Buen servicio. Los sábados se llena, mejor ir temprano.', 'Se nota que les importa hacer las cosas bien.',
+    'Lo encontré aquí en la app y no me equivoqué. Muy recomendado.', 'Fácil de encontrar y contestan rápido los mensajes.', 'Cumplieron con lo que dijeron, sin sorpresas al pagar.',
+    'Mi familia y yo quedamos muy a gusto. Gracias por el trato.', 'Calidad de verdad y cerca de la casa. No busco más.'];
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); las reseñas de muestra no corren aqui';
+  end if;
+  -- Los 14 vecinos de ejemplo de la semilla 0007 (555-0201 a 0214).
+  select array_agg(id order by phone) into vecinos from users where phone between '+15705550201' and '+15705550214';
+  if coalesce(cardinality(vecinos), 0) < 14 then return; end if;
+  for b in
+    select z.id, z.city_id, (select x.nota from (values ('barberia-el-primo', 4.9), ('panaderia-la-espiga', 4.9), ('cafe-quisqueya', 4.8), ('pollo-don-lucho', 4.6), ('tacos-el-guero', 4.7), ('mariscos-la-bahia', 4.5),
+        ('jugos-tropical', 4.6), ('salon-glamour', 4.8), ('trenzas-yaritza', 4.9), ('taller-hermanos-pena', 4.8), ('llantera-el-cibao', 4.8), ('plomeria-rodriguez', 4.7), ('clinica-esperanza', 4.7),
+        ('dental-sonrisa', 4.7), ('meal-prep-yuli', 4.9), ('taquiza-don-chuy', 4.6), ('chimi-el-primo', 4.7)) x(id, nota) where x.id = z.id) as nota
+      from businesses z left join business_stats_cache c on c.business_id = z.id
+     where z.is_demo and z.status = 'active' and z.id not like 'demo-%' and not exists (select 1 from reviews r where r.business_id = z.id) order by z.id
+  loop
+    h := abs(hashtext(b.id) % 1000);
+    continue when b.nota is null and (h % 8 = 0 or not exists (select 1 from business_stats_cache c where c.business_id = b.id and c.plan = 'pro'));
+    n := 8 + h % 7; meta := coalesce(b.nota, 4.4 + (h % 6) / 10.0); if b.nota is not null then n := 14; end if;
+    cincos := round((meta - 4) * n);
+    insert into reviews (business_id, city_id, user_id, src, stars, body, lang, created_at)
+    select b.id, b.city_id, vecinos[1 + (h + i) % 14], 'vis', case when (i * 17) % n < cincos then 5 else 4 end, frases[1 + (h + i * 3) % 14], 'es', now() - make_interval(days => 3 + i * 9 + h % 7)
+      from generate_series(0, n - 1) i
+     where not exists (select 1 from businesses z where z.id = b.id and z.owner_user_id = vecinos[1 + (h + i) % 14])
+       and not exists (select 1 from business_members m where m.business_id = b.id and m.user_id = vecinos[1 + (h + i) % 14] and m.status = 'active');
+    perform reviews_stats(b.id);
+  end loop;
+  -- Auxilio y grúas de la semilla 0069: se llaman «24/7» y no tenían horario ni foto. Son de ejemplo (sin dueño y con teléfono 555), aunque no lleven la marca is_demo.
+  for s in select z.id, x.foto from (values ('auxilio-movil-rivera', '18863497'), ('gruas-el-primo', '17429097'), ('gruas-don-pepe', '8931961')) x(id, foto)
+             join businesses z on z.id = x.id and z.owner_user_id is null and z.phone like '+1570555%' loop
+    if s.id <> 'gruas-don-pepe' then
+      insert into business_hours (business_id, module, weekday, open, ranges) select s.id, '', d, true, '[["00:00", "00:00"]]'::jsonb from generate_series(0, 6) d
+       where not exists (select 1 from business_hours w where w.business_id = s.id) on conflict do nothing;
+    end if;
+    insert into media (owner_kind, owner_id, url, status, sort) select 'business', s.id, format('https://images.pexels.com/photos/%s/pexels-photo-%s.jpeg', s.foto, s.foto), 'visible', 0
+     where not exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = s.id);
+  end loop;
+  -- «To'Latino Demo · Comida» llevaba la misma portada que Sabor Dominicano y salía a su lado: su cuarta foto pasa a ser la portada, y se corre a unas 9 millas, fuera de las 5 con que abre la
+  -- lista. Su página y su panel siguen igual. Una sola vez: después ya no comparten portada.
+  if exists (select 1 from media d join media o on o.url = d.url and o.owner_kind = 'business' and o.owner_id = 'sabor-dominicano' and o.sort = 0 where d.owner_kind = 'business' and d.owner_id = 'demo-food' and d.sort = 0) then
+    update media set sort = sort + 100 where owner_kind = 'business' and owner_id = 'demo-food' and url = (select url from media where owner_kind = 'business' and owner_id = 'sabor-dominicano' and sort = 0 order by id limit 1);
+    update businesses set geo = st_setsrid(st_makepoint(-76.12, 41.04), 4326)::geography where id = 'demo-food' and is_demo;
+  end if;
+  -- Dos negocios de comida que un vecino recomendó y todavía no tienen dueño.
+  for s in select * from (values ('Colmado y Comida Doña Altagracia', '215 W Diamond Ave, Hazleton PA', '+15705550271'), ('Pastelitos de la 15', '34 E 15th St, Hazleton PA', '+15705550272')) x(nombre, dir, tel) loop
+    continue when exists (select 1 from seed_listings l where l.name = s.nombre);
+    insert into recommendations (by_user_id, city_id, business_name, category_id, "where", address, contact_phone) values (vecinos[1], 'hzl', s.nombre, 'NEG-FOOD', 'address', s.dir, s.tel) returning id into rid;
+    insert into seed_listings (recommendation_id, city_id, category_id, name, "where", address, phone, created_by) values (rid, 'hzl', 'NEG-FOOD', s.nombre, 'address', s.dir, s.tel, vecinos[1]);
+    update recommendations set status = 'seeded', seed_id = (select l.id from seed_listings l where l.recommendation_id = rid), decided_at = now(), decision_reason = 'Muestra del sandbox' where id = rid;
+  end loop;
+  -- Lo que los vecinos recomiendan: cada negocio con un número distinto de vecinos («1 vecino» cuatro veces se veía pobre). Son comentarios en la publicación donde ya se le recomienda; quien ya
+  -- lo recomendó no repite. Se cuenta por vecino, así que otra vuelta no añade nada.
+  for b in select x.id, x.n, z.city_id, z.owner_user_id, coalesce(
+        (select p.id from com_posts p where p.business_id = x.id and p.kind = 'recomendacion' and p.status = 'visible' and p.city_id = z.city_id and p.comments_locked_at is null order by p.id limit 1),
+        (select c.post_id from com_comments c join com_posts p on p.id = c.post_id and p.status = 'visible' and p.comments_locked_at is null where c.business_id = x.id and c.status = 'visible' order by c.id limit 1)) as pub
+      from (values ('panaderia-la-espiga', 9), ('sabor-dominicano', 7), ('plomeria-rodriguez', 5), ('junior-a-domicilio', 4), ('sastreria-don-julio', 3)) x(id, n) join businesses z on z.id = x.id and z.status = 'active'
+  loop
+    continue when b.pub is null;
+    h := abs(hashtext(b.id) % 14);
+    for n in 0..13 loop
+      exit when (select count(distinct y.u) from (select p.author_user_id as u from com_posts p where p.business_id = b.id and p.kind = 'recomendacion' and p.status = 'visible'
+                   union all select c.author_user_id from com_comments c where c.business_id = b.id and c.status = 'visible') y) >= b.n;
+      rid := null; select 1 into rid from com_comments c where c.business_id = b.id and c.author_user_id = vecinos[1 + (h + n) % 14] limit 1;
+      continue when rid is not null or vecinos[1 + (h + n) % 14] is not distinct from b.owner_user_id
+        or exists (select 1 from com_posts p where p.business_id = b.id and p.author_user_id = vecinos[1 + (h + n) % 14])
+        or exists (select 1 from business_members m where m.business_id = b.id and m.user_id = vecinos[1 + (h + n) % 14] and m.status = 'active');
+      insert into com_comments (post_id, author_user_id, body, lang, business_id) values (b.pub, vecinos[1 + (h + n) % 14], confirman[1 + (h + n) % 14], 'es', b.id);
+    end loop;
+  end loop;
+  -- Un Fogón abierto: Meal Prep by Yuli recibe pedidos dos semanas y entrega el día después. Las fechas salen del día en que corre: cuando a la venta le quedan menos de tres días (o se agotó), la
+  -- próxima vuelta (el siguiente despliegue) cierra esa y abre otra; nunca hay dos de muestra.
+  select z.id, z.city_id, zona_ciudad(z.city_id) as tz, (select m.user_id from business_members m where m.business_id = z.id and m.kind = 'owner' and m.status = 'active' and m.user_id is not null limit 1) as dueno,
+         (select m.id from media m where m.owner_kind = 'business' and m.owner_id = z.id and m.status = 'visible' and m.purged_at is null and not m.private order by m.sort, m.id limit 1) as foto
+    into b from businesses z where z.id = 'meal-prep-yuli' and z.is_demo and z.status = 'active';
+  if b.dueno is not null and not exists (select 1 from fogones f where f.business_id = b.id and f.estado = 'programada' and not f.privada and f.abre_at <= now() and f.cierra_at > now() + interval '3 days' and fogon_quedan_total(f.id) > 0) then
+    update fogones set estado = 'cerrada', cerrada_at = now() where business_id = b.id and estado = 'programada' and titulo->>'es' = 'Bandejas para la familia';
+    insert into fogones (business_id, city_id, titulo, nota, foto_media, abre_at, cierra_at, reloj_min, recoge, created_by)
+      values (b.id, b.city_id, '{"es":"Bandejas para la familia","en":"Family trays"}', '{"es":"Cada bandeja rinde para ocho personas.","en":"Each tray feeds eight people."}', b.foto, now() - interval '1 hour',
+              ((now() at time zone b.tz)::date + 14 + time '20:00') at time zone b.tz, 10, true, b.dueno) returning id into rid;
+    insert into fogon_dias (fogon_id, fecha, desde_min, hasta_min, cada_min, city_id) values (rid, (now() at time zone b.tz)::date + 15, 660, 1080, 30, b.city_id) returning id into dia;
+    perform fogon_poner_horas(dia);
+    insert into fogon_productos (fogon_id, nombre, descr, precio_cents, tax_pct, hay, sort, city_id) values
+      (rid, '{"es":"Lasaña de res","en":"Beef lasagna"}', '{"es":"Bandeja entera, lista para el horno","en":"Full tray, oven ready"}', 4500, 6, 30, 0, b.city_id),
+      (rid, '{"es":"Pollo guisado con arroz","en":"Stewed chicken with rice"}', '{"es":"Bandeja entera","en":"Full tray"}', 4000, 6, 30, 1, b.city_id);
+    update fogones set estado = 'programada', publicada_at = now() where id = rid;
+  end if;
+  -- El camión de hoy: Chimi El Primo ya para cada día de 11 AM a 9 PM (semilla 0081) y sus paradas se repiten solas; de noche no quedaba ninguno. Se le suma la parada de la noche, de 9:30 PM a
+  -- 2 AM, también en serie: así hay camión desde la mañana hasta las 2 AM. Si el
+  -- camión está apagado, sin permiso o con otra parada a esa hora, se salta sin tumbar lo demás.
+  begin
+    if exists (select 1 from camion_series where business_id = 'chimi-el-primo') and not exists (select 1 from camion_series where business_id = 'chimi-el-primo' and desde_min = 1290) then
+      select z.city_id, zona_ciudad(z.city_id) as tz into b from businesses z where z.id = 'chimi-el-primo' and z.is_demo and z.status = 'active';
+      if b.tz is not null then
+        for n in 0..6 loop
+          insert into camion_series (business_id, city_id, lugar, punto, dow, desde_min, hasta_min, cupo)
+            values ('chimi-el-primo', b.city_id, 'Frente a la terminal de autobuses', st_setsrid(st_makepoint(-75.9752, 40.9571), 4326)::geography, extract(dow from (now() at time zone b.tz)::date + n)::int, 1290, 1560, 4) returning id into serie;
+          if ((now() at time zone b.tz)::date + n + interval '1560 minutes') at time zone b.tz > now() + interval '2 hours' then perform camion_repetir(serie, (now() at time zone b.tz)::date + n); end if;
+        end loop;
+      end if;
+    end if;
+  exception when others then raise warning 'camión de noche de muestra: %', sqlerrm;
+  end;
+end $cliente_nuevo$;
 commit;

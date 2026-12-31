@@ -75,7 +75,7 @@ export function cabezaCita(u: UrgenciaVista | null, numero: string, es: boolean)
 }
 
 /* «Buscar a otro», «Ya no la necesito» y llamar: solo con la hora ya pasada sin «Llegué», o con «Llegué» y sin estimado. Tras un «No había nadie», buscar a otro o pedir otra. */
-export function UrgenciaBotones({ u, es, aLaSolicitud }: { u: UrgenciaVista; es: boolean; aLaSolicitud?: boolean }) {
+export function UrgenciaBotones({ u, es, aLaSolicitud, limpio }: { u: UrgenciaVista; es: boolean; aLaSolicitud?: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), c = u.cita;
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   if (!c || !(c.nadie || (c.st === "confirmed" && (c.pregunta || c.dice)))) return null;
@@ -86,6 +86,15 @@ export function UrgenciaBotones({ u, es, aLaSolicitud }: { u: UrgenciaVista; es:
     if (!r.ok) { setError(es ? r.msg.es : r.msg.en); refrescar(router); return; }
     if (aLaSolicitud) router.push(`/pre/${u.numero}`); else refrescar(router);
   };
+  if (limpio) return (
+    <div data-pieza="urgencia-botones" className="ci-deci">
+      {error && <p role="alert" className="lf-err">{error}</p>}
+      {c.nadie && !c.reciente ? <button type="button" className="lc-gde ci-gde" onClick={() => router.push("/emergencia")}>{E2("Pedir otra urgencia", "Ask for another emergency")}</button>
+        : <button type="button" className="lc-gde ci-gde" disabled={ocupado} onClick={() => void tocar("nollego")}>{E2("Buscar a otro", "Find someone else")}</button>}
+      {c.telefono && <button type="button" className="lc-b2 ci-sec" onClick={() => { window.location.assign(`tel:${c.telefono}`); }}>{E2(`Llamar a ${c.negocio}`, `Call ${c.negocio}`)}</button>}
+      {!c.nadie && <button type="button" className="lc-b2 ci-sec" disabled={ocupado} onClick={() => void tocar("cancelar")}>{E2("Ya no la necesito", "No longer needed")}</button>}
+    </div>
+  );
   return (
     <div data-pieza="urgencia-botones" className="flex flex-col gap-2">
       {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
@@ -97,7 +106,7 @@ export function UrgenciaBotones({ u, es, aLaSolicitud }: { u: UrgenciaVista; es:
   );
 }
 /* Quien la dejó dijo que la dirección está mal: se le enseña a la persona, y puede decir que no fue así, aunque después la haya dejado otro. */
-export function UrgenciaDireccion({ u, es }: { u: UrgenciaVista; es: boolean }) {
+export function UrgenciaDireccion({ u, es, limpio }: { u: UrgenciaVista; es: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), x = u.direccion;
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   // La respuesta ya anotada se deja de enseñar cuando otro la toma; sin contestar, se sigue enseñando para que la persona pueda decir que no fue así.
@@ -108,25 +117,38 @@ export function UrgenciaDireccion({ u, es }: { u: UrgenciaVista; es: boolean }) 
     const r = await urgenciaDireccionBien(u.numero).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); if (!r.ok) setError(es ? r.msg.es : r.msg.en); refrescar(router);
   };
+  const dice = x.negada ? E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal y tú contestaste que está bien. Quedó anotado.`, `${n} said the address is wrong and you answered that it is right. It is noted.`)
+        : E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal. Si está mal, cancela esta urgencia y pídela otra vez con la correcta.`, `${n} said the address is wrong. If it is, cancel this emergency and ask again with the right one.`);
+  if (limpio) return (
+    <div data-pieza="urgencia-direccion" className="lf-aviso" data-tono="av"><b>{E2("La dirección", "The address")}</b><p>{dice}</p>{error && <p role="alert" className="lf-err">{error}</p>}
+      {!x.negada && <div className="lf-acts"><button type="button" className="lc-b2" disabled={ocupado} onClick={() => void bien()}>{E2("La dirección está bien", "The address is right")}</button></div>}</div>
+  );
   return (
     <div data-pieza="urgencia-direccion" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("LA DIRECCIÓN", "THE ADDRESS")}</div>
-      <p className="m-0 mt-2 text-pretty text-[13px] font-semibold leading-[1.5]">{x.negada ? E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal y tú contestaste que está bien. Quedó anotado.`, `${n} said the address is wrong and you answered that it is right. It is noted.`)
-        : E2(`${n} ${solo ? "dijo" : "dijeron"} que la dirección está mal. Si está mal, cancela esta urgencia y pídela otra vez con la correcta.`, `${n} said the address is wrong. If it is, cancel this emergency and ask again with the right one.`)}</p>
+      <p className="m-0 mt-2 text-pretty text-[13px] font-semibold leading-[1.5]">{dice}</p>
       {error && <div role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
       {!x.negada && <div className="mt-3 grid"><Button block variant="secondary" size="md" icon="check" disabled={ocupado} onClick={() => void bien()}>{E2("La dirección está bien", "The address is right")}</Button></div>}
     </div>
   );
 }
 /* En la cita: el 911, los botones y el camino de vuelta a la urgencia. Se mira sola cada 30 s mientras hay quien vaya o se está buscando. */
-export function UrgenciaEnCita({ u, numero, es }: { u: UrgenciaVista; numero: string; es: boolean }) {
+export function UrgenciaEnCita({ u, numero, es, limpio }: { u: UrgenciaVista; numero: string; es: boolean; limpio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), viva = u.st === "sent" || (u.st === "taken" && u.cita?.st === "confirmed");
   useEffect(() => { if (!viva) return; const t = setInterval(() => refrescar(router), 30000); return () => clearInterval(t); }, [viva, router]);
   const caida = u.cayo?.cita === numero;
+  const n911 = u.rubro === "auto" ? E2("Si hay heridos o el carro estorba en la vía, llama primero al 911.", "If anyone is hurt or the car is blocking traffic, call 911 first.") : E2("Si huele a gas, hay chispas o humo, sal de la casa y llama al 911.", "If you smell gas, see sparks or smoke, leave the house and call 911.");
+  if (limpio) return (
+    <>
+      <div role="note" data-screen-label="Emergencia · 911" className="lf-aviso" data-tono="ro"><b>{n911}</b></div>
+      {u.cita?.numero === numero && <UrgenciaBotones u={u} es={es} aLaSolicitud limpio />}
+      {caida && <button type="button" className="lc-gde ci-gde" onClick={() => router.push(`/pre/${u.numero}`)}>{u.st === "nobody" ? E2("Ver a quién llamar", "See who to call") : E2("Ver tu urgencia", "See your emergency")}</button>}
+    </>
+  );
   return (
     <>
       <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span>
-        <span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{u.rubro === "auto" ? E2("Si hay heridos o el carro estorba en la vía, llama primero al 911.", "If anyone is hurt or the car is blocking traffic, call 911 first.") : E2("Si huele a gas, hay chispas o humo, sal de la casa y llama al 911.", "If you smell gas, see sparks or smoke, leave the house and call 911.")}</span></div>
+        <span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{n911}</span></div>
       {u.cita?.numero === numero && <UrgenciaBotones u={u} es={es} aLaSolicitud />}
       {caida && <div className="grid"><Button block icon="warning" onClick={() => router.push(`/pre/${u.numero}`)}>{u.st === "nobody" ? E2("Ver a quién llamar", "See who to call") : E2("Ver tu urgencia", "See your emergency")}</Button></div>}
     </>

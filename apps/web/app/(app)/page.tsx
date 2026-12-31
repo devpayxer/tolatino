@@ -1,11 +1,20 @@
 import { yo } from "@/lib/cuenta";
-import { abiertoAhora, categorias, HOME_CATS } from "@/lib/directorio";
+import { abiertoAhora, categorias, HOME_CATS, HOME_CATS_NUEVO } from "@/lib/directorio";
 import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "./PantallaPronto";
 import { idioma } from "@/lib/idioma";
 import { pantalla, textosT } from "@/lib/cms";
-import { anunciosVivos, homeConfig } from "@/lib/cms-home";
+import { anunciosVivos, enOrdenNuevo, homeConfig } from "@/lib/cms-home";
 import { Inicio } from "./Inicio";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { negociosPorId } from "@/lib/categoria";
+import { nombreNuevo } from "@/lib/categorias-nuevo";
+import { textosNuevos } from "@/lib/textos-nuevo";
+import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
+import { ICONO_DE_CATEGORIA, IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { EnMarcha, InicioNuevo } from "./limpio/Puerta";
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { pedidoEnMarcha } from "@/lib/otro-dia";
 import { hoyOSemana } from "@/lib/hoy";
 import { barrioHablando } from "@/lib/comunidad-inicio";
 import { eventosSemana } from "@/lib/evt-publico";
@@ -29,16 +38,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   // 9e · La hoja «Aceptar los términos nuevos» sale AQUÍ (la pantalla de inicio, con sesión), nunca encima de una operación en curso.
   // 9f · El Inicio de la ciudad lee el CMS: el aviso y los bloques encendidos (city_home_config), los anuncios vivos y las cadenas (cms_strings, con el
   // código de respaldo). Un bloque apagado ni se consulta. Sin nada editado, sale exactamente como antes.
-  const cfg = await homeConfig(loc.c.id), on = (k: string) => cfg.bloques.find((b) => b.key === k)?.on !== false;
-  const [cats, abierto, hoy, barrio, semana, faltan, anuncios, h, t] = await Promise.all([categorias(lang, loc.ciudad), on("abierto") ? abiertoAhora(loc, lang, 4) : Promise.resolve([]),
+  let [cfg, limpio] = await Promise.all([homeConfig(loc.c.id), clienteLimpio()]); // eslint-disable-line prefer-const
+  const on = (k: string) => cfg.bloques.find((b) => b.key === k)?.on !== false;
+  const [cats, abierto, hoy, barrio, semana, faltan, anuncios, h, t] = await Promise.all([categorias(lang, loc.ciudad), on("abierto") ? abiertoAhora(loc, lang, limpio ? 8 : 4) : Promise.resolve([]),
     on("hoy") ? hoyOSemana(loc.c.id, loc, 10) : Promise.resolve({ historias: [], semana: false }), on("comunidad") ? barrioHablando(loc.c.id, u?.id ?? null).catch(() => null) : Promise.resolve(null),
     on("semana") ? eventosSemana(loc, u?.id ?? null, lang === "es", 10) : Promise.resolve(null), u?.first_name ? faltaAceptar(u.id).catch(() => []) : Promise.resolve([]),
     anunciosVivos(loc.c.id, !!u?.first_name, lang), pantalla("APP-HOME", lang), textosT(lang)]);
   // 9m · El mini mapa de la columna derecha (escritorio, L42): los negocios con pin cerca del punto de quien mira; tocarlo abre el Mapa.
-  const [puntos, cercanos] = await Promise.all([puntosInicio(loc, 40).catch(() => []), cercanosInicio(loc, lang, 3).catch(() => [])]);
+  const [puntos, cercanos] = await Promise.all([limpio ? [] : puntosInicio(loc, 40).catch(() => []), cercanosInicio(loc, lang, limpio ? 10 : 3).catch(() => [])]);
+  // 30 dic (MF) · Si la ciudad no ha guardado su orden en el Super Admin, el Inicio nuevo sale en el orden del dibujo aprobado; si lo guardó, manda el suyo.
+  if (limpio && !cfg.propio) cfg = { ...cfg, bloques: enOrdenNuevo(cfg.bloques) };
+  const vivo = limpio && u ? await pedidoEnMarcha(u.id).catch(() => null) : null;
+  const comunes = { h, bloques: cfg.bloques, aviso: cfg.aviso ? cfg.aviso[lang] : null, anuncios, semana, es: lang === "es", hoy: hoy.historias, hoySemana: hoy.semana, barrio, abrir: /^\d{1,18}$/.test(sp.com ?? "") ? sp.com! : null, conSesion: !!u?.first_name, mapa: { centro: [loc.lat, loc.lng] as [number, number], puntos, rad: loc.rad, cercanos: cercanos.map(({ id, name, cat, mi, photo, open }) => ({ id, name, cat, mi, photo, open })) } };
   return (<>
-    <Inicio h={h} bloques={cfg.bloques} aviso={cfg.aviso ? cfg.aviso[lang] : null} anuncios={anuncios} semana={semana} cats={cats} inicio={HOME_CATS} abierto={abierto} es={lang === "es"} hoy={hoy.historias} hoySemana={hoy.semana} barrio={barrio} abrir={/^\d{1,18}$/.test(sp.com ?? "") ? sp.com! : null} conSesion={!!u?.first_name} mapa={{ centro: [loc.lat, loc.lng], puntos, rad: loc.rad, cercanos }}
-      t={{ allCats: t.allCats, catsTitle: t.catsTitle, openNow: t.openNow, seeAll: t.seeAll, forBiz: t.forBiz, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta }} />
+    {limpio ? <InicioNuevo {...comunes} mapa={{ centro: comunes.mapa.centro, pines: cercanos.flatMap((x) => (x.open && x.lat != null && x.lng != null ? [{ id: x.id, name: x.name, lat: Number(x.lat), lng: Number(x.lng), nota: x.rating && x.reviews >= 5 ? x.rating.toFixed(1) : lang === "es" ? "Nuevo" : "New" }] : [])).slice(0, 7) }} cats={HOME_CATS_NUEVO.flatMap((id) => cats.find((c) => c.id === id) ?? []).map((c) => ({ id: c.id, label: nombreNuevo(c.id, c.label, lang), slug: c.slug, icono: <IconoCliente k={ICONO_DE_CATEGORIA[c.id] ?? "k-pagina"} n={68} /> }))}
+      abierto={await tarjetasLimpias(loc.ciudad, await negociosPorId(loc, abierto.map((x) => x.id)), lang, u?.id ?? null)} iconoPublica={<IconoCliente k="k-pagina" n={76} />} enMarcha={vivo ? <EnMarcha key="vivo" p={vivo} es={lang === "es"} dib={<DibujoCliente k="z-moto" n={58} />} /> : null}
+      t={{ allCats: t.allCats, openNow: t.openNow, seeAll: t.seeAll, publishTitle: textosNuevos(t, lang).publicaT, publishBody: textosNuevos(t, lang).publicaB, publishCta: t.publishCta }} />
+    : <Inicio {...comunes} cats={cats} inicio={HOME_CATS} abierto={abierto}
+      t={{ allCats: t.allCats, catsTitle: t.catsTitle, openNow: t.openNow, seeAll: t.seeAll, forBiz: t.forBiz, publishTitle: t.publishTitle, publishBody: t.publishBody, publishCta: t.publishCta }} />}
     <PieWeb />
     {faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}
   </>);

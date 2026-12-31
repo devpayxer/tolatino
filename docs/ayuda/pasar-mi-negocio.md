@@ -7,6 +7,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 - Si vendes tu negocio, lo dejas o vas a borrar tu cuenta, puedes **pasarlo a otra persona** con su página, sus reseñas y su historial.
 - Hacen falta tres pasos: **tú** lo pides con un código que te mandamos por SMS, **la otra persona** lo acepta con su teléfono y **el equipo de To'Latino** lo aprueba.
 - **Hasta que se aprueba, el negocio sigue siendo tuyo** y puedes cancelar.
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Cómo se usa
 ### Si lo das
@@ -55,6 +56,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 - If you sell your business, leave it or are about to delete your account, you can **hand it to someone else** with its page, reviews and history.
 - It takes three steps: **you** ask with a code we text you, **the other person** accepts with their phone and **the To'Latino team** approves it.
 - **Until it is approved, the business is still yours** and you can cancel.
+- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 #### If you hand it over

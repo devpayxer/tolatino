@@ -40,6 +40,13 @@ const casos = [
   [BQ, '<span data-foco-marco style={{ height: 50', '<span style={{ height: 50', 'el campo del panel se queda sin ningún marco de foco'],
   [BQ, '<span data-foco-marco style={{ flex: 1', '<span style={{ flex: 1', 'el buscador del panel se queda sin marco de foco'],
   [GL, '[data-foco-marco]:has(> [data-foco="caja"]:focus-visible) {', '[data-foco-marco]:hover {', 'la caja del campo no enseña el foco'],
+  // 30 dic · Las cajas de la app nueva del cliente.
+  ['packages/ui/src/limpio/buscar.css', '.lc-bq-caja:focus-within{', '.lc-bq-caja:hover{', 'la caja de Buscar de la app nueva no enseña el foco'],
+  ['packages/ui/src/limpio/ciudad.css', '.lc-tel:focus-within{', '.lc-tel:hover{', 'el teléfono de «Avísame» de la app nueva no enseña el foco'],
+  ['apps/web/app/(app)/limpio/Lista.tsx', 'className="lc-bmen"', 'className="lc-otra"', 'el buscador de la categoría nueva sale de su caja'],
+  ['packages/ui/src/limpio/publica.css', '.lc-p8cod:focus-within{', '.lc-p8cod:hover{', 'el código de «Publica tu negocio» no enseña el foco'],
+  ['packages/ui/src/limpio/traspaso.css', '.lc-tr-bus:focus-within{', '.lc-tr-bus:hover{', 'el buscador de «Recuperar» no enseña el foco'],
+  ['apps/web/app/(app)/publica/limpio/Paso1.tsx', 'className="lc-p8bus"', 'className="lc-otra"', 'el buscador de «¿Qué haces?» sale de su caja'],
   [NUEVO, null, 'export const CajaPrueba = () => <input data-foco="caja" aria-label="x" />;\n', 'otra pantalla le quita el anillo a un campo con data-foco="caja"'],
 ];
 let bien = 0;

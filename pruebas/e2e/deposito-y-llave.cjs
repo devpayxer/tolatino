@@ -6,7 +6,7 @@
 //   D · Aceptar la otra hora también confirma: lo mismo que A.   E · Con la cita ya cerrada (terminada o «No llegó»), y el aviso al negocio que falla una vez.
 //   F · La base falla después de retener: la retención no queda sin dueño, y el doble toque no toma la que se está soltando.
 // Precondiciones: la base sembrada y DATABASE_URL; no necesita la app servida. Uso: node pruebas/e2e/deposito-y-llave.cjs   (CITA_REF=<commit> la corre con apps/web de ese commit.)
-const citas = require('../lib/citas-de-verdad.cjs');
+const citas = require('../lib/citas-de-verdad.cjs'), { baseDelCodigo } = require('../lib/ts-servidor.cjs');
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d).slice(0, 420)}`); } };
 const parte = (t) => console.log(`\n${t}`);
@@ -174,7 +174,7 @@ const parte = (t) => console.log(`\n${t}`);
       const buena = D.find((x) => x.ok), pD = buena ? await T.pago(buena.numero) : null;
       ok(D.filter((x) => x.ok).length === 1 && (await viva(buena.numero)) && (await sims(pmD)).filter((x) => x === 'requires_capture').length === 1, `${rub} · doble toque y el primero falla: la cita del segundo queda con su retención viva`, { D, pD, s: await sims(pmD) });
       // Se pidió guardar y la respuesta se perdió. Si la cita quedó, su retención no se suelta; si la base sigue sin contestar, no se suelta y queda la alerta.
-      const pool = T.DB.db(), conecta = pool.connect.bind(pool);
+      const pool = baseDelCodigo(T.DB).db() /* la del servidor, no la de la prueba */, conecta = pool.connect.bind(pool);
       const pierde = async (guarda, clave2, pm2, t2) => { pool.connect = async (...a) => { const c = await conecta(...a); if (!c || a.length) return c; const q0 = c.query.bind(c); let mio = false;
           c.query = (s, ...r) => { if (typeof s === 'string' && s === 'savepoint retenida') mio = true; if (mio && s === 'commit') { mio = false; return q0(guarda ? 'commit' : 'rollback').then(() => { throw new Error('prueba: se perdió la respuesta'); }); } return q0(s, ...r); };
           const suelta = c.release.bind(c); c.release = (...z) => { c.query = q0; c.release = suelta; return suelta(...z); }; return c; };

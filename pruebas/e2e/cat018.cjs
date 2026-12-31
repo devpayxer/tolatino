@@ -28,6 +28,8 @@ const ir = async (p, url) => { await p.goto(B + url); await p.waitForLoadState('
 const total = (p) => p.locator('[data-resultados]').first().getAttribute('data-resultados').then(Number);
 const tarjetas = (p) => p.locator('[data-tl="TarjetaCategoria"]');
 const fila = (p, nombre) => p.locator('aside[data-tl="ColumnaFiltros"]').getByRole('checkbox', { name: nombre });
+// Con cliente.limpio encendido la página trae `[data-lc]`: se comprueba lo mismo donde lo pone el dibujo nuevo.
+const nuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) || [])[1]);
 
 (async () => {
@@ -41,13 +43,19 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     const NT = await total(p), enBase = Number(sql(`select count(*) from businesses b where b.city_id = 'hzl' and b.category_id = 'NEG-FOOD' and b.status = 'active'`));
     ok(NT > 12 && NT <= enBase, `«${NT} resultados» (la lista sale de la base: ${enBase} negocios activos de Comida en Hazleton)`);
     ok((await tarjetas(p).count()) === 12, '12 tarjetas en la primera página');
+    const limpio = await nuevo(p);
     ok((await p.getByText(`1–12 de ${NT}`).count()) === 1, `«1–12 de ${NT}»`);
     ok(await p.locator('[data-tl="PestanasCategoria"] a').count() === 3 && (await p.locator('[data-tl="FilaIconos"] a').count()) >= 6, 'tres pestañas y su fila de iconos');
     const orden = await tarjetas(p).evaluateAll((L) => L.map((e) => e.getAttribute('data-pro') === '1'));
-    ok(orden.indexOf(false) === -1 || !orden.slice(orden.indexOf(false)).includes(true), 'los Pro primero (la misma tarjeta para todos)');
+    // En la app nueva, en «Relevancia» los abiertos van antes (la tarjeta cerrada dice su estado sobre la foto) y, entre abiertos y entre cerrados, Pro primero.
+    const claves = limpio ? await tarjetas(p).evaluateAll((L) => L.map((e) => (e.querySelector('.lc-tf > em') ? 2 : 0) + (e.getAttribute('data-pro') === '1' ? 0 : 1))) : orden.map((x) => (x ? 0 : 1));
+    ok(claves.every((k, i) => !i || claves[i - 1] <= k), 'los Pro primero (la misma tarjeta para todos)' + (limpio ? ', con los abiertos antes' : ''));
     const xs = await tarjetas(p).evaluateAll((L) => L.slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().top)));
     ok(xs[0] === xs[1] && xs[1] === xs[2], 'tarjetas de 3 por fila');
-    ok((await p.locator('[data-tl="TarjetaCategoria"] a, [data-tl="TarjetaCategoria"] button').count()) === 0, 'la tarjeta es UN solo enlace (sin botones ni enlaces dentro)');
+    // La app nueva suma el corazón de Guardar, fuera del enlace: un solo enlace, sin nada tocable dentro, y ningún otro botón.
+    const dentro = limpio ? await tarjetas(p).evaluateAll((L) => L.filter((e) => e.querySelectorAll('a').length !== 1 || e.querySelector('a a, a button') || [...e.querySelectorAll('button')].some((x) => !x.classList.contains('lc-cora')) || e.querySelectorAll('button.lc-cora').length !== 1).length)
+      : await p.locator('[data-tl="TarjetaCategoria"] a, [data-tl="TarjetaCategoria"] button').count();
+    ok(dentro === 0, 'la tarjeta es UN solo enlace (sin botones ni enlaces dentro)');
     await p.screenshot({ path: OUT + 'cat018-1440.png', fullPage: true });
 
     console.log('2 · Marcar y quitar filtros: contadores, chips, «×», «Borrar todo»');
@@ -65,18 +73,21 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     await p.getByText('Borrar todo', { exact: true }).last().click(); await p.waitForURL((u) => !u.search);
     ok((await p.locator('[data-tl="ChipsMarcados"]').count()) === 0 && (await total(p)) === NT, `«Borrar todo»: sin chips y otra vez ${NT}`);
     // Distancia (un solo valor), Precio y Calificación
-    await p.locator('aside').getByRole('link', { name: '3 mi' }).click(); await p.waitForURL(/f=mi3/);
+    await p.locator('aside').getByRole(limpio ? 'radio' : 'link', { name: '3 mi' }).click(); await p.waitForURL(/f=mi3/);
     ok((await p.locator('[data-tl="ChipsMarcados"]').innerText()).includes('3 mi'), 'Distancia 3 mi → chip «Hasta 3 mi»');
-    await p.locator('aside').getByRole('link', { name: '5 mi' }).click(); await p.waitForURL(/f=mi5/);
+    await p.locator('aside').getByRole(limpio ? 'radio' : 'link', { name: '5 mi' }).click(); await p.waitForURL(/f=mi5/);
     ok(!(await p.url()).includes('mi3'), 'Distancia es de un solo valor (5 mi reemplaza a 3 mi)');
     await ir(p, '/c/comida?f=precio2,r45');
     ok(await total(p) <= NT && (await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 2, 'Precio $$ y 4.5 o más: dos chips');
 
     console.log('3 · Paginación: la página 2 sube a los resultados; cambiar un filtro vuelve a la 1');
     await ir(p, '/c/comida');
-    await p.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Ir a la página 2' }).click(); await p.waitForURL(/p=2/);
-    ok(p.url().includes('#resultados') && (await p.getByText(`13–${Math.min(24, NT)} de ${NT}`).count()) === 1, 'página 2: «13–24 de N» y la dirección lleva #resultados');
-    ok((await p.locator('[data-tl="Paginacion"] a[aria-current="page"]').innerText()) === '2', 'el 2 queda marcado');
+    // La app nueva pagina con «Anterior / Siguiente» y «Página N de M» (sin números sueltos).
+    await p.locator('[data-tl="Paginacion"]').getByRole('link', { name: limpio ? 'Siguiente' : 'Ir a la página 2' }).click(); await p.waitForURL(/p=2/);
+    ok(p.url().includes('#resultados'), 'página 2: la dirección lleva #resultados');
+    ok((await p.getByText(`13–${Math.min(24, NT)} de ${NT}`).count()) === 1, 'página 2: «13–24 de N»');
+    if (limpio) ok((await p.locator('[data-tl="Paginacion"]').innerText()).includes(`Página 2 de ${Math.ceil(NT / 12)}`), 'la página 2 queda dicha');
+    else ok((await p.locator('[data-tl="Paginacion"] a[aria-current="page"]').innerText()) === '2', 'el 2 queda marcado');
     await p.waitForTimeout(700);
     ok(await p.evaluate(() => document.getElementById('resultados').getBoundingClientRect().top < 400), 'cambiar de página sube a los resultados');
     await fila(p, /^Delivery/).click(); await p.waitForURL(/f=delivery/);
@@ -92,7 +103,8 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     ok((await total(p)) === cPais && (await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1, `el primer país: ${cPais} negocios (lo que decía la bandera) y su chip`);
     await ir(p, '/c/comida?tab=lugar');
     await p.locator('[data-tl="FilaIconos"]').getByRole('link', { name: /Food truck/ }).click(); await p.waitForURL(/f=lugar-truck/);
-    const nTruck = await total(p), tr = await tarjetas(p).evaluateAll((L) => L.every((e) => /Food truck/.test(e.innerText)));
+    // La app nueva lo dice «Camión» (español), sobre la foto.
+    const nTruck = await total(p), tr = await tarjetas(p).evaluateAll((L, nueva) => L.every((e) => (nueva ? /^Camión$/m : /Food truck/).test(e.innerText)), limpio);
     ok(nTruck > 0 && tr, `Tipo de lugar › Food truck: ${nTruck} negocios y todas sus tarjetas lo dicen`);
     await ir(p, '/c/comida');
     await p.locator('[data-tl="FilaIconos"]').getByRole('link', { name: 'Tacos' }).click(); await p.waitForURL(/sub=ant-taco/);
@@ -105,9 +117,12 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     const SID = sql(`with x as (insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id) values ('${PRO}', 'NEG-FOOD', 'hzl', now() - interval '1 hour', now() + interval '7 days', 'week', 'activo', 1500, '${PAG}') returning id) select id from x`);
     SIDS.push(SID);
     await ir(p, '/c/comida');
-    ok(await p.locator(`[data-patrocinados][data-bajo] [data-patrocinada="${SID}"]`).isVisible(), 'Patrocinados «bajito» sale sin filtros');
-    const alto = await p.locator('[data-patrocinados][data-bajo]').evaluate((e) => e.getBoundingClientRect().height);
-    ok(alto < 200 && (await p.locator('[data-patrocinados] video').count()) === 0, `más bajito que antes (${Math.round(alto)} px) y sin video`);
+    const caja = limpio ? '[data-patrocinados]' : '[data-patrocinados][data-bajo]';
+    ok(await p.locator(`${caja} [data-patrocinada="${SID}"]`).isVisible(), 'Patrocinados «bajito» sale sin filtros');
+    const alto = await p.locator(caja).evaluate((e) => e.getBoundingClientRect().height);
+    // App nueva: Patrocinados son tarjetas como las de la lista, en UNA sola fila: la sección no pasa de una tarjeta y su título.
+    const tope = limpio ? (await tarjetas(p).evaluateAll((L) => Math.max(...L.filter((e) => !e.closest('[data-patrocinados]')).map((e) => e.getBoundingClientRect().height)))) + 80 : 200;
+    ok(alto < tope && (await p.locator('[data-patrocinados] video').count()) === 0, `más bajito que antes (${Math.round(alto)} px) y sin video`);
     await p.screenshot({ path: OUT + 'cat018-patrocinados-1440.png' });
     await fila(p, /^Recoger/).click(); await p.waitForURL(/f=pickup/);
     ok((await p.locator('[data-patrocinados]').count()) === 0, 'al filtrar, Patrocinados se esconde');
@@ -121,7 +136,8 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     await ir(m, '/c/comida');
     ok(await m.locator('[data-vista="movil"]').count() === 1 && (await tarjetas(m).count()) === 8, 'una sola copia para el teléfono, con 8 tarjetas');
     const NM = await total(m);
-    ok((await m.getByText(`Página 1 de ${Math.ceil(NM / 8)} · 1–8 de ${NM}`).count()) === 1, `«Página 1 de ${Math.ceil(NM / 8)} · 1–8 de ${NM}»`);
+    if (limpio) { ok((await m.locator('[data-tl="Paginacion"]').innerText()).includes(`Página 1 de ${Math.ceil(NM / 8)}`), `«Página 1 de ${Math.ceil(NM / 8)}»`); ok((await m.getByText(`1–8 de ${NM}`).count()) === 1, `«1–8 de ${NM}»`); }
+    else ok((await m.getByText(`Página 1 de ${Math.ceil(NM / 8)} · 1–8 de ${NM}`).count()) === 1, `«Página 1 de ${Math.ceil(NM / 8)} · 1–8 de ${NM}»`);
     ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sin desborde horizontal a 393');
     await m.screenshot({ path: OUT + 'cat018-movil.png', fullPage: true });
     await m.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Siguiente' }).click(); await m.waitForURL(/p=2/);
@@ -134,8 +150,8 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     await m.screenshot({ path: OUT + 'cat018-movil-hoja.png' });
     await hoja.getByRole('checkbox', { name: /^Recoger/ }).click(); await m.waitForURL(/f=pickup/);
     const nP = await total(m);
-    ok(await hoja.isVisible() && (await hoja.getByRole('button', { name: new RegExp(`Ver ${nP} resultado`) }).count()) === 1, `marcar Recoger: la hoja sigue abierta y dice «Ver ${nP} resultados»`);
-    await hoja.getByRole('button', { name: /^Ver \d+ resultado/ }).click();
+    ok(await hoja.isVisible() && (await hoja.getByRole('button', { name: new RegExp(`Ver ${nP} ${limpio ? 'negocio' : 'resultado'}`) }).count()) === 1, `marcar Recoger: la hoja sigue abierta y dice «Ver ${nP} resultados»`);
+    await hoja.getByRole('button', { name: limpio ? /^Ver \d+ negocio/ : /^Ver \d+ resultado/ }).click();
     ok(!(await m.getByRole('dialog').count()) && (await m.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Recoger"]').count()) === 1, 'cerrar con «Ver N resultados»: queda el chip «Recoger ×»');
     ok((await tarjetas(m).count()) === Math.min(8, nP), 'y la lista ya es la filtrada');
 
@@ -143,17 +159,17 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     const e = await ctx(b, false, true);
     await ir(e, '/c/comida');
     const tx = await e.locator('body').innerText();
-    ok(/Filters/.test(tx) && /TYPE OF PLACE|Type of place/i.test(tx) && /How you want it/i.test(tx) && /Sort:/.test(tx) && /results/.test(tx) && /Clear all/.test(tx + 'Clear all'), 'columna, grupos y Ordenar en inglés');
+    ok(/Filters/.test(tx) && /TYPE OF PLACE|Type of place/i.test(tx) && /How you want it/i.test(tx) && (limpio ? /Sort/ : /Sort:/).test(tx) && (limpio ? /All in Food/ : /results/).test(tx) && /Clear all/.test(tx + 'Clear all'), 'columna, grupos y Ordenar en inglés');
     ok(/WHAT ARE YOU CRAVING/i.test(tx) && /BY COUNTRY/i.test(tx), 'pestañas en inglés');
     await e.locator('aside').getByRole('checkbox', { name: /^Pickup/ }).click(); await e.waitForURL(/f=pickup/);
     ok((await e.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Pickup') && (await e.locator('[data-tl="ChipsMarcados"] a[aria-label="Remove Pickup"]').count()) === 1, 'chips en inglés («Remove Pickup»)');
-    await e.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Go to page 2' }).click().catch(() => {});
+    await e.locator('[data-tl="Paginacion"]').getByRole('link', { name: limpio ? 'Next' : 'Go to page 2' }).click().catch(() => {});
     await e.screenshot({ path: OUT + 'cat018-1440-en.png', fullPage: true });
     const me = await ctx(b, true, true);
     await ir(me, '/c/comida');
     ok((await me.locator('[data-tl="Paginacion"]').getByRole('link', { name: 'Next' }).count()) === 1 && /Page 1 of/.test(await me.locator('[data-tl="Paginacion"]').innerText()), 'teléfono en inglés: «Next» y «Page 1 of N»');
     await me.getByRole('button', { name: /^Filters/ }).click();
-    ok(await me.getByRole('dialog').isVisible() && /See \d+ results/.test(await me.getByRole('dialog').innerText()), 'la hoja en inglés: «See N results»');
+    ok(await me.getByRole('dialog').isVisible() && (limpio ? /See \d+ businesses/ : /See \d+ results/).test(await me.getByRole('dialog').innerText()), 'la hoja en inglés: «See N results»');
     await me.screenshot({ path: OUT + 'cat018-movil-en.png' });
 
     ok(!err.length, 'sin errores de página ni de consola' + (err.length ? ': ' + err.slice(0, 3).join(' | ') : ''));

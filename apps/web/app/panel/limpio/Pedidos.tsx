@@ -3,26 +3,29 @@
    (Pedidos.tsx, MercadoPanel.tsx, Apartados.tsx), con sus permisos y sus condiciones: aquí solo se colocan. */
 import { useEffect, useState, type ReactNode } from "react";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { AtrasLimpio, AvanceLimpio, BotonDeFila, BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
-import { usd } from "@/lib/dinero-comun";
+import { AvanceLimpio, BotonLimpio, conCentavos, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { abre } from "@/lib/equipo-partes";
+import { marcadoDe } from "@/lib/pedido-minutos-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { FilaViva } from "@/lib/pedidos";
 import type { Ctx } from "../Panel";
 import { alergiaLinea } from "../AlergiaPanel";
 import { hoyApartados } from "../Apartados";
 import { hoyMercado } from "../MercadoPanel";
-import { hoyTablero, pedidosEsperan, reqRow } from "../Pedidos";
+import { hoyTablero, pedidosEsperan } from "../Pedidos";
 import { tieneCobros } from "../cobros-permiso";
+import { usd2 } from "./nombres";
 
 type Bs = (Bloque | null)[];
 type De<T extends Bloque["type"]> = Extract<Bloque, { type: T }>;
 const GRUPOS = ["nuevos", "preparando", "listos", "camino"] as const;
 type Grupo = (typeof GRUPOS)[number];
-type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null; a?: Accion };
+type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null };
 
+/* Frases seguidas: la que viene vacía no deja un punto suelto. */
+export const junta = (...f: string[]) => f.filter(Boolean).join(". ");
 export const comoLlega = (c: Ctx, x: FilaViva) => {
-  const { E2 } = c, h = x.programado ?? (x.st === "ok" && x.va ? horaDe(c, x.va[1]) : null);
+  const { E2 } = c, h = x.programado ?? (x.st === "ok" && x.va ? horaDe(c, x.va[1]) : x.recoge ?? null);
   return x.modo === "Delivery" ? `Delivery${x.mi != null ? `, ${x.mi} mi` : ""}` : `${E2("Recoger", "Pickup")}${h ? `, ${h}` : ""}`;
 };
 const horaDe = (c: Ctx, iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
@@ -33,27 +36,26 @@ function lineas(c: Ctx): Linea[] {
   for (const x of c.ped?.hoy?.vivos ?? []) {
     const al = x.trae?.alergia === "negocio" ? E2("Petición de alergia: ábrelo para contestar", "Allergy request: open it to answer") : x.trae?.alergia ? E2("Propusiste un cambio. Espera al cliente", "You suggested a change. Waiting on the client")
       : x.trae?.peticion ? frase(alergiaLinea(c, x.trae.peticion)) : x.vaTarde ? E2("Va tarde", "Running late") : x.falta ? E2("Falta quien lo lleve", "Needs someone to take it") : undefined;
-    L.push({ det: `ped:${x.numero}`, g: x.st === "pend" ? "nuevos" : x.st === "ok" ? "preparando" : x.st === "ready" ? "listos" : "camino", n: nombreVisible(x.who, es), t: usd(x.amt),
-      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : x.rep ? E2(`. Lo lleva ${x.rep}`, `. ${x.rep} is taking it`) : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null,
-      a: c.d.soloVer || x.st !== "pend" ? undefined : reqRow(c, x).acts?.[0] }); // el mismo «Aceptar» de Inicio: con un encargo o una petición de alergia no sale, se contesta dentro
+    L.push({ det: `ped:${x.numero}`, g: x.st === "pend" ? "nuevos" : x.st === "ok" ? "preparando" : x.st === "ready" ? "listos" : "camino", n: nombreVisible(x.who, es), t: usd2(x.amt),
+      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : x.rep ? E2(`. Lo lleva ${x.rep}`, `. ${x.rep} is taking it`) : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null }); // sin botón: se acepta en Inicio o dentro del pedido, como en el modelo
   }
   // Mercado y apartados: el estado y su frase son los de sus propias filas.
   const filas = (bs: Bloque[]) => new Map(bs.flatMap((b) => (b.type === "rows" ? b.items.map((f): [string, Fila] => [String(f.key), f]) : [])));
   const M = c.mped?.hoy ?? [], fm = M.length ? filas(hoyMercado(c)) : null;
-  for (const x of M) L.push({ det: `merc:${x.numero}`, g: x.st === "pending" ? "nuevos" : x.st === "done" ? "ya" : x.detalle === "listo" ? "listos" : x.detalle === "camino" ? "camino" : "preparando", n: x.who, t: usd(x.est),
-    sub: `${x.modo === "delivery" ? "Delivery" : E2("Recoger", "Pickup")}, ${x.cuando}`, li: `${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")}. ${frase(fm?.get(x.numero)?.tag ?? "")}` });
+  for (const x of M) L.push({ det: `merc:${x.numero}`, g: x.st === "pending" ? "nuevos" : x.st === "done" ? "ya" : x.detalle === "listo" ? "listos" : x.detalle === "camino" ? "camino" : "preparando", n: x.who, t: usd2(x.est),
+    sub: `${x.modo === "delivery" ? "Delivery" : E2("Recoger", "Pickup")}, ${x.cuando}`, li: junta(`${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")}`, frase(fm?.get(x.numero)?.tag ?? "")) });
   const A = c.citas?.apartados ?? [], fa = A.length ? filas(hoyApartados(c)) : null;
   for (const x of A) { const f = fa?.get(x.numero), partes = String(f?.s ?? "").split(" · ").slice(1);
     L.push({ det: `apt:${x.numero}`, g: x.st === "pending" || x.st === "change_proposed" ? "nuevos" : x.st === "done" ? "ya" : x.etapa === "on_the_way" ? "camino" : x.etapa === "ready" || (!x.ship && !x.encargo) ? "listos" : "preparando",
-      n: x.cliente, t: usd(x.tot), sub: `${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")}${partes.length ? `, ${partes.join(", ")}` : ""}`, li: frase(f?.tag ?? "") }); }
+      n: x.cliente, t: usd2(x.tot), sub: `${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")}${partes.length ? `, ${partes.join(", ")}` : ""}`, li: frase(f?.tag ?? "") }); }
   return L;
 }
 
+const BUSCANDO = /[?&](h|q|m|l|p|antes)=/;
 export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
-  const { E2 } = c, H = c.ped?.hoy, tablero = !!H && /[?&](h|q|m|l|p|antes)=/.test(c.consulta ?? ""), L = lineas(c), ya = L.filter((x) => x.g === "ya");
+  const { E2 } = c, H = c.ped?.hoy, tablero = !!H && BUSCANDO.test(c.consulta ?? ""), L = lineas(c), ya = L.filter((x) => x.g === "ya");
   const nom: Record<Grupo, string> = { nuevos: E2("Nuevos", "New"), preparando: E2("Preparando", "Preparing"), listos: E2("Listos", "Ready"), camino: E2("En camino", "On the way") };
-  const Fila1 = (x: Linea) => x.a ? <div key={x.det} className="lm-orc" data-on={c.ruta.det === x.det ? "" : undefined}>{Caja(x)}<BotonDeFila a={x.a} fila={x.det} /></div> : Caja(x);
-  const Caja = (x: Linea) => (
+  const Fila1 = (x: Linea) => (
     <button key={x.det} type="button" className="lm-or" data-nuevo={x.g === "nuevos" ? "" : undefined} aria-current={c.ruta.det === x.det ? "true" : undefined} onClick={() => c.det(x.det)}>
       <span className="lm-fl"><b>{x.n}</b><b>{x.t}</b></span><p>{x.sub}</p>{x.li ? <p>{x.li}</p> : null}{x.al ? <p className="lm-al">{x.al}</p> : null}
       {x.va ? <AvanceLimpio pct={x.g === "nuevos" ? 100 - avance(x.va, c.ahora) : avance(x.va, c.ahora)} ambar={x.g === "nuevos"} /> : null}
@@ -80,6 +82,13 @@ function Contesta({ c, va }: { c: Ctx; va: [string, string] }) {
   return <AvanceLimpio ambar pct={100 - avance(va, t)} t={s >= 3600 ? c.E2(`Contesta antes de las ${l}`, `Reply before ${l}`) : c.E2(`Contesta en ${l}`, `Reply within ${l}`)} />;
 }
 
+/* «¿En cuánto está listo?»: como en el modelo. Si faltan más de 45 minutos sale primero el tiempo que ya se calculó, marcado. */
+function EnCuantoEsta({ c }: { c: Ctx }) {
+  const x = c.ped!.det!, q = x.enCuanto; if (!q) return null;
+  const k = `min:${x.numero}`, m = marcadoDe(q), on = (c.ui[k] as number | undefined) ?? m;
+  return <PanelBloquesLimpio bloques={[{ type: "chips", k: c.E2("¿En cuánto está listo?", "How soon is it ready?"), items: [...(m ? [] : [0]), ...q.min].map((n) => ({ l: `${n || q.falta} min`, v: on === n ? "selected" : "filter", onClick: () => c.setUi({ [k]: n }) })) }]} atras="" />;
+}
+
 const clic = (a: Accion | undefined, c: Ctx) => ({ disabled: c.pending || a?.off, onClick: () => a?.onClick?.() });
 /* «Quién lo lleva»: quien ya lo tiene, la oferta abierta o a quién dárselo. */
 function Quien({ c, bs }: { c: Ctx; bs: Bloque[] }) {
@@ -103,28 +112,29 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
   const { E2, es } = c, x = c.ped!.det!, bs = bloques.filter((b): b is Bloque => !!b), de = (...k: string[]) => bs.filter((b) => b.lim && k.includes(b.lim)), at = E2("Atrás", "Back");
   const iC = bs.findIndex((b) => b.lim === "cuenta"), suelto = (b: Bloque) => !b.lim, antes = bs.slice(0, Math.max(0, iC)).filter(suelto), despues = bs.slice(iC + 1).filter(suelto);
   const v = c.ped?.hoy?.vivos?.find((z) => z.numero === x.numero), vivo = ["pend", "ok", "ready", "out"].includes(x.st), del = x.modo === "Delivery", mi = x.entrega?.to?.mi ?? x.entrega?.cerca?.mi ?? null;
-  // «Listo» en un delivery solo existe cuando el servidor lo acepta (cambiarPaso): un encargo o con DoorDash pedido. El que lleva tu equipo pasa de Preparando a En camino.
-  const conListo = !del || !!x.encargo || !!x.drive?.vivo || x.st === "ready", pasos = [E2("Nuevo", "New"), E2("Preparando", "Preparing"), ...(conListo ? [E2("Listo", "Ready")] : []), ...(del ? [E2("En camino", "On the way")] : [])], ya = x.st === "pend" ? 0 : x.st === "ok" ? 1 : x.st === "ready" ? 2 : pasos.length - 1;
+  // Los del modelo: tres para recoger y cuatro en un delivery. El que lleva tu equipo no se marca listo aparte (cambiarPaso): al salir en camino, los dos quedan hechos.
+  const pasos = [E2("Nuevos", "New"), E2("Preparando", "Preparing"), E2("Listos", "Ready"), ...(del ? [E2("En camino", "On the way")] : [])], ya = x.st === "pend" ? 0 : x.st === "ok" ? 1 : x.st === "ready" ? 2 : pasos.length - 1;
   const sinQuien = !de("lleva").length && de("quien", "nadie", "oferta").length > 0; // con «¿Quién lo lleva?» abierto, eso es lo primero: «Salió en camino» no compite
   const cu = de("cuenta")[0] as De<"rows"> | undefined, items = cu?.items.slice(0, -1) ?? [], pagoL = (de("cab").find((b) => b.type === "kv") as De<"kv"> | undefined)?.items[2]?.v, q = c.ped?.queda, cobrado = !!x.pago && tieneCobros(c) && x.pago.estado === "captured";
-  const cta: [string, string, boolean?][] = [[E2("Comida", "Food"), usd(x.sub)], ...(del ? [["Delivery", usd(x.envio)] as [string, string]] : []), ...(x.propina ? [[E2("Propina", "Tip"), usd(x.propina)] as [string, string]] : []), ...(x.cupon ? [[`${E2("Cupón", "Coupon")} ${x.cupon.code}`, `−${usd(x.cupon.cents)}`] as [string, string]] : []),
-    [E2("Impuesto", "Tax"), usd(x.tax)], ...(x.servicio ? [[E2("Cargo de To’Latino", "To’Latino fee"), usd(x.servicio)] as [string, string]] : []), [cobrado ? E2("Pagó con tarjeta", "Paid by card") : "Total", usd(x.amt), true],
+  const cta: [string, string, boolean?][] = [[E2("Comida", "Food"), usd2(x.sub)], ...(del ? [["Delivery", usd2(x.envio)] as [string, string]] : []), ...(x.propina ? [[E2("Propina", "Tip"), usd2(x.propina)] as [string, string]] : []), ...(x.cupon ? [[`${E2("Cupón", "Coupon")} ${x.cupon.code}`, `−${usd2(x.cupon.cents)}`] as [string, string]] : []),
+    [E2("Impuesto", "Tax"), usd2(x.tax)], ...(x.servicio ? [[E2("Cargo de To’Latino", "To’Latino fee"), usd2(x.servicio)] as [string, string]] : []), [cobrado ? E2("Pagó con tarjeta", "Paid by card") : "Total", usd2(x.amt), true],
     // Desde lo que pagó con tarjeta: cada línea resta y la suma da lo que queda (lib/pedidos.ts › quedaDelPedido).
-    ...(q ? [...(q.cobrado === x.amt ? [] : [[E2("Cobrado en su tarjeta", "Charged to their card"), usd(q.cobrado)]]), ...(q.dev ? [[E2("Devuelto", "Refunded"), `−${usd(q.dev)}`]] : []), ...(q.serv ? [[E2("Cargo de To’Latino, no es tuyo", "To’Latino fee, not yours"), `−${usd(q.serv)}`]] : []),
-      [E2("Comisión", "Commission"), `−${usd(q.com)}`], [E2("Te queda", "You keep"), usd(q.neto), true]] as [string, string, boolean?][] : [])];
+    ...(q ? [...(q.cobrado === x.amt ? [] : [[E2("Cobrado en su tarjeta", "Charged to their card"), usd2(q.cobrado)]]), ...(q.dev ? [[E2("Devuelto", "Refunded"), `−${usd2(q.dev)}`]] : []), ...(q.serv ? [[E2("Cargo de To’Latino, no es tuyo", "To’Latino fee, not yours"), `−${usd2(q.serv)}`]] : []),
+      [E2("Comisión", "Commission"), `−${usd2(q.com)}`], [E2("Te queda", "You keep"), usd2(q.neto), true]] as [string, string, boolean?][] : [])];
   const pieF = de("pieF")[0] as De<"acts"> | undefined, pie = de("pie") as De<"acts">[], links = de("enlace") as De<"acts">[], can = de("cancela") as De<"acts">[], fin = de("fin");
   const botones: { a: Accion; v: string; ancho?: boolean }[] = pieF ? [{ a: { ...pieF.items[1]!, l: E2("Volver", "Go back") }, v: "secondary" }, { a: pieF.items[0]!, v: "danger", ancho: true }]
     : pie.flatMap((b) => b.items).sort((a, b) => Number(a.v === "primary") - Number(b.v === "primary")).map((a) => ({ a, v: a.v === "primary" && !sinQuien ? "primary" : "secondary", ancho: a.v === "primary" }));
   return (<>
     <div className="lm-rueda">
       {cerrar}
-      <div><div className="lm-fl"><h1 className="lm-h1">{nombreVisible(x.who, es)}</h1><b className="lm-h1">{usd(x.amt)}</b></div>
-        <p className="lm-in">{del ? `Delivery${mi != null ? `, ${mi} mi` : ""}` : E2("Recoger", "Pickup")}. {x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}. ` : ""}#{x.numero}</p></div>
+      <div><div className="lm-fl"><h1 className="lm-h1">{nombreVisible(x.who, es)}</h1><b className="lm-h1">{usd2(x.amt)}</b></div>
+        <p className="lm-in">{!del && !x.encargo && v ? comoLlega(c, v) : del ? `Delivery${mi != null ? `, ${mi} mi` : ""}` : E2("Recoger", "Pickup")}. {x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}. ` : ""}#{x.numero}</p></div>
       {vivo ? <PasosLimpio pasos={pasos} ya={ya} l={E2("Cómo va el pedido", "Order progress")} /> : <div className="lm-nt"><span>{es ? x.s.es : x.s.en}</span></div>}
       {x.st === "pend" && v?.va ? <Contesta c={c} va={v.va} /> : x.st === "ok" && v?.va ? <AvanceLimpio pct={avance(v.va, c.ahora)} t={E2(`Listo a las ${horaDe(c, v.va[1])}`, `Ready at ${horaDe(c, v.va[1])}`)} /> : null}
+      {x.st === "pend" && !pieF ? <EnCuantoEsta c={c} /> : null}
       <PanelBloquesLimpio bloques={antes} atras={at} />
       <Quien c={c} bs={bs} />
-      <div>{items.map((l, i) => l.img ? <PanelBloquesLimpio key={i} bloques={[{ type: "rows", items: [l] }]} atras={at} /> : <div key={i} className="lm-li"><span>{l.t.replace(" × ", " ")}{l.s ? <small>{l.s}</small> : null}</span><span>{l.r}</span></div>)}</div>
+      <div>{items.map((l, i) => l.img ? <PanelBloquesLimpio key={i} bloques={[{ type: "rows", items: [l] }]} atras={at} /> : <div key={i} className="lm-li"><span>{l.t.replace(" × ", " ")}{l.s ? <small>{l.s}</small> : null}</span><span>{conCentavos(String(l.r ?? ""))}</span></div>)}</div>
       {x.nota ? <div className="lm-nt" data-t="warn"><span>{x.nota}</span></div> : null}
       <div className="lm-cu2">{cta.map(([l, m, b], i) => <div key={i} data-b={b ? "" : undefined}><span>{l}</span><span>{m}</span></div>)}{pagoL ? <div><span>{E2("Pago", "Payment")}</span><span>{pagoL}</span></div> : null}</div>
       <PanelBloquesLimpio bloques={de("dir")} atras={at} />
@@ -133,7 +143,7 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
       {pieF || (!links.length && !can.length) ? null : <div className="lm-lks">{links.flatMap((b) => b.items).map((a) => <button key={a.l} type="button" className="lm-lk" {...clic(a, c)}>{a.l}</button>)}{can.flatMap((b) => b.items).map((a) => <button key={a.l} type="button" className="lm-lk" data-rojo="" {...clic(a, c)}>{a.l}</button>)}</div>}
       {fin.length ? <details><summary className="lm-lk" style={{ listStyle: "none", cursor: "pointer" }}>{E2("Ver el historial", "See the history")}</summary><PanelBloquesLimpio bloques={fin.map((b) => ({ ...b, k: undefined }) as Bloque)} atras={at} /></details> : null}
     </div>
-    {botones.length ? <div className="lm-pie">{botones.map(({ a, v: vv, ancho }) => <BotonLimpio key={a.l} v={vv} grande ancho={ancho} {...clic(a, c)}>{a.l}</BotonLimpio>)}</div> : null}
+    {botones.length ? <div className="lm-pie">{botones.map(({ a, v: vv, ancho }) => <BotonLimpio key={a.l} v={vv} grande ancho={ancho} {...clic(a, c)}>{a.l.replace(/\$[\d,]+$/, conCentavos)}</BotonLimpio>)}</div> : null}
   </>);
 }
 
@@ -143,12 +153,15 @@ export function DetalleLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cer
   return <div className="lm-rueda">{cerrar}<PanelBloquesLimpio bloques={bloques.map((b) => (b?.type === "head" ? { ...b, onBack: undefined } : b))} atras={c.E2("Atrás", "Back")} /></div>;
 }
 export function PantallaPedidos({ c, extra, D, tras }: { c: Ctx; extra: Bs; D: Bs | null; tras: ReactNode }) {
+  // En computadora se entra con el primer pedido nuevo ya abierto, como en el modelo. Solo se mira: reemplaza la dirección (así «atrás» del navegador sale de Pedidos) y no contesta nada. Buscando o viendo los terminados, y a To'Latino mirando el panel, no.
+  const { det } = c, primero = c.desk && !D && !c.ruta.det && !c.d.soloVer && !BUSCANDO.test(c.consulta ?? "") ? lineas(c).find((x) => x.g === "nuevos")?.det ?? null : null;
+  useEffect(() => { if (primero) det(primero, true); }, [primero, det]);
   const { E2 } = c, titulo = E2("Pedidos", "Orders"), puedeAj = abre(c.d, "cat");
-  const cerrar = c.desk ? null : <button type="button" className="lm-lk" onClick={c.closeDet} style={{ alignSelf: "flex-start" }}><Trazo d="atras" /> {titulo}</button>;
+  const cerrar = c.desk ? null : <button type="button" className="lm-vol" onClick={c.closeDet}><Trazo d="atras" /> {titulo}</button>;
   return (
     <div className="lm-dos">
       {c.desk || !D ? <div className="lm-iz"><div className="lm-cb"><div><h1 className="lm-h1">{titulo}</h1></div>{puedeAj ? <button type="button" className="lm-lk" onClick={() => c.go("mod", "pedidos")}>{E2("Ajustes", "Settings")}</button> : null}</div>{tras}<ListaPedidos c={c} extra={extra} /></div> : null}
       {D ? <aside className="lm-de" data-screen-label="Panel v2 · detalle"><DetalleLimpio c={c} bloques={D} cerrar={cerrar} /></aside>
-        : c.desk ? <div className="lm-de"><div className="lm-vac" style={{ margin: "auto" }}><IconoLimpio k="pedidos" n={64} /><b>{E2("Escoge un pedido", "Pick an order")}</b><p>{E2("Aquí ves lo que pidió y lo que sigue.", "Here you see what they ordered and what comes next.")}</p></div></div> : null}
+        : c.desk ? <div className="lm-de">{primero ? null : <div className="lm-vac" style={{ margin: "auto" }}><IconoLimpio k="pedidos" n={64} /><b>{E2("Escoge un pedido", "Pick an order")}</b><p>{E2("Aquí ves lo que pidió y lo que sigue.", "Here you see what they ordered and what comes next.")}</p></div>}</div> : null}
     </div>);
 }

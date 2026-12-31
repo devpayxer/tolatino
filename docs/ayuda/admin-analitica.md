@@ -132,8 +132,9 @@ días y toda la historia una vez al día, de madrugada):
   aceptó (personas distintas). Los cobros de un plan ya contratado no cuentan como un pedido nuevo.
 - **Vistas de fichas** y **sin repetidos** (una vez por persona o teléfono y día; el sistema guarda solo una huella que cambia cada día y la suelta a
   los 2 días). Los robots y la gente del propio negocio no cuentan.
-- **«Llamar» en una semilla:** cuántas veces tocaron Llamar en un negocio que un vecino recomendó y que todavía no reclamó su página, en cuántas semillas,
-  las reclamadas del período y **las semillas que más llaman** (para salir a buscarlas).
+- **«Reclamar» en una semilla:** cuántas veces tocaron Reclamar en un negocio que un vecino recomendó y que todavía no reclamó su página, en cuántas semillas,
+  las reclamadas del período y **las semillas que más tocan** (para salir a buscarlas). El contacto que dejó quien lo recomendó solo lo ve el equipo, en su caso de
+  Recomendaciones.
 
 ## Búsquedas sin resultado
 En **Búsquedas sin oferta**, además de los avisos pedidos, sale lo que se **buscó y no encontró nada** en 30 días, en personas distintas. Solo lo que

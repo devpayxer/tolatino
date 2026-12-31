@@ -17,7 +17,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
-const REF_MAX = 80, OTRA = "otra";
+export const REF_MAX = 80, OTRA = "otra";
 const VACIA: ValorDir = { calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null };
 
 /* El estado de la zona de UN lugar (k = claveLugar de ese lugar; la referencia no cuenta). Quien la usa lo compara con el lugar que tiene: si no es el mismo,
@@ -34,7 +34,9 @@ export function textoLugar(v: EntradaLugar | null, dirs: DirGuardada[]): string 
   return `${v.street.trim()}, ${v.zip}${ref}`;
 }
 
-export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo: titulo0, ayuda: ayuda0, onEntrar, zona, persona = false, destino = false }: {
+/* 30 dic (MG) · Lo que se elige, la zona y lo que se entrega: lo comparten LugarCarro y la vista del diseño nuevo (n/[id]/limpio/LugarL.tsx). */
+export type PropsLugar = Parameters<typeof useLugarCarro>[0];
+export function useLugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo: titulo0, ayuda: ayuda0, onEntrar, zona, persona = false, destino = false }: {
   es: boolean; dirs: DirGuardada[]; valor: EntradaLugar | null; onValor: (v: EntradaLugar | null) => void; centro?: [number, number] | null; error?: string; titulo?: { es: string; en: string };
   /* Reemplaza la línea de ayuda de abajo del título (la emergencia no manda a un mecánico: manda ayuda). */
   ayuda?: { es: string; en: string };
@@ -94,6 +96,16 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
   };
   const elegir = (s: string) => { if (onEntrar) return onEntrar(); setSel(s); emitir(s, nueva, ref); };
 
+  const tituloL = titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is");
+  const ayudaL = ayuda ? (es ? ayuda.es : ayuda.en) : E2("Van a donde está. Elige una dirección tuya o escribe otra.", "They come to where it is. Pick one of your addresses or type another.");
+  const otraL = persona ? E2("Escribe la dirección a donde van", "Type the address they go to") : destino ? E2("Escribe la dirección a donde va el carro", "Type the address where the car is going") : E2("Escribe la dirección donde está el carro", "Type the address where the car is");
+  const marcoL = persona ? "A dónde van · otra dirección" : destino ? "A dónde va tu carro · otra dirección" : "Dónde está tu carro · otra dirección", etiquetaL = persona ? E2("CALLE Y NÚMERO", "STREET AND NUMBER") : destino ? E2("CALLE Y NÚMERO A DONDE VA EL CARRO", "STREET AND NUMBER WHERE THE CAR IS GOING") : E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS");
+  const ningunaL = !zona ? "" : dirs.length === 1 ? E2(`Tu dirección guardada queda fuera de la zona de ${zona.negocio}.`, `Your saved address is outside ${zona.negocio}'s area.`) : E2(`Tus direcciones guardadas quedan fuera de la zona de ${zona.negocio}.`, `Your saved addresses are outside ${zona.negocio}'s area.`), ejRef = persona ? E2("Ej.: apartamento 2, timbre de abajo", "E.g. apartment 2, lower doorbell") : E2("Ej.: frente al portón azul, nivel 2 del parqueo", "E.g. in front of the blue gate, level 2 of the parking");
+  return { es, dirs, centro, error, onEntrar, zona, E2, rotulo, idRef, volver, fueraZona, usables, sel, nueva, setNueva, ref, setRef, estado, kNueva, setOtraVez, emitir, elegir, tituloL, ayudaL, otraL, marcoL, etiquetaL, ningunaL, ejRef };
+}
+
+export function LugarCarro(p: PropsLugar) {
+  const { es, dirs, centro, error, onEntrar, zona, E2, rotulo, idRef, volver, fueraZona, usables, sel, nueva, setNueva, ref, setRef, estado, kNueva, setOtraVez, emitir, elegir, tituloL, ayudaL, otraL, marcoL, etiquetaL, ningunaL, ejRef } = useLugarCarro(p);
   const fila = (id: string, rot: string, sub: string, icono: string, off = false) => {
     const on = sel === id;
     return (
@@ -109,10 +121,10 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
   return (
     <div data-pieza="lugar-carro" className="flex flex-col gap-3.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div>
-        <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is")}</div>
-        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ayuda ? (es ? ayuda.es : ayuda.en) : E2("Van a donde está. Elige una dirección tuya o escribe otra.", "They come to where it is. Pick one of your addresses or type another.")}</div>
+        <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{tituloL}</div>
+        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ayudaL}</div>
       </div>
-      <div role="radiogroup" aria-label={titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is")} className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label={tituloL} className="flex flex-col gap-2">
         {dirs.map((d) => {
           const sub = `${d.street}${d.apt ? `, ${d.apt}` : ""}, ${d.zip}`;
           return (
@@ -132,15 +144,15 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
         })}
         {zona && dirs.some((d) => fueraZona(d)) && usables === 0 && sel !== OTRA && (
           <div data-ninguna-zona className="flex flex-wrap items-center gap-x-2 px-1 text-[12px] font-medium leading-[1.45] text-ink/60">
-            <span>{dirs.length === 1 ? E2(`Tu dirección guardada queda fuera de la zona de ${zona.negocio}.`, `Your saved address is outside ${zona.negocio}'s area.`) : E2(`Tus direcciones guardadas quedan fuera de la zona de ${zona.negocio}.`, `Your saved addresses are outside ${zona.negocio}'s area.`)}</span>
+            <span>{ningunaL}</span>
             <button type="button" onClick={() => elegir(OTRA)} className="inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Escribir otra dirección", "Type another address")}</button>
           </div>
         )}
-        {fila(OTRA, E2("Otra dirección", "Another address"), persona ? E2("Escribe la dirección a donde van", "Type the address they go to") : destino ? E2("Escribe la dirección a donde va el carro", "Type the address where the car is going") : E2("Escribe la dirección donde está el carro", "Type the address where the car is"), "pin")}
+        {fila(OTRA, E2("Otra dirección", "Another address"), otraL, "pin")}
       </div>
       {sel === OTRA && (
-        <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco={persona ? "A dónde van · otra dirección" : destino ? "A dónde va tu carro · otra dirección" : "Dónde está tu carro · otra dirección"}
-          etiqueta={persona ? E2("CALLE Y NÚMERO", "STREET AND NUMBER") : destino ? E2("CALLE Y NÚMERO A DONDE VA EL CARRO", "STREET AND NUMBER WHERE THE CAR IS GOING") : E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
+        <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco={marcoL}
+          etiqueta={etiquetaL} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
       )}
       {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e === "no" && estado.red && (
         <button type="button" data-zona-reintentar onClick={() => setOtraVez((x) => x + 1)} className="min-h-11 self-start px-1 text-[13px] font-bold text-action">{E2("Reintentar", "Try again")}</button>
@@ -154,7 +166,7 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
         <div className="flex justify-between gap-2.5"><label htmlFor={idRef} className={K}>{E2("REFERENCIA · OPCIONAL", "REFERENCE · OPTIONAL")}</label><span className="font-mono text-[9.5px] font-semibold text-ink/60">{ref.length}/{REF_MAX}</span></div>
         <input id={idRef} value={ref} maxLength={REF_MAX} onChange={(e) => { if (onEntrar) return onEntrar(); const x = e.target.value.slice(0, REF_MAX); setRef(x); emitir(sel, nueva, x); }}
           onPointerDown={() => { if (onEntrar) onEntrar(); }}
-          placeholder={persona ? E2("Ej.: apartamento 2, timbre de abajo", "E.g. apartment 2, lower doorbell") : E2("Ej.: frente al portón azul, nivel 2 del parqueo", "E.g. in front of the blue gate, level 2 of the parking")}
+          placeholder={ejRef}
           className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" />
       </div>
       {error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null}

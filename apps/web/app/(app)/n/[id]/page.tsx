@@ -1,3 +1,5 @@
+import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -17,7 +19,7 @@ import { oficiosPublico } from "@/lib/oficios-publico";
 import { saludPublico } from "@/lib/salud-publico";
 import { proPublico } from "@/lib/pro-publico";
 import { tiendaPublica } from "@/lib/rentas";
-import { vitrinaTienda } from "@/lib/tienda-vitrina";
+import { seccionesTienda, vitrinaTienda } from "@/lib/tienda-vitrina";
 import { horasApartado, pagoRecogerDe, tiendaMia, tiendaPopulares, tiendaVenta } from "@/lib/apartados";
 import { reglaPlan } from "@/lib/layaway";
 import { mercPublico } from "@/lib/merc-publico";
@@ -45,15 +47,18 @@ import { PieWeb } from "../../_legal/PieWeb";
 import { ubicacion } from "@/lib/ubicacion";
 import { Ficha } from "./Ficha";
 import { FichaNueva } from "./FichaNueva";
+import { FichaLimpia } from "./limpio/Puerta";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { CamionEntrada, FogonEntrada, PastelesEntrada, SemanaEntrada } from "./limpio/Entradas";
 import { fogonDeFicha } from "@/lib/fogon-cliente";
 import { pastelesDe } from "@/lib/medida";
-import { PastelesPieza } from "./PastelesPieza";
+import { PastelesPieza as PastelesPiezaDeSiempre } from "./PastelesPieza";
 import { semanaEnFicha } from "@/lib/semana";
 import { camionEnFicha } from "@/lib/camion";
-import { CamionPieza } from "./Paradas";
+import { CamionPieza as CamionPiezaDeSiempre } from "./Paradas";
 import { diaTexto, horaPared } from "@/lib/encargos-comun";
-import { SemanaPieza } from "./SemanaPieza";
-import { FogonPieza } from "./FogonPieza";
+import { SemanaPieza as SemanaPiezaDeSiempre } from "./SemanaPieza";
+import { FogonPieza as FogonPiezaDeSiempre } from "./FogonPieza";
 import { CFG_FICHA } from "@/lib/ficha-nueva";
 import { BASE_URL } from "@/lib/correo";
 import { auditar, staff } from "@/lib/admin";
@@ -270,6 +275,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const num = (x?: string) => (x && /^\d{1,4}$/.test(x) ? Number(x) : undefined);
   // C-007 · el interruptor de Configuración › Negocios (0170): con 0, todos los Pro vuelven a la ficha de siempre al momento.
   const fichaNueva = f.pro && CFG_FICHA[f.cat] ? (await valor("ficha_nueva_pro")) === 1 : false;
+  const limpio = await clienteLimpio();
+  const secciones = limpio && f.cat === "NEG-TIENDA" ? await seccionesTienda(f.id) : [];
+  // 30 dic (MG) · Las entradas de Comida con el diseño nuevo: mismas props y mismos enlaces (limpio/Entradas.tsx).
+  const CamionPieza = limpio ? CamionEntrada : CamionPiezaDeSiempre, FogonPieza = limpio ? FogonEntrada : FogonPiezaDeSiempre, SemanaPieza = limpio ? SemanaEntrada : SemanaPiezaDeSiempre, PastelesPieza = limpio ? PastelesEntrada : PastelesPiezaDeSiempre;
   const rsvInicial = { p: num(sp.p), i: num(sp.d), h: num(sp.h), editar: sp.editar && /^R-\d{1,10}$/.test(sp.editar) ? sp.editar : undefined };
   const t = (await textosT(lang)).ficha;
   // F-3 · La venta con fecha abierta, encima del menú (solo comida).
@@ -299,7 +308,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {vistaEquipo ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
     {vistaEquipo ? <AvisoEquipo es={lang === "es"} estado={f.situacion} /> : null}
     {/* C-005 · Ficha nueva (cambios.md · paquete C-005 → C-008): solo Pro y solo las categorías que ya tienen su versión nueva. Free sigue con la de siempre. */}
-    {f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
+    {/* 30 dic (LV, MG) · La página nueva (Pro y Free), solo con cliente.limpio encendido; se baja aparte (limpio/Puerta.tsx). Apagado, las dos de siempre. */}
+    {limpio ? <FichaLimpia secciones={secciones} fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
+      noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
+      dib={ofi ? { fotos: <DibujoCliente k="k-recibo" n={44} />, compara: <DibujoCliente k={ofi.rubro === "auto" ? "i-ac-taller" : "i-hc-handy"} n={44} />, pieza: <DibujoCliente k="i-ac-piezas" n={44} />, mover: <DibujoCliente k="i-truck" n={44} /> } : merc ? { compra: <IconoCliente k="mercado" n={92} /> } : menu ? { compra: <DibujoCliente k="k-pedidos" n={92} /> } : undefined}
+      sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial} t={{}} /> : null}
+    {limpio ? null : <>{f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
       <FichaNueva fogon={fogon} camion={piezaCam} fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
         noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
         sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}
@@ -342,7 +356,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         relSub: t.relSub.replace("{n}", f.nombre),
       }}
     />
-    )}
+    )}</>}
     <PieWeb />
     </>
   );

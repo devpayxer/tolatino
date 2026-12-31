@@ -75,7 +75,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const del = !!caso && (await db().query<{ del: boolean }>(`select hilo_reservado($1::bigint) as del`, [m.hilo])).rows[0]?.del !== false;
       if (caso && colas.includes(caso.q as (typeof colas)[number])) {
         if (del && !(await casoAbierto(s.id, "chat_thread", m.hilo))) return no();
-        ver = () => tx((c) => auditar(c, { actor: s.id, action: "mensajes.foto.ver", targetKind: "chat_message", targetId: m.msg, city: m.city, after: { foto: id, por: caso.q === "medios" ? "foto en revisión" : "conversación reportada" } }));
+        ver = () => tx((c) => auditar(c, { actor: s.id, action: "mensajes.foto.ver", targetKind: "chat_message", targetId: m.msg, city: m.city, after: { foto: id, hilo: m.hilo, por: caso.q === "medios" ? "foto en revisión" : "conversación reportada" } }));
         ok = true;
       }
     }

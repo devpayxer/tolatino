@@ -13,12 +13,14 @@ import type { AntesDeBorrar, NegocioQueQueda } from "@/lib/borrar-resumen";
 import { borrarCancelar, borrarCodigo, borrarConfirmar, borrarConLlave, borrarRetoLlave } from "../../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useLimpio, useRotulo } from "../../limpio/Interruptor";
 
 type Resumen = Omit<AntesDeBorrar, "negocios"> & { negocios: (NegocioQueQueda & { traspaso: "offered" | "accepted" | null })[] };
 const GRIS = { ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)" };
 
 export function Borrar({ d, tel, es, yo, pruebas, llave = false, r: R }: { r: Resumen; d: { d: string | null; admin: boolean }; tel: string; es: boolean; yo: Yo; pruebas: boolean; llave?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const [step, setStep] = useState(1), [why, setWhy] = useState(""), [code, setCode] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [prueba, setPrueba] = useState<string | null>(null);
   const dia = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "long" }).format(new Date(iso));
@@ -44,7 +46,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false, r: R }: { r: Re
     }
     if (R.curso.length) {
       out.push({ type: "sec", t: E2("Lo que tienes en curso", "What you have in progress"), fs: "14px" });
-      out.push({ type: "rows", rows: R.curso.map((x) => ({ key: `${x.href}:${x.numero}`, ic: "bag", ...GRIS, t: `${es ? x.l.es : x.l.en} · ${x.numero}`, s: x.negocio?.toUpperCase(),
+      out.push({ type: "rows", rows: R.curso.map((x) => ({ key: `${x.href}:${x.numero}`, ic: "bag", ...GRIS, t: `${es ? x.l.es : x.l.en} · ${x.numero}`, s: x.negocio ? u(x.negocio) : undefined,
         tag: x.aceptado ? [E2("SIGUE", "CONTINUES"), "signal"] as [string, string] : [E2("SE CANCELA", "GETS CANCELED"), "danger"] as [string, string], ...(x.href ? { chev: true, on: () => router.push(x.href) } : {}) })) });
       if (R.cursoN > R.curso.length) out.push({ type: "more", l: E2(`Ver los otros ${R.cursoN - R.curso.length} en Mi cuenta`, `See the other ${R.cursoN - R.curso.length} in My account`), on: () => router.push("/cuenta") });
     }
@@ -88,7 +90,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false, r: R }: { r: Re
     ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   };
   const paso = (n: number, l: string) => ({ ic: step > n ? "check" : String(n) === "1" ? "help" : n === 2 ? "info" : "lock", ibg: step > n ? "rgba(0,229,196,.16)" : step === n ? undefined : "rgba(11,14,18,.05)", ifg: step > n ? "var(--tl-open-text)" : step === n ? undefined : "rgba(11,14,18,.6)", t: l, s: `${E2("PASO", "STEP")} ${n} ${E2("DE", "OF")} 3` });
-  const B: Bloque[] = [{ type: "rows", rows: [paso(1, E2("Por qué te vas", "Why you are leaving")), paso(2, E2("Qué pasa con tu cuenta", "What happens to your account")), paso(3, conLlave ? E2("Confirma que eres tú", "Confirm it's you") : E2("Confirma con un código", "Confirm with a code"))] }];
+  const B: Bloque[] = limpio ? (step === 1 ? [{ type: "note", s: E2("Tienes 30 días para arrepentirte. Después se borran tu perfil, tus mensajes y lo que guardaste.", "You have 30 days to change your mind. Then your profile, your messages and what you saved are deleted.") }] : []) : [{ type: "rows", rows: [paso(1, E2("Por qué te vas", "Why you are leaving")), paso(2, E2("Qué pasa con tu cuenta", "What happens to your account")), paso(3, conLlave ? E2("Confirma que eres tú", "Confirm it's you") : E2("Confirma con un código", "Confirm with a code"))] }];
   if (step === 1) {
     B.push({ type: "form", fields: [{ k: E2("¿POR QUÉ TE VAS?", "WHY ARE YOU LEAVING?"), v: why, onV: () => undefined, opt: E2("OPCIONAL", "OPTIONAL"),
       chips: ([["uso", E2("Ya no la uso", "I no longer use it")], ["avisos", E2("Muchos avisos", "Too many notifications")], ["priv", E2("Privacidad", "Privacy")], ["ciudad", E2("Me mudé", "I moved")], ["otra", E2("Otra razón", "Other reason")]] as [string, string][])

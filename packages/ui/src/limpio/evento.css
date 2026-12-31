@@ -1,0 +1,98 @@
+/* 30 dic (MF) · Cartelera, ficha del evento y publicar un evento: lo que falta en la hoja común del dibujo. Todo con prefijo lc- y dentro de [data-lc]. */
+[data-lc] .lc-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-lc] .lc-afimg{width:100%;height:100%;object-fit:cover}
+[data-lc] .lc-cmh>.lc-hola{flex:1;min-width:0}
+[data-lc] .lc-dias a,[data-lc] .lc-dias .lc-dia{flex:none;width:58px;height:70px;border-radius:16px;background:var(--s);display:grid;justify-items:center;align-content:center;text-align:center;color:var(--t)}
+[data-lc] .lc-dias a.lc-si{background:var(--t);color:var(--b)}
+[data-lc] .lc-dias a.lc-si small,[data-lc] .lc-dias a.lc-si i{color:var(--tl-lim-pildora)}
+[data-lc] .lc-dias .lc-off{opacity:.45}
+[data-lc] .lc-chips .lc-chip.lc-tenue{color:var(--g)}
+[data-lc] .lc-chips a.lc-si,[data-lc] .lc-chips button.lc-si{background:var(--t);color:var(--b)}
+[data-lc] .lc-grf .lc-off{opacity:.45}
+[data-lc] .lc-evcol{min-width:0}
+[data-lc] .lc-evn{display:flex}
+[data-lc] a.lc-hoyn{color:var(--b)}
+[data-lc] .lc-hoyn .lc-hnb>b,[data-lc] .lc-hoyn .lc-hnb>span{color:var(--b)}
+[data-lc] .lc-hoyn>.lc-afimg{position:absolute;inset:0;width:100%;height:100%}
+[data-lc] .lc-pats{display:grid;gap:8px;margin:12px 0 0}
+[data-lc] .lc-pats .lc-fcon{margin:0}
+[data-lc] .lc-pats .lc-fcon small{display:block}
+[data-lc] .lc-pats .lc-fcon b{display:block;line-height:1.3}
+[data-lc] .lc-patf{flex:none!important;width:48px;height:48px;border-radius:24px;overflow:hidden;display:block}
+[data-lc] .lc-crt>a{display:block;text-align:left;color:var(--t)}
+[data-lc] .lc-crt small{color:var(--g);font-size:14.5px}
+[data-lc] .lc-pags{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+[data-lc] .lc-pags p{color:var(--g);font-size:14.5px;text-align:center}
+[data-lc] .lc-publi .lc-b1{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:22px;font-weight:700}
+[data-lc] .lc-publi>span{flex:none}
+[data-lc] .lc-foto1{overflow:hidden}
+[data-lc] .lc-cancel{filter:grayscale(1);opacity:.7}
+[data-lc] .lc-flotb a.lc-red{color:var(--t)}
+[data-lc] .lc-evo{min-height:44px}
+[data-lc] .lc-evdt .lc-anun{padding-right:16px}
+[data-lc] .lc-evdt .lc-ofer p b{margin-right:2px}
+[data-lc] .lc-evav{background:var(--tl-lim-aviso);color:var(--tl-lim-ambar-tinta);border-radius:18px;padding:12px 16px}
+[data-lc] .lc-evlin{margin-top:10px}
+[data-lc] .lc-van{margin-top:14px}
+[data-lc] .lc-gru .lc-fcon{text-align:left}
+[data-lc] .lc-gru .lc-fct{flex:1;min-width:0}
+[data-lc] .lc-gru .lc-fct b,[data-lc] .lc-gru .lc-fct small{display:block}
+[data-lc] .lc-diar{width:100%;text-align:left;min-height:44px}
+[data-lc] .lc-diar.lc-si span{font-weight:700;color:var(--t)}
+[data-lc] .lc-acab{opacity:.55}
+[data-lc] .lc-acab .lc-fu{text-decoration:line-through}
+[data-lc] .lc-evdt .lc-cant{flex:none}
+[data-lc] .lc-evl .lc-b2{min-width:0}
+[data-lc] .lc-evl>.lc-gde:only-of-type{flex:none}
+[data-lc] .lc-evl small{color:var(--g);font-size:14.5px}
+[data-lc] .lc-neb small{display:block;color:var(--g)}
+[data-lc] .lc-neb .lc-cir b{font-weight:800}
+[data-lc] .lc-evr{display:flex}
+[data-lc] .lc-evdt{padding-bottom:130px}
+[data-lc] .lc-tachado{text-decoration:line-through;color:var(--g)}
+[data-lc] .lc-anc{display:flex}
+/* Publicar */
+[data-lc] .lc-pagr{padding-bottom:150px}
+[data-lc] .lc-pdias{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}
+[data-lc] .lc-pdias::-webkit-scrollbar{display:none}
+[data-lc] .lc-pdias button{flex:none}
+@media(min-width:1024px){[data-lc] .lc-pdias{flex-wrap:wrap;margin:0 0 14px;padding:0}}
+[data-lc] .lc-fta.lc-car1{position:relative;overflow:hidden;cursor:pointer}
+[data-lc] .lc-fta.lc-car1 input{position:absolute;inset:0;opacity:0;cursor:pointer}
+[data-lc] .lc-campo select,[data-lc] .lc-esph select{display:block;width:100%;height:52px;border:1.5px solid var(--tl-lim-pildora);border-radius:14px;padding:0 12px;margin-top:8px;background:var(--b);color:var(--t);font:inherit}
+[data-lc] .lc-esph{display:flex;align-items:center;gap:12px}
+[data-lc] .lc-esph select{flex:1}
+[data-lc] .lc-cifras{display:grid;gap:12px;margin-top:14px}
+[data-lc] .lc-fal{text-align:center;margin:8px 0 0}
+[data-lc] .lc-vis{max-width:210px}
+[data-lc] .lc-vis .lc-afo{display:block;position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;margin-bottom:9px}
+[data-lc] .lc-evpu h3{margin:18px 0 8px}
+[data-lc] .lc-listo h1{font-size:25px;font-weight:800}
+/* Esta noche */
+[data-lc] .lc-noche .lc-vifo .lc-sinf{background:var(--tl-lim-noche);color:var(--b)}
+[data-lc] .lc-noche .lc-vmas{margin-top:10px;width:100%;pointer-events:auto}
+[data-lc] .lc-noche .lc-enl{position:static}
+[data-lc] .lc-noche .lc-vz:disabled{cursor:default}
+@media(min-width:1024px){
+  [data-lc] .lc-pats{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  [data-lc] .lc-evn{width:max-content;margin:0 0 4px}
+  [data-lc] .lc-evdt{padding-bottom:40px}
+  [data-lc] .lc-pagr{padding-bottom:40px}
+  [data-lc] .lc-evsum .lc-vis{margin:12px 0}
+  [data-lc] .lc-lado.lc-evsum{top:90px}
+  [data-lc] .lc-evsum .lc-kv b{white-space:normal;text-align:right}
+}
+@media(min-width:700px) and (max-width:1023px){[data-lc] .lc-evp .lc-crts{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1024px){[data-lc] aside.lc-filc.lc-solo-c{display:block!important}[data-lc] .lc-evp .lc-crts.lc-otr{grid-template-columns:repeat(4,1fr)}}
+[data-lc] .lc-neb .lc-tn{margin-top:0}
+[data-lc] .lc-neb .lc-tn b{white-space:normal}
+[data-lc] .lc-evpu h3{font-size:17px;font-weight:700}
+/* Toda caja de un afiche: relativa y con recorte (el afiche sin foto la llena desde dentro). */
+[data-lc] .lc-foto1,[data-lc] .lc-patf,[data-lc] .lc-hoyn,[data-lc] .lc-crt .lc-afo,[data-lc] .lc-vis .lc-afo,[data-lc] .lc-fta.lc-car1{position:relative;overflow:hidden}
+[data-lc] .lc-vifo{overflow:hidden}
+[data-lc] .lc-pagn{display:flex;gap:4px}
+[data-lc] .lc-pagn>*{min-width:44px;height:44px;display:grid;place-items:center;border-radius:22px;font-weight:600}
+[data-lc] .lc-pagn b{background:var(--t);color:var(--b)}
+/* La pieza sin foto (SinFoto) llena su caja. */
+[data-lc] .lc-foto1,[data-lc] .lc-vifo,[data-lc] .lc-patf,[data-lc] .lc-ordi{position:relative}
+@media(min-width:1024px){[data-lc] .lc-evp .lc-cmh>.lc-hola{font-size:30px}}
