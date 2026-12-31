@@ -73,7 +73,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
     // App nueva: si el servidor avisó «No compartas eso», ese mensaje se tapa entero aquí también (burbuja, y resumen del caso de este turno y de los que sigan).
     if (r.aviso && Marco) {
       dicho = [...dicho.slice(0, -1), "[tapado]"];
-      setTh((x) => { const u = x.findLastIndex((y) => y.k === "qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
+      setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
     }
     if (r.aviso) b.push({ k: "sys", t: L(r.aviso).toUpperCase() });
     b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
