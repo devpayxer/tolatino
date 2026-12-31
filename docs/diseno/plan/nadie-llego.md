@@ -34,9 +34,9 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 | 9 | Si el negocio contesta en el mismo momento en que vence, gana quien tomó la cita primero; el otro no escribe nada. |
 | 10 | Con una disputa del banco abierta no sale dinero de aquí y callar no cancela: espera al banco. Si el negocio acepta, la visita se cancela y el dinero lo decide el banco, como hoy en «No me atendieron». |
 | 11 | La visita de un plan no lleva depósito: se repone una sola vez, en la misma transacción que la cancela. La de una garantía se puede volver a reservar. |
-| 12 | Tras «Sí estuve» la persona puede pedir revisión. Si la visita sigue en «Llegó», se frena otra vez y decide el equipo: cancelar (y devolver todo) o cerrar el caso y que siga. Si ya avanzó, no se frena: se ve por la rebaja, como toda visita en marcha. |
-| 13 | Una sola solicitud por cita. Si ya había otra Ayuda de esa visita, pasa a ser este reclamo y lo de antes queda guardado; si la tenía el equipo, sigue con el equipo y su caso ofrece cancelar. |
-| 14 | **«Ya llegaron»:** la persona lo retira mientras no se haya cancelado. La visita sigue y el negocio recibe el aviso. Contra el barrido o el negocio, gana quien tomó la cita primero. |
+| 12 | Tras «Sí estuve» la persona puede pedir revisión. Si la visita sigue en «Llegó», se frena otra vez y decide el equipo: cancelar (y devolver todo) o cerrar el caso y que siga. Sin nada pagado cancela quien decide la cola, como quien repone una visita de plan; con dinero de por medio (cobrado, retenido o en disputa) pide el permiso del dinero. Si ya avanzó, no se frena: se ve por la rebaja, como toda visita en marcha. |
+| 13 | Una sola solicitud por cita. Si ya había otra Ayuda de esa visita, pasa a ser este reclamo y lo de antes queda guardado; si la tenía el equipo, sigue con el equipo, su caso ofrece cancelar y al negocio se le avisa sin prometerle un plazo. El cambio no gasta la Ayuda de después de la visita. |
+| 14 | **«Ya llegaron»:** la persona lo retira mientras no se haya cancelado. La visita sigue y el negocio recibe el aviso. Si ya había otra Ayuda, vuelve como estaba (la del equipo, en su cola; la que esperaba al negocio, con su plazo entero). No se vuelve a decir, y «No había nadie» ya no se puede marcar. Contra el barrido o el negocio, gana quien tomó la cita primero. |
 | 15 | Se le cuenta al negocio como falta suya, igual que «No llegó», también en la ficha del negocio del Super Admin. |
 | 16 | Con este reclamo abierto o en revisión, la visita sin marcar no abre otro caso en el equipo. |
 
@@ -47,8 +47,8 @@ Es el mismo reclamo que «No me atendieron» (motivo `noatendio`, ya con freno, 
 
 ## Archivos
 `ayuda-etapa` (cuándo se puede y en qué etapa está), `citas-no-atendida` (cancelar, devolver, barrer, avisar), `cita-razones` (`nadie_vino` deja de ser prevista), `ayuda-cita`, `ayuda`, `citas-salidas`, `cita-silencio`, `compa/hoja`,
-Tu cita y su Ayuda, `panel/Citas`, `admin/Colas`, `admin/acciones-colas`. Una migración (1472): la Configuración, cinco avisos y las razones que reponen una visita de plan en `plan_meses_calcular`. Ayuda ES/EN.
-**Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14 y 16. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez) y `nadie-llego-ui` (teléfono y computadora).
+Tu cita y su Ayuda, `panel/Citas`, `admin/Colas`, `admin/acciones-colas`. Una migración (1472): la Configuración, seis avisos y las razones que reponen una visita de plan en `plan_meses_calcular`. Ayuda ES/EN.
+**Guardián** `nadieLlego` con su «al revés»: reglas 1 a 4, 6 a 8, 10, 12 a 14 y 16. **Pruebas:** `nadie-llego` (servidor, con dos pasos a la vez, y el panel y Colas en teléfono y computadora) y `plan-visita-repuesta` (18, la visita de un plan).
 
 ## Para la pantalla de la persona (Tu cita y su Ayuda)
 El servidor ya contesta todo esto; la pantalla solo lo pinta. `casa` = `c.dom` o rubro `hogar`.

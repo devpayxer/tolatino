@@ -18,7 +18,7 @@ export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSyn
     "not exists (select 1 from estimates en where en.operation_id = o.id)", "not exists (select 1 from estimate_lines el where el.operation_id = o.id and el.decision = 'ok')"].every((x) => m.includes(x)) || (m.match(/ or /g) ?? []).length !== 1) mal(T, "LLEGO_SIN_MAS: solo una visita a domicilio en «Llegó», sin urgencia, sin estimado y sin nada aprobado");
   // (2)
   const p = de("PUEDE_NADIE_LLEGO");
-  if (!["${LLEGO_SIN_MAS} and ", "${SIN_DECIR} and ", "${SIN_EQUIPO} and ", "${NADIE_DESDE} <= now()", "${NADIE_DESDE} > now() - interval '7 days'"].every((x) => p.includes(x)) || / or /.test(p)) mal(T, "PUEDE_NADIE_LLEGO: con su espera, hasta 7 días, y no si ya se dijo otra cosa o la tiene el equipo");
+  if (!["${LLEGO_SIN_MAS} and ", "${SIN_DECIR} and ", "${SIN_EQUIPO} and ", "${NADIE_DESDE} <= now()", "${NADIE_DESDE} > now() - interval '7 days'", "and not o.details ? 'espero'"].every((x) => p.includes(x)) || / or /.test(p)) mal(T, "PUEDE_NADIE_LLEGO: con su espera, hasta 7 días, y no si ya se dijo otra cosa o la tiene el equipo");
   if (!/^\(greatest\(o\.scheduled_at, coalesce\(\(select max\(ea\.at\)[^`]*ea\.kind = 'arrived'\), o\.updated_at\)\) \+ make_interval\(mins => \$\{cfgSql\("nadie_llego_min"\)\}\)\)$/.test(de("NADIE_DESDE"))) mal(T, "NADIE_DESDE: la espera cuenta desde lo último entre «Llegué» y la hora de la visita, con los minutos de Configuración");
   // (3)
   const pe = fn(A, "pedirAyudaCita");
@@ -26,7 +26,7 @@ export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSyn
   // (4)
   const fr = fn(T, "frenoPorReclamo");
   if (!fr.includes("${A_DOMICILIO} and not ${LLEGO_SIN_MAS}) as avanzo") || !fr.includes("st = f?.avanzo ? undefined : f?.status;") || !fr.includes("if (st && f!.casa) return")) mal(T, "frenoPorReclamo: en «Llegó» frena; solo deja seguir a una visita que ya avanzó");
-  if (!t[S].includes("exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio') as esperaba`") || !orden(t[S], "export function llegadaPuede(", "if (o.ayuda_viva) return", "if (o.esperaba) return", "if (o.prometio == null && o.fin >= o.nl_min) return")) mal(S, "después de «No ha llegado nadie», el negocio se quedaría el depósito con «No había nadie»");
+  if (!t[S].includes("(o.details ? 'espero' or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')) as esperaba`") || !orden(t[S], "export function llegadaPuede(", "if (o.ayuda_viva) return", "if (o.esperaba) return", "if (o.prometio == null && o.fin >= o.nl_min) return")) mal(S, "después de «No ha llegado nadie», el negocio se quedaría el depósito con «No había nadie»");
   if (!t[T].includes("case when ${RECLAMO_EN_CASA} then 'sin' when ${CITA_A_MEDIAS} then 'media'") || !de("RECLAMO_EN_CASA").includes("hn.status <> 'resolved'")) mal(T, "con el reclamo vivo la visita no está en marcha: aceptar cancela, no rebaja");
   // (5)
   const b = fn(NA, "barrerNoAtendidas");
@@ -35,16 +35,19 @@ export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSyn
   if (!/NADIE_POR_DECIDIR = `\(\$\{LLEGO_SIN_MAS\} and exists \([^`]*hn\.reason = 'noatendio' and hn\.status in \('open', 'escalated'\)\)\)`/.test(t[SI]) || !t[SI].includes("and not ${NADIE_POR_DECIDIR}")) mal(SI, "con el reclamo sin decidir se abre otro caso en el equipo, o la contestada se queda sin salida");
   // (6)
   const ca = fn(NA, "cancelarNoAtendida");
-  if (!orden(ca, "'nadie_vino'", "return null;", ".deberDevolucion(c, {", "return { rep: casa && plan ? await (await import(\"./planes\")).reponerVisita(c, opId, \"nollego\") : null };")) mal(NA, "la visita de un plan se repone en la misma transacción que la cancela");
+  if (!orden(ca, "'nadie_vino'", "return null;", ".deberDevolucion(c, {", "return { rep: casa && plan ? await (await import(\"./planes\")).reponerVisita(c, opId, \"nollego\") : null, casa };")) mal(NA, "la visita de un plan se repone en la misma transacción que la cancela");
   if (!/nadie_vino: \{ vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true \}/.test(t[RZ])) mal(RZ, "nadie_vino: vuelve todo, con la llave de la cita, se repone y cuenta como falta del negocio");
   const repone = /REPONEN_SQL = "(\([^"]*\))"/.exec(sinComent(RZ))?.[1] ?? "?", ult = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && /plan_meses_calcular/.test(readFileSync(x, "utf8")) && /o\.cancel_reason in \(/.test(readFileSync(x, "utf8"))).sort().at(-1);
   if (!ult || !readFileSync(ult, "utf8").includes(`o.cancel_reason in ${repone}`)) mal(ult ?? RZ, "plan_meses_calcular cuenta el mes con otras razones que REPONEN_SQL");
   // (7)
   const pn = fn(A, "pasarANadie");
-  if (!["first_version = ${ANTES_JSON}", "status = case when h.status = 'escalated' then 'escalated' else 'open' end", "h.user_id = $2", "h.reason <> 'noatendio' and h.widened_at is null and ${PUEDE_NADIE_LLEGO}"].every((x) => pn.includes(x)) || /agreed_/.test(pn)) mal(A, "pasarANadie: solo quien reservó y si ya se puede; guarda lo de antes y lo que tenía el equipo sigue con el equipo");
+  if (!["first_version = ${ANTES_JSON} || jsonb_build_object('por',", "status = case when h.status = 'escalated' then 'escalated' else 'open' end", "h.user_id = $2", "h.reason <> 'noatendio' and h.widened_at is null and ${PUEDE_NADIE_LLEGO}"].every((x) => pn.includes(x)) || /agreed_/.test(pn)) mal(A, "pasarANadie: solo quien reservó y si ya se puede; guarda lo de antes y lo que tenía el equipo sigue con el equipo");
   // (8)
   const y = fn(NA, "yaLlegaron");
-  if (!orden(y, "pg_advisory_xact_lock(hashtext('cita:' || $1))", "o.user_id = $2 and ${LLEGO_SIN_MAS} for update of o", "return false;", "cerrarNoAtendida(c, opId")) mal(NA, "yaLlegaron: solo quien reservó, con la cita tomada y si nadie la canceló antes");
+  if (!orden(y, "pg_advisory_xact_lock(hashtext('cita:' || $1))", "o.user_id = $2 and ${LLEGO_SIN_MAS} for update of o", "return false;", "volverALaDeAntes(c, opId", "cerrarNoAtendida(c, opId", "jsonb_build_object('espero', now())")) mal(NA, "yaLlegaron: solo quien reservó, con la cita tomada y si nadie la canceló antes; vuelve la Ayuda de antes y queda dicho que esperaba");
+  const va = fn(NA, "volverALaDeAntes");
+  if (!["status = x->>'status'", "first_version = null", 'h.hoy === "escalated" && h.antes !== "escalated"', "first_version ? 'por' for update"].every((x) => va.includes(x))) mal(NA, "volverALaDeAntes: la Ayuda que ya tenía el equipo sigue en su cola");
+  if (!t[A].includes("(h.first_version - 'por') || jsonb_build_object('fotos'")) mal(A, "ANTES_SQL: quién contestó o resolvió no sale a la pantalla");
   // El equipo sin dinero de por medio: la etapa con candado y nada pagado.
-  if (!orden(fn(C, "decidirSop"), 'if (destino === "cancelar") {', 'etapaConCandado(c, q.biz, q.op)) !== "sin" || q.reason !== "noatendio"', "from payments where operation_id = $1::bigint", "cancelarNoAtendida(", "await auditar(c,")) mal(C, "«Cancelar la visita» del equipo: con la cita tomada, solo si no hay dinero pagado, y queda en la auditoría");
+  if (!orden(fn(C, "decidirSop"), 'if (destino === "cancelar") {', 'etapaConCandado(c, q.biz, q.op)) !== "sin" || q.reason !== "noatendio"', "from payments where operation_id = $1::bigint", "if (dep.paga) return", 'if (dep.mueve && !s.puede("tx", "aprobar")) return', "cancelarNoAtendida(", "await auditar(c,")) mal(C, "«Cancelar la visita» del equipo: con la cita tomada, solo si no hay dinero pagado (lo retenido o en disputa, con permiso), y queda en la auditoría");
 }

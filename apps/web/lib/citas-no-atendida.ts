@@ -33,7 +33,7 @@ const NOTA_CASA: Record<QuienCancela["por"], Bi> = {
   system: { es: "El negocio no contestó «No ha llegado nadie»: la visita queda cancelada", en: "The business did not answer “Nobody has come”: visit cancelled" },
 };
 /* Se canceló aquí. rep: la visita de un plan que la repone (para su aviso). */
-export type Cancelada = { rep: Reposicion | null };
+export type Cancelada = { rep: Reposicion | null; casa: boolean };
 
 export async function cancelarNoAtendida(c: PoolClient, negocio: string, opId: string, q: QuienCancela): Promise<Cancelada | null> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
@@ -48,7 +48,7 @@ export async function cancelarNoAtendida(c: PoolClient, negocio: string, opId: s
   if (!(await hayAcceso(c))) await ponerAcceso(c, { negocio }); // sin declarar quién pide, el cobro no se vería y no quedaría anotado
   await (await import("./citas-salidas")).deberDevolucion(c, { opId, razon, actorId: q.actorId }); // lo que se debe, en la misma transacción
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $2, $3, $4::jsonb)`, [opId, q.por === "business" ? "member" : q.por, q.actorId, JSON.stringify((casa ? NOTA_CASA : NOTA)[q.por])]);
-  return { rep: casa && plan ? await (await import("./planes")).reponerVisita(c, opId, "nollego") : null }; // el plan ya la pagó
+  return { rep: casa && plan ? await (await import("./planes")).reponerVisita(c, opId, "nollego") : null, casa }; // el plan ya la pagó
 }
 
 /* La cita se canceló por otro camino y ya vuelve todo lo pagado («No llegó», o la canceló el negocio): el «No me atendieron» que seguía abierto se cierra con su motivo, para que nadie
@@ -60,13 +60,30 @@ export async function cerrarNoAtendida(c: PoolClient, opId: string, motivo: stri
   return !!h;
 }
 
+/* La solicitud que ya había cuando dijo «No ha llegado nadie» (ayuda-cita › pasarANadie) vuelve como estaba: la que tenía el equipo sigue en su cola, y la que esperaba al negocio, con el plazo entero otra vez. */
+async function volverALaDeAntes(c: PoolClient, opId: string, motivo: string): Promise<boolean> {
+  const h = (await c.query<{ id: string; hoy: string; antes: string }>(`select id::text, status as hoy, first_version->>'status' as antes from help_requests
+      where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved' and first_version ? 'por' for update`, [opId])).rows[0];
+  if (!h) return false;
+  await c.query(`update help_requests h set reason = x->>'reason', wants = x->>'wants', body = nullif(x->>'body', ''), amount_cents = (x->>'amount')::int, status = x->>'status', decision = x->>'decision', offer_cents = (x->>'offer')::int,
+          reply = x->>'reply', reply_at = (x->>'replyAt')::timestamptz, reply_by = (x #>> '{por,reply}')::uuid, resolution = x->>'resolution', resolved_at = (x->>'resolvedAt')::timestamptz, resolved_by = (x #>> '{por,resolved}')::uuid, closed_by = x->>'closedBy',
+          escalated_at = (x #>> '{por,escalado}')::timestamptz, escalated_by = x #>> '{por,escalado_por}', widened_at = null, first_version = null, updated_at = now()
+     from (select first_version as x from help_requests where id = $1::bigint) v where h.id = $1::bigint`, [h.id]);
+  if (h.antes === "open") await c.query(`update help_requests set respond_by = plazo_ayuda(business_id, now()) where id = $1::bigint`, [h.id]);
+  if (h.hoy === "escalated" && h.antes !== "escalated") await c.query(`update queue_items set status = 'decided', decision = 'cerrada', reason = $2, decided_at = now() where subject_kind = 'help_request' and subject_id = $1 and status = 'open'`, [h.id, motivo]);
+  return true;
+}
+
 /* 31 dic · «Ya llegaron»: quien dijo «No ha llegado nadie» lo retira mientras no se haya cancelado, con la cita tomada como todos. Si el barrido, el negocio o el equipo la canceló antes, no hace nada. */
 export async function yaLlegaron(opId: string, negocio: string, userId: string): Promise<boolean> {
   const si = await tx(async (c) => {
     await ponerAcceso(c, { usuario: userId });
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     if (!(await c.query(`select 1 from operations o where o.id = $1::bigint and o.user_id = $2 and ${LLEGO_SIN_MAS} for update of o`, [opId, userId])).rowCount) return false;
-    return cerrarNoAtendida(c, opId, "El cliente dijo que ya llegaron: la visita sigue.", "user");
+    const motivo = "El cliente dijo que ya llegaron: la visita sigue.";
+    if (!(await volverALaDeAntes(c, opId, motivo)) && !(await cerrarNoAtendida(c, opId, motivo, "user"))) return false;
+    await c.query(`update operations set details = details || jsonb_build_object('espero', now()), updated_at = now() where id = $1::bigint`, [opId]); // queda dicho que esperaba: «No había nadie» ya no se marca (citas-salidas)
+    return true;
   });
   if (!si) return false;
   const o = (await db().query<{ num: string; cliente: string | null }>(`select o.number as num, nullif(u.first_name, '') as cliente from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [opId])).rows[0];

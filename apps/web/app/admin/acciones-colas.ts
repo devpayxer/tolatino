@@ -1036,10 +1036,14 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (destino === "cancelar") {
       if (cents > 0) return E2("Aquí no se escribe un monto.", "No amount is entered here.");
       if ((await etapaConCandado(c, q.biz, q.op)) !== "sin" || q.reason !== "noatendio") return E2("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
-      if ((await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'deposit' and (status = 'held' or (status in ('captured', 'partially_refunded') and cobro_queda(id) > 0))`, [q.op])).rowCount) return E2("Hay dinero pagado en la app: cancélala con «Cancelar la cita y devolver».", "There is money paid in the app: cancel it with “Cancel booking and refund”.");
+      // Lo cobrado se cancela con su monto a la vista. Con el banco decidiendo (lo dice el banco) o solo retenido (se suelta), se cancela aquí, y pide el permiso del dinero.
+      const dep = (await c.query<{ paga: boolean; mueve: boolean }>(`select coalesce(bool_or(status in ('captured', 'partially_refunded') and cobro_queda(id) > 0 and not coalesce(cobro_en_disputa(id), false)), false) as paga,
+          coalesce(bool_or(status = 'held' or cobro_en_disputa(id)), false) as mueve from payments where operation_id = $1::bigint and kind = 'deposit'`, [q.op])).rows[0]!;
+      if (dep.paga) return E2("Hay dinero pagado en la app: cancélala con «Cancelar la cita y devolver».", "There is money paid in the app: cancel it with “Cancel booking and refund”.");
+      if (dep.mueve && !s.puede("tx", "aprobar")) return E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money.");
       const hecha = await cancelarNoAtendida(c, q.biz, q.op, { por: "admin", actorId: s.id });
       if (!hecha) return E2("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
-      await auditar(c, { actor: s.id, action: "soporte.cancelar_cita", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, cita: "Cancelada: no la atendieron", desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
+      await auditar(c, { actor: s.id, action: "soporte.cancelar_cita", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, cita: hecha.casa ? "Cancelada: no llegó nadie" : "Cancelada: no la atendieron", desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
       return { rf: [], pend: [], cancelada: { op: q.op, hecha } };
     }
     if (destino) return E2("Este depósito ya cambió. Actualiza la pantalla.", "This deposit already changed. Refresh the screen.");
@@ -1060,7 +1064,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
         : E2("Ahí no hay nada pagado en la app para devolver.", "There is nothing paid in the app there to refund.");
       const hecha = await cancelarNoAtendida(c, q.biz, q.op, { por: "admin", actorId: s.id });
       if (!hecha) return E2("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
-      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(queda), cita: "Cancelada: no la atendieron", desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
+      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(queda), cita: hecha.casa ? "Cancelada: no llegó nadie" : "Cancelada: no la atendieron", desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
       return { rf: [], pend: [], cancelada: { op: q.op, hecha } };
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");

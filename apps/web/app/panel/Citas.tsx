@@ -569,6 +569,11 @@ export function citaDetalle(c: Ctx): Sec {
     const nad = x.st === "in" ? c.citas?.salidas?.nadie : null, noHubo = nad?.puede && !nad.ausente ? confirmaNoLlego(c, x, () => paso(c, who, "nadie")) : null;
     // AUT-19 · En el taller, si no trajo el carro: el mismo «No llegó» de siempre, con su pregunta. Desde cuándo vale lo dice el servidor.
     const trajo = x.st === "ok" && x.dia <= 0 && !abre && !Q?.equipo && enTaller(x), noTrajo = trajo ? confirmaNoLlego(c, x, () => paso(c, who, "nollego")) : null;
+    // 31 dic · «No ha llegado nadie» sin resolver: va arriba y sin los pasos que el servidor no acepta (ayuda-etapa › frenoPorReclamo); quedan contestar, escribirle, la seguridad y las salidas.
+    const ay = c.citas?.ayuda;
+    if (x.st === "in" && enCasa(x) && ay?.reason === "noatendio" && (ay.status === "open" || ay.status === "escalated")) return { blocks: [...out, ...ayudaCita(c, x.numero, n ?? x.who),
+      { type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] },
+      ...(x.rubro === "hogar" && c.citas?.seg ? [{ type: "pieza", el: <NoMeSientoSeguro numero={x.numero} s={c.citas.seg} es={es} /> } as Bloque] : []), ...salidasCita(c, x)], ed: null };
     if (noTrajo) return { blocks: [...out, ...noTrajo], ed: null };
     if (noHubo) return { blocks: [...out, ...noHubo, ...(x.rubro === "hogar" && c.citas?.seg ? [{ type: "pieza", el: <NoMeSientoSeguro numero={x.numero} s={c.citas.seg} es={es} /> } as Bloque] : [])], ed: null };
     // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» pide el millaje de entrada (opcional): alimenta el historial del cliente sin que el taller vea nada de su vehículo.

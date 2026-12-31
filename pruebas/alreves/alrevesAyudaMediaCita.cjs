@@ -23,7 +23,8 @@ const casos = [
   [L + 'ayuda-etapa.ts', 'NADIE_ATENDIO = `(${CITA_SIN_EMPEZAR} or ${LLEGO_SIN_MAS})`', 'NADIE_ATENDIO = `(${CITA_SIN_EMPEZAR} or ${CITA_A_MEDIAS})`', 'cancelarNoAtendida: con el candado'],
   [N, 'deuda = llaveCita(o.razon, o.num, o.hid)', 'deuda = `can-${o.id}`', 'devolverNoAtendida: por la puerta común'],
   [A, "const ANTES_JSON = `jsonb_build_object('at', ", "const ANTES_JSON = `jsonb_build_object('x', ", 'ampliar: una sola vez'],
-  [A, "h.widened_at is null and h.created_at < coalesce(", 'h.created_at < coalesce(', 'ampliar: una sola vez'],
+  [A, "(h.widened_at is null or ${PASO_A_NADIE}) and h.created_at < coalesce(", 'h.created_at < coalesce(', 'ampliar: una sola vez'],
+  [A, "PASO_A_NADIE = `(h.reason = 'noatendio' and coalesce(h.first_version ? 'por', false))`", "PASO_A_NADIE = `(h.first_version is not null)`", 'ampliar: una sola vez'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

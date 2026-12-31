@@ -69,7 +69,7 @@ export const APROBADO_SQL = `(coalesce(o.status_detail, '') in ('work', 'xtra', 
 export const LLEGADA_SQL = `case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio, ${APROBADO_SQL} as aprobado, least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")}) as lleg_tope, ${cfgSql("cita_camino_min")} as cam_min, ${cfgSql("nadie_espera_min")} as nadie_min,
        ceil(extract(epoch from coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'arrived'), o.updated_at) - o.scheduled_at) / 60)::int as llego_tras,
        exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as ayuda_viva,
-       exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio') as esperaba`;
+       (o.details ? 'espero' or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')) as esperaba`;
 /* El negocio marca «Llegué» desde estos minutos antes de la hora; y se le avisa que lo esperan a estos minutos de terminar la franja. */
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;
