@@ -50,7 +50,7 @@ require('../lib/c4a-comun.cjs')('AceptarMin').then((T) => T.correr(async () => {
     const a = await z(25, 15, 10); ok(a.r.ok && a.b.extra <= 1 && Math.abs(a.v) <= 61, '15 sobre 25 y +10: vuelve a la primera promesa, sin gastar el tope ni retrasar nada', a);
     const b = await z(25, 15, 30); ok(b.r.ok && Math.abs(b.b.extra - 20) <= 1 && b.b.details.listo_antes === 0 && b.r.extra === 30, '15 sobre 25 y +30: 20 son de más, y pidió 30', b);
     const c = await z(45, 15, 5, 40); ok(c.r.ok && c.b.extra <= 1 && c.h >= 4.9 && c.h <= 6.1, '15 sobre 45, a los 40 minutos, +5: cinco desde ahora', c); }
-  { const x = await nuevo({ listo: -18 }); const r = await acepta(x, 40), v = await PM.masMinDe(F, x.id); ok(r.ok && v && v.extra === 0 && v.tope <= 3 && !(await PED.pedidoMinutos(F, x.num, 5)).ok, 'lo escogido de más sí cuenta para el tope', [r, v]); }
+  { const x = await nuevo({ listo: -18 }); const r = await acepta(x, 40), v = await PM.masMinDe(F, x.id); ok(r.ok && v && v.extra === 0 && v.tope <= 3 && ((r5) => !r5.ok && /no le caben más/.test(r5.mensaje.es))(await PED.pedidoMinutos(F, x.num, 5)), 'lo escogido de más sí cuenta para el tope', [r, v]); }
   console.log('A la vez');
   for (let i = 0; i < 4; i++) { const x = await nuevo(), a = await op(x.id), R = await Promise.all([acepta(x, 15), acepta(x, 40), acepta(x, 25)]), b = await op(x.id), g = R.findIndex((r) => r.ok), m = [15, 40, 25][g], h = await falta(x.id);
     ok(R.filter((r) => r.ok).length === 1 && h > m - 0.3 && h <= m + 1 && +b.prom === +a.prom && (await avisos(x.num, 'ord_ok')).length === 1, `tres a la vez: vale solo el primero (${m}), con un aviso`, [R, h]); }

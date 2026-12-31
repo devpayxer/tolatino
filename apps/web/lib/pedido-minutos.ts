@@ -36,7 +36,7 @@ export const PIDIO_SQL = "coalesce(entero_o_nulo(o.details->>'pidio_min')::int, 
    · La diferencia con la hora que ya se calculó es UNA, en minutos enteros y hacia arriba, y se suma a la hora de estar listo y a la de llegada.
    · Si es más tiempo, cuenta como minutos de más (extra_min), con el mismo tope que «Más minutos». Si es menos, extra_min se queda en 0 y se anota aparte: la primera promesa no cambia y nada de lo que
      se cuenta desde ella (ir tarde, cancelarse sola) llega antes por haber prometido menos. */
-const ELIGE = `(o.kind = 'order' and not o.mayoreo and o.status = 'pending' and o.scheduled_at is null and o.ready_at is not null and alergia_espera(o.id) is null and not exists (select 1 from operation_encargos e where e.operation_id = o.id))`;
+const ELIGE = `(o.kind = 'order' and not o.mayoreo and o.status = 'pending' and o.scheduled_at is null and o.ready_at is not null and o.promised_at is not null and alergia_espera(o.id) is null and not exists (select 1 from operation_encargos e where e.operation_id = o.id))`;
 const TOPE = `least(60, ${cfgSql("pedido_extra_max_min")})`;
 export async function listoEn(c: PoolClient, opId: string, min: number): Promise<{ es: string; en: string } | null> {
   if (!(MIN_ACEPTAR as readonly number[]).includes(min)) return { es: "Escoge 15, 25 o 40 minutos.", en: "Pick 15, 25 or 40 minutes." };
@@ -77,7 +77,7 @@ export async function pedirMinutos(x: { negocio: string; numero: string; min: nu
     if (!o.puede) return no("Este pedido ya está listo: no se le suman minutos.", "This order is already ready: minutes can’t be added.");
     if (!o.aTiempo) return no(x.numero.startsWith("M-") ? "Ya pasó la hora que le prometiste: no se le suman minutos. Llama al cliente." : "Ya pasó la hora que le prometiste: no se le suman minutos. Propón otra hora o llama al cliente.",
       x.numero.startsWith("M-") ? "The time you promised has already passed: minutes can’t be added. Call the client." : "The time you promised has already passed: minutes can’t be added. Suggest another time or call the client.");
-    if (o.extra + x.min > o.tope) return o.tope > o.extra ? no(`Solo puedes pedir ${o.tope - o.extra} minutos más en este pedido.`, `You can only ask for ${o.tope - o.extra} more minutes on this order.`)
+    if (o.extra + x.min > o.tope) return o.tope - o.extra >= TOQUES_MIN[0] ? no(`Solo puedes pedir ${o.tope - o.extra} minutos más en este pedido.`, `You can only ask for ${o.tope - o.extra} more minutes on this order.`)
       : o.extra ? no(`Ya pediste ${o.extra} minutos más, el máximo. Llama al cliente.`, `You already asked for ${o.extra} more minutes, the most allowed. Call the client.`)
       : no("A este pedido no le caben más minutos. Llama al cliente.", "This order can’t take more minutes. Call the client.");
     const corre = x.min + o.pasada, gasta = Math.min(o.antes, corre);
