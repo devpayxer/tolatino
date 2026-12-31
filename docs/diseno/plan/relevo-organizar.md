@@ -32,7 +32,8 @@ Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - **Nocturna 52877535568 (roja, sobre 05e4b89e8), repartida:** `panel-menu-limpio` (iPad, iPhone SE): era la prueba, arreglada en a55f30624; en iPhone falta confirmarlo con una corrida corta del CI que lanza Panel tras el repaso; `s99-delicado` → es S-153, lo aplica Autos con el parche de Revisión y va en la 21 (detalle solo en los mensajes); `pat003` → Cliente C; `semana-motor` ya arreglada, sube con el encendido.
 - **Sección 1 (Cliente), a3cf5239f:** SÍ de quien organiza a los cinco retoques. Falta un commit pequeño (flechas del teclado en las sugerencias) y se cierra el carril; ese commit es el que va en la 21. Buscar queda como el modelo: sin video, «HOY», más fotos, guardar ni llamar en cada resultado (MJ y ML). Al servir: mirar que el mapa tenga sus calles. Al unir: conservar e77f9df70 entero y regenerar el reparto. Con el interruptor encendido quedan rojas viejas que tocan a otras secciones: nav9t, viajes-pantalla, com5e, bus9t.
 - **S-153 (9cd2ba8b2, firmado, en la rama de Autos: se toma solo ese commit; ya lo tiene Integración) y S-154 (`claude/s154`, Cliente C):** van en la 20 si llegan firmados antes de las 06:50 UTC; si no, en la 21. Anotados en el documento privado del fundador.
-- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MO, número S-155. Los da esta sesión.
+- **S-155 (datos personales, solo hacia dentro del equipo):** lo hace Autos, lo lee Revisión, va en la 21. Con eso Autos cierra.
+- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MO, número S-156. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
