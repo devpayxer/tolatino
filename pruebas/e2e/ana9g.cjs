@@ -169,8 +169,13 @@ let SEMILLA = null;
     await pv.goto(B + `/n/${BIZ}`); await pv.waitForLoadState('networkidle'); await pv.goto(B + `/n/${BIZ}`); await pv.waitForLoadState('networkidle');
     let V1 = V0; for (let i = 0; i < 30 && V1[0] < V0[0] + 2; i++) { await pv.waitForTimeout(300); V1 = sql(`select n || '|' || unicos from business_views_daily where business_id = '${BIZ}' and day = ${HOY}`).split('|').map(Number); }
     ok(V1[0] === V0[0] + 2 && V1[1] === V0[1] + 1, `dos vistas de la misma persona: vistas +2 (${V1[0]}), sin repetidos +1 (${V1[1]})`);
+    // 31 dic · «Reclamar» no es un contacto: alguien que solo tocó eso (otro dispositivo) no entra en «Contactaron».
+    sql(`insert into app_events (city_id, device, name, ref, props) values ('hzl', gen_random_uuid(), 'contactar', 'semilla:${SEMILLA}', '{"kind":"call","semilla":true}')`);
+    const contactaron = (x) => sql(`select count(distinct coalesce(user_id, device)) from app_events where at > now() - interval '30 days' and name = 'contactar' ${x}`);
     await pd.goto(B + '/admin/analitica'); await pd.getByText('VISTAS DE FICHAS').first().waitFor();
     t = await texto(pd);
+    { const [con, sin] = [contactaron(''), contactaron("and coalesce(props->>'semilla', '') <> 'true'")], n = /Contactaron\s+([\d,]+)/i.exec(t)?.[1]?.replace(/,/g, '');
+      ok(n === sin && con !== sin, `«Contactaron» no cuenta «Reclamar» en una semilla (${n}; contándolo serían ${con})`); }
     const vis = sql(`select coalesce(sum(v.n), 0) || '|' || coalesce(sum(v.unicos), 0) from business_views_daily v where v.day >= ${D30}`).split('|').map(Number);
     ok(t.includes(`VISTAS DE FICHAS ${vis[0].toLocaleString('en-US')}`) && t.includes(`${vis[1].toLocaleString('en-US')} sin repetidos`), `Resumen: vistas ${vis[0]} y ${vis[1]} sin repetidos`);
     ok(t.includes('«RECLAMAR» EN UNA SEMILLA') && t.includes('SEMILLAS QUE MÁS TOCAN') && t.includes(NOM), 'Resumen: «Reclamar» en una semilla y la semilla que más tocan');

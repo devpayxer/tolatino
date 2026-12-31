@@ -21,7 +21,7 @@ overrides:
   '@peculiar/x509': 2.1.0
   asn1js: 3.0.10
   postcss: 8.5.29
-  '@capacitor/cli>tar': 8.0.5
+  '@capacitor/cli>tar': 8.1.5
   cross-spawn@>=7.0.0 <7.1.0: 7.1.2
   plist: 5.2.2
 
@@ -1157,8 +1157,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.1.5:
+    resolution: {integrity: sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==}
     engines: {node: '>=22'}
 
   through2@4.0.2:
@@ -1265,7 +1265,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.4
       semver: 7.8.6
-      tar: 8.0.5
+      tar: 8.1.5
       tslib: 2.9.1
       xcode: 4.0.0
       xml2js: 0.6.2
@@ -2222,7 +2222,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.0.5: {}
+  tar@8.1.5: {}
 
   through2@4.0.2:
     dependencies:

@@ -2798,3 +2798,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (de antes) El Compa de siempre: igualar el resumen que se enseña al pasar a una persona con el de la app nueva.
 - [ ] **→ 9b** · (textos, de antes) Publicar dice «tu página pasa a Free» aunque Pro todavía no esté a la venta.
 - [ ] **→ 9b** · (textos, de antes) Recomendar de hoy: con el mensaje al negocio encendido, promete un SMS que solo va a un teléfono, una vez y nunca de noche. La app nueva ya lo dice bien.
+- [ ] **→ 9b** · (latente, 28 dic) Si un negocio se quedara sin dueño y después recibiera otro, la base no anota el cambio y lo vendido antes contaría como del nuevo. Hoy no pasa: la app siempre pone a una persona. Se cubre antes de que algo pueda dejar un negocio sin dueño.
+- [ ] **→ 9b** · (pruebas, 28 dic) `com5ciudad` salió inestable en 52268433266: miraba la llamada capturada antes de que llegara su aviso. Ahora la espera; si vuelve a salir, la causa es otra.

@@ -21,7 +21,14 @@ X.correr(async () => {
   const S = { ...EQ, id: staff }, TX = L('admin-tx'), AD = L('admin-dinero'), PL = L('admin-planes'), CB = L('cobros'), BA = L('boletos-admin');
   const VACIO = { tab: 'all', q: '', st: [], pag: 1, sub: null };
   const kpi = async () => { const k = (await TX.listaTx(S, VACIO)).kpi; return { com: Number(k.com), svc: Number(k.svc) }; }, ing = async () => (await PL.ingresos(S)).semanas.reduce((s, x) => s + Number(x.fee), 0);
-  const k0 = await kpi(), i0 = await ing(), OPS = [];
+  const OPS = [];
+  // 28 dic · Las dos cifras son de toda la base, y otra prueba puede dejar devoluciones a medias que salen o fallan mientras corre esta (din9t10: cuatro de $20; al fallar, vuelve su comisión).
+  // Lo de los demás se mide aparte, antes y después de leer las pantallas (si cambió en medio, se lee otra vez), y se descuenta: la cuenta de estos cobros sigue siendo exacta.
+  const ajeno = async () => q1(`select coalesce(sum(k.com) filter (where p.captured_at > now() - interval '90 days'), 0)::int as com, coalesce(sum(k.serv) filter (where p.captured_at > now() - interval '90 days'), 0)::int as svc,
+      coalesce(sum(k.com + k.serv) filter (where date_trunc('week', p.captured_at at time zone 'America/New_York') between date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks' and date_trunc('week', now() at time zone 'America/New_York')), 0)::int as sem
+    from payments p cross join ${QUEDA('p')} k where p.status in ('captured', 'partially_refunded', 'refunded') and not (p.operation_id = any($1::bigint[]))`, [OPS]);
+  const cifras = async () => { for (let i = 0; i < 10; i++) { const a = await ajeno(), k = await kpi(), s = await ing(), z = await ajeno(); if (JSON.stringify(a) === JSON.stringify(z)) return { com: k.com - a.com, svc: k.svc - a.svc, sem: s - a.sem }; } throw new Error('la base no para de moverse'); };
+  const c0 = await cifras();
 
   // ── 1
   console.log('1 · Boletos: lo mismo que la liquidación del evento');
@@ -113,8 +120,10 @@ X.correr(async () => {
   ok(f1?.comision === c.fee, `Transacciones: el boleto que canceló el comprador deja ${c.fee} (${f1?.comision})`);
   const w = W.parte, wk = await queda(w.id), f2 = (await TX.listaTx(S, { ...VACIO, q: w.number })).filas?.find((x) => x.num === w.number), dv = (await TX.porDevolverTx(S, [w.number])).get(w.number); ok(f2?.comision === wk.com && dv?.comision === wk.com, `y la venta con fecha devuelta en parte, ${wk.com}, en la fila y en «Devolver» (${f2?.comision}, ${dv?.comision})`);
   let com = 0, svc = 0; for (const op of OPS) { const k = await queda(op); com += k.com; svc += k.serv; }
-  const k1 = await kpi(), i1 = await ing(); ok(k1.com - k0.com === com && k1.svc - k0.svc === svc, `los 90 días suben justo lo que queda de estos cobros (${k1.com - k0.com} de ${com}; cargos ${k1.svc - k0.svc} de ${svc})`);
-  ok(i1 - i0 === com + svc, `Ingresos, también con lo devuelto entero (${i1 - i0} de ${com + svc})`);
+  const suelto = (await q1(`select count(*)::int as n from payments p where p.business_id in (select o.business_id from operations o where o.id = any($1::bigint[])) and not (p.operation_id = any($1::bigint[]))`, [OPS])).n;
+  ok(suelto === 0, `todos los cobros de estos negocios están en la cuenta: ninguno pasa por ajeno (${suelto})`);
+  const c1 = await cifras(); ok(c1.com - c0.com === com && c1.svc - c0.svc === svc, `los 90 días suben justo lo que queda de estos cobros (${c1.com - c0.com} de ${com}; cargos ${c1.svc - c0.svc} de ${svc})`);
+  ok(c1.sem - c0.sem === com + svc, `Ingresos, también con lo devuelto entero (${c1.sem - c0.sem} de ${com + svc})`);
   const ficha = (await AD.datosDinero(S, B)), suma = async (xs) => { let s = 0; for (const x of xs) s += (await queda(x.op ?? x.id)).com; return s; };
   ok(ficha.kpi.comision === await suma(Object.values(T)) && ficha.cobros.find((x) => x.num === T.perdida.num)?.comision === 0, `la ficha del organizador suma la de su liquidación (${ficha.kpi.comision})`);
   const fw = await AD.datosDinero(S, W.entera.b); ok(fw.kpi.comision === W.entera.fee - W.entera.serv && fw.kpi.servicio === W.entera.serv && fw.pagos?.[0]?.monto === (await queda(W.entera.id)).neto, `la del que vende con fecha, comisión y cargos por separado, y su semana (${fw.kpi.comision}, ${fw.kpi.servicio}, ${fw.pagos?.[0]?.monto})`);
