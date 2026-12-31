@@ -27,7 +27,7 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 | Integración | `claude/integracion` | la 21 (e193e5538), SERVIDA 15:51 con `cliente.limpio` apagado. Ahora el encendido (MQ), solo: 018f9face, su completa sale con `main` en verde y tarda ~1 h 20; nada más entra a `main` hasta entonces. Al servirse, el fundador abre Inicio y dice si ve el diseño nuevo y las calles del mapa. Después, la 22 |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
-| Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
+| Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 7d17dc39a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 
 
@@ -52,6 +52,7 @@ Probar Fogón, pastel, comida por semana y camión · lista de 66 pantallas · p
 
 Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer después de terminar el curso (regla de hoy, sin cambiar); contárselo sin prisa.
 - **Al vender un negocio, ¿los clientes y sus notas pasan al dueño nuevo?** (se le pregunta con las pantallas de Comida 4; todo está apagado). La fila VIII dice que la historia de clientes se queda con el negocio; Comida 4 (1511) enseña solo los del dueño de hoy, y por prudencia tampoco enseña las notas. Nada se borra: se cambia en un sitio según lo que diga. El dinero no entra en la pregunta: es de cada dueño (KB, 3). La misma respuesta vale para el archivo de datos del negocio. S-156 (migración 1474) y S-157 (1475): las lleva Comida 4 y van en la 23, no en la 22; el detalle, en los mensajes y en el documento privado.
+- **Evento de Comida cuyo resto nunca se pudo intentar cobrar** (el negocio perdió su cuenta de cobro; se le pregunta con las pantallas de Comida 3, apagado): hoy se cancela solo a su hora y vuelve todo, depósito incluido, aunque el negocio ya haya cocinado. Recomendado: avisar al negocio y al equipo unas horas antes y cancelar solo como último paso. Comida 3 va en la 22 con 7d17dc39a.
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
 - Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
