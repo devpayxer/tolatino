@@ -68,7 +68,7 @@ export function FeTabL({ v, desk }: { v: FeV; desk: boolean }) {
   return <div className="lcs-its"><PestServicio pantalla={desk ? "Ficha · iglesia · desktop" : "Ficha · iglesia"} es={v.es} notas={pro && S.length ? sellosFe(v) : v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
     vacio={E2("Todavía no publica sus servicios en To’Latino: pregúntalos a la oficina.", "No services posted on To’Latino yet: ask the office.")}
     arriba={k === "fun" || k === "consejo" || !pro ? <Primero v={v} /> : null}
-    despues={<>{k === "ayuda" && v.turnos ? <Ayuda v={v} /> : null}<Misas v={v} /><Leg>{k !== "fun" && S.some((x) => x.don) ? E2("El donativo es voluntario. Si no puedes, no se cobra.", "Donations are voluntary. If you cannot, there is no charge.") : v.linea}</Leg></>} /></div>;
+    despues={<>{k === "ayuda" && v.turnos ? <Ayuda v={v} /> : null}<Misas v={v} /><Leg>{k !== "fun" && S.some((x) => x.don) ? E2("El donativo es voluntario. Si no puedes, no se cobra.", "Donations are voluntary. If you cannot, there is no charge.") : `${v.linea}${k === "fun" ? ` ${E2("Lo que va aparte (terreno del cementerio, flores) se dice antes de firmar.", "What is extra (cemetery plot, flowers) is stated before you sign.")}` : ""}`}</Leg></>} /></div>;
 }
 export function FeHojaL({ v }: { v: FeV }) {
   const { fp, E2, nm, es } = v;
@@ -84,7 +84,7 @@ export function FeHojaL({ v }: { v: FeV }) {
   const cta = info ? { l: E2("Pedir información", "Ask for info"), go: () => { v.cerrar(); v.setContacto(true); } }
     : v.pide(s) ? { l: it.btn, go: () => { v.cerrar(); v.acc.pedir(v.pedirHref(s.id)); } } : { l: E2("Entendido", "Got it"), go: v.cerrar };
   /* Lo que el lugar contestó y vale para quien va: si hay que ser miembro y que no preguntan el estatus. */
-  const dice = info || s.forma === "pcaja" ? "" : (["miembro", "estatus"] as const).map((q) => respuestaFe(fp.resp, q, es)).filter(Boolean).map((t, i) => (i || !/^(No|Yes|Sí)\b/.test(t!) ? t : `${E2("¿Hay que ser miembro?", "Do you have to be a member?")} ${t}`)).join(" ");
+  const dice = info || s.forma === "pcaja" ? "" : (["miembro", "estatus"] as const).map((q) => respuestaFe(fp.resp, q, es)).filter(Boolean).map((t, i) => (i || !/^(No|Yes|Sí)(?![\p{L}\p{N}])/u.test(t!) ? t : `${E2("¿Hay que ser miembro?", "Do you have to be a member?")} ${t}`)).join(" ");
   const foto = s.foto ?? fp.negocio.foto;
   return (
     <HojaSvc es={es} pantalla="Servicio · iglesia" t={coma(it.name)} foto={foto} cerrar={v.cerrar}

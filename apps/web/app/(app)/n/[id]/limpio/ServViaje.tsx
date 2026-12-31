@@ -22,7 +22,7 @@ export function SalidasDeViaje({ v }: { v: Vi; ir: (tab: string) => void }) {
     {lic.length || rev || !v.pro ? <p className="lc-gris" data-screen-label="Resumen · licencia">{[lic.length === 1 ? E2(`Licencia verificada por To’Latino: ${lic[0]}.`, `License verified by To’Latino: ${lic[0]}.`) : lic.length ? E2(`Licencias verificadas por To’Latino: ${lic.join("; ")}.`, `Licenses verified by To’Latino: ${lic.join("; ")}.`) : "", rev, v.pro ? "" : viNota(v)].filter(Boolean).join(" ")}</p> : null}</div>;
 }
 /* Una fila como el modelo: qué es y «$35 por persona»; toda la fila abre la hoja. */
-export const filaViaje = (v: Vi) => (it: Vi["top"][number]): FilaD => { const { tp, es, nm } = v, s = tp.servicios.find((x) => x.id === it.id)!, P = precioTrans(s, es), des = nm(s.desc), tras = !!P.s && !["priv", "cotiza"].includes(s.k);
+export const filaViaje = (v: Vi) => (it: Vi["top"][number]): FilaD => { const { tp, es, nm } = v, s = tp.servicios.find((x) => x.id === it.id)!, P = precioTrans(s, es), des = nm(s.desc), tras = /^(POR|PER) /.test(P.s);
   return { id: it.id, nombre: it.name, foto: it.foto, precio: tras ? `${P.l} ${trasPrecio(P.s)}` : P.l, desc: juntar(des, [tras || !P.s || des.toLowerCase().includes(enLinea(P.s).toLowerCase()) ? "" : enLinea(P.s), des ? "" : enLinea(metaTrans(s, es))].filter(Boolean).join(". ")), al: v.pro ? () => v.abrir(it.id) : undefined }; };
 export function ViTabL({ v, desk }: { v: Vi; desk: boolean }) {
   const { E2, tp } = v, d = viDatos(v), peajes = tp.servicios.length > 0 && tp.servicios.every((s) => s.inc.some((z) => /peaje|toll/i.test(`${z.es} ${z.en}`)));

@@ -1,7 +1,7 @@
 # Cliente nuevo, secciones 2 y 5 · la página del negocio y sus páginas de pedir
 
 Decisiones LV y MG. Todo va detrás de `cliente.limpio`, apagado: con él apagado la página es la de siempre y no baja nada nuevo.
-La lista completa de lo que hace hoy, marcada línea por línea, está en `cliente-nuevo-seccion-2-lista.md`: 1.304 funciones iguales, 67 con otra forma u otro sitio
+La lista completa de lo que hace hoy, marcada línea por línea, está en `cliente-nuevo-seccion-2-lista.md`: 1.203 funciones iguales, 169 con otra forma u otro sitio
 y ninguna quitada sin decirlo aquí. Acciones, precios, permisos, cobros y plazos no cambian: la vista nueva usa los mismos ganchos y las mismas acciones del servidor.
 
 Modelo: el interactivo aprobado «Lo que ve el cliente» (MJ, MK, ML). Aspecto, orden, textos y navegación se copian; solo cambia lo de las listas de abajo.
@@ -40,8 +40,9 @@ y Resy (mesa), Peerspace y The Bash (eventos y fiestas), Discotech y TablelistPr
 - Las notas del negocio: en «Antes de ir». Licencia de guardería, subsidio y quién recoge: en las preguntas del Resumen.
 - «No me gusta», guardar la oferta y reportar una novedad: en su hoja de comentarios. Llamar y cómo llegar de un relacionado: en su página.
 - Horario, idiomas y beneficios de un empleo: en la página de la vacante. Modo y hora del menú: en «Tu pedido».
+- «Por servicio / Por barbero»: se escoge la persona en Equipo o en «Con quién» de la hoja de la cita.
 - «¿Cuántos van?» en noche: en la página de pedir. Las iniciales alrededor del logo ya no salen; el logo sí, si el negocio lo tiene.
-- Sin otro sitio, por ser solo adorno: el contador de vecinos de una novedad, el filtro de «solo 4 estrellas» y «Si es cumpleaños, algunos locales traen algo».
+- Sin otro sitio, por ser solo adorno: el contador de vecinos de una novedad, tocar una barra de estrellas para filtrar (quedan «De 5», «Con fotos» y las demás pastillas) y «Si es cumpleaños, algunos locales traen algo».
 
 ## Lo que cambia al usarla
 - En la computadora las opciones bajan a su parte de la página; ya no cambian el contenido. «Hacer cita» abre la hoja de servicio, persona y hora.

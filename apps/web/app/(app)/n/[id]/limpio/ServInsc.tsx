@@ -49,7 +49,7 @@ function preguntas(v: In): [string, string][] {
     if (ip.tipo === "tutor" && ip.cursos[0] && nm(ip.cursos[0].desc)) L.push([E2("¿Para qué grados?", "Which grades?"), punto(nm(ip.cursos[0].desc))]);
     if (ip.tipo === "coach" && ip.cursos.some((x) => x.g1)) L.push([E2("¿Cómo empiezas?", "How do you start?"), E2("Con una primera clase gratis.", "With a free first class.")]);
   } else if (ip.rubro === "ninos" && ni) {
-    if (ni.cuidado) L.push([E2("¿Tiene licencia?", "Is it licensed?"), ni.lic.estado === "valid" ? E2("Sí, del Departamento de Servicios Humanos de Pennsylvania. La revisamos con el registro público.", "Yes, from the Pennsylvania Department of Human Services. We checked it against the public registry.") : `${licTexto(ni.lic, es)}. ${v.linea}`]);
+    if (ni.cuidado) L.push([E2("¿Tiene licencia?", "Is it licensed?"), ni.lic.estado === "valid" ? E2("Sí, del estado (DHS). La revisamos con el registro público.", "Yes, from the state (DHS). We checked it against the public registry.") : `${licTexto(ni.lic, es)}. ${v.linea}`]);
     if (ni.recibe !== false) L.push([E2("¿Quién puede recoger a mi niño?", "Who can pick up my child?"), E2("Solo las personas que tú autorices, con identificación.", "Only the people you authorize, with ID.")]);
     if (ni.ccis) L.push([E2("¿Acepta subsidio?", "Does it take subsidies?"), E2("Sí, CCIS. El lugar te dice cuánto te toca pagar.", "Yes, CCIS. The place tells you how much you pay.")]);
     if (ip.tipo === "terapia" && v.top2) L.push([E2("¿Cuánto tarda la evaluación?", "How long until the evaluation?"), [v.top2.v, v.top2.s].filter(Boolean).map(punto).join(" ")]);

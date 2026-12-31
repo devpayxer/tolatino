@@ -72,7 +72,7 @@ export function SaHojaL({ v }: { v: Sa }) {
   const habla = (p: { langs: string[] }) => (p.langs.includes("es") ? E2("Habla español", "Speaks Spanish") : sp.h.interp ? E2("Habla inglés, intérprete gratis", "Speaks English, free interpreter") : p.langs.map((l) => lang(es, l)).join(", "));
   const llamar = !walk && (!sp.can || !sp.booking);
   const fila = walk && (sp.fila?.on || sp.fila?.mio != null); // DO-4 · apartar un lugar sin cita
-  const cta = fila ? (sp.fila!.mio != null ? E2(`Tu número: ${sp.fila!.mio}`, `Your number: ${sp.fila!.mio}`) : E2("Apartar mi lugar", "Save my spot")) : walk ? E2("Cómo llegar", "Directions") : llamar ? (sp.negocio.telefono ? E2("Llama para tu cita", "Call to book") : E2("Pide tu cita en el local", "Book in person")) : s.k === "tele" ? E2("Elegir hora del video", "Choose video time") : E2("Elegir hora", "Choose a time");
+  const cta = fila ? (sp.fila!.mio != null ? E2(`Tu número: ${sp.fila!.mio}`, `Your number: ${sp.fila!.mio}`) : E2("Apartar mi lugar", "Save my spot")) : walk ? E2("Cómo llegar", "Directions") : llamar ? (sp.negocio.telefono ? E2("Llama para tu cita", "Call to book") : E2("Pide tu cita en el local", "Book in person")) : s.k === "tele" ? E2("Escoger hora del video", "Choose video time") : E2("Escoger hora", "Choose a time");
   const go = () => {
     if (fila) return v.router.push(`/n/${sp.negocio.id}/fila?s=${s.id}`);
     if (walk) return v.llegar();
