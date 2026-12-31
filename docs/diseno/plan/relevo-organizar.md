@@ -58,3 +58,8 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
   contador de vecinos y la frase del cumpleaños. Al cerrar une 6bfd05aa8 (sección 1). Comparación: https://claude.ai/artifact/GQqbGwkSBHCKs3YQGGGxTC. Falta su commit final para la 21.
 - **Paquete 20:** Integración ya le sumó `garantia-se-reclama` (fallaba los días 31, era la prueba) y S-153. S-154 está listo y firmado: 1d2e28e69, se toma con cherry-pick; Integración lo tiene.
 - **«Me siento en riesgo»** (Cliente C): va, lo trae el modelo (MJ). Le falta el arreglo del tope diario de casos, firma de Sonnet y lectura corta de Revisión.
+- **ENCENDIDO SERVIDO (07:11 UTC, 758a81ba2, 936 migraciones, salud ok, main = pruebas):** `panel.limpio` se enciende con `contenido.sql`; el despliegue terminó sin avisos. No se leyó el interruptor en el sandbox
+  (detrás de Access): lo confirma el fundador al entrar, o en Super Admin > Sistema > Interruptores. Ya se le dijo qué mirar (Pedro, Sabor Dominicano). Si ve el panel viejo, alguien lo tocó antes a mano: se enciende ahí.
+- **La 20** (5e83d7932, con S-153, S-154 y `garantia-se-reclama`): sale hacia las 07:45 UTC si las fechas acaban en verde. La prueba del menú en iPhone SE la arregla Panel y va en la 21; la 20 no la espera.
+- **Sección 3 (Cliente B, ac4b781b3):** SÍ de Revisión con dos frases de cobro por corregir; falta lectura de Sonnet, tres «al revés» y su comparación con el modelo.
+- **Al empezar la sesión nueva:** avisar a los carriles vivos de la dirección nueva.
