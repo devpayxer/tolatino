@@ -48,7 +48,7 @@ const TAG = `[lce ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.screenshot({ path: OUT + 'lce-cartelera-m.png', fullPage: true });
     const dia = p1.locator('[data-tl="CarruselDias"] a[data-dia]').first(), quiere = Number(await dia.locator('i').innerText()); await dia.click();
     ok(await espera(async () => Number(await p1.locator('[data-resultados]').getAttribute('data-resultados')) === quiere), 'tocar un día deja los eventos que ese día decía tener');
-    ok(!!(await vis(p1.locator('[data-tl="ChipsMarcados"]'))), 'lo marcado se ve, para quitarlo'); await clic(p1.locator('[data-tl="ChipsMarcados"]').getByText('Borrar', { exact: true }));
+    ok(await p1.locator('[data-tl="CarruselDias"] a[data-dia-on]').count() === 1, 'el día marcado se ve, uno solo'); await clic(btn(p1, /^Filtros/)); await clic(p1.getByRole('dialog', { name: 'Filtros' }).getByText('Borrar', { exact: true }));
     ok(await espera(async () => Number(await p1.locator('[data-resultados]').getAttribute('data-resultados')) === total), 'Borrar vuelve a todos');
     await clic(btn(p1, /^Filtros/)); ok(!!(await vis(p1.getByRole('dialog', { name: 'Filtros' }))), 'los filtros se abren en su hoja');
     const fil = p1.getByRole('dialog', { name: 'Filtros' }).locator('fieldset').first().locator('a').first(), cuantos = Number(await fil.locator('small').innerText()); await fil.click();
@@ -69,13 +69,13 @@ const TAG = `[lce ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.goto(`${B}/eventos/${A.SLUG}?fecha=${A.F}`);
     ok(await contiene(p1, 'Se agotó. Anótate') && !(await vis(p1.locator('a[href*="/boletos?"]'))), 'agotado: la lista de espera, sin comprar');
     await p1.screenshot({ path: OUT + 'lce-agotado-m.png', fullPage: true });
-    await clic(btn(p1, /^Lista de espera/));
-    ok(await espera(() => sql(`select count(*) from waitlist where user_id = '${U1}' and event_date_id = ${A.F} and status = 'waiting'`) === '1') && await contiene(p1, 'En lista'), 'anotarse: queda en la lista y dice el lugar');
+    await clic(btn(p1, 'Anotarme en la lista'));
+    ok(await espera(() => sql(`select count(*) from waitlist where user_id = '${U1}' and event_date_id = ${A.F} and status = 'waiting'`) === '1') && await contiene(p1, 'Estás en la lista, número'), 'anotarse: queda en la lista y dice el lugar');
     await clic(btn(p1, 'Salir de la lista')); ok(await espera(() => sql(`select count(*) from waitlist where user_id = '${U1}' and event_date_id = ${A.F} and status = 'waiting'`) === '0'), 'y se puede salir');
     // 4 · Publicar un evento
     const p3 = await persona(ORG, 390); await p3.goto(`${B}/eventos/publicar`);
     ok(await contiene(p3, 'Quién lo organiza') && await desborde(p3) <= 0, 'publicar: la pantalla nueva, sin desborde');
-    await clic(p3.getByRole('button', { name: /^Enviar a revisión/ })); ok(await contiene(p3, 'Te falta'), 'sin llenarlo no se envía: dice qué falta');
+    await clic(p3.getByRole('button', { name: /^Enviar a revisión/ })); ok(await contiene(p3, 'Falta el nombre'), 'sin llenarlo no se envía: dice qué falta');
     await clic(p3.locator('[data-screen-label="Publica tu evento · quién"]').getByText('Sabor', { exact: false }));
     await clic(p3.locator('[data-screen-label="Publica tu evento · el evento"] .lc-opp')); await p3.locator('[data-screen-label="Publica tu evento · el evento"] input:not([type="file"])').first().fill(`Tarde nueva ${TAG}`);
     await p3.locator('input[aria-label="Subir cartel"]').setInputFiles(ENT.rec('fotos') + '/portada.jpg'); ok(await espera(async () => await p3.locator('.lc-car1 img').count() === 1), 'el cartel se sube y se ve');

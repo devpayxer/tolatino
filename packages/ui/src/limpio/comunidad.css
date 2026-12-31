@@ -224,31 +224,25 @@
 /* Lo que el dibujo resuelve con otra cosa (imagen, orden de los hijos) o no trae. */
 [data-lc] .lc-cma button>span{height:46px;display:grid;place-items:center}
 [data-lc] span.lc-cara{background-color:var(--v);color:var(--b)}
-[data-lc] .lc-cmnn{margin-left:auto;min-width:22px;height:22px;border-radius:11px;background:var(--v);color:var(--b);font-size:12.5px;font-weight:700;display:grid;place-items:center;padding:0 6px;box-sizing:border-box}
 [data-lc] .lc-pub{box-sizing:border-box}[data-lc] .lc-ptx b{white-space:pre-line}[data-lc] .lc-pfs :is(img){display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:18px;background:var(--s)}[data-lc] .lc-pfn{flex:0 0 100%;scroll-snap-align:center}[data-lc] .lc-pfr::-webkit-scrollbar{display:none}
 [data-lc] .lc-trd{margin:4px 0;font-size:14.5px;font-weight:700;color:var(--v)}[data-lc] .lc-trd button{min-height:32px}
 [data-lc] .lc-tn2{display:flex;align-items:center;gap:5px;min-width:0}[data-lc] .lc-nebt{display:flex;align-items:center;gap:14px;flex:1;min-width:0}[data-lc] .lc-neb{box-sizing:border-box}[data-lc] .lc-nebt>span:nth-child(2){flex:1;min-width:0}
 [data-lc] .lc-vts button:disabled{cursor:default;color:var(--g)}[data-lc] .lc-encu small{margin-top:2px}[data-lc] .lc-encu button:disabled{cursor:default}
-[data-lc] .lc-filt{margin:-2px 0 6px}[data-lc] .lc-invd{margin:-6px 0 10px}[data-lc] .lc-fin .lc-lnk{font-size:inherit;white-space:normal}
+[data-lc] .lc-invd{margin:-6px 0 10px}[data-lc] .lc-fin .lc-lnk{font-size:inherit;white-space:normal}
 .lc-nuev{position:fixed;left:16px;right:16px;z-index:30;display:flex;justify-content:center;pointer-events:none}[data-lc] .lc-nue{position:static;pointer-events:auto;min-height:44px;margin:0}
-[data-lc] .lc-tira{padding:16px 0 18px;margin:0 -16px;border-bottom:8px solid var(--tl-lim-toque)}[data-lc] .lc-tira .lc-st{padding:0 16px}[data-lc] .lc-tira .lc-riel{margin:0}
 [data-lc] .lc-hoyz{position:absolute;inset:0;z-index:2;width:100%;height:100%}[data-lc] .lc-hoyz[data-iz]{width:38%;right:auto}[data-lc] .lc-hoyz[data-de]{width:62%;left:auto}
 [data-lc] .lc-inhd svg{height:150px;width:auto;display:block}[data-lc] .lc-inh>span{order:-1}[data-lc] .lc-inr svg{display:block;margin-bottom:6px}[data-lc] .lc-inp .lc-cvr>em{display:block}
-[data-lc] .lc-barp{display:block}[data-lc] .lc-mrg small{margin-top:6px}[data-lc] .lc-cme{box-sizing:border-box}
-@media(min-width:700px) and (max-width:1023px){[data-lc] :is(.lc-pub:not(.lc-full),.lc-tira){margin-left:-24px;margin-right:-24px;padding-left:24px;padding-right:24px}[data-lc] .lc-tira{padding-left:0;padding-right:0}[data-lc] .lc-tira .lc-st,[data-lc] .lc-tira .lc-riel{padding-left:24px;padding-right:24px}[data-lc] .lc-inr{grid-template-columns:repeat(3,1fr);gap:24px}[data-lc] .lc-inp{grid-template-columns:1fr}}
-@media(min-width:1024px){[data-lc] .lc-inh>span{order:0}[data-lc] .lc-inhd svg{height:260px}[data-lc] .lc-tira{margin:14px 0 0;border:1.5px solid var(--l);border-radius:22px;padding:14px 20px 20px}[data-lc] .lc-tira .lc-st{padding:0}[data-lc] .lc-tira .lc-hoy{width:176px}[data-lc] .lc-cmy.lc-si{background:var(--vs)}[data-lc] .lc-inp{grid-template-columns:repeat(3,1fr)}}
+[data-lc] .lc-barp{display:block}[data-lc] .lc-cme{box-sizing:border-box}
+@media(min-width:700px) and (max-width:1023px){[data-lc] .lc-pub:not(.lc-full){margin-left:-24px;margin-right:-24px;padding-left:24px;padding-right:24px}[data-lc] .lc-inr{grid-template-columns:repeat(3,1fr);gap:24px}[data-lc] .lc-inp{grid-template-columns:1fr}}
+@media(min-width:1024px){[data-lc] .lc-inh>span{order:0}[data-lc] .lc-inhd svg{height:260px}[data-lc] .lc-cmy.lc-si{background:var(--vs)}[data-lc] .lc-inp{grid-template-columns:repeat(3,1fr)}}
 [data-lc] .lc-regl{list-style:decimal}[data-lc] .lc-invi>.lc-fin{margin-top:24px}[data-lc] .lc-cma svg{max-height:52px;max-width:100%}
-@media(min-width:700px) and (max-width:1023px){[data-lc] .lc-tira .lc-riel{padding-left:24px;padding-right:24px;scroll-padding:24px}[data-lc] .lc-tira :is(.lc-st){padding:0 24px}}
 @media(min-width:1024px){[data-lc] .lc-cmh .lc-hola{font-size:30px;padding-top:18px;margin:0 0 10px}}
 [data-lc] .lc-fcon>span.lc-cara:first-child:not(.lc-cir){flex:none}
-[data-lc] .lc-autr .lc-fcon>span:last-child{flex:1;min-width:0}
-[data-lc] .lc-tbl b>small{display:block;font-weight:500;font-size:13px;color:var(--g)}
-[data-lc] .lc-t24{margin:-6px 0 12px}
-/* La fila de hoy dentro del muro: el título, la línea y las tarjetas arrancan en el mismo borde que las publicaciones. */
-@media(max-width:699px){[data-lc] .lc-tira>.lc-t24{padding:0 16px}}
-@media(min-width:700px) and (max-width:1023px){[data-lc] section.lc-tira.lc-tira{padding-left:0;padding-right:0}[data-lc] .lc-tira>.lc-t24{padding:0 24px}}
 [data-lc] .lc-hoyg{margin-top:14px}
 [data-lc] .lc-hoyg .lc-hoy small{white-space:normal}
 [data-lc] .lc-cma button:nth-child(2) svg{transform:scale(1.35)}
-[data-lc] .lc-tira .lc-hoy small{white-space:normal}
 @media(min-width:1024px){[data-lc] .lc-trio.lc-inv3{max-width:none}[data-lc] .lc-b2.lc-anc.lc-evn{display:inline-flex;width:auto}}
+/* 31 dic (ML) · como el dibujo: el número del primer lugar, los títulos dentro de una hoja y la foto por enviar. */
+[data-lc] .lc-podio .lc-p1 i{font-size:28px}
+[data-lc] [data-screen-label="Comunidad · hoja"] h3,[data-lc] [data-screen-label="Comunidad · qué ves primero"] h3{font-size:17px;font-weight:700;margin:24px 0 10px}
+[data-lc] .lc-chf small{align-self:center;flex:1}

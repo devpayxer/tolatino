@@ -8,7 +8,6 @@ import { BarraAtras, Grupo, Vacio } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { finHoy, HOY_CATS, type PaginaHoy } from "@/lib/hoy-comun";
-import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import type { Tarjeta } from "@/lib/tarjeta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { TarjetaL } from "@/lib/tarjetas-limpias";
@@ -29,7 +28,7 @@ function Cuerpo({ es, ciudad, cat, nuevos, historias, mas, cargando, verMas }: C
       <div className="lc-chips lc-quieto" role="group" aria-label={E2("Categorías", "Categories")}>{HOY_CATS.map((c) => <button key={c.k} type="button" className={`lc-chip${cat === c.k ? " lc-si" : ""}`} aria-pressed={cat === c.k} onClick={() => router.push(c.k === "todo" ? "/comunidad/hoy" : `/comunidad/hoy?c=${c.k}`)}>{es ? c.l.es : c.l.en}</button>)}</div>
       {historias.length ? <div className="lc-hoyg" data-screen-label="Hoy en el barrio · historias">{historias.map((h) => <TarjetaHoyN key={h.id} h={h} es={es} onAbre={(x) => router.push(finHoy(x))} />)}</div> : (
         <div data-screen-label="Hoy en el barrio · vacío">
-          <Vacio t={cat === "todo" ? E2("Hoy todavía no hay avisos", "No notices yet today") : E2("Hoy no hay avisos de esta categoría", "No notices in this category today")} d={E2("Cuando un negocio publique una oferta o una novedad, sale aquí 24 horas.", "When a business posts a deal or an update, it shows here for 24 hours.")} />
+          {cat !== "todo" ? <p className="lc-gris lc-mt">{E2("Hoy no hay avisos de esta clase.", "No notices of this kind today.")}</p> : <Vacio t={E2("Hoy todavía no hay avisos", "No notices yet today")} d={E2("Cuando un negocio publique una oferta o una novedad, sale aquí 24 horas.", "When a business posts a deal or an update, it shows here for 24 hours.")} />}
           {nuevos.length > 0 ? <Grupo t={E2("Nuevos en el barrio", "New in the neighborhood")}>
             {(["pro", "free"] as const).map((pl) => (nuevos.some((b) => b.plan === pl) ? <div key={pl} className="lc-rejl lc-nvo" data-lista={pl}>
               {nuevos.filter((b) => b.plan === pl).map((b) => <TarjetaLimpia key={b.id} es={es} b={b as TarjetaL} origen="hoy" />)}</div> : null))}
@@ -38,10 +37,10 @@ function Cuerpo({ es, ciudad, cat, nuevos, historias, mas, cargando, verMas }: C
       {mas ? <button type="button" className="lc-b2 lc-anc" disabled={cargando} onClick={() => void verMas()}>{cargando ? E2("Cargando…", "Loading…") : E2("Ver más", "See more")}</button> : null}
     </div>);
 }
-function Negocio({ es, vende, dib }: { es: boolean; vende: boolean; dib?: Dib }) {
+function Negocio({ es, dib }: { es: boolean; dib?: Dib }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
-  return <section className="lc-publi lc-sec" data-screen-label="Hoy en el barrio · para negocios"><span aria-hidden="true">{dib?.pagina ?? <Ic n="tienda" />}</span><div><h2>{E2("¿Tienes negocio?", "Have a business?")}</h2>
-    <p>{E2("Publica tus Novedades y salen aquí 24 horas.", "Post your Updates and they show here for 24 hours.")} {vende ? E2("Con el plan Pro: ofertas, «Hoy hay», avisos y encuestas.", "With the Pro plan: deals, “Today”, notices and polls.") : E2("Ofertas, «Hoy hay», avisos y encuestas.", "Deals, “Today”, notices and polls.")}</p>
+  return <section className="lc-publi lc-sec" data-screen-label="Hoy en el barrio · para negocios"><span aria-hidden="true">{dib?.pagina ?? <Ic n="tienda" />}</span><div><h2>{E2("¿Tienes un negocio?", "Have a business?")}</h2>
+    <p>{E2("Publica tus novedades y salen aquí 24 horas.", "Post your updates and they show here for 24 hours.")}</p>
     <button type="button" role="link" className="lc-b1" onClick={() => router.push("/publica")}>{E2("Publicar mi negocio", "List my business")}</button></div></section>;
 }
 
@@ -50,22 +49,20 @@ export function HoyVecinoVista({ es, yo, ciudad, cat, d, nuevos, tx, vende, dib 
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-HOY" titulo={es ? "Hoy en el barrio" : "Today nearby"} aside={false}>
       <CuerpoHoy vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={0} tx={tx} Vista={Cuerpo} />
-      <Negocio es={es} vende={vende} dib={dib} />
+      <Negocio es={es} dib={dib} />
     </Marco>);
 }
 
-export function HoyPublicoVista({ es, ciudad, estado, cat, d, nuevos, conSesion, tx, vende, dib }: Base & { estado: string; conSesion: boolean }) {
+export function HoyPublicoVista({ es, ciudad, cat, d, nuevos, conSesion, tx, vende, dib }: Base & { estado: string; conSesion: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), D = useAncho() >= 1024;
   const entrar = () => router.push(conSesion ? "/comunidad" : `/entrar?volver=${encodeURIComponent("/comunidad")}`);
   return (
     <div data-lc="" data-comunidad-nueva="" data-screen-label={`APP-COM-HOY · ${D ? "desktop" : "móvil"} · público`}><div className="lc-pag lc-cmp">
       <BarraAtras t={E2("Hoy en el barrio", "Today nearby")} volver={E2("Volver", "Back")} al={() => router.push("/comunidad")} />
-      <p className="lc-gris">{ciudad}, {estado}</p>
       <CuerpoHoy vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={0} tx={tx} Vista={Cuerpo} />
       <section className="lc-publi lc-sec" data-screen-label="Hoy en el barrio · la conversación"><span aria-hidden="true">{dib?.gente}</span><div><h2>{E2("La conversación es para vecinos", "The conversation is for neighbors")}</h2>
-        <p>{E2("La comunidad es para vecinos con cuenta. Entra para leer las respuestas y recomendar.", "Community is for neighbors with an account. Sign in to read answers and recommend.")}</p>
-        <p><b>{es ? LINEA_FIJA.es : LINEA_FIJA.en}</b></p>
+        <p>{E2("Entra para leer las respuestas y recomendar.", "Sign in to read the answers and recommend.")}</p>
         <button type="button" className="lc-b1" onClick={entrar}>{conSesion ? E2("Ir a la comunidad", "Go to community") : E2("Entrar", "Sign in")}</button></div></section>
-      <Negocio es={es} vende={vende} dib={dib} />
+      <Negocio es={es} dib={dib} />
     </div></div>);
 }
