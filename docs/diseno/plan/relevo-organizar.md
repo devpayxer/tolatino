@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 018f9face (el encendido de `cliente.limpio`, MQ, servido hacia las 17:54 UTC), 937 migraciones. Completa 52996020727, verde. El fundador lo está probando.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
-- Siguiente libre: fila **MS**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **MT**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
