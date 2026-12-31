@@ -20,7 +20,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Carril (título en la lista) | Rama | Estado y qué se espera |
 |---|---|---|
 | Cliente nuevo · sección 1 | `claude/carril-cliente` | CERRADA en ef77d4558. Quieta hasta que salga la 21. Relevo: `cliente-nuevo-seccion-1.md` |
-| Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | 72384991a tiene el SÍ con nueve retoques y siete casos por ver con capturas; al final une ef77d4558. Espero un solo mensaje con su commit final |
+| Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | 930c343f2 tiene el SÍ (07:55, capturas vistas). Solo falta un commit aparte: las fechas de los plazos con el mes en letras (`lib/plazo-txt.ts`). Con su commit final, dárselo a Integración: no hace falta que una ef77d4558; choca con Cliente B en `n/[id]/presupuestos/limpio/Vistas.tsx` y en `cms-cadenas-e2.json` |
 | Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | ac4b781b3 tiene el SÍ de pantallas y de Revisión con arreglos: dos frases de cobro, lectura de Sonnet, «al revés» repetidos sobre el commit final y ocho puntos (abajo). La 6 va en commits aparte y la 21 no la espera; después, «No ha llegado nadie» |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | a55f30624 más el arreglo de la prueba `panel-menu-limpio` en iPhone SE (falla la prueba, no la app) y su corrida corta; va en la 21 |
@@ -30,7 +30,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 
-**Los ocho puntos de Cliente B:** propina con «Nada» primero · cita terminada: no decir $0 si no consta el pago del resto · no prometer llegada mientras el negocio pueda contestar más tarde · «Hoy» y «Ayer» del mismo pedido en Pagos y Pedidos · llamar desde el chat · enlazar «Recuperar mi negocio» · foto del plato en pedidos y del negocio en avisos · captura del mapa «En camino». Las 10 notas informativas quedan fuera, como el modelo.
+**Los ocho puntos de Cliente B:** propina con «Nada» primero · cita terminada: no decir $0 si no consta el pago del resto · no prometer llegada mientras el negocio pueda contestar más tarde · «Hoy» y «Ayer» del mismo pedido en Pagos y Pedidos · llamar desde el chat · enlazar «Recuperar mi negocio» · foto del plato en pedidos y del negocio en avisos · captura del mapa «En camino». Las 10 notas informativas quedan fuera, como el modelo. Además lleva seis fallos que vio Cliente A en citas y viajes (enviados a las 07:55).
 
 ## Paquetes, uno a la vez
 - **20:** arriba. No espera a nadie.
@@ -50,6 +50,8 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 
 ## Lo que espera al fundador (de uno en uno, sin prisa)
 Probar Fogón, pastel, comida por semana y camión · lista de 66 pantallas · pantallas de «No ha llegado nadie» y probar «Llamar» en su iPhone; la regla del depósito ya se le contó (REVISION) · correo del dominio y después la cuenta de Apple.
+
+Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer después de terminar el curso (regla de hoy, sin cambiar); contárselo sin prisa.
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
 - Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
