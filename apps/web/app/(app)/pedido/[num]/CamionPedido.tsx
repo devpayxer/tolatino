@@ -19,12 +19,15 @@ import { Encabezado } from "../../pastel/piezas";
 import { Aviso, Button, caja, Donde, K, Resumen, tx } from "../../venta/[enlace]/piezas";
 import { Marco } from "../../venta/[enlace]/Marco";
 import { aceptarLugarNuevo } from "./acciones";
+import dynamic from "next/dynamic";
 import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
+
+const PedidoConFecha = dynamic(() => import("./limpio/Fecha").then((m) => m.PedidoConFecha), { loading: () => null });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { OrderTracker } = UI as unknown as Record<"OrderTracker", ComponentType<any>>;
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-export function CamionPedido({ p, c, es, codigo, franja = null, guarda = null }: { p: PedidoVista; c: PedidoCamion; es: boolean; codigo: string | null; franja?: ReactNode; guarda?: { es: string; en: string } | null }) {
+export function CamionPedido({ p, c, es, codigo, franja = null, guarda = null, limpio = null }: { limpio?: ReactNode | null /* 30 dic (MG) · su dibujo: con cliente.limpio, la vista nueva */;  p: PedidoVista; c: PedidoCamion; es: boolean; codigo: string | null; franja?: ReactNode; guarda?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), desk = useAncho() >= 1024;
   const [ocupado, setOcupado] = useState(false), [aviso, setAviso] = useState<string | null>(null), fin = p.status === "cancelled", N = p.negocio.nombre, H = horaPared(c.hora);
   useEffect(() => { if (fin) return; const t = setInterval(() => refrescar(router), 20000); return () => clearInterval(t); }, [fin, router]);
@@ -48,6 +51,10 @@ export function CamionPedido({ p, c, es, codigo, franja = null, guarda = null }:
   const donde = ido ? (guarda ? <div className={`${caja} text-pretty text-[13px] font-medium leading-[1.5]`}>{tx(guarda, es)}</div> : null) : <div className={caja}><Donde t={c.lugar} s={E2(`${c.hoy ? "Hoy" : mayus(tx(diaLargo(c.dia), true))}, ${H}. Con tu código.`, `${c.hoy ? "Today" : tx(diaLargo(c.dia), false)}, ${H}. With your code.`)} boton={E2("Cómo llegar", "Directions")} onBoton={llegar} />{guarda ? <div className="mt-2.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{tx(guarda, es)}</div> : null}</div>;
   const pasos = [{ label: E2("Pagado", "Paid"), time: "", state: "done" }, { label: aqui ? E2("El camión llegó", "The truck arrived") : E2("Llega el camión", "The truck arrives"), time: c.llego ? horaPared(c.llego) : E2(`Desde las ${horaPared(c.desde)}`, `From ${horaPared(c.desde)}`), state: aqui ? "done" : "current" }, { label: E2("Listo para recoger", "Ready for pickup"), time: H, state: aqui ? "current" : "next" }];
   const cancela = !fin && cancelaPedido(p), pregunta = !fin && (!!c.cambio || c.tarde);
+  if (limpio) return <PedidoConFecha pantalla="CAMION-PEDIDO" p={p} es={es} dib={limpio} franja={franja} arriba={N} t={t!} s={s!} codigo={!fin && codigo && p.status === "confirmed" ? { v: codigo, nota: null } : null}
+    pasos={!fin && !ido && !pregunta && p.status === "confirmed" ? pasos.map((x) => ({ t: x.label, hora: x.time })) : null} ya={aqui ? 2 : 1} guarda={!fin && !c.cambio && guarda ? tx(guarda, es) : null}
+    lugar={fin || ido ? null : { t: c.cambio?.lugar ?? c.lugar, d: E2(`${c.hoy ? "Hoy" : mayus(tx(diaLargo(c.dia), true))}, ${H}`, `${c.hoy ? "Today" : tx(diaLargo(c.dia), false)}, ${H}`), punto: [c.lat, c.lng], llegar }} cambio={c.cambio && !fin ? { antes: c.cambio.antes, ahora: c.cambio.lugar, ocupado, si: () => void si() } : null}
+    decide={pregunta} cancela={cancela ? { l: pregunta ? E2("Cancelar gratis", "Cancel for free") : E2("Cancelar", "Cancel"), d: null } : null} hora={null} otras={fin ? () => router.push(`/n/${p.negocio.id}`) : null} fin={fin} aviso={aviso} volver={() => router.push("/cuenta/pedidos")} ve={(x) => router.push(x)} />;
   const noVa = cancela ? <div className="flex justify-center"><button type="button" onClick={() => router.push(`/pedido/${p.numero}/cancelar`)} className={`min-h-11 text-[13.5px] font-bold ${pregunta ? "text-ink/70" : "text-danger"}`}>{pregunta ? E2("Cancelar gratis", "Cancel for free") : E2("Cancelar", "Cancel")}</button></div> : null;
   const barra = fin ? <Button variant="action" block onClick={() => router.push(`/n/${p.negocio.id}`)}>{E2("Ver sus otras paradas", "See its other stops")}</Button> : c.cambio ? <Button variant="action" block disabled={ocupado} onClick={si}>{E2("Sí, recojo ahí", "Yes, I’ll pick up there")}</Button>
     : aqui || c.tarde ? <Button variant="action" icon="pin" block onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button> : undefined;

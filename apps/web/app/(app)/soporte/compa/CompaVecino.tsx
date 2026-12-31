@@ -18,8 +18,10 @@ import { compaConfirmar, compaDescartar, compaPaso, compaTurno } from "./accione
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const C = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaUserMsg" | "CompaMsg" | "CompaTyping" | "CompaSlot" | "CompaActionCard" | "CompaHandoffCard" | "CompaChips" | "RequestCard" | "HelpReasonList" | "OptionCard" | "Button", ComponentType<any>>;
+const CB = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaUserMsg" | "CompaMsg" | "CompaTyping" | "CompaSlot" | "CompaActionCard" | "CompaHandoffCard" | "CompaChips" | "RequestCard" | "HelpReasonList" | "OptionCard" | "Button", ComponentType<any>>;
 type Bi = { es: string; en: string };
+/* La app nueva (cliente.limpio) trae su marco y sus piezas, con las mismas props (limpio/Vista.tsx); sin ellas, las de siempre. */
+export type VistaCompa = { Marco?: ComponentType<any>; Piezas?: Partial<typeof CB> };
 type Fuente = { label: string; href?: string; titulo?: string; slug?: string };
 type Blq =
   | { k: "sys"; t: string } | { k: "qa"; t: string } | { k: "note"; t: string; src?: Fuente | null }
@@ -32,9 +34,10 @@ function useAncho() {
   return useAnchoComun(); // 9c · sin salto al cargar: app/_ancho/Ancho.tsx
 }
 
-export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
+export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco, Piezas }: VistaCompa & {
   modo: "sheet" | "page"; es: boolean; nombre: string | null; hoja?: Hoja | null; ops?: OpHoja[]; hor: string; conSesion: boolean;
 }) {
+  const C: typeof CB = Marco ? { ...CB, ...Piezas, CompaFrame: Marco } : CB;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en);
   const router = useRouter(), w = useAncho(), desk = w >= 1024, sheet = modo === "sheet";
   const op0 = hoja?.op ?? null, sup = sheet ? "help_sheet" : "support_page";
@@ -62,13 +65,20 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
   const ir = (href: string, ms = 700) => setTimeout(() => router.push(href), ms);
   const fuenteDe = (r: TurnoOk): Fuente | null => r.fuente ? { label: E2("SEGÚN EL CENTRO DE AYUDA", "PER THE HELP CENTER"), href: r.fuente.href, titulo: L(r.fuente.titulo), slug: r.fuente.slug }
     : r.etiqueta ? { label: r.etiqueta } : r.fuenteCuenta ? { label: E2("SEGÚN TU CUENTA", "PER YOUR ACCOUNT") } : null;
-  const qas = () => th.filter((b): b is { k: "qa"; t: string } => b.k === "qa").map((b) => b.t);
+  const qas = () => th.filter((b): b is { k: "qa"; t: string } => b.k === "qa").map((b) => b.t).filter((t) => !/^\[(no se envió|not sent)\]$/.test(t));
   // Lo que contestó el servidor (un turno o un paso): el mensaje, su fuente, la acción preparada, el caso o adónde ir.
   const mostrar = (r: TurnoOk & { ir?: string | null }, dicho: string[]) => {
     conv.current = r.conversacion;
     const b: Blq[] = [];
+    // App nueva: si el servidor avisó «No compartas eso», ese mensaje se tapa entero aquí también (burbuja, y resumen del caso de este turno y de los que sigan).
+    if (r.aviso && Marco) {
+      dicho = [...dicho.slice(0, -1), "[tapado]"];
+      setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
+    }
     if (r.aviso) b.push({ k: "sys", t: L(r.aviso).toUpperCase() });
-    b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
+    // App nueva: con un dato tapado, solo el aviso. Lo que sí importa se sigue diciendo: una emergencia, el paso a una persona o algo que se prepara.
+    const soloAviso = !!r.aviso && !!Marco && !r.persona && !r.accion && r.tipo !== "emergencia" && r.tipo !== "persona";
+    if (!soloAviso) b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
     if (r.accion?.tipo === "cancel_request") {
       const o = opSel.current, neg = r.accion.target.negocio ?? o?.negocio ?? "";
       b.push({ k: "act", t: E2("Cancelar la solicitud", "Cancel the request"), s: [neg, o && o.numero === r.accion.target.numero ? `${L(o.titulo)} · ${L(o.cuando)}` : r.accion.target.numero].filter(Boolean).join(" · "),
@@ -82,7 +92,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
       b.push({ k: "hand", caso: r.persona.caso, promesa: r.persona.promesa,
         lines: [o ? `${L(o.titulo)} · ${o.negocio}` : E2("Sin operación", "No transaction"), ...dicho.slice(-2).map((x) => `«${x}»`), E2("Tu conversación con El Compa", "Your conversation with El Compa")] });
     }
-    if (r.chips.length) b.push({ k: "chips", items: r.chips });
+    if (r.chips.length && !soloAviso) b.push({ k: "chips", items: r.chips });
     push(b);
     if (r.ir) ir(r.ir);
   };
@@ -99,6 +109,8 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
     } catch { push([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
     finally { setBusy(false); }
   };
+  // App nueva: lo que no llegó al servidor nadie lo revisó, así que no se queda en la conversación (ni en lo que se dice que recibió el equipo); vuelve a la caja, por si se quiere mandar otra vez.
+  const noLlego = (t: string) => { if (!Marco) return; const v = E2("[no se envió]", "[not sent]"); setTh((x) => { const u = x.map((y) => y.k).lastIndexOf("qa"); return x.map((y, i) => (i === u ? { k: "qa", t: v } : y)); }); setTxt((x) => x || t); };
   const enviar = async (t0?: string) => {
     const t = String(t0 ?? txt).trim();
     if (!t || busy || pend) return;
@@ -106,8 +118,8 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
     push([{ k: "qa", t }]); setTxt(""); setBusy(true);
     try {
       const r = await compaTurno(t, conv.current, sheet ? op0?.numero ?? null : null);
-      if (r.ok) mostrar(r, [...qas(), t]); else fallo(r);
-    } catch { push([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
+      if (r.ok) mostrar(r, [...qas(), t]); else { noLlego(t); fallo(r); }
+    } catch { noLlego(t); push([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
     finally { setBusy(false); }
   };
   const persona = () => tocar("persona", E2("Quiero hablar con una persona", "I want to talk to a person"), sheet ? op0 : null);
@@ -156,10 +168,12 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
   const vivo = (i: number) => i >= ultimo - 1 && !busy && !pend;
   const bloque = (b: Blq, i: number): ReactNode => {
     const on = vivo(i);
+    // App nueva: las opciones se van en cuanto escoges o escribes (hoy se quedan apagadas), así la respuesta queda a la vista.
+    if (Marco && i < ultimo && ["kinds", "pay", "acct", "oplist", "reasons", "chips"].includes(b.k)) return null;
     switch (b.k) {
-      case "sys": return <C.CompaSysLine key={i}>{b.t}</C.CompaSysLine>;
+      case "sys": return <C.CompaSysLine key={i} nombres={[op0?.negocio, ...(ops ?? []).map((o) => o.negocio)]}>{b.t}</C.CompaSysLine>;
       case "qa": return <C.CompaUserMsg key={i}>{b.t}</C.CompaUserMsg>;
-      case "note": return <C.CompaMsg key={i} source={b.src ? (b.src.href
+      case "note": return <C.CompaMsg key={i} fuente={b.src} rol={i === 0 && !conSesion ? "invitado" : i === (op0 ? 1 : 0) ? (op0 ? "pregunta" : "hola") : undefined} source={b.src ? (b.src.href
         ? <a href={b.src.href} data-fuente={b.src.slug} style={{ color: "var(--tl-action)", textDecoration: "none" }}>{`${b.src.label} · ${(b.src.titulo ?? "").toUpperCase()}`}</a> : b.src.label) : undefined}>{b.t}</C.CompaMsg>;
       case "ctx": return <C.CompaSlot key={i}><C.RequestCard label={b.op.grupo === "pedido" ? E2("SOBRE ESTE PEDIDO", "ABOUT THIS ORDER") : E2("SOBRE ESTA OPERACIÓN", "ABOUT THIS ITEM")}
         tag={L(b.op.estado.l)} tone={b.op.estado.tone} title={`${b.op.negocio} · ${L(b.op.titulo)}`} sub={L(b.op.cuando)} onClick={() => router.push(b.op.opHref)} /></C.CompaSlot>;
@@ -169,7 +183,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
         const K: [string, string, string][] = [["cita", "calendar", E2("Una cita o reservación", "A booking or reservation")], ["pedido", "bag", E2("Un pedido", "An order")], ["boleto", "ticket", E2("Un boleto", "A ticket")],
           ["pago", "card", E2("Un pago o cobro", "A payment or charge")], ["cuenta", "users", E2("Mi cuenta", "My account")]];
         return <C.CompaSlot key={i} stack>{K.map(([k, ic, t]) => { const o = deGrupo(k)[0];
-          return <C.OptionCard key={k} icon={ic} title={t} on={false} onClick={on ? () => elegirTipo(k, t) : undefined}
+          return <C.OptionCard key={k} dibujo={k} icon={ic} title={t} on={false} onClick={on ? () => elegirTipo(k, t) : undefined}
             sub={o ? `${o.negocio} · ${L(o.cuando)}` : k === "pago" ? E2("Cobros, devoluciones y tarjetas", "Charges, refunds and cards") : k === "cuenta" ? E2("Teléfono, ciudad y privacidad", "Phone, city and privacy")
               : k === "boleto" ? E2("Tus boletos de eventos", "Your event tickets") : E2("No hay recientes", "None recent")} />; })}</C.CompaSlot>;
       }

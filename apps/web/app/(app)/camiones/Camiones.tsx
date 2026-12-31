@@ -1,7 +1,9 @@
 "use client";
 /* C-9 (dibujo camion-hoy) · «Camiones hoy»: el mapa y la lista. Comparado (BU): StreetFoodFinder y Roaming Hunger, que abren con el mapa del día y dicen quién está abierto ahora. */
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { MiniMapa } from "@/app/_dir/MiniMapa";
 import type { CamionHoy } from "@/lib/camion";
@@ -11,7 +13,9 @@ import type { LL } from "@/lib/mapa-geo";
 import { Marco } from "../venta/[enlace]/Marco";
 import { caja, Donde, Foto, Tag } from "../venta/[enlace]/piezas";
 
-export function Camiones({ L, yo, sub, es }: { L: (CamionHoy & { mi: number })[]; yo: LL; sub: string; es: boolean }) {
+const CamionesLimpio = dynamic(() => import("./limpio/Vista").then((m) => m.CamionesLimpio));
+
+export function Camiones({ L, yo, sub, es, limpio, pin, vacio }: { L: (CamionHoy & { mi: number })[]; yo: LL; sub: string; es: boolean; limpio?: boolean; pin?: ReactNode; vacio?: ReactNode }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), desk = useAncho() >= 1024;
   const lista = <div className={caja}>{!L.length ? <Donde t={E2("Hoy no hay camiones", "No food trucks today")} s={E2("Vuelve mañana: aquí sale dónde están y a qué hora llegan.", "Come back tomorrow: you’ll see where they are and when they arrive.")} />
     : L.map((x, i) => (
@@ -25,6 +29,7 @@ export function Camiones({ L, yo, sub, es }: { L: (CamionHoy & { mi: number })[]
   const lejos = Math.max(0.3, ...L.map((x) => x.mi)), z = Math.max(9, Math.min(15, Math.round(15 - Math.log2(lejos / 0.5))));
   const mapa = <div className={caja}><MiniMapa desk={desk} centro={yo} z={z} etiqueta={E2("CERCA DE TI", "NEAR YOU")} puntos={L.map((x) => ({ ll: [x.lat, x.lng] as LL, color: x.estado === "aqui" ? "var(--tl-open)" : "var(--tl-ink)" }))}
     pie={L.length ? E2("Violeta: tú. Verde: está ahora. Negro: llega hoy.", "Violet: you. Green: here now. Black: arrives today.") : undefined} /></div>;
+  if (limpio) return <CamionesLimpio L={L} yo={yo} z={z} es={es} pin={pin} vacio={vacio} />;
   return <Marco es={es} pantalla="CAMIONES" titulo={E2("Camiones hoy", "Food trucks today")} sub={sub} volver={() => router.push("/c/comida")} atras={E2("Comida", "Food")} izq={desk ? lista : <>{mapa}{lista}</>} der={desk ? mapa : null} />;
 }
 /* La entrada desde Comida. */

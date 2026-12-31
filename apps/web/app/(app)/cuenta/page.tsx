@@ -16,6 +16,11 @@ import { ubicacion } from "@/lib/ubicacion";
 import { Inicio } from "./Inicio";
 import { yoMarco } from "./yo";
 import { titulo } from "@/lib/titulo";
+import { FOTO_NEG } from "@/lib/foto-se-ve";
+import { misTarjetas } from "@/lib/cobros";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { DibujoCliente, type DibujoClienteId } from "@tolatino/ui/limpio-dibujos";
 
 /* USR-HOME · Mi cuenta (diseño homeV): tu tarjeta de vecino, completa tu cuenta, tu semana, lo que espera de ti, accesos,
    tu apoyo al barrio y tu cuenta. Todo del servidor; lo que todavía no existe (Wallet) no se muestra; los boletos (6c) están en Accesos y en Mi cuenta › Boletos. La tarjeta de vecino
@@ -48,9 +53,14 @@ export default async function Page() {
     misTurnos(u.id).then((m) => m.turnos.length + m.volver.length > 0).catch(() => false),
   ]);
   const c0 = com.rows[0];
-  return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ? `${nv.ciudad}, ${nv.estado}` : null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
+  const d = (k: DibujoClienteId) => <DibujoCliente k={k} n={46} />;
+  const dib = (await clienteLimpio()) ? { pedidos: d("k-pedidos"), citas: d("k-citas"), boletos: d("k-qr"), guardados: d("k-cora"), resenas: d("k-estr"), empleos: <IconoCliente k="prof" n={46} />, mensajes: d("k-msj"), cotizaciones: d("k-recibo"), apoyo: <IconoCliente k="k-pagina" n={76} />, moto: <DibujoCliente k="z-moto" n={60} />, taller: <IconoCliente k="autos" n={60} /> } : undefined;
+  // La foto y el nombre de los negocios de «Te espera» y «Tu semana», y cuántas tarjetas hay (solo el dibujo nuevo).
+  const ids = [...new Set([...r.agenda, ...r.pend].map((x) => x.biz).filter(Boolean))];
+  const [fotos, tars] = dib ? await Promise.all([ids.length ? db().query<{ id: string; n: string; f: string | null }>(`select b.id, b.name as n, ${FOTO_NEG("b")} as f from businesses b where b.id = any($1)`, [ids]).then((x) => x.rows) : [], misTarjetas(u.id).then((x) => x.length).catch(() => null)]) : [[], null];
+  return <Inicio dib={dib} es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ? `${nv.ciudad}, ${nv.estado}` : null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
     nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocios={negs}
     sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: sinPunto(motivoBi(x.reason)[es ? "es" : "en"]), hasta: x.ends_at }))}
     com={c0?.en ? { rango: c0.rango, nombre: c0.nombre ?? { es: "Recluta", en: "Recruit" }, monedas: c0.monedas } : null}
-    soporte={{ abiertos: sopN, horario: horarioCorto(sopH, es), compa }} repartir={repartir} puesto={puesto} turnos={turnos} />;
+    soporte={{ abiertos: sopN, horario: horarioCorto(sopH, es), compa }} repartir={repartir} puesto={puesto} turnos={turnos} negs={Object.fromEntries(fotos.map((x) => [x.id, { n: x.n, f: x.f }]))} tarjetas={tars} />;
 }

@@ -4,6 +4,7 @@
    Hoy no se cobra nada. Compuesto con el sistema de diseño. */
 import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ComponentType } from "react";
 import type { OpcionesRenta } from "@/lib/rentas";
@@ -20,14 +21,16 @@ const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 import { usd as dinero } from "@/lib/dinero-comun";
-const DIAS = [1, 2, 3, 7] as const;
+export const DIAS = [1, 2, 3, 7] as const;
 const costo = (p: number, d: number) => (d >= 7 ? p * 5 : p * d);
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const hL = (h: string) => { const [a, b] = h.split(":").map(Number); const H = (a ?? 0) % 24; return `${H % 12 || 12}${b ? `:${String(b).padStart(2, "0")}` : ""} ${H < 12 ? "AM" : "PM"}`; };
 const addD = (f: string, n: number) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+const RentarL = dynamic(() => import("./RentarL").then((m) => m.RentarL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useRentar)
+export type PropsRentar = Parameters<typeof useRentar>[0];
+export function useRentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [dias, setDias] = useState<number>(1), [pick, setPick] = useState(o.dias[0]?.f ?? null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
@@ -68,6 +71,14 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
   }
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && o.tarjeta && !tarjeta && !!pick, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
+  return { o, es, yo, pago, E2, router, nm, dias, setDias, pick, setPick, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, a, llave, name, cost, pickL, pickS, miss, entrar, enviar, how, sinDep, soloTarjeta, tarjetaL2, backL: back ? fL(back) : "" };
+}
+
+export function Rentar({ limpio, ...p }: PropsRentar & { limpio?: boolean }) {
+  return limpio ? <RentarL {...p} /> : <RentarDeSiempre {...p} />;
+}
+function RentarDeSiempre(p: PropsRentar) {
+  const { o, es, yo, pago, E2, router, nm, dias, setDias, pick, setPick, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, a, llave, name, cost, pickL, pickS, miss, entrar, enviar, how, sinDep, soloTarjeta, tarjetaL2 } = useRentar(p);
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && !soloTarjeta && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}

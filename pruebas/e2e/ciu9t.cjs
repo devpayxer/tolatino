@@ -10,6 +10,9 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { entrarComo, telLibre } = require('../lib/negocio-nuevo.cjs');
+const { hidratado } = require('../lib/hidratado.cjs');
+// 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. Se comprueba lo mismo en los dos.
+const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 const B = ENT.B, OUT = ENT.OUT;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -qAt -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
@@ -21,6 +24,8 @@ const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const espera = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 400)); } return false; };
 const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l); };
+// El encabezado: en el diseño nuevo, la ciudad, desde dónde y el radio («Hazleton, PA, Casa, 5 mi») van en el nombre del botón de la ciudad.
+const cabeza = async (p) => ((await esNuevo(p)) ? ((await p.locator('[data-abre-ciudad]').getAttribute('aria-label')) ?? '') : texto(p));
 const sinScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const dir = (u, label, street, punto, quitada = false) => sql(`insert into user_addresses (user_id, label, street, zip, city_id, geo, geo_quality, removed_at) values ('${u}', '${label}', '${street}', '18201', 'hzl',
   ${punto ? `st_geogfromtext('POINT(${punto})')` : 'null'}, ${punto ? "'numero'" : 'null'}, ${quitada ? 'now()' : 'null'}) returning id`).split('\n')[0];
@@ -62,25 +67,30 @@ const abrir = async (p) => { await p.goto(B + '/?ciudad'); await p.getByText(/¿
     ok(await espera(async () => !!(await vis(pa.getByText('Casa', { exact: true })))), 'Casa sale en «Desde dónde medimos»');
     ok(!!(await vis(pa.getByText('Trabajo', { exact: true }))), 'Trabajo también');
     const t2 = await texto(pa);
-    ok(/58 W OAK ST · 18201/.test(t2) && /125 COMMERCE DR · 18201/.test(t2), 'cada una con su calle');
-    ok(!/402 ALTER ST/.test(t2) && !/9 SIN PUNTO RD/.test(t2), 'la quitada y la que no tiene punto no salen');
+    const nuevo = await esNuevo(pa); // el nuevo escribe la calle como nombre propio, con coma
+    ok((nuevo ? /58 W Oak St, 18201/.test(t2) && /125 Commerce Dr, 18201/.test(t2) : /58 W OAK ST · 18201/.test(t2) && /125 COMMERCE DR · 18201/.test(t2)), 'cada una con su calle');
+    ok(!/402 ALTER ST/i.test(t2) && !/9 SIN PUNTO RD/i.test(t2), 'la quitada y la que no tiene punto no salen');
     ok(!/Entra para medir desde tu casa/.test(t2), 'con sesión no se pide entrar');
     ok(/Mi ciudad/.test(t2) && !/Qué es Mi ciudad/.test(t2), 'con sesión el enlace es «Mi ciudad»');
     await shot(pa, 'casa-390-es', true);
     await clic(pa.getByText('Casa', { exact: true }));
-    await clic(pa.getByRole('button', { name: /^Ver \d+ negocios a 5 mi$/ }));
+    if (nuevo) ok((await pa.locator('.lc-props button[aria-pressed="true"]').textContent()) === '5 mi', 'sigue puesto «5 mi»');
+    await clic(pa.getByRole('button', { name: nuevo ? /^Ver \d+ negocios$/ : /^Ver \d+ negocios a 5 mi$/ }));
     ok(await espera(async () => (await loc(ca)) === `hzl|dir:${casa}|5`), 'la cookie guarda «dir:<id>» y nunca el punto');
     ok(sql(`select viewing_center from users where id = '${A}'`) === `dir:${casa}`, 'la cuenta guarda lo mismo (sin el punto)');
     await pa.goto(B + '/');
-    ok(/5 mi · casa/.test(await texto(pa)) || /5 MI/.test(await texto(pa)), 'el encabezado mide desde casa');
+    if (nuevo) { await espera(async () => /Casa, 5 mi/.test(await cabeza(pa))); ok(/Casa, 5 mi/.test(await cabeza(pa)), 'el encabezado mide desde casa'); }
+    else ok(/5 mi · casa/.test(await texto(pa)) || /5 MI/.test(await texto(pa)), 'el encabezado mide desde casa');
     const cad = await ctxDesk(b, { storageState: await ca.storageState() }), pad = await cad.newPage(); abiertas.push(cad); mirar(pad, 'ana-1360');
     await pad.goto(B + '/');
     // 19 nov · Diagnóstico: en el ancho 1024 no salió; si vuelve a fallar, dice lo que mostraba el encabezado y la cookie de esa ventana.
     // La cookie tl_ancho que se copió del teléfono (390) hace que el servidor pinte primero el encabezado de teléfono; al medir, pasa a
     // escritorio. Se espera ese cambio (en el ancho 1024 la lectura llegaba antes).
-    await espera(async () => /Hazleton, PA · 5 mi · casa/.test(await texto(pad)));
-    const tPad = await texto(pad);
-    ok(/Hazleton, PA · 5 mi · casa/.test(tPad), `1360: «Hazleton, PA · 5 mi · casa»${/Hazleton, PA · 5 mi · casa/.test(tPad) ? '' : ` (encabezado: «${(tPad.match(/Hazleton[^·]{0,6}·[^·]{0,30}(·[^·]{0,20})?/) || [''])[0]}», cookie: ${await loc(cad)}, ancho: ${pad.viewportSize()?.width})`}`);
+    const deCasa = nuevo ? /Hazleton, PA, Casa, 5 mi/ : /Hazleton, PA · 5 mi · casa/;
+    await espera(async () => deCasa.test(await cabeza(pad)));
+    if (nuevo) { await espera(async () => !!(await vis(pad.locator('[data-abre-ciudad]', { hasText: /Hazleton.*Casa, 5 mi/ })))); ok(!!(await vis(pad.locator('[data-abre-ciudad]', { hasText: /Hazleton.*Casa, 5 mi/ }))), '1360: se lee «Hazleton … Casa, 5 mi»'); }
+    const tPad = await cabeza(pad);
+    ok(deCasa.test(tPad), `1360: «Hazleton, PA · 5 mi · casa»${deCasa.test(tPad) ? '' : ` (encabezado: «${(tPad.match(/Hazleton[^·]{0,6}·[^·]{0,30}(·[^·]{0,20})?/) || [''])[0]}», cookie: ${await loc(cad)}, ancho: ${pad.viewportSize()?.width})`}`);
     void trabajo;
 
     // ── 3 · Solo la dueña ──
@@ -89,11 +99,11 @@ const abrir = async (p) => { await p.goto(B + '/?ciudad'); await p.getByText(/¿
     await entrarComo(pb, TB, { nombre: 'Bea', apellido: 'Centro' });
     await cb.addCookies([{ name: 'tl_loc', value: `hzl|dir:${casa}|5`, url: B }]);
     await pb.goto(B + '/');
-    ok(!/· casa/.test(await texto(pb)), 'Bea (otra cuenta) no mide desde la casa de Ana');
+    ok(!/· casa/.test(await texto(pb)) && !/· casa|Casa,/.test(await cabeza(pb)), 'Bea (otra cuenta) no mide desde la casa de Ana');
     const cz = await ctxDesk(b), pz = await cz.newPage(); abiertas.push(cz);
     await cz.addCookies([{ name: 'tl_loc', value: `hzl|dir:${casa}|5`, url: B }]);
     await pz.goto(B + '/');
-    ok(!/· casa/.test(await texto(pz)), 'sin sesión tampoco');
+    ok(!/· casa/.test(await texto(pz)) && !/· casa|Casa,/.test(await cabeza(pz)), 'sin sesión tampoco');
 
     // ── 4 · ES/EN y 390/1360 ──
     console.log('4 · ES/EN y 390/1360');

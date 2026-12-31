@@ -6,6 +6,9 @@ import { contexto, evento } from "@/lib/eventos";
 import { idioma } from "@/lib/idioma";
 import { lineaHorario } from "@/lib/soporte";
 import { CompaVecino } from "./CompaVecino";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { CompaNuevo } from "./limpio/Puerta";
+import { dibujosCompa } from "./limpio/dibujos";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +25,6 @@ export default async function Page() {
   if (!e.encendido) redirect("/soporte");
   const [ops, hor, ctx] = await Promise.all([u ? opsVecino(u.id).catch(() => []) : Promise.resolve([]), lineaHorario(es), contexto()]);
   after(() => evento("compa_abrir", { props: { superficie: "support_page" } }, ctx));
-  return <CompaVecino modo="page" es={es} nombre={u?.first_name ?? null} ops={ops} hor={hor} conSesion={!!u} />;
+  const p = { modo: "page" as const, es, nombre: u?.first_name ?? null, ops, hor, conSesion: !!u };
+  return (await clienteLimpio()) ? <CompaNuevo {...p} dib={dibujosCompa()} /> : <CompaVecino {...p} />;
 }

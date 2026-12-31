@@ -13,6 +13,7 @@ a todos, con o sin cuenta. Versión: 10 nov 2026. Audiencia: vecino. Tema: cuent
   Comunidad · Tu negocio en To'Latino. Toca uno para ver solo ese tema.
 - **Cada artículo** dice qué hace, cómo se usa, qué pasa en cada caso y las preguntas frecuentes, con la fecha en que se actualizó.
   **Ver en inglés** (o **Ver en español**) cambia solo ese artículo; el idioma de la app no cambia.
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Qué ve cada quien
 - **Sin cuenta o como vecino:** la ayuda para vecinos.
@@ -46,6 +47,7 @@ a todos, con o sin cuenta. Versión: 10 nov 2026. Audiencia: vecino. Tema: cuent
   Events and tickets · Community · Your business on To'Latino. Tap one to see only that topic.
 - **Each article** says what it does, how to use it, what happens in each case and the FAQ, with the date it was updated. **See in English**
   (or **See in Spanish**) switches only that article; the app language does not change.
+- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### Who sees what
 - **Without an account or as a neighbor:** the help for neighbors.

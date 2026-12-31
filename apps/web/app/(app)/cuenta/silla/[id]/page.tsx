@@ -1,3 +1,5 @@
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -16,5 +18,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/cuenta/silla/${id}`)}`);
   const s = await cobroSilla(u.id, id);
   if (!s) notFound();
-  return <Silla s={s} vuelta={sp.vuelta === "1"} es={lang === "es"} yo={await yoMarco(u, lang === "es")} />;
+  return <Silla s={s} vuelta={sp.vuelta === "1"} es={lang === "es"} yo={await yoMarco(u, lang === "es")} dib={(await clienteLimpio()) ? <IconoCliente k="k-corte" n={120} /> : undefined} />;
 }

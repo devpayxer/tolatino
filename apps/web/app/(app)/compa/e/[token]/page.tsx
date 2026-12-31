@@ -4,6 +4,9 @@ import { leerEnlace } from "@/lib/compa/enlace";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { EnlaceCompa } from "./EnlaceCompa";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { EnlaceNuevo } from "@/app/(app)/soporte/compa/limpio/Puerta";
+import { dibujosCompa } from "@/app/(app)/soporte/compa/limpio/dibujos";
 import { zonaDePersona } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
@@ -19,5 +22,6 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const [u, lang] = await Promise.all([yo(), idioma()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/compa/e/${t}`)}`);
   const e = t ? await leerEnlace(u.id, t) : ({ k: "no" } as const);
-  return <EnlaceCompa es={lang === "es"} tz={await zonaDePersona(u.id)} token={t} nombre={u.first_name} e={e} />;
+  const p = { es: lang === "es", tz: await zonaDePersona(u.id), token: t, nombre: u.first_name, e };
+  return (await clienteLimpio()) ? <EnlaceNuevo {...p} dib={dibujosCompa()} /> : <EnlaceCompa {...p} />;
 }

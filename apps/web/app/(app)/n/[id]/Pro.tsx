@@ -13,6 +13,7 @@ import type { ProPublico, SvcPro } from "@/lib/pro-publico";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import type { Extra, QueHace } from "./limpio/ExtraServ";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -166,7 +167,8 @@ export function PrHoja({ v }: { v: Pr }) {
   );
 }
 
-export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: () => void }) {
+/* Lo que pinta la vista de siempre y la nueva: los datos, los pasos, lo que dice la columna y qué hace el botón. */
+export function prDatos(v: Pr): Extra {
   const { E2, pp, es, nm } = v;
   const facts: [string, string, string][] = v.legal ? [
     ["law", E2("LICENCIA", "LICENSE"), nm(licenciaDice(pp).dice)],
@@ -183,6 +185,15 @@ export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: ()
     E2("Tú decides si lo contratas. Nadie te garantiza un resultado.", "You decide whether to hire. No one can guarantee a result."), E2("Pagas en la oficina; lo del gobierno lo pagas tú a la agencia.", "You pay at the office; the government fee goes from you to the agency.")]
     : [pp.booking ? E2("Pide una cita o pasa por el local.", "Book or stop by.") : E2("Llama o pasa por el local.", "Call or stop by."), ...(pp.h.kind === "seg" ? [E2("Te dicen lo que cubre cada póliza y lo que cuesta.", "They tell you what each policy covers and what it costs."), E2("Tú decides si la tomas.", "You decide whether to take it."), E2("El precio final lo pone la compañía, no el agente.", "The final price is set by the insurer, not the agent.")]
       : [E2("Te dicen el precio antes de empezar.", "They tell you the price before starting."), E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK."), pp.h.kind === "repair" || pp.h.kind === "print" ? E2("Pagas al recoger.", "You pay at pickup.") : E2("Pagas directo al negocio.", "You pay the business directly.")])];
+  return { facts, pasos };
+}
+export function prTexto(v: Pr) {
+  const { E2 } = v;
+  return v.legal ? v.pp.servicios.some((s) => s.gx) ? E2("Nadie te garantiza un resultado. La tarifa del gobierno va aparte donde se dice.", "No one can guarantee a result. The government fee is separate where noted.") : E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.");
+}
+export const prQue = (v: Pr): QueHace => v.soloSinCita ? "ir" : v.pp.booking ? "cita" : v.pp.negocio.telefono ? "llamar" : "ver";
+export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: () => void }) {
+  const { E2 } = v, { facts, pasos } = prDatos(v);
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -217,7 +228,7 @@ export function PrRiel({ v, onCta }: { v: Pr; onCta: () => void }) {
       <div className={["hidden", "grid gap-2", "grid grid-cols-2 gap-2"][v.riel.length] ?? "grid grid-cols-3 gap-2"}>
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.legal ? v.pp.servicios.some((s) => s.gx) ? E2("Nadie te garantiza un resultado. La tarifa del gobierno va aparte donde se dice.", "No one can guarantee a result. The government fee is separate where noted.") : E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{prTexto(v)}</div>
       <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.booking ? <Button icon="calendar" block onClick={onCta}>Booking</Button> : v.pp.negocio.telefono ? <Button icon="phone" block onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button block onClick={onCta}>{E2("Ver servicios", "See services")}</Button>}</div>
     </div>
   );

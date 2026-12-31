@@ -5,6 +5,7 @@ import { galeria } from "@/lib/ficha";
 import { idioma } from "@/lib/idioma";
 import { textosT } from "@/lib/cms";
 import { Galeria } from "./Galeria";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const t = (await textosT(lang)).gal, n = g.fotos.length;
   const at = Number.parseInt(String(sp.at ?? ""), 10);
   return (
-    <Galeria es={lang === "es"}
+    <Galeria limpio={await clienteLimpio()} es={lang === "es"}
       g={g}
       inicial={Number.isFinite(at) && at >= 0 && at < n ? at : -1}
       conSesion={!!u}

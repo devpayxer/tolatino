@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { rutaLegal } from "@/lib/legal-rutas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { PieNuevo } from "../limpio/Puerta";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button, Icon, SiteFooter } = UI as unknown as Record<"Button" | "Icon" | "SiteFooter", ComponentType<any>>;
@@ -52,18 +53,18 @@ export function LadoLegal({ en, actual, titulo, mas }: { en: boolean; actual: st
 
 type DatosPie = { ciudades: { id: string; n: string; estado: string; activa: boolean }[]; verificados: number };
 
-export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas: Pag[]; ciudad: string; datos?: DatosPie }) {
+export function PieLegal({ en, paginas, ciudad, datos, limpio }: { en: boolean; paginas: Pag[]; ciudad: string; datos?: DatosPie; limpio?: boolean }) {
   const router = useRouter(), desk = useDesk(), E2 = (a: string, b: string) => dosIdiomas(!en, a, b);
   const ir = (r: string) => router.push(r);
-  const pk = (ks: string[]) => paginas.filter((p) => ks.includes(p.k)).map((p) => ({ label: p.t, onClick: () => ir(rutaLegal(p.k, en)) }));
-  const l = (t: string, r: string) => ({ label: t, onClick: () => ir(r) });
+  const pk = (ks: string[]) => paginas.filter((p) => ks.includes(p.k)).map((p) => ({ label: p.t, href: rutaLegal(p.k, en), onClick: () => ir(rutaLegal(p.k, en)) }));
+  const l = (t: string, r: string) => ({ label: t, href: r, onClick: () => ir(r) });
   const nombre = ciudad.split(",")[0]!.trim();
   const dondeEstamos = (datos?.ciudades ?? []).map((c) => ({
-    label: `${c.n}, ${c.estado}`, onClick: () => ir("/?ciudad"),
+    label: `${c.n}, ${c.estado}`, href: "/?ciudad", onClick: () => ir("/?ciudad"),
     tag: { label: c.activa ? E2("ACTIVA", "ACTIVE") : E2("PRONTO", "SOON"), tone: c.activa ? "on" : "off" },
   }));
   const sections = [
-    { title: desk ? E2("EXPLORAR", "EXPLORE") : E2("Explorar", "Explore"), links: [
+    { title: desk && !limpio ? E2("EXPLORAR", "EXPLORE") : E2("Explorar", "Explore"), links: [
       l(E2("Negocios", "Businesses"), "/negocios"), l(E2("Comunidad", "Community"), "/comunidad"), l(E2("Eventos", "Events"), "/eventos"),
       l(E2("Abierto ahora", "Open now"), "/abierto"), l(E2("Esta noche", "Tonight"), "/eventos/esta-noche"),
       l(E2("Comida dominicana", "Dominican food"), `/buscar?q=${encodeURIComponent(E2("comida dominicana", "dominican food"))}`),
@@ -71,16 +72,16 @@ export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas:
       l(E2("Colmados y bodegas", "Colmados & bodegas"), `/buscar?q=${encodeURIComponent(E2("bodega", "bodega"))}`),
       l(E2("Iglesias", "Churches"), `/buscar?q=${encodeURIComponent(E2("iglesia", "church"))}`),
     ] },
-    { title: desk ? E2("PARA NEGOCIOS", "FOR BUSINESSES") : E2("Para negocios", "For businesses"), links: [
+    { title: desk && !limpio ? E2("PARA NEGOCIOS", "FOR BUSINESSES") : E2("Para negocios", "For businesses"), links: [
       l(E2("Publica tu negocio gratis", "List your business for free"), "/publica"), l(E2("Entrar al panel", "Open the dashboard"), "/panel"),
       l(E2("Publicar un evento", "Post an event"), "/eventos/publicar"),
     ] },
-    { title: desk ? E2("COMUNIDAD", "COMMUNITY") : E2("Comunidad", "Community"), links: [
+    { title: desk && !limpio ? E2("COMUNIDAD", "COMMUNITY") : E2("Comunidad", "Community"), links: [
       ...pk(["reglas"]), l(E2("Rangos e insignias", "Ranks & badges"), "/comunidad/rango"),
       l(E2("Tabla del Barrio", "Neighborhood board"), "/comunidad/tabla"), ...pk(["votos"]),
     ] },
-    { title: desk ? E2("DÓNDE ESTAMOS", "WHERE WE ARE") : E2("Dónde estamos", "Where we are"), links: dondeEstamos.length ? [...dondeEstamos, l(E2("Avísame en mi zona", "Notify me in my area"), "/ciudad?pedir")] : [] },
-    { title: desk ? E2("AYUDA Y CONFIANZA", "HELP & TRUST") : E2("Ayuda y confianza", "Help & trust"), links: [
+    { title: desk && !limpio ? E2("DÓNDE ESTAMOS", "WHERE WE ARE") : E2("Dónde estamos", "Where we are"), links: dondeEstamos.length ? [...dondeEstamos, l(E2("Avísame en mi zona", "Notify me in my area"), "/ciudad?pedir")] : [] },
+    { title: desk && !limpio ? E2("AYUDA Y CONFIANZA", "HELP & TRUST") : E2("Ayuda y confianza", "Help & trust"), links: [
       l(E2("Centro de ayuda", "Help center"), "/ayuda"), l(E2("Contacto y soporte", "Contact & support"), "/soporte"),
       ...pk(["verificamos", "seguridad"]),
       l(E2("Reportar un negocio o publicación", "Report a business or post"), "/soporte/reportar"),
@@ -88,6 +89,7 @@ export function PieLegal({ en, paginas, ciudad, datos }: { en: boolean; paginas:
   ].filter((s) => s.links.length);
   const legal = [...pk(paginas.filter((p) => p.g === "legal").map((p) => p.k)), ...pk(["vivienda-justa"])];  // Cada página legal con su título de verdad (el que publica el Super Admin), en las dos medidas.
   const n = datos?.verificados ?? 0;
+  if (limpio) return <PieNuevo es={!en} desk={desk} nombre={nombre} ciudad={ciudad} verificados={n} secciones={sections} legal={legal} onIdioma={() => router.replace(`${window.location.pathname}?l=${en ? "es" : "en"}`, { scroll: false })} onCiudad={() => ir("/?ciudad")} />;
   return (
     <footer data-pie-legal data-screen-label="Web · pie">
       <SiteFooter layout={desk ? "wide" : "accordion"} assetBase="/assets/" sections={sections} stores={[]} social={[]}

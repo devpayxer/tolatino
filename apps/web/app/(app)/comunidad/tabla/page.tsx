@@ -1,6 +1,8 @@
 import { tabla } from "@/lib/tabla";
 import { conCuenta } from "../sesion";
 import { TablaBarrio } from "./Tabla";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { TablaNueva } from "../limpio/PuertaMas";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +13,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const sp = await searchParams;
   const mes = sp.m === "anterior" ? "anterior" : "actual", tab = sp.t === "rec" ? "rec" : sp.t === "resp" ? "resp" : "general";
   const d = await tabla(s.u.id, s.loc.c.id, mes, tab, null);
+  if (await clienteLimpio()) return <TablaNueva es={s.es} yo={s.me} ciudad={s.ciudad} d={d} />;
   return <TablaBarrio es={s.es} yo={s.me} ciudad={s.ciudad} d={d} />;
 }

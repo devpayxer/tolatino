@@ -23,6 +23,10 @@ type Bi = { es: string; en: string };
 /* Los días y las horas de pared ya vienen en la zona del negocio. */
 export const fecha = (ymd: string, es: boolean) => tx(diaLargo(ymd), es);
 export const momento = (pared: string, es: boolean) => `${fecha(pared.slice(0, 10), es)}, ${horaPared(pared.slice(11))}`;
+/* Los de la app nueva: sin el mes, que el día ya lo dice («domingo 3», «viernes 1, 8:00 PM», «viernes 1 a las 8:00 PM»). */
+export const fechaL = (ymd: string, es: boolean) => (es ? diaLargo(ymd).es.split(" de ")[0]! : diaLargo(ymd).en);
+export const momentoL = (pared: string, es: boolean) => `${fechaL(pared.slice(0, 10), es)}, ${horaPared(pared.slice(11))}`;
+export const momentoLas = (pared: string, es: boolean) => `${fechaL(pared.slice(0, 10), es)} ${es ? "a las" : "at"} ${horaPared(pared.slice(11))}`;
 export const platosSemana = (dias: number, es: boolean) => dosIdiomas(es, `${dias} platos a la semana`, `${dias} meals a week`);
 export const nombreSemana = (es: boolean) => dosIdiomas(es, "Comida por semana", "Weekly meals");
 

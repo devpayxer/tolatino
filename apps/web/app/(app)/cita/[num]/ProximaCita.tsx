@@ -7,14 +7,18 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
 import type { ProximaCliente } from "@/lib/salud-proxima-comun";
 import { proximaNo } from "./acciones";
+import dynamic from "next/dynamic";
+
+const ProximaLimpia = dynamic(() => import("./limpio/Piezas").then((m) => m.ProximaLimpia), { loading: () => null });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
-export function ProximaCita({ numero, volver, href, es }: { numero: string; volver: ProximaCliente; href: string; es: boolean }) {
+export function ProximaCita({ numero, volver, href, es, limpio = false }: { limpio?: boolean; numero: string; volver: ProximaCliente; href: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   const dia = new Date(`${volver.fecha}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const quitar = async () => { setOcupado(true); setError(null); const r = await proximaNo(numero).catch(() => null); setOcupado(false); if (r?.ok) refrescar(router); else setError(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Intenta otra vez.", "Could not do it. Try again.")); };
+  if (limpio) return <ProximaLimpia es={es} volver={volver} dia={dia} error={error} ocupado={ocupado} quitar={() => void quitar()} pedir={() => router.push(href)} />;
   return (
     <div data-pieza="proxima-cita" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU PRÓXIMA CITA", "YOUR NEXT VISIT")}</div>

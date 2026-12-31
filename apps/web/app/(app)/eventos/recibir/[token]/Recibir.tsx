@@ -16,7 +16,10 @@ type N = "Icon" | "Button" | "TicketQR";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, TicketQR } = UI as unknown as Record<N, ComponentType<any>>;
 
-export function Recibir({ x, token, es }: { x: R; token: string; es: boolean }) {
+/* 30 dic (MF) · Con cliente.limpio encendido, eventos/limpio/PuertaBoletos.tsx pone `Vista`: el estado, sus textos y lo que se puede hacer son estos mismos. */
+export type PropsRecibir = { x: R; token: string; es: boolean; Vista?: ComponentType<CtxRecibir> };
+export type CtxRecibir = { x: R; es: boolean; e: { t: string; s: string; cta?: [string, () => void] }; error: string; ocupado: boolean; verEvento: () => void };
+export function Recibir({ x, token, es, Vista }: PropsRecibir) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState("");
@@ -47,6 +50,7 @@ export function Recibir({ x, token, es }: { x: R; token: string; es: boolean }) 
     cancelada: { t: E2("Quien lo mandó lo deshizo", "The sender undid it"), tono: "bg-ink/[.06]", s: E2("Si lo esperabas, pídele que lo envíe otra vez.", "If you expected it, ask them to send it again.") },
   };
   const e = estado[x.estado];
+  if (Vista) return <div data-pantalla="APP-EVT-RECIBIR" data-estado={x.estado}><Vista {...{ x, es, e, error, ocupado }} verEvento={() => router.push(`/eventos/${ev.slug}?fecha=${ev.fecha}`)} /></div>;
   return (
     <div data-pantalla="APP-EVT-RECIBIR" data-estado={x.estado} className="min-h-[100dvh] bg-paper">
       <div className="mx-auto flex max-w-[460px] flex-col gap-4 px-4 pb-12 pt-5 lg:pt-10">
