@@ -7,6 +7,10 @@ X.correr(async () => {
   const S = L('semana'), C = L('semana-cobro'), P = L('semana-panel'), E = L('semana-equipo'), CF = L('cobro-fuera'), PED = L('pedidos');
   // El reloj de la prueba: el corte y la recogida se mueven como dueña, sin los disparadores (en la app no se puede).
   const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } finally { c.release(); } };
+  // Aquí se barre sin pasar por barridoCentral, que en la app nunca corre dos a la vez (un cerrojo en la base). La prueba toma ese mismo cerrojo mientras corre: sin él, el barrido del
+  // servidor entraba entre el «no» del banco y su apunte y salía un intento de más (31 dic). Los barridos dobles de aquí siguen siendo dobles.
+  const LLAVE = Number((/const LOCK = ([\d_]+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../../apps/web/lib/barrido.ts'), 'utf8')) ?? [])[1]?.replace(/_/g, '')); if (!LLAVE) throw new Error('no encuentro el cerrojo de barrido.ts');
+  const turno = await db.connect(); await turno.query('select pg_advisory_lock($1)', [LLAVE]);
   const barre = () => C.barrerSemanas(), avisos = async (u, t) => (await q1(`select count(*)::int as n from notifications where user_id = $1::uuid and tpl = $2`, [u, t])).n;
   const cobros = async (u) => q1(`select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as c, coalesce(sum(p.refunded_cents), 0)::int as d from payments p join operations o on o.id = p.operation_id where o.user_id = $1::uuid`, [u]);
   const caja = async (k, s) => q1(`select x.*, x.id::text as id, o.number as numero, o.status as ost from semana_cajas x left join operations o on o.id = x.operation_id where x.cliente_id = $1::bigint and x.semana_id = $2::bigint`, [k, s]);
@@ -229,5 +233,5 @@ X.correr(async () => {
     await barre(); ok((await q1(`select alergenos is null and vaciado_at is not null as v from semana_datos where cliente_id = $1::bigint`, [kR])).v === false, 'las alergias de quien sigue no se tocan'); await S.terminarPlan(R, kR); await barre(); ok((await q1(`select alergenos is null and vaciado_at is not null as v from semana_datos where cliente_id = $1::bigint`, [kR])).v === true, 'las de quien terminó se vacían');
     { const W = await X.persona('Wanda'), k = await apunta(W, K4, 3); if (k.ok) { await db.query(`update users set delete_at = now() + interval '30 days' where id = $1::uuid`, [W]); await barre(); const m = await S.miPlan(W, k.id); ok(m.estado === 'terminado' && m.por === 'cuenta', `pidió borrar su cuenta: el plan termina y no se cobra nada más (${m.estado}, ${m.por})`); } else ok(false, `Wanda no se pudo apuntar (${J(k)})`); }
     ok((await q1(`select count(*)::int as n from (select x.id from semana_cajas x join offsession_charges i on i.kind = 'semana' and i.ref_id = x.id::text and i.status = 'done' group by x.id having count(*) > 1) z`)).n === 0, 'y en toda la base ninguna semana tiene dos cobros');
-  } finally { await flag(antes.enabled, antes.scope, antes.cities); }
+  } finally { await turno.query('select pg_advisory_unlock($1)', [LLAVE]); turno.release(); await flag(antes.enabled, antes.scope, antes.cities); }
 });
