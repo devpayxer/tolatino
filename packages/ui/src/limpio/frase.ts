@@ -7,6 +7,8 @@ export function bajito(s: string): string {
 export const mayu = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /* Como frase, y con comas en vez de puntos medios (así habla el dibujo). */
 export const enFrase = (s: string | null | undefined): string => mayu(bajito(s ?? "")).replace(/\s*·\s*/g, ", ");
+/* La hora de un negocio abierto en una tarjeta: «Hasta 8 PM», «Abierto 24 horas». */
+export const horaAbierto = (estado: string): string => enFrase(estado.replace(/^(Abierto|Open) · (?=24)/, "$1 ").replace(/^(Abierto|Open) · /, ""));
 /* En español se dice «Recoger»: «Pickup» solo en inglés. */
 export const recoger = (s: string, es: boolean): string => (es ? s.replace(/\bpick-?up\b/gi, (m) => (m.charAt(0) === "P" ? "Recoger" : "recoger")) : s);
 /* Un nombre dentro de una frase («a 0.4 mi, barbería»): en español baja su primera letra; en inglés no («Dominican»), y las siglas tampoco. */

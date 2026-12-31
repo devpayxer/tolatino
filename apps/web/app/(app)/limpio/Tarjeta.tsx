@@ -2,7 +2,7 @@
 /* 30 dic (MF, MJ) · La tarjeta de un negocio del modelo aprobado (foto con corazón, etiqueta blanca, nombre, nota, dónde queda y tipo) y la misma en fila (Buscar y el mapa). Toda la
    tarjeta abre la página del negocio, donde están su botón, sus fotos, llamar y su novedad de hoy; el corazón guarda (sin cuenta: entrar y volver). */
 import { Foto } from "@tolatino/ui";
-import { aMillas, bajito, deliveryPrimero, dosDatos, enFrase, enLinea, Etiqueta, Ic, Nota, recoger, salta, seguido, SinFoto, Verificado } from "@tolatino/ui/limpio-cliente";
+import { aMillas, bajito, deliveryPrimero, dosDatos, enFrase, enLinea, Etiqueta, horaAbierto, Ic, Nota, recoger, salta, seguido, SinFoto, Verificado } from "@tolatino/ui/limpio-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -38,7 +38,7 @@ export function TarjetaLimpia({ b, es, urgente = false, quitaDe, linea, patrocin
   };
   useGuardarAlVolver("negocio", b.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setSi(!!r.on); });
   /* Delivery, recoger o sin cita; la hora de cierre («Hasta 8 PM») solo si no hay nada de eso. */
-  const dato = linea ?? recoger(dosDatos(b.chips.length ? deliveryPrimero(b.chips.map((c) => enLinea(c.label))) : b.open ? [enFrase(b.status.replace(/^(Abierto|Open) · /, ""))] : [], es), es);
+  const dato = linea ?? recoger(dosDatos(b.chips.length ? deliveryPrimero(b.chips.map((c) => enLinea(c.label))) : b.open ? [horaAbierto(b.status)] : [], es), es);
   const donde = dondeDe(b, es);
   return (
     <article className="lc-tarj" data-negocio={b.id} data-plan={b.plan} data-patrocinada={patrocinada} data-tl={linea == null ? undefined : "TarjetaCategoria"} data-pro={b.plan === "pro" ? "1" : undefined}>
