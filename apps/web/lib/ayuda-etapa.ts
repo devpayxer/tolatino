@@ -36,13 +36,13 @@ export const PUEDE_NO_ATENDIDA = `(${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} an
 const NADIE_DESDE = `(greatest(o.scheduled_at, coalesce((select max(ea.at) from operation_events ea where ea.operation_id = o.id and ea.kind = 'arrived'), o.updated_at)) + make_interval(mins => ${cfgSql("nadie_llego_min")}))`;
 /* Si la visita ya la revisa el equipo (cita-silencio › pasarAlEquipo), no se abre otra decisión sobre el mismo dinero. */
 const SIN_EQUIPO = `coalesce(o.details #>> '{sm,eq}' is null or o.details #>> '{sm,ep}' is distinct from 'in', true)`;
-export const PUEDE_NADIE_LLEGO = `coalesce(${LLEGO_SIN_MAS} and ${SIN_DECIR} and ${SIN_EQUIPO} and ${NADIE_DESDE} <= now() and ${NADIE_DESDE} > now() - interval '7 days', false)`;
+export const PUEDE_NADIE_LLEGO = `coalesce(${LLEGO_SIN_MAS} and ${SIN_DECIR} and ${SIN_EQUIPO} and ${NADIE_DESDE} <= now() and ${NADIE_DESDE} > now() - interval '7 days' and not o.details ? 'espero', false)`;
 
 /* La Ayuda con la cita abierta, dicha en Tu cita (citas › citaVista) con las mismas reglas de arriba. momento: 'media' o 'noatendio' = ya se puede pedir. desde: en el local y sin
    empezar, la hora en que se abre «No me atendieron». Con alias c = cities; va en el select de la cita, sin otra consulta. */
 export const PEDIR_AYUDA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as ay_momento,
        case when ${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} and ${SIN_DECIR} then to_char((o.scheduled_at + make_interval(mins => ${cfgSql("cita_noatendio_min")})) at time zone c.timezone, 'FMHH12:MI AM') end as ay_desde,
-       case when ${LLEGO_SIN_MAS} and ${SIN_DECIR} and ${NADIE_DESDE} > now() - interval '7 days' and ${SIN_EQUIPO} 
+       case when ${LLEGO_SIN_MAS} and ${SIN_DECIR} and ${NADIE_DESDE} > now() - interval '7 days' and ${SIN_EQUIPO} and not o.details ? 'espero' 
          and not exists (select 1 from help_requests hx where hx.operation_id = o.id and hx.reason = 'noatendio') then jsonb_build_object('ya', ${PUEDE_NADIE_LLEGO}, 'desde', to_char(${NADIE_DESDE} at time zone c.timezone, 'FMHH12:MI AM')) end as ay_nadie`;
 export type PedirAyuda = { puede: boolean; momento: "media" | "noatendio" | null; desde: string | null; nadie: { ya: boolean; desde: string } | null /* «No ha llegado nadie»: si ya se puede decir, o desde qué hora */ };
 export const pedirAyuda = (r: { ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ay_nadie: PedirAyuda["nadie"]; ayuda: unknown }): PedirAyuda => ({ puede: !!r.ay_momento && !r.ayuda, momento: r.ay_momento, desde: r.ay_desde, nadie: r.ay_nadie });

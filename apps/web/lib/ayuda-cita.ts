@@ -127,7 +127,7 @@ export type AyudaCita = {
 /* La solicitud como estaba antes de ampliarse. Sus fotos salen por la misma ruta con permiso. */
 export type AyudaAntes = { at: string; reason: MotivoCita; wants: QuiereCita; body: string; amount: number | null; status: string; decision: "ok" | "alt" | "no" | null; offer: number | null; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; fotos: string[] };
 const FOTO_DE_ANTES = `coalesce(h.first_version->'fotos' ? m.id::text, false)`;
-export const ANTES_SQL = `case when h.first_version is null then null else h.first_version || jsonb_build_object('fotos', array(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.status = 'visible' and ${FOTO_DE_ANTES} order by m.sort)) end`;
+export const ANTES_SQL = `case when h.first_version is null then null else (h.first_version - 'por') || jsonb_build_object('fotos', array(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.status = 'visible' and ${FOTO_DE_ANTES} order by m.sort)) end`;
 export const ACUERDO_SQL = `case when h.agreed_state is null then null else jsonb_build_object('monto', h.agreed_cents, 'estado', h.agreed_state, 'devuelve', coalesce(h.agreed_due_cents, 0)) end`;
 export const FOTOS_AHORA_SQL = `array(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.status = 'visible' and not ${FOTO_DE_ANTES} order by m.sort)`;
 const COLS = `h.id::text, h.number, h.reason, h.wants, coalesce(h.body, '') as body, h.amount_cents as amount, h.status, h.decision, h.offer_cents as offer, h.reply, ${ISO("h.reply_at")} as "replyAt",
@@ -193,8 +193,10 @@ const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coa
 export const DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'plan' and (o.status_detail = 'noshow' or o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego', 'lic_vencida') or o.status = 'expired'), false)`;
 /* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. Las que ya devolvieron todo por esto mismo, no (cita-razones › sinAyuda), ni el viaje que se canceló devolviendo todo.
    23 dic (TR-1) · También el viaje: la caja que preguntaste en camino puede llegar dañada. */
+/* 31 dic · La que pasó a «No ha llegado nadie» y siguió: el cambio no gastó su ampliación. */
+const PASO_A_NADIE = `(h.reason = 'noatendio' and coalesce(h.first_version ? 'por', false))`;
 const AMPLIABLE_SQL = `((o.kind in ('appointment', 'trip') and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
-    or h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
+    or (h.widened_at is null or ${PASO_A_NADIE}) and h.created_at < coalesce(o.done_at, o.cancelled_at)
     or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL} and not (o.kind = 'trip' and coalesce(o.cancel_reason, '') in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo')))
     or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at))`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda (Seguridad · S-140)
 /* Sin contrato no hay trámite que no hicieran ni fecha que se pasara. */
@@ -336,7 +338,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   const r = await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); }).catch((e) => { if (e instanceof FotoPerdida) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); throw e; });
   if (r.ok) {
     // 6d · Boletos: el pago es de To'Latino; el organizador lo ve en su panel (sin aviso: no tiene que hacer nada).
-    if (rubro !== "evt" && !esReservada(reason, rubro)) await avisarAyudaCita(numero, revisa ? "biz_help_rev" : nadieHoy ? "biz_help_nadie" : "biz_help_cita");
+    if (rubro !== "evt" && !esReservada(reason, rubro)) await avisarAyudaCita(numero, nadieHoy ? (revisa ? "biz_help_nadie_rev" : "biz_help_nadie") : revisa ? "biz_help_rev" : "biz_help_cita");
     if (alEquipo) {
       const { avisar, avisarNegocio } = await import("./avisos");
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
@@ -360,7 +362,7 @@ const ANTES_JSON = `jsonb_build_object('at', ${ISO("h.created_at")}, 'reason', h
 const SIN_RESPUESTA = "decision = null, offer_cents = null, reply = null, reply_at = null, reply_by = null, resolution = null, resolved_at = null, resolved_by = null, closed_by = null, updated_at = now()";
 async function ampliar(c: PoolClient, opId: string, userId: string, x: { reason: MotivoCita; wants: string; body: string; cents: number | null }): Promise<{ id: string; number: string; revisa: boolean } | undefined> {
   return (await c.query<{ id: string; number: string; revisa: boolean }>(
-    `update help_requests h set widened_at = now(), first_version = ${ANTES_JSON},
+    `update help_requests h set widened_at = now(), first_version = ${ANTES_JSON} || case when h.first_version is null then '{}'::jsonb else jsonb_build_object('previa', h.first_version - 'por') end,
             reason = $3, wants = $4, body = $5, amount_cents = $6, status = case when h.status = 'escalated' then 'escalated' else 'open' end,
             escalated_at = case when h.status = 'escalated' then h.escalated_at end, escalated_by = case when h.status = 'escalated' then h.escalated_by end,
             ${SIN_RESPUESTA}
@@ -368,10 +370,10 @@ async function ampliar(c: PoolClient, opId: string, userId: string, x: { reason:
      returning h.id::text, h.number, h.status = 'escalated' as revisa`, [opId, userId, x.reason, x.wants, x.body, x.cents])).rows[0];
 }
 /* 31 dic · «No ha llegado nadie» cuando esa visita ya tenía otra Ayuda (se pidió, por ejemplo, con el negocio en camino): pasa a ser este reclamo, con lo de antes guardado en first_version. Lo que ya
-   tenía el equipo sigue con el equipo, y su caso ofrece cancelar. Lo acordado (agreed_*) no se toca: si la visita se cancela, se cancela con ella. */
+   tenía el equipo sigue con el equipo, y su caso ofrece cancelar. `por` guarda lo que solo sirve para devolverla como estaba si la persona dice «Ya llegaron» (citas-no-atendida); no sale a ninguna pantalla. Lo acordado (agreed_*) no se toca: si la visita se cancela, se cancela con ella. */
 async function pasarANadie(c: PoolClient, opId: string, userId: string, x: { wants: string; body: string }) {
   return (await c.query<{ id: string; number: string; revisa: boolean }>(
-    `update help_requests h set widened_at = now(), first_version = ${ANTES_JSON}, reason = 'noatendio', wants = $3, body = $4, amount_cents = null, status = case when h.status = 'escalated' then 'escalated' else 'open' end,
+    `update help_requests h set widened_at = now(), first_version = ${ANTES_JSON} || jsonb_build_object('por', jsonb_build_object('reply', h.reply_by, 'resolved', h.resolved_by, 'escalado', h.escalated_at, 'escalado_por', h.escalated_by)), reason = 'noatendio', wants = $3, body = $4, amount_cents = null, status = case when h.status = 'escalated' then 'escalated' else 'open' end,
             escalated_at = case when h.status = 'escalated' then h.escalated_at end, escalated_by = case when h.status = 'escalated' then h.escalated_by end, ${SIN_RESPUESTA}
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.user_id = $2 and h.reason <> 'noatendio' and h.widened_at is null and ${PUEDE_NADIE_LLEGO}
      returning h.id::text, h.number, h.status = 'escalated' as revisa`, [opId, userId, x.wants, x.body])).rows[0];
@@ -751,7 +753,7 @@ export async function ayudasCitasNegocio(negocio: string) {
 }
 
 /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */
-export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_done" | "biz_help_cita" | "biz_help_nadie" | "biz_help_rev" | "biz_help_devuelto") {
+export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_done" | "biz_help_cita" | "biz_help_nadie" | "biz_help_nadie_rev" | "biz_help_rev" | "biz_help_devuelto") {
   const { avisar, avisarNegocio } = await import("./avisos");
   const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; cat: string; ph: number; delicado: boolean }>(
     `select h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente, b.category_id as cat, ${AYUDA_HORAS("h.")} as ph, negocio_delicado(b.id) as delicado from help_requests h join operations o on o.id = h.operation_id
@@ -765,13 +767,13 @@ export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_
   if (tpl === "biz_help_devuelto") { await avisarNegocio(h.biz, tpl, { cliente: h.cliente ?? { es: "Un cliente", en: "A customer" }, num: h.hnum }, { href: detPanel(h.biz, numero), ref: ["help", h.hnum] }); return; }
   // Salud (§3): avisos neutros, sin consultorio ni paciente.
   if (h.cat === "NEG-SALUD") {
-    const t = ({ help_reply: "sal_help_reply", help_done: "sal_help_done", biz_help_cita: "biz_sal_help", biz_help_nadie: "biz_sal_help" /* no pasa: solo Hogar y Auto */, biz_help_rev: "biz_sal_help_rev" } as const)[tpl];
+    const t = ({ help_reply: "sal_help_reply", help_done: "sal_help_done", biz_help_cita: "biz_sal_help", biz_help_nadie: "biz_sal_help" /* no pasa: solo Hogar y Auto */, biz_help_nadie_rev: "biz_sal_help_rev", biz_help_rev: "biz_sal_help_rev" } as const)[tpl];
     const num = tpl === "biz_help_cita" ? numero : h.hnum;
     if (tpl === "biz_help_cita" || tpl === "biz_help_rev") await avisarNegocio(h.biz, t, { num, ...pz }, { href: detPanel(h.biz, numero), ref: ["help", h.hnum] });
     else await avisar(h.uid, t, { num }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
     return;
   }
-  if (tpl === "biz_help_cita" || tpl === "biz_help_nadie" || tpl === "biz_help_rev") await avisarNegocio(h.biz, tpl, { cliente: h.cliente ?? { es: "Un cliente", en: "A customer" }, num: tpl !== "biz_help_rev" ? numero : h.hnum, ...pz }, { href: detPanel(h.biz, numero), ref: ["help", h.hnum] });
+  if (tpl === "biz_help_cita" || tpl === "biz_help_nadie" || tpl === "biz_help_nadie_rev" || tpl === "biz_help_rev") await avisarNegocio(h.biz, tpl, { cliente: h.cliente ?? { es: "Un cliente", en: "A customer" }, num: tpl !== "biz_help_rev" ? numero : h.hnum, ...pz }, { href: detPanel(h.biz, numero), ref: ["help", h.hnum] });
   // S-78 · A la persona, un negocio delicado (negocio_delicado, 0805) tampoco se le nombra.
   else if (h.delicado !== false) await avisar(h.uid, tpl === "help_reply" ? "sal_help_reply" : "sal_help_done", { num: h.hnum }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
   else await avisar(h.uid, tpl, { negocio: h.negocio, num: h.hnum }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });

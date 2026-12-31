@@ -42,6 +42,7 @@ de 2 horas y sigues la cita hasta que termina.
 | No dices dónde está el carro | No deja enviar: «Dinos dónde está tu carro». |
 | La franja ya se ocupó | «Esa franja ya no está libre. Elige otra.» |
 | El negocio llegó y no había nadie | Te llega «No te encontraron». La cita queda cerrada como «No había nadie». Tienes 24 horas para tocar **Sí estuve** en tu cita. Hasta entonces tu depósito queda detenido. Si no dices nada, se lo queda el negocio; si lo dices y el negocio no contesta, vuelve a tu tarjeta. Sin depósito no se cobró nada. |
+| El negocio marcó «Llegó» y en tu puerta no hay nadie | Llama o escribe primero. A los 10 minutos puedes tocar **No ha llegado nadie**: si el negocio lo acepta o no contesta en su plazo, la cita se cancela y vuelve todo lo que pagaste en la app. Si dice que sí estuvo, puedes pedir que To'Latino lo revise. |
 | El negocio propone otra franja | Es una franja de 2 horas; tienes el mismo plazo que en cualquier cita para aceptar. |
 | Reservas con un pre-estimado a domicilio | Viaja el lugar que ya diste en el pre-estimado; no lo repites. |
 
@@ -99,6 +100,7 @@ window and follow the appointment until it is done.
 | You do not say where the car is | It will not let you send: «Tell us where your car is». |
 | The window was taken | «That window is no longer open. Pick another.» |
 | The business arrived and nobody was there | You get «They could not find you». The appointment closes as «Nobody home». You have 24 hours to tap **I was there** on your booking. Until then your deposit is on hold. If you say nothing, the business keeps it; if you say so and the business does not reply, it goes back to your card. With no deposit, nothing was charged. |
+| The business marked «Arrived» and nobody is at your door | Call or message first. After 10 minutes you can tap **Nobody has come**: if the business accepts it or does not reply in time, the appointment is canceled and everything you paid in the app comes back. If it says it was there, you can ask To'Latino to review it. |
 | The business proposes another window | It is a 2-hour window; you have the same time as in any appointment to accept. |
 | You book with a pre-estimate at your location | The place you gave in the pre-estimate travels with it; you do not repeat it. |
 
