@@ -4,7 +4,7 @@ _Lo lee la sesión que organiza al empezar o tras un `/clear`. El repo es públi
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, corto, una pregunta a la vez; trabaja desde el teléfono), repartes a otras sesiones, revisas y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Rama `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Al empezar: este relevo, las filas LP a MQ de DECISIONES y las notificaciones pendientes. Solo si hace falta: `cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`, `docs/VELOCIDAD.md`.
+Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pendientes. Solo si hace falta: `cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`, `docs/VELOCIDAD.md`.
 - **El modelo aprobado manda (MJ, MK):** nada nuevo que aprobar, textos palabra por palabra; las funciones de hoy no se pierden. Le molesta el gasto de tokens.
 - **Cada tarea grande, en sesión nueva (MP).** Los carriles de hoy solo cierran lo suyo.
 - Las sesiones se encuentran con `list_sessions` (`children: true`, por título) y se les escribe con `send_message`. Mensajes solo si cambian lo que el otro hace. Desde aquí no se puede compactar otra sesión.
@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MQ de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = e193e5538 (paquete 21, servido 15:51 UTC), 937 migraciones. Completa 52977713011, verde; corrida de `main` 52992840530, en curso.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
-- Siguiente libre: fila **MR**, migración **1475** (1480 a 1519 son de Comida), número **S-157**. Los da esta sesión.
+- Siguiente libre: fila **MS**, migración **1475** (1480 a 1519 son de Comida), número **S-157**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
