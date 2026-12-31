@@ -15,7 +15,7 @@ export function MapaLimpio({ pedido, es, repartidor, si }: { pedido: string; es:
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), { v, fin } = useRutaVivo(pedido), ahora = useAhora();
   useEffect(() => { if (fin) refrescar(router); }, [fin, router]);
   if (!v || fin) return <>{si}</>;
-  const quien = repartidor ?? E2("El repartidor", "The driver");
+  const quien = repartidor ?? E2("el repartidor", "the driver");
   if (!v.pos) return <div data-pantalla="APP-PEDIDO-MAPA">{si}</div>; // sin posición todavía no hay mapa
   const c: LL = [v.pos.lat, v.pos.lng], vieja = ahora - Date.parse(v.pos.at) > v.viejaS * 1000, casa = v.destino ? punto(c, v.destino, Z, 1) : null, h = horaCorta(v.pos.at, es);
   return (

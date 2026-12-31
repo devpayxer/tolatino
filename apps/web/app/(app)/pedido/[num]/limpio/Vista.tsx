@@ -117,7 +117,7 @@ export function PedidoNuevo(d: DatosPedido) {
         {fin && d.alcSin ? pasos : null}
         {d.sinCopiar ? <p role="alert" ref={verAviso} className="lf-err">{d.sinCopiar}</p> : null}
       </div>{lado}</div></div>
-      {recibo ? <Hoja t={E2(`Recibo #${p.numero}`, `Receipt #${p.numero}`)} cerrarL={E2("Cerrar", "Close")} onCerrar={() => setRecibo(false)}><div className="lp-rec"><b>{n.nombre}</b>{n.direccion ? <small>{n.direccion}</small> : null}{p.tiempos.sent ?? p.enviado ? <small>{E2(`Enviado a ${/^1:/.test(p.tiempos.sent ?? p.enviado!) ? "la" : "las"} ${p.tiempos.sent ?? p.enviado}`, `Sent at ${p.tiempos.sent ?? p.enviado}`)}</small> : null}{d.hora?.fin ? <small>{d.hora.k} {d.hora.v}</small> : null}</div>
+      {recibo ? <Hoja t={E2(`Recibo #${p.numero}`, `Receipt #${p.numero}`)} cerrarL={E2("Cerrar", "Close")} onCerrar={() => setRecibo(false)}><div className="lp-rec"><b>{n.nombre}</b>{n.direccion ? <small>{n.direccion}</small> : null}{p.enviadoDia ? <small>{p.enviadoDia.charAt(0).toUpperCase() + p.enviadoDia.slice(1)}</small> : null}{p.tiempos.sent ?? p.enviado ? <small>{E2(`Enviado a ${/^1:/.test(p.tiempos.sent ?? p.enviado!) ? "la" : "las"} ${p.tiempos.sent ?? p.enviado}`, `Sent at ${p.tiempos.sent ?? p.enviado}`)}</small> : null}{d.hora?.fin ? <small>{d.hora.k} {d.hora.v}</small> : null}</div>
         <div><CuentaPedido p={p} es={es} /></div><p className="lf-leg">{d.pagoL}</p></Hoja> : null}
     </div>);
 }

@@ -85,7 +85,7 @@ export function CitaNueva(p: DatosCita) {
         </div>}
         {c.est && (p.ok || p.done) && !c.noshow && <EstimadoCliente c={c} cuenta={p.cuenta} es={es} pago={p.pago} aviso={p.aviso} limpio />}
         {p.ok && !!c.late && <AvisoLf tono="av" t={partir(T.tardeT)[0]} d={partir(T.tardeT)[1]} />}
-        {c.chg && (p.ok || p.pend) && <AvisoLf tono="vi" t={partir(T.chgT)[0]} d={partir(T.chgT)[1]} />}
+        {c.chg && (p.ok || p.pend) && <AvisoLf tono="vi" t={partir(T.chgT.replace(/ · /g, ", "))[0]} d={partir(T.chgT.replace(/ · /g, ", "))[1]} />}
         {(p.alt || p.ok) && c.alt && <div data-screen-label="Cita · otra hora propuesta" className="lf-caja ci-prop">
           <Kv k={p.ok ? E2("Tu cita", "Your booking") : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}`} />
           {boton(E2("Me sirve", "Works for me"), () => hacer("aceptar", p.ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Cita confirmada", "Booking confirmed")), { off: p.ocupado })}

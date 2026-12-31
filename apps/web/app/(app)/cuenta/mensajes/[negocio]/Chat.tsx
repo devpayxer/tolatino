@@ -47,7 +47,7 @@ export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: stri
     else ui.toast(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "The photo could not be uploaded."));
   };
   const fin = useRef<HTMLDivElement>(null), ultimo = msjs.length ? msjs[msjs.length - 1]!.id : "0";
-  useEffect(() => { fin.current?.scrollIntoView({ block: "end" }); }, [msjs.length]);
+  useEffect(() => { const g = limpio ? document.querySelector(".cl-chat > :last-child") : null; if (g && g.getBoundingClientRect().bottom < window.innerHeight - 120) return; fin.current?.scrollIntoView({ block: "end" }); }, [msjs.length, limpio]); // si el último ya se ve, no se baja: el nombre del negocio queda a la vista
   // 9m · En vivo (SSE propio, /api/vivo): cuando llega algo a ESTA conversación se trae lo nuevo; al conectarse (y al volver de un corte), una vez.
   const traer = useRef<() => void>(() => undefined);
   traer.current = () => {
