@@ -12,7 +12,7 @@ import { Tarjeta } from "./Tarjeta";
 const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
 
 /* Cada paso, con su trazo (la clave es la de lib/onb/alta-auto-comun.ts, con su número detrás). */
-const TRAZO: Record<string, TrazoLc> = { precio: "pts", cobro: "tarj", revision: "hora", permiso: "escu", especialidad: "lista", vender: "bolsa", h24: "hora", pro: "estr", punto: "pin", grua: "tel", cotiza: "reci", medida: "lista", destino: "mapa", salidas: "hora", asientos: "gente", muestra: "lista", citas: "cal", foto: "img", menu: "lista" };
+const TRAZO: Record<string, TrazoLc> = { precio: "efec", cobro: "tarj", revision: "hora", permiso: "escu", especialidad: "lista", vender: "bolsa", h24: "hora", pro: "estr", punto: "pin", grua: "tel", cotiza: "reci", medida: "lista", destino: "mapa", salidas: "hora", asientos: "gente", muestra: "lista", citas: "cal", foto: "img", menu: "lista" };
 
 /* «Para empezar a recibir clientes»: lo arma ../PasosAuto.tsx (SigueAuto); aquí solo se pinta. */
 function Sigue({ es, faltan, filas }: CtxSigue) {
