@@ -2786,6 +2786,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.
 
 ## 30 dic · Cliente nuevo (LV, MF), sección 4 — lo que quedó anotado
+- [ ] **→ 9b** · (prueba, de antes) `ayuda2i` depende del día y la hora: siembra una ayuda de «hace 25 horas», pero el plazo cuenta las horas con el negocio abierto (`help_requests.respond_by`, 0598). Falló de noche, tres de tres, sobre base recién sembrada. Debe poner `respond_by` vencido.
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
 - [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
 - [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.

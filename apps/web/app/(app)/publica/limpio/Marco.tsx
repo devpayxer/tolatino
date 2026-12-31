@@ -10,11 +10,11 @@ import type { CtxPublica } from "../Publica";
 import { Tarjeta } from "./Tarjeta";
 
 /* Lo que falta, dicho como en el dibujo (la clave es la nota de ../Publica.tsx); lo que el dibujo no trae sale con su texto de siempre. */
-const FALTA: Record<string, [string, string]> = {
-  "ELIGE TU CATEGORÍA": ["Escoge lo que haces", "Choose what you do"], "ELIGE QUÉ HACES": ["Escoge lo que haces", "Choose what you do"], "FALTA EL NOMBRE": ["Escribe el nombre de tu negocio", "Type your business name"], "DINOS SI ES TUYO": ["Dinos si ese negocio es tuyo", "Tell us if that business is yours"],
-  "MARCA AL MENOS UNO": ["Marca al menos una cosa", "Check at least one thing"], "ELIGE EL NEGOCIO": ["Escoge en qué negocio", "Choose the business"], "FALTA LA DIRECCIÓN": ["Escribe la dirección", "Type the address"], "FALTA TU PUNTO BASE": ["Escribe la dirección", "Type the address"],
-  "ACEPTA LA LÍNEA DE LEYES DE COMIDA": ["Falta aceptar la ley de comida", "You still need to accept the food law"], "FALTA TU FOTO": ["Falta una foto", "A photo is missing"],
-};
+const FALTA = (E2: (a: string, b: string) => string): Record<string, string> => ({
+  "ELIGE TU CATEGORÍA": E2("Escoge lo que haces", "Choose what you do"), "ELIGE QUÉ HACES": E2("Escoge lo que haces", "Choose what you do"), "FALTA EL NOMBRE": E2("Escribe el nombre de tu negocio", "Type your business name"), "DINOS SI ES TUYO": E2("Dinos si ese negocio es tuyo", "Tell us if that business is yours"),
+  "MARCA AL MENOS UNO": E2("Marca al menos una cosa", "Check at least one thing"), "ELIGE EL NEGOCIO": E2("Escoge en qué negocio", "Choose the business"), "FALTA LA DIRECCIÓN": E2("Escribe la dirección", "Type the address"), "FALTA TU PUNTO BASE": E2("Escribe la dirección", "Type the address"),
+  "ACEPTA LA LÍNEA DE LEYES DE COMIDA": E2("Falta aceptar la ley de comida", "You still need to accept the food law"), "FALTA TU FOTO": E2("Falta una foto", "A photo is missing"),
+});
 const EN: Record<string, string> = { "PICK YOUR CATEGORY": "ELIGE TU CATEGORÍA", "PICK WHAT YOU DO": "ELIGE QUÉ HACES", "NAME MISSING": "FALTA EL NOMBRE", "TELL US IF IT’S YOURS": "DINOS SI ES TUYO", "CHECK AT LEAST ONE": "MARCA AL MENOS UNO", "PICK THE BUSINESS": "ELIGE EL NEGOCIO", "ADDRESS MISSING": "FALTA LA DIRECCIÓN", "HOME BASE MISSING": "FALTA TU PUNTO BASE", "ACCEPT THE FOOD LAWS LINE": "ACEPTA LA LÍNEA DE LEYES DE COMIDA", "PHOTO MISSING": "FALTA TU FOTO" };
 
 export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
@@ -34,10 +34,10 @@ export function Marco({ c, children }: { c: CtxPublica; children: ReactNode }) {
   if (st === "D1" && c.H.s && !/Agregar otro|Add another/.test(c.H.s) && !panelDe(d)) TITULO.D1 = [c.H.t, E2("Es lo que más se pide de lo tuyo. Marca lo que haces", "It’s what people ask for most. Check what you do") + (c.conCat ? E2(". El precio lo pones en tu panel, y ahí sale en tu página.", ". You set the price in your dashboard, and then it shows on your page.") : E2(" y pon tu precio.", " and set your price."))];
   const [t, s] = TITULO[st] ?? [c.H.t, c.H.s];
   // Como en el dibujo, «Seguir» siempre se toca: si falta algo, lo dice encima del botón.
-  const [dicho, setDicho] = useState(false), falta = c.goB.disabled && !nada && c.note ? c.note : "", par = FALTA[EN[falta] ?? falta];
+  const [dicho, setDicho] = useState(false), falta = c.goB.disabled && !nada && c.note ? c.note : "", par = FALTA(E2)[EN[falta] ?? falta];
   useEffect(() => setDicho(false), [st, d]);
   const toca = () => { if (!falta) return c.goB.onClick(); setDicho(true); setTimeout(() => document.querySelector(".lc-p8dup,[data-falta]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 60); };
-  const nota = dicho && falta ? <p role="alert" className="lc-p8falta" data-mal="">{par ? E2(par[0], par[1]) : enFrase(falta.replace(/ · /g, ", "))}</p> : null;
+  const nota = dicho && falta ? <p role="alert" className="lc-p8falta" data-mal="">{par ? par : enFrase(falta.replace(/ · /g, ", "))}</p> : null;
   const boton = <button type="button" className="lc-gde" disabled={c.goB.disabled && !falta} onClick={toca}>{fin ? E2("Abrir mi panel", "Open my dashboard") : st !== "F1" ? E2("Seguir", "Continue") : c.goB.disabled && nada ? E2("Publicando", "Publishing") : E2("Publicar mi negocio", "Publish my business")}</button>;
   return (
     <div data-lc="" data-publica-nueva="" data-screen-label={`ONB-NEG-${st}${desk ? " · desktop" : " · móvil"}`} className="lc-p8raiz">
