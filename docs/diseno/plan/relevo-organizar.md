@@ -4,7 +4,7 @@ _Para la sesión nueva que organiza. El repo es público: aquí no hay datos pri
 
 ## Tu trabajo
 Hablas con el fundador (español sencillo, respuestas cortas, una pregunta a la vez), repartes, revisas, dibujas lo que falta y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Trabaja en `claude/vibrant-franklin-krutwa` (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
-Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
+Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/diseno/plan/cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`.
 
 ## Quién construye qué
 | Carril | Rama | Qué lleva |
@@ -26,11 +26,11 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
   Lo enciende e77f9df70 al servirse. Su completa 52872581052 falló solo en dos pruebas ajenas (`panel-guarda`, `semana-motor`); Integración las arregla y repasa. El fundador dijo que espera: avisarle al servirse, con Sabor Dominicano y capturas.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
-- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MN, número S-153. Los da esta sesión.
+- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MO, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
-1. Panel: encenderlo en el sandbox con el bloque de `contenido.sql` (MM), comprobarlo servido y decirle qué mirar. Cinco detalles los lleva el carril Panel. Después, contarle «Dejar de recibir nuevos».
+1. Panel: encenderlo en el sandbox con el bloque de `contenido.sql` (MM), comprobarlo servido y decirle qué mirar. Cinco detalles los lleva el carril Panel. «Dejar de recibir nuevos»: aprobado (MN).
 2. Cerrar secciones 1 a 4 del cliente (la 1, 67583b32a, comparada el 31 dic: SÍ, es la misma pantalla; quedan cinco retoques cortos y después sus pruebas; la 7 tiene el SÍ de Revisión y le faltan lectura de otro modelo y capturas), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
 3. Repartir los rojos que queden en la nocturna: archivo-oculto, entrada-panel, equipo-un-dia, vi4b, adm4y, ana4z, ayu4z, res4z.
 4. Paquetes 2 a 4 del panel; luego Belleza (KY, dos partes).
