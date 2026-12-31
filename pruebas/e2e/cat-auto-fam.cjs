@@ -41,7 +41,7 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
     await ir(p, `/c/auto?need=${fam}`);
     const N1 = await total(p);
     ok(N1 > 0 && N1 <= N0 && N1 <= quedan, `con «${fam}» quedan ${N1} (SQL: ${quedan} en la ciudad y radio ≥ lo mostrado, antes ${N0})`);
-    const ids = await p.locator('a[data-tl="TarjetaCategoria"]').evaluateAll((a) => [...new Set(a.map((x) => x.getAttribute('href').slice(3).split('?')[0]))]);
+    const ids = await p.locator('[data-tl="TarjetaCategoria"]').evaluateAll((a) => [...new Set(a.map((x) => x.getAttribute('data-negocio') || x.getAttribute('href').slice(3).split('?')[0]))]);
     const fuera = ids.filter((id) => sql(`select count(*) from businesses b where b.id = '${id}' and exists (select 1 from subcategory_profiles p where p.family = '${fam}' and p.subcategory_id = any(b.subcategory_ids))`) !== '1');
     ok(ids.length > 0 && fuera.length === 0, `todos los negocios de la lista son de la familia (${ids.length}, fuera: ${fuera.length})`);
     // Con una familia elegida no queda a la vista ningún filtro en 0.
@@ -51,7 +51,7 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
     ok(conteos.length > 0 && ceros.length === 0, `con la familia elegida no queda ningún filtro en 0 (${conteos.length} a la vista)` + (ceros.length ? ': ' + JSON.stringify(ceros.slice(0, 3)) : ''));
     // «Desde $» = lo mismo que calcula la ficha: el servicio visible más barato con precio, sin lo que se cotiza, por hora, planes, grúa y emergencia; el lavado cuenta con su precio chico y las opciones, con la más barata (SQL).
     await ir(p, '/c/auto');
-    const tj = await p.locator('[data-tl="TarjetaCategoria"]').evaluateAll((ts) => ts.map((t) => ({ id: (t.getAttribute('href') || '').slice(3).split('?')[0], d: (t.textContent.match(/Desde \$([\d,.]+)/) || [])[1] })).filter((x) => x.d));
+    const tj = await p.locator('[data-tl="TarjetaCategoria"]').evaluateAll((ts) => ts.map((t) => ({ id: t.getAttribute('data-negocio') || (t.getAttribute('href') || '').slice(3).split('?')[0], d: (t.textContent.match(/Desde \$([\d,.]+)/) || [])[1] })).filter((x) => x.d));
     ok(tj.length > 0, `hay tarjetas con «Desde $» (${tj.length})`);
     const mal = tj.filter((x) => Math.round(parseFloat(x.d.replace(/,/g, '')) * 100) !== Number(sql(`select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end + coalesce((select sum((select min((o->>'p')::int) from jsonb_array_elements(g->'o') o)) from jsonb_array_elements(coalesce(i.svc_opts, '[]'::jsonb)) g), 0)::int as c from items i where i.business_id = '${x.id}' and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and coalesce(i.svc_kind, 'fijo') <> all(array['cotiza', 'hora', 'plan', 'grua', 'emer'])) d where d.c > 0`)));
     ok(mal.length === 0, `«Desde $» = el de la ficha (el mínimo de sus servicios visibles con la regla común) (${tj.length} tarjetas, distintas: ${mal.length})`);

@@ -147,7 +147,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   ]);
   const razon = new Map(r.items.map((b) => [b.id, textoRazon(b.name, RZ.get(b.id), E, es, { vivo: completada })]));
   // En la tarjeta, la razón es el primer chip (prototipo card: variante «verified»), hasta 3 chips como siempre.
-  const tarjetas = tarjetas0.map((t) => { const w = razon.get(t.id); return w ? { ...t, chips: [{ variant: "verified", label: w }, ...t.chips].slice(0, 3) } : t; });
+  const tarjetas = tarjetas0.map((t) => { const w = razon.get(t.id); return w ? { ...t, razon: w, chips: [{ variant: "verified", label: w }, ...t.chips].slice(0, 3) } : t; });
   const catDe = (id: string) => cats.find((c) => c.id === id);
   const s0 = C.subs[0], c0 = C.cats[0];
   const tileHref = (subNombre: string, catId: string) => `/buscar?q=${encodeURIComponent(subNombre)}&cat=${catDe(catId)?.slug ?? ""}`;
