@@ -11,18 +11,20 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { casaMeta, SZ, vehName, type Of } from "../Oficios";
 import { enFrase } from "./Comun";
 import type { ResumenPagoProps, SalidasProps } from "../../../pago/ResumenPago";
-import { fr, TotalL, Tramo } from "./Flujo";
+import { cen, fr, TotalL, Tramo } from "./Flujo";
 
 /* Los nombres de pantalla de siempre: en el teléfono «… · móvil»; la computadora la pone el marco. */
 export const useEtiqueta = (n: string) => (useAncho() >= 1024 ? n : `${n} · móvil`);
 
-type Dia = { id: string; dow?: string; num: string | number; off?: boolean };
-export function HoraL({ es, dias, sel, onDia, tope, espera, ocupada, slots, hora, onHora, titulo, junto, dos, vacio, nota, sig, children }: { es: boolean; dias: Dia[]; sel: string; onDia: (i: number) => void; tope?: string | null; espera: boolean; ocupada: boolean; slots: { t: string; taken: boolean; m: number }[]; hora: string | null; onHora: (m: number) => void; titulo: string; junto?: string /* un solo título para el día y la hora */; dos?: boolean; vacio: string; nota?: string | null; sig?: { t: string; al: () => void } | null; children?: ReactNode }) {
+type Dia = { id: string; dow?: string; num: string | number; off?: boolean; nota?: string };
+/* Por qué un día no se puede tocar. Solo se dice «No abre» cuando nadie atiende ese día; hoy, o con una persona escogida, puede ser solo que no quedan horas. */
+export const motivoDia = (es: boolean, d: { i: number; lleno?: boolean } | undefined, seguro = true) => (d?.lleno ? dosIdiomas(es, "Lleno", "Full") : d && d.i > 0 && seguro ? dosIdiomas(es, "No abre", "Closed") : dosIdiomas(es, "Sin horas", "No times"));
+export function HoraL({ es, dias, sel, onDia, tope, espera, ocupada, slots, hora, onHora, titulo, junto, dos, vacio, nota, sig, children }: { es: boolean; dias: Dia[]; sel: string | null /* null: todavía no se ha tocado un día, y las horas salen al tocarlo */; onDia: (i: number) => void; tope?: string | null; espera: boolean; ocupada: boolean; slots: { t: string; taken: boolean; m: number }[]; hora: string | null; onHora: (m: number) => void; titulo: string; junto?: string /* un solo título para el día y la hora */; dos?: boolean; vacio: string; nota?: string | null; sig?: { t: string; al: () => void } | null; children?: ReactNode }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const lasH = <>{espera ? <div className="lcf-espera" data-alto="" /> : slots.some((x) => !x.taken) ? <div aria-busy={ocupada}><HorasLf l={titulo} dos={dos} horas={slots.map((x) => ({ id: x.t, t: x.t, off: x.taken }))} sel={hora} onSel={(t) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) onHora(x.m); }} /></div>
       : <div aria-busy={ocupada}><AvisoLf t={vacio} d={nota}>{sig ? <button type="button" className="lc-b2" onClick={sig.al}>{sig.t}</button> : null}</AvisoLf></div>}{children}</>;
-  const losD = <>{dias.length ? <DiasLf l={E2("Qué día", "Which day")} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow ?? ""), num: String(d.num) }))} sel={sel} onSel={(id) => onDia(Number(id.slice(1)))} /> : <div className="lcf-espera" />}{tope ? <p className="lf-leg">{tope}</p> : null}</>;
-  return junto ? <Tramo t={junto}>{losD}<div className="lf-aire">{lasH}</div></Tramo> : <><Tramo t={E2("¿Qué día?", "What day?")}>{losD}</Tramo><Tramo t={titulo}>{lasH}</Tramo></>;
+  const losD = <>{dias.length ? <DiasLf l={E2("Qué día", "Which day")} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow ?? ""), num: String(d.num), nota: d.off ? d.nota ?? motivoDia(es, undefined) : undefined }))} sel={sel} onSel={(id) => onDia(Number(id.slice(1)))} /> : <div className="lcf-espera" />}{tope ? <p className="lf-leg">{tope}</p> : null}</>;
+  return junto ? <Tramo t={junto}>{losD}{sel === null ? null : <div className="lf-aire">{lasH}</div>}</Tramo> : <><Tramo t={E2("¿Qué día?", "What day?")}>{losD}</Tramo>{sel === null ? null : <Tramo t={titulo}>{lasH}</Tramo>}</>;
 }
 export const sigL = (es: boolean, h: string) => dosIdiomas(es, `Ver el siguiente día libre, desde las ${h}`, `See the next open day, from ${h}`);
 
@@ -48,7 +50,7 @@ export function CobroL({ es, pay, sal, filas = [], leg }: { es: boolean; pay: Re
   const rows = pay.rows ?? [], c = pay.card, lineas = pay.lines ?? [];
   const cobro = rows.map((r, i) => (!r.sub ? "" : sal && r.value !== "—" ? frase(r.sub) : i === 0 ? frase(r.sub).replace(/^No se cobra nada/, "Hoy no se cobra nada").replace(/^Nothing is charged\.$/, "Nothing is charged today.") : `${fr(r.label)}: ${frase(baja(r.sub))}`)).filter(Boolean).join(" ");
   return <TotalL data-cobro="" data-screen-label={pay.screenLabel} t={dosIdiomas(es, "Resumen", "Summary")} filas={[...filas.map(([k, v]) => [enFrase(k), typeof v === "string" ? v.replace(/ · /g, ", ") : v] as [string, ReactNode]), ...lineas.map((x) => [String(fr(x.label)), x.value] as [string, ReactNode])]} total={[String(fr(pay.totalLabel)), pay.total]}>
-    {sal ? rows.filter((r) => r.value && r.value !== "—").map((r, i) => <div key={i} className="lf-kv"><span>{fr(r.label)}</span><b>{r.value}</b></div>) : null}
+    {sal ? rows.filter((r) => r.value && r.value !== "—").map((r, i) => <div key={i} className="lf-kv"><span>{fr(r.label)}</span><b>{cen(r.value)}</b></div>) : null}
     {c ? <div data-screen-label={c.screenLabel}><FilaLf i={c.kind === "none" ? "mas" : "tarj"} t={fr(c.label)} d={fr(c.sub)} onClick={c.onClick} der={c.onClick && c.change ? <span className="lc-b2">{c.change}</span> : undefined} /></div> : null}
     <p className="lf-leg">{[...lineas.map((x) => (typeof x.sub === "string" ? frase(x.sub) : "")), cobro].filter(Boolean).join(" ")}</p>
     {sal ? <p className="lf-leg" data-screen-label={sal.screenLabel}>{(sal.rows ?? []).map((r) => `${fr(r.label)}: ${frase(baja(r.value))}`).join(" ")} {sal.foot ? frase(sal.foot) : ""}</p> : null}

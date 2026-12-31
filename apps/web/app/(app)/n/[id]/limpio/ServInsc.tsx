@@ -71,6 +71,11 @@ export function hoyInsc(v: In): string {
   if (ip.rubro === "ninos" && c && libres) return libres === 1 ? E2("Queda 1 cupo", "1 spot left") : E2(`Quedan ${libres} cupos`, `${libres} spots left`);
   return g ? E2(`El próximo grupo empieza el ${fechaLarga(g.inicio, true)}`, `The next group starts ${fechaLarga(g.inicio, es)}`) : "";
 }
+/* La segunda línea de la barra y de la tarjeta: «Empieza el 11 de enero», «Quedan 3 cupos» o «Sin contrato». */
+export function barraInsc(v: In): string {
+  const { ip, E2, es } = v, g = ip.rubro === "edu" ? ip.cursos.find((x) => x.grupos.length && !cierraCupo(v, x))?.grupos.find((x) => x.libres) : null;
+  return g ? E2(`Empieza el ${fechaLarga(g.inicio, true)}`, `Starts ${fechaLarga(g.inicio, es)}`) : ip.rubro === "edu" ? "" : hoyInsc(v);
+}
 export function GruposDeInsc({ v }: { v: In; ir: (tab: string) => void }) {
   const { ip, E2, es, nm, pro } = v, router = useRouter(), c = ip.rubro === "dep" ? null : ip.cursos.find((x) => x.grupos.length && !cierraCupo(v, x)), Q = preguntas(v), ninos = ip.rubro === "ninos";
   if (!c && !Q.length) return null;

@@ -14,3 +14,5 @@
 [data-lc] .lcs-des{line-height:1.45;margin:0}[data-lc] .lcs-kv{border:1px solid var(--l);border-radius:18px;padding:6px 16px}[data-lc] .lcs-kv .lcs-fil{border:0;padding:7px 0;color:var(--g)}[data-lc] .lcs-kv .lcs-fil>b{color:var(--t);font-weight:600;white-space:normal;text-align:right}[data-lc] .lcs-kv .lcs-fil[data-t]{border-top:1px solid var(--l);margin-top:4px;padding-top:11px;color:var(--t);font-weight:700}[data-lc] .lcs-kv .lcs-fil[data-t]>b{font-weight:800}
 [data-lc] .lcs-inc h3{margin:0 0 8px}
 [data-lc] .lcs-kv .lcs-fil>span:first-child{flex:0 0 auto;max-width:60%}[data-lc] .lcs-kv .lcs-fil>b{flex:1;min-width:0}[data-lc] .lcs-fotos .lcn-sv .lcs-est{display:block;font-size:14px;font-weight:600;line-height:1.35;margin-top:3px}
+/* En la computadora, los paquetes y los cursos en dos columnas. */
+@media(min-width:1024px){[data-lc] .lcs-fotos .lcs-pest .lcn-pls{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}}

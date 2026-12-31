@@ -5,7 +5,7 @@ import { leerEntero, malEscrito, tecleo, usd } from "@/lib/dinero-comun";
 import { ANIMALES_SERVICIO, EHO, NO_PAGUES } from "@/lib/inmuebles-comun";
 import { AVISO_NOTA, SIN_MOVERLO, diaVis, horaVis } from "@/lib/visitas-inm-comun";
 import { enFrase } from "../limpio/Comun";
-import { Flujo, fr, NotaL, QueEs, TotalL } from "../limpio/Flujo";
+import { cen, Flujo, fr, NotaL, QueEs, TotalL } from "../limpio/Flujo";
 import { horaLibre } from "./ElegirHora";
 import { useVisita, type PropsVisita } from "./Visita";
 
@@ -32,7 +32,7 @@ export function VisitaL(pr: PropsVisita) {
       <SwitchLf t={E2("Avisos", "Alerts")} d={llamada ? E2("Cuando confirmen y dos horas antes de la llamada", "When they confirm and two hours before the call") : E2("Cuando contesten y dos horas antes", "When they answer and two hours before")} on={v.sms} onCambio={() => v.setSms(!v.sms)} /></>}</>;
   const cuando = H ? `${diaVis(H.dia, es).replace(/^./, (c) => c.toUpperCase())}, ${horaVis(H.min)}` : E2("Falta la hora", "Time missing");
   const lado = <TotalL data-screen-label="Visita · cómo se paga" t={E2("Hoy no pagas nada", "You pay nothing today")} d={casa ? E2("Ver es gratis. Si te cobran por ver, repórtalo.", "Viewing is free. If they charge you to view it, report it.") : prueba ? E2("La prueba es gratis y no te compromete.", "The test drive is free and commits you to nothing.") : nm(Q.gratis)} filas={[]}>
-    <div className="lcf-caja">{([[E2("Cuándo", "When"), cuando], carro ? [E2("Dónde", "Where"), v.casa ? E2("En tu casa", "At your home") : E2("En el lote", "At the lot")] : null, llamada && !cp.svcCents ? null : [tK, totalL]] as ([string, string] | null)[]).map((x) => (x ? <div key={x[0]} className="lf-kv"><span>{x[0]}</span><b>{x[1]}</b></div> : null))}</div>
+    <div className="lcf-caja">{([[E2("Cuándo", "When"), cuando], carro ? [E2("Dónde", "Where"), v.casa ? E2("En tu casa", "At your home") : E2("En el lote", "At the lot")] : null, llamada && !cp.svcCents ? null : [tK, totalL]] as ([string, string] | null)[]).map((x) => (x ? <div key={x[0]} className="lf-kv"><span>{x[0]}</span><b>{cen(x[1])}</b></div> : null))}</div>
     <p className="lf-leg">{[casa && it.soloZona ? E2("La dirección exacta te llega cuando la acepten.", "The exact address arrives once they accept it.") : "", E2("Cancelar es gratis.", "Cancelling is free."), casa ? nm(NO_PAGUES) : ""].filter(Boolean).join(" ")}</p>
     {/* Vivienda justa (guardián viviendaJusta): toda propiedad que se pinta lleva el pie de igualdad de oportunidad y la nota de animales de servicio. */}
     {casa ? <p className="lf-leg" data-screen-label="Propiedad · vivienda justa">{fr(nm(EHO))}. {nm(ANIMALES_SERVICIO)}</p> : null}</TotalL>;

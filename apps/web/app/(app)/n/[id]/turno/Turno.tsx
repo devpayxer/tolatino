@@ -27,8 +27,8 @@ export function useTurno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es
   return { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar };
 }
 
-export function Turno({ limpio, ...p }: PropsTurno & { limpio?: boolean }) {
-  return limpio ? <TurnoL {...p} /> : <TurnoDeSiempre {...p} />;
+export function Turno({ limpio, foto, ...p }: PropsTurno & { limpio?: boolean; foto?: string | null }) {
+  return limpio ? <TurnoL {...p} foto={foto} /> : <TurnoDeSiempre {...p} />;
 }
 function TurnoDeSiempre(p: PropsTurno) {
   const { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar } = useTurno(p);

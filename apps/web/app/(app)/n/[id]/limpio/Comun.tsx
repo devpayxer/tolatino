@@ -9,6 +9,9 @@ import { iniciales } from "@/lib/iniciales";
 /* Como enFrase, y además baja las palabras de una letra en medio («LISTO A LA HORA» → «Listo a la hora»). */
 export const enFrase = (x: string | null | undefined): string => frase(x).replace(/(?<=\p{Ll}[,.]? )[AEOUY](?= [\p{Ll}\d])/gu, (c) => c.toLowerCase());
 
+/* «$150/mes» se lee «$150 al mes». */
+export const alMes = (x: string): string => x.replace(/\s?\/\s?mes\b/g, " al mes").replace(/\s?\/\s?mo\b/g, " a month");
+
 export type Dato = { k: string; v: string };
 export const Bloque = ({ t, ver, alVer, children, ...p }: { t?: string; ver?: string; alVer?: () => void; children: ReactNode; [k: `data-${string}`]: string | undefined }) =>
   <section className="lcn-blq" {...p}>{t ? <div className="lc-st"><h2>{t}</h2>{ver && alVer ? <button type="button" className="lc-lnk" aria-label={`${ver}: ${t}`} onClick={alVer}>{ver}</button> : null}</div> : null}{children}</section>;
@@ -19,7 +22,7 @@ export const Estrellas = ({ n, s = 15 }: { n: number; s?: number }) => <span cla
 
 /* Un servicio: qué es, cuánto dura y cuánto cuesta; «Escoger» abre lo suyo. */
 export function FilaServicio({ nombre, meta, precio, escoger, al, foto }: { nombre: string; meta?: string; precio?: string; escoger?: string; al?: () => void; foto?: string | null }) {
-  const x = <><span><b>{nombre}</b>{meta ? <small>{meta}</small> : null}{precio ? <em>{precio}</em> : null}</span>{foto ? <span className="lcn-cir" aria-hidden="true" style={{ borderRadius: 14, width: 64, height: 64 }}><Foto src={foto} alt="" ancho={64} /></span> : null}{al && escoger ? <span className="lc-b2">{escoger}</span> : null}</>;
+  const x = <><span><b>{nombre}</b>{meta ? <small>{meta}</small> : null}{precio ? <em>{alMes(precio)}</em> : null}</span>{foto ? <span className="lcn-cir" aria-hidden="true" style={{ borderRadius: 14, width: 64, height: 64 }}><Foto src={foto} alt="" ancho={64} /></span> : null}{al && escoger ? <span className="lc-b2">{escoger}</span> : null}</>;
   return al ? <button type="button" className="lcn-sv" data-servicio="" onClick={al}>{x}</button> : <div className="lcn-sv" data-servicio="">{x}</div>;
 }
 

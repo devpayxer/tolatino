@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Apartar un turno (la ayuda de un lugar de fe) con el diseño nuevo: día, hora, un apodo y cuántos. Como Plentiful. Todo sale de useTurno. */
+import { Foto } from "@tolatino/ui";
 import { AvisoLf, CampoLf, CantidadLf, DiasLf, HorasLf, Ico, VacioLf } from "@tolatino/ui/limpio-formas";
 import { horaFe } from "@/lib/fe-comun";
 import { fechaCorta } from "@/lib/inscripciones-comun";
@@ -9,9 +10,9 @@ import { Flujo, TotalL, Tramo } from "../limpio/Flujo";
 import "../limpio/pedir-a.css";
 import { useTurno, type PropsTurno } from "./Turno";
 
-export function TurnoL(p: PropsTurno) {
+export function TurnoL({ foto, ...p }: PropsTurno & { foto?: string | null }) {
   const v = useTurno(p), { es, E2, dia, dias, n } = v, sem = (y: string) => diaSemana(new Date(`${y}T12:00:00Z`).getUTCDay(), es), may = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-  const que = <div className="lcpa-neg"><span aria-hidden="true"><Ico n="cal" s={26} /></span><div><h2>{v.negocio.nombre}</h2><p className="lc-gris">{E2("Para no hacer fila. Sin turno te atienden igual.", "So you skip the line. You are helped without a turn too.")}</p></div></div>;
+  const que = <div className="lcpa-neg"><span aria-hidden="true">{foto ? <Foto src={foto} alt="" ancho={76} /> : <Ico n="cal" s={26} />}</span><div>{/* los turnos son solo para la despensa (lib/turnos.ts) */}<h2>{E2("Despensa de comida", "Food pantry")}</h2><p className="lc-gris">{v.negocio.nombre}</p><p className="lc-gris">{E2("Para no hacer fila. Sin turno te atienden igual.", "So you skip the line. You are helped without a turn too.")}</p></div></div>;
   const arriba = <>{v.vuelve ? <AvisoLf t={E2(`Aquí puedes volver desde el ${fechaCorta(v.vuelve, es)}. Solo tú lo ves y no te impide apartar.`, `You can come back here from ${fechaCorta(v.vuelve, es)}. Only you see this and it does not stop you from booking.`)} /> : null}
     {v.primero ? <AvisoLf t={E2("Se canceló tu turno anterior: por 24 horas eliges primero el próximo día.", "Your last turn was canceled: for 24 hours you pick first for the next day.")} /> : null}</>;
   const caso = !v.yo ? { c: <AvisoLf t={E2("Entra con tu teléfono para apartar. El lugar no ve tu cuenta ni tu número.", "Sign in with your phone to book. The place does not see your account or number.")} />, cta: E2("Entrar", "Sign in"), al: () => v.router.push(`/entrar?volver=${encodeURIComponent(`/n/${v.negocio.id}/turno`)}`) }

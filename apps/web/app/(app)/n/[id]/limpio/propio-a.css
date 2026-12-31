@@ -17,3 +17,5 @@
 [data-lc] .lcs-akv{border:1px solid var(--l);border-radius:20px;padding:8px 18px;margin:0}[data-lc] .lcs-akv div{display:flex;justify-content:space-between;gap:14px;padding:6px 0}[data-lc] .lcs-akv dt{color:var(--g);flex:none}[data-lc] .lcs-akv dd{margin:0;font-weight:700;text-align:right;min-width:0;overflow-wrap:anywhere}
 [data-lc] .lcn-arr>.lcs-qa:first-child{margin-top:-13px}
 [data-lc] .lcs-li li:only-child{grid-column:1/-1}
+/* En la computadora, los paquetes y los cursos en dos columnas. */
+@media(min-width:1024px){[data-lc] .lcs-its .lcs-pest .lcn-pls{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}}

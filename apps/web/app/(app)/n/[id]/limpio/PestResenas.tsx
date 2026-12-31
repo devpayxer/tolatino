@@ -96,7 +96,7 @@ export function PestResenas({ v, desk }: { v: CtlResenas; desk: boolean }) {
   const cambiar = (o: Partial<typeof q>) => { const nq = { ...q, ...o }; setQ(nq); void pedir(nq, null); };
   const rich = r.n >= 5 && r.avg != null, asp = aspectos(v).map((x) => ({ k: enFrase(x.k), v: x.v })), vl = r.negocio.verL;
   const FL: [string, string][] = [["all", T("Todas", "All")], ...(vl && vl.ok == null ? [] : [["ver", T("Confirmadas", "Verified")] as [string, string]]), ["ph", T("Con fotos", "With photos")],
-    ...(r.negocio.pro ? [["reply", T("Con respuesta", "Replied")] as [string, string]] : []), ["5", T("5 estrellas", "5 stars")], ["crit", T("Críticas, 1 a 3 ★", "Critical, 1 to 3 ★")]];
+    ...(r.negocio.pro ? [["reply", T("Con respuesta", "Replied")] as [string, string]] : []), ["crit", T("Críticas, 1 a 3 ★", "Critical, 1 to 3 ★")]];
   const SO: [string, string][] = [["rec", T("Más recientes", "Newest")], ["help", T("Más útiles", "Most helpful")], ["hi", T("Más altas", "Highest")], ["lo", T("Más bajas", "Lowest")]];
   const como: [string, string, string][] = [
     ["ok", T("Verificada:", "Verified:"), T("pediste, recogiste o reservaste por To'Latino.", "you ordered, picked up or booked on To'Latino.")],
@@ -115,7 +115,8 @@ export function PestResenas({ v, desk }: { v: CtlResenas; desk: boolean }) {
       {r.temas?.length ? <div data-bloque="temas"><h3>{T("Lo que más mencionan", "What people mention most")}</h3><ul className="lcr-temas">{r.temas.map((x) => <li key={x.k}>{enFrase(es ? x.es : x.en)}, {x.n}</li>)}</ul><p className="lcr-nota">{T("Cuántas reseñas lo mencionan. Sale de lo que escriben los clientes.", "How many reviews mention it. Taken from what customers write.")}</p></div> : null}
       {r.prompt ? <Pide v={v} /> : <Escribir v={v} />}
       {r.n > 0 ? <>
-        <div className="lcn-chips" role="group" aria-label={T("Filtros", "Filters")} style={{ marginTop: 14 }}>{FL.map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={k === "5" ? q.star === 5 : q.f === k && !q.star} onClick={() => cambiar(k === "5" ? { f: "all", star: 5 } : { f: k, star: 0 })}>{l}</button>)}</div>
+        <div className="lcn-chips" role="group" aria-label={T("Filtros", "Filters")} style={{ marginTop: 14 }}>{FL.map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={q.f === k && !q.star} onClick={() => cambiar({ f: k, star: 0 })}>{l}</button>)}
+          {[5, 4, 3, 2, 1].map((n) => <button key={n} type="button" className="lcn-chip" aria-pressed={q.star === n} onClick={() => cambiar({ f: "all", star: q.star === n ? 0 : n })}>{n === 1 ? T("1 estrella", "1 star") : T(`${n} estrellas`, `${n} stars`)}</button>)}</div>
         <div className="lcr-cnt"><b>{lista ? cuantas(lista.n) : ""}</b>
           <label>{T("Ordenar", "Sort")} <select value={q.sort} onChange={(e) => cambiar({ sort: e.target.value })}>{SO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></div>
         {(lista?.cards ?? []).map((c) => <Resena key={c.id} v={v} c={c} />)}
