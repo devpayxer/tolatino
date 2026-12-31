@@ -3,29 +3,21 @@
    montos, lo que se puede hacer y lo que pasa al tocar siguen en cada pantalla. En el teléfono, «‹ Título»; en la computadora, el menú de Mi cuenta a la izquierda. */
 import * as UI from "@tolatino/ui";
 import { enFrase, Hoja, Ic, SinFoto } from "@tolatino/ui/limpio-cliente";
-import { BarraLf, CampoLf, EstadoLf, Ico, PildoraLf, VacioLf, type TonoLf, type TrazoLf } from "@tolatino/ui/limpio-formas";
+import { BarraLf, CampoLf, EstadoLf, Ico, PildoraLf, VacioLf, type TonoLf } from "@tolatino/ui/limpio-formas";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { tec } from "@/lib/tec";
 import { verAviso } from "@/lib/ver-aviso";
 import type { Bloque, Fila, Hoja as HojaDe, Tarjeta, Yo } from "../Marco";
+import { Ik, MenuCuenta } from "./MenuCuenta";
 import "./cuenta.css";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon } = UI as unknown as { Icon: ComponentType<any> };
+export { Ik };
+
 type Fn = () => void;
 
-const ICONOS: Record<string, TrazoLf> = {
-  bag: "bolsa", calendar: "cal", ticket: "bol", heart: "cor", star: "estr", brief: "mal", chat: "msj", smile: "gente", users: "gente", me: "yo", pin: "pin", home: "casa", car: "carro",
-  insurance: "escu", clock: "hora", bell: "camp", shield: "escu", share: "comp", help: "ayu", dollar: "reci", grid: "yo", store: "tienda", warning: "ale", image: "img",
-  close: "x", right: "sig", plus: "mas", check: "ok", phone: "tel", card: "tarj", truck: "moto", emergency: "ale", sliders: "filtro",
-};
-export function Ik({ n, s = 22 }: { n: string; s?: number }) {
-  const t = ICONOS[n];
-  return t ? <Ico n={t} s={s} /> : <Icon name={n} size={s} />;
-}
 const TONO: Record<string, TonoLf> = { action: "vi", signal: "ok", danger: "ro", pro: "av", neutral: "", ink: "" };
 const Pastilla = ({ tag }: { tag: [string, string] }) => <EstadoLf tono={TONO[tag[1]] ?? ""}>{frase(tag[0])}</EstadoLf>;
 const toque = (on?: Fn) => (on ? { role: "link" as const, onClick: on, ...tec(on) } : {});
@@ -203,18 +195,6 @@ export function HojaLimpia({ h, es, cerrar }: { h: NonNullable<HojaDe>; es: bool
     </Hoja>);
 }
 
-/* El menú de la computadora, el del dibujo. Perfil, Avisos, Invita vecinos y Cerrar sesión siguen en la portada de Mi cuenta. */
-const DENTRO: Record<string, string> = { "USR-AVISOS": "USR-AJUSTES", "USR-PRIVACIDAD": "USR-AJUSTES", "USR-MODERACION": "USR-AJUSTES", "USR-CIUDAD": "USR-AJUSTES" };
-const MENU = (es: unknown): [string, string, string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [
-  ["USR-HOME", E2("Mi cuenta", "My account"), "me", "/cuenta"], ["USR-PEDIDOS", E2("Pedidos", "Orders"), "bag", "/cuenta/pedidos"], ["USR-CITAS", E2("Citas y reservas", "Bookings"), "calendar", "/cuenta/citas"],
-  ["USR-BOLETOS", E2("Boletos", "Tickets"), "ticket", "/cuenta/boletos"], ["USR-FAVORITOS", E2("Guardados", "Saved"), "heart", "/cuenta/guardados"], ["USR-RESENAS", E2("Reseñas", "Reviews"), "star", "/cuenta/resenas"],
-  ["USR-MENSAJES", E2("Mensajes", "Messages"), "chat", "/cuenta/mensajes"], ["USR-EMPLEOS", E2("Empleos", "Jobs"), "brief", "/cuenta/empleos"], ["USR-COTIZACIONES", E2("Cotizaciones", "Quotes"), "dollar", "/cuenta/cotizaciones"],
-  ["USR-PAGOS", E2("Pagos", "Payments"), "card", "/cuenta/pagos"], ["USR-DIRECCIONES", E2("Direcciones", "Addresses"), "pin", "/cuenta/direcciones"],
-  ["USR-CASAS", E2("Mi casa", "My home"), "home", "/cuenta/casas"], ["USR-VEHICULOS", E2("Mis vehículos", "My vehicles"), "car", "/cuenta/vehiculos"], ["USR-SEGUROS", E2("Mis seguros", "My insurance"), "insurance", "/cuenta/seguros"],
-  ["USR-TURNOS", E2("Mis turnos", "My turns"), "clock", "/cuenta/turnos"], ["USR-VECINOS", E2("Vecinos", "Neighbors"), "smile", "/cuenta/vecinos"],
-  ["USR-AJUSTES", E2("Ajustes", "Settings"), "sliders", "/cuenta/ajustes"], ["USR-AYUDA", E2("Ayuda", "Help"), "help", "/ayuda"],
-]; };
-
 export function MarcoLimpio({ es, code, t, s, back, act, blocks, bar, ui, home = false, solo = false, der }: { der?: ReactNode;
   es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn; aria?: string }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];
   bar?: [string, string, Fn, boolean?][]; yo: Yo; ui: { hoja: HojaDe; setHoja: (h: HojaDe) => void; aviso: string | null }; home?: boolean; solo?: boolean; salir: Fn;
@@ -232,10 +212,7 @@ export function MarcoLimpio({ es, code, t, s, back, act, blocks, bar, ui, home =
     <div data-lc="" data-pantalla={code} data-screen-label={`${code} · ${D ? "desktop" : "móvil"}`} className="lf-raiz">
       <div className="lf-pag cl-pag" data-home={home ? "" : undefined} data-chat={chat ? "" : undefined}>
         <div className={solo ? undefined : "cl-cug"}>
-          {D && !solo ? (
-            <nav data-screen-label="Mi cuenta · navegación" aria-label={E2("Mi cuenta", "My account")} className="cl-menu">
-              {MENU(es).map(([c, a, ic, href]) => <div key={c} role="link" aria-current={(DENTRO[code] ?? code) === c ? "page" : undefined} onClick={() => ir(href)} {...tec(() => ir(href))}><Ik n={ic} s={21} />{a}</div>)}
-            </nav>) : null}
+          {solo ? null : <MenuCuenta es={es} code={code} />}
           <div className="cl-cuc">
             {home ? null : (
               <div data-screen-label={D ? "Mi cuenta · título" : "Mi cuenta · encabezado"} className="cl-enc">
