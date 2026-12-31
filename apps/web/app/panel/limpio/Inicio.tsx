@@ -35,8 +35,8 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
     if (b.lim === "cif" || b.lim === "nada") continue; // las cuentas van en el menú y en lo vendido; «Nada pendiente» lo dice esta pantalla
     if (b.type !== "rows") { (b.type === "note" && !visto && b.lim !== "abajo" ? avisos : resto).push(b); if (b.type !== "note") visto = true; continue; }
     if (b.lim === "agenda") { agenda.push(...b.items); continue; }
-    if (b.lim === "jobs") { (c.jobs?.hoy ?? []).forEach((x, i) => { const abrir = () => b.items[i]?.onClick?.(), dia = (l: string) => new Intl.DateTimeFormat(l, { timeZone: d.hoy.tz, day: "numeric", month: "long" }).format(new Date(x.at));
-      E.push({ key: `vap:${x.id}`, k: "jobs", t: x.name, s: E2(`Quiere el puesto de ${x.title.es}. Lo pidió el ${dia("es-US")}.`, `Applied for ${x.title.en || x.title.es} on ${dia("en-US")}.`), abrir, a: { l: ver, onClick: abrir } }); }); continue; }
+    if (b.lim === "jobs") { (c.jobs?.hoy ?? []).forEach((x, i) => { const abrir = () => b.items[i]?.onClick?.(), dia = (l: string) => new Intl.DateTimeFormat(l, { timeZone: d.hoy.tz, day: "numeric", month: "short" }).format(new Date(x.at)).replace(".", "");
+      E.push({ key: `vap:${x.id}`, k: "jobs", t: x.name, s: E2(`Pidió el puesto de ${x.title.es} el ${dia("es-US")}.`, `Applied for ${x.title.en || x.title.es} on ${dia("en-US")}.`), abrir, a: { l: ver, onClick: abrir } }); }); continue; }
     visto = true;
     const quedan = b.items.filter((x) => { const va = b.lim === "espera" || b.lim === "msj" || (x.tone === "action" && !!x.tag && !!x.onClick); if (va) sube(x, b.lim === "msj"); return !va; });
     if (quedan.length) resto.push({ ...b, items: quedan });
