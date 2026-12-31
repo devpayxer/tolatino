@@ -16,6 +16,7 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 | Comida 3 | `claude/carril-comida-3` | catering, chef, barra sin alcohol, mesa con QR (MH); migraciones 1480 a 1499 |
 | Comida 4 | `claude/carril-comida-4` | pedir y cocinar mejor, carteras, informes y recorrido final (MH); 1500 a 1519 |
 | Integración | `claude/integracion` | junta y sube los paquetes con la herramienta; el 19 está servido (05e4b89e8, 936 migraciones); después la 20 (rol de la app en las pruebas), sola, y la 21 (secciones 1 a 4 y retoques del panel) |
+| Autos y Hogar (session_01CAVQodp2AEAVLcdfbh3G7d) | `claude/keen-mccarthy-tnz3yq` | «No ha llegado nadie» tras «Llegué», solo servidor; 1472 y 1473. La pantalla de «Tu cita» la coloca Cliente B |
 | Servicios, Revisión, Panel, Fogón | sus ramas | esperan encargo; Revisión lee lo sensible |
 
 ## Reglas de reparto en vuelo
@@ -24,7 +25,7 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
-- Siguiente libre: migración 1472 (con 1480 a 1519 repartidas), fila MN, número S-153. Los da esta sesión.
+- Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MN, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
