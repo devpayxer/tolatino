@@ -20,12 +20,12 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Carril (título en la lista) | Rama | Estado y qué se espera |
 |---|---|---|
 | Cliente nuevo · sección 1 | `claude/carril-cliente` | CERRADA en ef77d4558. Quieta hasta que salga la 21. Relevo: `cliente-nuevo-seccion-1.md` |
-| Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | 930c343f2 tiene el SÍ (07:55, capturas vistas). Solo falta un commit aparte: las fechas de los plazos con el mes en letras (`lib/plazo-txt.ts`). Con su commit final, dárselo a Integración: no hace falta que una ef77d4558; choca con Cliente B en `n/[id]/presupuestos/limpio/Vistas.tsx` y en `cms-cadenas-e2.json` |
+| Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | 4985c55ba tiene el SÍ (capturas vistas; ya une ef77d4558). Solo falta un commit aparte: las fechas de los plazos con el mes en letras (`lib/plazo-txt.ts`). Con su commit final, dárselo a Integración: no hace falta que una ef77d4558; choca con Cliente B en `n/[id]/presupuestos/limpio/Vistas.tsx` y en `cms-cadenas-e2.json` |
 | Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | ac4b781b3 tiene el SÍ de pantallas y de Revisión con arreglos: dos frases de cobro, lectura de Sonnet, «al revés» repetidos sobre el commit final y ocho puntos (abajo). La 6 va en commits aparte y la 21 no la espera; después, «No ha llegado nadie» |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | a55f30624 más el arreglo de la prueba `panel-menu-limpio` en iPhone SE (falla la prueba, no la app) y su corrida corta; va en la 21 |
 | Integración | `claude/integracion` | la 20 (432f4b2a8: S-153, S-154, `garantia-se-reclama`; sin migraciones) en su completa 52926378669 desde las 07:49, acaba hacia las 09:15; en verde, la sube Integración |
-| C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 para la 21: db436ccf9 NO va todavía; Revisión pidió un arreglo corto. Autos manda un solo mensaje con el commit final y los dos SÍ (Revisión y Sonnet), y entonces se le da a Integración. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
+| C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
