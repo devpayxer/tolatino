@@ -39,8 +39,8 @@ const TIENDA = 'boutique-yaritza', MERCADO = 'la-economica', BARBERIA = 'barberi
       const g = p.locator('[data-lc] .lc-gde:visible, [data-lc] [data-rsv-barra] button:visible').last(); if (!await g.count()) { await p.waitForTimeout(500); continue; }
       await hidratado(g);
       if (await g.isEnabled()) { await g.click(); await p.waitForTimeout(700); continue; }
-      const num = p.getByPlaceholder('1234 1234 1234 1234'); // el depósito: la tarjeta de prueba, en el simulador
-      if (await num.isVisible().catch(() => false) && !(await num.inputValue())) { for (const [h, v] of [['1234 1234 1234 1234', '4242424242424242'], ['MM/AA', `12${String((new Date().getFullYear() + 3) % 100)}`], ['123', '123'], ['18201', '18201'], ['Como sale en ella', 'Cliente Prueba']]) await p.getByPlaceholder(h, { exact: true }).pressSequentially(v); continue; }
+      const campo = (x) => p.locator(`[data-lc] input[autocomplete="${x}"]:visible`), num = campo('cc-number'); // por el tipo de campo, no por su ejemplo: el depósito: la tarjeta de prueba, en el simulador
+      if (await num.isVisible().catch(() => false) && !(await num.inputValue())) { for (const [h, v] of [['cc-number', '4242424242424242'], ['cc-exp', `12${String((new Date().getFullYear() + 3) % 100)}`], ['cc-csc', '123'], ['postal-code', '18201'], ['cc-name', 'Cliente Prueba']]) await campo(h).pressSequentially(v); continue; }
       const horas = p.locator('[data-lc] :is(.lf-hrs, .lcn-hrs) button:enabled:visible'), dias = p.locator('[data-lc] :is(.lf-dias, .lcn-dias) button:enabled:visible');
       if (await horas.count()) await horas.first().click(); else if (await dias.count() > dia) await dias.nth(dia++).click();
       await p.waitForTimeout(500);
