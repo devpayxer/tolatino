@@ -97,11 +97,11 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     if (await esNuevo(pv)) {
       // En el nuevo, cada resultado de Buscar es una fila (a.lc-filn): aquí se busca lo mismo que en la tarjeta de siempre.
       const fila = pv.locator(`a.lc-filn[data-negocio="${BB}"]`).first(); await fila.waitFor();
-      if (await fila.locator('video[data-video-tarjeta]').count() === 1) ok(true, 'el video está en el resultado de Buscar');
-      else falta('el video en los resultados de Buscar (la fila solo pone la portada quieta)');
+      // Decisión del 31 dic: como el modelo, la fila lleva la portada quieta y no trae video, «HOY» ni botones; el video sigue en la página del negocio (abajo).
+      ok(await fila.locator('video').count() === 0 && await fila.locator('img').count() === 1, 'el resultado de Buscar lleva una foto quieta, sin video');
       ok(await fila.locator('[data-anillo]').count() === 0, 'la tarjeta ya no lleva el anillo del logo');
-      if (await pv.locator('button[data-oferta]').count() === 0) falta('la caja HOY del resultado, que abre «Hoy en el barrio» del negocio con su novedad y «Ver la página» (la fila dice «' + (await fila.innerText()).replace(/\s+/g, ' ') + '»)');
-      else ok(true, 'la caja HOY de la tarjeta es un botón');
+      ok(await pv.locator('button[data-oferta]').count() === 0 && await fila.locator('button').count() === 0, 'la fila es un solo enlace: sin caja HOY ni botones');
+      const VP = await nueva(390, 844); await VP.goto(B + '/n/' + BB); await VP.locator('video').first().waitFor({ state: 'attached', timeout: 15000 }); ok(await VP.locator('video').count() > 0, 'el video sigue en la página del negocio');
     } else {
       const cartaV = pv.locator('article[data-vitrina="pro"]', { has: pv.locator('video[data-video-tarjeta]'), hasText: NOMBREBB }).first(); // `has` se busca DENTRO de la tarjeta: no puede empezar por `article`
       ok(await cartaV.locator('[data-celda="grande"] video[data-video-tarjeta]').count() === 1 && await cartaV.locator('[data-celda="chica"] video').count() === 0, 'el video está en la celda GRANDE de la galería (y en ninguna otra)');

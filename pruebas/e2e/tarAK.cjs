@@ -74,6 +74,25 @@ const cerca = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
     console.log('1 · Teléfono 390: la galería y lo que va encima');
     const cv = await ctxDe(390, 844, true), pv = await pagina(cv);
     const tel = telLibre(); await entrarComo(pv, tel, { nombre: 'Vecina', apellido: 'Akv' });
+    await pv.goto(B + lista); await pv.waitForLoadState('networkidle').catch(() => {});
+    if (await pv.locator('[data-lc]').count()) {
+      // 31 dic · La app nueva (cliente.limpio): por decisión, cada resultado de Buscar es una fila como la del modelo (una foto y un solo enlace, sin galería, video, «HOY»,
+      // guardar ni llamar). Se comprueba la fila, y que lo que ya no lleva sigue en la página del negocio.
+      const F = (t) => pv.locator(`a.lc-filn[data-negocio="${NEG[t]}"]`), TODOS = Object.keys(NEG);
+      ok(await espera(async () => (await Promise.all(TODOS.map((t) => F(t).count()))).every((x) => x === 1)), `nueva: los ${TODOS.length} negocios de la prueba salen, uno por fila`);
+      for (const t of TODOS) ok(await F(t).locator('video, button, a, [data-guardar], [data-llamar], [data-oferta]').count() === 0 && await F(t).locator('img').count() <= 1, `nueva: «${t}» es un solo enlace, con una foto como mucho`);
+      ok(/Cerrado/i.test(await F('cerrado').innerText()) && !/Cerrado/i.test(await F('tres').innerText()), 'nueva: el cerrado lo dice y el abierto no');
+      ok(/4\.6/.test(await F('tres').innerText()) && !/4\.6/.test(await F('uno').innerText()), 'nueva: con 20 reseñas sale la nota; con 2, no');
+      const orden = await pv.locator('a.lc-filn').evaluateAll((L, T) => L.filter((e) => e.dataset.negocio.startsWith(T)).map((e) => e.dataset.plan), T);
+      ok(orden.lastIndexOf('pro') < orden.indexOf('free'), `nueva: Pro siempre antes que Free (${orden.join(' ')})`);
+      for (const w of [320, 390, 1440]) { await pv.setViewportSize({ width: w, height: 844 }); await pv.waitForTimeout(200); ok(await pv.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nueva: ${w}, el nombre larguísimo no ensancha la página`); }
+      await pv.setViewportSize({ width: 390, height: 844 });
+      await F('cinco').click(); ok(await espera(async () => new URL(pv.url()).pathname === `/n/${NEG.cinco}`), 'nueva: tocar la fila abre la página del negocio');
+      const alli = async (re) => espera(async () => (await pv.locator('button:visible, a:visible').evaluateAll((L, s) => L.filter((e) => new RegExp(s, 'i').test(`${e.getAttribute('aria-label') ?? ''} ${e.innerText}`)).length, re)) > 0);
+      ok(await alli('guardar') && await alli('llamar|contactar') && await alli('foto'), 'nueva: guardar, llamar y las fotos están en la página del negocio');
+      ok(err.length === 0, `sin errores de página ni de consola${err.length ? ': ' + err.slice(0, 3).join(' | ') : ''}`);
+      console.log(`\ntarAK · ${n} comprobaciones en verde (app nueva)`); return;
+    }
     ok(await abrir(pv), `las 10 tarjetas de la prueba salen en /buscar?q=${T} (hay ${await pv.locator('article[data-vitrina]').count()})`);
     const caja = async (c) => (await c.locator('.tl-vit-gal').boundingBox());
     const celdas = async (c) => { const L = c.locator('.tl-vit-celda'); const r = []; for (let i = 0; i < await L.count(); i++) r.push(await L.nth(i).boundingBox()); return r; };
