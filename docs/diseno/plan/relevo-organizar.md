@@ -25,7 +25,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | a55f30624 más el arreglo de la prueba `panel-menu-limpio` en iPhone SE (falla la prueba, no la app) y su corrida corta; va en la 21 |
 | Integración | `claude/integracion` | la 20 (5e83d7932: S-153, S-154, `garantia-se-reclama`) sale hacia las 07:45 si sus pruebas de fechas acaban en verde |
-| C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 para la 21, lo lee Revisión. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
+| C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 terminado en db436ccf9 (solo ese commit, sin migración) para la 21; falta el SÍ de Revisión, ya pedido, y entonces dárselo a Integración. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
