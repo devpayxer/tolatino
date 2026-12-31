@@ -197,7 +197,7 @@ export const DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'pla
 const PASO_A_NADIE = `(h.reason = 'noatendio' and coalesce(h.first_version ? 'por', false))`;
 const AMPLIABLE_SQL = `((o.kind in ('appointment', 'trip') and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
     or (h.widened_at is null or ${PASO_A_NADIE}) and h.created_at < coalesce(o.done_at, o.cancelled_at)
-    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL} and not (o.kind = 'trip' and coalesce(o.cancel_reason, '') in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo')))
+    or (h.widened_at is null or ${PASO_A_NADIE}) and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL} and not (o.kind = 'trip' and coalesce(o.cancel_reason, '') in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo')))
     or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at))`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda (Seguridad · S-140)
 /* Sin contrato no hay trámite que no hicieran ni fecha que se pasara. */
 const PRO_SIN_CONTRATO = new Set(["consulted", "quote", "nohire", "sintotal"]), PRO_ANTES: MotivoCita[] = ["cobro", "ley", "contesta", "trato", "otro"];
@@ -359,13 +359,13 @@ class FotoPerdida extends Error {}
 const ANTES_JSON = `jsonb_build_object('at', ${ISO("h.created_at")}, 'reason', h.reason, 'wants', h.wants, 'body', coalesce(h.body, ''), 'amount', h.amount_cents, 'status', h.status,
               'decision', h.decision, 'offer', h.offer_cents, 'reply', h.reply, 'replyAt', ${ISO("h.reply_at")}, 'resolution', h.resolution, 'resolvedAt', ${ISO("h.resolved_at")}, 'closedBy', h.closed_by, 'refunded', h.refunded_cents,
               'fotos', coalesce((select jsonb_agg(m.id::text order by m.sort) from media m where m.owner_kind = 'help' and m.owner_id = h.id::text), '[]'::jsonb))`;
-const SIN_RESPUESTA = "decision = null, offer_cents = null, reply = null, reply_at = null, reply_by = null, resolution = null, resolved_at = null, resolved_by = null, closed_by = null, updated_at = now()";
+const SIN_RESPUESTA = "decision = null, offer_cents = null, reply = null, reply_at = null, reply_by = null, resolution = null, resolved_at = null, resolved_by = null, closed_by = null";
 async function ampliar(c: PoolClient, opId: string, userId: string, x: { reason: MotivoCita; wants: string; body: string; cents: number | null }): Promise<{ id: string; number: string; revisa: boolean } | undefined> {
   return (await c.query<{ id: string; number: string; revisa: boolean }>(
     `update help_requests h set widened_at = now(), first_version = ${ANTES_JSON} || case when h.first_version is null then '{}'::jsonb else jsonb_build_object('previa', h.first_version - 'por') end,
             reason = $3, wants = $4, body = $5, amount_cents = $6, status = case when h.status = 'escalated' then 'escalated' else 'open' end,
             escalated_at = case when h.status = 'escalated' then h.escalated_at end, escalated_by = case when h.status = 'escalated' then h.escalated_by end,
-            ${SIN_RESPUESTA}
+            ${SIN_RESPUESTA}, updated_at = now()
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.user_id = $2 and ${AMPLIABLE_SQL}
      returning h.id::text, h.number, h.status = 'escalated' as revisa`, [opId, userId, x.reason, x.wants, x.body, x.cents])).rows[0];
 }
@@ -374,7 +374,7 @@ async function ampliar(c: PoolClient, opId: string, userId: string, x: { reason:
 async function pasarANadie(c: PoolClient, opId: string, userId: string, x: { wants: string; body: string }) {
   return (await c.query<{ id: string; number: string; revisa: boolean }>(
     `update help_requests h set widened_at = now(), first_version = ${ANTES_JSON} || jsonb_build_object('por', jsonb_build_object('reply', h.reply_by, 'resolved', h.resolved_by, 'escalado', h.escalated_at, 'escalado_por', h.escalated_by)), reason = 'noatendio', wants = $3, body = $4, amount_cents = null, status = case when h.status = 'escalated' then 'escalated' else 'open' end,
-            escalated_at = case when h.status = 'escalated' then h.escalated_at end, escalated_by = case when h.status = 'escalated' then h.escalated_by end, ${SIN_RESPUESTA}
+            escalated_at = case when h.status = 'escalated' then h.escalated_at end, escalated_by = case when h.status = 'escalated' then h.escalated_by end, ${SIN_RESPUESTA}, updated_at = now()
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.user_id = $2 and h.reason <> 'noatendio' and h.widened_at is null and ${PUEDE_NADIE_LLEGO}
      returning h.id::text, h.number, h.status = 'escalated' as revisa`, [opId, userId, x.wants, x.body])).rows[0];
 }
