@@ -51,7 +51,7 @@ Rutas bajo apps/web/app/(app)/. SL=soporte/limpio/Soporte.tsx RL=soporte/limpio/
 [x] nuevo: «¿Sobre algo de estos días?» (hasta 4 de ops) · [x] Centro: buscador, «Ver todo», temas como filas
 ### Caso nuevo
 [x] cabecera/enlazado, temas (radio, data-tema), ¿Cuál? (data-op), texto 800, foto, avisos, validación, sin sesión/borrador, errores del servidor
-[x] «Me siento en riesgo o alguien entró a mi cuenta» (en las dos apps, con la línea del 911; sin visita ni guardia, con su propio tope diario)
+[x] «Me siento en riesgo o alguien entró a mi cuenta» (en las dos apps, con la línea del 911; sin visita ni guardia, con su propio tope). Va, porque lo trae el modelo (MJ)
 ### Caso
 [x] refresco 15 s, estados y ayuda, Ya se resolvió, Ir al caso, operación ligada y enlazado (texto), hilo (sistema, equipo, negocio, foto, oculto, borrado, hora), resuelto Sí/No y notas, Abrir otro caso, escribir (Enter, data-accion=enviar), avisos
 [~] el h1 es el tema (dibujo); el título del primer mensaje solo se ve en el hilo · [~] botón enviar deshabilitado si está vacío

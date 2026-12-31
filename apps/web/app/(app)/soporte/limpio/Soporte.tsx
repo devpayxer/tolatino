@@ -135,6 +135,7 @@ export function NuevoVista(c: CtxNuevo) {
       <p className="lc-gris lc-baj">{E2("No escribas números de tarjeta ni contraseñas. Nunca te los pedimos.", "Do not write card numbers or passwords. We never ask for them.")}</p>
       <div className="lc-barra">
         {c.err ? <p role="alert" ref={verAviso} className="lc-err">{c.err}</p> : null}
+        {c.abierto ? <button type="button" className="lc-b2" onClick={c.verAbierto}>{E2(`Abrir ${c.abierto}`, `Open ${c.abierto}`)}</button> : null}
         <button type="button" className="lc-gde" onClick={c.enviar} disabled={c.pend || c.subiendo || !!falta}>{c.pend ? E2("Enviando…", "Sending…") : falta ?? (c.conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send"))}</button>
       </div>
     </div>

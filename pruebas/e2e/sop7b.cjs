@@ -371,12 +371,26 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   ok(caso(ultimo(HECTOR), 'priority') === 'alta', 'y entra con prioridad ALTA');
   // 31 dic · «Me siento en riesgo…» se elige en el formulario: entra primero y no choca con los de otro tema, sin visita (no llama a la guardia) y con su propio tope.
   await p.goto(B + '/soporte?nuevo=1'); await p.click('[data-tema="seguridad"]'); ok((await texto(p)).includes('Si estás en peligro ahora, llama al 911.'), 'el formulario trae «Me siento en riesgo…» y dice lo del 911');
-  const riesgo = (op) => accion(p, 'casoAbrir', [{ tema: 'seguridad', operacion: op, texto: 'Me siento en riesgo con una persona que me sigue.', clave: sql('select gen_random_uuid()') }, null]), deRiesgo = () => Number(sql(`select count(*) from support_cases where user_id = '${uid(HECTOR)}' and topic = 'seguridad' and origin = 'form' and operation_id is null and summary is null and created_at > now() - interval '1 day'`));
-  cfg('soporte_casos_dia_max', deRiesgo() + 1); await configLista();
+  const abrir = (tema, texto, op = null) => accion(p, 'casoAbrir', [{ tema, operacion: op, texto, clave: sql('select gen_random_uuid()') }, null]), riesgo = (op) => abrir('seguridad', 'Me siento en riesgo con una persona que me sigue.', op);
+  const abiertos = (q) => Number(sql(`select count(*) from support_cases where user_id = '${uid(HECTOR)}' and business_id is null and status not in ('resolved', 'merged') and created_at > now() - interval '1 day' and ${q}`));
+  const DE_RIESGO = "topic = 'seguridad' and origin = 'form' and operation_id is null and summary is null", cierra = (num) => sql(`update support_cases set status = 'resolved', resolved_at = now(), resolved_by = 'user' where number = '${num}'`);
+  cfg('soporte_casos_dia_max', abiertos(DE_RIESGO) + 1); await configLista();
   const opH = sql(`select number from operations where user_id = '${uid(HECTOR)}' limit 1`);
   ok(/"ok":true/.test(await riesgo(opH || null)) && caso(ultimo(HECTOR), 'topic') === 'seguridad' && caso(ultimo(HECTOR), 'priority') === 'alta', 'con el día lleno de otros casos, el de riesgo entra y con prioridad ALTA');
-  ok(sql(`select operation_id is null from support_cases where number = '${ultimo(HECTOR)}'`) === 't' && sql(`select count(*) from safety_pages s join support_cases c on c.id = s.support_case_id where c.number = '${ultimo(HECTOR)}'`) === '0', 'aunque el pedido lo mande, no queda ligado a ninguna operación ni llama a la guardia');
-  ok(/varios casos de seguridad de hoy/.test(await riesgo(null)), 'pasado su tope, le dice que escriba en uno de los que ya tiene');
+  const R1 = ultimo(HECTOR);
+  ok(sql(`select operation_id is null from support_cases where number = '${R1}'`) === 't' && sql(`select count(*) from safety_pages s join support_cases c on c.id = s.support_case_id where c.number = '${R1}'`) === '0', 'aunque el pedido lo mande, no queda ligado a ninguna operación ni llama a la guardia');
+  await p.goto(B + '/soporte?nuevo=1&tema=seguridad'); await p.fill('textarea[name="mensaje"]', 'Me siento en riesgo otra vez, me sigue la misma persona.'); await p.getByText('Enviar', { exact: true }).last().click();
+  await p.getByText(`Abrir ${R1}`, { exact: true }).waitFor({ timeout: 15000 }); t = await texto(p);
+  ok(t.includes(`Escribe en el ${R1}`) && t.includes('Si estás en peligro ahora, llama al 911.') && ultimo(HECTOR) === R1, 'pasado su tope: el 911 y el caso abierto donde seguir, con su botón');
+  await p.getByText(`Abrir ${R1}`, { exact: true }).click(); await p.waitForURL((u) => u.href.includes(`caso=${R1}`));
+  ok(/"ok":true/.test(await accion(p, 'casoEscribir', [R1, 'Sigo en riesgo, aquí va lo nuevo.', null, null])), 'en ese caso sí puede escribir');
+  cierra(R1); ok(/"ok":true/.test(await riesgo(null)), 'si ese caso ya se resolvió, uno nuevo entra');
+  // Los de otro tema que suben por lo que dicen: su propio tope (tres veces el normal), con la misma salida.
+  const POR_TEXTO = "topic <> 'seguridad' and priority = 'alta'", HAY = abiertos(POR_TEXTO), URG = 'Alguien entró a mi cuenta y no fui yo, cambiaron algo.';
+  cfg('soporte_casos_dia_max', Math.max(1, Math.ceil(HAY / 3))); await configLista(); const TOPE = 3 * Math.max(1, Math.ceil(HAY / 3));
+  for (let k = HAY; k < TOPE; k++) ok(/"ok":true/.test(await abrir('cuenta', `${URG} ${k}`)), `urgente por lo que dice, ${k + 1} de ${TOPE}: entra`);
+  const lleno = await abrir('cuenta', URG), U1 = /"abierto":"(TK-\d+)"/.exec(lleno)?.[1];
+  ok(!!U1 && /llama al 911/.test(lleno) && caso(U1, 'status') !== 'resolved' && abiertos(POR_TEXTO) === TOPE, 'pasado ese tope: el 911 y un caso abierto donde seguir');
   ok(/Elige sobre qu/.test(await accion(p, 'casoAbrir', [{ tema: 'inventado', texto: 'Esto no es un tema de los que hay.', clave: sql('select gen_random_uuid()') }, null])), 'un tema que no existe no entra');
   await c.close();
   cfg('soporte_casos_dia_max', null);

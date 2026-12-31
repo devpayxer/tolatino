@@ -45,6 +45,7 @@ export type CtxSoporte = {
 export type CtxNuevo = {
   es: boolean; conSesion: boolean; temas: Tema[]; otro: string | null; hor: string; toHome: () => void; tema: Tema | ""; elegirTema: (k: Tema) => void; op: string; setOp: (v: string) => void;
   lasOps: OpSop[]; msg: string; setMsg: (v: string) => void; foto: { id: string; url: string } | null; quitarFoto: () => void; subir: (f: File) => void; subiendo: boolean; pend: boolean; err: string; enviar: () => void;
+  /* Llegó a su tope: el caso abierto donde seguir. */ abierto: string; verAbierto: () => void;
 };
 export type CtxCaso = {
   es: boolean; caso: CasoVecino; negocio: { id: string; name: string } | null; toHome: () => void; abierto: boolean; puede: boolean; ayuda: string; hor: string; abrirUnido: () => void; resuelto: () => void;
@@ -194,6 +195,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en);
   const router = useRouter();
+  const [abierto, setAbierto] = useState("");
   const [tema, setTema] = useState<Tema | "">(pre.tema ?? ""), [op, setOp] = useState(pre.op ?? ""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
   const [foto, setFoto] = useState<{ id: string; url: string } | null>(null), [subiendo, setSubiendo] = useState(false), [clave] = useState(nuevaClave);
   const [pend, start] = useTransition(), file = useRef<HTMLInputElement>(null);
@@ -221,11 +223,11 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
     }
     start(async () => {
       const r = await conRed(() => casoAbrir({ tema, operacion: op || null, texto: msg, foto: foto?.id ?? null, enlazado: pre.otro, clave }, negocio?.id ?? null));
-      if (!r.ok) { setErr(L(r.msg)); return; }
+      if (!r.ok) { setErr(L(r.msg)); setAbierto("abierto" in r && r.abierto ? r.abierto : ""); return; }
       onCreado(r.numero!);
     });
   };
-  if (Vista) return <Vista {...{ es, conSesion, temas, hor, toHome, tema, op, setOp, lasOps, foto, subir, subiendo, pend, err, enviar, msg }} otro={pre.otro}
+  if (Vista) return <Vista {...{ es, conSesion, temas, hor, toHome, tema, op, setOp, lasOps, foto, subir, subiendo, pend, err, enviar, msg }} otro={pre.otro} abierto={err ? abierto : ""} verAbierto={() => onCreado(abierto)}
     elegirTema={(k) => { setTema(k); setOp(""); setErr(""); }} setMsg={(x) => { setMsg(x.slice(0, 800)); setErr(""); }} quitarFoto={() => setFoto(null)} />;
   return (
     <div className="flex flex-col gap-4" data-screen-label="Soporte · caso nuevo">
@@ -268,6 +270,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
         <span className="text-[12px] font-medium leading-normal text-ink/60">{E2("No escribas números de tarjeta ni contraseñas. Nunca te los pedimos.", "Do not write card numbers or passwords. We never ask for them.")}</span>
       </div>
       {err ? <span role="alert" ref={verAviso} className="text-[12.5px] font-semibold leading-[1.45] text-danger">{err}</span> : null}
+      {err && abierto ? <C.Button variant="secondary" size="md" block onClick={() => onCreado(abierto)}>{E2(`Abrir ${abierto}`, `Open ${abierto}`)}</C.Button> : null}
       <div className="flex"><C.Button block onClick={enviar} disabled={pend || subiendo}>{pend ? E2("Enviando…", "Sending…") : conSesion ? E2("Enviar", "Send") : E2("Entrar y enviar", "Sign in and send")}</C.Button></div>
     </div>
   );
