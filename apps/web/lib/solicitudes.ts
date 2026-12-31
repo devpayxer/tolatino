@@ -980,8 +980,8 @@ export async function abiertaPara(userId: string | null, negocio: string, svc: s
 /* «Pedir un precio» de Auto: las clases que se hacen en la ciudad (taller, pieza, gomas, traslado, varios carros) y el servicio por el que se entra a cada una; primero, los de este negocio. */
 /* De los servicios de ese negocio, los que se piden igual que este (taller, traslado o varios carros). */
 export async function mismaClase(negocio: string, svc: string): Promise<string[]> {
-  return (await db().query<{ id: string }>(`select i.id::text as id from items i left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and i.removed_at is null and ${CONTROL_OK("i")}
-    and exists (select 1 from items i2 left join subcategory_profiles s2 on s2.subcategory_id = i2.subcategory_id where i2.id = $2::bigint and i2.business_id = $1 and ${CONTROL_OK("i2")} and s2.ask->>'pq' is not distinct from sp.ask->>'pq')`, [negocio, svc])).rows.map((x) => x.id);
+  return (await db().query<{ id: string }>(`select i.id::text as id from items i left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and i.removed_at is null and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
+    and exists (select 1 from items i2 left join subcategory_profiles s2 on s2.subcategory_id = i2.subcategory_id where i2.id = $2::bigint and i2.business_id = $1 and ${CONTROL_OK("i2")} and ${CON_PRECIO_CATALOGO("i2")} and s2.ask->>'pq' is not distinct from sp.ask->>'pq')`, [negocio, svc])).rows.map((x) => x.id);
 }
 export type ClasePedir = { clase: "a3" | "pz" | "gom" | "tras" | "flota"; negocio: string; svc: string };
 export async function clasesPedir(negocio: string, svc: string): Promise<ClasePedir[]> {

@@ -72,7 +72,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
     await pone(true);
 
     await parte('2 · Encendido, en cada ancho', async () => {
-      const PAG = [[`/n/${biz}/pagar`, '[data-pantalla="APP-NEG-CHECKOUT"]'], [`/pedido/${vivo}`, '[data-pantalla="APP-NEG-PEDIDO"]'], [`/pedido/${vivo}/cancelar`, '[data-pantalla="APP-NEG-PEDIDO"]', '[data-cancelar-total]'], [`/pedido/${hecho}/ayuda?de=compa`, '[data-pantalla="APP-NEG-PEDIDO-AYUDA"]'], [`/pedido/${hecho}`, '[data-pantalla="APP-NEG-PEDIDO"]'], [`/venta/${enlace}`, '[data-pantalla="FOGON-VENTA"]'], [`/cita/${cita}`, '[data-screen-label^="APP-NEG-CITA"]']];
+      const PAG = [[`/n/${biz}/pagar`, '[data-pantalla="APP-NEG-CHECKOUT"]'], [`/pedido/${vivo}`, '[data-pantalla="APP-NEG-PEDIDO"]'], [`/pedido/${vivo}/cancelar`, '[data-pantalla="APP-NEG-PEDIDO"]', '[data-cancelar-total]'], [`/pedido/${hecho}/ayuda?de=compa`, '[data-pantalla="APP-NEG-PEDIDO-AYUDA"]'], [`/pedido/${hecho}`, '[data-pantalla="APP-NEG-PEDIDO"]'], [`/venta/${enlace}`, '[data-pantalla="FOGON-VENTA"]'], [`/cita/${cita}`, ':has([data-screen-label^="APP-NEG-CITA"])']];
       await Promise.all([[390, 'es'], [390, 'en'], [820, 'es'], [1440, 'es']].map(async ([w, l]) => { const p = await pagina(w, l); await carrito(p, 2, 'delivery');
         for (const [r, s, hoja] of PAG) { await p.goto(B + r); await p.locator(`.lf-raiz${s}`).first().waitFor(); if (hoja) await p.locator(hoja).waitFor(); await hidratado(p.locator(`.lf-raiz${s} button`).locator('visible=true').first());
           const x = await p.evaluate(() => { const v = (e) => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, L = [...document.querySelectorAll('.lf-raiz button, .lf-raiz a')].filter(v);
@@ -121,7 +121,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
 
     await parte('7 · Ayuda', async () => { NN.sinTopeDeAyuda(tel); const p = await pagina(390); await p.goto(`${B}/pedido/${hecho}`); await toca(p.locator('.lf-raiz').getByRole('button', { name: /^Ayuda/ })); await p.waitForURL(/\/ayuda$/);
       await p.goto(`${B}/pedido/${hecho}/ayuda?de=compa`); /* con El Compa encendido su hoja va antes; desde ella se llega así al formulario */ await toca(p.locator('.lf-raiz .ay-lista button')); ok(/responde en \d+ .+ To.Latino revisa/.test(await p.locator('[data-plazo-ayuda]').innerText()), 'antes de enviar dice en cuánto responde el negocio');
-      const plato = p.getByRole('checkbox').first(); await hidratado(plato); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué plato no se envía'); await plato.check(); await dosToques(p.locator('.lf-barra .lc-gde'));
+      const plato = p.getByRole('checkbox').first(); await hidratado(plato); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué plato no se envía'); await plato.check(); ok(await p.locator('.lf-barra .lc-gde').isDisabled(), 'sin decir qué quiere no se envía'); await p.getByRole('radio', { name: /devuelvan/ }).check(); await dosToques(p.locator('.lf-barra .lc-gde'));
       await p.waitForURL(new RegExp(`/pedido/${hecho}$`)); await p.locator('[data-ayuda="open"]').waitFor(); const r = (await db.query(`select h.reason, h.status from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [hecho])).rows;
       ok(r.length === 1 && r[0].reason === 'falta' && r[0].status === 'open', 'dos toques: una sola solicitud, y el pedido la enseña'); await p.context().close(); });
 
