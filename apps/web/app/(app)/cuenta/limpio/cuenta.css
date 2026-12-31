@@ -77,3 +77,30 @@
 @media(max-width:1023px){body:has([data-pantalla="USR-HOME"]) [data-cabecera-nueva] .lc-busq{display:none}}
 [data-lc] [data-screen-label="Chat · emergencia"]{top:56px;z-index:14;margin:0;background:var(--b)}
 @media(min-width:1024px){[data-lc] [data-screen-label="Chat · emergencia"]{top:74px}}
+/* 31 dic (MJ) · Medidas del dibujo aprobado */
+[data-lc] .cl-st{min-height:44px;margin-top:22px}[data-lc] .cl-gris{margin:4px 0 12px}
+[data-lc] .cl-yo{padding:8px 0 16px}
+[data-lc] .cl-v{max-width:none}[data-lc] .cl-v small{font-size:inherit}[data-lc] .cl-v small[data-ok]{color:var(--tl-lim-verde-tinta);font-weight:700}
+[data-lc] .cl-dia{width:66px;white-space:normal}
+[data-lc] .cl-ilus{background:var(--s)}[data-lc] .cl-ilus svg{width:56px;height:56px}[data-lc] .cl-favi{width:56px;height:56px;border-radius:16px}
+[data-lc] .cl-hora{flex:none;color:var(--g);font-size:14px}[data-lc] .cl-pto{width:10px;height:10px;border-radius:5px;background:var(--v);flex:none}
+[data-lc] .cl-rm[data-una] .cl-rt>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-lc] .cl-rm[data-avi] .cl-rt>small:first-of-type{color:var(--t)}
+[data-lc] .cl-vivos{display:grid;gap:10px;margin-top:14px}
+[data-lc] .cl-vivo{display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px 12px 12px;border-radius:22px;background:var(--t);color:var(--b);text-align:left}[data-lc] .cl-vivo small{color:inherit;opacity:.82}[data-lc] .cl-vivo>span:first-child{display:grid;flex:none}[data-lc] .cl-vivo[data-tl]{background:var(--vs);color:var(--t)}
+[data-lc] .cl-opc{display:block;width:100%;text-align:left}
+[data-lc] .cl-botones .lc-b2{min-height:44px;border-radius:22px}
+[data-lc] .cl-cuc .lf-nada{padding-top:26px}[data-lc] .cl-cuc .lf-nada svg{width:130px;height:130px}[data-lc] .cl-cuc .lf-nada .cl-dib svg{width:52px;height:52px}
+[data-lc] .cl-invita .lf-cod b{font-size:22px}
+[data-lc] .cl-rej{display:grid;gap:22px;margin-top:14px}
+[data-lc] .cl-rsn{padding:16px 0;border-bottom:1px solid var(--l)}[data-lc] .cl-rsn:last-child{border-bottom:0}[data-lc] .cl-rsn>button{display:flex;align-items:center;gap:14px;width:100%;text-align:left}[data-lc] .cl-rsn>p{margin-top:10px;overflow-wrap:anywhere}[data-lc] .cl-rsn>small{display:block;margin-top:8px}[data-lc] .cl-rsn .cl-es5{display:inline-flex;gap:1px;vertical-align:-2px;margin-right:4px}
+[data-lc] .cl-resp{margin-top:10px;padding:12px 14px;border-radius:16px;background:var(--s)}[data-lc] .cl-resp p{margin-top:2px;overflow-wrap:anywhere}
+[data-lc] .cl-hech{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}[data-lc] .cl-hech li{display:flex;gap:10px;align-items:flex-start}[data-lc] .cl-hech svg{flex:none;margin-top:2px;color:var(--tl-lim-verde-tinta)}
+[data-lc] .cl-abre{text-align:center;margin:0}[data-lc] .cl-glo small{font-size:13px;color:inherit;opacity:.75}
+[data-lc] .cl-enlace{color:var(--tl-lim-rojo);font-weight:700;min-height:44px;margin-top:10px}
+[data-lc] .cl-red{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none}
+[data-lc] .cl-hf .cl-gris{margin-top:10px}
+@media(min-width:1024px){[data-lc] .cl-rej{grid-template-columns:1fr 1fr}[data-lc] .cl-botones>*{min-width:220px}}
+[data-lc] .cl-sug{position:relative}[data-lc] .cl-sug>ul{position:absolute;left:0;right:0;top:100%;margin:6px 0 0;padding:6px;list-style:none;background:var(--b);border:1px solid var(--l);border-radius:16px;z-index:20}[data-lc] .cl-sug li{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 10px;border-radius:12px;cursor:pointer}[data-lc] .cl-sug li[aria-selected=true]{background:var(--s)}[data-lc] .cl-sug li b{display:block}[data-lc] .cl-mapa{margin-top:14px}
+[data-lc] .cl-autg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}[data-lc] .cl-autg button{padding:14px 12px;border-radius:20px;border:1.5px solid var(--l);text-align:left;min-width:0;overflow-wrap:anywhere}[data-lc] .cl-autg button[aria-pressed=true]{border-color:var(--v)}[data-lc] .cl-autg button>span{display:grid;justify-items:center}[data-lc] .cl-autg b{display:block;margin-top:6px;line-height:1.25}
+[data-lc] .cl-datos{margin-top:14px}
+[data-lc] .cl-ret{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:var(--tl-lim-ambar-tinta)}[data-lc] .cl-ret>span{flex:1;min-width:0}[data-lc] .cl-ret b,[data-lc] .cl-ret small{display:block;color:inherit}

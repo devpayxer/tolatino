@@ -37,11 +37,13 @@ export function Invitar({ es, yo, nombre, ciudad, code, invitados, dib }: { dib?
   /* 30 dic (LV) · El orden del dibujo: la invitación al centro, el código grande, compartir y los invitados. Mismos textos y mismos botones. */
   if (limpio) {
     const cabeza: Bloque = { type: "pieza", el: <div className="cl-invita">{dib}<h2>{E2("Trae a tu gente", "Bring your people")}</h2><p>{E2("Ellos ponen tu código al crear su cuenta.", "They enter your code when they sign up.")}</p>
-      {code ? <div className="lf-cod"><span>{E2("Tu código", "Your code")}</span><b>{code}</b></div> : null}<small>{txt} {url}</small></div> };
-    const orden: Bloque[] = [cabeza, { type: "acts", btns: [[E2("Compartir", "Share"), "primary", "", () => void compartir()], [E2("Copiar enlace", "Copy link"), "secondary", "", () => void copiar()],
-      ["WhatsApp", "secondary", "", () => window.open(`https://wa.me/?text=${encodeURIComponent(`${txt} ${url}`)}`, "_blank", "noopener")], [E2("Mensaje", "Message"), "secondary", "", () => { location.href = `sms:?&body=${encodeURIComponent(`${txt} ${url}`)}`; }]] },
-      { type: "note", s: E2("Llegas a Capitán cuando los vecinos que invitaste participan: publican, comentan, piden o reservan. No hay premios en dinero.", "You reach Captain when neighbors you invited take part: they post, comment, order or book. No cash rewards.") },
-      ...B.slice(4).map((b): Bloque => (b.type === "rows" ? { ...b, rows: b.rows.map((r) => ({ ...r, forma: "cir" as const })) } : b))];
+      {code ? <div className="lf-cod"><span>{E2("Tu código", "Your code")}</span><b>{code}</b></div> : null}</div> };
+    /* 31 dic (MJ) · WhatsApp y Mensaje salen en la hoja de «Compartir» del teléfono. */
+    const orden: Bloque[] = [cabeza, { type: "acts", btns: [[E2("Compartir", "Share"), "primary", "", () => void compartir()], [E2("Copiar enlace", "Copy link"), "secondary", "", () => void copiar()]] },
+      { type: "note", s: E2("Con 3 vecinos que participen puedes llegar a Capitán. No hay premios en dinero.", "With 3 neighbors taking part you can reach Captain. No cash rewards.") },
+      { type: "sec", t: E2("Tus invitados", "Your invitees") },
+      invitados.length ? { type: "rows", rows: invitados.map((x) => ({ key: x.id, forma: "cir" as const, ph: x.foto, ini: x.ini, t: x.nombre, lin: [x.activo ? E2("Participa, ya cuenta", "Takes part, already counts") : E2("Cuenta cuando publique o pida", "Counts when they post or order")], tag: (x.activo ? [E2("Participa", "Active"), "signal"] : [E2("Se unió", "Joined"), ""]) as [string, string] })) }
+        : { type: "note", s: E2("Todavía no invitas a nadie.", "No invitees yet.") }];
     return <Marco es={es} code="USR-INVITAR" back="/cuenta" t={E2("Invita vecinos", "Invite neighbors")} s="" blocks={orden} yo={yo} ui={ui} />;
   }
   return <Marco es={es} code="USR-INVITAR" back="/cuenta" t={E2("Invita vecinos", "Invite neighbors")} s={code ?? E2("COMPARTE TO'LATINO", "SHARE TO'LATINO")} blocks={B} yo={yo} ui={ui} />;

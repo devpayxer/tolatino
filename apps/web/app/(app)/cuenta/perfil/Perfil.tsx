@@ -71,20 +71,27 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
     { k: E2("MI CIUDAD", "MY CITY"), v: p.ciudad ? p.ciudad : E2("Sin elegir", "Not chosen"), l: E2("Ver", "View"), on: () => router.push("/cuenta/ajustes/ciudad") }] });
   B.push({ type: "note", tone: "info", ic: "lock", s: E2("En pedidos y reservaciones el negocio ve tu nombre y, solo mientras dura, tu teléfono.", "On orders and bookings the business sees your name and, only while it lasts, your phone.") + (drive ? ` ${E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla.", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it.")}` : "") });
   B.push({ type: "desk", b: [{ type: "acts", cols: "repeat(2,minmax(0,220px))", btns: [[E2("Guardar cambios", "Save changes"), "primary", "check", guardar, !dirty || busy], ...(dirty ? [[E2("Descartar", "Discard"), "secondary", "close", () => { setF(base); setErr({}); }] as [string, string, string, () => void]] : [])] }] });
-  if (limpio) { // 30 dic (LV) · el dibujo: tu foto redonda con su botón, nombre y apellido juntos
-    const cabeza: Bloque = { type: "pieza", el: <div className="cl-yo"><span className="cl-yof">{yo.ini}{p.foto ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: fotoFondo(p.foto, 68) }} /> : null}</span>
-      <div><h2>{short || E2("Tu nombre", "Your name")}{f.nick ? ` «${f.nick}»` : ""}</h2><p>{E2("Así te ven los negocios y los vecinos.", "How businesses and neighbors see you.")}</p>
-        <div className="cl-acts"><button type="button" className="lc-b2" onClick={() => file.current?.click()}>{p.foto ? E2("Cambiar foto", "Change photo") : E2("Agregar foto", "Add photo")}</button>{p.foto ? <button type="button" className="lc-b2" onClick={quitarFoto}>{E2("Quitar", "Remove")}</button> : null}</div></div></div> };
-    for (const [i, b] of B.entries()) {
-      if (b.type === "rows") B[i] = cabeza;
-      if (b.type === "form") B[i] = { ...b, fields: b.fields.map((x, j) => (j < 2 ? { ...x, medio: true } : x)) };
-    }
-  }
+  const P2: Bloque[] = !limpio ? B : [
+    /* 31 dic (MJ) · El dibujo: tu foto con su botón, nombre y apellido juntos, guardar, y debajo tu teléfono y tu ciudad. */
+    ...(p.quitada ? [B[0]!] : []),
+    { type: "pieza", el: <div className="cl-yo"><span className="cl-yof">{yo.ini}{p.foto ? <span aria-hidden="true" className="cl-img" style={{ backgroundImage: fotoFondo(p.foto, 68) }} /> : null}</span>
+      <div className="cl-acts"><button type="button" className="lc-b2" onClick={() => file.current?.click()}>{p.foto ? E2("Cambiar foto", "Change photo") : E2("Agregar foto", "Add photo")}</button>{p.foto ? <button type="button" className="lc-b2" onClick={quitarFoto}>{E2("Quitar foto", "Remove photo")}</button> : null}</div></div> },
+    { type: "note", s: E2("Así te ven los negocios y los vecinos.", "This is how businesses and neighbors see you.") },
+    { type: "form", fields: [{ k: E2("Nombre", "First name"), v: f.first, onV: (v) => set({ first: v }), max: 24, err: err.first, medio: true }, { k: E2("Apellido", "Last name"), v: f.last, onV: (v) => set({ last: v }), max: 24, err: err.last, medio: true }] },
+    { type: "note", s: E2("Del apellido solo se ve la inicial.", "Only the initial of your last name shows.") },
+    { type: "form", fields: [{ k: E2("¿Cómo te dicen?", "What do people call you?"), v: f.nick, onV: (v) => set({ nick: v }), ph: E2("Si quieres", "If you want"), max: 20 },
+      { k: E2("Correo", "Email"), v: f.email, onV: (v) => set({ email: v.trim() }), ph: E2("Para tus recibos", "For your receipts"), type: "email", max: 120, err: err.email }] },
+    ...B.filter((b) => b.type === "note" && b.tone === "warn"),
+    { type: "acts", btns: [[busy ? E2("Guardando…", "Saving…") : E2("Guardar cambios", "Save changes"), "primary", "", guardar, !dirty || busy]] },
+    { type: "rows", rows: [{ key: "tel", ic: "phone", forma: "cir", t: tel(p.phone).replace(/^\+1 /, ""), lin: [E2("Teléfono verificado", "Phone verified")], der: [E2("Cambiar", "Change"), () => router.push("/cuenta/perfil/telefono")], on: () => router.push("/cuenta/perfil/telefono") },
+      { key: "ciudad", ic: "pin", forma: "cir", t: p.ciudad ? p.ciudad.replace(/, [A-Z]{2}$/, "") : E2("Sin elegir", "Not chosen"), lin: [E2("Mi ciudad en Comunidad", "My city in Community")], chev: true, on: () => router.push("/cuenta/ajustes/ciudad") }] },
+    { type: "note", s: E2("Tu teléfono solo lo ve el negocio de tu pedido o tu cita, y solo mientras dura.", "Only the business of your order or visit sees your phone, and only while it lasts.") + (drive ? ` ${E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla.", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it.")}` : "") },
+  ];
   return (
     <>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void foto(e.target.files?.[0]); e.target.value = ""; }} />
-      <Marco es={es} code="USR-PERFIL" back="/cuenta" t={E2("Perfil", "Profile")} s={E2("NOMBRE · FOTO · CORREO", "NAME · PHOTO · EMAIL")} blocks={B} yo={yo} ui={ui}
-        bar={[[busy ? E2("Guardando…", "Saving…") : E2("Guardar cambios", "Save changes"), "primary", guardar, !dirty || busy]]} />
+      <Marco es={es} code="USR-PERFIL" back="/cuenta" t={E2("Perfil", "Profile")} s={E2("NOMBRE · FOTO · CORREO", "NAME · PHOTO · EMAIL")} blocks={P2} yo={yo} ui={ui}
+        bar={limpio ? undefined : [[busy ? E2("Guardando…", "Saving…") : E2("Guardar cambios", "Save changes"), "primary", guardar, !dirty || busy]]} />
     </>
   );
 }

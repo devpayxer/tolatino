@@ -14,6 +14,8 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { OtroConMesa, PropVista, RsvVista } from "@/lib/reservas";
 import type { EsperaVista } from "@/lib/mesa-espera";
 import { diaL } from "../../n/[id]/Reservar";
+import type { Yo } from "../../cuenta/Marco";
+import { dia12, diaFrase } from "../../cita/[num]/limpio/comun";
 import { esperaAccion, reservaAccion, reservaContestar } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { usd as dinero } from "@/lib/dinero-comun";
@@ -39,7 +41,7 @@ const NEED: Record<string, [string, string]> = { bebe: ["Silla para bebé", "Hig
 const WHY = [["planes", "Cambié de planes", "Plans changed"], ["otro", "Encontré otro lugar", "Found another place"], ["hora", "Me equivoqué de hora", "Wrong time"], ["grupo", "Cambió el grupo", "Group changed"]] as const;
 const tel = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
 
-export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, es, franja = null, limpio = false, dib = null }: { limpio?: boolean; dib?: ReactNode; franja?: ReactNode; r: RsvVista; otras: number[]; espera?: EsperaVista; otros?: OtroConMesa[]; telefono: string; es: boolean }) {
+export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, es, franja = null, limpio = false, yoM = null, cara = null }: { limpio?: boolean; yoM?: Yo | null; cara?: string | null; franja?: ReactNode; r: RsvVista; otras: number[]; espera?: EsperaVista; otros?: OtroConMesa[]; telefono: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const L = (x: [string, string] | undefined, d = "") => (x ? (es ? x[0] : x[1]) : d);
   const router = useRouter();
@@ -367,28 +369,36 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   );
   const num = `${E2("RESERVACIÓN #", "RESERVATION #")}${r.numero}`;
 
-  if (limpio) return <ReservaNueva es={es} n={n} num={`${E2("Reservación #", "Reservation #")}${r.numero}`} dib={dib} franja={franja} flash={flash} error={cx ? "" : error} cerrar={() => tab()} ocupado={ocupado}
-    estado={{ pill: eyebrow, tinta: icFg, t: title, d: `${ok && r.chgOk ? E2("Cambio confirmado. ", "Change confirmed. ") : ""}${sub}`, dia: dL, hora: T }}
+  if (limpio) {
+    const dia = dia12(r.ymd, r.dia, es), mesa = E2(`Mesa para ${r.p}, ${areaL(r.area).toLowerCase()}`, `Table for ${r.p}, ${areaL(r.area).toLowerCase()}`), cargo = r.cargoSiCancela;
+    // Las palabras del dibujo por estado; lo que el dibujo no trae (no llegaste, la canceló el negocio) conserva lo de hoy.
+    const [tN, dN] = pend ? [E2("Esperando respuesta", "Waiting for a reply"), E2("Te avisamos cuando contesten.", "We let you know when they reply.")]
+      : ok ? [E2("Cita confirmada", "Booking confirmed"), holdT]
+      : alt && r.alt ? [otroDia(r.alt) ? E2("Te proponen otro día", "They propose another day") : E2(`Te proponen las ${hora(r.alt.h)}`, `They propose ${hora(r.alt.h)}`), E2(`No pueden a las ${T}.`, `They cannot do ${T}.`)]
+      : r.st === "done" ? [E2("Terminada", "Done"), ""] : cxd ? [E2("Cancelada", "Cancelled"), g ? garTxt : E2("No se cobró nada.", "Nothing was charged.")] : [title, sub];
+    return <ReservaNueva es={es} n={n} num={`${E2("Reservación #", "Reservation #")}${r.numero}`} yo={yoM ?? { nombre: r.quien, ini: r.quien.slice(0, 1), badge: "", tz: "" }} foto={cara} mesa={mesa} franja={franja} flash={flash} error={cx ? "" : error} ocupado={ocupado}
+    estado={{ t: tN, d: `${ok && r.chgOk ? E2("Cambio confirmado. ", "Change confirmed. ") : ""}${dN}`, dia, hora: T }}
     sitio={r.negocio.alConfirmar ? "" : r.negocio.direccion ?? ""} llegar={acts.filter(([i]) => i === "pin").map(([, l, on]) => ({ l, on: on! }))[0] ?? null}
     oferta={espera.st === "ofrecida" ? { linea: `${dL}, ${T}, ${P(r.p)}`, d: ofD, tomar: () => router.push(`/n/${r.negocio.id}/reservar?hold=${espera.hold}`), no: () => enEspera("soltar", espera.id, E2("Soltamos la mesa para otra persona.", "We released the table for someone else.")) } : null}
     garantia={g?.st === "due" ? { monto: X, d: gCausa, nota, escribir: (t) => setNota(t.slice(0, 200)), no: () => hacer("noestoy", undefined, E2("Detuvimos el cobro. Lo mira To’Latino y te avisa.", "We put the charge on hold. To’Latino reviews it and lets you know.")) } : null}
-    propuesta={alt && r.alt ? { k: otroDia(r.alt) ? E2("Día y hora propuestos", "Suggested day and time") : E2("Hora propuesta", "Suggested time"), t: propT(r.alt), d: altSub, ops: altOps.map((o) => ({ t: o[1], d: o[2], rojo: o[3], on: o[4] })) } : null}
-    otra={ok && r.prop ? { k: otroDia(r.prop) ? E2("Te proponen otro día", "They suggest another day") : E2("Te proponen otra hora", "They suggest another time"), t: propT(r.prop), d: propSub, si: E2(`Aceptar ${propL(r.prop)}`, `Accept ${propL(r.prop)}`), no: E2(`Me quedo ${otroDia(r.prop) ? `${whenIn} ` : ""}${aT}`, `Keep ${otroDia(r.prop) ? `${dL}, ` : ""}${T}`),
+    propuesta={alt && r.alt ? { t: propT(r.alt), d: altSub, si: altOps[0]![4], otra: altOps[1]![4], no: altOps[2]![4] } : null}
+    otra={ok && r.prop ? { t: propT(r.prop), d: propSub, no: E2(`Me quedo ${otroDia(r.prop) ? `${whenIn} ` : ""}${aT}`, `Keep ${otroDia(r.prop) ? `${dL}, ` : ""}${T}`),
       onSi: () => contestar(r.prop, true, listoL(r.prop!)), onNo: () => contestar(r.prop, false, E2(`Tu mesa sigue ${otroDia(r.prop!) ? `${whenIn} ` : ""}${aT}.`, `Your table stays ${otroDia(r.prop!) ? `${whenIn} ` : ""}at ${T}.`)) } : null}
     cambio={r.chg ? { no: r.chg.st === "no", t: `${diaL(r.chg.ymd, r.chg.dia, es, true)}, ${hora(r.chg.h)}, ${P(r.chg.p)}`, d: chgD, visto: () => hacer("chgvisto", undefined, "") } : null}
     horas={lost ? otras.map((h) => ({ t: hora(h), on: () => tab(`&p=${r.p}&d=${r.dia}&h=${h}`) })) : []}
     otros={lost ? otros.map((o) => ({ id: o.id, t: o.nombre, d: [o.r ? `★ ${o.r}` : "", o.mi != null ? `${o.mi} mi` : "", o.sub ?? ""].filter(Boolean).join(", "), foto: o.foto, h: hora(o.h), on: () => router.push(`/n/${o.id}?tab=rsv&p=${r.p}&d=${o.i}&h=${o.h}`) })) : []}
     espera={!lost ? null : espera.st === "anotada" ? { d: wD, on: () => enEspera("soltar", espera.id, E2("Saliste de la lista de espera.", "You left the waitlist.")) } : espera.st === "puede" ? { d: "", on: () => enEspera("anotar", undefined, E2("Te anotamos en la lista de espera.", "You're on the waitlist.")) } : null}
-    pasos={pasos} tarde={lateOn ? { avisado: r.tarde ? E2(`Avisaste que llegas ${r.tarde} min tarde`, `You said you will be ${r.tarde} min late`) : "", hold: holdT, min: late, elegir: setLate, avisar: () => hacer("tarde", late, E2(`Avisamos a ${n}: llegas ${late} min tarde.`, `We told ${n}: you'll be ${late} min late.`)) } : null}
-    filas={rows} sms={r.sms && !cxd && !lost ? `${E2("Te avisamos por SMS al ", "We text you at ")}${tel(telefono)}` : ""} reglas={ok || pend ? pol.map(([, l]) => l) : []}
-    acciones={acts.filter(([i]) => i !== "pin").map(([i, l, on]) => ({ i, l, on: on! }))}
+    tarde={lateOn ? { avisado: r.tarde ? E2(`Avisaste que llegas ${r.tarde} min tarde`, `You said you will be ${r.tarde} min late`) : "", hold: holdT, min: late, elegir: setLate, avisar: () => hacer("tarde", late, E2(`Avisamos a ${n}: llegas ${late} min tarde.`, `We told ${n}: you'll be ${late} min late.`)) } : null}
+    filas={rows.filter(([k]) => !/^(PERSONAS|GUESTS|ÁREA|AREA)$/.test(k) && !(/^(A NOMBRE DE|NAME)$/.test(k) && !r.otro))} reglas={ok || pend ? pol.map(([, l]) => l) : []}
+    acciones={acts.filter(([i]) => i !== "pin" && i !== "phone").map(([i, l, on]) => ({ i, l, on: on! }))}
     sifui={r.siFuimos === "puede" ? () => hacer("sifuimos", undefined, E2(`Le dijimos a ${n} que sí fuiste.`, `We told ${n} you did come.`)) : null}
-    otraVez={cxd || lost || r.st === "done" || r.st === "nos" ? () => tab(`&p=${r.p}`) : null} llamar={!cxd && !ok ? llamar : null}
-    escribir={cxd ? null : () => router.push(`/cuenta/mensajes/${r.negocio.id}?op=${encodeURIComponent(r.numero)}`)}
-    cambiar={cancelaReserva(r) && (pend || (ok && !r.chg && r.minutosFaltan > 0)) ? { t: pend ? E2("Cambiar solicitud", "Change request") : E2("Cambiar reservación", "Change reservation"), on: () => tab(`&editar=${r.numero}&p=${r.p}&d=${Math.max(0, r.dia)}&h=${r.h}`) } : null}
-    cancelar={cancelaReserva(r) ? { t: pend ? E2("Cancelar solicitud", "Cancel request") : E2("Cancelar reservación", "Cancel reservation"), on: () => { setWhy(""); setError(""); setCx(true); } } : null}
-    hoja={cx ? { q: pend ? E2("¿Cancelar tu solicitud?", "Cancel your request?") : E2("¿Cancelar tu reservación?", "Cancel your reservation?"), d: cxD, motivos: WHY.map(([k, a, b]) => ({ k, t: es ? a : b })), why, elegir: (k) => setWhy(why === k ? "" : k), error, si: cxSi,
+    otraVez={cxd || lost || r.st === "done" || r.st === "nos" ? () => tab(`&p=${r.p}`) : null} llamar={llamar}
+    escribir={() => router.push(`/cuenta/mensajes/${r.negocio.id}?op=${encodeURIComponent(r.numero)}`)}
+    cambiar={cancelaReserva(r) && (pend || (ok && !r.chg && r.minutosFaltan > 0)) ? { t: pend ? E2("Cambiar solicitud", "Change request") : E2("Cambiar la hora", "Change the time"), on: () => tab(`&editar=${r.numero}&p=${r.p}&d=${Math.max(0, r.dia)}&h=${r.h}`) } : null}
+    cancelar={cancelaReserva(r) ? { d: cargo !== null ? E2(`Cargo de ${dinero(cargo)}`, `${dinero(cargo)} charge`) : pend ? E2("Gratis", "Free") : cxFree ? E2(`Gratis hasta ${r.cxH} h antes`, `Free up to ${r.cxH} h before`) : E2("No hay cargo", "No charge"), on: () => { setWhy(""); setError(""); setCx(true); } } : null}
+    hoja={cx ? { x: E2(`${mesa} en ${n}, ${diaFrase(r.ymd, r.dia, es)}, ${T}.`, `${mesa} at ${n}, ${dia}, ${T}.`), cargo: cargo !== null ? dinero(cargo) : "$0", d: cxD, motivos: WHY.map(([k, a, b]) => ({ k, t: es ? a : b })), why, elegir: (k) => setWhy(why === k ? "" : k), error, si: cxSi,
       onSi: () => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation.")), cerrar: () => { setCx(false); setError(""); } } : null} />;
+  }
 
   return (
     <div data-pantalla="APP-NEG-RESERVA-ESTADO" className="min-h-dvh bg-paper pb-10 lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">

@@ -67,7 +67,7 @@ export function PedidoLimpio(p: PedidoLimpioDatos) {
       <BarraLf t={E2("Tu pastel", "Your cake")} atrasL={E2("Volver", "Back")} onAtras={p.volver} />
       <div className="lf-dosc">
         <div className="lf-izq">
-          <div className="es-cotc"><span className="es-dib">{p.dib}</span><div><small>{E2(`${nombre}, ${v.porciones} porciones`, `${nombre}, ${v.porciones} servings`)}</small><h1>{h1}</h1><p>{texto}</p></div></div>
+          <div className="es-cotc"><span className="es-dib">{p.dib}</span><div><small>{E2(`${nombre}, ${v.porciones} porciones`, `${nombre}, ${v.porciones} servings`)}</small><h2>{h1}</h2><p>{texto}</p></div></div>
           {paso == null ? null : <PasosLf l={E2("Cómo va", "Progress")} pasos={[E2("Pediste", "You asked"), E2("Te ponen precio", "They price it"), E2("Pagas", "You pay")]} ya={paso} avance={0.5} />}
           {alergia && v.estado === "precio" ? <AvisoLf tono="av" data-pastel-alergia="" t={E2(`Marcaste una alergia: ${alergia.toLowerCase()}`, `You marked an allergy: ${alergia.toLowerCase()}`)} d={E2("Ninguna cocina puede garantizar cero contacto con un alérgeno. Si tu alergia es grave, llama antes de pedir.", "No kitchen can guarantee zero contact with an allergen. If your allergy is severe, call before ordering.")} /> : null}
           {medio}

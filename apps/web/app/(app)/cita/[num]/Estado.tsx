@@ -18,6 +18,9 @@ import { cabezaSalida, CasoPro, totalConExtras } from "./CasoPro";
 import { BorrarNino } from "../../BorrarNino";
 import { conGob, gobDe } from "@/lib/pro-camino";
 import type { CitaVista } from "@/lib/citas";
+import type { Yo } from "../../cuenta/Marco";
+import type { DatosCita } from "./limpio/tipos";
+import { dia12, diaFrase } from "./limpio/comun";
 import { antesDe, cierraSola, horasTxt, plazoFrase, sueleContestar } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar, vpDosDe, vpTardeDe } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
@@ -38,6 +41,9 @@ import type { UrgenciaVista } from "@/lib/urgencia-otra";
 
 /* cliente.limpio: la vista nueva se baja solo cuando el interruptor está encendido. */
 const CitaNueva = dynamic(() => import("./limpio/Vista").then((m) => m.CitaNueva), { loading: () => null });
+const HojaRecibo = dynamic(() => import("./limpio/Hojas").then((m) => m.HojaRecibo), { loading: () => null });
+const CambiarHoraHoja = dynamic(() => import("./limpio/CambiarHora").then((m) => m.CambiarHoraHoja), { loading: () => null });
+const DineroCita = dynamic(() => import("./limpio/Vista").then((m) => m.DineroCita), { loading: () => null });
 const HojaCita = dynamic(() => import("./limpio/Hojas").then((m) => m.HojaCita), { loading: () => null });
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -54,11 +60,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
 const diaCorto = (es: boolean, ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = null, seguridad = null, urg = null, presu = null, pagada = false, vp = null, limpio = false }: { limpio?: boolean; pagada?: boolean; vp?: VisitaPlan | null; presu?: { numero: string; hay: boolean } | null; urg?: UrgenciaVista | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; cuenta: CuentaCita | null; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = null, seguridad = null, urg = null, presu = null, pagada = false, vp = null, limpio = false, yoM = null, cara = null }: { limpio?: boolean; yoM?: Yo | null; cara?: string | null; pagada?: boolean; vp?: VisitaPlan | null; presu?: { numero: string; hay: boolean } | null; urg?: UrgenciaVista | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; cuenta: CuentaCita | null; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const [hoja, setHoja] = useState<"cx" | "late" | "nl" | null>(null);
+  const [hoja, setHoja] = useState<"cx" | "late" | "nl" | "hora" | "recibo" | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -396,14 +402,14 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   const acts: [string, string, () => void][] = enCurso && autoDom ? [] : enCurso ? [["pin", E2("Cómo llegar", "Directions"), llegar]] as [string, string, () => void][]
     : ok ? [["calendar", E2("Al calendario", "Add to calendar"), ics], ...(autoDom || bellDom || c.negocio.alConfirmar ? [] : [["pin", E2("Cómo llegar", "Directions"), llegar] as [string, string, () => void]]),
       ...(bellDom ? [] : [["clock", E2("Voy tarde", "Running late"), () => (lateOk ? setHoja("late") : aviso(c.late ? E2(`Ya avisaste: llegas ${c.late} min tarde`, `Already sent: ${c.late} min late`) : E2("Disponible 2 h antes de tu cita", "Available 2 h before your booking")))] as [string, string, () => void]]),
-      ["edit", E2("Cambiar hora", "Change time"), () => (c.alt ? aviso(E2("Contesta primero la hora que te propusieron", "Answer the proposed time first")) : c.chg ? aviso(E2("Ya pediste un cambio: espera la respuesta", "You already asked for a change: wait for the reply")) : c.mins <= 0 ? aviso(E2(`La hora de tu cita ya empezó: escríbele a ${who1}`, `Your booking time already started: message ${who1}`)) : router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro)))]]
+      ["edit", E2("Cambiar hora", "Change time"), () => (c.alt ? aviso(E2("Contesta primero la hora que te propusieron", "Answer the proposed time first")) : c.chg ? aviso(E2("Ya pediste un cambio: espera la respuesta", "You already asked for a change: wait for the reply")) : c.mins <= 0 ? aviso(E2(`La hora de tu cita ya empezó: escríbele a ${who1}`, `Your booking time already started: message ${who1}`)) : limpio ? setHoja("hora") : router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro)))]]
     : done && prof && c.noshow ? [["calendar", prof.una ? E2("Pedir otra cita", "Request another appointment") : E2("Pedir otra consulta", "Request another consultation"), () => router.push(otra)]]
     : done && prof && c.paso === "sinterminar" ? [["help", ayudaPro, () => router.push(`/cita/${c.numero}/ayuda`)]]
     : done && dePlan ? [["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${dePlan}`)], ...(c.noshow && !c.ayuda ? [["help", E2("Sí estaba", "I was home"), () => router.push(`/cita/${c.numero}/ayuda?estaba=1`)] as [string, string, () => void]] : [["help", E2("Ayuda con la visita", "Visit help"), () => router.push(`/cita/${c.numero}/ayuda`)] as [string, string, () => void]])]
     : done ? [["calendar", E2("Volver a reservar", "Book again"), () => router.push(otra)], ["help", c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : prof ? ayudaPro : E2("Ayuda con la cita", "Appointment help"), () => router.push(`/cita/${c.numero}/ayuda`)]]
       // KG · Desde la visita cancelada de un plan siempre se puede ir al plan y pedir ayuda (la que ya se pidió sale en su fila). Si no la canceló el negocio la ve el equipo: la ayuda con el negocio (DE_PLAN_SQL) no se abre.
       : dead && dePlan ? [...(cxPlan && !c.repuesta ? [] : [["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${dePlan}`)] as [string, string, () => void]]), ...(c.ayuda ? [] : [["help", E2("Ayuda con la visita", "Visit help"), () => router.push(c.st === "cx" && !["negocio", "no_llego", "lic_vencida"].includes(c.cxRazon ?? "") ? `/soporte?nuevo=1&tema=cita&op=${encodeURIComponent(c.numero)}` : `/cita/${c.numero}/ayuda`)] as [string, string, () => void]])]
-      : pend ? [["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro))], ["close", E2("Cancelar solicitud", "Cancel request"), () => setHoja("cx")]] : [];
+      : pend ? [["edit", E2("Cambiar", "Change"), () => limpio ? setHoja("hora") : router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro))], ["close", E2("Cancelar solicitud", "Cancel request"), () => setHoja("cx")]] : [];
   // 22 dic · Una visita de un plan, un traslado, una flota o una urgencia no cambian de hora desde aquí: sin botón y con el porqué (lib/cambio-cita.ts).
   const fijaTxt = c.noCambia && !(vp?.fijos && vp.puede) && (pend || (ok && !enCurso)) ? noCambiaTxt(c.noCambia, c.negocio.nombre) : null, sigueHora = (i: string) => i !== "edit" || !c.noCambia;
   // Meses fijos: su visita no se salta ni se cancela; se cambia de día en su hoja, con su tope.
@@ -477,9 +483,20 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
                       : E2(`Son ${dinero(vp!.monto)} y no se pierden. Cámbiala de día, o úsala el mes que viene: ese mes no se cobra.`, `It is ${dinero(vp!.monto)} and it is not lost. Change its day, or use it next month: that month is not charged.`)) : "";
   const yaPagadaT = E2(`Esta visita ya está pagada con tu plan. Si ese día no puedes, escríbele a ${c.negocio.nombre} o pide ayuda para cambiarla: así no la pierdes.`, `Your plan already paid for this visit. If you cannot make it that day, message ${c.negocio.nombre} or ask for help to change it, so you do not lose it.`);
   if (limpio) {
-    const cerrarL = E2("Cerrar", "Close"), cierra = () => setHoja(null), mantener = { t: E2("No, mantenerla", "No, keep it"), on: cierra };
-    const comun = { t: sheetT, cerrarL, onCerrar: cierra, label: hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde" };
-    const hojaN = !hoja ? null
+    const cerrarL = E2("Cerrar", "Close"), cierra = () => setHoja(null), mantener = { t: E2("No, volver", "No, go back"), on: cierra };
+    // Lo que cuesta cancelar ahora: lo mismo que dice la hoja (cxS), en corto. Se queda algo solo si el depósito ya se cobró y pasó el plazo.
+    const pasoPlazo = !pend && !alt && ["tarde", "camino"].includes(C.razon), pierde = pasoPlazo && !!c.dep && cobrado && queda > 0 ? queda : 0;
+    const cancela = vpTarde || vpDos || pagada ? "" : pend || alt ? E2("Gratis", "Free") : pasoPlazo && c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio`, `The business keeps the ${dinero(queda)} deposit`) : aTiempo && c.cxh ? E2(`Gratis hasta ${c.cxh} h antes`, `Free up to ${c.cxh} h before`) : ["tarde", "camino"].includes(C.razon) ? E2("No hay cargo", "No charge") : E2("Gratis", "Free");
+    const lineasOk = [...(c.est?.estimado?.lineas ?? []), ...(c.est?.extras ?? [])].filter((l) => l.dec === "ok"), H0 = H.done[4], pre = `${cap(diaL)}${E2(" con ", " with ")}${withL}.`;
+    const dice = { pend: `${cuando}${sal || prof ? E2(" No se ha cobrado nada.", " Nothing has been charged.") : ""}`, ok: sal ? `${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${queLlevar({ tele: sal.tele, seguro: sal.acepta, sinid: sal.sinid || sal.para === "mascota" }, es)}` : "", done: H0.startsWith(pre) ? H0.slice(pre.length).trim() : "",
+      alt: c.alt ? `${c.alt.hasta ? E2(`Contesta ${antesDe(c.alt.hasta, true)}${ok ? "" : "; si no, no hay cita"}.`, `Answer ${antesDe(c.alt.hasta, false)}${ok ? "" : "; otherwise there is no booking"}.`) : ""}${alt && pideAlt ? ` ${pideAlt}` : ""}`.trim() : "", cancela };
+    const comun = { t: hoja === "cx" && !vpFija && !vpTarde && !vpDos && !pagada ? E2("¿Cancelar la cita?", "Cancel the booking?") : sheetT, cerrarL, onCerrar: cierra, label: hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde" };
+    const cualCuando = `${dia12(c.ymd, c.i, es)}, ${hv(c.m)}`;
+    const hojaR = { es, cerrarL, onCerrar: cierra, foto: foto ?? cara, negocio: c.negocio.nombre, cuando: cualCuando, num: `#${c.numero}${c.con ? E2(`, con ${c.con.nombre}`, `, with ${c.con.nombre}`) : ""}`, total: enPlan ? E2("Incluida en tu plan", "Included in your plan") : dinero(c.total), ayuda: () => router.push(`/cita/${c.numero}/ayuda`),
+      lineas: (lineasOk.length ? lineasOk.map((l) => [nm(l.t), dinero(l.final ?? l.tot)]) : [[nm(c.svc), dinero(c.total - c.adds.reduce((n, a) => n + a.cents, 0))], ...c.adds.map((a) => [nm(a.name), dinero(a.cents)])]) as [string, string][] };
+    const hojaDe = (V: DatosCita) => !hoja ? null
+      : hoja === "hora" ? <CambiarHoraHoja c={c} es={es} cerrar={cierra} />
+      : hoja === "recibo" ? <HojaRecibo {...hojaR} pago={<DineroCita p={{ ...V, plata }} />} />
       : hoja === "cx" && vpFija ? <HojaCita {...comun}><DiaFija limpio cita={c.numero} es={es} cerrar={cierra} listo={(x) => { setHoja(null); aviso(x); refrescar(router); }} /></HojaCita>
       : hoja === "cx" && (vpTarde || vpDos) ? <HojaCita {...comun} pieza={vpTarde ? "plan-tarde" : "plan-dos-caminos"} aviso={cxCambio} texto={vpT}
         pie={vpTarde ? [mantener, { t: E2("Sí, cancelar", "Yes, cancel"), off: ocupado, on: () => void tocarPlan("tarde") }] : undefined} lista={vpTarde ? undefined : [
@@ -490,15 +507,17 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
         { t: E2("Escribirle al negocio", "Message the business"), on: () => router.push(`/cuenta/mensajes/${c.negocio.id}`) },
         { t: E2("Pedir ayuda", "Ask for help"), on: () => router.push(`/soporte?nuevo=1&tema=cita&op=${encodeURIComponent(c.numero)}`) },
         { t: cerrarL, on: cierra }]} />
-      : hoja === "cx" ? <HojaCita {...comun} aviso={cxCambio} texto={cxS} pie={[mantener, { t: E2("Sí, cancelar", "Yes, cancel"), off: ocupado, on: () => void hacer("cancelar", E2("Listo: cancelada", "Done: cancelled")) }]} />
+      : hoja === "cx" ? <HojaCita {...comun} aviso={cxCambio} x={E2(`${nm(c.svc)} en ${c.negocio.nombre}, ${diaFrase(c.ymd, c.i, es)}, ${hv(c.m)}.`, `${nm(c.svc)} at ${c.negocio.nombre}, ${cualCuando}.`)} cuenta={pierde ? [E2("Se queda del depósito", "Kept from the deposit"), dinero(pierde)] : [E2("Se te cobra", "You are charged"), "$0"]} texto={alt ? `${E2("Es gratis. ", "It is free. ")}${pideCx}`.trim() : cxS.trim()}
+        pie={[mantener, { t: E2("Sí, cancelar", "Yes, cancel"), off: ocupado, on: () => void hacer(alt ? "nogracias" : "cancelar", E2("Cita cancelada", "Booking cancelled")) }]} />
       : hoja === "nl" ? <HojaCita {...comun} texto={nlT} pie={[{ t: E2("No, seguir esperando", "No, keep waiting"), on: cierra }, { t: E2("Sí, no llegó", "Yes, nobody came"), off: ocupado, on: () => void hacer("nollego", E2("Listo: cancelada porque no llegaron", "Done: cancelled because they did not come")) }]} />
       : <HojaCita {...comun} texto={tardeHoja} tres={[5, 10, 15].map((n) => ({ t: `${n} min`, off: ocupado, on: () => void hacer("tarde", E2(`Le avisamos a ${who1}: llegas ${n} min tarde`, `${who1} knows you are ${n} min late`), n) }))} />;
-    return <CitaNueva es={es} c={c} cuenta={q} pago={pago} urg={urg} franja={franja} seguridad={seguridad} flash={flash} error={error} cambio={!!cambio} ocupado={ocupado} t={t} line={line} pill={pill} tinta={pillFg} foto={foto} who1={who1} withL={withL} steps={steps}
-      rows={rows as string[][]} plata={(plata.length > 0 || !dead || c.est?.dinero.recibo) && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) ? plata : []} verDinero={!prof && !!c.est?.dinero.recibo && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done))} dep={dep} rest={rest} verBarra={dep > 0 && !dead && !falto}
-      ok={ok} pend={pend} alt={alt} done={done} dead={dead} aDom={aDom} bellDom={!!bellDom} prof={prof} sal={sal} aus={aus} nl={nl} Q={Q} qT={!!qT} qNo={qNo} presu={presu} dePlan={dePlan} cxPlan={cxPlan} fijaTxt={fijaTxt ? nm(fijaTxt) : null}
-      acts={actsV} vpFija={vpFija} puedeCx={puedeCx} ayudaT={ayudaT} otra={otra} verCalificar={!(prof && prof.disputa && !prof.total) && done && !c.noshow} verSegOpc={!!segOpc} verDeposito={dead && c.dep > 0 && !c.ayuda && !soloBanco && (c.pago === "captured" || c.pago === "partially_refunded")}
-      textos={{ siFuiT, siFuiD, siFuiB, repuestaT, shT, shD, nlPreg, nlDesde, tardeT, chgT, altSigue, altCuando, altEnVez, calPreg, calD }}
-      hacer={(...a) => void hacer(...a)} aviso={aviso} setError={setError} llamar={llamar} ir={(r) => router.push(r)} abrir={(h) => { if (h === "cx") setCxCambio(null); setHoja(h); }} hoja={hojaN} />;
+    const datos: DatosCita = { es, c, cuenta: q, pago, urg, yo: yoM ?? { nombre: yo, ini: yo.slice(0, 1), badge: "", tz: "" }, dice, calendario: ics, llegar, franja, seguridad, flash, error, cambio: !!cambio, ocupado, t, line, foto: foto ?? cara, who1,
+      rows: rows as string[][], plata: (plata.length > 0 || !dead || c.est?.dinero.recibo) && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) ? plata : [], verDinero: !prof && !!c.est?.dinero.recibo && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)),
+      ok, pend, alt, done, dead, aDom, bellDom: !!bellDom, prof, sal, aus, nl, Q, qT: !!qT, qNo, presu, dePlan, cxPlan, fijaTxt: fijaTxt ? nm(fijaTxt) : null,
+      acts: actsV, vpFija, puedeCx, otra, verCalificar: !(prof && prof.disputa && !prof.total) && done && !c.noshow, verSegOpc: !!segOpc,
+      textos: { siFuiT, siFuiD, siFuiB, repuestaT, shT, shD, nlPreg, nlDesde, tardeT, chgT, altSigue, altCuando, altEnVez, calPreg, calD, alCal: E2("Al calendario", "Add to calendar"), elDia: E2("Cambiar el día", "Change the day") },
+      hacer: (...a) => void hacer(...a), aviso, setError, llamar, ir: (r) => router.push(r), abrir: (h) => { if (h === "cx") setCxCambio(null); setHoja(h); }, hoja: null };
+    return <CitaNueva {...datos} hoja={hojaDe(datos)} />;
   }
   return (
     <div data-screen-label="APP-NEG-CITA · móvil" className="min-h-[100dvh] bg-paper pb-10">

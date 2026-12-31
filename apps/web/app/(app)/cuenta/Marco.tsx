@@ -29,7 +29,7 @@ export type Fila = {
   t: string; s?: string; x?: string; ic?: string; ibg?: string; ifg?: string; ph?: string | null; phIc?: boolean; ini?: string; date?: { dd: string; mo: string }; dbg?: string; dfg?: string; al?: "center" | "flex-start"; tag?: [string, string] | null;
   v?: string; vs?: string; chev?: boolean;
   /* Solo el dibujo nuevo las lee: foto redonda chica con su pastilla a la derecha, el botón que se ve a la derecha de una fila que ya abre algo y la fila en morado suave. */
-  forma?: "cir"; ver?: string; neo?: boolean; pie?: string[] /* la línea de cuándo y cuánto */; pago?: string /* cómo se pagó, en esa línea */; der?: [string, Fn] /* un botón a la derecha, en la misma fila si cabe */; on?: Fn; acts?: [string, string, Fn][]; tog?: boolean; onTog?: Fn; key?: string;
+  forma?: "cir" | "avi"; ver?: string; neo?: boolean; pie?: string[] /* la línea de cuándo y cuánto */; pago?: string /* cómo se pagó, en esa línea */; der?: [string, Fn, "negro"?] /* un botón a la derecha, en la misma fila si cabe */; lin?: (string | false | null | undefined)[] /* dibujo nuevo: sus líneas, tal cual */; izq?: ReactNode /* una ilustración en vez de la foto */; fijo?: string /* una palabra a la derecha («Siempre», la hora) */; nuevo?: boolean /* el punto de lo que no has leído */; una?: boolean /* su texto en una sola línea */; verde?: boolean /* su estado de dinero, en verde */; on?: Fn; acts?: [string, string, Fn][]; tog?: boolean; onTog?: Fn; key?: string;
 };
 export type Campo = {
   k: string; v: string; onV: (v: string) => void; ph?: string; opt?: string; max?: number; type?: string; im?: "numeric" | "text";
@@ -37,7 +37,7 @@ export type Campo = {
 };
 export type Bloque =
   | { type: "sec"; t: string; s?: string; a?: string; onA?: Fn; mt?: string; fs?: string }
-  | { type: "rows"; rows: Fila[]; tope?: number /* dibujo nuevo: cuántas se ven antes de «Ver los N» */; dos?: boolean /* dos columnas en computadora */ }
+  | { type: "rows"; rows: Fila[]; tope?: number /* dibujo nuevo: cuántas se ven antes de «Ver los N» */; dos?: boolean /* dos columnas en computadora */; titulo?: string /* dibujo nuevo: su título, con «Ver los N» al lado */; caja?: boolean /* dentro de una caja */ }
   | { type: "note"; tone?: "info" | "ok" | "warn" | "danger"; ic?: string; t?: string; s: string; a?: string; onA?: Fn; fallo?: boolean /* el fallo de una acción: role="alert" y se trae a la vista (lib/ver-aviso.ts) */ }
   | { type: "form"; fields: Campo[] }
   | { type: "kv"; kw?: string; rows: { k: string; v: string; l?: string; on?: Fn }[] }
@@ -56,7 +56,7 @@ export type Bloque =
   // Solo en escritorio (los botones que en el teléfono van en la barra de abajo).
   | { type: "desk"; b: Bloque[] }
   // Conversación con un negocio (plantilla isChat): contexto, burbujas y la caja para escribir (fija abajo en el teléfono).
-  | { type: "chat"; ph?: string | null; ini: string; ctx: string; onBiz: Fn; msgs: MsgChat[]; v: string; onV: (v: string) => void; ph2: string; send: string; onSend: Fn; off?: boolean; nota?: string;
+  | { type: "chat"; abierto?: string /* dibujo nuevo: la línea de arriba */; hueco?: string; ph3?: string; ph?: string | null; ini: string; ctx: string; onBiz: Fn; msgs: MsgChat[]; v: string; onV: (v: string) => void; ph2: string; send: string; onSend: Fn; off?: boolean; nota?: string;
       /* 9t · Foto en el chat (el mismo composer de Soporte: IconButton «image» de 44, la miniatura con «Quitar foto» y la foto de 180 × 140 dentro
          de la burbuja): onFoto abre el selector; adj = la foto elegida antes de enviar. */
       onFoto?: Fn; fotoL?: string; adj?: { url: string; quitar: Fn; quitarL: string; nota?: string } | null; subiendo?: string | null }
@@ -65,9 +65,9 @@ export type Bloque =
   | { type: "pieza"; el: ReactNode };
 /* 9t · Una burbuja del chat: foto (la dirección privada; null = no se puede ver), fotoL (lo que dice en su lugar: «Foto en revisión»), tr (la línea
    «Ver traducción» de lib/traducir, como en la Comunidad). */
-export type MsgChat = { yo: boolean; t: string; time: string; suave?: boolean; ia?: boolean; foto?: string | null; fotoL?: string; fotoAlt?: string; tr?: ReactNode };
+export type MsgChat = { arriba?: string /* dibujo nuevo: quién contesta */; hora?: string; yo: boolean; t: string; time: string; suave?: boolean; ia?: boolean; foto?: string | null; fotoL?: string; fotoAlt?: string; tr?: ReactNode };
 export type Tarjeta = { label?: string; k?: string; t?: string; s?: string; rows?: { t: string; s?: string; v?: string; on?: Fn }[]; cta?: string; onCta?: Fn };
-export type Hoja = { title: string; sub?: string; yes: string; onYes: Fn; peligro?: boolean; cuerpo?: Bloque[]; sinNo?: boolean } | null;
+export type Hoja = { title: string; sub?: string; yes: string; onYes: Fn; peligro?: boolean; cuerpo?: Bloque[]; sinNo?: boolean; opciones?: [string, string, Fn, string?][] /* dibujo nuevo: una lista de cosas que hacer */; sinPie?: boolean } | null;
 
 const TONE = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)"], danger: ["rgba(192,57,43,.08)", "var(--tl-danger)"] } as const;
 const NAV: ([string, string] | [string, string, string, string, string])[] = [
@@ -95,8 +95,8 @@ export function useCuentaUi() {
 export type Yo = { nombre: string; ini: string; badge: string; tz: string };
 
 /* `solo` (S-92, la cuenta suspendida): la misma pantalla sin la navegación de Mi cuenta ni «Volver»: nada de eso se puede abrir. */
-export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false, solo = false }: {
-  es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];
+export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false, solo = false, der }: { der?: ReactNode /* dibujo nuevo: lo que va a la derecha del título */;
+  es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn; aria?: string }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];
   bar?: [string, string, Fn, boolean?][]; yo: Yo; ui: ReturnType<typeof useCuentaUi>; home?: boolean; solo?: boolean;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -110,7 +110,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
   const ir = (h: string) => router.push(h);
   const salir = useSalir(es, ui);
   const limpio = useLimpio();
-  if (limpio) return <MarcoNuevo {...{ es, code, t, s, back, act, blocks, rcards, bar, yo, ui, home, solo, salir }} />;
+  if (limpio) return <MarcoNuevo {...{ es, code, t, s, back, act, blocks, rcards, bar, yo, ui, home, solo, salir, der }} />;
   const items = NAV.map((x) => x.length === 2 ? { isH: true, l: es ? x[0] : x[1] } : { isH: false, code: x[0], l: es ? x[1] : x[2], ic: x[3], href: x[4] });
   const B = blocks.filter((b): b is Bloque => !!b);
   if (M && B.some((b) => b.type === "chat")) lay.pb = B.some((b) => b.type === "chat" && !!b.adj) ? "170px" : "110px"; // 9t · con la foto elegida, el composer crece

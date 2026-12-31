@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ANIO, CALEF, CALENT, DUENO, EDAD, MASCOTAS, metaCasa, TIPO } from "@/lib/casa-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { HojaForma } from "../limpio/HojaForma";
+import { useLimpio } from "../limpio/Interruptor";
+import { Casa } from "./[id]/Casa";
+import type { ComponentProps } from "react";
 import type { MiCasa } from "@/lib/mi-casa";
 import { refrescar } from "@/lib/nativo/senal";
 import { Marco, useCuentaUi, type Bloque, type Campo, type Yo } from "../Marco";
@@ -15,20 +19,20 @@ type F = Record<"address" | "kind" | "tenure" | "beds" | "baths" | "sqft" | "yea
 const deCasa = (c: MiCasa | null, dir: string): F => ({ address: c?.address ?? dir, kind: c?.kind ?? "", tenure: c?.tenure ?? "", beds: c?.beds != null ? String(c.beds) : "", baths: c?.baths != null ? String(c.baths) : "", sqft: c?.sqft ? String(c.sqft) : "",
   year: c?.year ?? "", pets: c?.pets ?? "", heat: c?.heat ?? "", heatAge: c?.heatAge ?? "", wh: c?.wh ?? "", whAge: c?.whAge ?? "", access: c?.access ?? "" });
 
-export function Casas({ es, yo, casas, dirs, nueva }: { es: boolean; yo: Yo; casas: MiCasa[]; dirs: { id: string; t: string }[]; nueva: string | null }) {
+export function Casas({ es, yo, casas, dirs, nueva, det }: { det?: Omit<ComponentProps<typeof Casa>, "es" | "yo"> | null; es: boolean; yo: Yo; casas: MiCasa[]; dirs: { id: string; t: string }[]; nueva: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
+  const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition(), limpio = useLimpio();
   const [edita, setEdita] = useState<MiCasa | null>(null), [f, setF] = useState<F | null>(() => (dirs.some((d) => d.id === nueva) && !casas.some((c) => c.address === nueva) ? deCasa(null, nueva!) : null)), [err, setErr] = useState("");
   const libres = dirs.filter((d) => !casas.some((x) => x.address === d.id)); // una casa por dirección: la que ya tiene casa se edita, no se agrega encima
   const abrir = (c: MiCasa | null) => {
     if (!c && !libres.length) return router.push(`/cuenta/direcciones/nueva?volver=${encodeURIComponent("/cuenta/casas")}`);
-    setErr(""); setEdita(c); setF(deCasa(c, libres[0]?.id ?? "")); window.scrollTo(0, 0);
+    setErr(""); setEdita(c); setF(deCasa(c, libres[0]?.id ?? "")); if (!limpio) window.scrollTo(0, 0);
   };
   const cerrar = () => { setF(null); setEdita(null); setErr(""); };
   const guardar = () => { if (!f || ocupado) return; start(async () => {
     const r = await casaGuardar({ address: f.address, kind: f.kind, tenure: f.tenure, beds: f.beds ? Number(f.beds) : null, baths: f.baths ? Number(f.baths) : null, sqft: f.sqft ? Number(f.sqft) : null, year: f.year || null, pets: f.pets || null,
       heat: f.heat || null, heatAge: f.heatAge || null, wh: f.wh || null, whAge: f.whAge || null, access: f.access || null, mantener: !!edita }).catch(() => null);
-    if (!r?.ok) { setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); window.scrollTo(0, 0); return; }
+    if (!r?.ok) { setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); if (!limpio) window.scrollTo(0, 0); return; }
     cerrar(); ui.toast(E2("Casa guardada.", "Home saved.")); refrescar(router);
   }); };
   const usar = (c: MiCasa) => start(async () => { const r = await casaElegir(c.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu casa principal.", "Now your main home.")); refrescar(router); } else ui.toast(E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); });
@@ -41,7 +45,7 @@ export function Casas({ es, yo, casas, dirs, nueva }: { es: boolean; yo: Yo; cas
   const campo = (k: keyof F, t: string, l: [string, string, string][], opcional = true, h?: string): Campo => ({ k: t, opt: opcional ? E2("OPCIONAL", "OPTIONAL") : undefined, v: "", onV: () => undefined, chips: ch(k, l), h });
   const n = (l: string[]): [string, string, string][] => l.map((x) => [x.replace("+", ""), x, x]);
   const form: (Bloque | false)[] = f ? [
-    !!err && { type: "note", tone: "danger", ic: "warning", s: err },
+    !!err && { type: "note", tone: "danger", ic: "warning", s: err, fallo: limpio },
     { type: "form", fields: [
       { k: E2("DIRECCIÓN", "ADDRESS"), v: "", onV: () => undefined, chips: edita ? [{ l: edita.dir, on: true, onClick: () => pon("address", edita.address) }] : libres.map((d) => ({ l: d.t, on: f.address === d.id, onClick: () => pon("address", d.id) })),
         h: edita ? E2("Para otra dirección, agrega otra casa.", "For another address, add another home.") : undefined },
@@ -67,6 +71,17 @@ export function Casas({ es, yo, casas, dirs, nueva }: { es: boolean; yo: Yo; cas
     { type: "note", tone: "info", ic: "lock", s: E2("Tus casas, sus equipos y su historial son tuyos: el negocio solo ve la casa de su visita.", "Your homes, their equipment and history are yours: a business only sees the home for its own visit.") },
     casas.length > 0 && { type: "acts", btns: [[E2("Agregar casa", "Add home"), "primary", "plus", () => abrir(null)]], cols: "minmax(0,260px)" },
   ];
+  if (limpio) {
+    const agregar = { ic: "plus", l: E2("Agregar", "Add"), aria: E2("Agregar casa", "Add home"), on: () => abrir(null) }, v = det?.c;
+    const tuyas: Bloque = { type: "rows", rows: casas.map((c) => { const si = c.id === v?.id, op: [string, string, () => void][] = [...(c.viva ? [["edit", E2("Editar", "Edit"), () => abrir(c)] as [string, string, () => void]] : []), ...(c.def || !c.viva ? [] : [["check", E2("Usar primero", "Use first"), () => usar(c)] as [string, string, () => void]]), ["close", E2("Quitar casa", "Remove home"), () => quitar(c)]];
+      return { key: c.id, ic: "home", t: c.dir, tag: (!c.viva ? [E2("Sin dirección", "No address"), "danger"] : c.def ? [E2("Principal", "Main"), "action"] : null) as [string, string] | null, lin: [metaCasa(c, es).toLowerCase().replace(/ · /g, ", ").replace(/^./, (x) => x.toUpperCase()).replace(/\bi (?=own|rent)/, "I "), !c.viva ? E2("Borraste esta dirección", "You deleted this address") : null], chev: true,
+        on: () => (si ? ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: op }) : router.push(`/cuenta/casas?c=${c.id}`)) }; }) };
+    return (<>
+      {det && v ? <Casa key={v.id} {...det} es={es} yo={yo} uiDe={ui} arriba={[tuyas]} act={agregar} />
+        : <Marco es={es} code="USR-CASAS" back="/cuenta" t={E2("Mi casa", "My home")} s="" act={agregar} yo={yo} ui={ui} blocks={[casas.length ? tuyas : { type: "empty", ic: "home", t: E2("Sin casa guardada", "No home saved"), s: E2("Guárdala una vez y cada negocio llega preparado.", "Save it once and each business comes prepared."), cta: libres.length ? E2("Agregar casa", "Add home") : E2("Agregar tu dirección", "Add your address"), onCta: () => abrir(null) }]} />}
+      {f ? <HojaForma es={es} t={edita ? E2("Editar casa", "Edit home") : E2("Agregar casa", "Add home")} cerrar={cerrar} bloques={form} /> : null}
+    </>);
+  }
   return <Marco es={es} code="USR-CASAS" back="/cuenta" t={E2("Mi casa", "My home")} s={f ? (edita ? E2("EDITAR CASA", "EDIT HOME") : E2("AGREGAR CASA", "ADD HOME")) : E2("SUS EQUIPOS, SUS GARANTÍAS Y LO QUE TOCA", "ITS EQUIPMENT, WARRANTIES AND WHAT IS DUE")}
     act={f ? undefined : { ic: "plus", l: E2("Agregar", "Add"), on: () => abrir(null) }} blocks={f ? form : lista} yo={yo} ui={ui} />;
 }

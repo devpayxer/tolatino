@@ -12,6 +12,7 @@ import { cancelarPedido } from "../acciones";
 import { e2De } from "@/lib/encargos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
+import { conCentavos } from "../../../limpio/dinero";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,8 +63,11 @@ export function Cancelar({ p, es, limpio = false }: { p: PedidoVista; es: boolea
   const cobrado = !!g && ["captured", "partially_refunded"].includes(g.estado), titulo = libre ? (E ? E2("¿Cancelar el encargo?", "Cancel this special order?") : E2("¿Cancelar el pedido?", "Cancel this order?")) : E2("Ya no se puede cancelar", "It can no longer be cancelled");
   const gratis = E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.");
   const totalV = (E && cobrado) || g?.estado === "held" ? p.total : "$0"; // 23 dic · Al lado de «No pagas nada» no va el total del pedido.
-  if (limpio) return <CancelarNuevo p={p} es={es} libre={libre} t={titulo} d={gratis} box={box} error={error} motivo={motivo} elige={(k) => setMotivo(motivo === k ? null : k)} mots={MOT.map(([k, a, b]) => ({ k, l: es ? a : b }))} enviando={enviando} si={() => void si()} volver={volver}
-    vuelve={{ l: E && cobrado ? E2("Te devolvemos", "We refund") : g?.estado === "held" ? E2("Se libera", "Released") : E2("No pagas nada", "You pay nothing"), v: totalV, d: devuelve || (g?.estado === "held" ? E2(`De tu ${g.tarjeta ?? "tarjeta"}. No se te cobra nada.`, `From your ${g.tarjeta ?? "card"}. You are not charged.`) : "") }} siL={E2("Sí, cancelar", "Yes, cancel")} noL={E2("No, volver", "No, go back")} />;
+  // Con el dibujo nuevo, los mismos motivos y el mismo dinero dichos con sus palabras.
+  const tjL = g?.tarjeta?.replaceAll(" ·· ", " ") ?? E2("tarjeta", "card"), MOTL: [string, string, string][] = [["error", "Me equivoqué", "I made a mistake"], ["tarda", "Tarda mucho", "It takes too long"], ["ya", "Ya no lo quiero", "I don't want it anymore"], ["otra", "Otra cosa", "Something else"]];
+  if (limpio) return <CancelarNuevo p={p} es={es} libre={libre} t={titulo} d={E ? gratis : ""} box={box} error={error} motivo={motivo} elige={(k) => setMotivo(motivo === k ? null : k)} mots={MOTL.map(([k, a, b]) => ({ k, l: es ? a : b }))} enviando={enviando} si={() => void si()} volver={volver}
+    vuelve={{ l: E && cobrado ? E2("Te devolvemos", "We refund") : E2("Se te cobra", "You are charged"), v: E && cobrado ? conCentavos(p.total) : "$0", d: E && cobrado ? E2(`A tu ${tjL}, en 3 a 5 días hábiles.`, `To your ${tjL}, in 3 to 5 business days.`) + conE : g?.estado === "held" ? E2(`Los ${g.monto} apartados en tu ${tjL} se sueltan ahora.`, `The ${g.monto} held on your ${tjL} is released now.`) : E2("No pagaste nada en la app.", "You paid nothing in the app.") }}
+    escribir={() => router.push(`/cuenta/mensajes/${p.negocio.id}?op=${encodeURIComponent(p.numero)}`)} llamar={p.negocio.telefono ? () => { location.href = `tel:${p.negocio.telefono}`; } : null} />;
   return (
     <div data-pantalla="APP-NEG-PEDIDO-CANCELAR" className="min-h-dvh bg-paper pb-[180px] lg:pb-16">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:mx-auto lg:max-w-[720px] lg:border-none lg:bg-transparent lg:px-0 lg:pt-6">

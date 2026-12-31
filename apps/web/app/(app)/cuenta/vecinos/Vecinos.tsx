@@ -9,7 +9,7 @@ import type { Persona, PersonaB } from "@/lib/vecinos";
 import { vecBloquear, vecDeshacer, vecSeguir, vecSilenciar } from "../../comunidad/acciones";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { useRotulo } from "../limpio/Interruptor";
+import { useLimpio, useRotulo } from "../limpio/Interruptor";
 
 type L = "siguiendo" | "seguidores" | "bloqueados";
 type Item = (Persona | PersonaB) & { hecho?: boolean };
@@ -19,7 +19,7 @@ const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; yo: Yo; l: L; d: { items: Item[]; mas: string | null } | null; menor: boolean; pagina: boolean; rangos?: { es: string; en: string }[] }) {
   fijarRangos(rangos); // 5f: los nombres vigentes de los rangos (el equipo los puede renombrar)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const u = useRotulo();
+  const u = useRotulo(), limpio = useLimpio();
   const router = useRouter(), ui = useCuentaUi();
   const [items, setItems] = useState<Item[]>(d?.items ?? []);
   const poner = (id: string, f: (x: Item) => Item) => setItems((L) => L.map((x) => (x.id === id ? f(x) : x)));
@@ -30,6 +30,7 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
   };
   const chips: Bloque = { type: "chips", items: ([["siguiendo", E2("Siguiendo", "Following")], ["seguidores", E2("Seguidores", "Followers")], ["bloqueados", E2("Bloqueados y silenciados", "Blocked and muted")]] as [L, string][])
     .map(([k, t]) => ({ l: t, on: l === k, onClick: () => router.push(`/cuenta/vecinos?l=${k}`) })) };
+  if (limpio && chips.type === "chips") chips.items = chips.items.map((x, i) => (i === 2 ? { ...x, l: E2("Bloqueados", "Blocked") } : x));
   if (!d) {
     return <Marco es={es} code="USR-VECINOS" t={E2("Vecinos", "Neighbors")} s={E2("EN LA COMUNIDAD", "IN THE COMMUNITY")} yo={yo} ui={ui} blocks={[
       menor ? { type: "note", tone: "info", ic: "shield", t: E2("La Comunidad es para personas de 18 años o más", "The Community is for people 18 or older"), s: E2("Por eso no tienes listas de vecinos.", "That's why you have no neighbor lists.") }
@@ -64,5 +65,13 @@ export function Vecinos({ es, yo, l, d, menor, pagina, rangos }: { es: boolean; 
     items.length ? { type: "rows", rows: items.map(fila) } : { type: "empty", ic: l === "bloqueados" ? "ban" : "users", t: pagina ? E2("No hay más", "No more") : es ? vacio.es : vacio.en, s: E2("Encuentra vecinos en la Comunidad de tu ciudad.", "Find neighbors in your city's Community."), cta: pagina ? E2("Volver al principio", "Back to the top") : E2("Ir a la Comunidad", "Go to the Community"), onCta: () => router.push(pagina ? `/cuenta/vecinos?l=${l}` : "/comunidad") },
     d.mas ? { type: "more", l: E2("Ver más", "See more"), on: () => router.push(`/cuenta/vecinos?l=${l}&c=${encodeURIComponent(d.mas!)}`) } : null,
   ];
+  if (limpio) {
+    const NL: Bi = l === "siguiendo" ? { es: "Ves lo que publican en Comunidad.", en: "You see what they post in Community." } : l === "seguidores" ? { es: "Se pueden escribir. Si alguien te molesta, bloquéalo: no se entera.", en: "You can write to each other. If someone bothers you, block them: they won't know." } : { es: "No se ven ni se pueden escribir. No se enteran.", en: "You can't see or write to each other. They are not told." };
+    const filaL = (x: Item) => { const v = fila(x), a = v.acts[0], b = x as PersonaB & { hecho?: boolean }, sig = l !== "bloqueados" && x.yoSigo, n = primero(x.nombre);
+      const der: [string, () => void, "negro"?] | undefined = l === "bloqueados" ? (b.hecho ? [b.kind === "block" ? E2("Bloquear", "Block") : E2("Silenciar", "Mute"), a![2]] : [a![0], a![2]]) : sig ? [E2("Siguiendo", "Following"), () => void hacer(() => vecSeguir(x.id, false), E2(`Dejaste de seguir a ${n}`, `You unfollowed ${n}`), () => poner(x.id, (y) => ({ ...y, yoSigo: false })))]
+        : [E2("Seguir", "Follow"), () => void hacer(() => vecSeguir(x.id, true), E2(`Sigues a ${n}`, `You follow ${n}`), () => poner(x.id, (y) => ({ ...y, yoSigo: true }))), "negro"];
+      return { key: x.id, forma: "cir" as const, ph: x.foto, ini: x.nombre.slice(0, 1), t: x.nombre, lin: [marcaAnfitrion(x.anfitrion, es), x.lugar?.replace(/ · /g, ", ")], der, on: v.on }; };
+    return <Marco es={es} code="USR-VECINOS" t={E2("Vecinos", "Neighbors")} s="" yo={yo} ui={ui} blocks={[chips, { type: "note", s: es ? NL.es : NL.en }, items.length ? { type: "rows", rows: items.map(filaL) } : B[2]!, B[3] ?? null]} />;
+  }
   return <Marco es={es} code="USR-VECINOS" t={E2("Vecinos", "Neighbors")} s={E2("SIGUIENDO · SEGUIDORES · BLOQUEADOS", "FOLLOWING · FOLLOWERS · BLOCKED")} yo={yo} ui={ui} blocks={B} />;
 }

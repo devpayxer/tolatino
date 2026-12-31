@@ -3,7 +3,7 @@
 [data-lc] .sl-cab>svg{width:72px;height:72px;flex:none}
 [data-lc] .sl-cab>div{min-width:0;overflow-wrap:anywhere}
 [data-lc] .sl-cab small{color:var(--g);font-size:15px}
-[data-lc] .sl-cab h1{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:2px 0 0}
+[data-lc] .sl-cab :is(h1,h2){font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:2px 0 0}
 [data-lc] .sl-cab p{color:var(--g);margin-top:4px;line-height:1.4}
 [data-lc] .sl-cab .lf-est{margin-top:8px;display:inline-block}
 [data-lc] section>h2+.lc-gris{margin-top:6px}

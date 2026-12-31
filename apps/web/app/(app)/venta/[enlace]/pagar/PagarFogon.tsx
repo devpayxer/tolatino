@@ -19,11 +19,12 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { cuentaDelPago, elegirHora, pagarVenta } from "../acciones";
 import { Aviso, Button, caja, Cuando, Donde, Icon, K, momentoLargo, Reloj, Resumen, StepHeader, tx } from "../piezas";
 import { useReloj } from "../reloj";
+import { cargosF } from "../../../pago/limpio/cuenta-fecha";
 
 /* 30 dic (MG) · El dibujo nuevo, detrás de cliente.limpio: la misma lógica con otra vista, que solo se baja encendida. */
 const PagoNuevo = dynamic(() => import("../../../pago/limpio/Fecha").then((m) => m.PagoConFecha), { loading: () => null });
 
-type Props = { limpio?: { fotos: Record<string, string | null> } | null; pago0: PagoV; paso: 1 | 2; es: boolean; tarjeta: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; acepta: boolean };
+type Props = { limpio?: { fotos: Record<string, string | null>; relojMin: number } | null; pago0: PagoV; paso: 1 | 2; es: boolean; tarjeta: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; acepta: boolean };
 
 export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Props) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -34,6 +35,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Prop
   const [sel, setSel] = useState<string | null>(pago0.elegida);
   const [dia, setDia] = useState(() => pago0.horas.find((h) => h.id === pago0.elegida)?.fecha ?? pago0.horas.find((h) => !h.llena)?.fecha ?? pago0.horas[0]?.fecha ?? "");
   const [aviso, setAviso] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
+  const [eligiendo, setEligiendo] = useState(false), [faltaHora, setFaltaHora] = useState(false); // la app nueva: una sola página
   const [tip, setTip] = useState("p18"), [tipAmt, setTipAmt] = useState("");
   const [avisame, setAvisame] = useState(pago0.avisame);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(T?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(T?.tarjetas.find((t) => t.def) ?? T?.tarjetas[0] ?? null);
@@ -59,7 +61,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Prop
   };
   const txtReloj = useReloj(pago, () => void releer());
   // Paso 2 a domicilio: la cuenta se vuelve a pedir con la propina elegida.
-  useEffect(() => { if (paso === 2 && dl) void releer(); }, [paso, dl, tip, tipAmt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((paso === 2 || limpio) && dl) void releer(); }, [paso, dl, tip, tipAmt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const irEntrar = () => router.push(`/entrar?volver=${encodeURIComponent(`${ruta}/pagar`)}`);
   const continuar = async () => {
@@ -70,6 +72,23 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Prop
     enCurso.current = false; setOcupado(false);
     if (esFallo(r)) return setAviso(tx(r.msg, es));
     if (r.ok) return router.push(`${ruta}/pagar?paso=2`);
+    if (r.entrar || r.perfil) return irEntrar();
+    if (r.vencido) return fuera();
+    setAviso(tx(r.msg, es)); setSel(null); refrescar(router);
+  };
+
+  /* La app nueva, en una página: tocar una hora la aparta con la misma acción de «Continuar al pago» y vuelve a pedir la cuenta. */
+  const elegir = async (id: string, m: "pickup" | "delivery") => {
+    if (enCurso.current) return;
+    setSel(id); setFaltaHora(false); setError(null);
+    if (id === pago.elegida && m === pago.modo) return; // ya es la suya: no se vuelve a apartar
+    enCurso.current = true; setOcupado(true); setEligiendo(true);
+    const r = await conRed(() => elegirHora(enlace, { hora: id, modo: m }), { repetible: true });
+    enCurso.current = false;
+    if (!esFallo(r) && r.ok) await releer();
+    setOcupado(false); setEligiendo(false);
+    if (esFallo(r)) { setSel(pago.elegida); setModo(pago.modo); return setAviso(tx(r.msg, es)); }
+    if (r.ok) return;
     if (r.entrar || r.perfil) return irEntrar();
     if (r.vencido) return fuera();
     setAviso(tx(r.msg, es)); setSel(null); refrescar(router);
@@ -114,23 +133,28 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Prop
     ? E2(`Cancelas gratis hasta el ${momentoLargo(cancela, pago.venta.tz, true)}. Después, y si no ${dl ? "lo recibes" : "recoges"}, no se devuelve.`, `Free cancellation until ${momentoLargo(cancela, pago.venta.tz, false)}. After that, or if you don’t ${dl ? "receive it" : "pick up"}, there is no refund.`)
     : E2(`Ya no se puede cancelar sin costo. Si no ${dl ? "lo recibes" : "recoges"}, no se devuelve.`, `It can no longer be cancelled for free. If you don’t ${dl ? "receive it" : "pick up"}, there is no refund.`);
   const horaL = hora ? `${tx(diaTexto(hora.fecha), es).replace(/^./, (x) => x.toUpperCase()).split(",")[0]} ${tx(diaLargo(hora.fecha), es).split(" ").slice(1).join(" ")}, ${horaPared(hora.hora)}` : "";
-  const irDir = () => { const aqui = encodeURIComponent(`${ruta}/pagar?paso=2`); router.push(K0?.dir ? `/cuenta/direcciones?volver=${aqui}` : `/cuenta/direcciones/nueva?volver=${aqui}`); };
+  const irDir = () => { const aqui = encodeURIComponent(`${ruta}/pagar${limpio ? "" : "?paso=2"}`); router.push(K0?.dir ? `/cuenta/direcciones?volver=${aqui}` : `/cuenta/direcciones/nueva?volver=${aqui}`); };
   const nota = `${E2("Para tu pedido de ", "For your order of ")}${usd(c ? c.total : pago.sub)}. ${E2("Se cobra ahora.", "Charged now.")}`;
   const usar = (t: Tarjeta, nueva?: Tarjeta) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); };
   const titulo = paso === 1 ? E2("Hora", "Time") : E2("Pago", "Payment");
   const volver = () => (paso === 2 ? router.push(`${ruta}/pagar`) : router.push(ruta));
   const tipL = ([["p15", "15%"], ["p18", "18%"], ["p20", "20%"]] as const).map(([k, l]) => ({ k, l, m: usd(Math.round((pago.sub * Number(k.slice(1))) / 100)) }));
-  if (limpio) return <PagoNuevo es={es} pantalla="FOGON-PAGAR" paso={{ n: paso, titulo }} que={tx(pago.venta.titulo, es)} de={pago.negocio.nombre} volver={volver} reloj={txtReloj} dl={dl}
-    modo={paso === 1 && pago.venta.recoge && pago.venta.lleva ? { k: modo, elegir: setModo } : null} cuando={paso === 1 ? { horas: pago.horas, dia, sel, onDia: (f) => { setDia(f); setSel(null); }, onSel: setSel } : null}
-    fija={paso === 2 && horaL ? { t: horaL, d: dl ? E2("Te lo llevan", "Delivered to you") : E2("Lo recoges", "You pick it up"), cambiar: () => router.push(`${ruta}/pagar`) } : null}
-    lugar={(paso === 1 ? modo === "delivery" : dl) ? (paso === 1 ? { t: E2("A tu dirección", "To your address"), d: E2("La confirmas en el siguiente paso, con el envío y el total.", "You confirm it in the next step, with delivery and the total.") } : null) : { t: zona, d: zonaS }}
-    dir={paso === 2 && dl ? { t: K0?.dir ? K0.dir.street : E2("Agrega tu dirección", "Add your address"), d: K0?.dir ? K0.dir.apt ?? "" : E2("A dónde te lo llevan", "Where to deliver"), hay: !!K0?.dir, ir: irDir } : null}
-    lineas={lineas.map((l, i) => ({ ...l, sum: l.sum.replaceAll(" · ", ", "), foto: limpio.fotos[pago.lineas[i]!.p] ?? null }))} mas={() => router.push(ruta)}
-    propina={paso === 2 && pago.pidePropina ? { ops: tipL, k: tip, otra: tipAmt, monto: c ? usd(c.propina) : null, elegir: setTip, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); } } : null}
-    pago={paso === 2 ? { tarjeta, declinada, abrir: () => setHoja(true), abierta: hoja, cerrar: () => setHoja(false), tarjetas, modo: T?.modo ?? null, pk: T?.pk ?? null, nota, usar } : null}
-    avisame={paso === 2 ? { on: avisame, cambia: () => setAvisame(!avisame) } : null} cargos={faltaEnvio ? cargosSinEnvio : cargos} total={faltaEnvio ? null : usd(c ? c.total : pago.sub)} cancela={paso === 2 ? cancelaT : null} acepta={paso === 2 && acepta}
-    errores={paso === 2 ? [pago.carrito.ok ? null : tx(pago.carrito.msg, es), error] : []} aviso={aviso} hojas={V.hoja}
-    boton={paso === 1 ? { t: E2("Continuar al pago", "Continue to payment"), m: null, off: !sel || ocupado, onClick: () => void continuar() } : { t: ocupado ? E2("Enviando…", "Sending…") : E2("Pagar", "Pay"), m: c && !ocupado ? usd(c.total) : null, off: !puede || ocupado, onClick: () => void pagar() }} />;
+  if (limpio) {
+    // Una sola página: la hora se aparta al tocarla (la misma acción de «Continuar») y el botón de pagar dice lo que falta.
+    const lista = !!sel && sel === pago.elegida && modo === pago.modo, sinCuenta = modo !== pago.modo, dom = modo === "delivery";
+    const paga = () => { if (sel) return void pagar(); setFaltaHora(true); document.querySelector("[data-cuando]")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); };
+    return <PagoNuevo es={es} pantalla="FOGON-PAGAR" que={tx(pago.venta.titulo, es)} de={pago.negocio.nombre} volver={() => router.push(ruta)} reloj={{ txt: txtReloj, total: limpio.relojMin * 60 }} dl={dom}
+      modo={pago.venta.recoge && pago.venta.lleva ? { k: modo, envio: dl && c ? (c.envio ? usd(c.envio) : E2("Gratis", "Free")) : null, elegir: (k) => { if (enCurso.current || k === modo) return; setModo(k); if (sel) void elegir(sel, k); } } : null}
+      cuando={{ horas: pago.horas, dia, sel, onDia: (f) => { if (f === dia) return; setDia(f); setSel(null); }, onSel: (id) => void elegir(id, modo), falta: faltaHora && !sel }} fija={null}
+      lugar={dom ? null : { t: pago.negocio.casa || !pago.negocio.direccion ? pago.negocio.zona : pago.negocio.direccion, d: pago.negocio.casa || !pago.negocio.direccion ? E2("La dirección exacta te sale al pagar", "You get the exact address when you pay") : pago.negocio.nombre }}
+      dir={!dom ? null : sinCuenta ? { t: E2("A tu dirección", "To your address"), d: E2("La confirmas al escoger la hora", "You confirm it when you pick the time"), hay: false, ir: null } : { t: K0?.dir ? K0.dir.street : E2("Agrega tu dirección", "Add your address"), d: K0?.dir ? K0.dir.apt ?? "" : E2("A dónde te lo llevan", "Where to deliver"), hay: !!K0?.dir, ir: irDir }}
+      lineas={lineas.map((l, i) => ({ ...l, sum: l.sum.replaceAll("× ", " ").replaceAll(" · ", ", ").replaceAll("“", "«").replaceAll("”", "»"), foto: limpio.fotos[pago.lineas[i]!.p] ?? null }))} mas={() => router.push(ruta)}
+      propina={dom && !sinCuenta && pago.pidePropina ? { ops: tipL, k: tip, otra: tipAmt, monto: c ? usd(c.propina) : null, elegir: setTip, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); } } : null}
+      pago={{ tarjeta, declinada, abrir: () => setHoja(true), abierta: hoja, cerrar: () => setHoja(false), tarjetas, modo: T?.modo ?? null, pk: T?.pk ?? null, nota, usar }}
+      avisame={{ on: avisame, cambia: () => setAvisame(!avisame) }} cargos={sinCuenta || !c ? [[E2("Comida", "Food"), usd(pago.sub)], [E2("Delivery, servicio e impuesto", "Delivery, service and tax"), sinCuenta ? E2("Al escoger la hora", "When you pick the time") : E2("Según la dirección", "Based on address")]] : cargosF(c, E2, dl)} total={sinCuenta || !c ? null : usd(c.total)}
+      cancela={lista ? cancelaT : null} acepta={acepta} errores={[sel && !sinCuenta && !pago.carrito.ok ? tx(pago.carrito.msg, es) : null, error]} aviso={aviso} hojas={V.hoja}
+      boton={{ t: ocupado && !eligiendo ? E2("Enviando", "Sending") : E2("Pagar", "Pay"), m: c && !sinCuenta ? usd(c.total) : null, off: ocupado || (!!sel && (!lista || !puede)), onClick: paga }} />;
+  }
 
   const izq1 = (
     <>

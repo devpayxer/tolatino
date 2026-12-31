@@ -8,13 +8,15 @@ import { metaCasa } from "@/lib/casa-comun";
 import { garantiaDetalle, mesesTexto, type Bi } from "@/lib/confianza-comun";
 import { LIM_NUM, leerDinero, malEscrito, tecleo, usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { useAhora } from "@/lib/ahora";
+import { HojaForma } from "../../limpio/HojaForma";
 import type { Apunte, CitaCasa, Equipo, MiCasa, Pagina, TipoEquipo } from "@/lib/mi-casa";
 import { refrescar } from "@/lib/nativo/senal";
 import type { RecCasa } from "@/lib/recordatorios-casa";
-import { cajaFecha } from "../../fechas";
+import { cajaFecha, diaL } from "../../fechas";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../../Marco";
 import { apunteGuardar, apunteQuitar, apuntesMas, equipoGuardar, equipoQuitar, histMas, recCasaApagar, recCasaAplazar, recCasaBuscar, recCasaCrear, recCasaHecho } from "../acciones";
-import { useRotulo } from "../../limpio/Interruptor";
+import { useLimpio, useRotulo } from "../../limpio/Interruptor";
 
 const caja = (ymd: string, es: boolean) => cajaFecha(`${ymd}T12:00:00Z`, "UTC", es);
 const fechaL = (ymd: string, es: boolean) => { const c = caja(ymd, es); return es ? `${c.dd} ${c.mo} ${ymd.slice(0, 4)}` : `${c.mo} ${c.dd}, ${ymd.slice(0, 4)}`; };
@@ -24,20 +26,20 @@ const enMeses = (hoy: string, n: number) => { const [y, m, d] = hoy.split("-").m
 type Modo = null | { k: "equipo"; id: string | null } | { k: "anotar" } | { k: "rec"; equipo: Equipo | null };
 const EQ0 = { kind: "", nombre: "", marca: "", modelo: "", anio: "", garantia: "", nota: "" };
 
-export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }: { es: boolean; /* el día de la persona (hoy_de_persona), no el del navegador */ hoy: string; yo: Yo; c: MiCasa; tipos: TipoEquipo[]; equipos: Equipo[]; recs: RecCasa[]; gars: CitaCasa[]; hist: Pagina<CitaCasa>; serv: Pagina<Apunte> }) {
+export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv, arriba, act, uiDe }: { arriba?: Bloque[] /* dibujo nuevo: tus casas */; act?: { l: string; ic: string; on: () => void; aria?: string }; uiDe?: ReturnType<typeof useCuentaUi>; es: boolean; /* el día de la persona (hoy_de_persona), no el del navegador */ hoy: string; yo: Yo; c: MiCasa; tipos: TipoEquipo[]; equipos: Equipo[]; recs: RecCasa[]; gars: CitaCasa[]; hist: Pagina<CitaCasa>; serv: Pagina<Apunte> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), OPC = E2("OPCIONAL", "OPTIONAL");
-  const u = useRotulo();
-  const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
+  const u = useRotulo(), limpio = useLimpio(), ahora = useAhora(), uiMia = useCuentaUi(), ui = uiDe ?? uiMia;
+  const router = useRouter(), [ocupado, start] = useTransition();
   const [modo, setModo] = useState<Modo>(null), [err, setErr] = useState(""), [eq, setEq] = useState(EQ0), [an, setAn] = useState({ que: "", fecha: "", costo: "", nota: "", equipo: "" }), [rc, setRc] = useState({ que: "", fecha: "", cada: "" });
   const [masH, setMasH] = useState<CitaCasa[]>([]), [sigH, setSigH] = useState<string | null | undefined>(undefined), [masS, setMasS] = useState<Apunte[]>([]), [sigS, setSigS] = useState<string | null | undefined>(undefined);
   const citas = [...hist.filas, ...masH.filter((z) => !hist.filas.some((q) => q.numero === z.numero))], sH = sigH === undefined ? hist.sigue : sigH;
   const props = [...serv.filas, ...masS.filter((z) => !serv.filas.some((q) => q.id === z.id))], sS = sigS === undefined ? serv.sigue : sigS;
-  const abrir = (m: Modo) => { setErr(""); setModo(m); window.scrollTo(0, 0); };
+  const abrir = (m: Modo) => { setErr(""); setModo(m); if (!limpio) window.scrollTo(0, 0); };
   const nomEq = (e: Equipo) => e.nombre ?? nm(e.t);
   const CASI = E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.");
   /* Guardar con la misma forma: error arriba del formulario, o aviso y de vuelta a la casa. */
   const guardar = (f: () => Promise<{ ok: true } | { ok: false; msg: Bi }>, listo: string, fin?: () => void) => { if (ocupado) return; start(async () => { const r = await f().catch(() => null);
-    if (!r?.ok) { setErr(r ? nm(r.msg) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); window.scrollTo(0, 0); return; }
+    if (!r?.ok) { setErr(r ? nm(r.msg) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); if (!limpio) window.scrollTo(0, 0); return; }
     fin?.(); setModo(null); ui.toast(listo); refrescar(router); }); };
   const toca = (f: () => Promise<{ ok: boolean }>, listo: string) => { if (ocupado) return; start(async () => { const r = await f().catch(() => null); ui.toast(r?.ok ? listo : CASI); refrescar(router); }); };
 
@@ -62,7 +64,7 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
   const mas = <T,>(sig: string | null, f: (s: string) => Promise<{ ok: true; filas: T[]; sigue: string | null } | { ok: false }>, pon: (filas: T[], sigue: string | null) => void): Bloque | false => !!sig && { type: "more", l: ocupado ? E2("Cargando…", "Loading…") : E2("Ver más", "Show more"),
     on: () => { if (!ocupado) start(async () => { const r = await f(sig).catch(() => null); if (r?.ok) pon(r.filas, r.sigue); else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } };
   const pie = (l: string, on: () => void): Bloque => ({ type: "acts", btns: [[l, "primary", "check", on, ocupado], [E2("Volver", "Back"), "secondary", "chevronLeft", () => abrir(null)]], cols: "repeat(2,minmax(0,220px))" });
-  const malo: Bloque | false = !!err && { type: "note", tone: "danger", ic: "warning", s: err };
+  const malo: Bloque | false = !!err && { type: "note", tone: "danger", ic: "warning", s: err, fallo: limpio };
 
   const fEquipo = (id: string | null): (Bloque | false)[] => [malo, { type: "form", fields: [
     { k: E2("¿QUÉ ES?", "WHAT IS IT?"), v: "", onV: () => undefined, chips: tipos.map((t) => ({ l: nm(t.t), on: eq.kind === t.key, onClick: () => { setEq({ ...eq, kind: t.key }); setErr(""); } })) },
@@ -108,6 +110,31 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
     mas<Apunte>(sS, (s) => apuntesMas(c.id, s), (l, s) => { setMasS([...masS, ...l]); setSigS(s); }),
   ];
   const blocks = modo?.k === "equipo" ? fEquipo(modo.id) : modo?.k === "anotar" ? fAnotar : modo?.k === "rec" ? fRec(modo.equipo) : ver;
+  if (limpio) {
+    /* 31 dic (MJ) · El dibujo: tu casa, lo que toca, sus equipos y el historial juntos; lo de llenar, en hojas. */
+    const opc = (l: [string, string, () => void][], t = E2("Opciones", "Options")) => ui.setHoja({ title: t, yes: "", onYes: () => undefined, opciones: l }), dl = (ymd: string) => diaL(ymd, yo.tz, es, ahora), dia = (ymd: string) => diaL(ymd, yo.tz, es, ahora, true), por = <T extends { key?: string }>(L: T[], k: string) => L.find((x) => x.key === k)!;
+    const FR = recs.map(filaRec), FE = equipos.map(filaEq), IC: Record<string, string> = { [E2("Buscar quien lo haga", "Find someone")]: "search", [E2("Ya lo hice", "Done")]: "check", [E2("En 2 semanas", "In 2 weeks")]: "clock", [E2("No me avises", "Stop")]: "close", [E2("Recordármelo", "Remind me")]: "bell", [E2("Editar", "Edit")]: "edit", [E2("Quitar", "Remove")]: "close" };
+    const aOpc = (a: Fila["acts"]) => (a ?? []).map(([l, , on]): [string, string, () => void] => [IC[l] ?? "check", l === E2("En 2 semanas", "In 2 weeks") ? E2("Recordármelo en 2 semanas", "Remind me in 2 weeks") : l === E2("No me avises", "Stop") ? E2("No me avises más de esto", "Stop reminding me about this") : l, on]);
+    const L: (Bloque | false)[] = [...(arriba ?? []),
+      { type: "sec", t: E2("Lo que toca", "What is due"), a: E2("Nuevo", "New"), onA: () => nuevoRec(null) },
+      recs.length ? { type: "rows", rows: recs.map((r): Fila => { const a = por(FR, r.id).acts!; return { key: r.id, ic: "clock", t: nm(r.titulo), tag: r.toca ? [E2("Ya toca", "Due now"), "pro"] : null, lin: [r.toca && r.cada ? E2(`Cada ${r.cada} ${r.cada === 1 ? "mes" : "meses"}`, `Every ${r.cada} ${r.cada === 1 ? "month" : "months"}`) : dl(r.aplazado ?? r.fecha)],
+        ...(r.toca ? { acts: [[a[0]![0], "negro", a[0]![2]], a[1]!, [E2("Más", "More"), "secondary", () => opc(aOpc(a.slice(2)))]] as [string, string, () => void][] } : { chev: true, on: () => opc(aOpc(a)) }) }; }) } : { type: "note", s: E2("Todo al día.", "All up to date.") },
+      { type: "sec", t: E2("Equipos", "Equipment"), a: E2("Agregar", "Add"), onA: nuevoEq },
+      equipos.length ? { type: "rows", rows: equipos.map((e): Fila => ({ key: e.id, ic: "bolt", forma: "cir", t: nomEq(e), lin: [`${[e.nombre ? nm(e.t) : "", e.marca, e.modelo, e.anio].filter(Boolean).join(" ")}${e.marca || e.modelo || e.nombre || e.anio ? ". " : ""}${e.garantia ? (e.garantiaViva ? E2(`Garantía hasta el ${dia(e.garantia)}`, `Warranty until ${dia(e.garantia)}`) : E2(`La garantía venció el ${dia(e.garantia)}`, `Warranty ended ${dia(e.garantia)}`)) : E2("Sin garantía anotada", "No warranty logged")}`, e.nota], chev: true, on: () => opc(aOpc(por(FE, e.id).acts), nomEq(e)) })) } : { type: "note", s: E2("Todavía no hay equipos.", "No equipment yet.") },
+      { type: "sec", t: E2("Historial", "History"), a: E2("Lo hice yo", "I did it myself"), onA: nuevoAn },
+      citas.length || props.length ? { type: "rows", rows: [...props.map((x): Fila => ({ key: x.id, ic: "check", forma: "cir", t: x.que, lin: [`${dl(x.ymd)}, ${E2("lo hiciste tú", "you did it")}${x.costo ? `. ${usd(x.costo)}` : ""}`, x.nota], chev: true,
+          on: () => opc([["close", E2("Quitar del historial", "Remove from history"), () => { setMasS((z) => z.filter((q) => q.id !== x.id)); toca(() => apunteQuitar(x.id), E2("Quitado del historial", "Removed from the history")); }]]) })),
+        ...citas.map((x): Fila => { const g = x.garantia; return { key: x.numero, ic: "wrench", forma: "cir", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}`), lin: [`${x.negocio}, ${dia(x.ymd)}${x.total > 0 ? `. ${precioCitaL(x.total, x, es)}` : ""}`, g ? (g.vigente ? E2(`Garantía hasta el ${dia(g.hasta)}`, `Warranty until ${dia(g.hasta)}`) : E2(`La garantía venció el ${dia(g.hasta)}`, `Warranty ended ${dia(g.hasta)}`)) : null] }; })] } : { type: "note", s: E2("Todavía no hay nada anotado.", "Nothing logged yet.") },
+      ...ver.filter((b) => b && b.type === "more"),
+      gars.length > 0 && { type: "sec", t: E2("Usar una garantía", "Use a warranty") },
+      gars.length > 0 && { type: "rows", rows: gars.map((x): Fila => ({ key: x.numero, ic: "shield", forma: "cir", t: nm(x.svc) || E2("Servicio", "Service"), lin: [`${x.negocio}, ${E2(`hasta el ${dia(x.garantia!.hasta)}`, `until ${dia(x.garantia!.hasta)}`)}`, nm(garantiaDetalle(x.garantia!))], chev: true, on: () => router.push(`/cita/${x.numero}/ayuda`) })) },
+    ];
+    const tm = modo?.k === "equipo" ? (modo.id ? E2("Editar equipo", "Edit item") : E2("Agregar equipo", "Add item")) : modo?.k === "anotar" ? E2("Lo hice yo", "I did it myself") : E2("¿Qué te recordamos?", "What should we remind you?");
+    return (<>
+      <Marco es={es} code="USR-CASAS" back={arriba ? "/cuenta" : "/cuenta/casas"} t={arriba ? E2("Mi casa", "My home") : c.dir} s="" act={act} yo={yo} ui={ui} blocks={L} />
+      {modo ? <HojaForma es={es} t={tm} cerrar={() => abrir(null)} bloques={blocks} /> : null}
+    </>);
+  }
   return <Marco es={es} code="USR-CASAS" back="/cuenta/casas" t={c.dir} yo={yo} ui={ui} blocks={blocks}
     s={modo?.k === "equipo" ? (modo.id ? E2("EDITAR EQUIPO", "EDIT ITEM") : E2("AGREGAR EQUIPO", "ADD ITEM")) : modo?.k === "anotar" ? E2("LO HICE YO", "I DID IT MYSELF") : modo?.k === "rec" ? E2("NUEVO RECORDATORIO", "NEW REMINDER") : metaCasa(c, es)} />;
 }

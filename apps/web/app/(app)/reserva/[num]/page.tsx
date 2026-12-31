@@ -10,7 +10,9 @@ import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaReserva } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
-import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { db } from "@/lib/db";
+import { CARA_NEG } from "@/lib/foto-se-ve";
+import { yoMarco } from "../../cuenta/yo";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu reservación · To'Latino", "Your reservation · To'Latino");
@@ -36,5 +38,6 @@ export default async function Page({ params }: { params: Promise<{ num: string }
     ]);
   }
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Estado limpio={limpio} dib={limpio ? <DibujoCliente k="k-citas" n={96} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaReserva(r)} es={lang === "es"} limpio={limpio} />} r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
+  const [yoM, cara] = limpio ? await Promise.all([yoMarco(u, lang === "es"), db().query<{ f: string | null }>(`select ${CARA_NEG("b")} as f from businesses b where b.id = $1`, [r.negocio.id]).then((x) => x.rows[0]?.f ?? null)]) : [null, null];
+  return <><Estado limpio={limpio} yoM={yoM} cara={cara} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaReserva(r)} es={lang === "es"} limpio={limpio} />} r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
 }
