@@ -2769,6 +2769,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 ## 30 dic · Cliente nuevo (LV, MG), secciones 2 y 5: la página del negocio — lo que quedó anotado
 - [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` sigue apagado. Antes de encenderlo hay que pasar al dibujo nuevo las pruebas que leen la página de hoy (la lista está en el plan `cliente-nuevo-seccion-2.md`); apagado siguen igual. No se quita ninguna.
 - [ ] **→ 9b** · (Cliente nuevo, del dibujo, sin dato en el servidor) Guardar un carro o una casa, «Avísame cuando vuelva» y «Avísame cuando quede libre», subasta e ITIN por carro, el mapa de las paradas del camión, el reloj del Fogón que abre pronto, la foto de quien escribe la reseña y las fotos de vecinos.
+- [ ] **→ 9b** · (Cliente nuevo) Sin ver en pantalla porque la base de pruebas no los tiene: pieza por encargo, cambiar la hora de una cita, visita de garantía, fila de clínica encendida, inscripción con depósito y el aviso «Ya tienes un turno».
+- [ ] **→ 9b** · (Cliente nuevo) Iglesias: la próxima misa se calcula con el horario y no sabe de cierres ni vacaciones; la lista de fechas debe venir del servidor.
 - [ ] **→ 9b** · (menor, ya estaba) Mayoreo: «Cancelas gratis hasta …» puede enseñar una hora que ya pasó si recoges a menos de 24 horas.
 - [ ] **→ 9b** · (menor, ya estaba, textos) «Elige el sesión» y «Elige el temporada» en inscripción, «1 semanas», «Faltan 1 días» en la fiesta de hoy, y la guardería con beca que dice «$0 al mes» junto a «Total gratis».
 - [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.
