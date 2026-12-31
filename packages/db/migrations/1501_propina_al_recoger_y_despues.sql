@@ -16,6 +16,10 @@ begin
     return new;
   end if;
   select * into o from operations where id = new.operation_id;
+  -- C-8a · La propina de un evento con comida tiene sus propias reglas (payments_propina_catering, 1492). Solo pasa si esas reglas están puestas y encendidas.
+  if o.kind = 'private_event' and exists (select 1 from pg_trigger t where t.tgrelid = 'public.payments'::regclass and t.tgname = 'payments_propina_catering' and t.tgenabled in ('O', 'A')) then
+    if catering_de(o.id) then return new; end if;
+  end if;
   if o.id is null or o.kind <> 'order' or o.user_id <> new.user_id or o.business_id <> new.business_id then raise exception 'propina: ese pedido no es de quien la deja' using errcode = '23514', hint = 'propina_ajena'; end if;
   if new.fee_cents <> 0 or coalesce(new.service_cents, 0) <> 0 then raise exception 'propina: va entera, sin comisión ni cargo' using errcode = '23514', hint = 'propina_forma'; end if;
   if new.amount_cents not between 100 and 10000 then raise exception 'propina: de $1 a $100' using errcode = '23514', hint = 'propina_monto'; end if;

@@ -18,6 +18,8 @@ const bien = require('../lib/alreves-casos.cjs')('propinaUnaVez', [
   ['apps/web/lib/stripe-eventos.ts', 'if (p && p.kind !== "tip") await', 'if (p) await', 'no es el cobro del pedido'],
   [AC, 'if (p.disputa) return no(', 'if (false) return no(', 'sin disputa'],
   [AC, 'idem: `adm-${x.clave}`', 'idem: `adm-${Date.now()}`', 'una vez por toque'],
+  [M, " and exists (select 1 from pg_trigger t where t.tgrelid = 'public.payments'::regclass and t.tgname = 'payments_propina_catering' and t.tgenabled in ('O', 'A')) then", ' then', 'solo si sus reglas'],
+  [M, 'if catering_de(o.id) then return new; end if;', 'return new;', 'solo deja pasar sin mirar'],
   [M, 'o.user_id <> new.user_id or ', '', 'que el pedido sea suyo'],
   [M, 'new.fee_cents <> 0 or ', '', 'que vaya sin comisión'],
 ]);
