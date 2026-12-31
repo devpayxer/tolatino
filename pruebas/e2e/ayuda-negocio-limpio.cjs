@@ -50,8 +50,11 @@ const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia
     const claro = await o.evaluate(() => { const f = [...document.querySelectorAll('.lc-fcon')]; return f.length === 5 && f.every((e) => getComputedStyle(e).display === 'flex' && e.getBoundingClientRect().height >= 44); }); ok(claro, 'sus cinco opciones son renglones que se tocan bien');
     for (const p of [o, od]) {
       await p.goto(`${B}/soporte/compa`); await clic(p.getByText('Mi cuenta', { exact: true }).last()); ok(await contiene(p, 'Alguien entró a mi cuenta') && !(await texto(p)).includes('Un pago o cobro'), 'al escoger, las opciones se van y quedan las que siguen');
-      await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('mi tarjeta es 4242 4242 4242 4242'); await clic(btn(p, 'Enviar'));
-      ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, 'mi tarjeta es [tapado]') && !(await texto(p)).includes('4242'), 'un dato que no se comparte: avisa, y el número se ve tapado');
+      for (const [dicho, malo] of [['mi tarjeta es 4242 4242 4242 4242', /4242/], ['mi contraseña es Sol#Luna y mi pedido es 12345678', /Sol#Luna|12345678/], ['pago 4242 4242 4242 4242 quiero hablar con una persona', /4242/]]) {
+        await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill(dicho); await clic(btn(p, 'Enviar'));
+        ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, '[tapado]') && !malo.test(await p.evaluate(() => document.body.textContent)), 'lo que no se comparte: avisa, y no queda en la página');
+        if (/persona/.test(dicho)) ok(await contiene(p, 'Tu caso pasó a Soporte') && await p.locator('details').count() === 1 && /\[tapado\]/.test(await p.locator('details').textContent()), 'el resumen del caso también lo lleva tapado');
+      }
       ok(await espera(() => p.evaluate(() => { const g = [...document.querySelectorAll('.lc-cp-m > *')].pop().getBoundingClientRect(), c = document.querySelector('.lc-cp-p').getBoundingClientRect(); return g.bottom <= c.top + 1; })), 'y lo último que dijo queda a la vista'); await bien(p, 'compa-tapado');
       await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('huele a gas en mi casa'); await clic(btn(p, 'Enviar'));
       ok(await contiene(p, 'llama al 911 ahora') && !!(await vis(p.locator('a[href="tel:911"]'))), 'en una emergencia, el 911 se toca'); await bien(p, 'compa-emergencia');

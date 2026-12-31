@@ -70,6 +70,11 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
   const mostrar = (r: TurnoOk & { ir?: string | null }, dicho: string[]) => {
     conv.current = r.conversacion;
     const b: Blq[] = [];
+    // App nueva: si el servidor avisó «No compartas eso», ese mensaje se tapa entero aquí también (burbuja, y resumen del caso de este turno y de los que sigan).
+    if (r.aviso && Marco) {
+      dicho = [...dicho.slice(0, -1), "[tapado]"];
+      setTh((x) => { const u = x.findLastIndex((y) => y.k === "qa"); return x.map((y, i) => (i === u ? { k: "qa", t: "[tapado]" } : y)); });
+    }
     if (r.aviso) b.push({ k: "sys", t: L(r.aviso).toUpperCase() });
     b.push({ k: "note", t: r.texto, src: fuenteDe(r) });
     if (r.accion?.tipo === "cancel_request") {
@@ -163,11 +168,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
     if (Marco && i < ultimo && ["kinds", "pay", "acct", "oplist", "reasons", "chips"].includes(b.k)) return null;
     switch (b.k) {
       case "sys": return <C.CompaSysLine key={i} nombres={[op0?.negocio, ...(ops ?? []).map((o) => o.negocio)]}>{b.t}</C.CompaSysLine>;
-      case "qa": {
-        // App nueva: si el servidor avisó «No compartas eso», tu mensaje también se ve tapado (el servidor ya lo guardó así).
-        const s = th[i + 1], avisado = !!Marco && s?.k === "sys" && /^(NO COMPART|DON.T SHARE)/.test(s.t), sin = avisado ? b.t.replace(/\d[\d\s-]{1,}\d/g, "[tapado]") : b.t;
-        return <C.CompaUserMsg key={i}>{avisado && sin === b.t ? "[tapado]" : sin}</C.CompaUserMsg>;
-      }
+      case "qa": return <C.CompaUserMsg key={i}>{b.t}</C.CompaUserMsg>;
       case "note": return <C.CompaMsg key={i} fuente={b.src} rol={i === 0 && !conSesion ? "invitado" : i === (op0 ? 1 : 0) ? (op0 ? "pregunta" : "hola") : undefined} source={b.src ? (b.src.href
         ? <a href={b.src.href} data-fuente={b.src.slug} style={{ color: "var(--tl-action)", textDecoration: "none" }}>{`${b.src.label} · ${(b.src.titulo ?? "").toUpperCase()}`}</a> : b.src.label) : undefined}>{b.t}</C.CompaMsg>;
       case "ctx": return <C.CompaSlot key={i}><C.RequestCard label={b.op.grupo === "pedido" ? E2("SOBRE ESTE PEDIDO", "ABOUT THIS ORDER") : E2("SOBRE ESTA OPERACIÓN", "ABOUT THIS ITEM")}
