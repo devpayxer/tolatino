@@ -43,22 +43,24 @@ const igual = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].
     cierra(); pedido('pending'); pedido('pending'); await abrir(d, ruta);
     const bt = d.locator('main').getByRole('button', { name: 'Aceptar', exact: true }); await hidratado(bt.first()); ok(await bt.count() === 2, `${cual} ${ruta}: cada pedido nuevo trae su «Aceptar»`);
     const punto = async (l) => { const c = await l.boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; }, a = await punto(bt.first()), b = await punto(bt.nth(1));
-    let corta = true, mandadas = 0;
-    const lento = async (r) => { const q = r.request(); if (q.method() === 'POST' && q.headers()['next-action']) { mandadas++; if (corta) return r.abort(); } else if (!q.headers().rsc) return r.fallback(); await new Promise((x) => setTimeout(x, 3000)); await r.continue().catch(() => {}); };
-    // Al abrir, el panel manda sus propias acciones y Next las lleva una detrás de otra: el toque espera a que contesten. Se corta la red cuando ya contestaron; si no, se corta la equivocada.
-    const envios = [], anota = (que) => (q) => { if (q.method() === 'POST' && q.headers()['next-action']) envios.push(`${Date.now() % 1e6} ${que}`); }, oyen = [['request', anota('sale')], ['requestfinished', anota('contesta')], ['requestfailed', anota('se corta')]];
-    await d.waitForLoadState('networkidle'); for (const [e, f] of oyen) d.on(e, f);
-    await d.route('**/*', lento);
+    // El corte y la espera van en el fetch de la página: en WebKit (iPhone SE) la ruta de Playwright no alcanzaba este envío y el servidor contestaba (CI 52917907469: 0 cortadas; lo mismo que en a2-ui-panel).
+    // Antes de cortar se espera a las acciones que el panel manda al abrir: Next las lleva una detrás de otra y se cortaría la equivocada.
+    await d.waitForLoadState('networkidle');
+    await d.evaluate(() => { const f = window.fetch, dormir = () => new Promise((x) => setTimeout(x, 3000)); window.__red = { corta: true, mandadas: 0, suelta: () => { window.fetch = f; } }; window.fetch = async function (u, o) {
+      const h = new Headers(o?.headers ?? (u instanceof Request ? u.headers : undefined));
+      if (h.has('next-action')) { window.__red.mandadas++; if (window.__red.corta) throw new TypeError('Load failed'); } else if (!h.has('rsc')) return f.apply(window, arguments);
+      await dormir(); return f.apply(window, arguments); }; });
+    const mandadas = () => d.evaluate(() => window.__red.mandadas);
     try {
-      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }).catch(async (e) => { throw new Error(`${cual} ${ruta}: el aviso no sale · mandadas ${mandadas} · ${envios.join(', ') || 'ningún envío'} · toque en ${a.map(Math.round)}, botón en ${(await punto(bt.first())).map(Math.round)}, ${await bt.first().isEnabled() ? 'encendido' : 'apagado'} · ${e.message.split('\n')[0]}`); }); await d.waitForTimeout(700);
-      ok(mandadas === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); corta = false;
+      await d.mouse.click(...a); await d.getByText(/Se cortó la conexión/).first().waitFor({ timeout: 5000 }).catch(async (e) => { throw new Error(`${cual} ${ruta}: el aviso no sale · mandadas ${await mandadas()} · aceptados ${aceptados()} · toque en ${a.map(Math.round)}, botón en ${(await punto(bt.first())).map(Math.round)}, ${await bt.first().isEnabled() ? 'encendido' : 'apagado'} · ${e.message.split('\n')[0]}`); }); await d.waitForTimeout(700);
+      ok(await mandadas() === 1 && !aceptados() && await bt.first().isEnabled(), `${cual} ${ruta}: si el envío falla, lo dice y el botón se suelta`); await d.evaluate(() => { window.__red.corta = false; });
       await d.mouse.click(...a); await d.mouse.click(...b); await d.mouse.click(...a);
       for (let i = 0; i < 80 && (await bt.count()) !== 1; i++) { await d.mouse.click(...(i % 9 === 4 ? b : a)); await d.waitForTimeout(100); }
       ok(await bt.count() === 1, `${cual} ${ruta}: la lista se volvió a pintar sin el aceptado`);
       for (let i = 0; i < 6; i++) { await d.mouse.click(...a); await d.waitForTimeout(150); } // sigue tocando el mismo sitio, donde ya está la otra persona
-      await d.waitForTimeout(4000); ok(mandadas === 2 && aceptados() === 1, `${cual} ${ruta}: tocar sin parar acepta un solo pedido (${mandadas - 1} enviado, ${aceptados()} aceptado)`);
+      await d.waitForTimeout(4000); const M = await mandadas(); ok(M === 2 && aceptados() === 1, `${cual} ${ruta}: tocar sin parar acepta un solo pedido (${M - 1} enviado, ${aceptados()} aceptado)`);
       await bt.first().click(); for (let i = 0; i < 40 && aceptados() < 2; i++) await d.waitForTimeout(250); ok(aceptados() === 2, `${cual} ${ruta}: después de la pausa, el otro se acepta con un toque`);
-    } finally { await d.unroute('**/*', lento); }
+    } finally { await d.evaluate(() => window.__red?.suelta()).catch(() => {}); }
   };
   const pagina = async (tel, vp = { width: 1440, height: 900 }) => { const p = await (await br.newContext({ viewport: vp, locale: 'es-US' })).newPage(); p.on('pageerror', (e) => errores.push(e.message)); await entrar(p, tel); return p; };
   try {
