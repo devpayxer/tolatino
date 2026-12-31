@@ -3,11 +3,11 @@
 Rama `claude/keen-mccarthy-tnz3yq`. Autos está **cerrada** (decisión KV): lo que aparezca va a LAUNCH, salvo un fallo de verdad.
 
 ## Lo primero al volver
-Nada abierto a medias. Los tres últimos encargos están entregados a Integración y **ninguno está servido**; esta sesión no toca `main`.
+Nada abierto a medias. Los tres últimos encargos están entregados a Integración y S-153 ya está servida (432f4b2a8, 31 dic); **los otros dos, no**. Esta sesión no toca `main`.
 
 | Pieza | Commit | Paquete | Migraciones |
 |---|---|---|---|
-| Seguridad · S-153 | `9cd2ba8b2aa8af65a297aeb4706adaa5424cab3b` | 20 | ninguna |
+| Seguridad · S-153 | `9cd2ba8b2aa8af65a297aeb4706adaa5424cab3b` | 20, servida | ninguna |
 | Seguridad · S-155 (va encima de S-153) | `930c820fbcf86ac531e955edaa4653e49c9b2d09` (sustituye a `db436ccf9`) | 21 | ninguna |
 | «No ha llegado nadie» (Hogar y Auto a domicilio) | `f75836673c32fe1ee8e4fa3ce6c4be3c88cdcfb1` | 22 | 1472 |
 
@@ -25,7 +25,7 @@ Un renglón de auditoría de una clase nueva (`target_kind`) no sube sin clasifi
 ## Probado y no probado
 - **S-155:** tipos y guardianes en verde; «al revés» 191 de 191; `s99-delicado` 910 de 910, también sobre base recién sembrada; 25 pruebas vecinas en verde (`din9t10`, a la segunda: la primera tropezó con una devolución que otra prueba dejó en esta base). Regla vieja contra nueva en 6625 renglones: ninguno deja de taparse. Las vecinas corrieron en `f11bc195f`; después cambió una línea del guardián. Leída por otro modelo hasta el commit final.
 - **S-153 y «No ha llegado nadie»:** comprobadas en esta máquina; el detalle está en su commit y en su plan.
-- **Sin probar:** ninguna de las tres ha pasado por el CI ni se ha visto servida. `s99-delicado` mira lo que contesta el servidor, no la pantalla.
+- **Sin probar:** S-155 y «No ha llegado nadie» no han pasado por el CI ni se han visto servidas; se toman sueltas sobre 432f4b2a8 sin choques. `s99-delicado` mira lo que contesta el servidor, no la pantalla.
 
 ## Espera al fundador (no frena)
 - OK o ajuste a las cinco pantallas de «No ha llegado nadie» y a la regla del depósito.
