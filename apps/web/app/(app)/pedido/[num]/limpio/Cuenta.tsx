@@ -11,7 +11,7 @@ export function CuentaPedido({ p, es, lineas = true }: { p: PedidoVista; es: boo
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [ver, setVer] = useState(false), m = conCentavos;
   const cargo = (l: string) => <button type="button" className="lf-kvb" aria-expanded={ver} onClick={() => setVer((x) => !x)}>{l}<Ico n="ayu" s={16} /></button>;
   return (<>
-    {lineas ? <>{p.lineas.map((l, i) => <Kv key={i} data-linea="" k={<>{l.q} {l.name}{l.sum ? <small>{(es ? l.sum.replace(/“([^”]*)”/g, "«$1»") : l.sum).replaceAll(" · ", ", ")}</small> : null}</>} v={m(l.price)} />)}<hr className="lf-kvl" /></> : null}
+    {lineas ? <>{p.lineas.map((l, i) => <Kv key={i} data-linea="" k={<>{p.encargo?.clase === "semana" ? null : `${l.q} `}{l.name}{l.sum ? <small>{(es ? l.sum.replace(/“([^”]*)”/g, "«$1»") : l.sum).replaceAll(" · ", ", ")}</small> : null}</>} v={m(l.price)} />)}<hr className="lf-kvl" /></> : null}
     <Kv k={E2("Comida", "Food")} v={m(p.sub)} />{p.envio ? <Kv k="Delivery" v={p.envio === usd(0) ? E2("Gratis", "Free") : m(p.envio)} /> : null}
     {p.servicio ? <Kv data-cargo-servicio="" k={cargo(E2("Servicio", "Service"))} v={m(p.servicio)} /> : null}{p.pequeno ? <Kv data-pedido-pequeno="" k={cargo(E2("Pedido pequeño", "Small order fee"))} v={m(p.pequeno)} /> : null}<Kv k={E2("Impuesto", "Tax")} v={m(p.tax)} />
     {p.propina ? <Kv k={E2("Propina", "Tip")} v={m(p.propina)} /> : null}{p.cupon ? <Kv data-cupon-linea="" verde k={E2(`Cupón ${p.cupon.code}`, `Coupon ${p.cupon.code}`)} v={`−${m(p.cupon.monto)}`} /> : null}

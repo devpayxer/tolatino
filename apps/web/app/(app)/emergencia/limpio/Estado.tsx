@@ -46,7 +46,7 @@ export function UrgLimpia(p: { s: SolicitudVista; es: boolean; auto: boolean; k:
                     : k === "exp" ? [E2("Nadie pudo ir", "Nobody could come"), p.cabeza?.d ?? E2(`${s.plazo === 1 ? "Pasó el minuto" : `Pasaron los ${s.plazo} minutos`}. No se cobró nada.`, `The ${s.plazo} ${s.plazo === 1 ? "minute" : "minutes"} passed. Nothing was charged.`)]
                       : k === "sent" ? [E2("Buscando quién vaya", "Finding someone to come"), `${n ? `${E2(`Le avisamos a ${n} ${n === 1 ? "negocio" : "negocios"}.`, `We told ${n} ${n === 1 ? "business" : "businesses"}.`)} ` : ""}${E2(`Tienen ${s.plazo} ${s.plazo === 1 ? "minuto" : "minutos"}.`, `They have ${s.plazo} ${s.plazo === 1 ? "minute" : "minutes"}.`)}`]
                         : [p.cabeza?.t ?? E2("Cerrada", "Closed"), p.cabeza?.d ?? E2("Ya no hay una visita en camino. Si todavía necesitas ayuda, pide otra.", "There is no visit on the way. If you still need help, ask for another.")];
-  const dir = urg?.direccion && !(urg.direccion.negada && urg.st === "taken") && urg.st !== "cancelled" ? urg.direccion : null, donde = (p.auto ? s.lugar?.texto : s.form.casa?.dir) ?? "", con = viva || nadieAhi, paso = llego ? 2 : c?.paso === "road" || tarda ? 1 : 0;
+  const dir = urg?.direccion && !(urg.direccion.negada && urg.st === "taken") && urg.st !== "cancelled" ? urg.direccion : null, donde = (p.auto ? s.lugar?.texto : s.form.casa?.dir) ?? "", con = viva || nadieAhi, paso = llego || nadieAhi ? 2 : c?.paso === "road" || tarda ? 1 : 0;
   const mandado: [string, string | null | undefined][] = [[E2("Qué pasa", "What is going on"), nm(s.svc)], [E2("Dónde", "Where"), donde], [E2("Referencia", "Reference"), p.auto ? s.lugar?.ref : null], [E2("Vehículo", "Vehicle"), s.form.veh?.t], ...(s.form.resp ?? []).map((r): [string, string] => [nm(r.q).replace(/[¿?]/g, ""), r.a]), [E2("Detalle", "Details"), s.form.nota], [E2("Cómo entrar", "How to get in"), s.form.acceso], [E2("Lo llevan a", "They take it to"), s.form.dest],
     [E2("La salida", "The call-out"), con && salida ? `${salida}${acc?.recargo ? E2(`, con ${usd(acc.recargo)} de recargo`, `, with a ${usd(acc.recargo)} surcharge`) : ""}` : k === "sent" && s.destinos.some((x) => x.precio) ? E2(`Hasta ${usd(Math.max(...s.destinos.map((x) => x.precio ?? 0)))}`, `Up to ${usd(Math.max(...s.destinos.map((x) => x.precio ?? 0)))}`) : null], [E2("Enviada", "Sent"), (s.enviadaBi ? nm(s.enviadaBi) : s.enviada).replace(" · ", ", ")]];
   const err = error ?? p.error;
@@ -56,7 +56,7 @@ export function UrgLimpia(p: { s: SolicitudVista; es: boolean; auto: boolean; k:
       <div className="lf-dosc"><div className="lf-izq">
         {fin ? null : <Aviso911 t={nm(s.linea911)} es={es} />}
         <div className="ur-tit" data-screen-label="Pre-estimado · estado"><h2>{cab[0]}</h2><p>{cab[1]}</p></div>
-        {con && !fin && !nadieAhi ? <PasosLf l={E2("Cómo va", "Progress")} pasos={[E2("Aceptó", "Accepted"), E2("En camino", "On the way"), E2("Llegó", "Arrived")]} ya={paso} avance={llego ? 1 : 0.55} /> : null}
+        {con && !fin ? <PasosLf l={E2("Cómo va", "Progress")} pasos={[E2("Aceptó", "Accepted"), E2("En camino", "On the way"), E2("Llegó", "Arrived")]} ya={paso} avance={llego ? 1 : 0.55} /> : null}
         {err ? <AvisoLf tono="ro" alerta caja={verAviso} t={err} /> : null}
         {p.cambio ? <div className="lf-caja"><CambioLimpio p={p.cambio} es={es} ocupado={ocupado} onSi={p.onSi} onNo={p.onNo} /></div> : null}
         {tarda || nadieAhi || llego ? <div className="sl-deci" data-pieza="urgencia-botones">

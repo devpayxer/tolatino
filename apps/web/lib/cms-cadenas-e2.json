@@ -19098,6 +19098,7 @@
   {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-233272200d6a","es":"Dáselo solo cuando tengas tu pedido en la mano.","en":"Give it only once your order is in your hands.","max_len":80,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},
   {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-26960f960cd5","es":"El contacto es por el enlace de DoorDash: no se comparte su teléfono","en":"Contact goes through the DoorDash link: their phone number is not shared","max_len":110,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},
   {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-58157741d6c4","es":"No, cancelar gratis","en":"No, cancel for free","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},
+  {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-5fc9d6e7afb1","es":"Se entrega en la mano.","en":"It is handed to you.","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},
   {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-69f43c5b1f54","es":"Estrellas","en":"Stars","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},
   {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-70603fb9edea","es":"Entregado por DoorDash","en":"Delivered by DoorDash","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},
   {"id":"APP-PEDIDO-LIMPIO-VISTA.e2-713741ec8256","es":"No se arregló. Que lo revise To’Latino","en":"Not solved. Ask To’Latino to review it","max_len":60,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/limpio/Vista.tsx"]},

@@ -88,7 +88,7 @@ export function PedidoNuevo(d: DatosPedido) {
       <div className="lf-dosc"><div className="lf-izq">
         {arriba}
         <div className="lp-tit">{d.hora && !d.hora.fin ? <p className="lp-lleg">{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}
-          <h2>{d.t}</h2>{d.sub ? <p>{d.sub}</p> : null}{d.hora?.fin ? <p>{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}{d.guarda ? <p data-guarda="" data-fuerte="">{d.guarda}</p> : null}{d.mas ? <p data-mas-min="" data-fuerte="">{d.mas}</p> : null}</div>
+          <h2>{d.t}</h2>{d.sub ? <p>{d.sub}</p> : null}{d.hora?.fin && !d.sub?.includes(d.hora.v) ? <p>{d.hora.k} <span data-eta="">{d.hora.v}</span></p> : null}{d.guarda ? <p data-guarda="" data-fuerte="">{d.guarda}</p> : null}{d.mas ? <p data-mas-min="" data-fuerte="">{d.mas}</p> : null}</div>
         {d.franja}
         {d.tarde ? <TardeLimpia numero={p.numero} t={d.tarde} es={es} pago={p.pago} negocio={n.nombre} /> : null}
         {d.avisos.map((a) => <AvisoLf key={a.boton + a.t} data-aviso-ayuda="" tono="av" t={a.t}><button type="button" className="lc-b2" onClick={() => d.ve(a.href)}>{a.boton}</button></AvisoLf>)}
@@ -106,7 +106,7 @@ export function PedidoNuevo(d: DatosPedido) {
           {fotoDD ? <button type="button" className="lc-b2 lp-anc" onClick={() => window.open(fotoDD, "_blank", "noopener,noreferrer")}><Ico n="img" s={19} />{E2("Ver la foto de la entrega", "See the delivery photo")}</button> : null}</div> : null}
         {foto && !(fin && dl) ? <button type="button" className="lc-b2 lp-anc" onClick={() => window.open(foto, "_blank", "noopener")}><Ico n="img" s={19} />{E2("Ver la foto de la entrega", "See the delivery photo")}</button> : null}
         {ENT?.seguimiento && !cerrado && !fin ? <button type="button" className="lc-b2 lp-anc" onClick={() => window.open(ENT.seguimiento!, "_blank", "noopener,noreferrer")}><Ico n="mapa" s={19} />{DD ? E2("Seguir en el mapa", "Follow on the map") : E2(`Seguir en ${ENT.ext ?? "la app"}`, `Track on ${ENT.ext ?? "the app"}`)}</button> : null}
-        {E?.entrega && !cerrado && !fin ? <p data-franja className="lf-leg">{E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}</p> : null}
+        {E?.entrega && !cerrado && !fin ? <p data-franja className="lf-leg">{d.sub?.includes(E.para) ? E2("Se entrega en la mano.", "It is handed to you.") : E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}</p> : null}
         {llegar ? <button type="button" className="lc-b2 lp-anc" onClick={llegar}><Ico n="giro" s={19} />{E2("Cómo llegar", "Directions")}</button> : null}
         {E && d.cancela ? <><button type="button" className="lc-b2 lp-anc" onClick={() => d.ve(`/pedido/${p.numero}/cancelar`)}>{d.cancela.l}</button><p className="lf-leg">{d.cancela.d}</p></> : null}
         <MiAyuda d={d} />
