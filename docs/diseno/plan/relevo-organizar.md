@@ -24,13 +24,14 @@ Lee: `CLAUDE.md`, las filas LP a MM de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 - Las pantallas de Comida 3 y 4 están paradas: sus dibujos no están aprobados (MJ). Cuando él las pida, van sobre la pantalla de pagar nueva.
 - Varias secciones apagadas comparten una verificación completa (MG). Una completa tarda ~75 min y no cruza 04:40–05:30 UTC. Solo una subida a la vez.
 - `cliente.limpio` sigue apagado. `panel.limpio` se enciende solo en el sandbox (MM); en producción, apagado hasta su OK.
+  Lo enciende e77f9df70 al servirse. Su completa 52872581052 falló solo en dos pruebas ajenas (`panel-guarda`, `semana-motor`); Integración las arregla y repasa. El fundador dijo que espera: avisarle al servirse, con Sabor Dominicano y capturas.
 - Los carriles escriben solo al cerrar algo, si algo falla de verdad o si falta una decisión.
 - Siguiente libre: migración 1474 (con 1480 a 1519 repartidas), fila MN, número S-153. Los da esta sesión.
 - No se afloja, quita ni salta ninguna prueba ni guardián. Un cambio del CI va solo.
 
 ## Lo que sigue
 1. Panel: encenderlo en el sandbox con el bloque de `contenido.sql` (MM), comprobarlo servido y decirle qué mirar. Cinco detalles los lleva el carril Panel. Después, contarle «Dejar de recibir nuevos».
-2. Cerrar secciones 1 a 4 del cliente (la 1, 5753fc500, comparada el 31 dic: Inicio y Negocios casi iguales, Buscar y textos no; volvió con 17 puntos y el criterio ML), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
+2. Cerrar secciones 1 a 4 del cliente (la 1, 67583b32a, comparada el 31 dic: SÍ, es la misma pantalla; quedan cinco retoques cortos y después sus pruebas; la 7 tiene el SÍ de Revisión y le faltan lectura de otro modelo y capturas), con «dibujo y construido» juntos, Revisión de lo sensible y una completa común.
 3. Repartir los rojos que queden en la nocturna: archivo-oculto, entrada-panel, equipo-un-dia, vi4b, adm4y, ana4z, ayu4z, res4z.
 4. Paquetes 2 a 4 del panel; luego Belleza (KY, dos partes).
 5. Que Comida enseñe su recorrido final entero.
