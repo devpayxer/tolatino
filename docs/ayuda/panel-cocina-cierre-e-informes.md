@@ -11,7 +11,7 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 - **Tope cada 15 minutos (Pro):** cuántos pedidos o platos saca tu cocina. Cuando se llena, el cliente ve la primera hora con sitio antes de pagar.
 - **Cierre del día:** lo vendido, impuesto, envíos, propinas, efectivo del local y de cada repartidor, comisión y devuelto. Sale de tus pedidos; no se escribe a mano. Para todos los planes.
 - **Informes (Pro):** por hora, por día, por día de la semana y por canal, hasta 92 días, comparado con el período anterior.
-- **Clientes:** cuánto y cada cuánto te piden, sus platos de siempre y una nota de tu equipo, hasta 300 letras. Si el negocio cambia de dueño, el nuevo empieza con sus propios clientes y notas.
+- **Clientes:** cuánto y cada cuánto te piden, sus platos de siempre y una nota de tu equipo, hasta 300 letras. Si el negocio cambia de dueño, el nuevo empieza con sus propios clientes y notas. Un pedido hecho antes del cambio cuenta para el dueño de antes, aunque se entregue y se pague en efectivo después: no sale en el cierre del nuevo.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -39,7 +39,7 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 - **Limit every 15 minutes (Pro):** orders or items. When full, customers see the first open time before paying. Accepted orders don't move.
 - **End of day:** sales, tax, delivery, tips, cash, fees and refunds, taken from your orders. All plans. Your day starts at 4 AM unless you change it, so late-night sales count for the night before. A refund counts on the day it's made. Open orders are listed apart.
 - **Reports (Pro):** by hour, day, weekday and channel, up to 92 days.
-- **Clients:** how much and how often they order, and a team note up to 300 characters. Clients don't see it on their page, but it is in their data file if they ask. If the business changes owner, the new one starts with their own clients and notes.
+- **Clients:** how much and how often they order, and a team note up to 300 characters. Clients don't see it on their page, but it is in their data file if they ask. If the business changes owner, the new one starts with their own clients and notes. An order placed before the change counts for the previous owner, even if it is delivered and paid in cash afterward: it does not show in the new owner's daily close.
 - **Tips left later** come in full, with no commission. If your driver delivered it, we tell you it's theirs.
 - **Orders for someone else** show that person's name, phone and note on that order only.
 - Each feature turns on city by city.
