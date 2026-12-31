@@ -126,3 +126,6 @@
 [data-lc] .cl-datos .cl-kv>span,[data-lc] .cl-mod .cl-kv>span{flex:none}
 [data-lc] .cl-datos+.cl-gris{margin-top:12px}[data-lc] .cl-chips+.cl-gris{margin-top:10px}
 [data-lc] .cl-invita{padding:10px 0 0;gap:4px}[data-lc] .cl-invita>svg{width:120px;height:120px}[data-lc] .cl-invita h2{font-size:25px;margin:10px 0 6px}[data-lc] .cl-invita p{margin-top:6px;font-size:15px}[data-lc] .cl-invita .lf-cod{margin-top:32px}[data-lc] .cl-invita .lf-cod b{letter-spacing:.02em}
+/* Filas con interruptor o «Siempre», y Nombre con Apellido en la computadora: las medidas del modelo. */
+[data-lc] .cl-filas:has(.cl-sw)>.cl-r:not([data-neo]){min-height:62px;padding:10px 0;box-sizing:border-box;display:grid;align-items:center}
+@media(min-width:1024px){[data-lc] .cl-form:has(>[data-medio]):not(:has(>div:not([data-medio]))){max-width:520px}}
