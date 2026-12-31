@@ -16,7 +16,7 @@ Lee: `CLAUDE.md`, las filas LP a MN de DECISIONES, `docs/VELOCIDAD.md`, `docs/di
 | Comida 3 | `claude/carril-comida-3` | catering, chef, barra sin alcohol, mesa con QR (MH); migraciones 1480 a 1499 |
 | Comida 4 | `claude/carril-comida-4` | pedir y cocinar mejor, carteras, informes y recorrido final (MH); 1500 a 1519 |
 | Integración | `claude/integracion` | junta y sube los paquetes con la herramienta; el 19 está servido (05e4b89e8, 936 migraciones); después la 20 (rol de la app en las pruebas), sola, y la 21 (secciones 1 a 4 y retoques del panel) |
-| Autos y Hogar (session_01CAVQodp2AEAVLcdfbh3G7d) | `claude/keen-mccarthy-tnz3yq` | «No ha llegado nadie» tras «Llegué», solo servidor; 1472 y 1473. La pantalla de «Tu cita» la coloca Cliente B |
+| Autos y Hogar (session_01CAVQodp2AEAVLcdfbh3G7d) | `claude/keen-mccarthy-tnz3yq` | «No ha llegado nadie» tras «Llegué», solo servidor: listo en 5fbae1bcd (informado; sin CI). Usa la 1472; la 1473 queda libre. Falta: relectura de Revisión (el código cambió después de la firma de Sonnet), lectura de País y la pantalla de Cliente B. Puede subir sin esa pantalla. Ojo: si el equipo da por resuelta la alerta de una visita parada tras «Sí estuve», el depósito se queda con el negocio (la alerta lo advierte) |
 | Servicios, Revisión, Panel, Fogón | sus ramas | esperan encargo; Revisión lee lo sensible |
 
 ## Reglas de reparto en vuelo
