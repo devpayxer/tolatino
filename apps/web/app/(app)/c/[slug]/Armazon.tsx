@@ -26,7 +26,7 @@ export type ArmazonProps = {
   filtros: CuerpoFiltrosProps; chips: ChipMarcado[]; limpiarTodo: string; atajos: Atajo[];
   n: number; rango: string; pagina: number; paginas: number; hrefPagina: (p: number) => string; cards: TarjetaVista[];
   ordenOpciones: { id: string; label: string; href: string }[]; orden: Orden; mapaHref: string; extraAcciones?: ReactNode;
-  vacio?: ReactNode; semillas: { items: { id: string; name: string; address: string | null; phone: string | null }[]; titulo: string; sub: string; sinReclamar: string; esTuyo: string; reclamalo: string; llamar: string };
+  vacio?: ReactNode; semillas: { items: { id: string; name: string; address: string | null }[]; titulo: string; sub: string; sinReclamar: string; esTuyo: string; reclamalo: string };
 };
 
 export function Armazon(p: ArmazonProps) {
@@ -63,7 +63,7 @@ export function Armazon(p: ArmazonProps) {
         ? <div data-lista={p.clave}>{tarjetas}</div>
         : <div data-lista={p.clave} style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>{tarjetas}</div>)}
       {pag}
-      <SemillasComida items={p.semillas.items} titulo={p.semillas.titulo} sub={p.semillas.sub} sinReclamar={p.semillas.sinReclamar} esTuyo={p.semillas.esTuyo} reclamalo={p.semillas.reclamalo} llamar={p.semillas.llamar} />
+      <SemillasComida items={p.semillas.items} titulo={p.semillas.titulo} sub={p.semillas.sub} sinReclamar={p.semillas.sinReclamar} esTuyo={p.semillas.esTuyo} reclamalo={p.semillas.reclamalo} es={es} />
     </div>);
   const enlaceAtajo = (a: Atajo) => (
     <EnlaceCat key={a.id} href={a.href} aria-current={a.on ? "true" : undefined} className="inline-flex flex-none items-center rounded-full border px-3.5 text-[13px] font-bold"

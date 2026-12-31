@@ -50,10 +50,11 @@ const shot = async (p, n, full = true) => { await p.waitForTimeout(450); await p
   // D. Crear semilla desde Recomendaciones (su propia recomendación) → fila en la categoría
   const REC = 'Colmado Semilla ' + TA.slice(-4);
   await p.goto(B + '/recomendar'); await p.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').fill(REC);
-  await (await hidratado(p.getByText('Comida y Bebidas', { exact: true }))).click(); await p.getByPlaceholder('Calle o dirección').fill('30 E Broad St');
+  await (await hidratado(p.getByText('Comida y Bebidas', { exact: true }))).click(); await p.getByPlaceholder('Calle o dirección').fill('30 E Broad St'); await p.getByLabel('Teléfono o Instagram del negocio').fill('(570) 555-0177');
   await p.getByText('Soy cliente', { exact: true }).click(); await p.getByText('Enviar recomendación').click(); await p.getByText('Recomendación enviada').waitFor();
   await a.goto(B + '/admin/colas?cola=rec'); await (await hidratado(a.getByText(REC, { exact: true }).first())).click(); await t(a, 'Crear semilla').click(); await a.locator('text=/Semilla creada/').waitFor();
   ok(sql(`select count(*) from seed_listings s join recommendations r on r.seed_id = s.id where s.name = '${REC}' and r.status = 'seeded'`) === '1', `«Crear semilla»: «${REC}» queda como semilla (sin reclamar) y la recomendación como sembrada`);
+  ok(sql(`select (r.contact_phone is not null)::text || '|' || (s.phone is null)::text from seed_listings s join recommendations r on r.seed_id = s.id where s.name = '${REC}'`) === 'true|true', 'el contacto que dejó quien recomienda se queda con el equipo: no pasa a la semilla');
   const v = await (await mob()).newPage(); watch(v, 'vecino'); await v.goto(B + '/c/comida'); await hidratado(v.locator('text=SIN RECLAMAR').first()); await v.locator('text=SIN RECLAMAR').first().scrollIntoViewIfNeeded(); // 21 dic · antes de hidratar, el elemento se reemplaza a medio gesto («not attached to the DOM», CI 50772768633) await v.waitForTimeout(500); await v.locator('text=SIN RECLAMAR').first().screenshot({ path: OUT + 'j8-semilla-m.png' }).catch(() => {});
   await shot(v, 'j8b-categoria-m.png', false);
   // El documento privado: sin permiso no se ve

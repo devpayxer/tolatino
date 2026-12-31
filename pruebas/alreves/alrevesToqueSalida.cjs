@@ -31,7 +31,7 @@ const VIEJA = 'cuenta el toque con una acción del servidor y sale de la página
 const casos = [
   [FI, 'contarToque(f.id, "call", "ficha"); location.href = `tel:', 'void registrarToque(f.id, "call", "ficha"); location.href = `tel:', VIEJA],
   [TN, 'contarToque(b.id, "call", origen);\n      location.href', 'void registrarToque(b.id, "call", origen);\n      location.href', VIEJA],
-  [CA, 'contarToqueSemilla(x.id, "categoria"); location.href', 'void registrarToqueSemilla(x.id, "categoria"); location.href', VIEJA],
+  [CA, 'contarToqueSemilla(x.id, "categoria"); router.push', 'void registrarToqueSemilla(x.id, "categoria"); location.href = "/publica"; router.push', VIEJA],
   [MA, 'contarToque(b.id, "directions", "mapa"); abrirComoLlegar(', 'void registrarToque(b.id, "directions", "mapa"); abrirComoLlegar(', VIEJA],
   [FN, 'contarToque(f.id, "share", "ficha"); if ((await compartirNativo(', 'void registrarToque(f.id, "share", "ficha"); if ((await compartirNativo(', VIEJA],
   [AC, '/* «Avísame cuando haya»', 'export async function registrarToque(id: string, kind: string, origen: string): Promise<void> {\n  if (!(await mismoOrigen())) return;\n  void id; void kind; void origen;\n}\n\n/* «Avísame cuando haya»', 'vuelve a existir una acción del servidor que cuenta toques'],
