@@ -7,7 +7,7 @@ import { usd } from "@/lib/dinero-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { Ctx } from "../Panel";
 import { reqRow } from "../Pedidos";
-import { comoLlega } from "./Pedidos";
+import { comoLlega, junta } from "./Pedidos";
 import { Sugeridas } from "./Funciones";
 
 const HORA = /^\d{1,2}(:\d\d)? (AM|PM)$/;
@@ -22,13 +22,13 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
   const { E2, es, d } = c, bs = bloques.filter((b): b is Bloque => !!b), ver = E2("Ver", "See"), at = E2("Atrás", "Back");
   const E: Espera[] = [];
   for (const x of c.ped?.hoy?.vivos ?? []) {
-    const abrir = () => ir(`/hoy/pedidos?det=ped:${x.numero}`), n = nombreVisible(x.who, es), s = `${es ? x.lineas.es : x.lineas.en}. ${comoLlega(c, x)}.`;
+    const abrir = () => ir(`/hoy/pedidos?det=ped:${x.numero}`), n = nombreVisible(x.who, es), s = `${junta(es ? x.lineas.es : x.lineas.en, comoLlega(c, x))}.`;
     if (x.st === "pend") E.push({ key: `ped:${x.numero}`, k: "pedidos", t: n, s, abrir, a: reqRow(c, x).acts?.[0] ?? { l: x.trae?.alergia ? E2("Contestar", "Reply") : ver, onClick: abrir } });
     else if (x.falta) E.push({ key: `lleva:${x.numero}`, k: "entrega", t: E2(`¿Quién le lleva a ${n.split(" ")[0]}?`, `Who takes ${n.split(" ")[0]}’s order?`), s, abrir, a: { l: E2("Escoger", "Pick"), onClick: abrir } });
   }
   /* Una fila que pide algo (en su bloque va marcada para actuar) sube a «Te espera»; el resto de su bloque se queda en su sitio. */
   const sube = (x: Fila, msj = false) => { const p = conPersona(x), abrir = () => x.onClick?.(), a = x.acts?.find((z) => z.v === "primary") ?? x.acts?.[0], tg = x.tag && !a && !msj ? frase(x.tag) : "", pide = tg.endsWith("?"); // una pregunta («¿Ya llegaste?») va primero: al final se cortaba en el teléfono
-    E.push({ key: x.key ?? `${x.t}|${x.s}`, k: msj ? "msj" : ICONOS[x.icon ?? ""] ?? "pedidos", t: p.t, s: `${pide ? `${tg} ` : ""}${p.p.join(", ")}${tg && !pide ? `. ${tg}` : ""}`, abrir, a: a ?? { l: msj ? E2("Contestar", "Reply") : ver, onClick: abrir } }); };
+    E.push({ key: x.key ?? `${x.t}|${x.s}`, k: msj ? "msj" : ICONOS[x.icon ?? ""] ?? "pedidos", t: p.t, s: pide ? `${tg} ${p.p.join(", ")}`.trim() : junta(p.p.join(", "), tg), abrir, a: a ?? { l: msj ? E2("Contestar", "Reply") : ver, onClick: abrir } }); };
   const agenda: Fila[] = [], avisos: Bloque[] = [], resto: Bloque[] = []; let saludo = "", visto = false;
   for (const b of bs) {
     if (b.lim === "saludo" && b.type === "head") { saludo = b.t; continue; }
