@@ -18875,6 +18875,7 @@
   {"id":"APP-PUBLICA-LIMPIO-PASO3.e2-770f6ef98d04","es":"Como lo llaman tus clientes","en":"What your customers call it","max_len":50,"locked":false,"n":2,"donde":["app/(app)/publica/limpio/Paso3.tsx","app/(app)/publica/limpio/Paso3Auto.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-PASO3.e2-dedcdae945d7","es":"Revisa","en":"Check","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Paso3.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-PASO4.e2-08c41ef9653e","es":"Varios","en":"Mixed","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Paso4.tsx"]},
+  {"id":"APP-PUBLICA-LIMPIO-PASO4.e2-0bc4c11db184","es":"Rento silla en otro negocio","en":"I rent a chair in another business","max_len":60,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Paso4.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-PASO4.e2-0d08029d407a","es":"Cierra","en":"Closes","max_len":40,"locked":false,"n":2,"donde":["app/(app)/publica/limpio/Paso4.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-PASO4.e2-16c282aa2933","es":"Abre","en":"Opens","max_len":40,"locked":false,"n":2,"donde":["app/(app)/publica/limpio/Paso4.tsx"]},
   {"id":"APP-PUBLICA-LIMPIO-PASO4.e2-1a20524db768","es":"¿Cuándo abres?","en":"When are you open?","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/limpio/Paso4.tsx"]},

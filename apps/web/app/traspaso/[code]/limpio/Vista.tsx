@@ -9,6 +9,8 @@ import type { CtxRecibir } from "../Recibir";
 import { Verificado } from "@tolatino/ui/limpio-cliente";
 import type { DibujosRcb, NegRcb } from "./Puerta";
 
+const soloDia = (x: string) => x.replace(/,? (a las|at) .+$/, "").replace(/, \d{1,2}:\d{2}.*$/, "").replace(/\.$/, "");
+
 export function VistaRecibir({ es, v, hecho, busy, err, vence, responder, otroTel, queda, cerrarQueda, cuenta, dib, neg }: CtxRecibir & { dib: DibujosRcb; neg: NegRcb }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [hoja, setHoja] = useState(false), cerrarL = E2("Cerrar", "Close");
   const marco = (dentro: ReactNode) => <main data-lc="" className="lc-tr" data-screen-label="Traspaso · recibir un negocio"><div className="lc-pag lc-tras"><BarraAtras t={E2("Un negocio para ti", "A business for you")} volver={E2("Mi cuenta", "My account")} al={cuenta} />{dentro}</div></main>;
@@ -39,6 +41,6 @@ export function VistaRecibir({ es, v, hecho, busy, err, vence, responder, otroTe
     {error}
     <button type="button" className="lc-gde lc-mt" disabled={!!busy} onClick={() => responder(true)}>{busy === "si" ? E2("Aceptando…", "Accepting…") : E2("Aceptar el negocio", "Accept the business")}</button>
     <button type="button" className="lc-b2 lc-anc" disabled={!!busy} onClick={() => setHoja(true)}>{E2("No lo quiero", "I don’t want it")}</button>
-    <p className="lc-gris lc-leg">{E2(`Vence el ${vence.replace(/\.$/, "")}.`, `It expires ${vence}.`)}</p>
+    <p className="lc-gris lc-leg">{E2(`Vence el ${soloDia(vence)}.`, `It expires ${soloDia(vence)}.`)}</p>
     {hoja ? <Pregunta t={E2("¿No lo quieres?", "You don’t want it?")} d={E2(`Se lo decimos a ${v.de} y el enlace deja de servir.`, `We let ${v.de} know and the link stops working.`)} si={E2("No lo quiero", "I don’t want it")} no={E2("Volver", "Back")} cerrarL={cerrarL} alSi={() => responder(false)} cerrar={() => setHoja(false)} /> : null}</>);
 }

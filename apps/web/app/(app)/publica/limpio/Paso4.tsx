@@ -23,7 +23,9 @@ export function Paso4(c: CtxE1) {
   const pista = conBase ? E2("No sale en tu página. Desde aquí medimos hasta dónde vas.", "Not shown on your page. We measure how far you go from here.") : op === "home" ? E2("No sale en tu página. En el mapa sale solo la zona.", "Not shown on your page. The map shows only the area.") : "";
   return (
     <div data-screen-label="ONB-NEG-E1 · dónde y cuándo" className="lc-p8e1">
-      {ops ? <div className="lc-p8opt">{ops.map((x) => opcion(x.v, x.v === op, E2(x.t[0]!, x.t[1]!), "", () => up({ op: x.v, join: x.v === "rento" ? d.join : null })))}</div> : null}
+      {ops ? <div className="lc-p8opt">{ops.map((x) => opcion(x.v, x.v === op, E2(x.t[0]!, x.t[1]!), "", () => up({ op: x.v, join: x.v === "rento" ? d.join : null })))}
+        {/* Como en el dibujo: rentar silla también se dice aquí; guarda lo mismo que el interruptor del paso 1 (./Vista.tsx). */}
+        {d.cat === "NEG-BELL" && !ops.some((x) => x.v === "rento") ? opcion("rento", false, E2("Rento silla en otro negocio", "I rent a chair in another business"), "", () => up((z) => ({ op: "rento", own: { ...z.own, team: "solo" } }))) : null}</div> : null}
       {sum ? <div className="lc-p8elc"><span><b>{sum.t}</b>{sum.s ? <small>{sum.s}</small> : null}</span><button type="button" className="lc-b2" onClick={() => irA("C1")}>{E2("Cambiar", "Change")}</button></div> : null}
       {rento ? (<>
         <h2>{E2("¿En qué negocio?", "Which business?")}</h2><p className="lc-gris">{E2("Le avisamos, y te decimos cuando te acepte.", "We let them know, and we tell you when they accept you.")}</p>
