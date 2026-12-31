@@ -15,6 +15,9 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (t instanceof RegExp ? t.test(await texto(p)) : (await texto(p)).includes(t)), ms);
 const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { let x = null; await espera(async () => (x = await vis(l)) && await x.isEnabled()); if (!x) throw new Error('no visible: ' + l + ' · la página dice: ' + (await texto(l.page())).slice(0, 500)); await x.click(); };
+// 31 dic · Los datos de la página traen la hora en milisegundos (13 cifras) y a veces lleva un «4242» (pasó a las 09:49:02.42 UTC). Se quita solo ese
+// número entero, a menos de un día de ahora: una tarjeta tiene 16 cifras y va igual si aparece.
+const sinReloj = (t) => t.replace(/(?<!\d)\d{13}(?!\d)/g, (x) => (Math.abs(+x - Date.now()) < 864e5 ? '' : x));
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia tu cuenta lo revisa una persona.';
 
@@ -53,7 +56,7 @@ const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia
       await p.goto(`${B}/soporte/compa`); await clic(p.getByText('Mi cuenta', { exact: true }).last()); ok(await contiene(p, 'Alguien entró a mi cuenta') && !(await texto(p)).includes('Un pago o cobro'), 'al escoger, las opciones se van y quedan las que siguen');
       for (const [dicho, malo] of [['mi tarjeta es 4242 4242 4242 4242', /4242/], ['mi contraseña es Sol#Luna y mi pedido es 12345678', /Sol#Luna|12345678/], ['pago 4242 4242 4242 4242 quiero hablar con una persona', /4242/]]) {
         await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill(dicho); await clic(btn(p, 'Enviar'));
-        ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, '[tapado]') && !malo.test(await p.evaluate(() => document.body.textContent)), 'lo que no se comparte: avisa, y no queda en la página');
+        ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, '[tapado]') && !malo.test(sinReloj(await p.evaluate(() => document.body.textContent))), 'lo que no se comparte: avisa, y no queda en la página');
         if (/^mi tarjeta/.test(dicho)) ok(await p.locator('.lc-cp-m').innerText().then((z) => !/Según el centro de ayuda/i.test(z) && z.trim().endsWith('Nunca te lo pedimos.')), 'y solo el aviso: sin un trozo de artículo');
         if (/persona/.test(dicho)) ok(await contiene(p, 'Tu caso pasó a Soporte') && await p.locator('details').count() === 1 && /\[tapado\]/.test(await p.locator('details').textContent()), 'el resumen del caso también lo lleva tapado');
       }
