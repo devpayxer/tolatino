@@ -21,10 +21,15 @@ const PROMETE = VIGENTE_SQL;
 /* Solo ANTES de la hora prometida vigente: pasada esa hora ya no se suman minutos (se propone otra hora). La misma en el servidor y en lo que enseña el panel. */
 const A_TIEMPO = `coalesce(${PROMETE} > clock_timestamp(), false)`;
 /* Lo que se adelantó al aceptar (listo_antes, abajo) se le quita solo a la hora que se DICE; las reglas de tardanza siguen contando desde la promesa. */
-const HORA = `to_char((${PROMETE} - make_interval(mins => coalesce(entero_o_nulo(o.details->>'listo_antes'), 0)::int)) at time zone c.timezone, 'FMHH12:MI AM')`;
+const ANTES = `coalesce(entero_o_nulo(o.details->>'listo_antes'), 0)::int`;
+const DICHA = `(${PROMETE} - make_interval(mins => ${ANTES}))`;
+const HORA = `to_char(${DICHA} at time zone c.timezone, 'FMHH12:MI AM')`;
+/* Si la hora que se dijo ya pasó y la promesa todavía no (se prometió menos al aceptar), los minutos que se pidan cuentan desde AHORA: nunca se le avisa al cliente una hora que ya pasó. Lo que se recupera sale
+   de lo adelantado, así que ni la promesa ni el tope cambian. */
+const RECUPERA = `least(${ANTES}, greatest(0, ceil(extract(epoch from clock_timestamp() - ${DICHA}) / 60)))::int`;
 
 /* 31 dic (Panel nuevo; plan: docs/diseno/plan/panel-minutos-al-aceptar.md) · «¿En cuánto está listo?» al aceptar. Solo un pedido de Comida sin fecha ni hora pedida y sin petición de alergia por
-   contestar: los demás ya tienen su hora. Corre dentro de cambiarPaso, con el pedido ya bloqueado y antes de aceptarlo.
+   contestar: los demás ya tienen su hora. Corre dentro de cambiarPaso, con el pedido ya bloqueado y justo antes de aceptarlo (un rechazo que se agregue después de esto dejaría la hora cambiada sin aceptar: van antes).
    · La diferencia con la hora que ya se calculó es UNA, en minutos enteros y hacia arriba, y se suma a la hora de estar listo y a la de llegada.
    · Si es más tiempo, cuenta como minutos de más (extra_min), con el mismo tope que «Más minutos». Si es menos, extra_min se queda en 0 y se anota aparte: la primera promesa no cambia y nada de lo que
      se cuenta desde ella (ir tarde, cancelarse sola) llega antes por haber prometido menos. */
@@ -59,9 +64,9 @@ export async function pedirMinutos(x: { negocio: string; numero: string; min: nu
     // El candado, en su propia sentencia; el estado se lee después, ya con lo que dejó quien lo tenía.
     const k = (await c.query<{ id: string }>(`select o.id::text from operations o where o.business_id = $1 and o.number = $2 and o.kind in ('order', 'market_order') and not o.mayoreo for update`, [x.negocio, x.numero])).rows[0];
     if (!k) return no("Ese pedido no existe.", "That order does not exist.");
-    const o = (await c.query<{ status: string; puede: boolean; hoy: boolean; extra: number; tope: number; aTiempo: boolean }>(
+    const o = (await c.query<{ status: string; puede: boolean; hoy: boolean; extra: number; tope: number; aTiempo: boolean; recupera: number }>(
       `select o.status, ${SIN_LISTO} as puede, ${NO_ENCARGO} as hoy, o.extra_min as extra, least(60, ${cfgSql("pedido_extra_max_min")}) as tope,
-              ${A_TIEMPO} as "aTiempo" from operations o where o.id = $1::bigint`, [k.id])).rows[0]!;
+              ${A_TIEMPO} as "aTiempo", ${RECUPERA} as recupera from operations o where o.id = $1::bigint`, [k.id])).rows[0]!;
     if (!o.hoy) return no("Es un encargo con fecha: no se le suman minutos.", "This is a special order with a date: minutes can’t be added.");
     if (o.status === "pending") return no("Primero acepta el pedido.", "Accept the order first.");
     if (o.status !== "confirmed") return no("Este pedido ya no está activo.", "This order is no longer active.");
@@ -71,12 +76,13 @@ export async function pedirMinutos(x: { negocio: string; numero: string; min: nu
     if (o.extra + x.min > o.tope) return o.extra >= o.tope ? no(`Ya pediste ${o.extra} minutos más, el máximo. Llama al cliente.`, `You already asked for ${o.extra} more minutes, the most allowed. Call the client.`)
       : no(`Solo puedes pedir ${o.tope - o.extra} minutos más en este pedido.`, `You can only ask for ${o.tope - o.extra} more minutes on this order.`);
     const d = (await c.query<{ extra: number; hora: string }>(
-      `update operations o set extra_min = o.extra_min + $2::int, ready_at = o.ready_at + make_interval(mins => $2::int), updated_at = now(),
+      `update operations o set extra_min = o.extra_min + $2::int, ready_at = o.ready_at + make_interval(mins => $2::int + $3::int), updated_at = now(),
               details = o.details || case when jsonb_typeof(o.details->'eta'->'d2') = 'number'
-                                          then jsonb_build_object('eta', (o.details->'eta') || jsonb_build_object('d1', (o.details->'eta'->>'d1')::int + $2::int, 'd2', (o.details->'eta'->>'d2')::int + $2::int)) else '{}'::jsonb end
+                                          then jsonb_build_object('eta', (o.details->'eta') || jsonb_build_object('d1', (o.details->'eta'->>'d1')::int + $2::int + $3::int, 'd2', (o.details->'eta'->>'d2')::int + $2::int + $3::int)) else '{}'::jsonb end
+                || case when $3::int > 0 then jsonb_build_object('listo_antes', ${ANTES} - $3::int) else '{}'::jsonb end
                 || case when o.details->>'window_end' ~ '^\\d{2}:\\d{2}$' and o.scheduled_at is not null
                         then jsonb_build_object('window_end', to_char((o.scheduled_at + make_interval(mins => 60 + o.extra_min + $2::int)) at time zone c.timezone, 'HH24:MI')) else '{}'::jsonb end
-         from cities c where c.id = o.city_id and o.id = $1::bigint returning o.extra_min as extra, ${HORA} as hora`, [k.id, x.min])).rows[0]!;
+         from cities c where c.id = o.city_id and o.id = $1::bigint returning o.extra_min as extra, ${HORA} as hora`, [k.id, x.min, o.recupera])).rows[0]!;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'more_time', 'member', $2, $3::jsonb)`,
       [k.id, x.actorId, JSON.stringify({ es: `Pidió ${x.min} minutos más · ahora ${d.hora}`, en: `Asked for ${x.min} more minutes · now ${d.hora}` })]);
     return { ok: true as const, extra: d.extra, hora: d.hora };
