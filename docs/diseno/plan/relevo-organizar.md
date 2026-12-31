@@ -11,7 +11,7 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 - Si es una sesión nueva y no un `/clear`: avisar a los carriles vivos de la dirección nueva.
 
 ## Dónde estamos
-- Sandbox = `main` = `pruebas` = 432f4b2a8 (paquete 20, servido 09:48 UTC), 936 migraciones. Corrida de `main` 52941510712 en curso; Productos avisa solo si cae.
+- Sandbox = `main` = `pruebas` = 432f4b2a8 (paquete 20, servido 09:48 UTC), 936 migraciones. Corrida de `main` 52941510712, verde.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
 - Siguiente libre: fila **MQ**, migración **1474** (1480 a 1519 son de Comida), número **S-156**. Los da esta sesión.
@@ -21,10 +21,10 @@ Al empezar: este relevo, las filas LP a MP de DECISIONES y las notificaciones pe
 |---|---|---|
 | Cliente nuevo · sección 1 | `claude/carril-cliente` | CERRADA en ef77d4558. Quieta hasta que salga la 21. Relevo: `cliente-nuevo-seccion-1.md` |
 | Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | CERRADAS en 605b1e0f7, dada a Integración (09:16). Quieta |
-| Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | ac4b781b3 tiene el SÍ de pantallas y de Revisión con arreglos: dos frases de cobro, lectura de Sonnet, «al revés» repetidos sobre el commit final y ocho puntos (abajo). La 6 va en commits aparte y la 21 no la espera; después, «No ha llegado nadie» |
+| Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | 3 y 6 con el SÍ de Revisión (dinero y datos) en 6cf513b7d; cierra pruebas y la lectura de Sonnet. Las DOS van en la 21, en un solo commit final; después, «No ha llegado nadie» |
 | Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
-| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21, medio armada en su máquina: solo le falta Cliente B (3) |
+| Integración | `claude/integracion` | la 20 (432f4b2a8), SERVIDA 09:48. La 21, medio armada en su máquina: solo le falta Cliente B (3 y 6 en UN commit final; decidido 10:25) |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 39416983a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
