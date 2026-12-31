@@ -108,6 +108,7 @@ const NEG = 'sabor-dominicano';
     { const [o2] = await q(`select id from users where id <> $1 order by created_at, id limit 1`, [b.yo]), cambio = (cuando) => q(`insert into business_owner_changes (business_id, from_owner, to_owner, at) values ($1, $2, $3, ${cuando})`, [NEG, o2.id, b.yo]);
       const vende = async (cuando) => { const id = await op({}, cuando); await W.query(`update operations set sent_at = ${cuando} where id = $1`, [id]); };
       await antes('lo que vendió el dueño anterior no se le dice al de hoy', null, async () => { await vende(DIA7); await cambio(`now() - interval '2 days'`); });
+      await caso('lo que vendió hoy el dueño de antes, tampoco', 0, 0, async () => { await vende('now()'); await cambio('clock_timestamp()'); }); await caso('y lo suyo de hoy, sí', 1000, 1, async () => { await cambio(`now() - interval '1 second'`); await vende('now()'); });
       await antes('lo suyo, después del cambio, sí', 1000, async () => { await vende(DIA7); await cambio(`now() - interval '30 days'`); }); }
     ok((await q(`select 1 from pg_indexes where indexname = 'operations_cerradas_idx'`)).length === 1, 'el índice de la 0857 está');
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); } finally { await W.query('rollback').catch(() => {}); W.release(); await POOL.end(); }
