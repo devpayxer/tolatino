@@ -69,7 +69,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       for (const [dec, oferta, hace] of [['no', null, 1], ['no', null, 400], ['ok', null, 60], ['alt', 8000, 60]]) {
         x = await visita(n, cli, rubro); await ayuda(n, cli, x, 'answered', { dec, oferta, hace });
         await Promise.all([sola(x), sola(x)]); let A = await avisos(x, 'cita_cierra_ayuda');
-        ok(A.length === 1 && /se cierra sola\./.test(A[0]) && /antes del \d+\/\d+ a las? /.test(A[0]) && /Al cerrarse se cobran \$150 a tu tarjeta/.test(A[0]) && /\$80 menos/.test(A[0]) === (dec === 'alt') && !/[{}]/.test(A[0]), `${dec}, hace ${hace} h: un aviso con dos barridos a la vez («${A[0]}»)`);
+        ok(A.length === 1 && /se cierra sola\./.test(A[0]) && /antes del \d{1,2} (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) a las? /.test(A[0]) && /Al cerrarse se cobran \$150 a tu tarjeta/.test(A[0]) && /\$80 menos/.test(A[0]) === (dec === 'alt') && !/[{}]/.test(A[0]), `${dec}, hace ${hace} h: un aviso con dos barridos a la vez («${A[0]}»)`);
         igual([await est(x), await plata(x), await cierre(cli, x)], ['confirmed|ready', SIN, 'fecha'], 'todavía no se cierra ni se cobra; la página dice la fecha');
         await atras(x, 47); await sola(x); igual(await est(x), 'confirmed|ready', 'a las 47 horas, tampoco');
         if (dec === 'no' && hace === 1) { await db.query(`update help_requests set reply_at = now() where id = $1::bigint`, [x.h]); await atras(x, 0); await sola(x); igual([(await avisos(x, 'cita_cierra_ayuda')).length, await est(x)], [2, 'confirmed|ready'], 'contestó otra vez: otro aviso y otro plazo'); await atras(x, 47); }
