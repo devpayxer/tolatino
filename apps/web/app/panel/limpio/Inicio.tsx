@@ -29,8 +29,8 @@ export function Inicio({ c, bloques, ir }: { c: Ctx; bloques: (Bloque | null)[];
   /* Una fila que pide algo (en su bloque va marcada para actuar) sube a «Te espera»; el resto de su bloque se queda en su sitio. */
   const sube = (x: Fila, msj = false) => { const p = conPersona(x), abrir = () => x.onClick?.(), a = x.acts?.find((z) => z.v === "primary") ?? x.acts?.[0], tg = x.tag && !a && !msj ? frase(x.tag) : "", pide = tg.endsWith("?"); // una pregunta («¿Ya llegaste?») va primero: al final se cortaba en el teléfono
     E.push({ key: x.key ?? `${x.t}|${x.s}`, k: msj ? "msj" : ICONOS[x.icon ?? ""] ?? "pedidos", t: p.t, s: pide ? `${tg} ${p.p.join(", ")}`.trim() : junta(p.p.join(", "), tg), abrir, a: a ?? { l: msj ? E2("Contestar", "Reply") : ver, onClick: abrir } }); };
-  // Lo que el modelo no dibuja aquí y está a un toque en su entrada: los encargos, en Pedidos (el que espera respuesta sí sube a «Te espera»), y las reseñas, en Mi página. Quien no tiene esa entrada lo sigue viendo aquí.
-  const enSuSitio = (b: Bloque) => (c.lim?.entradas ?? []).some((e) => e.k === (b.lim === "enc" ? "pedidos" : b.lim === "resenas" ? "pagina" : ""));
+  // Lo que el modelo no dibuja aquí y está a un toque en su entrada: los encargos, en Pedidos (el que espera respuesta sí sube a «Te espera»), las reseñas, en Mi página, y los próximos eventos privados, en Reservaciones. Quien no tiene esa entrada lo sigue viendo aquí.
+  const enSuSitio = (b: Bloque) => (c.lim?.entradas ?? []).some((e) => e.k === (b.lim === "enc" ? "pedidos" : b.lim === "resenas" ? "pagina" : b.lim === "evp" ? "rsv" : ""));
   const agenda: Fila[] = [], avisos: Bloque[] = [], resto: Bloque[] = []; let saludo = "", visto = false;
   for (const b of bs) {
     if (b.lim === "saludo" && b.type === "head") { saludo = b.t; continue; }
