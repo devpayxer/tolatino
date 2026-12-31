@@ -3,7 +3,7 @@
    (Pedidos.tsx, MercadoPanel.tsx, Apartados.tsx), con sus permisos y sus condiciones: aquí solo se colocan. */
 import { useEffect, useState, type ReactNode } from "react";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { AtrasLimpio, AvanceLimpio, BotonDeFila, BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
+import { AtrasLimpio, AvanceLimpio, BotonLimpio, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
 import { usd } from "@/lib/dinero-comun";
 import { abre } from "@/lib/equipo-partes";
 import { nombreVisible } from "@/lib/textos-cuenta";
@@ -12,14 +12,14 @@ import type { Ctx } from "../Panel";
 import { alergiaLinea } from "../AlergiaPanel";
 import { hoyApartados } from "../Apartados";
 import { hoyMercado } from "../MercadoPanel";
-import { hoyTablero, pedidosEsperan, reqRow } from "../Pedidos";
+import { hoyTablero, pedidosEsperan } from "../Pedidos";
 import { tieneCobros } from "../cobros-permiso";
 
 type Bs = (Bloque | null)[];
 type De<T extends Bloque["type"]> = Extract<Bloque, { type: T }>;
 const GRUPOS = ["nuevos", "preparando", "listos", "camino"] as const;
 type Grupo = (typeof GRUPOS)[number];
-type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null; a?: Accion };
+type Linea = { det: string; g: Grupo | "ya"; n: string; t: string; sub: string; li: string; al?: string; va?: [string, string] | null };
 
 export const comoLlega = (c: Ctx, x: FilaViva) => {
   const { E2 } = c, h = x.programado ?? (x.st === "ok" && x.va ? horaDe(c, x.va[1]) : null);
@@ -34,8 +34,7 @@ function lineas(c: Ctx): Linea[] {
     const al = x.trae?.alergia === "negocio" ? E2("Petición de alergia: ábrelo para contestar", "Allergy request: open it to answer") : x.trae?.alergia ? E2("Propusiste un cambio. Espera al cliente", "You suggested a change. Waiting on the client")
       : x.trae?.peticion ? frase(alergiaLinea(c, x.trae.peticion)) : x.vaTarde ? E2("Va tarde", "Running late") : x.falta ? E2("Falta quien lo lleve", "Needs someone to take it") : undefined;
     L.push({ det: `ped:${x.numero}`, g: x.st === "pend" ? "nuevos" : x.st === "ok" ? "preparando" : x.st === "ready" ? "listos" : "camino", n: nombreVisible(x.who, es), t: usd(x.amt),
-      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : x.rep ? E2(`. Lo lleva ${x.rep}`, `. ${x.rep} is taking it`) : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null,
-      a: c.d.soloVer || x.st !== "pend" ? undefined : reqRow(c, x).acts?.[0] }); // el mismo «Aceptar» de Inicio: con un encargo o una petición de alergia no sale, se contesta dentro
+      sub: x.encargo ? `${es ? x.encargo.dia.es : x.encargo.dia.en}, ${x.encargo.hora}` : `${comoLlega(c, x)}${x.lleva === "doordash" ? E2(", con DoorDash", ", with DoorDash") : x.lleva === "ext" ? E2(", con una app externa", ", with an external app") : x.rep ? E2(`. Lo lleva ${x.rep}`, `. ${x.rep} is taking it`) : ""}`, li: es ? x.lineas.es : x.lineas.en, al, va: x.st === "pend" || x.st === "ok" ? x.va : null }); // sin botón: se acepta en Inicio o dentro del pedido, como en el modelo
   }
   // Mercado y apartados: el estado y su frase son los de sus propias filas.
   const filas = (bs: Bloque[]) => new Map(bs.flatMap((b) => (b.type === "rows" ? b.items.map((f): [string, Fila] => [String(f.key), f]) : [])));
@@ -52,8 +51,7 @@ function lineas(c: Ctx): Linea[] {
 export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
   const { E2 } = c, H = c.ped?.hoy, tablero = !!H && /[?&](h|q|m|l|p|antes)=/.test(c.consulta ?? ""), L = lineas(c), ya = L.filter((x) => x.g === "ya");
   const nom: Record<Grupo, string> = { nuevos: E2("Nuevos", "New"), preparando: E2("Preparando", "Preparing"), listos: E2("Listos", "Ready"), camino: E2("En camino", "On the way") };
-  const Fila1 = (x: Linea) => x.a ? <div key={x.det} className="lm-orc" data-on={c.ruta.det === x.det ? "" : undefined}>{Caja(x)}<BotonDeFila a={x.a} fila={x.det} /></div> : Caja(x);
-  const Caja = (x: Linea) => (
+  const Fila1 = (x: Linea) => (
     <button key={x.det} type="button" className="lm-or" data-nuevo={x.g === "nuevos" ? "" : undefined} aria-current={c.ruta.det === x.det ? "true" : undefined} onClick={() => c.det(x.det)}>
       <span className="lm-fl"><b>{x.n}</b><b>{x.t}</b></span><p>{x.sub}</p>{x.li ? <p>{x.li}</p> : null}{x.al ? <p className="lm-al">{x.al}</p> : null}
       {x.va ? <AvanceLimpio pct={x.g === "nuevos" ? 100 - avance(x.va, c.ahora) : avance(x.va, c.ahora)} ambar={x.g === "nuevos"} /> : null}
@@ -103,8 +101,8 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
   const { E2, es } = c, x = c.ped!.det!, bs = bloques.filter((b): b is Bloque => !!b), de = (...k: string[]) => bs.filter((b) => b.lim && k.includes(b.lim)), at = E2("Atrás", "Back");
   const iC = bs.findIndex((b) => b.lim === "cuenta"), suelto = (b: Bloque) => !b.lim, antes = bs.slice(0, Math.max(0, iC)).filter(suelto), despues = bs.slice(iC + 1).filter(suelto);
   const v = c.ped?.hoy?.vivos?.find((z) => z.numero === x.numero), vivo = ["pend", "ok", "ready", "out"].includes(x.st), del = x.modo === "Delivery", mi = x.entrega?.to?.mi ?? x.entrega?.cerca?.mi ?? null;
-  // «Listo» en un delivery solo existe cuando el servidor lo acepta (cambiarPaso): un encargo o con DoorDash pedido. El que lleva tu equipo pasa de Preparando a En camino.
-  const conListo = !del || !!x.encargo || !!x.drive?.vivo || x.st === "ready", pasos = [E2("Nuevo", "New"), E2("Preparando", "Preparing"), ...(conListo ? [E2("Listo", "Ready")] : []), ...(del ? [E2("En camino", "On the way")] : [])], ya = x.st === "pend" ? 0 : x.st === "ok" ? 1 : x.st === "ready" ? 2 : pasos.length - 1;
+  // Los del modelo: tres para recoger y cuatro en un delivery. El que lleva tu equipo no se marca listo aparte (cambiarPaso): al salir en camino, los dos quedan hechos.
+  const pasos = [E2("Nuevos", "New"), E2("Preparando", "Preparing"), E2("Listos", "Ready"), ...(del ? [E2("En camino", "On the way")] : [])], ya = x.st === "pend" ? 0 : x.st === "ok" ? 1 : x.st === "ready" ? 2 : pasos.length - 1;
   const sinQuien = !de("lleva").length && de("quien", "nadie", "oferta").length > 0; // con «¿Quién lo lleva?» abierto, eso es lo primero: «Salió en camino» no compite
   const cu = de("cuenta")[0] as De<"rows"> | undefined, items = cu?.items.slice(0, -1) ?? [], pagoL = (de("cab").find((b) => b.type === "kv") as De<"kv"> | undefined)?.items[2]?.v, q = c.ped?.queda, cobrado = !!x.pago && tieneCobros(c) && x.pago.estado === "captured";
   const cta: [string, string, boolean?][] = [[E2("Comida", "Food"), usd(x.sub)], ...(del ? [["Delivery", usd(x.envio)] as [string, string]] : []), ...(x.propina ? [[E2("Propina", "Tip"), usd(x.propina)] as [string, string]] : []), ...(x.cupon ? [[`${E2("Cupón", "Coupon")} ${x.cupon.code}`, `−${usd(x.cupon.cents)}`] as [string, string]] : []),
