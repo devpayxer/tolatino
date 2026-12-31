@@ -2,6 +2,7 @@
 /* F-3 (dibujos fogon-pagar-hora y fogon-pagar-pago) · Los dos pasos del pago de una venta con fecha. La tarjeta, la verificación del banco, la dirección y la propina
    son las de Finalizar pedido (n/[id]/pagar/Pagar.tsx). El servidor hace la cuenta y decide: aquí se manda lo que la persona vio. */
 import { CampoDinero } from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -18,10 +19,14 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { cuentaDelPago, elegirHora, pagarVenta } from "../acciones";
 import { Aviso, Button, caja, Cuando, Donde, Icon, K, momentoLargo, Reloj, Resumen, StepHeader, tx } from "../piezas";
 import { useReloj } from "../reloj";
+import { cargosF } from "../../../pago/limpio/cuenta-fecha";
 
-type Props = { pago0: PagoV; paso: 1 | 2; es: boolean; tarjeta: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; acepta: boolean };
+/* 30 dic (MG) · El dibujo nuevo, detrás de cliente.limpio: la misma lógica con otra vista, que solo se baja encendida. */
+const PagoNuevo = dynamic(() => import("../../../pago/limpio/Fecha").then((m) => m.PagoConFecha), { loading: () => null });
 
-export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
+type Props = { limpio?: { fotos: Record<string, string | null>; relojMin: number } | null; pago0: PagoV; paso: 1 | 2; es: boolean; tarjeta: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; acepta: boolean };
+
+export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Props) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), desk = useAncho() >= 1024;
   const enlace = pago0.venta.enlace, ruta = `/venta/${enlace}`;
@@ -30,6 +35,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
   const [sel, setSel] = useState<string | null>(pago0.elegida);
   const [dia, setDia] = useState(() => pago0.horas.find((h) => h.id === pago0.elegida)?.fecha ?? pago0.horas.find((h) => !h.llena)?.fecha ?? pago0.horas[0]?.fecha ?? "");
   const [aviso, setAviso] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
+  const [eligiendo, setEligiendo] = useState(false), [faltaHora, setFaltaHora] = useState(false); // la app nueva: una sola página
   const [tip, setTip] = useState("p18"), [tipAmt, setTipAmt] = useState("");
   const [avisame, setAvisame] = useState(pago0.avisame);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(T?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(T?.tarjetas.find((t) => t.def) ?? T?.tarjetas[0] ?? null);
@@ -55,7 +61,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
   };
   const txtReloj = useReloj(pago, () => void releer());
   // Paso 2 a domicilio: la cuenta se vuelve a pedir con la propina elegida.
-  useEffect(() => { if (paso === 2 && dl) void releer(); }, [paso, dl, tip, tipAmt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((paso === 2 || limpio) && dl) void releer(); }, [paso, dl, tip, tipAmt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const irEntrar = () => router.push(`/entrar?volver=${encodeURIComponent(`${ruta}/pagar`)}`);
   const continuar = async () => {
@@ -66,6 +72,23 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
     enCurso.current = false; setOcupado(false);
     if (esFallo(r)) return setAviso(tx(r.msg, es));
     if (r.ok) return router.push(`${ruta}/pagar?paso=2`);
+    if (r.entrar || r.perfil) return irEntrar();
+    if (r.vencido) return fuera();
+    setAviso(tx(r.msg, es)); setSel(null); refrescar(router);
+  };
+
+  /* La app nueva, en una página: tocar una hora la aparta con la misma acción de «Continuar al pago» y vuelve a pedir la cuenta. */
+  const elegir = async (id: string, m: "pickup" | "delivery") => {
+    if (enCurso.current) return;
+    setSel(id); setFaltaHora(false); setError(null);
+    if (id === pago.elegida && m === pago.modo) return; // ya es la suya: no se vuelve a apartar
+    enCurso.current = true; setOcupado(true); setEligiendo(true);
+    const r = await conRed(() => elegirHora(enlace, { hora: id, modo: m }), { repetible: true });
+    enCurso.current = false;
+    if (!esFallo(r) && r.ok) await releer();
+    setOcupado(false); setEligiendo(false);
+    if (esFallo(r)) { setSel(pago.elegida); setModo(pago.modo); return setAviso(tx(r.msg, es)); }
+    if (r.ok) return;
     if (r.entrar || r.perfil) return irEntrar();
     if (r.vencido) return fuera();
     setAviso(tx(r.msg, es)); setSel(null); refrescar(router);
@@ -102,7 +125,36 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
     [E2("Impuesto", "Tax"), usd(c.tax)], ...(c.cargos.servicio ? [[E2("Cargo de servicio", "Service fee"), usd(c.cargos.servicio)]] : []), ...(c.cargos.pequeno ? [[E2("Pedido pequeño", "Small order fee"), usd(c.cargos.pequeno)]] : [])] as [string, string][]) : [["Subtotal", usd(pago.sub)]];
   // Paso 1 a domicilio: el envío y la propina dependen de la dirección, que va en el paso 2. Se dice, y no se pinta un total que después sube.
   const faltaEnvio = paso === 1 && modo === "delivery";
-  const resumen = <Resumen es={es} lineas={lineas} cargos={faltaEnvio ? [["Subtotal", usd(pago.sub)], [E2("Envío, impuesto y cargos", "Delivery, tax and fees"), E2("En el siguiente paso", "Next step")]] : cargos} total={faltaEnvio ? null : usd(c ? c.total : pago.sub)} />;
+  const cargosSinEnvio: [string, string][] = [["Subtotal", usd(pago.sub)], [E2("Envío, impuesto y cargos", "Delivery, tax and fees"), E2("En el siguiente paso", "Next step")]];
+  const resumen = <Resumen es={es} lineas={lineas} cargos={faltaEnvio ? cargosSinEnvio : cargos} total={faltaEnvio ? null : usd(c ? c.total : pago.sub)} />;
+
+  const cancela = K0?.a.cancela;
+  const cancelaT = !cancela ? null : new Date(cancela).getTime() > Date.now()
+    ? E2(`Cancelas gratis hasta el ${momentoLargo(cancela, pago.venta.tz, true)}. Después, y si no ${dl ? "lo recibes" : "recoges"}, no se devuelve.`, `Free cancellation until ${momentoLargo(cancela, pago.venta.tz, false)}. After that, or if you don’t ${dl ? "receive it" : "pick up"}, there is no refund.`)
+    : E2(`Ya no se puede cancelar sin costo. Si no ${dl ? "lo recibes" : "recoges"}, no se devuelve.`, `It can no longer be cancelled for free. If you don’t ${dl ? "receive it" : "pick up"}, there is no refund.`);
+  const horaL = hora ? `${tx(diaTexto(hora.fecha), es).replace(/^./, (x) => x.toUpperCase()).split(",")[0]} ${tx(diaLargo(hora.fecha), es).split(" ").slice(1).join(" ")}, ${horaPared(hora.hora)}` : "";
+  const irDir = () => { const aqui = encodeURIComponent(`${ruta}/pagar${limpio ? "" : "?paso=2"}`); router.push(K0?.dir ? `/cuenta/direcciones?volver=${aqui}` : `/cuenta/direcciones/nueva?volver=${aqui}`); };
+  const nota = `${E2("Para tu pedido de ", "For your order of ")}${usd(c ? c.total : pago.sub)}. ${E2("Se cobra ahora.", "Charged now.")}`;
+  const usar = (t: Tarjeta, nueva?: Tarjeta) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); };
+  const titulo = paso === 1 ? E2("Hora", "Time") : E2("Pago", "Payment");
+  const volver = () => (paso === 2 ? router.push(`${ruta}/pagar`) : router.push(ruta));
+  const tipL = ([["p15", "15%"], ["p18", "18%"], ["p20", "20%"]] as const).map(([k, l]) => ({ k, l, m: usd(Math.round((pago.sub * Number(k.slice(1))) / 100)) }));
+  if (limpio) {
+    // Una sola página: la hora se aparta al tocarla (la misma acción de «Continuar») y el botón de pagar dice lo que falta.
+    const lista = !!sel && sel === pago.elegida && modo === pago.modo, sinCuenta = modo !== pago.modo, dom = modo === "delivery";
+    const paga = () => { if (sel) return void pagar(); setFaltaHora(true); document.querySelector("[data-cuando]")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); };
+    return <PagoNuevo es={es} pantalla="FOGON-PAGAR" que={tx(pago.venta.titulo, es)} de={pago.negocio.nombre} volver={() => router.push(ruta)} reloj={{ txt: txtReloj, total: limpio.relojMin * 60 }} dl={dom}
+      modo={pago.venta.recoge && pago.venta.lleva ? { k: modo, envio: dl && c ? (c.envio ? usd(c.envio) : E2("Gratis", "Free")) : null, elegir: (k) => { if (enCurso.current || k === modo) return; setModo(k); if (sel) void elegir(sel, k); } } : null}
+      cuando={{ horas: pago.horas, dia, sel, onDia: (f) => { if (f === dia) return; setDia(f); setSel(null); }, onSel: (id) => void elegir(id, modo), falta: faltaHora && !sel }} fija={null}
+      lugar={dom ? null : { t: pago.negocio.casa || !pago.negocio.direccion ? pago.negocio.zona : pago.negocio.direccion, d: pago.negocio.casa || !pago.negocio.direccion ? E2("La dirección exacta te sale al pagar", "You get the exact address when you pay") : pago.negocio.nombre }}
+      dir={!dom ? null : sinCuenta ? { t: E2("A tu dirección", "To your address"), d: E2("La confirmas al escoger la hora", "You confirm it when you pick the time"), hay: false, ir: null } : { t: K0?.dir ? K0.dir.street : E2("Agrega tu dirección", "Add your address"), d: K0?.dir ? K0.dir.apt ?? "" : E2("A dónde te lo llevan", "Where to deliver"), hay: !!K0?.dir, ir: irDir }}
+      lineas={lineas.map((l, i) => ({ ...l, sum: l.sum.replaceAll("× ", " ").replaceAll(" · ", ", ").replaceAll("“", "«").replaceAll("”", "»"), foto: limpio.fotos[pago.lineas[i]!.p] ?? null }))} mas={() => router.push(ruta)}
+      propina={dom && !sinCuenta && pago.pidePropina ? { ops: tipL, k: tip, otra: tipAmt, monto: c ? usd(c.propina) : null, elegir: setTip, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); } } : null}
+      pago={{ tarjeta, declinada, abrir: () => setHoja(true), abierta: hoja, cerrar: () => setHoja(false), tarjetas, modo: T?.modo ?? null, pk: T?.pk ?? null, nota, usar }}
+      avisame={{ on: avisame, cambia: () => setAvisame(!avisame) }} cargos={sinCuenta || !c ? [[E2("Comida", "Food"), usd(pago.sub)], [dom ? E2("Delivery, servicio e impuesto", "Delivery, service and tax") : E2("Servicio e impuesto", "Service and tax"), sinCuenta || !dom ? E2("Al escoger la hora", "When you pick the time") : E2("Según la dirección", "Based on address")]] : cargosF(c, E2, dl)} total={sinCuenta || !c ? null : usd(c.total)}
+      cancela={lista ? cancelaT : null} acepta={acepta} errores={[sel && !sinCuenta && !pago.carrito.ok ? tx(pago.carrito.msg, es) : null, error]} aviso={aviso} hojas={V.hoja}
+      boton={{ t: ocupado && !eligiendo ? E2("Enviando", "Sending") : E2("Pagar", "Pay"), m: c && !sinCuenta ? usd(c.total) : null, off: ocupado || (!!sel && (!lista || !puede)), onClick: paga }} />;
+  }
 
   const izq1 = (
     <>
@@ -122,7 +174,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
     <>
       <div className={caja}>
         <div className={K}>{dl ? E2("ENTREGA", "DELIVERY") : E2("RECOGES", "PICKUP")}</div>
-        <div className="mt-[11px]"><Donde t={hora ? `${tx(diaTexto(hora.fecha), es).replace(/^./, (x) => x.toUpperCase()).split(",")[0]} ${tx(diaLargo(hora.fecha), es).split(" ").slice(1).join(" ")}, ${horaPared(hora.hora)}` : ""} s={dl ? E2("A tu dirección", "To your address") : zona} boton={E2("Cambiar", "Change")} onBoton={() => router.push(`${ruta}/pagar`)} /></div>
+        <div className="mt-[11px]"><Donde t={horaL} s={dl ? E2("A tu dirección", "To your address") : zona} boton={E2("Cambiar", "Change")} onBoton={() => router.push(`${ruta}/pagar`)} /></div>
       </div>
       {dl ? (
         <div className={caja}>
@@ -133,7 +185,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
               <div className="text-[13.5px] font-bold">{K2 ? K2.street : E2("Agrega tu dirección", "Add your address")}</div>
               <div className="mt-0.5 text-[11.5px] font-medium text-ink/60">{K2 ? K2.apt ?? "" : E2("A dónde te lo llevan", "Where to deliver")}</div>
             </div>
-            <button type="button" onClick={() => { const aqui = encodeURIComponent(`${ruta}/pagar?paso=2`); router.push(K2 ? `/cuenta/direcciones?volver=${aqui}` : `/cuenta/direcciones/nueva?volver=${aqui}`); }} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{K2 ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</button>
+            <button type="button" onClick={irDir} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{K2 ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</button>
           </div>
         </div>) : null}
       {pago.pidePropina ? (
@@ -162,7 +214,6 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
       </div>
     </>);
 
-  const cancela = K0?.a.cancela;
   const der2 = (
     <>
       {resumen}
@@ -170,9 +221,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
         {!pago.carrito.ok ? <div role="alert" className="mb-2 text-[13px] font-semibold leading-[1.45] text-danger">{tx(pago.carrito.msg, es)}</div> : null}
         {error ? <div role="alert" className="mb-2 text-[13px] font-semibold leading-[1.45] text-danger">{error}</div> : null}
         <div className="text-[13.5px] font-bold">{E2("Se cobra ahora", "You’re charged now")}</div>
-        {cancela ? <div className="mt-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{new Date(cancela).getTime() > Date.now()
-          ? E2(`Cancelas gratis hasta el ${momentoLargo(cancela, pago.venta.tz, true)}. Después, y si no ${dl ? "lo recibes" : "recoges"}, no se devuelve.`, `Free cancellation until ${momentoLargo(cancela, pago.venta.tz, false)}. After that, or if you don’t ${dl ? "receive it" : "pick up"}, there is no refund.`)
-          : E2(`Ya no se puede cancelar sin costo. Si no ${dl ? "lo recibes" : "recoges"}, no se devuelve.`, `It can no longer be cancelled for free. If you don’t ${dl ? "receive it" : "pick up"}, there is no refund.`)}</div> : null}
+        {cancela ? <div className="mt-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{cancelaT}</div> : null}
         <button type="button" role="checkbox" aria-checked={avisame} onClick={() => setAvisame(!avisame)} className="mt-2 flex min-h-11 w-full items-center gap-2.5 text-left">
           <span className={`grid size-5 flex-none place-items-center rounded-md ${avisame ? "bg-ink" : "border-[1.5px] border-ink/20 bg-white"}`}>{avisame && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.8} />}</span>
           <span className="text-[12.5px] font-semibold text-ink/75">{E2("Avísame de los próximos Fogones", "Tell me about the next Fogones")}</span>
@@ -189,8 +238,6 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
     ? <Button variant="action" block disabled={!sel || ocupado} onClick={continuar}>{E2("Continuar al pago", "Continue to payment")}</Button>
     : <Button variant="action" block disabled={!puede || ocupado} onClick={pagar}>{ocupado ? E2("Enviando…", "Sending…") : c ? `${E2("Pagar", "Pay")} ${usd(c.total)}` : E2("Pagar", "Pay")}</Button>;
   const izq = paso === 1 ? izq1 : izq2, der = paso === 1 ? (desk ? resumen : null) : der2;
-  const titulo = paso === 1 ? E2("Hora", "Time") : E2("Pago", "Payment");
-  const volver = () => (paso === 2 ? router.push(`${ruta}/pagar`) : router.push(ruta));
   return (
     <>
       {desk ? (
@@ -215,9 +262,9 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
       {V.hoja}
       {hoja && T && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={T.modo} pk={T.pk}
-          nota={`${E2("Para tu pedido de ", "For your order of ")}${usd(c ? c.total : pago.sub)}. ${E2("Se cobra ahora.", "Charged now.")}`}
+          nota={nota}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
+          onUsar={usar} />
       )}
       {aviso ? <Aviso msg={aviso} /> : null}
     </>

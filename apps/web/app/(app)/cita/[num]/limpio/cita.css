@@ -1,0 +1,107 @@
+/* Tu cita con el dibujo aprobado (cliente.limpio): lo que las piezas comunes no traen. */
+[data-lc] .ci-deci{margin-top:16px;display:grid;gap:10px}
+[data-lc] .lf-caja.ci-caja{display:grid;gap:10px;padding:16px 18px}
+[data-lc] .lf-caja.ci-caja[data-fuerte]{border:2px solid var(--t)}
+[data-lc] .ci-caja>b{font-size:17px;line-height:1.3}
+[data-lc] .lf-caja .lf-kv>span{flex:none;max-width:45%}
+[data-lc] .lf-caja .lf-kv>b{overflow-wrap:anywhere;min-width:0}
+[data-lc] .ci-sec{width:100%;min-height:52px;border-radius:26px;white-space:normal;text-align:center;line-height:1.25}
+[data-lc] .lc-gde.ci-gde{white-space:normal;line-height:1.25;padding-top:8px;padding-bottom:8px}
+[data-lc] .ci-enl{justify-self:center;justify-content:center;white-space:normal;text-align:center}
+[data-lc] .ci-rojo{color:var(--tl-lim-rojo)}
+[data-lc] .ci-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+[data-lc] .ci-fotos span{width:72px;height:72px;border-radius:14px;background:var(--s) center/cover no-repeat}
+[data-lc] .ci-grande{display:block;width:100%;height:200px;border-radius:16px;background:var(--s) center/cover no-repeat}
+[data-lc] .ci-linea{list-style:none;padding:0;margin:22px 0 0}
+[data-lc] .ci-linea li{display:flex;gap:12px;align-items:flex-start;padding:0 0 14px;position:relative;font-size:15.5px}
+[data-lc] .ci-linea li:last-child{padding-bottom:0}
+[data-lc] .ci-linea li>i{width:14px;height:14px;border-radius:7px;background:var(--l);flex:none;margin-top:4px;position:relative;z-index:1}
+[data-lc] .ci-linea li:not(:last-child)::before{content:"";position:absolute;left:6px;top:16px;bottom:-4px;width:2px;background:var(--l)}
+[data-lc] .ci-linea li[data-st=done]>i,[data-lc] .ci-linea li[data-st=current]>i{background:var(--v)}
+[data-lc] .ci-linea li[data-st=current]>i{box-shadow:0 0 0 4px var(--vs)}
+[data-lc] .ci-linea li[data-st=next]{color:var(--g)}
+[data-lc] .ci-linea span{flex:1;min-width:0;font-weight:600}
+[data-lc] .ci-linea small{color:var(--g);font-size:13.5px;text-align:right}
+[data-lc] .ci-dinero{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--l)}
+[data-lc] .ci-dinero:last-of-type{border-bottom:0}
+[data-lc] .ci-dinero>span{min-width:0;display:grid;gap:2px}
+[data-lc] .ci-dinero b{font-weight:600}
+[data-lc] .ci-dinero small{color:var(--g);font-size:14px;line-height:1.35}
+[data-lc] .ci-dinero>b{white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums}
+[data-lc] .ci-dinero[data-tono=ok]>span>b{color:var(--tl-lim-verde-tinta)}
+[data-lc] .ci-dinero[data-tono=av]>span>b{color:var(--tl-lim-ambar-tinta)}
+[data-lc] .ci-dinero[data-tono=ro]>span>b{color:var(--tl-lim-rojo)}
+[data-lc] .ci-ests{display:flex;gap:6px;margin:0 0 0 -6px}
+[data-lc] .ci-ests button{width:50px;height:50px;display:grid;place-items:center}
+[data-lc] .ci-ests .lc-est{color:var(--tl-lim-borde)}
+[data-lc] .ci-ests button:hover .lc-est{color:var(--tl-lim-estrella)}
+[data-lc] .lf-caja .ci-h3,[data-lc] .ci-h3{margin:0;font-size:17px;font-weight:700}
+[data-lc] .ci-nota{color:var(--g);font-size:14.5px;line-height:1.45}
+[data-lc] .ci-grandep{font-size:21px;font-weight:800;line-height:1.2}
+[data-lc] .ci-e{border:1px solid var(--l);border-radius:20px;padding:12px;margin-top:10px}
+[data-lc] .ci-e[data-no]{opacity:.55}
+[data-lc] .ci-sn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+[data-lc] .ci-xfoto{height:180px;border-radius:14px;background:var(--s) center/cover no-repeat}
+[data-lc] .lf-pils.ci-pils{margin-top:16px}
+[data-lc] .ci-pie{display:flex;gap:10px;width:100%}
+[data-lc] .ci-pie>.lc-b2{min-height:54px;border-radius:27px}
+[data-lc] .ci-pie>.lc-gde{flex:1;width:auto}
+[data-lc] .ci-mas{margin-top:14px}
+[data-lc] .lc-gde.ci-911{background:var(--tl-lim-rojo);text-decoration:none;color:var(--b)}
+[data-lc] .lf-pil[aria-checked=true]{border-color:var(--t);background:var(--t);color:var(--b)}
+[data-lc] .lc-lnk.ci-rojo{color:var(--tl-lim-rojo)}
+[data-lc] .ci-sec-e{margin-top:28px}
+[data-lc] .ci-motivo{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;border-bottom:1px solid var(--l);text-align:left;font-weight:600}
+[data-lc] .ci-motivo>i{width:26px;height:26px;border-radius:13px;border:2px solid var(--tl-lim-borde);flex:none;box-sizing:border-box}
+[data-lc] .ci-motivo[aria-pressed=true]>i{border:8px solid var(--t)}
+[data-lc] .ci-como{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.45}
+[data-lc] .ci-falta{color:var(--tl-lim-ambar-tinta);font-weight:700;font-size:14px;text-align:center;margin-bottom:8px}
+[data-lc] .ci-foto-q{width:72px;height:72px;border-radius:14px;background:var(--s) center/cover no-repeat;display:flex;align-items:flex-start;justify-content:flex-end;padding:4px;color:var(--t)}
+[data-lc] .ci-estado{padding-top:12px}
+[data-lc] .ci-estado h2{margin-top:10px;font-size:24px}
+[data-lc] .ci-estado p{color:var(--g);margin-top:6px;line-height:1.45}
+[data-lc] .ci-como{list-style:decimal}
+[data-lc] .lf-aviso p{font-weight:400}
+[data-lc] .lf-aviso b.ci-suelto,[data-lc] .lf-aviso b:has(>.ci-suelto){font-weight:400}
+[data-lc] .ci-etq{display:block;font-weight:700;font-size:17px;margin:20px 0 8px}
+[data-lc] .ci-citc{display:flex;align-items:center;gap:15px;padding:12px 0 6px}
+[data-lc] .ci-foto{width:84px;height:84px;border-radius:20px;flex:none;position:relative;overflow:hidden;background:var(--s);display:block}
+[data-lc] .ci-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+[data-lc] .ci-citc>div{min-width:0;overflow-wrap:anywhere}
+[data-lc] .ci-citc h2{font-size:24px;font-weight:800;line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+[data-lc] .ci-citc p{color:var(--g);margin-top:3px;line-height:1.4}
+[data-lc] .ci-prop>.lc-gde{margin-top:16px}
+[data-lc] .ci-prop>.ci-nota{margin-top:12px}
+[data-lc] .ci-anc{width:100%;margin-top:16px;white-space:normal}
+[data-lc] .ci-prop>.lc-lnk{display:flex;margin-top:4px;text-align:left}
+[data-lc] .lf-caja.ci-datos{margin-top:24px}
+[data-lc] .lf-caja.ci-prop{margin-top:18px}
+[data-lc] .lf-caja.ci-prop~.ci-datos{margin-top:14px}
+[data-lc] .ci-gru{margin-top:8px}
+[data-lc] .ci-plata{margin-top:26px}
+[data-lc] .ci-num{margin-top:22px;color:var(--g);font-size:14px;text-align:center}
+[data-lc] .ci-x{color:var(--g);line-height:1.45}
+[data-lc] .ci-hueco{height:70px;border-radius:16px;background:var(--s)}
+[data-lc] .ci-rec{display:grid;justify-items:center;text-align:center;gap:2px;padding:4px 0}
+[data-lc] .ci-rec h2{font-size:21px;margin-top:10px}
+[data-lc] .ci-rec p{color:var(--g)}
+[data-lc] .ci-cab{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left}
+[data-lc] .ci-cab>.ci-fe{width:72px;height:72px;border-radius:14px;flex:none;position:relative;overflow:hidden;background:var(--s)}
+[data-lc] .ci-fe>i{position:absolute;inset:0;background:center/cover no-repeat}
+[data-lc] .ci-cab>span:last-child{min-width:0;flex:1;overflow-wrap:anywhere;line-height:1.35}
+[data-lc] .ci-cab b{display:block;font-weight:700}
+[data-lc] .ci-cab small{display:block;color:var(--g);font-size:14.5px;margin-top:2px}
+[data-lc] .ci-linp{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:10px}
+[data-lc] .ci-linp b{display:block;font-size:19px;font-weight:800}
+[data-lc] .ci-linp small{display:block;color:var(--g);font-size:14.5px;line-height:1.35}
+[data-lc] .ci-linp small.lc-abi{color:var(--tl-lim-verde-tinta)}
+[data-lc] .ci-sn>button{min-height:46px;border-radius:23px;background:var(--s);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:15px;box-sizing:border-box;border:2px solid transparent}
+[data-lc] .ci-sn>button[data-si]{background:var(--tl-lim-verde-tinta);color:var(--b)}
+[data-lc] .ci-sn>button[data-nop]{background:var(--b);border-color:var(--t)}
+[data-lc] .ci-mas5>b{display:block;font-size:17px;margin-top:10px}
+[data-lc] .ci-mas5>p{color:var(--g)}
+[data-lc] .ci-deci>.lf-caja,[data-lc] .ci-deci>.ci-e{margin-top:0}
+[data-lc] .lf-caja .ci-h3,[data-lc] .ci-h3{margin:0;font-size:17px;font-weight:700}
+@media(min-width:1024px){[data-lc] .ci-pag h2{font-size:25px}[data-lc] .ci-pag .ci-citc h2{font-size:24px}}
+@media(min-width:960px){[data-lc] .ci-pag[data-est]{max-width:680px}[data-lc] .ci-e{padding:16px}[data-lc] .ci-cab>.ci-fe{width:92px;height:92px}}
+[data-lc] h3.ci-h3.ci-mas{margin-top:22px}

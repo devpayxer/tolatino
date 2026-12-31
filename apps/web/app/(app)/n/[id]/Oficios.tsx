@@ -33,26 +33,26 @@ const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 
 export const SZ = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { c: E2("Carro", "Car"), s: E2("SUV o pickup", "SUV or pickup"), v: E2("Van o 3 filas", "Van or 3 rows"), m: E2("Moto", "Motorcycle"), d: E2("Camión o diésel", "Truck or diesel"), r: E2("Casa rodante", "RV"), t: E2("Tráiler", "Trailer") }; };
-const TOPV = ["toyota", "honda", "nissan", "ford", "chevy", "hyundai", "kia", "jeep"];
-const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
+export const TOPV = ["toyota", "honda", "nissan", "ford", "chevy", "hyundai", "kia", "jeep"];
+export const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
   ["ford", "Ford"], ["freightliner", "Freightliner"], ["genesis", "Genesis"], ["gmc", "GMC"], ["hino", "Hino"], ["honda", "Honda"], ["hyundai", "Hyundai"], ["infiniti", "Infiniti"], ["international", "International"], ["isuzu", "Isuzu"], ["jaguar", "Jaguar"], ["jeep", "Jeep"],
   ["kenworth", "Kenworth"], ["kia", "Kia"], ["landrover", "Land Rover"], ["lexus", "Lexus"], ["lincoln", "Lincoln"], ["mack", "Mack"], ["mazda", "Mazda"], ["mercedes", "Mercedes-Benz"], ["mini", "Mini"], ["mitsubishi", "Mitsubishi"], ["nissan", "Nissan"],
   ["peterbilt", "Peterbilt"], ["porsche", "Porsche"], ["ram", "Ram"], ["subaru", "Subaru"], ["tesla", "Tesla"], ["toyota", "Toyota"], ["vw", "Volkswagen"], ["volvo", "Volvo"], ["otra", "Otra marca"]];
-const mkName = (k: string, es: boolean) => (k === "otra" ? (es ? "Otra marca" : "Other make") : MARCAS.find((m) => m[0] === k)?.[1] ?? k);
+export const mkName = (k: string, es: boolean) => (k === "otra" ? (es ? "Otra marca" : "Other make") : MARCAS.find((m) => m[0] === k)?.[1] ?? k);
 /* Modelos con su tamaño y la medida de las gomas (diseño TLAutoBook.MODELS). */
-const MODELOS: Record<string, [string, string, string][]> = { toyota: [["Corolla", "c", "205/55R16"], ["Camry", "c", "215/55R17"], ["RAV4", "s", "225/65R17"], ["Highlander", "s", "245/60R18"], ["Tacoma", "s", "245/75R16"], ["Sienna", "v", "235/60R17"]],
+export const MODELOS: Record<string, [string, string, string][]> = { toyota: [["Corolla", "c", "205/55R16"], ["Camry", "c", "215/55R17"], ["RAV4", "s", "225/65R17"], ["Highlander", "s", "245/60R18"], ["Tacoma", "s", "245/75R16"], ["Sienna", "v", "235/60R17"]],
   honda: [["Civic", "c", "215/55R16"], ["Accord", "c", "225/50R17"], ["CR-V", "s", "225/65R17"], ["Pilot", "s", "245/60R18"], ["Odyssey", "v", "235/60R18"]], nissan: [["Sentra", "c", "205/55R16"], ["Altima", "c", "215/60R16"], ["Rogue", "s", "225/65R17"], ["Pathfinder", "s", "235/65R18"], ["Frontier", "s", "265/70R16"]],
   ford: [["Focus", "c", "215/55R16"], ["Fusion", "c", "235/50R17"], ["Escape", "s", "235/55R17"], ["Explorer", "s", "255/65R18"], ["F-150", "s", "265/70R17"]], chevy: [["Malibu", "c", "225/55R17"], ["Equinox", "s", "225/65R17"], ["Traverse", "s", "255/65R18"], ["Silverado", "s", "265/70R17"], ["Express", "v", "245/75R16"]],
   jeep: [["Compass", "s", "215/65R17"], ["Cherokee", "s", "225/60R17"], ["Grand Cherokee", "s", "265/60R18"], ["Wrangler", "s", "245/75R17"]], hyundai: [["Elantra", "c", "205/55R16"], ["Sonata", "c", "215/55R17"], ["Tucson", "s", "225/60R17"], ["Santa Fe", "s", "235/60R18"]],
   kia: [["Forte", "c", "205/55R16"], ["K5", "c", "215/55R17"], ["Sportage", "s", "235/60R17"], ["Sorento", "s", "235/65R17"], ["Telluride", "s", "245/60R18"]], dodge: [["Charger", "c", "245/55R18"], ["Journey", "s", "225/65R17"], ["Durango", "s", "265/60R18"], ["Grand Caravan", "v", "225/65R17"]],
   ram: [["1500", "s", "275/65R18"], ["2500", "s", "275/70R18"], ["ProMaster", "v", "225/75R16"]] };
-const TIPO = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["casa", E2("Casa", "House")], ["apto", E2("Apartamento", "Apartment")], ["duplex", E2("Dúplex o twin", "Duplex or twin")], ["movil", E2("Casa móvil", "Mobile home")]]; };
-const OWN = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["dueno", E2("Soy dueño", "I own")], ["inq", E2("Soy inquilino", "I rent")], ["land", E2("Tengo propiedades de renta", "I have rental properties")]]; };
-const YR = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pre50", E2("Antes de 1950", "Before 1950")], ["50", E2("1950–1979", "1950–1979")], ["80", E2("1980–1999", "1980–1999")], ["00", E2("2000 o después", "2000 or later")]]; };
-const PETS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["no", E2("No", "No")], ["perro", E2("Perro", "Dog")], ["gato", E2("Gato", "Cat")], ["otra", E2("Otra", "Other")]]; };
-const HEAT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["caldera", E2("Caldera (agua o vapor)", "Boiler (water or steam)")], ["horno", E2("Horno de aire", "Furnace")], ["bomba", E2("Bomba de calor", "Heat pump")], ["zocalo", E2("Eléctrica de zócalo", "Electric baseboard")]]; };
-const WH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["gas", E2("Gas", "Gas")], ["elec", E2("Eléctrico", "Electric")], ["sintanque", E2("Sin tanque", "Tankless")], ["aceite", E2("Aceite", "Oil")]]; };
-const AGE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["5", E2("Menos de 5 años", "Under 5 years")], ["10", E2("5 a 10", "5 to 10")], ["20", E2("10 a 20", "10 to 20")], ["mas", E2("Más de 20", "Over 20")], ["ns", E2("No sé", "Not sure")]]; };
+export const TIPO = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["casa", E2("Casa", "House")], ["apto", E2("Apartamento", "Apartment")], ["duplex", E2("Dúplex o twin", "Duplex or twin")], ["movil", E2("Casa móvil", "Mobile home")]]; };
+export const OWN = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["dueno", E2("Soy dueño", "I own")], ["inq", E2("Soy inquilino", "I rent")], ["land", E2("Tengo propiedades de renta", "I have rental properties")]]; };
+export const YR = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pre50", E2("Antes de 1950", "Before 1950")], ["50", E2("1950–1979", "1950–1979")], ["80", E2("1980–1999", "1980–1999")], ["00", E2("2000 o después", "2000 or later")]]; };
+export const PETS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["no", E2("No", "No")], ["perro", E2("Perro", "Dog")], ["gato", E2("Gato", "Cat")], ["otra", E2("Otra", "Other")]]; };
+export const HEAT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["caldera", E2("Caldera (agua o vapor)", "Boiler (water or steam)")], ["horno", E2("Horno de aire", "Furnace")], ["bomba", E2("Bomba de calor", "Heat pump")], ["zocalo", E2("Eléctrica de zócalo", "Electric baseboard")]]; };
+export const WH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["gas", E2("Gas", "Gas")], ["elec", E2("Eléctrico", "Electric")], ["sintanque", E2("Sin tanque", "Tankless")], ["aceite", E2("Aceite", "Oil")]]; };
+export const AGE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["5", E2("Menos de 5 años", "Under 5 years")], ["10", E2("5 a 10", "5 to 10")], ["20", E2("10 a 20", "10 to 20")], ["mas", E2("Más de 20", "Over 20")], ["ns", E2("No sé", "Not sure")]]; };
 const lab = (L: [string, string][], k: string | null) => L.find((z) => z[0] === k)?.[1] ?? "";
 export const vehName = (v: Vehiculo, es: boolean) => `${v.year} ${mkName(v.make, es)} ${v.model}`;
 export const vehMeta = (v: Vehiculo, es: boolean) => `${SZ(es)[v.size] ?? ""}${v.mileage ? ` · ${v.mileage.toLocaleString("en-US")} mi` : ""}${v.tire ? `${es ? " · gomas " : " · tires "}${v.tire}` : ""}${v.placa ? `${es ? " · placa " : " · plate "}${v.placa}` : ""}${v.vin ? ` · VIN …${v.vin.slice(-6)}` : ""}`.toUpperCase();
@@ -257,28 +257,9 @@ export function OfTab({ v, desk }: { v: Of; desk: boolean }) {
   );
 }
 
-/* La hoja del servicio (Servicio · opciones). */
-export function OfHoja({ v }: { v: Of }) {
-  const router = useRouter();
-  const { op, E2, es, hoja: q, auto } = v;
-  if (!q) return null;
-  const s0 = op.servicios.find((x) => x.id === q.svc);
-  if (!s0) return null;
-  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
-  const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
-  const a = s.a ?? {};
-  // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
-  // Con el perfil del servicio: el vehículo es obligatorio (como siempre), opcional (se puede seguir sin él) o no se pide (ni bloquea ni se muestra, y el precio por tamaño no lo toma de él).
-  const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
-  const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
-  const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
-  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
-    opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
-  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
-    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
-  if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
-    done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
-    onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
+/* La cuenta de la hoja del servicio (total, lo que vale con cotización, depósito y lo que se lee): UNA sola para la hoja de hoy y la del estilo Limpio (limpio/ServOficios.tsx). */
+export function cuentaHoja(v: Of, q: Hoja, s: ReturnType<typeof conVisitaCot<OficioPub>>, s0: OficioPub, szIdx: number | null) {
+  const { op, E2, es, auto } = v, a = s.a ?? {};
   const extras = a.x ?? [];
   const base = a.sz ? a.sz[szIdx ?? 0]! : s.cents, F = conLoQueFalta(s.opts, q.opts); // lo que falta por elegir cuenta con lo más barato, como en la lista
   let dur = s.dur ?? 0;
@@ -301,6 +282,32 @@ export function OfHoja({ v }: { v: Of }) {
   // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
   const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
   const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
+  return { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL };
+}
+
+/* La hoja del servicio (Servicio · opciones). */
+export function OfHoja({ v }: { v: Of }) {
+  const router = useRouter();
+  const { op, E2, es, hoja: q, auto } = v;
+  if (!q) return null;
+  const s0 = op.servicios.find((x) => x.id === q.svc);
+  if (!s0) return null;
+  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
+  const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
+  const a = s.a ?? {};
+  // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
+  // Con el perfil del servicio: el vehículo es obligatorio (como siempre), opcional (se puede seguir sin él) o no se pide (ni bloquea ni se muestra, y el precio por tamaño no lo toma de él).
+  const vehM = auto ? s.ask?.veh ?? "req" : "req", vehU = auto && vehM === "no" ? null : v.veh, cpU = auto && vehM === "no" ? null : v.cp;
+  const szIdx = a.sz ? (vehU ? (vehU.size === "c" ? 0 : vehU.size === "v" ? 2 : 1) : q.sz) : null;
+  const groups: { title: string; meta: string; done: boolean; opts: { label: string; price: string; selected: boolean }[]; onToggle: (k: number) => void }[] = [];
+  if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
+    opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
+  s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
+    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
+  if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
+    done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
+    onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
+  const { extras, dur, total, sinTotal, casaCot, dep, zipM, cero, totalL } = cuentaHoja(v, q, s, s0, szIdx);
   const pend = groups.find((g) => !g.done), bad = !casaCot && ((!!cpU && !cpU.ok) || !!zipM), sinDato = auto ? vehM === "req" && !v.veh : !casaCot && !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
@@ -504,7 +511,8 @@ export const faltaDeCasa = (es: boolean, address: string | undefined, kind: stri
 export const datosDe = (f: FormVeh, vin: boolean) => ({ year: f.y!, make: f.mk, model: modeloDe(f), mileage: millasDe(f.mi), size: f.sz, tire: normalizarMedida(f.tire) || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) });
 /* El error de la placa o del VIN, debajo de su campo; se quita al corregirlo. */
 export type ErrVeh = { placa?: string; vin?: string };
-export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: ErrVeh; setErrC: (e: ErrVeh) => void }) {
+export type PropsFormVeh = { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: ErrVeh; setErrC: (e: ErrVeh) => void };
+export function useFormVehiculo(es: boolean, f: FormVeh) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const M = MODELOS[f.mk];
   // Desde el modelo del año que viene hasta el 2000, a un toque; los de antes (el servidor acepta desde 1950), en la lista de «Más antiguo».
@@ -512,6 +520,11 @@ export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean;
   const [antes, setAntes] = useState(false), viejo = f.y != null && f.y < 2000;
   // La medida de fábrica más común del modelo es una sugerencia: se enseña y se elige; nunca se guarda sola como si la hubiera dado la persona.
   const sugerida = M?.find((m) => m[0] === f.model)?.[2] ?? null, miMal = millasMal(f.mi, es), gomaMal = normalizarMedida(f.tire) === false, [escribe, setEscribe] = useState(false), gomaDice = gomaMal && !escribe;
+  const gomaT = gomaDice ? E2("Escríbela como sale en el costado de la goma: 225/65R17. Si es de otra forma, déjala vacía y díselo al negocio.", "Write it as it reads on the tire sidewall: 225/65R17. If it is in another format, leave it blank and tell the business.") : sugerida && !f.tire ? E2(`${sugerida} es común en este modelo, pero cambia con el año y la versión: mírala en el costado de la goma.`, `${sugerida} is common on this model, but it varies by year and trim: check the tire sidewall.`) : E2("Está en el costado de la goma.", "It is on the tire sidewall.");
+  return { E2, M, anios, viejos, antes, setAntes, viejo, sugerida, miMal, gomaDice, setEscribe, gomaT };
+}
+export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: PropsFormVeh) {
+  const { E2, M, anios, viejos, antes, setAntes, viejo, sugerida, miMal, gomaDice, setEscribe, gomaT } = useFormVehiculo(es, f);
   return (<>
     <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
       { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
@@ -528,8 +541,7 @@ export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean;
     <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
     <div><label htmlFor="veh-goma" className={K}>{E2("MEDIDA DE LAS GOMAS · OPCIONAL", "TIRE SIZE · OPTIONAL")}</label><input id="veh-goma" value={f.tire} aria-invalid={gomaDice} aria-describedby="veh-goma-a" onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onChange={(e) => setF({ ...f, tire: e.target.value.toUpperCase().slice(0, 20) })} placeholder={E2("Ej.: 225/65R17", "E.g. 225/65R17")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
       {sugerida && !f.tire && <div className="mt-2 flex"><Chip variant="filter" onClick={() => setF({ ...f, tire: sugerida })}>{E2(`Usar ${sugerida}`, `Use ${sugerida}`)}</Chip></div>}
-      <div id="veh-goma-a" className={`mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] ${gomaDice ? "font-semibold text-danger" : "text-ink/60"}`}>{gomaDice ? E2("Escríbela como sale en el costado de la goma: 225/65R17. Si es de otra forma, déjala vacía y díselo al negocio.", "Write it as it reads on the tire sidewall: 225/65R17. If it is in another format, leave it blank and tell the business.")
-        : sugerida && !f.tire ? E2(`${sugerida} es común en este modelo, pero cambia con el año y la versión: mírala en el costado de la goma.`, `${sugerida} is common on this model, but it varies by year and trim: check the tire sidewall.`) : E2("Está en el costado de la goma.", "It is on the tire sidewall.")}</div></div>
+      <div id="veh-goma-a" className={`mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] ${gomaDice ? "font-semibold text-danger" : "text-ink/60"}`}>{gomaT}</div></div>
     {vin && <>
       <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => { setErrC({ ...errC, placa: undefined }); setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) }); }} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
         {errC.placa && <div id="veh-placa-e" role="alert" ref={verAviso} className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>

@@ -6,11 +6,11 @@
    movimientos, también lo que se restó); INSIGNIAS. Todo del servidor. «Mis monedas» (5g) lleva a APP-GAM-MONEDAS. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { hace, rango } from "@/lib/comunidad-comun";
 import { useAhora } from "@/lib/ahora";
 import { CUANDO_PATIO, LINEA_PUNTOS, REGLAS_PUNTOS, type MiRango } from "@/lib/puntos-comun";
-import { LINE, MONO, Marco, useAncho, useComUi, type YoCom } from "../Marco";
+import { LINE, MONO, Marco, useAncho, useComUi, type ComUi, type YoCom } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type N = "Icon" | "Button" | "Tag";
@@ -19,7 +19,10 @@ const { Icon, Button, Tag } = UI as unknown as Record<N, ComponentType<any>>;
 const CARD = { borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 16 } as const;
 const K = { font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)" } as const;
 
-export function Rango({ es, yo, d }: { es: boolean; yo: YoCom; d: MiRango }) {
+export type PropsRango = { es: boolean; yo: YoCom; d: MiRango };
+/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../limpio/Rango.tsx). */
+export type CtxRango = PropsRango & { ahora: number; ui: ComUi; cta: { l: string; h: string } | null; reglas: ReturnType<typeof REGLAS_PUNTOS>; dib?: ReactNode };
+export function Rango({ es, yo, d, dib, Vista }: PropsRango & { dib?: ReactNode; Vista?: ComponentType<CtxRango> }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
@@ -29,6 +32,7 @@ export function Rango({ es, yo, d }: { es: boolean; yo: YoCom; d: MiRango }) {
   const cta = d.n === 1 ? { l: E2("Publicar algo", "Post something"), h: "/comunidad/nuevo" } : d.n === 2 ? { l: E2("Ir a la conversación", "Go to the feed"), h: "/comunidad" }
     : d.n === 3 ? { l: E2("Recomendar un negocio", "Recommend a business"), h: "/comunidad/nuevo?k=recomendacion" } : null;
   const reglas = REGLAS_PUNTOS(d.tope);
+  if (Vista) return <Vista {...{ es, yo, d, ahora, ui, cta, reglas, dib }} />;
   const Puntos = (
     <div data-screen-label="Rango · puntos" style={CARD}>
       <div style={K}>{E2("CÓMO SE GANAN LOS PUNTOS", "HOW POINTS ARE EARNED")}</div>

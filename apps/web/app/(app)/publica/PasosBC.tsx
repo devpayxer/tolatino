@@ -15,8 +15,16 @@ const MONO = "'JetBrains Mono',monospace";
 export const K: CSSProperties = { font: `700 10px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" };
 export type UiB = { q: string; allCats: boolean; moreSubs: boolean; dupOk: boolean };
 type Up = (p: Partial<Borrador> | ((d: Borrador) => Partial<Borrador>)) => void;
+type Res = { cat: string; sub: string; en: string };
+/* Lo que recibe la vista nueva (limpio/Paso1.tsx): las reglas siguen aquí; ella solo pinta. */
+export type CtxB1 = {
+  d: Borrador; up: Up; ui: UiB; setUi: (p: Partial<UiB>) => void; es: boolean; desk: boolean; dup: { id: string; name: string } | null; onClaim: () => void;
+  q: string; res: Res[]; cats: string[][]; top: string[][]; extra: string[][]; todas: string[][]; phNombre: string;
+  setCat: (c: string) => void; togSub: (sub: string) => void; elegir: (r: Res) => void; cambiar: () => void;
+};
 
-export function PasoB1({ d, up, ui, setUi, es, desk, dup, onClaim, toast, off }: {
+export function PasoB1({ d, up, ui, setUi, es, desk, dup, onClaim, toast, off, Vista }: {
+  Vista?: ComponentType<CtxB1>;
   d: Borrador; up: Up; ui: UiB; setUi: (p: Partial<UiB>) => void; es: boolean; desk: boolean;
   off: string[]; // 9n · las categorías apagadas en la ciudad (Super Admin › Catálogo): no se ofrecen (el servidor tampoco las publica)
   dup: { id: string; name: string } | null; onClaim: () => void; toast: (t: string) => void;
@@ -34,6 +42,10 @@ export function PasoB1({ d, up, ui, setUi, es, desk, dup, onClaim, toast, off }:
   );
   const top: string[][] = d.cat ? Fl.top(d.cat) : [], names = top.map((t) => t[2]);
   const extra = (d.subs || []).filter((x) => !names.includes(x)).map((x) => Fl.subsOf(d.cat).find((z: string[]) => z[2] === x) || [x, x, x]);
+  if (Vista) return <Vista {...{ d, up, ui, setUi, es, desk, dup, onClaim, q, res, top, extra, setCat, togSub }}
+    cats={(X.CATS as string[][]).filter((c) => !off.includes(c[0]!))} todas={d.cat ? Fl.subsOf(d.cat) : []} phNombre={phDe(d.cat, "ph_nombre", es, ["Ej.: Barbería Don Fello", "E.g. Barbería Don Fello"])}
+    elegir={(r) => { setCat(r.cat); const S = d.cat === r.cat ? d.subs || [] : []; up({ subs: S.includes(r.sub) ? S : S.concat([r.sub]).slice(-3) }); }}
+    cambiar={() => { up({ cat: null, subs: [], own: {}, sel: {}, cust: [], op: null, days: null, tpl: null, cita: false, join: null, joinName: "", via: "list" }); setUi({ allCats: false, moreSubs: false, q: "" }); }} />;
   return (
     <div data-screen-label="ONB-NEG-B1 · tu negocio" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
       <div style={{ height: 48, boxSizing: "border-box", borderRadius: 14, border: `1.5px solid ${q ? "var(--tl-ink)" : "rgba(11,14,18,.14)"}`, background: "var(--tl-white)", display: "flex", alignItems: "center", gap: 10, padding: "0 8px 0 14px" }}>
@@ -103,11 +115,24 @@ function seguidas(orden: string[], arr: string[], k: string) {
   if (!I.includes(i)) return orden.slice(Math.min(i, ...I), Math.max(i, ...I) + 1);
   return i === I[0] ? I.slice(1).map((x) => orden[x]!) : I.filter((x) => x < i).map((x) => orden[x]!);
 }
-export function PasoC1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
+/* Lo que recibe la vista nueva (limpio/Paso2.tsx). */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type CtxC1 = {
+  d: Borrador; es: boolean; preguntas: any[]; o: Record<string, unknown>; pend: string[]; enlace: any; rento: boolean;
+  setOwn: (k: string, v: unknown) => void; elegirOpcion: (q: any, v: unknown) => void; marcar: (q: any, v: string) => void; menos: (q: any) => void; mas: (q: any) => void; rentar: () => void;
+};
+/* eslint-enable @typescript-eslint/no-explicit-any */
+export function PasoC1({ d, up, es, Vista }: { d: Borrador; up: Up; es: boolean; Vista?: ComponentType<CtxC1> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d);
   if (!f) return null;
   const setOwn = (k: string, v: unknown) => up((z) => ({ own: { ...z.own, [k]: v } }));
   const lk = f.own.link, rento = op === "rento"; const pend = pendientesC1(d);
+  if (Vista) return <Vista d={d} es={es} o={o} pend={pend} enlace={lk} rento={rento} setOwn={setOwn} preguntas={f.own.qs.filter((q: { k: string }) => Fl.visible(q, o, d))}
+    elegirOpcion={(q, x) => { setOwn(q.k, x); if (d.cat === "NEG-BELL" && d.op === "rento") up({ op: null }); }}
+    marcar={(q, x) => { if (q.type === "one") return setOwn(q.k, x); const arr = Array.isArray(o[q.k]) ? (o[q.k] as string[]) : [], on = arr.includes(x); let nx = q.rango ? seguidas(q.opts.map((z: { v: string }) => z.v), arr, x) : on ? arr.filter((y) => y !== x) : arr.concat([x]); if (q.excl) nx = x === q.excl && !on ? [q.excl] : nx.filter((y) => y !== q.excl); setOwn(q.k, nx); }}
+    menos={(q) => { const n = Number(o[q.k]) || 0, stp = q.step || 1, mn = q.min || 0, piso = q.desde || 0; setOwn(q.k, n - stp < piso ? mn : Math.max(mn, Math.round((n - stp) * 100) / 100)); }}
+    mas={(q) => { const n = Number(o[q.k]) || 0, stp = q.step || 1, mn = q.min || 0, mx = q.max || 99, piso = q.desde || 0; setOwn(q.k, o[q.k] == null && mn > 0 ? mn : Math.min(mx, Math.max(piso, Math.round((n + stp) * 100) / 100))); }}
+    rentar={() => rento ? up({ op: null, join: null, joinName: "" }) : up((z) => ({ op: "rento", own: { ...z.own, team: "solo" } }))} />;
   return (
     <div data-screen-label="ONB-NEG-C1 · lo propio de tu categoría" style={{ display: "flex", flexDirection: "column", gap: 20, animation: "oFade .2s ease-out" }}>
       {f.own.qs.filter((q: { k: string }) => Fl.visible(q, o, d)).map((q: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any

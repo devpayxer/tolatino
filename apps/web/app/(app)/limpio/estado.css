@@ -1,0 +1,32 @@
+/* La cabeza de un estado (cliente.limpio), igual para lo que se pidió, un empleo, un viaje o un plan: el dibujo, cómo va, qué hacer y sus datos. */
+[data-lc] .sl-cab{display:flex;gap:18px;align-items:center;margin-top:16px}
+[data-lc] .sl-cab>svg{width:72px;height:72px;flex:none}
+[data-lc] .sl-cab>div{min-width:0;overflow-wrap:anywhere}
+[data-lc] .sl-cab small{color:var(--g);font-size:15px}
+[data-lc] .sl-cab :is(h1,h2){font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:2px 0 0}
+[data-lc] .sl-cab p{color:var(--g);margin-top:4px;line-height:1.4}
+[data-lc] .sl-cab .lf-est{margin-top:8px;display:inline-block}
+[data-lc] section>h2+.lc-gris{margin-top:6px}
+[data-lc] .sl-hace{display:grid;gap:10px;margin-top:18px}
+[data-lc] .sl-hace .lc-b2{min-height:52px;border-radius:26px;width:100%;justify-content:center;white-space:normal}
+[data-lc] .sl-hace .lc-gde{white-space:normal;line-height:1.25}
+[data-lc] .sl-n{display:flex;align-items:center;gap:12px;min-width:0}
+[data-lc] .sl-n>i{width:48px;height:48px;border-radius:24px;background:var(--s) center/cover;flex:none;display:grid;place-items:center}
+[data-lc] .sl-n span{min-width:0;flex:1;overflow-wrap:anywhere}
+[data-lc] .sl-n b{display:block;line-height:1.25}
+[data-lc] .sl-n small{color:var(--g)}
+[data-lc] .sl-dl{margin:10px 0 0}
+[data-lc] .sl-dl>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--l);font-size:15.5px;line-height:1.35}
+[data-lc] .sl-dl dt{color:var(--g);flex:none;max-width:45%}
+[data-lc] .sl-dl dd{margin:0;text-align:right;font-weight:600;min-width:0;overflow-wrap:anywhere}
+[data-lc] .sl-dl dd span{display:block}
+[data-lc] .sl-ft{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}[data-lc] .lf-lado .sl-ft{margin:16px 0 22px}
+[data-lc] .sl-ft span{width:84px;height:70px;border-radius:14px;background:var(--s) center/cover}
+[data-lc] .sl-filas{margin-top:20px}
+@media(min-width:1024px){[data-lc] .sl-cab>svg{width:92px;height:92px}}
+[data-lc] .sl-sub{display:block;color:var(--g);font-size:14.5px;font-weight:400;line-height:1.35;margin-top:2px}
+[data-lc] .sl-ul{list-style:disc;padding-left:20px;gap:6px}
+[data-lc] .sl-ul li{display:list-item}
+[data-lc] .sl-otro{margin-top:24px}
+[data-lc] .lf-lado section+section{margin-top:24px}
+[data-lc] .sl-ul{margin-top:10px}

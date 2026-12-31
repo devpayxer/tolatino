@@ -39,7 +39,8 @@ const casos = [
   // sesión o sin acceso al negocio, el texto en el aviso (en la ruta o en la base), sin el disparador, sin LISTEN
   ['mensajesEnVivo', CH, '  useMensajesVivo({ apagado: !hilo,', '  useEffect(() => { const t = window.setInterval(() => traer.current(), 4000); return () => window.clearInterval(t); }, []);\n  useMensajesVivo({ apagado: !hilo,'],
   ['mensajesEnVivo', DM, '  useMensajesVivo({ apagado: !c, on:', '  void ({ apagado: !c, on:'],
-  ['mensajesEnVivo', LM, '<RefrescoVivo k="chat" />', ''],
+  ['mensajesEnVivo', LM, 'if (limpio) return <><RefrescoVivo k="chat" />', 'if (limpio) return <>'],
+  ['mensajesEnVivo', LM, '\n  return <><RefrescoVivo k="chat" />', '\n  return <>'],
   ['mensajesEnVivo', 'apps/web/app/_vivo/RefrescoVivo.tsx', '    listo: () => pedir(),', '    listo: () => { if (primera.current) { primera.current = false; return; } pedir(); },'],
   ['mensajesEnVivo', CH, 'listo: () => traer.current()', 'listo: () => undefined'],
   ['mensajesEnVivo', PN, '<RefrescoVivo negocio={d.id} k="chat" />', '<RefrescoVivo k="chat" />'],

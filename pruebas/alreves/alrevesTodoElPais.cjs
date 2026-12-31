@@ -23,8 +23,9 @@ const casos = [
   [M, 'commit;', "create or replace function zz_hoy() returns date language sql stable as $$ select (now() at time zone 'America/New_York')::date $$;\ncommit;", ZONA],
   [M, "'America/New_York')\n$$;\ncreate or replace function zona_negocio", "'America/New_York') || coalesce(p_city, 'America/New_York')\n$$;\ncreate or replace function zona_negocio", ZONA],
   [PM, (t) => t.replaceAll('hoy_en_ciudad(', 'hoy_de_antes('), null, 'un filtro con margen que ya no decide'],
-  [A + 'recuperar/Recuperar.tsx', 'fechaEn(rc.created_at, es, tz, ', 'new Date(rc.created_at).toLocaleTimeString("es-US", ', FORMATO],
-  [A + 'recuperar/Recuperar.tsx', 'fechaEn(rc.created_at, es, tz, ', 'new Date(rc.created_at).toLocaleString("es-US", ', FORMATO],
+  [A + 'recuperar/Recuperar.tsx', 'time: fechaEn(rc.created_at, es, tz, ', 'time: new Date(rc.created_at).toLocaleTimeString("es-US", ', FORMATO],
+  [A + 'recuperar/Recuperar.tsx', 'time: fechaEn(rc.created_at, es, tz, ', 'time: new Date(rc.created_at).toLocaleString("es-US", ', FORMATO],
+  [A + 'recuperar/Recuperar.tsx', 'pedido={rc ? fechaEn(rc.created_at, es, tz, ', 'pedido={rc ? new Date(rc.created_at).toLocaleString("es-US", ', FORMATO], // la pantalla nueva
   [A + 'publica/vista.ts', '${diaMes}', '${diaMes}, PA', ESTADO],
   [A + 'publica/vista.ts', '${diaMes}', '${diaMes} Pensilvania', ESTADO],
   [J, fila, `"${fz}": ${nz + 1}`, 'solo baja'],

@@ -38,6 +38,10 @@ const casos = [
   [G, D, 'P, (p) => `pago ${p.id}`, soltarPasada)', '[], (p) => `pago ${p.id}`, soltarPasada)'.replace('soltarPasada)', 'async () => undefined)')], // el barrido no insiste
   [G, D, ' order by p.id for no key update of p', ''],
   [G, R2, '    await tomarCita(c, x);\n    const fijo', '    const fijo'],
+  // 31 dic · El máximo, dicho antes de aprobar: la hoja de siempre y las dos veces de la nueva (cliente.limpio)
+  [G, 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', '{seDice(selT) && <div', '{false && <div'],
+  [G, 'apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx', '{seDice(p.selT) && <p', '{false && <p'],
+  [G, 'apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx', '${seDice(p.selT) ? ` ${p.topeL(p.selT)}` : ""}', ''],
   [G, R2, '    await tomarCita(c, x);\n    // S-86', '    // S-86'],
   [G, 'apps/web/app/panel/Estimado.tsx', 'dichoTope(ta,', 'String(ta,'], // el negocio no lee las dos cifras
   [G, 'apps/web/lib/planes.ts', 'await anotarEstados(c, op);', ''],

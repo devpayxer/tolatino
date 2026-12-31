@@ -25,11 +25,16 @@ type N = "Icon" | "Button" | "IconButton" | "Tag";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, IconButton, Tag } = UI as unknown as Record<N, ComponentType<any>>;
 type Bi = { es: string; en: string };
+/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../../limpio/Vecino.tsx): aquí se le manda todo. */
+export type CtxVecino = { es: boolean; yo: YoCom; ciudad: string; ui: ComUi; vec: ReturnType<typeof useVecinoAcciones>; bloqueado: { id: string; nombre: string; anfitrion?: Anf } | null } & ({ v: null } | {
+  v: V; tr: ReturnType<typeof useTraducir>; sigo: boolean; pubs: Pub[]; mas: unknown; busy: boolean; acc: ReturnType<typeof useAccionesPub>; seguir: () => Promise<void>; menu: () => void; verMas: () => Promise<void>;
+});
 type R = { ok: boolean; msg?: Bi; entrar?: boolean };
 const CARD = { borderRadius: 20, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)" } as const;
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 
-export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCom; ciudad: string; v: V | null; bloqueado: { id: string; nombre: string; anfitrion?: Anf } | null }) {
+export type PropsVecino = { es: boolean; yo: YoCom; ciudad: string; v: V | null; bloqueado: { id: string; nombre: string; anfitrion?: Anf } | null };
+export function Vecino({ es, yo, ciudad, v, bloqueado, Vista }: PropsVecino & { Vista?: ComponentType<CtxVecino> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024, tr = useTraducir(es);
   const vec = useVecinoAcciones(es, ui);
@@ -41,6 +46,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
   const margen = D ? 0 : "14px 16px 0";
 
   if (!v) {
+    if (Vista) return <Vista es={es} yo={yo} ciudad={ciudad} ui={ui} vec={vec} bloqueado={bloqueado} v={null} />;
     return (
       <Marco es={es} yo={yo} ui={ui} code="APP-COM-VECINO" titulo={bloqueado ? bloqueado.nombre : E2("Vecino", "Neighbor")} sub={ciudad.toUpperCase()} back="/comunidad">
         <div data-screen-label="APP-COM-VECINO · no está" style={{ ...CARD, margin: margen, maxWidth: 720, padding: 18 }}>
@@ -83,6 +89,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
     const r = await vecPublicaciones(v.id, mas).catch(() => null); setBusy(false);
     if (r && r.ok && "pubs" in r) { setPubs((L) => [...L, ...r.pubs.filter((p) => !L.some((x) => x.id === p.id))]); setMas(r.mas); } else ui.setAviso({ t: E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.") });
   };
+  if (Vista) return <Vista {...{ es, yo, ciudad, ui, vec, bloqueado, v, tr, sigo, pubs, mas, busy, acc, seguir, menu, verMas }} />;
   return (
     <Marco es={es} yo={yo} ui={ui} code={v.yo ? "APP-COM-VECINO · yo" : "APP-COM-VECINO"} titulo={v.yo ? E2("Mi perfil", "My profile") : v.nombre} sub={`${(es ? rk.es : rk.en).toUpperCase()} · ${(v.ciudad ?? ciudad).toUpperCase()}`} back="/comunidad">
       <div style={{ maxWidth: 720, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -188,7 +195,8 @@ function MisEnlaces({ es, v, ui, margen }: { es: boolean; v: V; ui: ComUi; marge
   );
 }
 
-function Editar({ es, v, ui }: { es: boolean; v: V; ui: ComUi }) {
+export type CtxEditar = { es: boolean; bio: string; setBio: (x: string) => void; apodo: string; setApodo: (x: string) => void; desde: string; setDesde: (x: string) => void; ocultar: boolean; setOcultar: (x: boolean) => void; err: string | null; busy: boolean; guardar: () => Promise<void> };
+export function Editar({ es, v, ui, Vista }: { es: boolean; v: V; ui: ComUi; Vista?: ComponentType<CtxEditar> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [bio, setBio] = useState(v.bio ?? ""), [apodo, setApodo] = useState(v.apodo ?? ""), [desde, setDesde] = useState(v.desde ? String(v.desde) : ""), [ocultar, setOcultar] = useState(v.ocultar);
@@ -201,6 +209,7 @@ function Editar({ es, v, ui }: { es: boolean; v: V; ui: ComUi }) {
     if (!r.ok) return setErr(r.msg ? (es ? r.msg.es : r.msg.en) : E2("Algo falló.", "Something failed."));
     ui.setHoja(null); ui.setAviso({ t: E2("Guardado.", "Saved.") }); refrescar(router);
   };
+  if (Vista) return <Vista {...{ es, bio, setBio, apodo, setApodo, desde, setDesde, ocultar, setOcultar, err, busy, guardar }} />;
   const campo = { width: "100%", boxSizing: "border-box", borderRadius: 13, border: "1px solid rgba(11,14,18,.12)", outline: "none", font: "600 14px Manrope,sans-serif", color: "var(--tl-ink)", background: "var(--tl-white)" } as const;
   const k = (t: string) => <span style={{ font: `700 10px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" }}>{t}</span>;
   return (

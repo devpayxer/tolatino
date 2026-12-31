@@ -22,13 +22,16 @@ type N = "Icon" | "Button" | "Chip" | "SectionHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, SectionHeader } = UI as unknown as Record<N, ComponentType<any>>;
 
-function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx, vende }: { vende: boolean; es: boolean; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; ancho: number; tx: TextosTarjeta }) {
+/* 30 dic (MF) · La app nueva pinta lo mismo con otra vista (../limpio/Hoy.tsx): la lista y «Ver más» son los de aquí. */
+export type CtxHoy = { es: boolean; ciudad: string; cat: string; nuevos: Tarjeta[]; tx: TextosTarjeta; vende: boolean; historias: PaginaHoy["historias"]; mas: unknown; cargando: boolean; verMas: () => Promise<void> };
+function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx, vende, Vista }: { vende: boolean; es: boolean; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; ancho: number; tx: TextosTarjeta; Vista?: ComponentType<CtxHoy> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), D = ancho >= 1024;
   const [h, setH] = useState(d.historias), [mas, setMas] = useState(d.mas), [cargando, setCargando] = useState(false);
   const [antes, setAntes] = useState(d);
   if (antes !== d) { setAntes(d); setH(d.historias); setMas(d.mas); }
   const verMas = async () => { if (!mas || cargando) return; setCargando(true); try { const r = await hoyMas(cat, mas); setH((x) => [...x, ...r.historias.filter((y) => !x.some((z) => z.id === y.id))]); setMas(r.mas); } catch { /* sin red: el botón sigue */ } finally { setCargando(false); } };
+  if (Vista) return <Vista {...{ es, ciudad, cat, nuevos, tx, vende, historias: h, mas, cargando, verMas }} />;
   // Teléfono: dos por fila (prototipo 170 × 232); escritorio: 230 × 300.
   const w = D ? 230 : Math.max(150, Math.floor((Math.min(ancho, 720) - 32 - 10) / 2)), alto = D ? 300 : Math.round(w * 1.36);
   return (
@@ -75,6 +78,8 @@ function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx, vende }: { vende: boole
     </div>
   );
 }
+
+export { Cuerpo as CuerpoHoy };
 
 /* Dentro de la Comunidad (con cuenta y bienvenida hecha): el marco del módulo, la pestaña activa y el riel con tu rango y las reglas. */
 export function HoyVecino({ es, yo, ciudad, cat, d, nuevos, tx, vende }: { vende: boolean; es: boolean; yo: YoCom; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; tx: TextosTarjeta }) {

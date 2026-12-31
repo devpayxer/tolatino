@@ -17,6 +17,7 @@ const casos = [
   [DB, 'x.dep_cobrado - x.deposito - x.banco as despues', 'x.dep_cobrado - x.deposito as despues', 'esconde una devolución'],
   ['apps/web/lib/cita-cuenta.ts', 'if (q.banco) return `', 'if (q.despues) return `', 'por qué el depósito ya no se descuenta'],
   ['apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', '{bancoL && !cuentaTxt(es, q) && <div', '{!bancoL && <div', 'por qué el total va sin descuento'],
+  ['apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx', '{T.bancoL && !cuentaTxt(es, p.cuenta) && <p', '{!T.bancoL && <p', 'la hoja nueva del estimado'],
   ['apps/web/app/panel/Estimado.tsx', '...(d.banco ? [{ k: E2(', '...(d.dep ? [{ k: E2(', 'el negocio no ve en el estimado'],
   [M, "p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)", "p.status in ('captured', 'partially_refunded', 'refunded')), 0)", 'no mira las disputas perdidas'],
   [M, 'select tolatino_privilegios();', 'drop trigger operations_dep_banco on operations;', 'apaga el disparador'],

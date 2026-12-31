@@ -18,6 +18,15 @@ Los negocios **Pro** tienen portada grande, logo, el horario completo con lo que
 4. **Relacionados** (si existe la pestaña): sucursales y negocios del mismo dueño, con lo que el negocio dice de
    cada uno. **Ver sucursal** abre su página.
 
+## Con el diseño nuevo, cuando se encienda en tu ciudad
+La página hace lo mismo, con otro orden. Si la ves así, esto cambia:
+- Las opciones del negocio (Resumen, Menú o Servicios, Equipo, Reseñas, Novedades, Horario…) van en una barra que se queda arriba al bajar. En la computadora la página es una sola y cada
+  opción te lleva a su parte.
+- Todos los negocios, Pro y Free, tienen esa barra. Un Free enseña sus opciones con lo esencial.
+- El botón de abajo dice lo que haces ahí (**Hacer cita**, **Reservar**, **Ver pedido**…) y el precio sale al lado, no dentro del botón.
+- Reservar, apartar o pedir es una sola página: escoges, y al final está el total. En la computadora el total queda a la derecha.
+- Si falta algo para seguir, el mismo botón lo dice («Escoge la hora») y se enciende cuando ya está todo.
+
 ## Las fotos
 Toca cualquier foto (o «Ver las N fotos») para abrir la **galería**: todas las fotos del negocio en cuadrícula. Toca
 una para verla en grande; pasa con las flechas, deslizando el dedo o con las teclas ← → en computadora (Esc cierra).
@@ -82,6 +91,15 @@ hours for the week.
 2. At the top, next to the status («Open · closes 8 PM»), on the phone there is a **Contact ˅** button: it opens a sheet with **Call** (showing the phone number), **Message** (a message on To'Latino) and **Directions** (showing the address; opens the phone's map). Only the ones the business has appear; with none, there is no button. Tapping one closes the sheet and does that; **Escape**, tapping the background or the **X** closes it. On a computer, **Save**, **Share** and **Call** are buttons with text to the right of the name. The check mark next to the name is the **To'Latino seal**.
 3. **Summary**: today's status, the deal of the day if there is one, the photos, the hours and **Directions** → **Open in maps**.
 4. **Related** (if the tab exists): branches and businesses of the same owner, with what the business says about each one. **See branch** opens its page.
+
+### With the new design, once it is on in your city
+The page does the same things in a different order. If you see it like this, here is what changes:
+- The business options (Summary, Menu or Services, Team, Reviews, Updates, Hours…) sit in a bar that stays on top as you scroll. On a computer it is one page and each option takes you
+  to its part.
+- Every business, Pro and Free, has that bar. A Free one shows its options with the essentials.
+- The button at the bottom says what you do there (**Book**, **Reserve**, **View order**…) and the price is next to it, not inside the button.
+- Booking, reserving or ordering is a single page: you choose, and the total is at the end. On a computer the total stays on the right.
+- If something is missing, the button itself says so («Choose the time») and turns on when everything is set.
 
 ### Photos
 Tap any photo (or «See all N photos») to open the **gallery**: all of the business's photos in a grid. Tap one to see it large; move with the arrows, by

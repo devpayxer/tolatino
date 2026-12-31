@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { Booking } from "./Booking";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { llave } from "@/lib/llaves-proveedores";
 import { titulo } from "@/lib/titulo";
 
@@ -49,7 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // BEL-4 · A domicilio: sus direcciones, cada una con si queda en la zona del negocio (sin el punto). Al cambiar una cita, su lugar no se toca.
   const dirs = cp.dom && u && !cambiar ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
   return (
-    <Booking cp={cp} dirs={dirs} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} mascota={subs.includes("NEG-TIENDA-46")} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
+    <Booking limpio={await clienteLimpio()} cp={cp} dirs={dirs} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} mascota={subs.includes("NEG-TIENDA-46")} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
       cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, total: cambiar.total, dur: cambiar.dur, para: cambiar.para, nombre: cambiar.nombre, edad: cambiar.edad, nota: cambiar.nota ?? "", van: otras?.van ?? [], noVan: otras?.noVan ?? [], dom: cambiar.dom, lugar: cambiar.lugar ? `${cambiar.lugar.texto}${cambiar.lugar.ref ? ` · ${cambiar.lugar.ref}` : ""}` : null, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );

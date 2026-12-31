@@ -52,7 +52,7 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 
 ## Soporte
 La sección **Soporte**: horas hábiles para la primera respuesta de un caso (8), días que atiende el equipo (5 = lunes a viernes; 6 hasta el
-sábado; 7 todos los días), hora en que empieza (9) y termina (18), casos que una persona abre al día (5; uno de seguridad nunca se frena),
+sábado; 7 todos los días), hora en que empieza (9) y termina (18), casos que una persona abre al día (5; uno de seguridad o urgente no se frena con este tope, aunque sí suma; tienen el suyo y solo cuentan los que siguen abiertos: el mismo número para los de seguridad y tres veces ese número para los urgentes por lo que dicen),
 **tope de devolución del rol Soporte** por caso ($50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
 (7). Las pantallas de Soporte, Mi cuenta (también Avisos › Soporte), el panel y El Compa dicen el horario con estos valores (arriba de la
 sección sale cómo lo dicen: «El equipo atiende lunes a viernes, de 9 AM a 6 PM»); el plazo de cada caso lo calcula la base con ellos, y el
@@ -247,7 +247,7 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 
 ### Support
 The **Support** section: business hours for the first reply to a case (8), days the team works (5 = Monday to Friday; 6 up to Saturday; 7
-every day), the hour it starts (9) and ends (18), cases one person opens per day (5; a safety case is never held back), the **Support role
+every day), the hour it starts (9) and ends (18), cases one person opens per day (5; a safety or urgent case is not held back by this cap, though it adds to it; they have their own and only open ones count: the same number for safety and three times that number for those that read as urgent), the **Support role
 refund cap** per case ($50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
 account (also Notifications › Support), the dashboard and El Compa state the hours with these values (at the top of the section it shows how
 they say it: «The team is available Monday to Friday, 9 AM to 6 PM»); the database computes each case's deadline with them, and it reads the

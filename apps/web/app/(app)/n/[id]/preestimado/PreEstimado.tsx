@@ -4,6 +4,7 @@
    cómo funciona y lo que falta. Gratis, no te compromete; pedirlo pide entrar. Compuesto con el sistema de diseño. */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
@@ -23,13 +24,16 @@ type N = "Icon" | "Button" | "Chip";
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
+export const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 /* H-1b · Qué pregunta la casa según la subcategoría: marca y edad solo donde hay un equipo; fuera de la casa (exterior y jardín) no hay cuartos. */
 const CON_EQUIPO = new Set(["02", "04", "05", "06", "07", "08", "38", "39", "51", "53", "54", "55", "56", "57"].map((n) => `NEG-HOGAR-${n}`));
 const DE_AFUERA = new Set(["15", "23", "24", "25", "31", "32", "33", "34", "35", "36", "37", "38", "39", "45"].map((n) => `NEG-HOGAR-${n}`));
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs = [] }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null;
+/* 30 dic (MG) · La vista del diseño nuevo solo se baja con cliente.limpio encendido; la lógica es la misma (usePreEstimado). */
+const PreEstimadoL = dynamic(() => import("./PreEstimadoL").then((m) => m.PreEstimadoL), { loading: () => null });
+export type PropsPreEstimado = Parameters<typeof usePreEstimado>[0];
+export function usePreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs = [] }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null;
   /* Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro». */
   dom?: boolean; dirs?: DirGuardada[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
@@ -83,6 +87,15 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
     E2(`${op.negocio.nombre} te responde aquí con un rango, en unas ${resp} en horario de trabajo.`, `${op.negocio.nombre} replies here with a range, in about ${resp} during work hours.`),
     auto ? E2("Si te sirve, reservas con un toque. El precio real sale en el estimado, después de verlo. Nada se hace ni se cobra sin tu OK.", "If it works for you, book with one tap. The real price comes in the estimate after they see it. Nothing is done or charged without your OK.")
       : E2("Si te sirve, reservas con un toque. El precio completo te llega antes de empezar. Nada se hace ni se cobra sin tu OK.", "If it works for you, book with one tap. The full price reaches you before they start. Nothing is done or charged without your OK.")];
+  const tams = pideTam ? (["c", "s", "v"] as const).map((k, n) => ({ k, n, t: SZ(es)[k]!, p: s.a?.sz?.[n] ? dinero(s.a.sz[n]!) : "" })) : [];
+  return { resp, op, s, es, yo, pide, dom, dirs, E2, nm, router, v, auto, equipo, areas, luces, setLuces, area, setArea, nota, setNota, code, setCode, marca, setMarca, edad, setEdad, cuando, setCuando, fotos, setFotos, subiendo, error, ocupado, rps, setRps, seguro, setSeguro, zSel, setZSel, lugar, setLugar, setZona, fileRef, P, vehM, vehU, cp, dato, pideTam, tams, fotosM, luzM, pideVin, miss, entrar, subir, enviar, WHEN, como };
+}
+
+export function PreEstimado({ limpio, ...p }: PropsPreEstimado & { limpio?: boolean }) {
+  return limpio ? <PreEstimadoL {...p} /> : <PreEstimadoDeSiempre {...p} />;
+}
+function PreEstimadoDeSiempre(p: PropsPreEstimado) {
+  const { op, s, es, yo, pide, dom, dirs, E2, nm, router, v, auto, equipo, areas, luces, setLuces, area, setArea, nota, setNota, code, setCode, marca, setMarca, edad, setEdad, cuando, setCuando, fotos, setFotos, subiendo, error, ocupado, rps, setRps, seguro, setSeguro, zSel, setZSel, lugar, setLugar, setZona, fileRef, P, vehM, vehU, cp, dato, pideTam, tams, fotosM, luzM, pideVin, miss, entrar, subir, enviar, WHEN, como } = usePreEstimado(p);
   const cuerpo = (
     <div className="flex flex-col gap-3">
       <div className={`flex items-center gap-3 p-3.5 ${caja}`}>
@@ -108,7 +121,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
         zona={{ negocio: op.negocio.nombre, comprobar: (x) => zonaCarro(op.negocio.id, x), onZona: setZona }} />}
       {pideTam && <div className={`flex flex-col gap-3 p-4 ${caja}`} role="group" aria-labelledby="pre-tam">
         <div id="pre-tam" className={K}>{E2("TAMAÑO DE TU CARRO", "YOUR CAR SIZE")}</div>
-        <div className="flex flex-wrap gap-2">{(["c", "s", "v"] as const).map((k, n) => <Chip key={k} variant={zSel === n ? "selected" : "filter"} onClick={() => setZSel(n)}>{`${SZ(es)[k]!}${s.a?.sz?.[n] ? ` · ${dinero(s.a.sz[n]!)}` : ""}`}</Chip>)}</div>
+        <div className="flex flex-wrap gap-2">{tams.map(({ k, n, t, p }) => <Chip key={k} variant={zSel === n ? "selected" : "filter"} onClick={() => setZSel(n)}>{`${t}${p ? ` · ${p}` : ""}`}</Chip>)}</div>
       </div>}
       <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{auto ? (luzM ? E2("¿Qué le pasa?", "What is wrong?") : E2("¿Qué necesitas?", "What do you need?")) : E2("¿Qué pasa?", "What is going on?")}</div>

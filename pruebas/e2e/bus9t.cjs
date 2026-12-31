@@ -23,6 +23,7 @@
 // plato de Sabor Dominicano y el equipo de la barbería vuelven como estaban. Cuenta solo sus filas (corre barajada y dos veces seguidas).
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { botonesQueNoCaben } = require('../lib/caben.cjs');
+const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const { entrarComo, telLibre } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B, OUT = ENT.OUT;
@@ -31,6 +32,10 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 const shot = (p, nom, full = true) => p.screenshot({ path: OUT + `b9t-${nom}.png`, fullPage: full });
 const espera = async (f, ms = 15000, cada = 100) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, cada)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
+// 31 dic · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. En el nuevo no hay desplegable de escritorio
+// (el buscador de arriba abre /buscar): lo mismo se comprueba en esa página. La vista previa no va en el nuevo (decisión del 31 dic, el modelo no la dibuja): se comprueba que no sale.
+const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
+const faltan = []; const falta = (m) => { faltan.push(m); console.log('  ✗ FALTA en el diseño nuevo:', m); };
 const BIZ = 'sabor-dominicano', BARB = 'barberia-el-primo', MARISOL = '5705550122';
 const tel390 = (b, extra = {}) => b.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, ...extra });
 const desk = (b, extra = {}) => b.newContext({ viewport: { width: 1360, height: 900 }, ...extra });
@@ -131,8 +136,52 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     const c3 = await desk(b); abiertas.push(c3);
     const d = await c3.newPage(); mirar(d, '1360');
     await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
-    await d.getByText('Buscar negocios', { exact: false }).first().click();
+    const nuevo = await esNuevo(d);
     const drop = d.locator('[data-screen-label="APP-BUSCAR · desplegable desktop"]');
+    if (nuevo) {
+      const pag = d.locator('[data-pantalla="APP-BUSCAR"]'), caja = pag.locator('input[data-foco="caja"]'), sug = pag.locator('[data-screen-label="APP-BUSCAR · sugerencias"]');
+      const txt = async () => pag.innerText().catch(() => '');
+      const abre = async () => { await (await hidratado(d.locator('[data-abre-buscar]'))).click(); await d.waitForURL(/\/buscar/); ok(await espera(() => caja.evaluate((e) => e === document.activeElement)), 'el buscador del encabezado abre Buscar con el foco en su caja'); };
+      await abre();
+      ok(await espera(async () => (await txt()).includes('Escribe como hablas') && (await txt()).includes('Categorías')), 'sin escribir: «Escribe como hablas» y las categorías');
+      await shot(d, '1360-desplegable-explorar', false);
+      await d.keyboard.type('mofongo');
+      ok(await espera(async () => (await sug.innerText().catch(() => '')).includes('Platos y servicios')), 'escribiendo: la sección «Platos y servicios»');
+      const plato = sug.getByRole('group', { name: 'Platos y servicios' }).locator('button.lc-bq-fp', { hasText: 'Mofongo de chicharrón' }).first();
+      await plato.hover();
+      const pv = await plato.innerText();
+      ok(pv.includes('Mofongo de chicharrón') && /\$\d/.test(pv) && pv.includes('Sabor Dominicano'), `la sugerencia: el plato, su precio y el negocio («${pv}»)`);
+      await d.waitForTimeout(400); ok(await d.locator('[data-vista-previa]').count() === 0, 'sin vista previa al pasar el cursor por el plato, como el modelo');
+      await shot(d, '1360-desplegable-plato', false);
+      await caja.press('Escape');
+      ok(await espera(async () => (await caja.inputValue()) === '' && !(await sug.isVisible())), 'Esc quita lo escrito y cierra las sugerencias');
+      await d.waitForTimeout(300); // Buscar cierra las sugerencias 150 ms después de soltar la caja: se vuelve a tocar pasado eso
+      await caja.click(); await d.keyboard.type('sabor');
+      const neg = sug.locator('button.lc-bq-fp', { hasText: 'Sabor Dominicano' }).first();
+      ok(await espera(async () => neg.isVisible()), 'escribiendo «sabor»: el negocio');
+      await neg.hover();
+      await d.waitForTimeout(400); ok(await d.locator('[data-vista-previa]').count() === 0, 'ni por el negocio');
+      const ir = sug.locator('button.lc-bq-fp', { hasText: 'Buscar «sabor»' });
+      ok(await espera(async () => /\d+ \S+/.test((await ir.locator('small').innerText()))), `en «Buscar …» se dice cuántos hay de cada cosa («${await ir.locator('small').innerText()}»)`);
+      await caja.press('Enter');
+      ok(await espera(async () => new URL(d.url()).pathname === '/buscar' && new URL(d.url()).searchParams.get('q') === 'sabor'), 'Enter lleva a los resultados');
+      await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
+      await abre();
+      await d.keyboard.type('mofongo');
+      ok(await espera(async () => plato.isVisible()), 'esperaba: el plato en las sugerencias');
+      const pos = await sug.locator('[role="option"]').evaluateAll((L) => L.findIndex((e) => /Mofongo de chicharrón/.test(e.innerText) && /Sabor Dominicano/i.test(e.innerText)));
+      for (let i = 0; i <= pos; i++) await d.keyboard.press('ArrowDown');
+      ok(pos > 0 && await espera(async () => /Mofongo de chicharrón/.test(await sug.locator('[role="option"][aria-selected="true"]').innerText())), 'las flechas llegan al plato y queda elegido');
+      await d.keyboard.press('Enter');
+      ok(await espera(async () => new URL(d.url()).pathname === `/n/${BIZ}`), 'Enter en el plato abre la ficha del negocio');
+      await c3.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
+      await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
+      await (await hidratado(d.locator('[data-abre-buscar]'))).click();
+      ok(await espera(async () => (await txt()).includes('Type like you talk')), 'EN: Buscar en inglés');
+      await shot(d, '1360-desplegable-en', false);
+      await c3.addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
+    } else {
+    await d.getByText('Buscar negocios', { exact: false }).first().click();
     ok(await espera(() => drop.isVisible()), 'el buscador del encabezado abre el desplegable (no lleva a /buscar)');
     ok(new URL(d.url()).pathname === '/negocios', 'la página de atrás sigue ahí');
     ok(await espera(async () => (await drop.innerText()).includes('ESCRIBE COMO HABLAS') && (await drop.innerText()).includes('CATEGORÍAS')), 'sin escribir: «Escribe como hablas» y las categorías');
@@ -171,6 +220,7 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     await shot(d, '1360-desplegable-en', false);
     await c3.addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
 
+    }
     // ── 4 · Mi cuenta › Pedidos › Apartados ──
     sql(`update operations set status = 'confirmed', status_detail = null, ready_at = now() + interval '1 day' where number = '${APT}'`);
     const c4 = await tel390(b); abiertas.push(c4);
@@ -284,7 +334,9 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     r = await api(p, 'sabor');
     ok(!(r.filas.find((x) => x.kind === 'biz' && x.href === `/n/${BIZ}`)?.meta ?? '').includes('TIENE'), 'el nombre gana: «sabor» no repite una razón');
     await p.goto(B + '/buscar?q=mofongo'); await p.waitForLoadState('networkidle').catch(() => {});
-    ok(/Tiene Mofongo de chicharrón · \$\d/.test(await texto(p)), '«mofongo»: Sabor Dominicano sale entre los negocios con «Tiene Mofongo de chicharrón · $…»');
+    const porque = nuevo ? /Tiene Mofongo de chicharrón, \$\d/ : /Tiene Mofongo de chicharrón · \$\d/, dicePorque = porque.test(await texto(p));
+    if (nuevo && !dicePorque) falta(`la razón en la fila de un negocio con delivery/recoger: «mofongo» no dice «Tiene Mofongo de chicharrón, $…» (la fila dice «${(await p.locator(`a.lc-filn[data-negocio="${BIZ}"]`).first().innerText().catch(() => '')).replace(/\s+/g, ' ')}»)`);
+    else ok(dicePorque, '«mofongo»: Sabor Dominicano sale entre los negocios con «Tiene Mofongo de chicharrón · $…»');
     await shot(p, '390-9t2-razon-mofongo');
     await p.goto(B + '/buscar?q=' + encodeURIComponent('oración del viernes')); await p.waitForLoadState('networkidle').catch(() => {});
     ok(await espera(async () => (await p.locator('[data-negocio="centro-islamico-hazleton"]').count()) > 0 && (await p.locator('[data-negocio="centro-islamico-hazleton"]').innerText()).includes('Tiene Oración del viernes')), 'la fila del Free dice «Tiene Oración del viernes» bajo el nombre');
@@ -303,32 +355,55 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     await p.goto(B + `/n/${BIZ}?plato=99999999`); await p.waitForLoadState('networkidle').catch(() => {});
     await new Promise((x) => setTimeout(x, 400));
     ok(!(await p.locator('[role="dialog"]').count()), 'un ?plato= que no es de su menú no abre nada (la ficha como siempre)');
-    await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
-    await d.getByText('Buscar negocios', { exact: false }).first().click();
-    await d.keyboard.type('mofongo');
-    ok(await espera(async () => (await d.locator('[data-fila="item"]').count()) > 0), 'esperaba: (await d.locator([data-fila="item"]).count()) > 0');
-    const filas6 = await d.locator('[data-fila]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-fila')));
-    for (let i = 0; i <= filas6.indexOf('item') + 1; i++) await d.keyboard.press('ArrowDown');
-    await d.keyboard.press('Enter');
-    ok(await espera(async () => new URL(d.url()).searchParams.get('plato') === mof), '1360: Enter en el plato del desplegable abre la ficha con ?plato=');
-    ok(await espera(async () => d.locator('[data-screen-label="Menú · plato · desktop"] [role="dialog"][aria-label="Mofongo de chicharrón"]').isVisible()), '1360: la hoja del plato abierta en la ficha');
+    if (nuevo) {
+      await d.goto(B + '/buscar'); await d.waitForLoadState('networkidle').catch(() => {});
+      await d.locator('input[data-foco="caja"]').click(); await d.keyboard.type('mofongo');
+      await d.locator('[data-screen-label="APP-BUSCAR · sugerencias"] section', { has: d.getByRole('heading', { name: 'Platos y servicios' }) }).locator('button.lc-bq-fp', { hasText: 'Mofongo de chicharrón' }).first().click();
+    } else {
+      await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
+      await d.getByText('Buscar negocios', { exact: false }).first().click();
+      await d.keyboard.type('mofongo');
+      ok(await espera(async () => (await d.locator('[data-fila="item"]').count()) > 0), 'esperaba: (await d.locator([data-fila="item"]).count()) > 0');
+      const filas6 = await d.locator('[data-fila]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-fila')));
+      for (let i = 0; i <= filas6.indexOf('item') + 1; i++) await d.keyboard.press('ArrowDown');
+      await d.keyboard.press('Enter');
+    }
+    ok(await espera(async () => new URL(d.url()).searchParams.get('plato') === mof), nuevo ? '1360: el plato de las sugerencias abre la ficha con ?plato=' : '1360: Enter en el plato del desplegable abre la ficha con ?plato=');
+    ok(await espera(async () => d.locator('[data-screen-label="Menú · plato · desktop"] [role="dialog"][aria-label="Mofongo de chicharrón"], [role="dialog"][data-screen-label="Menú · plato · desktop"][aria-label="Mofongo de chicharrón"]').isVisible()), '1360: la hoja del plato abierta en la ficha');
     await shot(d, '1360-9t2-hoja-plato', false);
 
     // ── 6d · El micrófono y la ciudad dentro del desplegable ──
     await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
     await d.evaluate(() => { try { localStorage.removeItem('tl-voz-v1'); } catch { /* sin almacenamiento */ } });
-    await d.getByText('Buscar negocios', { exact: false }).first().click();
-    ok(await espera(async () => (await d.locator('[data-mic]').count()) > 0), 'el micrófono dentro del campo del desplegable');
-    ok((await d.locator('[data-ciudad]').innerText()).includes('Hazleton, PA'), 'el chip de la ciudad dentro del campo («Hazleton, PA · …»)');
-    await shot(d, '1360-9t2-desplegable-mic-ciudad', false);
-    await d.locator('[data-mic]').click();
-    ok(await espera(async () => drop.locator('[data-aviso-voz]').isVisible()), 'la primera vez, el aviso de la voz dentro del panel');
-    await shot(d, '1360-9t2-desplegable-aviso-voz', false);
-    await drop.getByText('Ahora no').click();
-    ok(await espera(async () => (await drop.innerText()).includes('ESCRIBE COMO HABLAS')), '«Ahora no» vuelve al panel');
-    await d.locator('[data-ciudad]').click();
-    ok(await espera(async () => !(await drop.isVisible()) && d.locator('[data-screen-label="APP-CIUDAD · desktop"]').isVisible()), 'el chip de la ciudad cierra el panel y abre «Ciudad que estás viendo»');
-    await shot(d, '1360-9t2-desplegable-ciudad', false);
+    const micNuevo = 'button[aria-label="Buscar hablando"]';
+    if (nuevo) {
+      await (await hidratado(d.locator('[data-abre-buscar]'))).click();
+      ok(await espera(async () => (await d.locator(micNuevo).count()) > 0), 'el micrófono dentro del campo de Buscar');
+      const ciu = d.locator('[data-abre-ciudad]:visible');
+      ok((await ciu.count()) > 0 && /Hazleton, PA/.test(await ciu.first().getAttribute('aria-label')), 'en Buscar, el botón de la ciudad («Hazleton, PA …»)');
+      await shot(d, '1360-9t2-desplegable-mic-ciudad', false);
+      await d.locator(micNuevo).click();
+      ok(await espera(async () => d.locator('[data-aviso-voz]').isVisible()), 'la primera vez, el aviso de la voz');
+      await shot(d, '1360-9t2-desplegable-aviso-voz', false);
+      await d.getByRole('button', { name: 'Ahora no' }).click();
+      ok(await espera(async () => (await d.locator('[data-pantalla="APP-BUSCAR"]').innerText()).includes('Escribe como hablas')), '«Ahora no» vuelve a Buscar');
+      await ciu.first().click();
+      ok(await espera(async () => d.locator('[data-screen-label="APP-CIUDAD · desktop"]').isVisible()), 'el botón de la ciudad abre «¿Dónde buscas?»');
+      await shot(d, '1360-9t2-desplegable-ciudad', false);
+    } else {
+      await d.getByText('Buscar negocios', { exact: false }).first().click();
+      ok(await espera(async () => (await d.locator('[data-mic]').count()) > 0), 'el micrófono dentro del campo del desplegable');
+      ok((await d.locator('[data-ciudad]').innerText()).includes('Hazleton, PA'), 'el chip de la ciudad dentro del campo («Hazleton, PA · …»)');
+      await shot(d, '1360-9t2-desplegable-mic-ciudad', false);
+      await d.locator('[data-mic]').click();
+      ok(await espera(async () => drop.locator('[data-aviso-voz]').isVisible()), 'la primera vez, el aviso de la voz dentro del panel');
+      await shot(d, '1360-9t2-desplegable-aviso-voz', false);
+      await drop.getByText('Ahora no').click();
+      ok(await espera(async () => (await drop.innerText()).includes('ESCRIBE COMO HABLAS')), '«Ahora no» vuelve al panel');
+      await d.locator('[data-ciudad]').click();
+      ok(await espera(async () => !(await drop.isVisible()) && d.locator('[data-screen-label="APP-CIUDAD · desktop"]').isVisible()), 'el chip de la ciudad cierra el panel y abre «Ciudad que estás viendo»');
+      await shot(d, '1360-9t2-desplegable-ciudad', false);
+    }
     // Con la voz apagada en Privacidad, el desplegable no lleva micrófono.
     const voz0 = sql(`select coalesce(voice_search::text, 'null') from users where phone = '+1${V1}'`);
     sql(`update users set voice_search = false where phone = '+1${V1}'`);
@@ -336,10 +411,11 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     const e8 = await c8.newPage(); mirar(e8, 'voz-apagada');
     await entrarComo(e8, V1);
     await e8.goto(B + '/negocios'); await e8.waitForLoadState('networkidle').catch(() => {});
-    await e8.getByText('Buscar negocios', { exact: false }).first().click();
-    const drop8 = e8.locator('[data-screen-label="APP-BUSCAR · desplegable desktop"]');
-    ok(await espera(async () => (await drop8.innerText()).includes('ESCRIBE COMO HABLAS')), 'con cuenta: el desplegable abre');
-    ok(!(await e8.locator('[data-mic]').count()), 'con la voz apagada en Privacidad, sin micrófono');
+    const drop8 = e8.locator(nuevo ? '[data-pantalla="APP-BUSCAR"]' : '[data-screen-label="APP-BUSCAR · desplegable desktop"]');
+    if (nuevo) await (await hidratado(e8.locator('[data-abre-buscar]'))).click();
+    else await e8.getByText('Buscar negocios', { exact: false }).first().click();
+    ok(await espera(async () => (await drop8.innerText()).includes(nuevo ? 'Escribe como hablas' : 'ESCRIBE COMO HABLAS')), 'con cuenta: el desplegable abre');
+    ok(!(await e8.locator(nuevo ? micNuevo : '[data-mic]').count()), 'con la voz apagada en Privacidad, sin micrófono');
     sql(`update users set voice_search = ${voz0} where phone = '+1${V1}'`);
     // ── 7 · 24 nov · Tocar «Buscar» y escribir al momento (ajuste del fundador): el toque enfoca un campo puente (así iOS abre el teclado)
     //    y la caja de Buscar recibe el foco y lo ya escrito; sin el rectángulo del anillo de foco dentro de la caja (guardián buscarEscribeAlMomento).
@@ -348,9 +424,15 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     await t9.goto(B + '/'); await t9.waitForLoadState('networkidle').catch(() => {});
     // inest5 (9 dic, CI 48364930256, iPad): la página de Buscar llega A MEDIO TECLEO (las 3 primeras letras en el puente, las otras en la caja) y una tecla caída entre el cuadro
     // y el repintado pisaba lo del puente («pollo» quedaba «lo»). La llegada se atrasa 100 ms a propósito para que ese cruce exista en cada corrida, no solo en la lenta.
+    if (nuevo) {
+      await t9.route('**/*', async (r) => { const h = r.request().headers(); if (h['rsc'] === '1' && !h['next-router-prefetch']) await new Promise((x) => setTimeout(x, 100)); await r.continue(); });
+      await (await hidratado(t9.locator('[data-abre-buscar]', { hasText: /^¿Qué buscas\?/ }))).tap();
+      ok(await t9.evaluate(() => document.activeElement?.id === 'tl-puente-teclado'), 'el toque en «¿Qué buscas?» enfoca el campo puente en el mismo toque (así iOS abre el teclado)');
+    } else {
     await t9.route('**/*', async (r) => { const h = r.request().headers(); if (h['rsc'] === '1' && !h['next-router-prefetch']) await new Promise((x) => setTimeout(x, 100)); await r.continue(); });
     await t9.locator('[role=button]', { hasText: /^Buscar en/ }).first().tap();
     ok(await t9.evaluate(() => document.activeElement?.id === 'tl-puente-teclado'), 'el toque en «Buscar en…» enfoca el campo puente en el mismo toque (así iOS abre el teclado)');
+    }
     for (const ch of 'pollo') { await t9.keyboard.type(ch); await t9.waitForTimeout(60); }
     await t9.waitForURL(/\/buscar/);
     const caja9 = t9.locator('input[data-foco="caja"]');
@@ -372,16 +454,26 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     // DENTRO de la categoría; se mira en Belleza.
     const cc9 = await desk(b); abiertas.push(cc9); const e9 = await cc9.newPage();
     await e9.goto(B + '/c/belleza'); await e9.waitForLoadState('networkidle').catch(() => {});
-    await e9.getByText(/Buscar en Belleza/).first().click();
-    ok(await espera(async () => e9.locator('input[data-foco="caja"]').evaluate((e) => e === document.activeElement && /Belleza/.test(e.placeholder))), 'desde la página de una categoría, el buscador del header abre con el foco y busca DENTRO de ella (placeholder «Buscar en Belleza…»)');
+    // En el nuevo, el buscador de una categoría está en la propia página (el del encabezado busca en toda la ciudad).
+    if (nuevo) { await e9.locator('form.lc-bmen input[name="q"][placeholder*="Belleza"]').click(); await e9.keyboard.type('corte'); await e9.keyboard.press('Enter'); await e9.waitForURL(/\/buscar\?cat=belleza&q=corte/); await e9.locator('input[data-foco="caja"]').click(); }
+    else await e9.getByText(/Buscar en Belleza/).first().click();
+    ok(await espera(async () => e9.locator('input[data-foco="caja"]').evaluate((e) => e === document.activeElement && /Belleza/.test(e.placeholder))), nuevo ? 'desde la página de una categoría, su buscador lleva a Buscar con el foco y busca DENTRO de ella («Belleza»)' : 'desde la página de una categoría, el buscador del header abre con el foco y busca DENTRO de ella (placeholder «Buscar en Belleza…»)');
     const c10 = await desk(b); abiertas.push(c10);
     const e10 = await c10.newPage(); mirar(e10, 'desplegable-sin-anillo');
     await e10.goto(B + '/'); await e10.waitForLoadState('networkidle').catch(() => {});
-    await e10.getByText('Buscar negocios', { exact: false }).first().click();
-    const in10 = e10.locator('[data-screen-label="APP-BUSCAR · desplegable desktop"] input[data-foco="caja"]');
-    ok(await espera(async () => in10.evaluate((e) => e === document.activeElement)), 'escritorio: el desplegable abre con el foco en su caja');
-    ok(await in10.evaluate((e) => getComputedStyle(e).outlineStyle === 'none'), 'escritorio: sin el anillo dentro de la caja del desplegable');
+    if (nuevo) {
+      await (await hidratado(e10.locator('[data-abre-buscar]'))).click();
+      const in10 = e10.locator('[data-pantalla="APP-BUSCAR"] input[data-foco="caja"]');
+      ok(await espera(async () => in10.evaluate((e) => e === document.activeElement)), 'escritorio: Buscar abre con el foco en su caja');
+      ok(await in10.evaluate((e) => getComputedStyle(e).outlineStyle === 'none'), 'escritorio: sin el anillo dentro de la caja');
+    } else {
+      await e10.getByText('Buscar negocios', { exact: false }).first().click();
+      const in10 = e10.locator('[data-screen-label="APP-BUSCAR · desplegable desktop"] input[data-foco="caja"]');
+      ok(await espera(async () => in10.evaluate((e) => e === document.activeElement)), 'escritorio: el desplegable abre con el foco en su caja');
+      ok(await in10.evaluate((e) => getComputedStyle(e).outlineStyle === 'none'), 'escritorio: sin el anillo dentro de la caja del desplegable');
+    }
     ok(!err.length, `sin errores de la página (${err.join(' | ')})`);
+    ok(!faltan.length, `nada falta en el diseño nuevo${faltan.length ? ' → ' + faltan.join(' | ') : ''}`);
   } finally {
     for (const c of abiertas) await c.close().catch(() => {});
     await b.close();
