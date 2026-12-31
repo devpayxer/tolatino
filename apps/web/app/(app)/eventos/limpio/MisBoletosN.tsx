@@ -11,20 +11,23 @@ import type { CtxMisBoletos } from "../../cuenta/boletos/MisBoletos";
 import type { CtxBoleto } from "../../cuenta/boletos/[codigo]/Boleto";
 import { fechaHora } from "../Despues";
 import type { CtxRecibir } from "../recibir/[token]/Recibir";
-import { Afiche, BoletoN, CodigoGrande, cuandoL } from "./PiezasBoletos";
+import { Afiche, BoletoN, CodigoGrande, cuandoL, mayus } from "./PiezasBoletos";
 
-export function MisBoletosVista({ d, f, es, qr, filas, ver, volver, verEventos }: CtxMisBoletos) {
+/* «2 boletos · orden B-1» se dice como el modelo: «Orden B-1, 2 boletos». */
+const ordenAntes = (x: string) => { const L = x.split(" · "), u = L[L.length - 1] ?? ""; return enFrase((/^(orden|order) /.test(u) ? [mayus(u), ...L.slice(0, -1)] : L).join(" · ")); };
+
+export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos }: CtxMisBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [g, setG] = useState<{ b: BoletoVista; t: string } | null>(null), prox = f === "proximos";
   useBrilloQr(prox && qr.length > 0);
-  const ficha = (k: "proximos" | "pasados", l: string, n: number) => <button type="button" className={`lc-chip${f === k ? " lc-si" : ""}`} aria-pressed={f === k} onClick={() => ver(k)}>{l} {n}</button>;
+  const ficha = (k: "proximos" | "pasados", l: string) => <button type="button" className={`lc-chip${f === k ? " lc-si" : ""}`} aria-pressed={f === k} onClick={() => ver(k)}>{l}</button>;
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="USR-BOLETOS"><div className="lc-pag lc-pagr">
       <BarraAtras t={E2("Boletos", "Tickets")} volver={E2("Mi cuenta", "My account")} al={volver} />
-      <div className="lc-chips" role="group" aria-label={E2("Qué boletos ver", "Which tickets to see")}>{ficha("proximos", E2("Próximos", "Upcoming"), d.proximos.length)}{ficha("pasados", E2("Pasados", "Past"), d.pasados.length)}</div>
-      {prox && qr.length ? <p className="lc-gris lc-baj">{E2("Muestra el código en la puerta y sube el brillo. Funciona sin señal. En la puerta no se venden boletos.", "Show the code at the door and turn up the brightness. It works without signal. No tickets are sold at the door.")}</p> : null}
+      <div className="lc-chips" role="group" aria-label={E2("Qué boletos ver", "Which tickets to see")}>{ficha("proximos", E2("Próximos", "Upcoming"))}{ficha("pasados", E2("Pasados", "Past"))}</div>
+      {prox && qr.length ? <p className="lc-gris lc-baj">{E2("Muestra el código en la puerta. Funciona sin señal.", "Show the code at the door. It works without signal.")}</p> : null}
       {filas.map(({ g: o, x, tag, abrir }) => { const T = prox ? qr.filter((z) => o.codigos.includes(z.b.code)) : [], bien = o.vivos > 0 && prox && o.porUsar > 0; return (
         <section key={`${o.numero}${o.codigos[0]}`} className="lc-ordg" data-orden={o.numero}>
-          <button type="button" className="lc-ordt" onClick={abrir}>{T.length ? null : <span className="lc-ordi"><Afiche src={o.img} n={22} ancho={120} /></span>}<span><b>{o.title}</b><small>{cuandoL(o, es)}, {o.venue}</small><small>{enFrase(x)}</small>{bien && !o.recibido ? null : <Pildora c={bien ? "vi" : undefined}>{bien ? E2("Recibido", "Received") : enFrase(tag)}</Pildora>}</span><span className="lc-b2">{o.recibido ? E2("Ver boleto", "See ticket") : E2("Ver orden", "See order")}</span></button>
+          <button type="button" className="lc-ordt" onClick={abrir}>{T.length ? null : <span className="lc-ordi"><Afiche src={o.img} n={22} ancho={120} /></span>}<span><b>{o.title}</b>{T.length ? null : <small>{cuandoL(o, es)}, {o.venue}</small>}<small>{ordenAntes(x)}</small>{bien && !o.recibido ? null : <Pildora c={bien ? "vi" : undefined}>{bien ? E2("Recibido", "Received") : enFrase(tag)}</Pildora>}</span><span className="lc-b2">{o.recibido ? E2("Ver boleto", "See ticket") : E2("Ver orden", "See order")}</span></button>
           {T.length ? <div className="lc-bols">{T.map(({ b, evento: ev }, i) => <BoletoN key={b.code} b={b} es={es} title={ev.title} img={ev.img} cuando={cuandoL(b.suDia ?? ev, es)} i={i} tot={T.length} onGrande={() => setG({ b, t: ev.title })}><a className="lc-b2" href={`/cuenta/boletos/${b.code}`}>{E2("Ver boleto", "See ticket")}</a></BoletoN>)}</div> : null}
         </section>); })}
       {!filas.length ? <Vacio icono={<Ic n="bol" s={34} />} t={prox ? E2("No tienes boletos próximos", "No upcoming tickets") : E2("Sin boletos pasados", "No past tickets")} d={E2("Cuando compres boletos de un evento, aquí tienes tu QR. Funciona sin señal.", "When you buy event tickets, your QR lives here. It works without signal.")} b={E2("Ver eventos", "See events")} al={verEventos} /> : null}
@@ -65,10 +68,10 @@ export function RecibirVista({ x, es, e, error, ocupado, verEvento }: CtxRecibir
       <BarraAtras t={E2("Recibir un boleto", "Get a ticket")} volver={E2("Ver el evento", "See the event")} al={verEvento} />
       <div className="lc-reci1">
         <article className="lc-bolt"><div className="lc-bolf"><Afiche src={ev.img} n={54} ancho={640} /><div className={ev.img ? undefined : "lc-osc"}><h2>{ev.title}</h2><p>{cuandoL(ev, es)}, {ev.venue}</p></div></div>
-          <div className="lc-bole" data-screen-label="Recibir · estado">{pil}<p><b>{x.tipo}</b>{n > 1 ? `, ${n} ${E2("entradas", "entries")}` : ""}</p>{x.estado === "recibida" ? null : <h3>{e.t}</h3>}<p className="lc-gris">{e.s}</p>{x.estado === "pendiente" || x.estado === "entrar" ? <p className="lc-gris">{E2("El QR sale al recibirlo.", "The QR appears once received.")}</p> : null}</div></article>
+          <div className="lc-bole" data-screen-label="Recibir · estado">{pil}<p><b>{x.tipo}</b>{n > 1 ? `, ${n} ${E2("entradas", "entries")}` : ""}</p>{x.estado === "recibida" ? null : <h3>{e.t}</h3>}<p className="lc-gris">{e.s}</p>{x.estado === "pendiente" || x.estado === "entrar" ? <p className="lc-gris">{E2("El código sale al recibirlo.", "The code appears once you get it.")}</p> : null}</div></article>
         {error ? <p className="lc-err" role="alert">{error}</p> : null}
-        <ul className="lc-regl lc-pun"><li>{E2("Tu QR es la entrada; no hace falta imprimir.", "Your QR is your entry; no need to print.")}</li><li>{E2("En la puerta no se venden boletos: el portero solo escanea.", "No tickets are sold at the door: the door staff only scans.")}</li>
-          {ev.edad >= 18 ? <li>{E2(`Es ${ev.edad}+: si en la puerta no muestras ID, no entras.`, `It is ${ev.edad}+: if you do not show ID at the door, you do not get in.`)}</li> : null}</ul>
+        <ul className="lc-regl lc-pun"><li>{comp ? E2("Tu código es la entrada. No hace falta imprimir.", "Your code is your entry. No need to print.") : E2("Solo lo recibe el teléfono al que te lo mandaron.", "Only the phone it was sent to can get it.")}</li>
+          {ev.edad >= 18 ? <li>{E2(`Es desde ${ev.edad} años: sin identificación no entras.`, `It is ${ev.edad} and over: without ID you do not get in.`)}</li> : null}</ul>
         {e.cta ? <button type="button" className="lc-gde" disabled={ocupado} onClick={e.cta[1]}>{ocupado ? E2("Recibiendo…", "Receiving…") : e.cta[0]}</button> : null}
         <button type="button" className="lc-b2 lc-anc" onClick={verEvento}>{E2("Ver el evento", "See the event")}</button>
       </div></div></div>);

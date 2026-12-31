@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { Publica, type VistaPublica } from "../Publica";
-import { Dibujos } from "./dib";
+import { Dibujos, Nombres } from "./dib";
 
 const Vista = dynamic(() => import("./Vista").then((m) => m.PublicaVista));
 
-export const PublicaNueva = ({ v, dib }: { v: VistaPublica; dib: Record<string, ReactNode> }) => <Dibujos.Provider value={dib}><Publica v={v} Vista={Vista} /></Dibujos.Provider>;
+export const PublicaNueva = ({ v, dib, nombres }: { v: VistaPublica; dib: Record<string, ReactNode>; nombres: { id: string; l: string }[] }) => <Dibujos.Provider value={dib}><Nombres.Provider value={nombres}><Publica v={v} Vista={Vista} /></Nombres.Provider></Dibujos.Provider>;

@@ -83,9 +83,10 @@ export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, pro
   };
   const portada = (id: string) => up((z) => { const t = [z.cover, ...(z.gallery || [])].filter((x): x is string => !!x && x !== id); return { cover: id, gallery: t }; });
   const quitar = (id: string) => up((z) => { const t = [z.cover, ...(z.gallery || [])].filter((x): x is string => !!x && x !== id); return { cover: t[0] ?? null, gallery: t.slice(1) }; });
+  const { escribir } = { escribir: (t: string) => { const v = t.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); setPromo({ open: true, err: null }); quitarPromoMal(); up({ promo: v, promoOk: false, promoDias: 0 }); }};
   const aplicar = async () => { const v0 = escrito; if (!v0) return; const r = await probarPromo(v0); if (r.ok) { quitarPromoMal(); up((z) => (z.promoOk || z.promo !== v0 ? {} : { promo: v0, promoOk: true, promoDias: r.dias })); setPromo({ open: false, err: null }); } else setPromo((z) => ({ ...z, err: v0 })); };
   if (Vista) return <Vista {...{ vende, d, es, desk, dw, pv, fechas, len, cam, rollo, subir, subiendo, todas, portada, quitar, full, setFull, escrito, malo, aplicar }} filas={proRows}
-    escribir={(t) => { const v = t.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); setPromo({ open: true, err: null }); quitarPromoMal(); up({ promo: v, promoOk: false, promoDias: 0 }); }}
+    escribir={escribir}
     quitarCodigo={() => up({ promo: "", promoOk: false, promoDias: 0 })} />;
   return (
     <div data-screen-label="ONB-NEG-F1 · tu foto y tu página" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
@@ -136,7 +137,7 @@ export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, pro
       {abierto ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input value={escrito} onChange={(e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); setPromo({ open: true, err: null }); quitarPromoMal(); up({ promo: v, promoOk: false, promoDias: 0 }); }} placeholder="HZL30" aria-label={E2("Código de promotor", "Promoter code")} style={{ flex: 1, minWidth: 0, height: 46, boxSizing: "border-box", borderRadius: 13, border: `1.5px solid ${malo ? "var(--tl-danger)" : "rgba(11,14,18,.14)"}`, background: "var(--tl-white)", padding: "0 14px", outline: "none", font: "700 15px 'JetBrains Mono',monospace", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--tl-ink)" }} />
+            <input value={escrito} onChange={(e) => escribir(e.target.value)} placeholder="HZL30" aria-label={E2("Código de promotor", "Promoter code")} style={{ flex: 1, minWidth: 0, height: 46, boxSizing: "border-box", borderRadius: 13, border: `1.5px solid ${malo ? "var(--tl-danger)" : "rgba(11,14,18,.14)"}`, background: "var(--tl-white)", padding: "0 14px", outline: "none", font: "700 15px 'JetBrains Mono',monospace", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--tl-ink)" }} />
             <Button variant="secondary" size="md" onClick={() => void aplicar()}>{E2("Aplicar", "Apply")}</Button>
           </div>
           {malo ? <span role="alert" style={{ font: "600 12.5px Manrope,sans-serif", color: "var(--tl-danger)" }}>{E2("Ese código no existe o ya venció.", "That code does not exist or has expired.")}</span> : null}

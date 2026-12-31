@@ -3,3 +3,5 @@
 import { createContext, type ReactNode } from "react";
 
 export const Dibujos = createContext<Record<string, ReactNode>>({});
+/* Las categorías con el nombre corto del dibujo y en su orden (lib/categorias-nuevo.ts), también desde el servidor. */
+export const Nombres = createContext<{ id: string; l: string }[]>([]);
