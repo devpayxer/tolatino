@@ -67,3 +67,5 @@ probar Fogón, pastel, comida por semana y camión en el sandbox · entrar al pa
   en Pagos, llamar en el chat, fotos, mapa) y los «al revés» repetidos sobre el commit final. Las 10 notas informativas quedan fuera, como el modelo. La sección 6 va en commits aparte; la 21 no la espera.
 - **Secciones 4 y 7: CERRADAS en c54aa9a85** (`claude/carril-cliente-comunidad`), con el SÍ de quien organiza tras mirar las capturas cambiadas de teléfono. Dadas a Integración para la 21 junto con la sección 1 (ef77d4558).
   Falta que Revisión lea el cambio del correo de ese commit. Para la 21 siguen abiertas: 2 y 5, 3 y la prueba de Panel. Las sesiones de Cliente y Cliente C quedan quietas hasta que salga la 21.
+- **Panel nuevo en el sandbox: el fundador confirma que lo ve (31 dic).** Falta que lo recorra y dé el OK o sus ajustes; todavía no es un OK. Van en tanda a la sesión de Panel.
+- Cliente C añade el asunto al correo que entra en un caso abierto (lo pidió Revisión) con lectura de Sonnet: su punta nueva sustituye a c54aa9a85 en la 21; avisar a Integración.
