@@ -762,6 +762,12 @@ export const AREAS_PQ = ["cocina", "bano", "sotano", "techo", "afuera", "toda"];
 export type CandPq = { id: string; nombre: string; foto: string | null; item: string; visita: number; ok: boolean; millas: number | null; dias: [number, number] | null; est?: number | null /* su nota, si ya tiene reseñas */;
   /* Hogar · por qué no se puede elegir: no llega, no pudimos ubicar tu casa, o solo trabaja con dueños (nulo o ausente = se puede). */
   motivo?: "fuera" | "sin_punto" | "duenos" | null };
+/* La app nueva enseña la nota de cada negocio de la lista. Se lee aparte y solo con ella: quién sale en la lista, y con qué datos, no cambia. */
+export async function conNota(L: CandPq[]): Promise<CandPq[]> {
+  if (!L.length) return L;
+  const N = new Map((await db().query<{ id: string; est: number | null }>(`select st.business_id as id, ${ESTRELLA} as est from business_stats_cache st where st.business_id = any($1::text[])`, [L.map((x) => x.id)])).rows.map((x) => [x.id, x.est]));
+  return L.map((x) => ({ ...x, est: N.get(x.id) ?? null }));
+}
 /* El servicio de origen: su rubro, su forma de cobrar y el botón de su perfil (subcategory_profiles del items.subcategory_id), y si el negocio tiene
    las cotizaciones en pausa. */
 type OrigenPq = { id: string; name: Bi; city: string; cat: string; k: string; cta: string | null; pausa: boolean; bstatus: string; pm: boolean; pq: string | null; sub: string | null };
@@ -818,14 +824,14 @@ async function candHogar(c: Q, userId: string | null, negocio: string, svc: stri
           casa as (select true as hay, ${PUNTO_CASA("a")} as g, h.tenure, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $3::uuid and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1),
           l as (select b.id, b.name as nombre, ${FOTO_NEG} as foto, p.id::text as item, p.price_cents as visita, case when a.hay then ${MOTIVO_CASA} end as motivo,
                   case when a.g is not null and b.geo_publico is not null then round((ST_Distance(a.g, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
-                  case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias, ${ESTRELLA} as est
+                  case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
              from o cross join businesses b left join casa a on true left join business_stats_cache st on st.business_id = b.id
              join lateral (select i.id, i.price_cents, i.svc_attrs from items i left join service_templates tp on tp.id = i.template_id
                             where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
                               and (o.sub is null or coalesce(i.subcategory_id, tp.subcategory_id) = o.sub) and (a.hay is null or articulo_en_estado(i.id, a.estado) is not false)
                             order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
             where b.city_id = o.city_id and ${RECIBE_HOGAR("o.sub")} and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and (o.sub is not null or ${TIENE_SUB_A_LA_VISTA("b", "o.subs")}))))
-     select l.id, l.nombre, l.foto, l.item, l.visita, l.motivo is null as ok, l.millas, l.dias, l.est, l.motivo from l order by (l.id = $1) desc, ok desc, l.millas nulls last, l.nombre, l.id limit 12`, [negocio, svc, userId])).rows;
+     select l.id, l.nombre, l.foto, l.item, l.visita, l.motivo is null as ok, l.millas, l.dias, l.motivo from l order by (l.id = $1) desc, ok desc, l.millas nulls last, l.nombre, l.id limit 12`, [negocio, svc, userId])).rows;
   return L.map(({ motivo, ...x }) => (motivo ? { ...x, motivo } : x)); // el motivo, solo en quien no puede
 }
 /* «Mandar otra vez» en Hogar: de los destinos de esa solicitud, los que hoy la podrían recibir, mirando la casa de la solicitud. */
@@ -873,7 +879,7 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
      select b.id, b.name as nombre, ${FOTO_NEG} as foto, p.id::text as item, p.price_cents as visita, true as ok,
             case when $5::float8 is not null then case when b.geo_publico is not null then round((ST_Distance(st_setsrid(st_point($6::float8, $5::float8), 4326)::geography, b.geo_publico) / 1609.344)::numeric, 1)::float end
                  else (select round((ST_Distance(l.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from lg l where b.geo_publico is not null) end as millas,
-            case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias, ${ESTRELLA} as est
+            case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
        from o, businesses b left join business_stats_cache st on st.business_id = b.id
        join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'
                       and ${CAND_SERVICIO[modo]} and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ($8::text is null or articulo_en_estado(i.id, ${ESTADO_TEXTO("$8")})) order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
