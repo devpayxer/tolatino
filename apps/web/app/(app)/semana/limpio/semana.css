@@ -31,6 +31,7 @@
 @media(min-width:1024px){
   [data-lc] .sm-pls{grid-template-columns:1fr 1fr}[data-lc] .sm-tam{max-width:560px}
   [data-lc] .sm-cabf>img{width:104px;height:104px}
+  [data-lc] .lf-pag>.lf-izq:has(.sm-cab){max-width:calc(100% - 428px)} /* sin columna al lado, la principal guarda su ancho */
   [data-lc] .sm-llena{max-width:none;display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;margin-top:12px}[data-lc] .sm-llena>img{width:100%;margin:0;height:400px;border-radius:24px}[data-lc] .sm-llena>div{max-width:460px}
 }
 [data-lc] [data-pantalla=SEMANA-PAUSAR] .lf-fsw,[data-lc][data-pantalla=SEMANA-PAUSAR] .lf-fsw{border:0;font-weight:700}[data-pantalla=SEMANA-PAUSAR] .lf-fsw small{display:block;font-weight:400}

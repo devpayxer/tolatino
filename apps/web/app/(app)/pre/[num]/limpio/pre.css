@@ -37,4 +37,4 @@
 @media(prefers-reduced-motion:reduce){[data-lc] .sl-e>.sl-gira{animation:none}}
 @media(min-width:700px){[data-lc] .sl-cmp[data-varias]{grid-template-columns:repeat(auto-fit,minmax(196px,1fr));align-items:stretch}[data-lc] .sl-cmp>.sl-e,[data-lc] .sl-cmp>p{grid-column:1/-1}
   [data-lc] .sl-cmp[data-varias] :is(.sl-dl>div){display:block}[data-lc] .sl-cmp[data-varias] .sl-dl dd{text-align:left}[data-lc] .sl-cmp[data-varias] .sl-dos{grid-template-columns:1fr}[data-lc] .sl-cmp[data-varias] .sl-dos .lc-b1{order:-1}[data-lc] .sl-cmp[data-varias] .sl-t>header{min-height:96px}[data-lc] .sl-cmp[data-varias] .sl-n>i{width:38px;height:38px}[data-lc] .sl-cmp[data-varias] .sl-n b{font-size:15px}
-  [data-lc] .sl-deci{max-width:460px}}
+}
