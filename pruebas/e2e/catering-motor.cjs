@@ -6,6 +6,7 @@ const { ok, db, q1, L } = X, J = JSON.stringify, crypto = require('crypto'), uui
 X.correr(async () => {
   const FL = ['comida.catering', 'comida.chef', 'comida.barra', 'comida.camion_evento'], antes = (await db.query(`select key, enabled, scope, cities from feature_flags where key = any($1)`, [FL])).rows;
   const flag = (e, s = 'all', c = []) => db.query(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = any($1)`, [FL, e, s, c]);
+  const licencia = (id, clase) => db.query(`insert into licenses (business_id, city_id, kind, title, status, source, number, verified_at, checked_at, expires_on) values ($1, 'hzl', $2, '{}', 'valid', 'panel', 'PRUEBA-MH', now(), now(), current_date + 300)`, [id, clase === 'camion' ? 'comida_movil' : 'comida_preparada']);
   const C = L('catering'), P = L('catering-panel'), D = L('catering-cobro'), CF = L('cobro-fuera'), EVP = L('evento-privado');
   // El reloj de la prueba se mueve como dueña y sin disparadores (en la app no se puede).
   const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
@@ -18,6 +19,7 @@ X.correr(async () => {
   const dir = async (u, o = {}) => (await q1(`insert into user_addresses (user_id, label, street, apt, zip, instructions, geo, city_id, place, state) values ($1::uuid, 'casa', '45 Calle Secreta', '2B', '18201', 'Portón azul', st_setsrid(st_makepoint($2, 40.955), 4326)::geography, 'hzl', 'Hazleton', $3) returning id::text`, [u, o.lng ?? -75.975, o.estado ?? 'PA'])).id;
   const negocio = async (sub, clase, o = {}) => { const { id, du } = await X.negocio({ nombre: o.nombre ?? 'Sazón', plan: o.plan }); await db.query(`update businesses set subcategory_ids = array[$2], geo = st_setsrid(st_makepoint(-75.98, 40.95), 4326)::geography where id = $1`, [id, sub]);
     await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","23:45"]]'::jsonb from generate_series(0, 6) d`, [id]);
+    if (o.permiso !== false) await licencia(id, clase);
     const plato = (await q1(`insert into items (business_id, module, name, price_cents, tax_pct, sell, status) values ($1, 'menu', '{"es":"Bandeja de pernil","en":"Roast pork tray"}', 9000, 6, true, 'live') returning id::text`, [id])).id;
     if (o.ajustes !== false) { const g = await P.guardarAjustesCatering(id, du, clase, { ...AJ, ...o.aj, platos: [{ id: plato, ofrece: true, alcanza: 20 }] }); if (!g.ok) throw new Error(J(g)); }
     return { id, du, plato, clase }; };

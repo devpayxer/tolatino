@@ -2,7 +2,8 @@
 /* C-8a y C-8b · Catering, chef, barra sin alcohol y camión para un evento, desde el panel. Mismo sitio, miembro activo del negocio, y su parte: los ajustes van con «Lo que vendes» (cat); contestar y
    cancelar, con «Hoy y pedidos» (ord). Lo que manda el panel son líneas y textos: el total, el impuesto, el depósito y el plazo los calcula la base. Cancelar con dinero de por medio pide además «Cobros». */
 import { mismoOrigen } from "@/lib/cuenta";
-import { cancelarCateringNegocio, guardarAjustesCatering, noPuedoCatering, proponerCatering, type AjustesIn, type PropuestaIn } from "@/lib/catering-panel";
+import { cancelarCateringNegocio, guardarAjustesCatering, noPuedoCatering, proponerCatering, quienVa, type AjustesIn, type PropuestaIn } from "@/lib/catering-panel";
+import { terminarSemanaNegocio } from "@/lib/chef-semana";
 import { accesoPanel } from "@/lib/panel";
 import { respuestaSegunCobros } from "@/lib/sin-cobros";
 import type { Res } from "./acciones";
@@ -29,4 +30,13 @@ export async function cateringNoPuedo(id: string, numero: string, motivo: string
 export async function cateringCancelarNeg(id: string, numero: string, motivo: string): Promise<Res> {
   const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
   return respuestaSegunCobros(a, r2(await cancelarCateringNegocio(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? ""), !!(await accesoPanel(id, "pay")))));
+}
+/* C19 · Quién va a la casa. */
+export async function cateringQuienVa(id: string, numero: string, miembro: string): Promise<Res> {
+  const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
+  return r2(await quienVa(a.negocio.id, String(numero ?? ""), a.yo.id, String(miembro ?? "")));
+}
+export async function chefTerminarNeg(id: string, plan: string, motivo: string): Promise<Res> {
+  const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
+  return respuestaSegunCobros(a, r2(await terminarSemanaNegocio(a.negocio.id, String(plan ?? ""), a.yo.id, String(motivo ?? ""), !!(await accesoPanel(id, "pay")))));
 }

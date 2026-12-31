@@ -3,14 +3,15 @@
 //   - En la base: el total, el impuesto, el depósito y el plazo los calcula ella; solo se acepta la última propuesta vigente, por quien pidió, con su cobro exacto; «pagado» lo dicen los cobros.
 //   - El resto y la propina salen solo por los cobros con tarjeta guardada, con la fila tomada, nunca sin su aviso y nunca dos; un cobro que ya no cuadra vuelve entero.
 //   - Cancelar compara lo que la persona vio, y escribe la deuda en la misma transacción. Si cancela el negocio o el equipo, vuelve todo.
+//   - Un chef de cada semana se cobra visita por visita, al precio aceptado; dos sin cobrar lo pausan. Quien va a una casa enseña su nombre y su foto. Sin su licencia, nadie se ofrece.
 //   - La calle, solo con el evento pagado y hasta que termina; las alergias, la persona y su negocio. El equipo de To'Latino no las lee, y las millas no delatan dónde vive quien cocina.
-// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesCateringSinSorpresas.cjs. Lo que pasa de verdad: pruebas/e2e/catering-motor.cjs.
+// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesCateringSinSorpresas.cjs. Lo que pasa de verdad: pruebas/e2e/catering-motor.cjs y chef-motor.cjs.
 const G = "cateringSinSorpresas";
 export const NOMBRE = G;
 export function cateringSinSorpresas({ existsSync, falla, sinComent, ultimaFn }) {
   const M = "packages/db/migrations/1480_catering_base.sql", L = "apps/web/lib/", C = `${L}catering.ts`, K = `${L}catering-cobro.ts`, P = `${L}catering-panel.ts`, E = `${L}catering-equipo.ts`, V = `${L}evento-privado.ts`, B = `${L}barrido.ts`,
-    A = "apps/web/app/panel/acciones-catering.ts", Y = "apps/web/app/(app)/evento-comida/acciones.ts";
-  for (const f of [M, C, K, P, E, V, B, A, Y]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del catering");
+    A = "apps/web/app/panel/acciones-catering.ts", W = `${L}chef-semana.ts`, N = "packages/db/migrations/1485_chef_semana_quien_va_y_camion.sql", Y = "apps/web/app/(app)/evento-comida/acciones.ts";
+  for (const f of [M, N, C, K, P, E, V, B, A, Y, W]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del catering");
   const pide = (f, t, que) => { for (const [x, m] of que) if (!t.includes(x)) falla(G, f, 0, m); };
   const orden = (f, t, xs, m) => { let i = -1; for (const x of xs) { const j = t.indexOf(x, i + 1); if (j < 0) return falla(G, f, 0, `${m} (falta o está fuera de orden: ${x.slice(0, 60)})`); i = j; } };
   const fn = (n) => ultimaFn(n) ?? "", trozo = (t, a) => { const i = t.indexOf(a), j = t.indexOf("\n}", i); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
@@ -26,6 +27,21 @@ export function cateringSinSorpresas({ existsSync, falla, sinComent, ultimaFn })
   if (!lugar.includes("coalesce(o.business_id = (select acceso_negocio()), false) and o.status = 'confirmed' and o.scheduled_at + make_interval(mins => o.duration_min) + interval '12 hours' > now()") || /acceso_ve_todo/.test(lugar)) falla(G, M, 0, "la calle se lee antes de pagar, después de terminar, o la lee el equipo");
   if (!datos || /acceso_ve_todo/.test(datos)) falla(G, M, 0, "el equipo lee las alergias");
   for (const t of ["catering_datos", "catering_lugar"]) if (!m.includes(`alter table ${t} force row level security`)) falla(G, M, 0, `${t} sin su candado de lectura`);
+  pide(M, fn("catering_permiso"), [["when 'camion' then camion_permiso(b.id, now()) else permiso_vigente(b.id, 'alimentos', now(), null) end", "se ofrece sin su licencia de alimentos"]]);
+  for (const x of ["catering_propuestas_antes", "catering_aceptaciones_antes"]) pide(M, fn(x), [["if e.clase = 'camion' and catering_choca(o.business_id,", "un camión se compromete a la hora de su parada publicada"]]);
+  // El chef de cada semana, quién va y «No me siento seguro»
+  const w = sinComent(W), nn = sinComent(N);
+  pide(N, fn("chef_semanas_antes"), [["new.total_cents := q.total_cents;", "el precio de la visita no es el de la propuesta aceptada"], ["not exists (select 1 from catering_aceptaciones a where a.propuesta_id = q.id and a.user_id = new.user_id) then raise", "un plan nace sin que la persona acepte"],
+    ["and not (old.estado = 'pausa' and new.estado = 'activo' and new.autorizo_at > old.autorizo_at) then raise", "el precio cambia sin un permiso nuevo"], ["if old.estado = 'terminado' and", "un plan terminado vuelve a cobrar"], ["old.motivo = 'equipo' and old.estado = 'pausa' and new.estado = 'activo'", "la persona salta la pausa del equipo"]]);
+  orden(N, fn("chef_visita_nace"), ["from chef_semanas where id = p_semana for update", "s.estado <> 'activo' then return null", "cfg_int('catering_resto_aviso_h') + 24", "catering_permiso(s.business_id, 'chef')", "chef_visita_total(s.id) is distinct from s.total_cents then porque := 'precio'", "resto = 'por_cobrar'", "<> s.total_cents then raise"], "una visita nace dos veces, sin tiempo de avisar, sin permiso o a otro precio");
+  pide(N, nn, [["create unique index if not exists catering_eventos_visita_uq on catering_eventos (semana_id, visita_dia)", "la misma visita puede nacer dos veces"], ["hint = 'camion_choca'", "un camión publica una parada a la hora de un evento confirmado"], ["when (new.estado = 'publicada') execute function camion_paradas_evento()", "un camión publica una parada a la hora de un evento confirmado"]]);
+  pide(N, fn("catering_quien_antes"), [["m.business_id = new.business_id and m.status = 'active'", "va alguien que no es del equipo"], ["nullif(m.photo_url, '') is not null", "va alguien sin foto"]]);
+  pide(N, fn("catering_seguridad"), [["p_persona = acceso_usuario()", "se pregunta por la seguridad de otra persona"], ["m.member_id = e.va_member_id", "quien va no puede pedir ayuda, o la pide quien no va"]]);
+  if (/\bpasarela\b|\banotarCobro\b|\bcobrarOperacion\b|\binsert into payments\b/.test(w)) falla(G, W, 0, "el plan de cada semana mueve dinero fuera de los cobros del evento");
+  orden(W, trozo(w, "export async function seguirSemanaChef("), ["tarjetaParaCobrar(userId", "w.user_id = $2::uuid for update of w", 'w.motivo === "equipo"', "montoVisto({ total: x.visto }, { total: w.total })", "x.autoriza !== true"], "seguir un plan no pide el precio que la persona vio, su permiso o que sea suyo");
+  pide(W, trozo(w, "async function pasar("), [["($5::uuid is null or user_id = $5::uuid) and ($6::text is null or business_id = $6)", "se pausa o termina el plan de otro"]]);
+  pide(W, trozo(w, "export async function terminarSemanaNegocio("), [["faltaCobros(", "el negocio devuelve dinero sin «Cobros»"]]);
+  pide(W, w, [["negocio_se_fue(w.business_id) or not persona_recibe(w.user_id)", "un plan sigue cobrando cuando una parte se fue"]]);
   // Aceptar: todo con la fila tomada y antes de la tarjeta.
   const c = sinComent(C), k = sinComent(K), ac = trozo(c, "export async function aceptarCatering(");
   orden(C, ac, ["await leer(c, { usuario: userId }, numero, true)", "if (q.v !== x.version)", 'if (q.estado !== "sent")', "montoVisto(x.visto, { total: q.total, deposito: q.hoyPaga })", "if (falta > 0 && x.autoriza !== true)", "catering_permiso(", "tarjetaParaCobrar(", "pasarela.retener({ centavos: q.hoyPaga", "gd.tomar(suya)", "registrarRetencion(c,", "insert into catering_aceptaciones", "set status = 'confirmed'", "gd.guardar()"],
@@ -41,9 +57,9 @@ export function cateringSinSorpresas({ existsSync, falla, sinComent, ultimaFn })
   pide(K, trozo(k, "async function terminar("), [["await CF.devolverSinAplicar(a, pi,", "un cobro que ya no corresponde no se devuelve"]]);
   // Cancelar
   const ce = trozo(k, "export async function cerrarCatering(");
-  orden(K, ce, ["cargoVisto(x.visto, costo)", 'await leer(c, { sistema: "catering" }, numero, true)', "from offsession_charges where kind = 'catering'", "conRegla ? await pierdeAhora(c, s) : 0", "cargoVisto(x.visto, pierde)", "await seDebe(c,", "await saldar(idem)"], "cancelar no compara lo que la persona vio, no espera un cobro en camino o no escribe la deuda");
+  orden(K, ce, ["cargoVisto(x.visto, costo)", 'await leer(c, { sistema: "catering" }, numero, true)', "from offsession_charges where kind = 'catering'", "conRegla ? await pierdeAhora(c, s) : 0", "cargoVisto(x.visto, pierde)", "await seDebe(c,", "case when fallos + 1 >= 2 then 'pausa'", "await saldar(idem)"], "cancelar no compara lo que la persona vio, no espera un cobro en camino o no escribe la deuda");
   pide(K, ce, [['const conRegla = x.por === "cliente" || x.por === "sin_pagar";', "el depósito se queda aunque cancele el negocio"], ['kinds: ["deposit", "balance"]', "al cancelar no vuelve el resto"], ["seQueda: pierde", "se queda otro monto que el dicho"]]);
-  pide(K, trozo(k, "export async function pierdeAhora("), [["s.aTiempo || (await negocioSeFue(c, s.biz)) ? 0 : Math.min(s.dep, s.pagado)", "se pierde más que el depósito, o se pierde a tiempo"]]);
+  pide(K, trozo(k, "export async function pierdeAhora("), [["s.aTiempo || (await negocioSeFue(c, s.biz)) ? 0 : Math.min(s.tarde, s.pagado)", "se pierde más que el depósito, o se pierde a tiempo"]]);
   if (!/calle = null, apto = null, ciudad = null, zip = null, instrucciones = null, geo = null/.test(k) || !/alergenos = null, alergia_nota = null, nota = null/.test(k)) falla(G, K, 0, "lo personal de un evento terminado no se vacía entero");
   pide(B, sinComent(B), [["barrerCatering", "nadie cobra el resto ni cierra lo vencido"], ["vaciarCatering", "nadie vacía la dirección y las alergias"]]);
   // El evento en el local no toca estas.
@@ -52,6 +68,7 @@ export function cateringSinSorpresas({ existsSync, falla, sinComent, ultimaFn })
   const e = sinComent(E), eq = trozo(e, "export async function cancelarCateringEquipo(");
   orden(E, eq, ['s.puede("neg", "retirar")', 's.puede("tx", "aprobar")', "m.length < 3", "s.ciudadesRol.includes(o.city)", "esSuNegocio(", "esSuPersona(", "auditar(c,", "cerrarCatering(numero,"], "cancelar desde el equipo no pide permiso, ciudad, motivo o que no sea suyo, o no queda anotado");
   if (/catering_lugar|catering_datos|join users|first_name|customer_note/.test(trozo(e, "export async function catering360("))) falla(G, E, 0, "el Super Admin enseña quién lo pidió, la calle o las alergias");
+  orden(E, trozo(e, "export async function pausaSemanaEquipo("), ['s.puede("neg", "retirar")', 's.puede("tx", "aprobar")', "m.length < 3", "s.ciudadesRol.includes(w.city)", "esSuNegocio(", "esSuPersona(", "auditar(c,"], "pausar un plan desde el equipo no pide permiso, ciudad, motivo o que no sea suyo, o no queda anotado");
   const a = sinComent(A), y = sinComent(Y);
   if (!/if \(!\(await mismoOrigen\(\)\)\) return null; return typeof id === "string" \? accesoPanel\(id, parte\) : null;/.test(a) || (a.match(/export async function /g) ?? []).length !== (a.match(/if \(!a\) return SIN_ACCESO;/g) ?? []).length || !/function cateringGuardar\([^\n]*\n\s+const a = await entrar\(id, "cat"\);/.test(a)) falla(G, A, 0, "una acción del panel no pide su permiso");
   pide(A, a, [['!!(await accesoPanel(id, "pay"))', "cancelar con dinero no mira el permiso «Cobros»"]]);

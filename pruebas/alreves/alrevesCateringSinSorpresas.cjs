@@ -5,7 +5,27 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'cateringSinSorpresas';
 const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
 const L = 'apps/web/lib/', C = L + 'catering.ts', K = L + 'catering-cobro.ts', P = L + 'catering-panel.ts', E = L + 'catering-equipo.ts', A = 'apps/web/app/panel/acciones-catering.ts', Y = 'apps/web/app/(app)/evento-comida/acciones.ts', M = 'packages/db/migrations/1480_catering_base.sql';
+const W = L + 'chef-semana.ts', N = 'packages/db/migrations/1485_chef_semana_quien_va_y_camion.sql';
 const casos = [
+  [U('catering_permiso'), "else permiso_vigente(b.id, 'alimentos', now(), null) end)", 'else true end)'],
+  [U('catering_aceptaciones_antes'), "if e.clase = 'camion' and catering_choca(o.business_id, q.starts_at", "if false and catering_choca(o.business_id, q.starts_at"],
+  [U('chef_semanas_antes'), 'new.total_cents := q.total_cents;', ''],
+  [U('chef_semanas_antes'), ' and new.autorizo_at > old.autorizo_at)', ')'],
+  [U('chef_semanas_antes'), "if old.motivo = 'equipo' and", 'if false and'],
+  [U('chef_visita_nace'), 'from chef_semanas where id = p_semana for update', 'from chef_semanas where id = p_semana'],
+  [U('chef_visita_nace'), "elsif chef_visita_total(s.id) is distinct from s.total_cents then porque := 'precio';", 'elsif false then null;'],
+  [U('chef_visita_nace'), " + 24);\n  end loop", ");\n  end loop"],
+  [N, 'create unique index if not exists catering_eventos_visita_uq', 'create index if not exists catering_eventos_visita_uq'],
+  [N, "hint = 'camion_choca'", "hint = 'nada'"],
+  [U('catering_quien_antes'), " and nullif(m.photo_url, '') is not null", ''],
+  [U('catering_quien_antes'), 'm.business_id = new.business_id and', ''],
+  [U('catering_seguridad'), "and (p_persona = acceso_usuario() or", 'and (true or'],
+  [W, 'const v = montoVisto({ total: x.visto }, { total: w.total });', 'const v = montoVisto({ total: w.total }, { total: w.total });'],
+  [W, '($5::uuid is null or user_id = $5::uuid)', '($5::uuid is null or true)'],
+  [W, 'export async function misSemanasChef(', 'export const cobra = (x: string) => cobrarOperacion(x);\nexport async function misSemanasChef('],
+  [W, "(negocio_se_fue(w.business_id) or not persona_recibe(w.user_id))", 'false'],
+  [K, "estado = case when fallos + 1 >= 2 then 'pausa' else estado end", 'estado = estado'],
+  [E, '!s.ciudadesRol.includes(w.city)', 'false'],
   [U('catering_propuestas_antes'), 'new.total_cents := new.subtotal_cents + new.tax_cents;', ''],
   [U('catering_propuestas_antes'), 'if t is null then raise', 'if false then raise'],
   [U('catering_propuestas_antes'), 'if new.total_cents < ac.deposit_cents then raise', 'if false then raise'],
@@ -31,7 +51,7 @@ const casos = [
   [K, 'conRegla ? await pierdeAhora(c, s) : 0', 'await pierdeAhora(c, s)'],
   [K, 'const w = cargoVisto(x.visto, pierde);', 'const w = cargoVisto(pierde, pierde);'],
   [K, 'kinds: ["deposit", "balance"]', 'kinds: ["deposit"]'],
-  [K, 'Math.min(s.dep, s.pagado)', 's.pagado'],
+  [K, 'Math.min(s.tarde, s.pagado)', 's.pagado'],
   [K, 'zip = null, instrucciones = null, geo = null', 'zip = null, instrucciones = null'],
   [P, 'export async function noPuedoCatering(', 'export async function cobrarYa(x: string) { return cobrarOperacion(x); }\nexport async function noPuedoCatering('],
   [L + 'evento-privado.ts', "o.kind = 'private_event' and not catering_de(o.id) and o.status = 'pending'", "o.kind = 'private_event' and o.status = 'pending'"],

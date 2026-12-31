@@ -4,6 +4,7 @@ import { ponerAcceso, txAcceso } from "./acceso-db";
 import { alCliente, alNegocio, CAMBIO, cuando, deLaBase, ev, leer, no, NO_EXISTE, propuestas, type Res, type Sol } from "./catering-lee";
 import { ALERGENOS, esClase, MODOS, NUM_CAT, type Bi, type Clase, type Propuesta } from "./catering-comun";
 import { cerrarCatering } from "./catering-cobro";
+import { decirSemanal, naceSemana } from "./chef-semana";
 import { contexto } from "./citas";
 import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { cobrarOperacion, devolucionesDe, registrarRetencion, type Retenida } from "./cobros";
@@ -36,7 +37,7 @@ const ent = (v: unknown, lo: number, hi: number) => { const n = Number(v); retur
 const HORA = (m: unknown) => { const n = ent(m, 0, 1425); return n !== null && n % 15 === 0 ? n : null; };
 
 /* ── Lo que ofrece un negocio (público, como su menú) ── */
-export type OfertaCatering = { clase: Clase; negocio: { id: string; nombre: string; ciudad: string }; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos: string[];
+export type OfertaCatering = { clase: Clase; negocio: { id: string; nombre: string; ciudad: string }; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos: string[]; cadaSemana: boolean;
   platos: { id: string; nombre: Bi; cents: number; unidad: string | null; alcanza: number | null; foto: string | null }[]; desde: string; hasta: string };
 const OFRECE = `a.activo and flag_en_ciudad(catering_flag(a.clase), a.city_id) and catering_permiso(a.business_id, a.clase)`;
 export async function clasesDe(negocio: string): Promise<Clase[]> {
@@ -48,19 +49,19 @@ export async function ofertaCatering(negocio: string, clase: string): Promise<Of
   const x = await contexto(db(), negocio, ["NEG-FOOD"]);
   if (!x?.cuenta) return null; // sin cuenta de cobro no se podría pagar ninguna propuesta
   // nosemgrep: tolatino-sql-con-texto-interpolado — OFRECE es un texto fijo de este archivo
-  const a = (await db().query<{ min: number; max: number; dias: number; pct: number; plazo: number; millas: number; modos: string[]; ciudad: string }>(
-    `select a.min_personas as min, a.max_personas as max, a.lead_days as dias, a.deposito_pct as pct, a.plazo_dias as plazo, a.millas, a.modos, c.name as ciudad from catering_ajustes a join cities c on c.id = a.city_id where a.business_id = $1 and a.clase = $2 and ${OFRECE}`, [negocio, clase])).rows[0];
+  const a = (await db().query<{ min: number; max: number; dias: number; pct: number; plazo: number; millas: number; modos: string[]; semanal: boolean; ciudad: string }>(
+    `select a.min_personas as min, a.max_personas as max, a.lead_days as dias, a.deposito_pct as pct, a.plazo_dias as plazo, a.millas, a.modos, a.cada_semana as semanal, c.name as ciudad from catering_ajustes a join cities c on c.id = a.city_id where a.business_id = $1 and a.clase = $2 and ${OFRECE}`, [negocio, clase])).rows[0];
   if (!a) return null;
   const P = (await db().query<OfertaCatering["platos"][number]>(
     `select i.id::text, i.name as nombre, i.price_cents as cents, i.unit as unidad, p.alcanza, ${FOTO_ITEM("i")} as foto from catering_platos p join items i on i.id = p.item_id
       where p.business_id = $1 and p.clase = $2 and p.ofrece and i.status = 'live' and i.sell and i.removed_at is null and ${CONTROL_OK("i")} and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by p.sort, i.id limit 200`, [negocio, clase])).rows;
   const cfg = await valores("catering_dias_adelante");
-  return { clase, negocio: { id: x.id, nombre: x.name, ciudad: a.ciudad }, minPersonas: a.min, maxPersonas: a.max, dias: a.dias, depositoPct: a.pct, plazoDias: a.plazo, millas: a.millas, modos: clase === "catering" ? a.modos : [], platos: P,
+  return { clase, negocio: { id: x.id, nombre: x.name, ciudad: a.ciudad }, minPersonas: a.min, maxPersonas: a.max, dias: a.dias, depositoPct: a.pct, plazoDias: a.plazo, millas: a.millas, modos: clase === "catering" ? a.modos : [], cadaSemana: a.semanal, platos: P,
     desde: masDias(x.hoy, a.dias), hasta: masDias(x.hoy, cfg.catering_dias_adelante) };
 }
 
 /* ── Pedir (sin dinero) ── */
-export type PedirIn = { clase: string; modo?: string | null; fecha: string; m: number; dur: number; personas: number; direccion: string; platos?: string[]; alergenos?: string[]; alergiaNota?: string; presupuesto?: number | null; nota?: string; clave: string };
+export type PedirIn = { clase: string; modo?: string | null; fecha: string; m: number; dur: number; personas: number; direccion: string; platos?: string[]; alergenos?: string[]; alergiaNota?: string; presupuesto?: number | null; nota?: string; /* C24 · el chef va cada semana, ese día y a esa hora */ cadaSemana?: boolean; clave: string };
 export async function pedirCatering(userId: string, negocio: string, f: PedirIn): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !UUID.test(String(f?.direccion))) return no("Elige la dirección del evento.", "Choose the event address.");
   if (!esClase(f.clase)) return no("Elige qué necesitas.", "Choose what you need.");
@@ -79,6 +80,8 @@ export async function pedirCatering(userId: string, negocio: string, f: PedirIn)
   if (f.presupuesto != null && pres === null) return no("Revisa el presupuesto.", "Check the budget.");
   const plat = [...new Set((Array.isArray(f.platos) ? f.platos : []).map(String))];
   if (plat.length > 30 || plat.some((x) => !/^\d{1,18}$/.test(x))) return no("Revisa los platos que elegiste.", "Check the dishes you chose.");
+  const semanal = f.cadaSemana === true;
+  if (semanal && clase !== "chef") return no("Cada semana solo va un chef.", "Only a chef can come every week.");
   const cfg = await valores("catering_dias_adelante", "catering_responder_h");
   let r: Res<{ numero: string }>;
   try {
@@ -91,9 +94,10 @@ export async function pedirCatering(userId: string, negocio: string, f: PedirIn)
       const x = await contexto(c, negocio, ["NEG-FOOD"]);
       if (!x) return no("Este negocio no está disponible.", "This business isn’t available.");
       // nosemgrep: tolatino-sql-con-texto-interpolado — OFRECE es un texto fijo de este archivo
-      const a = (await c.query<{ min: number; max: number; dias: number; millas: number; modos: string[] }>(`select a.min_personas as min, a.max_personas as max, a.lead_days as dias, a.millas, a.modos from catering_ajustes a where a.business_id = $1 and a.clase = $2 and ${OFRECE}`, [negocio, clase])).rows[0];
+      const a = (await c.query<{ min: number; max: number; dias: number; millas: number; modos: string[]; semanal: boolean }>(`select a.min_personas as min, a.max_personas as max, a.lead_days as dias, a.millas, a.modos, a.cada_semana as semanal from catering_ajustes a where a.business_id = $1 and a.clase = $2 and ${OFRECE}`, [negocio, clase])).rows[0];
       if (!a || !x.cuenta) return no(`${x.name} no lo ofrece en la app por ahora.`, `${x.name} isn’t offering it in the app right now.`);
       if (modo && !a.modos.includes(modo)) return no("Ese negocio no lo hace así. Elige otra forma.", "That business doesn’t do it that way. Choose another option.");
+      if (semanal && !a.semanal) return no(`${x.name} no va cada semana. Pídelo para una fecha.`, `${x.name} doesn’t come every week. Request a single date.`);
       if (p < a.min || p > a.max) return no(`${x.name} atiende de ${a.min} a ${a.max} personas.`, `${x.name} serves from ${a.min} to ${a.max} guests.`);
       if (f.fecha < masDias(x.hoy, a.dias) || f.fecha > masDias(x.hoy, cfg.catering_dias_adelante)) return no(a.dias === 1 ? "Pídelo con al menos 1 día de anticipación." : `Pídelo con al menos ${a.dias} días de anticipación.`, a.dias === 1 ? "Request it at least 1 day ahead." : `Request it at least ${a.dias} days ahead.`);
       // El lugar sale de una dirección guardada de esa persona. Las millas las mide la base.
@@ -120,7 +124,7 @@ export async function pedirCatering(userId: string, negocio: string, f: PedirIn)
          insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, details, pay_mode, respond_by, answer_from, free_quota_month, client_key, is_test)
          values ($1, 'private_event', $11, $2, $3, 'pending', ($4::date + make_interval(mins => $5::int)) at time zone $6, $7, $8, $9::jsonb, 'app', (select vence from z), (select abre from z), $14, $12, $13) returning id::text`,
         [numero, x.id, userId, f.fecha, m, x.tz, dur, p, JSON.stringify({ catering: clase, platos: L.map((z) => ({ id: z.id, es: z.n.es, en: z.n.en || z.n.es })) }), cfg.catering_responder_h, x.city, f.clave, ENTORNO !== "produccion", gratis])).rows[0]!.id;
-      await c.query(`insert into catering_eventos (operation_id, business_id, city_id, clase, modo, zona, estado_lugar, millas, presupuesto_cents) values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9)`, [op, x.id, x.city, clase, modo, `${d.ciudad}, ${d.zip}`.slice(0, 80), d.estado, d.millas, pres]);
+      await c.query(`insert into catering_eventos (operation_id, business_id, city_id, clase, modo, zona, estado_lugar, millas, presupuesto_cents, cada_semana) values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [op, x.id, x.city, clase, modo, `${d.ciudad}, ${d.zip}`.slice(0, 80), d.estado, d.millas, pres, semanal]);
       await c.query(`insert into catering_lugar (operation_id, calle, apto, ciudad, zip, instrucciones, geo) values ($1::bigint, $2, $3, $4, $5, $6, $7::geography)`, [op, d.calle.slice(0, 160), d.apto?.slice(0, 40) ?? null, d.ciudad.slice(0, 80), d.zip, d.ins?.slice(0, 300) ?? null, d.geo]);
       if (al.length || an.nota || nota.nota) await c.query(`insert into catering_datos (operation_id, alergenos, alergia_nota, nota) values ($1::bigint, $2::text[], $3, $4)`, [op, al.length ? al : null, an.nota, nota.nota]);
       await ev(c, op, "sent", "user", userId);
@@ -141,15 +145,15 @@ const verCualquiera = (numero: string) => txAcceso({ sistema: "catering" }, (c) 
 
 /* ── La solicitud, para quien la pidió ── */
 export type VistaCatering = { s: Omit<Sol, "id" | "uid" | "pm">; lugar: { calle: string | null; apto: string | null; ciudad: string | null; zip: string | null; instrucciones: string | null } | null; alergias: { alergenos: string[]; nota: string | null }; nota: string | null;
-  platos: Bi[]; propuesta: Propuesta | null; acuerdo: Propuesta | null; cambio: Propuesta | null; respondeAntes: string | null; tarjeta: { marca: string | null; l4: string | null } | null; enCamino: boolean; propina: number; propinaHasta: string | null; devolucion: { camino: number; fallida: number }; motivo: string | null };
+  platos: Bi[]; propuesta: Propuesta | null; acuerdo: Propuesta | null; cambio: Propuesta | null; respondeAntes: string | null; tarjeta: { marca: string | null; l4: string | null } | null; enCamino: boolean; propina: number; propinaHasta: string | null; /* C19 · quién va */ va: { nombre: string; foto: string } | null; devolucion: { camino: number; fallida: number }; motivo: string | null };
 export async function verCatering(userId: string, numero: string): Promise<VistaCatering | null> {
   if (!NUM_CAT.test(String(numero))) return null;
   const v = await txAcceso({ usuario: userId }, async (c) => {
     const s = await leer(c, { usuario: userId }, numero);
     if (!s) return null;
     const Q = await propuestas(c, s.id), ult = Q[Q.length - 1] ?? null;
-    const x = (await c.query<{ lugar: VistaCatering["lugar"]; al: string[] | null; an: string | null; nota: string | null; platos: Bi[] | null; hasta: string | null; motivo: string | null; propina: number; phasta: string; marca: string | null; l4: string | null }>(
-      `select (select jsonb_build_object('calle', l.calle, 'apto', l.apto, 'ciudad', l.ciudad, 'zip', l.zip, 'instrucciones', l.instrucciones) from catering_lugar l where l.operation_id = o.id and l.vaciado_at is null) as lugar, d.alergenos as al, d.alergia_nota as an, d.nota,
+    const x = (await c.query<{ lugar: VistaCatering["lugar"]; al: string[] | null; an: string | null; nota: string | null; platos: Bi[] | null; hasta: string | null; motivo: string | null; propina: number; phasta: string; marca: string | null; l4: string | null; va: VistaCatering["va"] }>(
+      `select (select jsonb_build_object('nombre', m.display_name, 'foto', m.photo_url) from business_members m where m.id = e.va_member_id and m.photo_url is not null and o.status in ('confirmed', 'done') and now() < o.scheduled_at + make_interval(mins => o.duration_min) + interval '24 hours') as va, (select jsonb_build_object('calle', l.calle, 'apto', l.apto, 'ciudad', l.ciudad, 'zip', l.zip, 'instrucciones', l.instrucciones) from catering_lugar l where l.operation_id = o.id and l.vaciado_at is null) as lugar, d.alergenos as al, d.alergia_nota as an, d.nota,
               o.details->'platos' as platos, to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, o.details->>'motivo' as motivo,
               coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind = 'tip' and p.status in ('captured', 'partially_refunded')), 0)::int as propina,
               to_char((o.scheduled_at + make_interval(mins => o.duration_min) + make_interval(days => cfg_int('catering_propina_dias'))) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as phasta, t.marca, t.l4
@@ -161,16 +165,16 @@ export async function verCatering(userId: string, numero: string): Promise<Vista
   const camino = !!(await db().query(`select 1 from offsession_charges where kind = 'catering' and ref_id = $1 and status = 'pending'`, [id])).rowCount;
   return { s: fuera, lugar: x.lugar, alergias: { alergenos: x.al ?? [], nota: x.an }, nota: x.nota, platos: x.platos ?? [], propuesta: ult && ult.kind !== "change" && ult.estado === "sent" ? ult : null,
     acuerdo: [...Q].reverse().find((q) => q.estado === "accepted") ?? null, cambio: ult?.kind === "change" && ult.estado === "sent" ? ult : null, respondeAntes: s.st === "pending" ? x.hasta : null,
-    tarjeta: x.l4 ? { marca: x.marca, l4: x.l4 } : null, enCamino: camino, propina: x.propina, propinaHasta: s.st === "done" ? x.phasta : null, devolucion: s.st === "cancelled" ? await devolucionesDe(id) : { camino: 0, fallida: 0 }, motivo: x.motivo };
+    tarjeta: x.l4 ? { marca: x.marca, l4: x.l4 } : null, enCamino: camino, va: x.va, propina: x.propina, propinaHasta: s.st === "done" ? x.phasta : null, devolucion: s.st === "cancelled" ? await devolucionesDe(id) : { camino: 0, fallida: 0 }, motivo: x.motivo };
 }
 
-/* ── Aceptar: se paga el depósito, o todo si el plazo ya casi llega (C8) ── */
+/* ── Aceptar: se paga el depósito, o todo si el plazo ya casi llega (C8) ── Un chef de cada semana no lleva depósito (C24): hoy no se cobra nada, salvo que su primera visita ya esté encima. */
 export type AceptarIn = { version: number; pm: string; visto: Montos; autoriza: boolean; clave: string };
 export async function aceptarCatering(userId: string, numero: string, x: AceptarIn): Promise<Res> {
   if (!NUM_CAT.test(String(numero)) || !UUID.test(String(x?.clave))) return no("No se pudo. Recarga la página.", "That didn’t work. Reload the page.");
   if (typeof x.pm !== "string" || !PM.test(x.pm)) return no("Elige la tarjeta con que pagas.", "Choose the card you pay with.", { tarjeta: true });
   const c = await db().connect(), gd = guardia(c);
-  let opId = "", ya = false, suya: Retenida | null = null;
+  let opId = "", ya = false, sinCobro = false, suya: Retenida | null = null;
   const fuera = async <T,>(r: T): Promise<T> => { await c.query("rollback"); return r; };
   try {
     await c.query("begin");
@@ -189,6 +193,7 @@ export async function aceptarCatering(userId: string, numero: string, x: Aceptar
     const v = montoVisto(x.visto, { total: q.total, deposito: q.hoyPaga });
     if (!v.vale) return await fuera({ ok: false as const, msg: v.msg, cambio: true as const });
     const falta = q.total - q.hoyPaga;
+    if (s.semanal && x.autoriza !== true) return await fuera(no(`Falta tu permiso para cobrar ${usd(q.total)} por cada visita.`, `We need your permission to charge ${usd(q.total)} for each visit.`));
     if (falta > 0 && x.autoriza !== true) return await fuera(no(`Falta tu permiso para cobrar ${usd(falta)} en su fecha.`, `We need your permission to charge ${usd(falta)} on its date.`));
     const k = await contexto(c, s.biz, ["NEG-FOOD"]);
     if (!k) return await fuera({ ok: false as const, msg: textoParte("negocio", "cliente") });
@@ -196,21 +201,27 @@ export async function aceptarCatering(userId: string, numero: string, x: Aceptar
     if (!(await c.query<{ si: boolean }>(`select catering_permiso($1, $2) as si`, [s.biz, s.clase])).rows[0]!.si) return await fuera(no("Este negocio no puede dar este servicio ahora. No se cobró nada.", "This business can’t provide this service right now. Nothing was charged."));
     const tv = await tarjetaParaCobrar(userId, x.pm);
     if (!tv.ok) return await fuera({ ok: false as const, msg: tv.mensaje, tarjeta: true as const });
-    const fee = (await c.query<{ f: number }>(`select catering_comision($1::int) as f`, [q.hoyPaga])).rows[0]!.f;
-    const cliente = await pasarela.cliente(userId, x.pm).catch(() => null), idem = `cat-${numero}-${x.pm.slice(-24)}`;
-    const ret = await pasarela.retener({ centavos: q.hoyPaga, comision: fee, destino: k.cuenta, pm: x.pm, cliente, idem: `cat-${numero}-${x.pm.slice(-24)}`, usuario: { id: userId, negocio: s.biz, ciudad: s.city }, meta: { catering: numero, business_id: s.biz } });
-    if (!ret.ok) { const d = alNoRetener(ret, { es: "No se cobró nada; la propuesta sigue.", en: "Nothing was charged; the proposal still stands." }); return await fuera(no(d.es, d.en, { tarjeta: true })); }
-    suya = { pi: ret.pi, que: { es: "Evento con comida (se retuvo el pago y la aceptación no se guardó)", en: "Food event (payment held and the acceptance was not saved)" }, monto: q.hoyPaga, persona: userId, negocio: s.biz, ciudad: s.city, llave: idem };
-    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
-    await gd.tomar(suya);
-    await registrarRetencion(c, { opId: s.id, userId, negocio: s.biz, city: s.city, total: q.hoyPaga, comision: fee, r: ret, pm: x.pm, kind: "deposit" });
-    await c.query(`insert into catering_aceptaciones (propuesta_id, operation_id, city_id, kind, user_id, payment_id) values ($1::bigint, $2::bigint, $3, $4, $5::uuid, (select id from payments where stripe_payment_intent = $6 and operation_id = $2::bigint))`, [q.id, s.id, s.city, q.kind, userId, ret.pi]);
+    let pi: string | null = null;
+    if (q.hoyPaga > 0) {
+      const fee = (await c.query<{ f: number }>(`select catering_comision($1::int) as f`, [q.hoyPaga])).rows[0]!.f;
+      const cliente = await pasarela.cliente(userId, x.pm).catch(() => null), idem = `cat-${numero}-${x.pm.slice(-24)}`;
+      const ret = await pasarela.retener({ centavos: q.hoyPaga, comision: fee, destino: k.cuenta, pm: x.pm, cliente, idem: `cat-${numero}-${x.pm.slice(-24)}`, usuario: { id: userId, negocio: s.biz, ciudad: s.city }, meta: { catering: numero, business_id: s.biz } });
+      if (!ret.ok) { const d = alNoRetener(ret, { es: "No se cobró nada; la propuesta sigue.", en: "Nothing was charged; the proposal still stands." }); return await fuera(no(d.es, d.en, { tarjeta: true })); }
+      suya = { pi: ret.pi, que: { es: "Evento con comida (se retuvo el pago y la aceptación no se guardó)", en: "Food event (payment held and the acceptance was not saved)" }, monto: q.hoyPaga, persona: userId, negocio: s.biz, ciudad: s.city, llave: idem };
+      if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+      await gd.tomar(suya);
+      await registrarRetencion(c, { opId: s.id, userId, negocio: s.biz, city: s.city, total: q.hoyPaga, comision: fee, r: ret, pm: x.pm, kind: "deposit" });
+      pi = ret.pi;
+    }
+    await c.query(`insert into catering_aceptaciones (propuesta_id, operation_id, city_id, kind, user_id, payment_id) values ($1::bigint, $2::bigint, $3, $4, $5::uuid, (select id from payments where stripe_payment_intent = $6 and operation_id = $2::bigint))`, [q.id, s.id, s.city, q.kind, userId, pi]);
     await c.query(`update operations o set status = 'confirmed', status_detail = null, scheduled_at = q.starts_at, duration_min = q.duration_min, party_size = q.party_size, (subtotal_cents, tax_cents, total_cents, deposit_cents) = (q.subtotal_cents, q.tax_cents, q.total_cents, q.deposit_cents),
         confirmed_at = now(), respond_by = null, updated_at = now() from catering_propuestas q where o.id = $1::bigint and q.id = $2::bigint`, [s.id, q.id]);
     await c.query(`update catering_eventos e set plazo_dias = q.plazo_dias, plazo_at = q.plazo_at, pm = $3, autorizo_at = case when $4::boolean then now() end, resto = case when $4::boolean then 'por_cobrar' else 'pagado' end from catering_propuestas q where e.operation_id = $1::bigint and q.id = $2::bigint`, [s.id, q.id, x.pm, falta > 0]);
+    if (s.semanal) await naceSemana(c, { op: s.id, propuesta: q.id, userId, biz: s.biz, city: s.city, pm: x.pm, dia: q.ymd });
     await ev(c, s.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta ${q.v}: total ${usd(q.total)}, hoy ${usd(q.hoyPaga)}`, en: `Accepted proposal ${q.v}: total ${usd(q.total)}, today ${usd(q.hoyPaga)}` });
     await cerrarLlave(c, userId, x.clave, "evento_privado_ok", numero, { numero });
-    await porDecir(c, opId);
+    if (pi) await porDecir(c, opId);
+    sinCobro = !pi;
     await gd.guardar();
   } catch (e) {
     await gd.fallo();
@@ -221,6 +232,7 @@ export async function aceptarCatering(userId: string, numero: string, x: Aceptar
     throw e;
   } finally { c.release(); }
   if (ya) return { ok: true };
+  if (sinCobro) { await decirSemanal(numero).catch(() => undefined); return { ok: true }; }
   await cobrarYDecir(opId, () => cobrarOperacion(opId), async (d) => {
     const s = await verCualquiera(numero);
     if (!s) return;

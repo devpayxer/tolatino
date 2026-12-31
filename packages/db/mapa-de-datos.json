@@ -253,6 +253,7 @@
     "medidas": { "equipo": ["cerrada_por"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "negocio", "exporta": "precios_de_pasteles_que_pediste", "fusion": "mover" } ] },
     "catering_lugar": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "calle": "null", "apto": "null", "ciudad": "null", "zip": "null", "instrucciones": "null", "geo": "null", "vaciado_at": "coalesce(vaciado_at, now())" } } ] },
     "catering_datos": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "alergenos": "null", "alergia_nota": "null", "nota": "null", "vaciado_at": "coalesce(vaciado_at, now())" } } ] },
+    "chef_semanas": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "chef_de_cada_semana", "fusion": "mover" } ] },
     "catering_cambios": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "cambios_de_tus_eventos_con_comida", "fusion": "no" } ] },
     "catering_aceptaciones": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "ley", "exporta": "aceptaciones_de_eventos_con_comida", "fusion": "no" } ] },
     "catering_propuestas": { "equipo": ["created_by"] },
@@ -553,6 +554,8 @@
   "internas": {
     "$fuente": "22 nov · Columnas que NO salen en «Descargar mis datos» aunque la fila sea de la persona: lo que dice de OTRA persona o de cómo está armado por dentro el servicio. tabla.columna → ve (por qué no sale). La lee apps/web/lib/datos/mapa.ts (columnaInterna) y limpiar() de lib/datos/exportar.ts las quita de cada archivo (JSON y CSV); guardián notaInternaFueraDelArchivo; la prueba contra la base, nota9u2. Aquí no entran las notas (van en «notas») ni lo que nunca sale por su nombre (NUNCA_SE_EXPORTA).",
     "semana_clientes.preguntado_at": {"ve": "cuándo se le preguntó si seguía después de una pausa (1432): evita preguntarle dos veces; la pausa y su fecha sí salen"},
+    "chef_semanas.fallos": {"ve": "cuántas visitas seguidas no pasó su tarjeta (1485): decide cuándo se pausa; que está en pausa y por qué sí sale"},
+    "chef_semanas.dicho_at": {"ve": "cuándo el sistema mandó el aviso de la pausa o del final (1485): evita mandarlo dos veces"},
     "semana_clientes.fallos": {"ve": "cuántas semanas seguidas no pasó su tarjeta (1432): decide cuándo se detiene el plan; que está detenido sí sale, en el estado"},
     "plan_subscriptions.month_check_at": {"ve": "cuándo el sistema tiene que volver a cuadrar los meses del plan (1273): un turno de trabajo, no dice nada de la persona"},
     "business_members.leaving": {"ve": "cuándo y quién del negocio la quitó mientras le quedan citas por decidir (0619): es de otra persona y se vacía al darle la baja"},
@@ -599,6 +602,7 @@
   },
   "notas": {
     "$fuente": "9u-2 · Las notas y los motivos (reason, *_reason, note, *_note, notes, motivo, *_motivo, nota, *_nota, notas) de lo que sale en «Descargar mis datos» y en el archivo del negocio. sale: true = la persona la ve (ve: dónde); false = interna (la escribe el equipo, el sistema o el negocio para sí): NO sale; un texto = sale solo en las filas que cumplen esa condición («columna = 'valor'» o «columna in ('a', 'b')»), vacía en las demás. Una nota sin clasificar no sale y la prueba nota9u2 (contra la base) se pone en rojo. La lee apps/web/lib/datos/mapa.ts (notaSale); guardián notaInternaFueraDelArchivo.",
+    "chef_semanas.motivo": {"sale": true, "ve": "por qué su chef de cada semana está en pausa o terminó: lo lee en su plan y en su aviso (1485)"},
     "medidas.motivo": {"sale": true, "ve": "por qué el negocio no pudo hacer su pastel: lo lee en su pedido de precio y en su aviso (1431)"},
     "medidas.cerrada_motivo": {"sale": true, "ve": "por qué To'Latino cerró su pedido de precio: lo lee en su pedido y en su aviso (1431)"},
     "fogon_espera.notas": {"sale": true, "ve": "lo que escribió para su plato al anotarse en la espera; se borra cuando le toca, sale o vence (F-2)"},
@@ -775,6 +779,7 @@
     "door_staff": {"sale": ["id", "business_id", "city_id", "user_id", "display_name", "phone_last4", "invite_code", "invite_expires_at", "scope", "event_ids", "role", "status", "removed_at", "accepted_at", "owner_change_at", "created_at", "updated_at"], "no": {"phone_enc": "nunca", "phone_hash": "nunca", "removed_reason": "nota", "removed_by": "otra", "invited_by": "otra"}},
     "negocio_traspasos": {"sale": ["id", "business_id", "city_id", "from_user", "to_phone_last4", "status", "change_id", "owner_notified_at", "expires_at", "created_at", "accepted_at", "ended_at"], "no": {"to_user": "otra", "to_phone_enc": "nunca", "to_phone_hash": "nunca", "code_hash": "nunca", "end_reason": "nota"}},
     "private_event_asks": {"sale": ["id", "operation_id", "kind", "party_size", "starts_at", "note", "user_id", "created_at"], "no": {}},
+    "chef_semanas": {"sale": ["id", "origen_id", "propuesta_id", "user_id", "business_id", "city_id", "total_cents", "pm", "autorizo_at", "estado", "motivo", "created_at", "updated_at"], "no": {"fallos": "interna", "dicho_at": "interna"}},
     "catering_cambios": {"sale": ["id", "operation_id", "city_id", "party_size", "starts_at", "user_id", "created_at"], "no": {}},
     "catering_aceptaciones": {"sale": ["id", "propuesta_id", "operation_id", "city_id", "kind", "user_id", "payment_id", "created_at"], "no": {}},
     "private_event_acceptances": {"sale": ["id", "quote_id", "operation_id", "kind", "user_id", "ip", "payment_id", "created_at"], "no": {}},

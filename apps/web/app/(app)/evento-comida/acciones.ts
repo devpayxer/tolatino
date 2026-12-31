@@ -1,6 +1,7 @@
 "use server";
 /* C-8a y C-8b · Un evento con comida (catering, chef, barra sin alcohol o camión), del lado de la persona: pedir, aceptar, pagar el resto, cambiar, cancelar y la propina. El monto lo decide el servidor;
    la pantalla manda siempre lo que mostró y, si ahora es más, no se cobra ni se cancela nada. Reglas y dinero: lib/catering.ts y lib/catering-cobro.ts. */
+import { pausarSemanaChef, seguirSemanaChef, tarjetaSemanaChef, terminarSemanaChef } from "@/lib/chef-semana";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { aceptarCambioCatering, aceptarCatering, alCancelar, cancelarCatering, dejarComoEstaba, pedirCambioCatering, pedirCatering, type AceptarIn, type PedirIn } from "@/lib/catering";
 import { cambiarTarjetaCatering, pagarResto, propinaCatering } from "@/lib/catering-cobro";
@@ -49,4 +50,22 @@ export async function cateringCancelar(numero: string, visto: number) {
 export async function cateringPropina(numero: string, cents: number, pm: string) {
   const u = await quien(); if (!u) return NO;
   return propinaCatering(u.id, t(numero), Number(cents), t(pm));
+}
+
+/* C-8b · El chef de cada semana (lib/chef-semana.ts). */
+export async function chefPausar(id: string) {
+  const u = await quien(); if (!u) return NO;
+  return pausarSemanaChef(u.id, t(id));
+}
+export async function chefSeguir(id: string, x: { pm: string; visto: number; autoriza: boolean }) {
+  const u = await quien(); if (!u || !x || typeof x !== "object") return NO;
+  return seguirSemanaChef(u.id, t(id), { pm: t(x.pm), visto: Number(x.visto), autoriza: x.autoriza === true });
+}
+export async function chefTerminar(id: string) {
+  const u = await quien(); if (!u) return NO;
+  return terminarSemanaChef(u.id, t(id));
+}
+export async function chefTarjeta(id: string, pm: string) {
+  const u = await quien(); if (!u) return NO;
+  return tarjetaSemanaChef(u.id, t(id), t(pm));
 }

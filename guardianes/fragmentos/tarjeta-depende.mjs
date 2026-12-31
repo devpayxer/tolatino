@@ -23,6 +23,7 @@ const COLUMNAS = {
   "reservation_guarantees.pm": "cuenta_que_queda(m.user_id) = cuenta_que_queda($1::uuid) and m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging')",
   "semana_clientes.pm": "w.user_id = $1::uuid and w.pm = $2 and w.estado <> 'terminado'",
   "catering_eventos.pm": "o.user_id = $1::uuid and e.pm = $2 and o.status = 'confirmed' and e.resto in ('por_cobrar', 'fallo')",
+  "chef_semanas.pm": "w.user_id = $1::uuid and w.pm = $2 and w.estado <> 'terminado'",
   "offsession_charges.pm": "from offsession_charges q where q.pm = $2",
   "subscription_charges.pm": "from subscription_charges k where k.pm = $2",
   "payment_actions.pm": "from payment_actions pa where pa.user_id = $1::uuid and pa.pm = $2 and pa.status = 'pendiente' and pa.expires_at > now()",

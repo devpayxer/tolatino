@@ -20,12 +20,12 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const ent = (v: unknown, lo: number, hi: number) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 /* ── Lo que ofrece ── */
-export type AjustesCatering = { clase: Clase; nombre: Bi; activo: boolean; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos: string[]; platos: { id: string; nombre: Bi; cents: number; ofrece: boolean; alcanza: number | null }[] };
+export type AjustesCatering = { clase: Clase; nombre: Bi; activo: boolean; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos: string[]; cadaSemana: boolean; platos: { id: string; nombre: Bi; cents: number; ofrece: boolean; alcanza: number | null }[] };
 /* Solo las clases que este negocio puede dar aquí: el interruptor de su ciudad y su permiso. */
 export async function ajustesCatering(negocio: string): Promise<{ cuenta: boolean; clases: AjustesCatering[] }> {
   const A = (await db().query<Omit<AjustesCatering, "nombre" | "platos">>(
     `select k as clase, coalesce(a.activo, false) as activo, coalesce(a.min_personas, 10) as "minPersonas", coalesce(a.max_personas, 100) as "maxPersonas", coalesce(a.lead_days, 3) as dias, coalesce(a.deposito_pct, 25) as "depositoPct", coalesce(a.plazo_dias, 3) as "plazoDias",
-            coalesce(a.millas, 15) as millas, coalesce(a.modos, array['bandeja']) as modos
+            coalesce(a.millas, 15) as millas, coalesce(a.modos, array['bandeja']) as modos, coalesce(a.cada_semana, false) as "cadaSemana"
        from unnest(array['catering', 'chef', 'barra', 'camion']) with ordinality z(k, n) join businesses b on b.id = $1 left join catering_ajustes a on a.business_id = b.id and a.clase = k
       where flag_en_ciudad(catering_flag(k), b.city_id) and catering_permiso(b.id, k) order by n`, [negocio])).rows;
   if (!A.length) return { cuenta: false, clases: [] };
@@ -34,7 +34,7 @@ export async function ajustesCatering(negocio: string): Promise<{ cuenta: boolea
       where i.business_id = $1 and i.status = 'live' and i.sell and i.removed_at is null and not coalesce(i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol', false) order by coalesce(p.ofrece, false) desc, p.sort nulls last, i.id limit 800`, [negocio, A.map((x) => x.clase)])).rows;
   return { cuenta: await cuentaActiva(negocio), clases: A.map((a) => ({ ...a, nombre: CLASE_NOMBRE[a.clase], platos: P.filter((p) => p.clase === a.clase).map(({ clase: _c, ...p }) => p) })) };
 }
-export type AjustesIn = { activo: boolean; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos?: string[]; platos?: { id: string; ofrece: boolean; alcanza?: number | null }[] };
+export type AjustesIn = { activo: boolean; minPersonas: number; maxPersonas: number; dias: number; depositoPct: number; plazoDias: number; millas: number; modos?: string[]; cadaSemana?: boolean; platos?: { id: string; ofrece: boolean; alcanza?: number | null }[] };
 export async function guardarAjustesCatering(negocio: string, actorId: string, clase: string, p: AjustesIn): Promise<Res> {
   if (!esClase(clase)) return no("Eso no se puede ofrecer.", "That can’t be offered.");
   const min = ent(p?.minPersonas, 1, 500), max = ent(p?.maxPersonas, 1, 1000), dias = ent(p?.dias, 1, 60), pct = ent(p?.depositoPct, 10, 50), plazo = ent(p?.plazoDias, 1, 14), millas = ent(p?.millas, 1, 100);
@@ -49,11 +49,11 @@ export async function guardarAjustesCatering(negocio: string, actorId: string, c
     return await txAcceso({ negocio }, async (c): Promise<Res> => {
       const b = (await c.query<{ city: string; puede: boolean }>(`select b.city_id as city, flag_en_ciudad(catering_flag($2), b.city_id) and catering_permiso(b.id, $2) as puede from businesses b where b.id = $1 for update`, [negocio, clase])).rows[0];
       if (!b || (p.activo === true && !b.puede)) return no("Tu negocio todavía no puede ofrecerlo. Revisa tus permisos.", "Your business can’t offer it yet. Check your permits.");
-      const antes = (await c.query(`select activo, min_personas, max_personas, lead_days, deposito_pct, plazo_dias, millas, modos from catering_ajustes where business_id = $1 and clase = $2`, [negocio, clase])).rows[0] ?? null;
+      const antes = (await c.query(`select activo, min_personas, max_personas, lead_days, deposito_pct, plazo_dias, millas, modos, cada_semana from catering_ajustes where business_id = $1 and clase = $2`, [negocio, clase])).rows[0] ?? null;
       const ahora = (await c.query(
-        `insert into catering_ajustes (business_id, clase, city_id, activo, min_personas, max_personas, lead_days, deposito_pct, plazo_dias, millas, modos, updated_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12::uuid)
+        `insert into catering_ajustes (business_id, clase, city_id, activo, min_personas, max_personas, lead_days, deposito_pct, plazo_dias, millas, modos, updated_by, cada_semana) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12::uuid, $13)
          on conflict (business_id, clase) do update set activo = excluded.activo, min_personas = excluded.min_personas, max_personas = excluded.max_personas, lead_days = excluded.lead_days, deposito_pct = excluded.deposito_pct, plazo_dias = excluded.plazo_dias,
-           millas = excluded.millas, modos = excluded.modos, updated_by = excluded.updated_by returning activo, min_personas, max_personas, lead_days, deposito_pct, plazo_dias, millas, modos`, [negocio, clase, b.city, p.activo === true, min, max, dias, pct, plazo, millas, modos, actorId])).rows[0];
+           millas = excluded.millas, modos = excluded.modos, updated_by = excluded.updated_by, cada_semana = excluded.cada_semana returning activo, min_personas, max_personas, lead_days, deposito_pct, plazo_dias, millas, modos, cada_semana`, [negocio, clase, b.city, p.activo === true, min, max, dias, pct, plazo, millas, modos, actorId, clase === "chef" && p.cadaSemana === true])).rows[0];
       if (platos.length) await c.query(`insert into catering_platos (business_id, clase, item_id, city_id, alcanza, ofrece, sort) select $1, $2, x.id, $3, x.alcanza, x.ofrece, x.n from unnest($4::bigint[], $5::int[], $6::boolean[]) with ordinality x(id, alcanza, ofrece, n)
          on conflict (business_id, clase, item_id) do update set alcanza = excluded.alcanza, ofrece = excluded.ofrece, sort = excluded.sort`, [negocio, clase, b.city, platos.map((x) => x.id), platos.map((x) => x.alcanza), platos.map((x) => x.ofrece)]);
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'catering.ajustes', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
@@ -150,6 +150,25 @@ export async function cancelarCateringNegocio(negocio: string, numero: string, a
   return r.ok ? { ok: true } : r;
 }
 
+/* C19 · Quién va a la casa: alguien de su equipo, con su nombre y su foto (lo exige la base). La persona se entera, y si cambia, también. */
+export async function quienVa(negocio: string, numero: string, actorId: string, miembro: string): Promise<Res> {
+  if (!NUM_CAT.test(String(numero)) || !/^[0-9a-f-]{36}$/.test(String(miembro))) return NO_EXISTE;
+  let v: { s: Sol; va: string } | null = null;
+  try {
+    const r = await txAcceso({ negocio }, async (c): Promise<Res> => {
+      const s = await leer(c, { negocio }, numero, true);
+      if (!s) return NO_EXISTE;
+      if (s.st !== "confirmed" || s.paso || !["chef", "barra"].includes(s.clase)) return CAMBIO;
+      if (!(await c.query(`update catering_eventos set va_member_id = $2::uuid where operation_id = $1::bigint and va_member_id is distinct from $2::uuid`, [s.id, miembro])).rowCount) return { ok: true };
+      v = { s, va: (await c.query<{ n: string }>(`select display_name as n from business_members where id = $1::uuid and business_id = $2`, [miembro, negocio])).rows[0]!.n };
+      await ev(c, s.id, "assigned", "member", actorId, { es: `Va ${v.va}`, en: `${v.va} is going` });
+      return { ok: true };
+    });
+    if (r.ok && v) await alCliente((v as { s: Sol }).s, "cat_quien", { va: (v as { va: string }).va }, `cat_quien:${numero}:${miembro}`);
+    return r;
+  } catch (e) { const r = deLaBase(e); if (r) return r; throw e; }
+}
+
 /* ── Leer ── */
 export type FilaCatering = { numero: string; st: string; det: string | null; clase: Clase; cliente: string | null; ymd: string; m: number; personas: number; zona: string; millas: number | null; total: number; resto: string; contesta: boolean };
 export async function listaCatering(negocio: string): Promise<FilaCatering[]> {
@@ -166,7 +185,7 @@ export async function esperanCatering(negocio: string): Promise<number> {
 }
 export type PanelCatering = { s: Omit<Sol, "id" | "uid" | "pm" | "pagado" | "retenido">; presupuesto: number | null; platos: Bi[]; propuestas: Propuesta[]; pideCambio: { personas: number | null; ymd: string | null; m: number | null } | null;
   /* null: la base no lo deja leer (antes de pagar el depósito, o ya terminó). */ lugar: { calle: string; apto: string | null; ciudad: string; zip: string; instrucciones: string | null } | null; alergias: { alergenos: string[]; nota: string | null } | null; nota: string | null;
-  hilo: string | null; historial: { at: string; kind: string; note: Bi | null }[]; cobro: { pagado: number; retenido: boolean; devolucion: { camino: number; fallida: number } } | null; motivo: string | null };
+  hilo: string | null; historial: { at: string; kind: string; note: Bi | null }[]; /* C19 · quién va (chef y barra) */ va: string | null; cobro: { pagado: number; retenido: boolean; devolucion: { camino: number; fallida: number } } | null; motivo: string | null };
 /* cobros: si quien mira lleva «Cobros» (S-148). Sin eso no viaja nada de lo que pasó con el dinero; lo acordado sí. */
 export async function panelCatering(negocio: string, numero: string, cobros: boolean): Promise<PanelCatering | null> {
   if (!NUM_CAT.test(String(numero))) return null;
@@ -174,10 +193,10 @@ export async function panelCatering(negocio: string, numero: string, cobros: boo
     const s = await leer(c, { negocio }, numero);
     if (!s) return null;
     const Q = await propuestas(c, s.id), solo = soloLectura();
-    const x = (await c.query<{ pres: number | null; platos: Bi[] | null; motivo: string | null; hilo: string | null; lugar: PanelCatering["lugar"]; al: string[] | null; an: string | null; nota: string | null; hay: boolean }>(
+    const x = (await c.query<{ pres: number | null; platos: Bi[] | null; motivo: string | null; hilo: string | null; lugar: PanelCatering["lugar"]; al: string[] | null; an: string | null; nota: string | null; hay: boolean; va: string | null }>(
       `select e.presupuesto_cents as pres, o.details->'platos' as platos, o.details->>'motivo' as motivo, (select t.id::text from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id limit 1) as hilo,
               case when $2::boolean then null else (select jsonb_build_object('calle', l.calle, 'apto', l.apto, 'ciudad', l.ciudad, 'zip', l.zip, 'instrucciones', l.instrucciones) from catering_lugar l where l.operation_id = o.id and l.vaciado_at is null) end as lugar,
-              case when $2::boolean then null else d.alergenos end as al, case when $2::boolean then null else d.alergia_nota end as an, case when $2::boolean then null else d.nota end as nota, d.operation_id is not null and d.vaciado_at is null and not $2::boolean as hay
+              case when $2::boolean then null else d.alergenos end as al, case when $2::boolean then null else d.alergia_nota end as an, case when $2::boolean then null else d.nota end as nota, d.operation_id is not null and d.vaciado_at is null and not $2::boolean as hay, e.va_member_id::text as va
          from operations o join catering_eventos e on e.operation_id = o.id left join catering_datos d on d.operation_id = o.id where o.id = $1::bigint`, [s.id, solo])).rows[0]!;
     const k = (await c.query<{ personas: number | null; ymd: string | null; m: number | null }>(`select party_size as personas, (starts_at at time zone $2)::date::text as ymd, (extract(hour from starts_at at time zone $2) * 60 + extract(minute from starts_at at time zone $2))::int as m from catering_cambios where operation_id = $1::bigint order by id desc limit 1`, [s.id, s.tz])).rows[0] ?? null;
     const H = (await c.query<{ at: string; kind: string; note: Bi | null }>(`select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, kind, note from operation_events where operation_id = $1::bigint order by id limit 200`, [s.id])).rows;
@@ -185,6 +204,6 @@ export async function panelCatering(negocio: string, numero: string, cobros: boo
   });
   if (!v) return null;
   const { s, Q, x, k, H } = v, { id, uid: _u, pm: _p, pagado, retenido, ...fuera } = s;
-  return { s: fuera, presupuesto: x.pres, platos: x.platos ?? [], propuestas: Q, pideCambio: ["counter", "change_req"].includes(s.det ?? "") ? k : null, lugar: x.lugar, alergias: x.hay ? { alergenos: x.al ?? [], nota: x.an } : null, nota: x.nota, hilo: x.hilo,
+  return { s: fuera, presupuesto: x.pres, platos: x.platos ?? [], propuestas: Q, pideCambio: ["counter", "change_req"].includes(s.det ?? "") ? k : null, lugar: x.lugar, alergias: x.hay ? { alergenos: x.al ?? [], nota: x.an } : null, nota: x.nota, hilo: x.hilo, va: x.va,
     historial: cobros ? H : historialSinCobros(H), cobro: cobros ? { pagado, retenido, devolucion: s.st === "cancelled" ? await devolucionesDe(id) : { camino: 0, fallida: 0 } } : null, motivo: x.motivo };
 }

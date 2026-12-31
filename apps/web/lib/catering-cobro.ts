@@ -64,6 +64,7 @@ async function anotar(c: PoolClient, a: Intencion, h: { pi: string; marca: strin
      select $1::bigint, $2::uuid, $3, $4, $5, 'card', $6, $7, $7, $8, 'captured', coalesce($9, t.marca), coalesce($10, t.l4), now(), $11, $12 from (select 1) z left join tarjeta_resumen($12) t on true`,
     [s.id, a.payer, a.negocio, s.city, tip ? "tip" : "balance", h.pi, a.monto, a.fee, h.marca, h.l4, h.pi.startsWith("pi_sim_"), a.pm]);
   if (!tip) await c.query(`update catering_eventos set resto = 'pagado' where operation_id = $1::bigint`, [s.id]);
+  if (!tip && s.semana) await c.query(`update chef_semanas set fallos = 0 where id = $1::bigint and fallos > 0`, [s.semana]);
   await ev(c, s.id, "payment_captured", "system", null, tip ? { es: `Propina de ${usd(a.monto)}`, en: `${usd(a.monto)} tip` } : { es: `Se cobraron ${usd(a.monto)}: el resto`, en: `${usd(a.monto)} charged: the balance` });
 }
 /* También la llama el barrido de los cobros con tarjeta guardada (cobro-fuera › terminarIntencion). true = quedó cobrado. */
@@ -170,7 +171,7 @@ export async function propinaCatering(userId: string, numero: string, cents: num
 export type Cierre = { por: "cliente"; userId: string; visto: number } | { por: "negocio"; actorId: string; negocio: string; motivo: string; alGuardar?: (c: PoolClient) => Promise<unknown> } | { por: "equipo"; actorId: string; motivo: string; alGuardar?: (c: PoolClient) => Promise<unknown> } | { por: "sin_pagar" };
 /* C9 · Lo que se pierde si la persona cancela ahora: el depósito después del plazo; nada antes, ni si el negocio dejó de dar servicio. */
 export async function pierdeAhora(c: PoolClient, s: Sol): Promise<number> {
-  return s.st !== "confirmed" || s.aTiempo || (await negocioSeFue(c, s.biz)) ? 0 : Math.min(s.dep, s.pagado);
+  return s.st !== "confirmed" || s.aTiempo || (await negocioSeFue(c, s.biz)) ? 0 : Math.min(s.tarde, s.pagado);
 }
 const YA_PASO = no("El evento ya empezó. Si algo salió mal, abre Ayuda.", "The event already started. If something went wrong, open Help.");
 export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ pierde: number }>> {
@@ -214,6 +215,8 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
       motivo: pierde > 0 ? { es: "Evento con comida cancelado después del plazo: el depósito se queda con el negocio", en: "Food event cancelled after the deadline: the business keeps the deposit" } : { es: "Evento con comida cancelado: vuelve todo", en: "Food event cancelled: everything goes back" } });
     await ev(c, s.id, "cancelled", x.por === "cliente" ? "user" : x.por === "negocio" ? "member" : x.por === "equipo" ? "admin" : "system", x.por === "cliente" ? x.userId : x.por === "sin_pagar" ? null : x.actorId,
       pierde > 0 ? { es: `Cancelado; el depósito (${usd(pierde)}) se queda`, en: `Cancelled; the deposit (${usd(pierde)}) stays` } : { es: "Cancelado; vuelve todo", en: "Cancelled; everything goes back" });
+    // C24 · Dos visitas seguidas que no se pudieron cobrar ponen el plan en pausa.
+    if (x.por === "sin_pagar" && s.semana) await c.query(`update chef_semanas set fallos = fallos + 1, estado = case when fallos + 1 >= 2 then 'pausa' else estado end, motivo = case when fallos + 1 >= 2 then 'tarjeta' else motivo end where id = $1::bigint and estado = 'activo'`, [s.semana]);
     if (x.por === "negocio" || x.por === "equipo") await x.alGuardar?.(c);
     return { ok: true, pierde };
   });
@@ -221,9 +224,9 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
   // El dinero se mueve ya; si algo falla, lo termina el barrido de las deudas y su aviso lo da él.
   const v = s as Sol, L = await saldar(idem).catch(() => null);
   if (L && (await voyADecirlo(idem))) {
-    const queda: Bi | null = r.pierde > 0 ? { es: `El depósito de ${usd(r.pierde)} se queda con el negocio.`, en: `The business keeps the ${usd(r.pierde)} deposit.` } : null;
+    const queda: Bi | null = r.pierde > 0 ? v.semanal ? { es: `El negocio se queda con ${usd(r.pierde)} por cancelar después del plazo.`, en: `The business keeps ${usd(r.pierde)} for cancelling after the deadline.` } : { es: `El depósito de ${usd(r.pierde)} se queda con el negocio.`, en: `The business keeps the ${usd(r.pierde)} deposit.` } : null;
     const c = L.length || !queda ? dineroCliente(L) : null, n = L.length || !queda ? dineroNegocio(L) : null, une = (a: Bi | null, b: Bi | null): Bi => ({ es: [a?.es, b?.es].filter(Boolean).join(" "), en: [a?.en, b?.en].filter(Boolean).join(" ") });
-    const porque: Bi | null = x.por === "sin_pagar" ? { es: "No se pagó lo que faltaba.", en: "The balance wasn’t paid." } : null, dn = une(porque, une(queda && { es: `Te quedas con el depósito (${usd(r.pierde)}).`, en: `You keep the deposit (${usd(r.pierde)}).` }, n));
+    const porque: Bi | null = x.por === "sin_pagar" ? { es: "No se pagó lo que faltaba.", en: "The balance wasn’t paid." } : null, dn = une(porque, une(queda && (v.semanal ? { es: `Te quedas con ${usd(r.pierde)}.`, en: `You keep ${usd(r.pierde)}.` } : { es: `Te quedas con el depósito (${usd(r.pierde)}).`, en: `You keep the deposit (${usd(r.pierde)}).` }), n));
     const a = x.por === "negocio" || x.por === "equipo" ? await alCliente(v, "cat_cancelado_negocio", { motivo: x.motivo, dinero: une(queda, c) }) : await alCliente(v, "cat_cancelado", { dinero: une(porque, une(queda, c)) });
     const b = await alNegocio(v, "biz_cat_cx", { dinero: { es: ` ${dn.es}`, en: ` ${dn.en}` } });
     if (a && b) await dicho(idem);
@@ -233,7 +236,8 @@ export async function cerrarCatering(numero: string, x: Cierre): Promise<Res<{ p
 
 /* La dirección, las alergias y las notas de lo que ya terminó se vacían a su plazo (Configuración › Retención). Lo acordado y el dinero se quedan. Con un reclamo abierto, se espera. */
 export async function vaciarCatering(): Promise<number> {
-  const cerrada = `o.status in ('done', 'cancelled', 'declined', 'expired') and greatest(o.updated_at, o.scheduled_at) < now() - make_interval(days => cfg_int('retener_catering_dias')) and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`;
+  const cerrada = `o.status in ('done', 'cancelled', 'declined', 'expired') and greatest(o.updated_at, o.scheduled_at) < now() - make_interval(days => cfg_int('retener_catering_dias')) and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')
+    and not exists (select 1 from chef_semanas w where w.origen_id = o.id and w.estado <> 'terminado')`; // C24 · la casa de un plan que sigue se guarda en su primera visita
   // nosemgrep: tolatino-sql-con-texto-interpolado — «cerrada» es un texto fijo de esta función
   const a = await qAcceso(SIS, `update catering_lugar l set calle = null, apto = null, ciudad = null, zip = null, instrucciones = null, geo = null, vaciado_at = now() from operations o where o.id = l.operation_id and l.vaciado_at is null and ${cerrada}`);
   // nosemgrep: tolatino-sql-con-texto-interpolado — «cerrada» es un texto fijo de esta función
@@ -294,6 +298,11 @@ export async function barrerCatering(numero: string | null = null): Promise<void
     if (!(await qAcceso(SIS, `update operations set details = details || '{"recordado":true}'::jsonb where id = $1::bigint and not details ? 'recordado'`, [x.id])).rowCount) return;
     const s = await leerSuelta(x.num);
     if (s) { await alCliente(s, "cat_manana"); await alNegocio(s, "biz_cat_manana"); }
+  });
+  // C19 · Dos días antes, si el negocio no ha dicho quién va a la casa.
+  await tanda(`o.status = 'confirmed' and e.clase in ('chef', 'barra') and e.va_member_id is null and o.scheduled_at > now() and o.scheduled_at < now() + interval '48 hours' and not o.details ? 'quien_pedido'`, async (x) => {
+    const s = await leerSuelta(x.num);
+    if (s && (await alNegocio(s, "biz_cat_quien"))) await qAcceso(SIS, `update operations set details = details || '{"quien_pedido":true}'::jsonb where id = $1::bigint`, [x.id]);
   });
   const FIN = `o.scheduled_at + make_interval(mins => o.duration_min) + interval '12 hours' < now()`;
   await tanda(`o.status = 'confirmed' and ${FIN} and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`, async (x) => {

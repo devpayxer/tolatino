@@ -55,6 +55,7 @@ create table if not exists catering_ajustes (
   deposito_pct  integer not null default 25 check (deposito_pct between 10 and 50),
   plazo_dias    integer not null default 3 check (plazo_dias between 1 and 14),
   millas        integer not null default 15 check (millas between 1 and 100),
+  cada_semana   boolean not null default false check (not cada_semana or clase = 'chef'), -- C24 · el chef también va cada semana
   modos         text[] not null default array['bandeja']::text[] check (modos <@ array['bandeja', 'buffet', 'servicio']::text[]),
   updated_by    uuid references users(id),
   created_at    timestamptz not null default now(),
@@ -100,7 +101,8 @@ create or replace function catering_flag(p_clase text) returns text language sql
 create or replace function catering_permiso(p_business text, p_clase text) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from businesses b cross join lateral unnest(case p_clase when 'catering' then array['NEG-FOOD-05'] when 'chef' then array['NEG-FOOD-04'] when 'barra' then array['NEG-FOOD-52'] when 'camion' then array['NEG-FOOD-06', 'NEG-FOOD-07'] else '{}'::text[] end) s
     where b.id = p_business and b.category_id = 'NEG-FOOD' and s = any(b.subcategory_ids) and articulo_permitido(b.id, null, s, now(), null)
-      and (p_clase <> 'barra' or permiso_vigente(b.id, 'alimentos', now(), null))) $$;
+      -- El permiso se exige siempre, también donde el catálogo (y con él el control de cada especialidad) todavía no está encendido.
+      and case p_clase when 'camion' then camion_permiso(b.id, now()) else permiso_vigente(b.id, 'alimentos', now(), null) end) $$;
 
 -- ── La solicitud ──
 create table if not exists catering_eventos (
@@ -113,6 +115,9 @@ create table if not exists catering_eventos (
   estado_lugar   text not null check (estado_lugar ~ '^[A-Z]{2}$'),
   millas         numeric(6,1) check (millas >= 0),
   presupuesto_cents integer check (presupuesto_cents between 100 and 10000000),
+  cada_semana    boolean not null default false check (not cada_semana or clase = 'chef'), -- C24 · una visita de un chef de cada semana: sin depósito
+  semana_id      bigint,                                                             -- su plan (chef_semanas, 1485)
+  visita_dia     date,                                                               -- qué visita del plan es
   plazo_dias     integer check (plazo_dias between 1 and 14),                       -- el acordado al aceptar
   plazo_at       timestamptz,                                                        -- hasta cuándo se cancela gratis y se cambia, y cuándo se cobra el resto
   resto          text not null default 'sin' check (resto in ('sin', 'por_cobrar', 'fallo', 'pagado', 'cerrado')),
@@ -168,7 +173,7 @@ create table if not exists catering_propuestas (
   tax_cents      integer not null check (tax_cents >= 0),
   total_cents    integer not null check (total_cents between 100 and 10000000),
   deposit_pct    integer not null check (deposit_pct between 0 and 100),
-  deposit_cents  integer not null check (deposit_cents >= 100 and deposit_cents <= total_cents),
+  deposit_cents  integer not null check ((deposit_cents >= 100 or deposit_cents = 0) and deposit_cents <= total_cents), -- 0: solo una visita de cada semana
   plazo_dias     integer not null check (plazo_dias between 1 and 14),
   plazo_at       timestamptz not null,
   valid_until    timestamptz not null,
@@ -186,7 +191,7 @@ create table if not exists catering_aceptaciones (
   user_id       uuid not null references users(id),
   payment_id    bigint references payments(id),
   created_at    timestamptz not null default now(),
-  constraint catering_aceptaciones_pago check ((kind = 'change') = (payment_id is null))
+  constraint catering_aceptaciones_pago check (kind <> 'change' or payment_id is null)
 );
 create unique index if not exists catering_aceptaciones_una on catering_aceptaciones (operation_id) where kind <> 'change';
 create index if not exists catering_aceptaciones_persona_idx on catering_aceptaciones (user_id, id);
@@ -217,6 +222,9 @@ create or replace function catering_plazo(p_inicio timestamptz, p_dias integer, 
 -- C8 · Lo que se paga al aceptar: el depósito, o todo si el plazo ya pasó o faltan menos de 24 horas para el plazo o para el evento.
 create or replace function catering_paga_hoy(p_total integer, p_deposito integer, p_plazo timestamptz, p_inicio timestamptz) returns integer language sql stable as $$
   select case when p_plazo <= now() + interval '24 hours' or p_inicio <= now() + interval '24 hours' then p_total else p_deposito end $$;
+-- C23 · ¿Tiene ese camión una parada publicada a esa hora?
+create or replace function catering_choca(p_business text, p_inicio timestamptz, p_min integer) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from camion_paradas p where p.business_id = p_business and p.estado in ('publicada', 'aqui') and p.desde < p_inicio + make_interval(mins => p_min) and p.hasta > p_inicio) $$;
 -- Lo que ya entró de una solicitud: el depósito cuenta desde que se retiene (el barrido lo cobra); el resto, solo cobrado. Lo devuelto no cuenta.
 create or replace function catering_pagado(p_op bigint) returns integer language sql volatile security definer set search_path = public, pg_temp as $$
   select coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int from payments p where p.operation_id = p_op
@@ -237,12 +245,12 @@ begin
     end if;
     -- C14 · Cuántas abiertas tiene esa persona, con su candado.
     perform pg_advisory_xact_lock(hashtextextended('catering:' || o.user_id, 0));
-    if (select count(*) from catering_eventos e join operations x on x.id = e.operation_id where x.user_id = o.user_id and x.status in ('pending', 'change_proposed')) >= cfg_int('catering_abiertas_max') then
+    if new.semana_id is null and (select count(*) from catering_eventos e join operations x on x.id = e.operation_id where x.user_id = o.user_id and x.status in ('pending', 'change_proposed')) >= cfg_int('catering_abiertas_max') then
       raise exception 'catering: demasiadas solicitudes abiertas' using hint = 'catering_abiertas', detail = cfg_int('catering_abiertas_max')::text;
     end if;
     new.business_id := o.business_id; new.city_id := o.city_id; new.created_at := now();
   else
-    if (new.operation_id, new.business_id, new.city_id, new.clase, new.created_at) is distinct from (old.operation_id, old.business_id, old.city_id, old.clase, old.created_at) then raise exception 'catering: la solicitud no cambia de negocio ni de clase'; end if;
+    if (new.operation_id, new.business_id, new.city_id, new.clase, new.cada_semana, new.created_at) is distinct from (old.operation_id, old.business_id, old.city_id, old.clase, old.cada_semana, old.created_at) or old.semana_id is not null and (new.semana_id, new.visita_dia) is distinct from (old.semana_id, old.visita_dia) then raise exception 'catering: la solicitud no cambia de negocio ni de clase'; end if;
     if new.resto is distinct from old.resto and not (
          old.resto = 'sin' and new.resto in ('por_cobrar', 'pagado')
       or old.resto = 'por_cobrar' and new.resto in ('pagado', 'fallo', 'cerrado')
@@ -314,9 +322,11 @@ begin
   else
     select * into a from catering_ajustes where business_id = o.business_id and clase = e.clase;
     new.deposit_pct := a.deposito_pct; new.plazo_dias := a.plazo_dias;
-    new.deposit_cents := least(new.total_cents, greatest(100, round(new.total_cents * a.deposito_pct / 100.0)::int));
+    -- C24 · Cada semana no lleva depósito: la visita se cobra entera en su plazo. El porcentaje queda como lo que se pierde si se cancela tarde.
+    new.deposit_cents := case when e.cada_semana then 0 else least(new.total_cents, greatest(100, round(new.total_cents * a.deposito_pct / 100.0)::int)) end;
   end if;
   new.plazo_at := catering_plazo(new.starts_at, new.plazo_dias, o.city_id);
+  if e.clase = 'camion' and catering_choca(o.business_id, new.starts_at, new.duration_min) then raise exception 'catering: a esa hora hay una parada publicada' using hint = 'catering_parada'; end if;
   if new.kind = 'change' and new.plazo_at <= now() then raise exception 'catering: esa fecha ya no deja plazo' using hint = 'catering_plazo'; end if;
   new.valid_until := least(now() + make_interval(days => cfg_int('catering_propuesta_dias')), new.starts_at, case when new.kind = 'change' then least(e.plazo_at, new.plazo_at) end);
   return new;
@@ -337,12 +347,18 @@ begin
   if q.version <> (select max(version) from catering_propuestas where operation_id = o.id) then raise exception 'catering: hay una propuesta más nueva' using hint = 'catering_nueva'; end if;
   if q.valid_until <= now() then raise exception 'catering: esa propuesta venció' using hint = 'catering_vencida'; end if;
   new.kind := q.kind; new.city_id := o.city_id; new.created_at := now();
+  if e.clase = 'camion' and catering_choca(o.business_id, q.starts_at, q.duration_min) then raise exception 'catering: a esa hora hay una parada publicada' using hint = 'catering_parada'; end if;
   if q.kind = 'change' then
     if o.status <> 'confirmed' or coalesce(o.status_detail, '') <> 'change_quote' or e.resto <> 'por_cobrar' or e.plazo_at <= now()
        or exists (select 1 from payments x where x.operation_id = o.id and x.kind = 'balance' and x.status in ('held', 'captured', 'partially_refunded')) then raise exception 'catering: este cambio ya no está abierto' using hint = 'catering_plazo'; end if;
     new.payment_id := null;
   else
     if o.status <> 'change_proposed' then raise exception 'catering: esta solicitud ya cambió' using hint = 'catering_paso'; end if;
+    if catering_paga_hoy(q.total_cents, q.deposit_cents, q.plazo_at, q.starts_at) = 0 then
+      -- C24 · Hoy no se cobra nada: la visita se cobra en su plazo.
+      if not e.cada_semana or new.payment_id is not null then raise exception 'catering: el cobro no es el de esa propuesta' using hint = 'catering_monto'; end if;
+      return new;
+    end if;
     select * into p from payments where id = new.payment_id;
     if p.id is null or p.operation_id <> o.id or p.user_id <> new.user_id or p.kind <> 'deposit' or p.status not in ('held', 'captured')
        or p.amount_cents <> catering_paga_hoy(q.total_cents, q.deposit_cents, q.plazo_at, q.starts_at) then raise exception 'catering: el cobro no es el de esa propuesta' using hint = 'catering_monto'; end if;
@@ -444,7 +460,7 @@ drop policy if exists escribe on catering_lugar; create policy escribe on cateri
   using (coalesce((select acceso_texto()) like 'sistema:%', false) or exists (select 1 from operations o where o.id = catering_lugar.operation_id and coalesce(o.user_id = (select acceso_usuario()), false)))
   with check (coalesce((select acceso_texto()) like 'sistema:%', false) or exists (select 1 from operations o where o.id = catering_lugar.operation_id and coalesce(o.user_id = (select acceso_usuario()), false)));
 
-revoke execute on function catering_oferta_antes(), catering_permiso(text, text), catering_de(bigint), catering_pagado(bigint), catering_eventos_antes(), catering_propuestas_antes(), catering_aceptaciones_antes(), catering_cambios_antes(), operations_catering_confirma() from public;
+revoke execute on function catering_oferta_antes(), catering_permiso(text, text), catering_de(bigint), catering_pagado(bigint), catering_choca(text, timestamptz, integer), catering_eventos_antes(), catering_propuestas_antes(), catering_aceptaciones_antes(), catering_cambios_antes(), operations_catering_confirma() from public;
 grant execute on function catering_permiso(text, text), catering_de(bigint), catering_pagado(bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import type { Acceso } from "./acceso-db";
 import { txAcceso } from "./acceso-db";
-import { soloCobros } from "./aviso-dinero";
+import { soloCobros, type DineroEquipo } from "./aviso-dinero";
 import { CLASE_NOMBRE, type Bi, type Clase, type Modo, type Propuesta, type Resto } from "./catering-comun";
 import { usd } from "./dinero-comun";
 import { diaEvp, horaL } from "./evento-privado-comun";
@@ -25,6 +25,8 @@ const DE_LA_BASE: Record<string, Bi> = {
   catering_alcohol: { es: "En una propuesta no va nada con alcohol. Quita esa línea o esas palabras.", en: "A proposal can’t include anything with alcohol. Remove that line or those words." },
   catering_tasa: { es: "Falta el impuesto de ese lugar, así que todavía no se puede mandar la propuesta.", en: "The tax for that location is missing, so the proposal can’t be sent yet." },
   catering_deposito: { es: "El nuevo total no puede ser menor que el depósito que ya se pagó.", en: "The new total can’t be less than the deposit already paid." },
+  catering_parada: { es: "A esa hora el camión tiene una parada publicada. Cambia la hora o quita la parada.", en: "The truck has a published stop at that time. Change the time or remove the stop." },
+  catering_quien: { es: "Quien va tiene que ser de tu equipo y tener su foto en Equipo.", en: "Whoever goes must be on your team and have a photo in Team." },
   catering_plato: { es: "Ese plato no se puede ofrecer aquí.", en: "That dish can’t be offered here." },
 };
 export function deLaBase(e: unknown): { ok: false; msg: Bi; cambio?: true } | null {
@@ -35,13 +37,15 @@ export function deLaBase(e: unknown): { ok: false; msg: Bi; cambio?: true } | nu
 }
 
 export type Sol = { id: string; num: string; st: string; det: string | null; uid: string; biz: string; negocio: string; city: string; tz: string; clase: Clase; modo: Modo | null; zona: string; millas: number | null; cliente: string | null;
-  ymd: string; m: number; dur: number; p: number; paso: boolean; total: number; dep: number; pagado: number; resto: Resto; plazoDias: number | null; plazo: string | null; aTiempo: boolean; restoHasta: string | null; pm: string | null; retenido: boolean };
+  ymd: string; m: number; dur: number; p: number; paso: boolean; total: number; dep: number; pagado: number; resto: Resto; plazoDias: number | null; plazo: string | null; aTiempo: boolean; restoHasta: string | null; pm: string | null; retenido: boolean;
+  /* C24 · una visita de un chef de cada semana, y su plan. */ semanal: boolean; semana: string | null; /* Lo que se pierde al cancelar tarde: el depósito; en una visita de cada semana, ese mismo porcentaje. */ tarde: number };
 const SEL = `select o.id::text, o.number as num, o.status as st, o.status_detail as det, o.user_id::text as uid, o.business_id as biz, b.name as negocio, o.city_id as city, c.timezone as tz, e.clase, e.modo, e.zona, e.millas::float as millas,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
     o.duration_min as dur, o.party_size as p, o.scheduled_at <= now() as paso, coalesce(o.total_cents, 0) as total, coalesce(o.deposit_cents, 0) as dep, catering_pagado(o.id) as pagado, e.resto, e.plazo_dias as "plazoDias",
     to_char(e.plazo_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as plazo, coalesce(now() < e.plazo_at, false) as "aTiempo", to_char(e.resto_hasta at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "restoHasta", e.pm,
-    exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held') as retenido
+    exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held') as retenido,
+    e.cada_semana as semanal, e.semana_id::text as semana, case when e.cada_semana then coalesce((select round(q.total_cents * q.deposit_pct / 100.0) from catering_aceptaciones a join catering_propuestas q on q.id = a.propuesta_id where a.operation_id = o.id order by a.id desc limit 1), 0) else coalesce(o.deposit_cents, 0) end::int as tarde
   from operations o join catering_eventos e on e.operation_id = o.id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id`;
 type Quien = { usuario: string } | { negocio: string } | { sistema: string };
 /* La fila, tomada o no. La persona solo encuentra las suyas y el negocio las suyas: además de RLS, va en la consulta. El candado va en su propia sentencia: la lectura de después ve lo que dejó quien lo tenía. */
@@ -81,6 +85,6 @@ export async function alCliente(s: Sol, tpl: string, extra: Extra = {}, unaVez?:
 }
 export async function alNegocio(s: Sol, tpl: string, extra: Extra & { dinero?: Bi } = {}, unaVez?: string): Promise<boolean> {
   const { avisarNegocio } = await import("./avisos"), { dinero, ...resto } = extra;
-  return avisarNegocio(s.biz, tpl, { ...comunes(s), ...resto, dinero: soloCobros(dinero ?? "") }, { href: hrefNegocio(s.biz, s.num), ref: ["private_event", s.num], unaVez: unaVez ?? `${tpl}:${s.num}` }).catch(() => false);
+  return avisarNegocio(s.biz, tpl, { ...comunes(s), ...resto, dinero: dinero && "sin" in dinero ? (dinero as DineroEquipo) : soloCobros(dinero ?? "") }, { href: hrefNegocio(s.biz, s.num), ref: ["private_event", s.num], unaVez: unaVez ?? `${tpl}:${s.num}` }).catch(() => false);
 }
 export type { Acceso };
