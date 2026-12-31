@@ -14,7 +14,7 @@ export const recoger = (s: string, es: boolean): string => (es ? s.replace(/\bpi
 /* Un nombre dentro de una frase («a 0.4 mi, barbería»): en español baja su primera letra; en inglés no («Dominican»), y las siglas tampoco. */
 export const seguido = (s: string, es: boolean): string => (es && /^\p{Lu}(\p{Ll}| )/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 /* Un dato suelto dentro de una línea, sin puntos medios: «Sáb · 8–10 AM» es una sola cosa («Sáb 8–10 AM»); lo demás, con coma. */
-export const enLinea = (s: string | null | undefined): string => (s ?? "").replace(/^(\p{L}+(?: \d+)?) · (?=\d)/u, "$1 ").replace(/ · /g, ", ");
+export const enLinea = (s: string): string => s.replace(/^(\p{L}+(?: \d+)?) · (?=\d)/u, "$1 ").replace(/ · /g, ", ");
 /* Los datos de un negocio en el orden del modelo: primero el delivery, con su precio y su tiempo en un solo dato («Delivery $5, 45 min»). */
 export function deliveryPrimero(L: readonly string[]): string[] {
   const d = L.filter((x) => /delivery/i.test(x)), otros = L.filter((x) => !/delivery/i.test(x)), min = d.find((x) => /^delivery \d+ min$/i.test(x)), cobro = d.find((x) => /^(?:delivery )?\$[\d.]+(?: delivery)?$/i.test(x));
