@@ -63,7 +63,7 @@ export function UrgenciaLimpia(p: DatosUrgencia) {
             {!p.nadie ? <CampoOpc es={es} area l={E2("Cuéntales", "Tell them")} value={p.nota} onChange={(x) => p.onNota(x.slice(0, 300))} ayuda={p.nota.length > 240 ? `${p.nota.length} / 300` : undefined} placeholder={auto ? E2("Estoy en la esquina con las luces puestas", "I am at the corner with my lights on") : E2("Se reventó un tubo en el sótano", "A pipe burst in the basement")} /> : null}
             {tel ? <p className="lf-err" role="alert">{E2("Sin teléfonos. El que vaya ve el tuyo.", "No phone numbers. The one who comes sees yours.")}</p> : null}
             {!p.nadie && p.onAcceso ? <CampoOpc es={es} l={E2("Cómo entrar", "How to get in")} value={p.acceso ?? ""} onChange={(x) => p.onAcceso!(x.slice(0, 80))} placeholder={E2("Puerta del lado", "Side door")} /> : null}
-            {!p.nadie ? <><h2>{E2("Fotos", "Photos")} {si}</h2><FotosL es={es} fotos={p.fotos} max={3} subiendo={p.subiendo} subir={p.subir} quitar={p.quitar} boton={E2("Agregar foto", "Add photo")} /><p className="pd-no">{E2("Ayuda a que traigan lo que hace falta.", "It helps them bring what is needed.")}</p></> : null}
+            {!p.nadie ? <><h2>{E2("Fotos", "Photos")} {si}</h2><FotosL es={es} fotos={p.fotos} max={3} subiendo={p.subiendo} subir={p.subir} quitar={p.quitar} /><p className="pd-no">{E2("Ayuda a que traigan lo que hace falta.", "It helps them bring what is needed.")}</p></> : null}
             {p.error ? <AvisoLf tono="ro" alerta data-pieza="error-envio" caja={verAviso} t={p.error} /> : null}
             {p.tope.length ? <ListaLlamar L={lista} es={es} /> : null}
           </div>

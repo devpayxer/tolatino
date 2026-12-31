@@ -68,7 +68,7 @@ const TIENDA = 'boutique-yaritza', MERCADO = 'la-economica', BARBERIA = 'barberi
     // 3 · Pedir de verdad, en el teléfono y con cuenta
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${U}' and business_id in (${CON.map((x) => `'${x}'`)}) and status in ('pending', 'change_proposed', 'confirmed')`);
     const c = await pagina(390); await entrar(c);
-    await abre(c, `/n/${BARBERIA}?tab=svc`); await c.locator('button[data-servicio]').first().click(); await c.locator('.lcn-qui button').first().click(); await c.locator('.lcn-hrs').waitFor();
+    await abre(c, `/n/${BARBERIA}?tab=svc`); await c.locator('button[data-servicio]').first().click(); await c.locator('.lcn-qui button').first().click(); await c.locator('.lcn-dias').waitFor();
     let o = await pide(c, BARBERIA, 'cita'); ok(o[1] === 'appointment', `cita: ${o[0]} desde la hoja de la ficha`);
     await abre(c, `/n/${MESA}?tab=rsv`); await c.locator('.lcm-cuan button').nth(1).click(); await c.locator('.lcn-dias').waitFor();
     o = await pide(c, MESA, 'mesa'); ok(o[1] === 'table', `mesa para 2: ${o[0]}`); await c.context().close();

@@ -29,11 +29,11 @@ export const Renglon = ({ a, b }: { a: ReactNode; b?: ReactNode }) => <div class
 
 export type FilaD = { id: string; nombre: string; meta?: string; desc?: string; precio?: string; foto?: string | null; cta?: string; al?: () => void; ver?: () => void; extra?: ReactNode };
 export type SecD = { title: string; items: FilaD[] };
-function FilaS({ x }: { x: FilaD }) {
+export function FilaS({ x }: { x: FilaD }) {
   const meta = x.meta ? enFrase(x.meta) : "";
   /* Sin descripción ni nada aparte, es la fila común. La descripción se recorta a 3 renglones; lo de abajo (donativo, depósito, cupo), nunca. */
   if (!x.desc && !x.extra && !(x.al && x.ver)) return <FilaServicio nombre={x.nombre} meta={meta} precio={x.precio} foto={x.foto} escoger={x.cta} al={x.al} />;
-  const dentro = <><span><b>{x.nombre}</b>{x.desc ? <small className="lcs-desc">{x.desc}</small> : null}{meta ? <small>{meta}</small> : null}{x.precio ? <em>{x.precio}</em> : null}{x.extra}</span>{x.foto ? <span className="lcs-mini" aria-hidden="true"><Foto src={x.foto} alt="" ancho={64} /></span> : null}</>;
+  const dentro = <><span><b>{x.nombre}</b>{x.desc ? <small className="lcs-desc">{x.desc}</small> : null}{meta ? <small>{meta}</small> : null}{x.precio ? <em>{x.precio}</em> : null}{x.extra}</span>{x.foto ? <span className="lcs-mini" aria-hidden="true"><Foto src={x.foto} alt="" ancho={96} /></span> : null}</>;
   /* Dos toques distintos (abrir la hoja, o «Cómo llegar»/«Llamar» directo): la fila se parte en dos botones. */
   if (x.al && x.ver) return <div className="lcn-sv lcs-doble" data-servicio=""><button type="button" onClick={x.ver}>{dentro}</button><button type="button" className="lc-b2" onClick={x.al}>{x.cta}</button></div>;
   const boton = x.al && x.cta ? <span className="lc-b2">{x.cta}</span> : null;

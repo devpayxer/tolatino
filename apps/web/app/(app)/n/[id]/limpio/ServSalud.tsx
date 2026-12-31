@@ -2,17 +2,20 @@
 /* 30 dic (MG) · Salud en la página nueva: «Tu seguro», las filas con el precio según tu seguro, la hoja del servicio y la de los seguros. El gancho (useSalud), la compatibilidad y las acciones
    son los de Salud.tsx; el servidor decide al pedir la cita. */
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Ic } from "@tolatino/ui/limpio-cliente";
 import { refrescar } from "@/lib/nativo/senal";
 import { alSitio } from "@/lib/salud-tipo";
-import { nombreSeguro, precioSalud, sinCostoCon, compat, type SeguroRef } from "@/lib/salud-compat";
+import { nombreSeguro, precioSalud, sinCostoCon, compat, traeTxt, type SeguroRef } from "@/lib/salud-compat";
+import { usd } from "@/lib/dinero-comun";
 import type { SvcPub } from "@/lib/salud-publico";
 import { verAviso } from "@/lib/ver-aviso";
 import { seguroGuardar, seguroUsar } from "../../../cuenta/seguros/acciones";
 import { QueTraer } from "../QueTraer";
-import { PARA, TIPOS, type Sa } from "../Salud";
+import { PARA, saDatos, TIPOS, type Sa } from "../Salud";
 import { Visitas } from "../Visitas";
 import { enFrase } from "./Comun";
-import { Aviso, Caja, Elegir, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo, type FilaD } from "./PestServicio";
+import { juntar, Kaj, Lista, PieServ } from "./ExtraServ";
+import { Aviso, Caja, Elegir, HojaSvc, Pildoras, PestServicio, Precio, Puntos, Tuyo } from "./PestServicio";
 
 type Seg = Sa["segs"][number];
 const lang = (es: boolean, k: string) => ({ es: ["Español", "Spanish"], en: ["English", "English"], pt: ["Português", "Portuguese"], ht: ["Kreyòl", "Haitian Creole"] } as Record<string, [string, string]>)[k]?.[es ? 0 : 1] ?? k;
@@ -24,29 +27,38 @@ function TuSeguro({ v, it }: { v: Sa; it?: SvcPub }) {
     accion={s ? E2("Cambiar", "Change") : E2("Agregar", "Add")} al={() => v.setSegHoja(true)} />;
 }
 
-/* Sin cita: cuánto se espera ahora y la fila de hoy. Va en su pestaña y en el Resumen. */
-export function AhoraSalud({ v }: { v: Sa }) {
-  const { E2, sp } = v;
-  return <>
-      {sp.espera ? <Caja pantalla="Resumen · sin cita ahora" t={E2("Sin cita, ahora", "Walk-in, now")} v={E2(`Espera ~${sp.espera.min} min`, `~${sp.espera.min} min wait`)} s={`${E2("Si es grave, llama al 911.", "If it is serious, call 911.")} ${E2(`Hace ${sp.espera.hace} min`, `${sp.espera.hace} min ago`)}`} /> : null}
-      {sp.fila && (sp.fila.on || sp.fila.mio != null) ? <Tuyo ic="users" k={E2("La fila", "The line")} t={sp.fila.mio != null ? E2(`Tienes el número ${sp.fila.mio}`, `You have number ${sp.fila.mio}`) : E2("Aparta tu lugar antes de salir", "Save your spot before you leave")}
-        s={sp.fila.mio != null ? E2("Mira cuántos van antes que tú.", "See how many are ahead of you.") : sp.fila.n === 0 ? E2("Nadie en la fila ahora. No es una cita.", "No one in line now. It is not an appointment.") : sp.fila.n === 1 ? E2("1 lugar en la fila. No es una cita.", "1 spot in line. It is not an appointment.") : E2(`${sp.fila.n} lugares en la fila. No es una cita.`, `${sp.fila.n} spots in line. It is not an appointment.`)}
-        accion={E2("Ver", "See")} al={() => v.router.push(`/n/${sp.negocio.id}/fila`)} /> : null}
-  </>;
+/* Lo primero del Resumen (SegF): si aceptan tu seguro, cuánto se espera sin cita, qué llevar y el 911. */
+export function SeguroDeSalud({ v }: { v: Sa; ir: (tab: string) => void }) {
+  const { E2, sp, seg: s, cp, conSeg, nm } = v, cash = sp.clinica.cash, si = !!cp?.ok && !cp.sinSeguro, fila = sp.fila && (sp.fila.on || sp.fila.mio != null) ? sp.fila : null, esp = sp.espera;
+  const t = !s || !cp ? E2("Pon tu seguro y te decimos", "Add your insurance and we tell you")
+    : cp.sinSeguro ? (!cp.puede ? E2("Aquí no atienden sin seguro", "They do not see uninsured patients here") : cash ? E2(`Sin seguro, la consulta cuesta ${usd(cash)}`, `Without insurance, a visit costs ${usd(cash)}`) : E2("Sin seguro: pregunta el precio", "No insurance: ask the price"))
+    : si ? E2(`Sí, aceptan ${nombreSeguro(s, sp.cat, v.es)}`, `Yes, they take ${nombreSeguro(s, sp.cat, v.es)}`) : E2(`No aceptan ${nombreSeguro(s, sp.cat, v.es)}`, `They do not take ${nombreSeguro(s, sp.cat, v.es)}`);
+  const ingresos = sp.clinica.escala ? E2("O pagas según tus ingresos", "Or you pay based on income") : "";
+  const d = !s || !cp ? (sp.sesion ? E2("Se guarda en tu cuenta", "Saved to your account") : E2("Sin cuenta, solo para esta visita", "Without an account, only for this visit"))
+    : cp.sinSeguro ? (cp.puede ? ingresos || (cash ? E2("Es el precio completo", "That is the full price") : "") : "")
+    : si ? E2("Pregunta tu copago. Lo pone tu seguro", "Ask about your copay. Your insurance sets it") : !cp.puede ? E2("Y no atienden sin seguro", "And they do not see uninsured patients") : cash ? juntar(E2(`Puedes ir pagando ${usd(cash)} sin seguro`, `You can go and pay ${usd(cash)} uninsured`), ingresos) : E2("Pregunta el precio sin seguro", "Ask the uninsured price");
+  /* Lo que no cuesta: con tu seguro si ya lo pusiste; si no, lo que el lugar marcó como gratis con algunos. */
+  const libre = sp.servicios.find((x) => (s ? sinCostoCon(x, sp.clinica, s) : x.k === "free" && x.seg.length > 0));
+  const grat = libre ? s ? E2(`${nm(libre.name)}: normalmente sin costo con tu seguro, confírmalo antes de ir.`, `${nm(libre.name)}: usually no cost with your insurance, confirm before you go.`) : E2(`${nm(libre.name)}: normalmente sin costo con algunos seguros, confírmalo antes de ir.`, `${nm(libre.name)}: usually no cost with some insurance, confirm before you go.`) : "";
+  const conCita = sp.servicios.filter((x) => x.k !== "walk"), trae = conCita.length ? traeTxt(conCita[0]!.trae.filter((k) => conCita.every((x) => x.trae.includes(k))), v.es, false) : []; // solo lo que piden para cualquier cita; lo de cada servicio va en su hoja
+  const idi = v.medico && v.tg("medesp") ? E2("El médico habla español", "The doctor speaks Spanish") : "";
+  return <div className="lcs-pz"><Kaj t={conSeg ? E2("¿Aceptan tu seguro?", "Do they take your insurance?") : undefined} pantalla="Resumen · tu seguro">
+    {conSeg ? <><div className="lcs-seg" data-ok={si ? "" : undefined}><span className="lcn-cir" aria-hidden="true"><Ic n={!s ? "escu" : cp?.ok ? "ok" : "ale"} /></span><p><b>{t}</b>{d ? <small>{d}</small> : null}</p><button type="button" className="lc-b2" onClick={() => v.setSegHoja(true)}>{s ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</button></div>
+      {v.insL.length || grat ? <p className="lc-gris">{[v.insL.length ? E2(`Aceptan ${v.insL.join(", ")}.`, `They take ${v.insL.join(", ")}.`) : "", grat].filter(Boolean).join(" ")}</p> : null}</> : null}
+    {esp || fila ? <div className="lcs-res" data-screen-label="Resumen · sin cita ahora"><p><b>{fila?.mio != null ? E2(`Tienes el número ${fila.mio}`, `You have number ${fila.mio}`) : esp ? E2(`Sin cita, espera de ${esp.min} min`, `Walk-in, ${esp.min} min wait`) : E2("Aparta tu lugar antes de salir", "Save your spot before you leave")}</b>
+      <small>{juntar(fila?.mio != null && esp ? E2(`Sin cita, espera de ${esp.min} min`, `Walk-in, ${esp.min} min wait`) : "", esp ? E2(`Lo dijeron hace ${esp.hace} min`, `Updated ${esp.hace} min ago`) : fila!.mio != null ? E2("Mira cuántos van antes que tú", "See how many are ahead of you") : E2("No es una cita", "It is not an appointment"), esp ? idi : "")}</small></p>
+      {fila ? <button type="button" className={fila.mio != null ? "lc-b2" : "lc-b1"} onClick={() => v.router.push(`/n/${sp.negocio.id}/fila`)}>{fila.mio != null ? E2("Ver", "See") : E2("Apartar lugar", "Save a spot")}</button> : null}</div> : null}
+    {trae.length ? <><h3>{E2("Qué llevar", "What to bring")}</h3><Lista L={trae} /></> : null}
+    <p className="lc-gris lcs-leg">{conSeg ? E2("Si es una emergencia, llama al 911. To’Latino no da consejo médico.", "If it is an emergency, call 911. To’Latino does not give medical advice.") : saDatos(v).ley}</p>
+  </Kaj></div>;
 }
+/* La pestaña: las filas con «Escoger»; al pie, lo que se pregunta antes. Con quién, el seguro, «Llamar» y «Cómo llegar» van en la hoja. */
 export function SaTabL({ v, desk }: { v: Sa; desk: boolean }) {
-  const { E2, sp } = v;
-  const fila = (it: Sa["top"][number]): FilaD => {
-    const base = { id: it.id, nombre: it.name, meta: it.meta, precio: it.price, foto: it.foto };
-    if (it.walk) return { ...base, cta: E2("Cómo llegar", "Directions"), al: v.llegar, ver: () => v.abrir(it.id) };
-    if (sp.sinNadie) return { ...base, cta: E2("Llamar", "Call"), al: sp.negocio.telefono ? v.llamar : () => v.abrir(it.id), ver: sp.negocio.telefono ? () => v.abrir(it.id) : undefined };
-    return { ...base, cta: E2("Escoger", "Choose"), al: () => v.abrir(it.id) };
-  };
-  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} notas={v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
-    arriba={<>
-      <AhoraSalud v={v} />
-      <TuSeguro v={v} />
-    </>} />;
+  const { E2, sp, es, nm } = v, pie = saDatos(v);
+  const fila = (it: Sa["top"][number]) => { const s = sp.servicios.find((x) => x.id === it.id)!, P = precioSalud(s, sp.clinica, v.seg, es), des = nm(s.desc);
+    return { id: it.id, nombre: it.name, precio: it.price, cta: E2("Escoger", "Choose"), al: () => v.abrir(it.id), ...(des ? { desc: juntar(des, [s.k === "walk" ? E2("Sin cita", "Walk-in") : `${s.dur} min`, P.s ? enFrase(P.s).toLowerCase() : ""].filter(Boolean).join(", ")) } : { meta: it.meta }) }; };
+  return <PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={es} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
+    despues={<PieServ es={es} notas={[...v.notes.map(([, t]) => t), pie.ley]} d={pie} />} />;
 }
 
 export function SaHojaL({ v }: { v: Sa }) {
@@ -60,7 +72,7 @@ export function SaHojaL({ v }: { v: Sa }) {
   const habla = (p: { langs: string[] }) => (p.langs.includes("es") ? E2("Habla español", "Speaks Spanish") : sp.h.interp ? E2("Habla inglés, intérprete gratis", "Speaks English, free interpreter") : p.langs.map((l) => lang(es, l)).join(", "));
   const llamar = !walk && (!sp.can || !sp.booking);
   const fila = walk && (sp.fila?.on || sp.fila?.mio != null); // DO-4 · apartar un lugar sin cita
-  const cta = fila ? (sp.fila!.mio != null ? E2(`Tu número: ${sp.fila!.mio}`, `Your number: ${sp.fila!.mio}`) : E2("Apartar mi lugar", "Save my spot")) : walk ? E2("Cómo llegar", "Directions") : llamar ? (sp.negocio.telefono ? E2("Llama para tu cita", "Call to book") : E2("Pide tu cita en el local", "Book in person")) : s.k === "tele" ? E2("Elegir hora del video", "Choose video time") : E2("Elegir hora", "Choose a time");
+  const cta = fila ? (sp.fila!.mio != null ? E2(`Tu número: ${sp.fila!.mio}`, `Your number: ${sp.fila!.mio}`) : E2("Apartar mi lugar", "Save my spot")) : walk ? E2("Cómo llegar", "Directions") : llamar ? (sp.negocio.telefono ? E2("Llama para tu cita", "Call to book") : E2("Pide tu cita en el local", "Book in person")) : s.k === "tele" ? E2("Escoger hora del video", "Choose video time") : E2("Escoger hora", "Choose a time");
   const go = () => {
     if (fila) return v.router.push(`/n/${sp.negocio.id}/fila?s=${s.id}`);
     if (walk) return v.llegar();
@@ -77,10 +89,10 @@ export function SaHojaL({ v }: { v: Sa }) {
       : E2("Pagas en la cita. Nada se cobra antes.", "You pay at the visit. Nothing is charged before.");
   const k = !v.conSeg ? E2("Precio", "Price") : v.seg && !v.cp?.sinSeguro && v.cp?.ok ? E2("Con tu seguro", "With your insurance") : !sp.clinica.sin ? E2("Precio", "Price") : E2("Sin seguro", "Uninsured");
   return (
-    <HojaSvc es={es} pantalla="Servicio · Salud" t={nm(s.name)} foto={s.foto ?? sp.negocio.foto} cerrar={v.cerrar} pie={{ k, v: P.l, cta, al: go, ic: fila ? "clock" : walk ? "pin" : llamar ? "phone" : "calendar" }}>
-      <Precio v={P.l} s={P.s ? enFrase(P.s) : null} />
+    <HojaSvc es={es} pantalla="Servicio · Salud" t={nm(s.name)} foto={s.foto ?? sp.negocio.foto} cerrar={v.cerrar} pie={{ cta, al: go, ic: fila ? "clock" : walk ? "pin" : llamar ? "phone" : "calendar" }}>
+      {nm(s.desc) ? <p className="lcs-des">{nm(s.desc)}</p> : null}
+      <Precio v={P.l} s={P.s ? enFrase(P.s) : k} />
       {s.k === "free" && s.seg.length > 0 && !s.gratis ? <p>{`${E2(`${v.Sitio} dice que no cuesta con: `, `${v.Sitio} says it costs nothing with: `)}${sp.cat.filter((x) => s.seg.includes(x.key) && sp.clinica.ins.includes(x.key)).map((x) => nm(x.name)).join(", ")}.`}</p> : null}
-      {nm(s.desc) ? <p className="lc-gris">{nm(s.desc)}</p> : null}
       {s.no.length > 0 ? <Caja t={E2("Importante", "Important")}><Puntos ok={false} L={s.no.map((z) => nm(z))} /></Caja> : null}
       <Visitas fases={s.fases} conSeguro={v.conSeg} es={es} />
       <QueTraer trae={s.trae} tele={s.k === "tele"} quien={sp.negocio.nombre} mascota={!v.conSeg} es={es} />

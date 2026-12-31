@@ -13,10 +13,9 @@ export function PestEventos({ eventos, es }: { eventos: TarjetaEvt[]; es: boolea
   const router = useRouter(), E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return (
     <div data-screen-label="Ficha · eventos">
-      <div className="lcr-cab"><h3>{E2("Próximos eventos", "Upcoming events")}</h3></div>
       <div className="lcr-evs">{eventos.map((x) => <button key={x.fecha} type="button" className="lcr-evf" data-evento={x.id} onClick={() => router.push(x.href)}>
         <i style={x.img ? { backgroundImage: fotoFondo(x.img, 112) } : undefined} />
-        <span>{x.tag ? <em>{enFrase(x.tag.t)}</em> : null}<b>{x.title}</b><small>{enFrase(x.cuando)}</small><small>{x.free ? E2("Gratis", "Free") : x.desde != null ? `${E2("Desde", "From")} ${dinero(x.desde)}` : E2("Con boletos", "Ticketed")}</small></span>
+        <span>{x.tag && x.tag.k !== "gratis" && x.tag.k !== "hoy" ? <em>{enFrase(x.tag.t)}</em> : null}<b>{x.title}</b><small>{enFrase(x.cuando)}</small><small>{x.free ? E2("Gratis", "Free") : x.desde != null ? `${E2("Desde", "From")} ${dinero(x.desde)}` : E2("Con boletos", "Ticketed")}</small></span>
         <Ic n="sig" s={20} /></button>)}</div>
     </div>
   );

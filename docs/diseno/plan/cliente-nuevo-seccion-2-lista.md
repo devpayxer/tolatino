@@ -2,7 +2,7 @@
 
 Regla LV: diseño nuevo con las mismas funciones. `[x]` = está en la vista nueva y hace lo mismo. `[~]` = está, con otra forma o en otro sitio (se dice cuál).
 `[-]` = no es de estas páginas, o lo decide el servidor igual para las dos vistas. El resumen y lo que cambia: `cliente-nuevo-seccion-2.md`.
-Las líneas citadas son de la vista de hoy, en `apps/web/app/(app)/n/[id]/`.
+Las líneas citadas son de la vista de hoy, en `apps/web/app/(app)/n/[id]/`. Donde una línea dice «Paso N», es dónde está en la vista de hoy: en la nueva todo va en una sola página.
 
 ## La página: cabecera, barra, Resumen, columna y hojas comunes
 
@@ -86,7 +86,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 ### 2. Barra de pestañas
 
 - [~] **Pestañas de F** · Pro (o Free con pedidos del mes, `gratisMerc`) y más de una · orden: Resumen, Menú (Pro y `mn`), Servicios o su equivalente (Pro, o `gratisMerc`, con contenido), Tienda/Productos/Rentar (Pro, con artículos), Reservaciones (si `rv`), Novedades (si hay), Jobs (si hay), Eventos (Pro, si hay), Reseñas (Pro y resumen), Relacionados (si hay) · móvil `Tabs`; desk `DesktopTabs` · Ficha.tsx:166-167, 437-441, 494-495 → Una sola barra de pestañas para Free y Pro, con el orden del diseño nuevo.
-- [x] **Pestañas de FN** · Resumen (siempre); Novedades (si hay); Servicios o Menú o el catálogo (según categoría); Productos (solo Tienda con citas); Equipo (si hay gente visible); Reseñas (siempre en la lista); Tienda o Renta (no Tienda con citas, si hay artículos); Reservar (si `rv`); Eventos (si hay); Jobs (si hay); Horario (si hay local); Antes de ir (si hay FAQ o depósito); Relacionados (si hay) · móvil `PestanasFicha` pegada; desk pestañas pegadas con flechas «Anteriores» / «Más» · FichaNueva.tsx:232-246, 541, 669-672 → FichaLimpia.tsx:186
+- [~] **Pestañas de FN** · Resumen (siempre); Novedades (si hay); Servicios o Menú o el catálogo (según categoría); Productos (solo Tienda con citas); Equipo (si hay gente visible); Reseñas (siempre en la lista); Tienda o Renta (no Tienda con citas, si hay artículos); Reservar (si `rv`); Eventos (si hay); Jobs (si hay); Horario (si hay local); Antes de ir (si hay FAQ o depósito); Relacionados (si hay) · móvil `PestanasFicha` pegada; desk pestañas pegadas con flechas «Anteriores» / «Más» · FichaNueva.tsx:232-246, 541, 669-672 → FichaLimpia.tsx:186 — en computadora las opciones bajan a su parte de la página; no cambian el contenido.
 - [x] **Pestaña inicial desde la dirección** · F: solo si esa pestaña existe (`menu`, `svc`, `rsv`, `rev` Pro, `nov`, `jobs`, `evt` Pro, `shop` Pro) · FN: `svc` y `menu` → catálogo, `reviews` → Reseñas, `shop` → catálogo (salvo Tienda con citas) · Ficha.tsx:83; FichaNueva.tsx:247 → FichaLimpia.tsx:83
 - [x] **Escritorio FN: secciones con ancla** · una página con todas las secciones; la pestaña lleva a la sección y se marca según el scroll · FichaNueva.tsx:460, 465-480, 674-716 → FichaLimpia.tsx:305
 - [~] **Escritorio F: pestañas que cambian el contenido** · `DesktopTabs` cambia la pestaña, no baja a una sección · Ficha.tsx:437-441, 590 → En computadora las pestañas bajan a la sección (una sola página), no cambian el contenido.
@@ -155,7 +155,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [x] **Jobs** · si hay vacantes · `JobsTab` · Ficha.tsx:583-584 → PestJobs.tsx:16
 - [x] **Reseñas** · Pro y `rs` · `ResTab` (móvil y desk) · «Ver menú» de «Lo más recomendado» → pestaña Menú · Ficha.tsx:585-586 → PestResenas.tsx:81
 - [x] **Relacionados** · si hay · lista con tarjeta por negocio · Ficha.tsx:587-588, 338-390 → Partes.tsx:2
-- [x] **Relacionados (tarjetas)** · cada tarjeta: foto, etiqueta, nombre, verificado, meta, abierto o cerrado, nota, chips; «Llamar» (si es móvil) o «Cómo llegar»; botón principal → `/n/{id}` · Ficha.tsx:350-381 → Partes.tsx:55
+- [~] **Relacionados (tarjetas)** · cada tarjeta: foto, etiqueta, nombre, verificado, meta, abierto o cerrado, nota, chips; «Llamar» (si es móvil) o «Cómo llegar»; botón principal → `/n/{id}` · Ficha.tsx:350-381 → Partes.tsx:55 — «Llamar» y «Cómo llegar» de un relacionado: en su página.
 
 ### 6. Pestañas de contenido de FN
 
@@ -176,7 +176,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 
 ### 7. Booking (reservar cita) en FN
 
-- [x] **Hoja de reserva (móvil, 2 pasos)** · abre desde la barra «Reservar» o al elegir un servicio · paso 1 «Servicio y con quién» (quién, servicio, opciones obligatorias); paso 2 «Día y hora» (días y horas que da el servidor); total y botón «Continuar» → `/n/{id}/cita?…&i=&h=` (la página Booking vuelve a validar y cobra el depósito) · FichaNueva.tsx:815-850 (botón en 833), 761-811 → Cita.tsx:23
+- [~] **Hoja de reserva (móvil, 2 pasos)** · abre desde la barra «Reservar» o al elegir un servicio · paso 1 «Servicio y con quién» (quién, servicio, opciones obligatorias); paso 2 «Día y hora» (días y horas que da el servidor); total y botón «Continuar» → `/n/{id}/cita?…&i=&h=` (la página Booking vuelve a validar y cobra el depósito) · FichaNueva.tsx:815-850 (botón en 833), 761-811 → Cita.tsx:23 — la hoja de «Hacer cita» escoge servicio y hora y su botón dice «Seguir» o lo que falta (limpio/Cita.tsx).
 - [x] **Textos de falta** · «Elige un servicio», «Elige con quién», «Elige las opciones», «Elige otra opción», «Elige una hora» · FichaNueva.tsx:823, 835 → Cita.tsx:38
 - [~] **Servicio con extras** · si el servicio tiene extras, abre la hoja de siempre (`SvcHoja`) en vez de los 2 pasos · FichaNueva.tsx:828-829, 881 → Los extras se escogen dentro de la misma hoja nueva (Cita.tsx), ya no en SvcHoja.
 - [x] **Horas del día** · `horasDeCita` (servidor) al elegir día; «Buscando horas…»; «Esa persona ya no recibe citas. Elige otra.»; «No quedan horas este día. Elige otro.» · FichaNueva.tsx:746-759, 794-811 (acción en acciones-cita.ts:22-28) → Cita.tsx:60
@@ -202,14 +202,14 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [x] **Filtros por tipo** · chips «Todo» y uno por tipo presente (solo si hay más de un tipo) · Novedades.tsx:229-233 → PestNovedades.tsx:100
 - [x] **Error de la pestaña** · alerta con el mensaje del servidor o «No se pudo. Revisa tu conexión.» · Novedades.tsx:234, 52-56 → PestNovedades.tsx:94
 - [x] **Fijado, tipo y «En hoy en el barrio · quedan N h»** · etiquetas de cada publicación · Novedades.tsx:240 → PestNovedades.tsx:104
-- [x] **Votar a favor y en contra** · botones de voto y puntaje; sin sesión → entrar · Novedades.tsx:242 (acción `novVoto`) → PestNovedades.tsx:72
+- [~] **Votar a favor y en contra** · botones de voto y puntaje; sin sesión → entrar · Novedades.tsx:242 (acción `novVoto`) → PestNovedades.tsx:72 — el «No me gusta» está en la hoja de comentarios (limpio/PestNovedades.tsx).
 - [x] **Comentarios (contador)** · cuenta comentarios o dice «Comentar»; abre la zona de comentarios · Novedades.tsx:244, 167-215 → PestNovedades.tsx:2
 - [x] **Escribir comentario** · campo de hasta 300 caracteres y botón «Enviar»; cuenta silenciada → «Tu cuenta no puede publicar por ahora.» · Novedades.tsx:204-210 (acción `novComentar`, acciones-novedades.ts:21-26) → PestNovedades.tsx:123
 - [x] **Me gusta en comentario** · no disponible en los propios · Novedades.tsx:186 (acción `novLikeComentario`) → PestNovedades.tsx:128
 - [x] **Respuesta del negocio** · bloque debajo del comentario con el logo y «NEGOCIO» · Novedades.tsx:190-199 → PestNovedades.tsx:2
 - [x] **«Más votado»** · etiqueta en el primer comentario si hay 5 o más votos · Novedades.tsx:181 → PestNovedades.tsx:126
 - [x] **Traducir** · «Ver traducción» en comentarios y respuestas (si está en otro idioma) · Novedades.tsx:16, 173-184 → PestNovedades.tsx:34
-- [x] **Guardar oferta** · solo en ofertas · Novedades.tsx:245 (acción `novGuardar`) → PestNovedades.tsx:114
+- [~] **Guardar oferta** · solo en ofertas · Novedades.tsx:245 (acción `novGuardar`) → PestNovedades.tsx:114 — en la hoja de comentarios (limpio/PestNovedades.tsx).
 - [x] **Compartir** · comparte el título con `?tab=nov` · Novedades.tsx:246 → PestNovedades.tsx:115
 - [x] **Oferta con producto** · precio actual y precio anterior tachado (por libra si aplica) · botón «Pedir · $x» (comida) o «Apartar · $x» (tienda) → `onItem(id)` · Novedades.tsx:70-89 → PestNovedades.tsx:33
 - [x] **«Hoy hay» con producto** · botón «Agregar al pedido» o «Apartar» → `onItem(id)` · Novedades.tsx:90-92 → PestNovedades.tsx:33
@@ -218,7 +218,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [x] **Encuesta** · opciones con porcentaje tras votar; «YA VOTASTE»; «Ya se votó desde este teléfono» (un voto por aparato) · Novedades.tsx:125-145 (acción `novEncuesta`) → PestNovedades.tsx:28
 - [x] **Enlace de publicación** · según `link`: producto → `onItem`; menú → `onItem("")`; llamar → `tel:`; escribir → `/cuenta/mensajes/{id}` (con `contarToque`); evento → `ev.href`; vacante → `vc.href`; web → nueva pestaña sin referencia · Novedades.tsx:147-164 → PestNovedades.tsx:59
 - [x] **Fotos de la publicación** · 1 o 2 columnas, 120 a 200 px · Novedades.tsx:247-251 → PestNovedades.tsx:107
-- [x] **Reportar publicación** · `ReportarContenido kind="post"` · Novedades.tsx:254-255 → PestNovedades.tsx:116
+- [~] **Reportar publicación** · `ReportarContenido kind="post"` · Novedades.tsx:254-255 → PestNovedades.tsx:116 — en la hoja de comentarios (limpio/PestNovedades.tsx).
 - [x] **Vacío** · «No hay publicaciones de este tipo.» · Novedades.tsx:259 → PestNovedades.tsx:120
 
 #### 9.2 Reseñas en la ficha (`Resenas.tsx`)
@@ -239,7 +239,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [x] **Pocas reseñas** · con 1 a 4: conteo y «Con menos de 5 reseñas no mostramos promedio.»; con 0: «Aún sin reseñas / ¿Ya fuiste? Cuéntanos cómo te fue.» · Resenas.tsx:320-339 → PestResenas.tsx:112
 - [x] **Tu pedido de hoy (prompt)** · si hay un pedido, mesa, visita, cita, apartado, fiesta, viaje, noche o inscripción sin reseñar · cinco estrellas (1 a 5) → `/n/{id}/resena?pedido=…&e=n` · Resenas.tsx:340-372, 200 → PestResenas.tsx:55
 - [x] **Resumen de reseñas** · Free: 2 destacadas (3 en el contrato de Free); botón «Escribir reseña» o «Ver tu reseña» · Resenas.tsx:376-427 → Está en la vista nueva.
-- [x] **Pestaña Reseñas (Pro)** · cifras y barras (tocar una barra filtra por estrellas), verificadas, lo que importa, temas («LO QUE MÁS MENCIONAN»), tu pedido de hoy, «LOS MÁS RECOMENDADOS» (→ menú), filtros, orden, «Cómo funcionan las reseñas» · Resenas.tsx:431-604 → PestResenas.tsx:81
+- [~] **Pestaña Reseñas (Pro)** · cifras y barras (tocar una barra filtra por estrellas), verificadas, lo que importa, temas («LO QUE MÁS MENCIONAN»), tu pedido de hoy, «LOS MÁS RECOMENDADOS» (→ menú), filtros, orden, «Cómo funcionan las reseñas» · Resenas.tsx:431-604 → PestResenas.tsx:81 — las barras ya no filtran; quedan los filtros de 5 estrellas y críticas (limpio/PestResenas.tsx).
 - [x] **Filtros** · Todas; Verificadas (oculto si el negocio no tiene verificadas); Con fotos; Con respuesta (solo Pro); Críticas 1 a 3 ★ · Resenas.tsx:451, 537 → PestResenas.tsx:98
 - [x] **Orden** · Más recientes, Más útiles, Más altas, Más bajas · Resenas.tsx:452, 541-544 → PestResenas.tsx:100
 - [x] **Quitar filtros y conteo** · «N reseñas con estos filtros» y «Quitar filtros» · Resenas.tsx:545-550 → PestResenas.tsx:124
@@ -262,7 +262,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [x] **En cuántas visitas** · lista de fases con precio o «Pregunta el precio»; con seguro: «SIN SEGURO»; sin cifras, solo lo que se hace · se oculta si hay menos de 2 fases · Visitas.tsx:8-26 → ServSalud.tsx:78
 - [x] **Fila de hoy (tarjeta)** · nota: «NADIE…», «1 LUGAR…», «GRUPO delante · ~N min»; «Estás en la fila»; «MESA LISTA»; «Abre cuando abra el restaurante»; «En pausa por ahora»; pulsar → `/n/{id}/fila` · sin fila, no sale · FilaTarjeta.tsx:12-32 (esperaTxt en 12-16) → FichaLimpia.tsx:240
 - [x] **Reportar negocio o propiedad, publicación o vacante** · sin sesión → `/entrar?volver=…`; motivos (publicación y vacante: spam, falso, ofensivo, otra cosa; negocio y propiedad: motivos propios) · nota de hasta 300 · «Gracias. To'Latino lo revisa…» o «Ya lo habías reportado» · ReportarContenido.tsx:13-47 (acción `contenidoReportar`, acciones-reportar.ts:7-13) → Reportar.tsx:11
-- [x] **Vacantes (lista)** · cada una: título, tipo y hace cuánto, pago por hora, «+ PROPINAS», días y horario, idiomas, hasta 3 beneficios, estado de tu solicitud (ENVIADA, VISTA, TE VAN A LLAMAR, ENTREVISTA, NO SELECCIONADO, RETIRADA, CERRADA) · tocar → `/n/{id}/empleo/{job}` · Jobs.tsx:43-69, 18-21 → PestJobs.tsx:40
+- [~] **Vacantes (lista)** · cada una: título, tipo y hace cuánto, pago por hora, «+ PROPINAS», días y horario, idiomas, hasta 3 beneficios, estado de tu solicitud (ENVIADA, VISTA, TE VAN A LLAMAR, ENTREVISTA, NO SELECCIONADO, RETIRADA, CERRADA) · tocar → `/n/{id}/empleo/{job}` · Jobs.tsx:43-69, 18-21 → PestJobs.tsx:40 — en la lista quedan pago, días y horas; idiomas y beneficios, en la página de la vacante.
 - [x] **Guardar vacante** · corazón por fila; sin sesión → `/entrar?volver=…?tab=jobs` · Jobs.tsx:28-36, 54 (acción `vacGuardar`, acciones-jobs.ts:18) → PestJobs.tsx:2
 - [x] **Encabezado de vacantes** · «Están contratando» y «N vacantes · aplicas sin CV» · Jobs.tsx:38-42 → PestJobs.tsx:2
 - [x] **Eventos (lista)** · «Próximos eventos»; cada evento con su tarjeta: fecha, GRATIS / DESDE $x / CON BOLETOS; tocar → `x.href` · Eventos.tsx:14-25 → PestEventos.tsx:12
@@ -373,7 +373,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [-] **Decide qué fila es** · si es clínica sin cita → `FilaSalud`; si no, la fila del restaurante (`Fila`) · fila/page.tsx:18-29 → Lo decide la página del servidor (fila/page.tsx), la misma para los dos diseños.
 - [-] **Fila no encendida y sin lugar propio (clínica)** · redirige a `/n/{id}?tab=svc` · fila/page.tsx:27 → Lo decide la página del servidor (fila/page.tsx), la misma para los dos diseños.
 - [x] **Fila de restaurante, sin cuenta** · ver es libre; anotarse pide cuenta · Fila.tsx:18-30 → fila/FilaL.tsx:8
-- [x] **Cuántos son (1 a N)** · chips hasta el máximo; «Para más de N, llama al restaurante.» · Fila.tsx:20, 60-61 → fila/FilaL.tsx:8
+- [~] **Cuántos son (1 a N)** · chips hasta el máximo; «Para más de N, llama al restaurante.» · Fila.tsx:20, 60-61 → fila/FilaL.tsx:8 — ahora es un contador «− n +».
 - [x] **Anotarme** · `filaAnotar` con el número de personas · si no recibe → no sale · Fila.tsx:65 (acción acciones-fila.ts:7-12) → fila/FilaL.tsx:8
 - [x] **Estado de la fila** · «Eres el siguiente grupo», «N grupos delante · unos N min», «Tu mesa está lista: di si vas», «Te esperan en la entrada» («Di tu nombre en la entrada.»), «La fila está en pausa», «El restaurante está cerrado» · Fila.tsx:36-41 → fila/FilaL.tsx:8
 - [x] **Voy** · cuando te llaman · `filaContestar(id, "voy")` · Fila.tsx:66 (acciones-fila.ts:13-20) → fila/FilaL.tsx:8
@@ -382,7 +382,7 @@ Leyenda: **F** = `Ficha.tsx` (negocios Free y Pro sin la ficha nueva; también l
 - [x] **Se refresca sola** · cada 15 s con lugar, 30 s sin él; sube al tope al cambiar de estado · Fila.tsx:21-22 → fila/FilaL.tsx:8
 - [x] **Error** · alerta con el mensaje del servidor o «No se pudo. Revisa tu conexión.» · Fila.tsx:27-30, 64 → fila/FilaL.tsx:8
 - [x] **Volver** · → `/n/{id}` · Fila.tsx:46 → fila/FilaL.tsx:8
-- [x] **Clínica: apartar lugar** · chips de «¿PARA QUÉ VIENES?» (servicios de walk-in) y «¿A CUÁNTOS VAN A ATENDER?»; botón «Apartar mi lugar» (con sesión) o «Entra y aparta tu lugar»; avisa que no es cita · FilaSalud.tsx:61-67 (acción `apartarLugar`, fila/acciones.ts:7-12) → fila/FilaSaludL.tsx:10
+- [~] **Clínica: apartar lugar** · chips de «¿PARA QUÉ VIENES?» (servicios de walk-in) y «¿A CUÁNTOS VAN A ATENDER?»; botón «Apartar mi lugar» (con sesión) o «Entra y aparta tu lugar»; avisa que no es cita · FilaSalud.tsx:61-67 (acción `apartarLugar`, fila/acciones.ts:7-12) → fila/FilaSaludL.tsx:10 — ahora es un contador «− n +».
 - [x] **Clínica: tu número** · número grande, «Es tu turno: pasa» o «Nadie va antes que tú» / «N lugares antes que tú», servicio y personas, instrucciones según estado · FilaSalud.tsx:42-60 → fila/FilaSaludL.tsx:10
 - [x] **Clínica: «Ya llegué»** · cuando vas en camino · `lugarMover(id, "llegue")` · FilaSalud.tsx:55 → fila/FilaSaludL.tsx:10
 - [x] **Clínica: «Cómo llegar»** · cuando vas en camino · abre la dirección · FilaSalud.tsx:57, 37 → fila/FilaSaludL.tsx:10
@@ -571,11 +571,11 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 #### Pestaña («Ficha · servicios», data-screen-label L201)
 - [x] **Tarjeta «TU CITA»** · sale si `cp.mia` (hay cita propia con este negocio, con sesión) · al tocar → `/cita/{numero}` (`router.push`) · Servicios.tsx:202, hook L133–139. → limpio/FichaLimpia.tsx:243
 - [~] **Selector «Por servicio / Por {barbero}»** · sale si `silla && !sillaFija && pros.length>0` (negocio de sillas, vista general) · cambia `modo` y limpia la persona fijada · L203–214. — sin selector: la persona se elige en la pestaña Equipo (Partes.tsx) o en «¿Con quién?» de la hoja
-- [x] **Notas de la pestaña (`notes`)** · salen según estado: con persona y `sillaFija` (quién pone precio/cobra; confirmación automática o solicitud); con persona sola («Servicios de X… Tocas uno para ver su agenda»); en modo silla («Cada barbero renta su silla…»); si `!cp.can` (texto según `cp.off`: apagado / tope / radio / otro); si no silla y hay depósito («Depósito de $X: se retiene al enviar…») · con botón «Ver todos» (quita persona fijada) solo en nota de icono `users` · L215–221, hook L111–125. → Está en la vista nueva.
+- [~] **Notas de la pestaña (`notes`)** · salen según estado: con persona y `sillaFija` (quién pone precio/cobra; confirmación automática o solicitud); con persona sola («Servicios de X… Tocas uno para ver su agenda»); en modo silla («Cada barbero renta su silla…»); si `!cp.can` (texto según `cp.off`: apagado / tope / radio / otro); si no silla y hay depósito («Depósito de $X: se retiene al enviar…») · con botón «Ver todos» (quita persona fijada) solo en nota de icono `users` · L215–221, hook L111–125. → Está en la vista nueva. — las notas están en «Antes de ir» (limpio/Partes.tsx).
 - [x] **Lista «Por servicio» (secciones)** · sale si `modo==="svc"` · cada fila abre la hoja (si `cp.can`) · L222–230. → Está en la vista nueva.
 - [x] **Lista «Por {barbero}» (`pros`)** · sale si `modo==="pro"` · tarjeta por persona: foto/inicial, nombre, silla, «DESDE $», badge de respuesta (CONFIRMA AL INSTANTE / CONTESTA AL ABRIR / RESPONDE EN ~N), próxima hora o «Sin horas en 14 días» · L231–252. → Está en la vista nueva.
   - [x] **«Ver su página»** · sale si `p.silla != null` · `/n/{id}/silla/{n}` · L247. → limpio/Partes.tsx:17
-  - [x] **«Booking» (por persona)** · sale si `cp.can` · `porPersona(id)` (cambia a vista por servicio filtrada) · L248. → limpio/Partes.tsx:17
+  - [~] **«Booking» (por persona)** · sale si `cp.can` · `porPersona(id)` (cambia a vista por servicio filtrada) · L248. → limpio/Partes.tsx:17 — «Hacer cita» de esa persona abre la hoja con solo sus servicios.
 
 #### Fila de servicio (`Fila`, L171–195)
 - [x] **Tocar la fila** · abre la hoja si `cp.can`; si no, no es tocable · `abrir(id)` · L184–190. → limpio/FichaLimpia.tsx:319
@@ -599,7 +599,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 
 #### Columna de escritorio (`SvcRiel`, «Ficha · Booking · columna», L382)
 - [x] **Precio «Desde $X»** · siempre (`v.desde`) · L384. → limpio/FichaLimpia.tsx:234
-- [x] **Tres celdas del riel** · PRÓXIMA HORA / RESPONDE / DEPÓSITO (o nada si no hay personal que reciba citas) · L386 (`riel`, L151–155). → limpio/FichaLimpia.tsx:234
+- [~] **Tres celdas del riel** · PRÓXIMA HORA / RESPONDE / DEPÓSITO (o nada si no hay personal que reciba citas) · L386 (`riel`, L151–155). → limpio/FichaLimpia.tsx:234 — los datos ya no van en la columna: en la caja «Hoy».
 - [x] **Nota** (`nota`) · L388. → Está en la vista nueva.
 - [x] **Botón «Booking»** · sale si `cp.can` · `onCta` · L389. → limpio/FichaLimpia.tsx:232
 - [x] **Botón «Llamar»** · sale si `cp.off==="nadie"` y el negocio tiene teléfono · registra `contarToque(negocio,"call","ficha")` y abre `tel:` · L391. → limpio/FichaLimpia.tsx:232
@@ -639,8 +639,8 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - Helpers exportados: `SZ` L35, `vehName` L57, `vehMeta` L58, `casaMeta` L59, `compatVeh` L62, `compatCasa` L70, `depositoVer` L82, `zipMalo` L84, `accionDe` L91, `sinDomicilio` L99, `modoDe` L101, `etiquetaBase` L122, `AvisoServicio` L467, `PreguntasServicio` L470, `formVacio` L492, `formDe` L493, `modeloDe` L494, `formListo` L499, `faltaVeh` L501, `faltaDeCasa` L503, `datosDe` L504, `FormVehiculo` L507, `campoDelError` L543, `HojaVehiculo` L545, `HojaCasa` L577, `HojaVeh` L438.
 
 #### Pestaña («Ficha · servicios», L240)
-- [x] **Bloque «Tu vehículo» / «Tu casa»** · siempre en la pestaña · etiqueta «TU VEHÍCULO» / «¿QUÉ CARRO ES?» (auto sin vehículo) / «VA A TU CASA» / «¿DÓNDE ES?» · muestra compatibilidad (`cp.t`, verde/ámbar/rojo) · al tocar abre la hoja `setSheet("veh"|"casa")` · L218–236, L241. → limpio/ServOficios.tsx:29
-- [x] **Notas (`notes`)** · «Nada se hace ni se cobra sin tu OK» (auto) / «Precio completo antes de empezar» (hogar); notas por especialidad (`espera_sala`, `transporte_cortesia`, `pago_plazos`, `vende_piezas`, `instala`); etiquetas del Super Admin; si no se puede reservar, aviso «Por ahora no toma citas en línea» o «Llama para pedir tu cita» (L169–175) · L242–247. → limpio/ServOficios.tsx:35
+- [~] **Bloque «Tu vehículo» / «Tu casa»** · siempre en la pestaña · etiqueta «TU VEHÍCULO» / «¿QUÉ CARRO ES?» (auto sin vehículo) / «VA A TU CASA» / «¿DÓNDE ES?» · muestra compatibilidad (`cp.t`, verde/ámbar/rojo) · al tocar abre la hoja `setSheet("veh"|"casa")` · L218–236, L241. → limpio/ServOficios.tsx:29 — el vehículo o la casa ya no sale en la pestaña: en la hoja del servicio (limpio/ServOficios.tsx).
+- [~] **Notas (`notes`)** · «Nada se hace ni se cobra sin tu OK» (auto) / «Precio completo antes de empezar» (hogar); notas por especialidad (`espera_sala`, `transporte_cortesia`, `pago_plazos`, `vende_piezas`, `instala`); etiquetas del Super Admin; si no se puede reservar, aviso «Por ahora no toma citas en línea» o «Llama para pedir tu cita» (L169–175) · L242–247. → limpio/ServOficios.tsx:35 — las notas están en «Antes de ir» (limpio/Partes.tsx).
 - [x] **Secciones de servicios** · si hay 2+ especialidades, primero por especialidad, luego «OTROS» · L249–255. → limpio/ServOficios.tsx:35
 
 #### Fila (`Fila`, L199–215)
@@ -773,7 +773,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 #### Columna (`SaRiel`, L345 · «Ficha · Booking · columna»)
 - [x] **Precio** (`desde`: «Con tu seguro» / «Sin seguro $X» / «Servicios») · L349. → limpio/FichaLimpia.tsx:150
 - [~] **TuSeguro** · L350. — «Tu seguro» no está en la columna; está en la pestaña (limpio/ServSalud.tsx:41)
-- [x] **Tres celdas del riel** · SEGUROS (cuántos) + nombres / SIN SEGURO (precio) / IDIOMA; si no hay seguro (mascota): CITA y IDIOMA · L351–354, L73–76. → limpio/FichaLimpia.tsx:155
+- [~] **Tres celdas del riel** · SEGUROS (cuántos) + nombres / SIN SEGURO (precio) / IDIOMA; si no hay seguro (mascota): CITA y IDIOMA · L351–354, L73–76. → limpio/FichaLimpia.tsx:155 — los datos ya no van en la columna: en la caja «Hoy».
 - [x] **Texto** · «Ve directo: no hace falta cita» / «Por ahora no toma citas en línea: llama…» / «Booking es una solicitud…» · L355 (texto L354). → Está en la vista nueva.
 - [x] **Botón**: «Cómo llegar» (sin cita) / «Llamar» (si `sinNadie` y hay teléfono) / «Booking» (→ `onCta`) · L355. → Está en la vista nueva.
 
@@ -835,7 +835,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 
 #### Columna (`PrRiel`, L212 · «Ficha · Booking · columna»)
 - [x] **Precio** (`desde`) · L216. → limpio/FichaLimpia.tsx:156
-- [x] **Riel** · legal: LICENCIA / CONSULTA / PLAN DE PAGOS · seguro: COMPAÑÍAS / COMPARA / COTIZACIÓN · general: LISTO EN o ENTREGA / GARANTÍA / PRESUPUESTO · filtra los «—» (lo que no dijo no se enseña) · L50–54, L217–219. → limpio/FichaLimpia.tsx:156
+- [~] **Riel** · legal: LICENCIA / CONSULTA / PLAN DE PAGOS · seguro: COMPAÑÍAS / COMPARA / COTIZACIÓN · general: LISTO EN o ENTREGA / GARANTÍA / PRESUPUESTO · filtra los «—» (lo que no dijo no se enseña) · L50–54, L217–219. → limpio/FichaLimpia.tsx:156 — los datos ya no van en la columna: en la caja «Hoy».
 - [~] **Texto** · «Nadie te garantiza un resultado…» (legal) / «Nada se cobra sin tu OK» · L220. — el aviso está en las notas de la pestaña y en la hoja, no en la columna
 - [x] **Botón**: «Cómo llegar» (solo caminar) / «Booking» (si `pp.booking`, → `onCta`) / «Llamar» (si hay teléfono) / «Ver servicios» (→ `onCta`) · L221. → Está en la vista nueva.
 
@@ -902,7 +902,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 
 #### Columna (`FiRiel`, L289 · «Ficha · Booking · columna»)
 - [x] **Precio** (`desde`) · L293. → limpio/FichaLimpia.tsx:157
-- [x] **Riel** (TU FECHA / PRÓXIMA LIBRE, DEPÓSITO, INVITADOS / VA HASTA / DESDE) · solo `pro` · L294–296. → limpio/FichaLimpia.tsx:157
+- [~] **Riel** (TU FECHA / PRÓXIMA LIBRE, DEPÓSITO, INVITADOS / VA HASTA / DESDE) · solo `pro` · L294–296. → limpio/FichaLimpia.tsx:157 — los datos ya no van en la columna: en la caja «Hoy».
 - [x] **Texto** · línea + «Pides la fecha aquí; el negocio confirma por escrito» (pro) / «Llama para preguntar por tu fecha» · L297. → Está en la vista nueva.
 - [x] **Botón `Cta`**: `soloTienda` → «Cómo llegar»; `!pro` → «Llamar» (si hay teléfono; si no, nada); `pro` → «Booking» (→ `onCta`) · L285–287, L298. → Está en la vista nueva.
 
@@ -959,7 +959,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 
 #### Columna (`ViRiel`, L191 · «Ficha · Booking · columna»)
 - [x] **Precio** (`desde`: «Abierto 24 horas» / «Llama para tu viaje» / «Desde $X» / «Servicios») · L195. → limpio/FichaLimpia.tsx:158
-- [x] **Riel** (solo `pro`): caja → PRECIO «Cerrado», SALE (sábado/miércoles/cada 15 días), LLEGA EN (semanas); si no → PRECIO, DISPONIBLE (24/7, Hoy, Con reserva), RAMPA o CRUZA ESTADOS · L196–198, L44–46. → limpio/FichaLimpia.tsx:158
+- [~] **Riel** (solo `pro`): caja → PRECIO «Cerrado», SALE (sábado/miércoles/cada 15 días), LLEGA EN (semanas); si no → PRECIO, DISPONIBLE (24/7, Hoy, Con reserva), RAMPA o CRUZA ESTADOS · L196–198, L44–46. → limpio/FichaLimpia.tsx:158 — los datos ya no van en la columna: en la caja «Hoy».
 - [x] **Texto** · «Reservas aquí; el negocio confirma» / «Llama para tu viaje» · L199. → Está en la vista nueva.
 - [x] **`Cta`**: si `!pro || !booking` → «Llamar» (tel:, si hay teléfono); si no → «Reservar» (→ `onCta`) · L186–189, L200. → Está en la vista nueva.
 
@@ -999,7 +999,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 #### Pestaña («Ficha · esta noche», L157)
 - [~] **NoNoche** · L160 (oculto si `porFecha`). — en la pestaña (limpio/ServNoche.tsx:8)
 - [x] **«ESTA SEMANA»** (`NoSemana`, data-screen-label «Ficha · Noche · esta semana»): cada noche que abre (`data-noche`) con su cover, quién toca y el botón «Boletos» / «Ver evento» (→ `acc.ir(href)`) · sale si `np.semana.length` · L135–155, L161. → limpio/ServNoche.tsx:21
-- [x] **Notas** (máx. 4): cover de la noche (línea fija «El cover que ves es el que pagas en la puerta»), edad y código, «La lista es gratis y no cobra nada…», «Mesas: el mínimo es consumo…», o «Aún no publica el cover…» · L49–55, L162. → limpio/ServNoche.tsx:31
+- [~] **Notas** (máx. 4): cover de la noche (línea fija «El cover que ves es el que pagas en la puerta»), edad y código, «La lista es gratis y no cobra nada…», «Mesas: el mínimo es consumo…», o «Aún no publica el cover…» · L49–55, L162. → limpio/ServNoche.tsx:31 — con Pro ya no salen en la pestaña: en «Antes de ir» o las preguntas; sin Pro, igual.
 - [x] **Secciones de servicios** (`Fila` con descripción) · L163–170. → limpio/ServNoche.tsx:31
 - [x] **Estado sin servicios**: las secciones se filtran vacías (`top.length`); no hay mensaje propio. → limpio/ServNoche.tsx:31
 
@@ -1009,7 +1009,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Meta**: precio `precioNoche`, depósito («DEPÓSITO $X»), días («SOLO SÁB · DOM…») · L43–44. → limpio/ServNoche.tsx:31
 
 #### Hoja del servicio («Servicio · Noche», L191)
-- [x] **Selector «¿Cuántos van?»** (radio 1…max; max = min(10, `s.pax`)) · sale si `k !== "cover"` · cambia `pax` (estado del hook) · L205–212. → limpio/ServNoche.tsx:39
+- [~] **Selector «¿Cuántos van?»** (radio 1…max; max = min(10, `s.pax`)) · sale si `k !== "cover"` · cambia `pax` (estado del hook) · L205–212. → limpio/ServNoche.tsx:39 — ahora es un contador «− n +».
 - [x] **Bloque «esta noche»** (`data-screen-label="Servicio · esta noche"`) · sale si hay `np.noche` · L213–218. → limpio/ServNoche.tsx:39
 - [x] **«INCLUYE»** · L219–223. → limpio/ServNoche.tsx:39
 - [x] **Nota de pago**: lista («Anotarte no cobra nada… si llegas antes de las …») / cover (línea) / mesa gratis («sin depósito y sin tarjeta») / depósito («Hoy se retiene el depósito de $X…») · L183–186, L224. → limpio/ServNoche.tsx:39
@@ -1026,7 +1026,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 
 #### Columna (`NoRiel`, L277 · «Ficha · Noche · columna»)
 - [x] **Precio** (`desde`: «Por fecha» / «Cover $X» / «Sin cover» / «Cover en la puerta») · L280. → limpio/FichaLimpia.tsx:159
-- [x] **Riel** (solo `pro`): COVER / EDAD / fila (`filaEtiqueta`); sin «esta noche» publicada: HASTA / EDAD / COVER; por fecha: TRABAJA / PRECIO / PAGO · L58–60, L281–283. → limpio/FichaLimpia.tsx:159
+- [~] **Riel** (solo `pro`): COVER / EDAD / fila (`filaEtiqueta`); sin «esta noche» publicada: HASTA / EDAD / COVER; por fecha: TRABAJA / PRECIO / PAGO · L58–60, L281–283. → limpio/FichaLimpia.tsx:159 — los datos ya no van en la columna: en la caja «Hoy».
 - [~] **Texto** · «Trabaja por fecha…» o la línea · L284. — la línea va como título de «Hoy» en Resumen (recortada si es larga), no en la columna
 - [x] **`Cta`**: por fecha → «Pedir fecha» (→ `acc.escribir()`); lista o mesas con `pro` → «Lista y mesas» (sin acción); `pro` → «Cómo llegar» (→ `acc.llegar`); sin `pro` → «Llamar» (→ `acc.llamar`) · L67–68, L274–276, L285. → limpio/FichaLimpia.tsx:150
 
@@ -1062,19 +1062,19 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Deportes con membresía** · «¿HAY CONTRATO?» + «CUOTA» (mensual; inscripción) · L85–89. → limpio/ServInsc.tsx:9
 
 #### Notas (`notes`, L92–98; máx. 4)
-- [x] **Línea fija del rubro** (siempre primera) · L92. → limpio/ServInsc.tsx:9
-- [x] **«La matrícula aparta tu cupo…»** · educación con matrícula · L93. → limpio/ServInsc.tsx:9
-- [x] **«La inscripción es una solicitud…» y «Solo recogen a los niños las personas autorizadas»** · niños (no si `recibe===false`) · L94. → limpio/ServInsc.tsx:9
-- [x] **Contrato / sin contrato** · deportes membresía · L95. → limpio/ServInsc.tsx:9
-- [x] **«Si la liga no abre, el depósito se devuelve completo»** · deportes liga · L96. → limpio/ServInsc.tsx:9
-- [x] **«Clases en línea: el enlace llega solo a los inscritos»** · si `ip.how.linea` · L97. → limpio/ServInsc.tsx:9
+- [~] **Línea fija del rubro** (siempre primera) · L92. → limpio/ServInsc.tsx:9 — con Pro ya no salen en la pestaña: en «Antes de ir» o las preguntas; sin Pro, igual.
+- [~] **«La matrícula aparta tu cupo…»** · educación con matrícula · L93. → limpio/ServInsc.tsx:9 — con Pro ya no salen en la pestaña: en «Antes de ir» o las preguntas; sin Pro, igual.
+- [~] **«La inscripción es una solicitud…» y «Solo recogen a los niños las personas autorizadas»** · niños (no si `recibe===false`) · L94. → limpio/ServInsc.tsx:9 — con Pro, quién recoge va en las preguntas del Resumen; sin Pro, igual en la pestaña.
+- [~] **Contrato / sin contrato** · deportes membresía · L95. → limpio/ServInsc.tsx:9 — con Pro ya no salen en la pestaña: en «Antes de ir» o las preguntas; sin Pro, igual.
+- [~] **«Si la liga no abre, el depósito se devuelve completo»** · deportes liga · L96. → limpio/ServInsc.tsx:9 — con Pro ya no salen en la pestaña: en «Antes de ir» o las preguntas; sin Pro, igual.
+- [~] **«Clases en línea: el enlace llega solo a los inscritos»** · si `ip.how.linea` · L97. → limpio/ServInsc.tsx:9 — con Pro ya no salen en la pestaña: en «Antes de ir» o las preguntas; sin Pro, igual.
 - [x] **«Aquí no te inscribes por la app: llama o escribe al lugar.»** · sale si `!pro` (va primero) · L98. → limpio/ServInsc.tsx:9
 
 #### Riel (`td`, L111–117; «Ficha · inscripciones · columna» en `InRiel`)
-- [x] **Educación**: CÓMO (presencial / en línea) · HORARIO (de los grupos reales; «Fin de semana», «Mañana · Tarde · De noche») · PLAN (pago completo / plan de pagos). → limpio/FichaLimpia.tsx:160
-- [x] **Niños**: EDADES · LICENCIA (con cuidado) o ESPAÑOL (sin cuidado) · SUBSIDIO (CCIS) o PRIMERA CLASE. → limpio/FichaLimpia.tsx:160
-- [x] **Deporte liga**: CUOTA · INSCRIPCIÓN HASTA · SUELTOS. → limpio/FichaLimpia.tsx:160
-- [x] **Deporte membresía**: CUOTA · CONTRATO · PRIMERA CLASE. → limpio/FichaLimpia.tsx:160
+- [~] **Educación**: CÓMO (presencial / en línea) · HORARIO (de los grupos reales; «Fin de semana», «Mañana · Tarde · De noche») · PLAN (pago completo / plan de pagos). → limpio/FichaLimpia.tsx:160 — los datos ya no van en la columna: en la caja «Hoy».
+- [~] **Niños**: EDADES · LICENCIA (con cuidado) o ESPAÑOL (sin cuidado) · SUBSIDIO (CCIS) o PRIMERA CLASE. → limpio/FichaLimpia.tsx:160 — los datos ya no van en la columna: en la caja «Hoy».
+- [~] **Deporte liga**: CUOTA · INSCRIPCIÓN HASTA · SUELTOS. → limpio/FichaLimpia.tsx:160 — los datos ya no van en la columna: en la caja «Hoy».
+- [~] **Deporte membresía**: CUOTA · CONTRATO · PRIMERA CLASE. → limpio/FichaLimpia.tsx:160 — los datos ya no van en la columna: en la caja «Hoy».
 - Solo se ven si `pro`. · L278–289.
 
 #### Precio y botón (L32–56)
@@ -1242,7 +1242,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Temporizador de la mesa retenida** · sale si la mesa no ha vencido (`!exp`) · cuenta regresiva m:ss; al llegar a cero cambia a «Se liberó la mesa» · Detalles.tsx:54–55, L90–105. → reservar/DetallesL.tsx:13
 - [x] **Botón «Elegir la hora otra vez»** (mesa liberada o error) · vuelve a `/n/{negocio}?tab=rsv[&editar=…]` · L102, L109. → reservar/DetallesL.tsx:13
 - [x] **Bloque «A NOMBRE DE»** · nombre y teléfono del titular · checkbox «La reservación es para otra persona» → campo «Nombre de quien llega» (máx. 60) · L129–143. → reservar/DetallesL.tsx:13
-- [x] **Mesa (resumen de la mesa)** · negocio, día y hora, personas y área (Salón / Terraza / Barra) · botón «Cambiar» → volver · L118–128. → reservar/DetallesL.tsx:13
+- [~] **Mesa (resumen de la mesa)** · negocio, día y hora, personas y área (Salón / Terraza / Barra) · botón «Cambiar» → volver · L118–128. → reservar/DetallesL.tsx:13 — sin botón «Cambiar»: se vuelve con la flecha.
 - [x] **OCASIÓN · OPCIONAL** (chips: Cumpleaños, Aniversario, Cita, Negocios, Celebración) · un solo valor · L150. → reservar/DetallesL.tsx:13
 - [x] **¿NECESITAN ALGO? · OPCIONAL** (chips: silla para bebé, silla de ruedas, alergias, mesa tranquila) · varios valores · L151. → reservar/DetallesL.tsx:13
 - [x] **NOTA PARA EL RESTAURANTE · OPCIONAL** (máx. 200; placeholder cambia si marcan alergias) · L152–157. → reservar/DetallesL.tsx:13
@@ -1250,7 +1250,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **TARJETA EN GARANTÍA** (`data-screen-label="Reserva · garantía"`) · sale solo si `h.garantia` · muestra tarjeta elegida («Sin tarjeta elegida» si no hay), «Hoy: $0 · Garantía: $X», botón «Cambiar»/«Elegir» → hoja `MetodoPago` (`guardarSiempre`) · L161–171, L203–206. → reservar/DetallesL.tsx:13
 - [x] **Retenida (aviso «Te guardamos esta mesa» + cuenta regresiva)** · sale si no ha vencido · L90–95, L181–200. → reservar/DetallesL.tsx:13
 - [x] **Aviso de edición** («Tu reservación actual sigue en pie» / «Actualizas tu solicitud») · sale si `h.editar` · L112–117. → reservar/DetallesL.tsx:13
-- [x] **«ANTES DE ENVIAR» (políticas)** · sin depósito o con garantía previa · «Te guardan la mesa N minutos», «Cambiar o cancelar gratis hasta N horas antes», plazo de cierre si el negocio está cerrado, «La mesa es tuya por X», «Si no llegas ni avisas, queda en tu historial» · L64–71, L172–177. → reservar/DetallesL.tsx:13
+- [~] **«ANTES DE ENVIAR» (políticas)** · sin depósito o con garantía previa · «Te guardan la mesa N minutos», «Cambiar o cancelar gratis hasta N horas antes», plazo de cierre si el negocio está cerrado, «La mesa es tuya por X», «Si no llegas ni avisas, queda en tu historial» · L64–71, L172–177. → reservar/DetallesL.tsx:13 — sin tarjeta aparte: en gris bajo el total.
 - [x] **Botón principal** · texto: «Elegir tarjeta» (garantía sin tarjeta) / «Se liberó la mesa» (vencida, deshabilitado) / «Solicitar cambio» o «Actualizar solicitud» (edición) / «Enviar solicitud» · L72, L178. → reservar/DetallesL.tsx:13
 - [x] **Nota bajo el botón** · «HOY NO SE COBRA NADA» o «SIN DEPÓSITO» + «SE CONFIRMA AL INSTANTE» o «{negocio} RESPONDE EN UNOS N MIN» / «CONTESTA AL ABRIR» · L73–74, L179. → reservar/DetallesL.tsx:13
 - [x] **Enviar (`enviarMesa`)** · si vencida no hace nada; si falta tarjeta abre la hoja; si ok → `router.replace('/reserva/{numero}')`; si pide sesión → `/entrar`; si cambió la garantía → `refrescar`; error en banner `role="alert"` · L76–88. → reservar/DetallesL.tsx:13
@@ -1286,9 +1286,9 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
   - [x] **PlazoAntes** (solo si la cita espera confirmación) · `alInstante = sa.auto && !(cp.ok && !cp.sinSeguro)` · L219. → consulta/ConsultaL.tsx:14
   - [x] **Bloque «PRECIO»** · precio `P.l`, `P.s`, aviso de sesión de paquete (`data-pieza="sesion"`: «Sería tu sesión N de M» + si es paquete, «El precio es del paquete completo»), aviso de precio sin seguro elegido, aviso «precio por preguntar» (`data-pieza="precio-se-pregunta"`); «CÓMO SE PAGA»: hoy/al enviar «Nada» («No se cobra nada al pedir la cita»), en la consulta (`P.l`) con nota «Lo confirma {sitio} con tu seguro» o «Se paga en el local» · L183–194. → consulta/ConsultaL.tsx:14
   - [x] **Avisos** («Avisos»: te avisamos al confirmar y el día antes; sin el nombre del lugar) y **«Necesito intérprete»** (solo si no habla español) · L204–205. → consulta/ConsultaL.tsx:14
-  - [x] **BUENO SABER** (cancelar gratis, qué llevar, aviso de solicitud) · L208–214. → consulta/ConsultaL.tsx:14
-- [x] **Botón del pie** · «Continuar» en pasos 0–1; «Confirmar cita» (`alInstante`) o «Enviar solicitud» en paso 2 · deshabilitado si `!okPaso` · mensaje `falta` (texto que dice qué falta) · L233–238. → consulta/ConsultaL.tsx:14
-- [x] **Enviar (`pedirConsulta`)** · `clave` UUID por intento · si ok → `/cita/{numero}`; si pide sesión → `/entrar`; si cambió el precio → `refrescar`; si cambió el seguro → vuelve al paso 0 · si cambió la hora → paso 1 · banner de error `role="alert"` · L83–95, L217. → consulta/ConsultaL.tsx:14
+  - [~] **BUENO SABER** (cancelar gratis, qué llevar, aviso de solicitud) · L208–214. → consulta/ConsultaL.tsx:14 — sin tarjeta aparte: en gris bajo el total.
+- [~] **Botón del pie** · «Continuar» en pasos 0–1; «Confirmar cita» (`alInstante`) o «Enviar solicitud» en paso 2 · deshabilitado si `!okPaso` · mensaje `falta` (texto que dice qué falta) · L233–238. → consulta/ConsultaL.tsx:14 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
+- [~] **Enviar (`pedirConsulta`)** · `clave` UUID por intento · si ok → `/cita/{numero}`; si pide sesión → `/entrar`; si cambió el precio → `refrescar`; si cambió el seguro → vuelve al paso 0 · si cambió la hora → paso 1 · banner de error `role="alert"` · L83–95, L217. → consulta/ConsultaL.tsx:14 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Hoja «Tu seguro» (`SaSeguro`)** · se abre desde el bloque de seguro; sin sesión guarda solo para esta visita · L263. → consulta/ConsultaL.tsx:14
 - Pasos en teléfono (un paso a la vez) y escritorio (todo en una página; columna derecha con resumen, precio y botón) · L224–262.
 - Botón de escritorio «Enviar solicitud» deshabilitado si `!listo`.
@@ -1331,7 +1331,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Aviso del trabajo (Hogar)** · `AvisoServicio` · L150. → preestimado/PreEstimadoL.tsx:16
 - [x] **«Sobre tu servicio»** (preguntas del perfil y pregunta de seguro) · sale si `P` tiene seguro, preguntas o aviso · `PreguntasServicio` · L151–154. → preestimado/PreEstimadoL.tsx:16
 - [x] **¿Para cuándo?** (radio: «Lo necesito hoy» / «Esta semana» (por defecto) / «Sin prisa») · L155–162. → preestimado/PreEstimadoL.tsx:16
-- [x] **CÓMO FUNCIONA** (3 pasos) + aviso «Es un rango, no un precio final…» · L163–167. → preestimado/PreEstimadoL.tsx:16
+- [~] **CÓMO FUNCIONA** (3 pasos) + aviso «Es un rango, no un precio final…» · L163–167. → preestimado/PreEstimadoL.tsx:16 — ahora es la lista «Es gratis» de tres puntos y su línea gris (limpio/Pide.tsx, GratisL).
 - [x] **Error** · banner `role="alert"` · L168. → preestimado/PreEstimadoL.tsx:16
 - [x] **Barra inferior** (teléfono): «TE FALTA · …» con la lista de `miss` y botón «Enviar para pre-estimado» · `data-screen-label="Pre-estimado · barra"` · lg:hidden · L185. En escritorio la misma barra va al final del contenido (`hidden lg:block`) · L184. → preestimado/PreEstimadoL.tsx:16
 - Botón «Enviar…» deshabilitado si `miss.length>0 || ocupado` · L174.
@@ -1361,9 +1361,9 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Piezas** (`data-pieza="lugares-traslado"`, `"elige-otra"`, `"no-se-ofrece"`, `"donde-es"`) · pregunta por pieza, toggle · `data-te-falta` si falta algo. → visita/VisitaL.tsx:21
 - [x] **Luces, área y acceso** (Hogar: área; Auto: luces y código) · permiso del propietario (`inq`, con confirmación de landlord) · llave (`useLlave`, S-65). → visita/VisitaL.tsx:21
 - [x] **Paso 2 «Día y hora»** · `DateStrip` + `TimeSlots` (hora o franja de 2 h si es traslado) · sin horas → mensaje, «Ver el siguiente día libre» · horas por `horasDeVisita`. → visita/VisitaL.tsx:21
-- [x] **Paso 3 «Revisa y envía»** · resumen, precio, `ResumenPago`, depósito y `SalidasDeposito` (3DS con `useVerificacion`), `PlazoAntes` si no confirma al instante, avisos, SMS. → visita/VisitaL.tsx:21
-- [x] **Barra inferior** (`data-screen-label="Booking · barra"`) · botón «Continuar» / «Enviar» · texto de falta. → visita/VisitaL.tsx:21
-- [x] **Errores** (`data-pieza="error-envio"`) · precio cambió → refrescar; hora ya tomada → paso 2; tarjeta rechazada → `declinada`. → visita/VisitaL.tsx:21
+- [~] **Paso 3 «Revisa y envía»** · resumen, precio, `ResumenPago`, depósito y `SalidasDeposito` (3DS con `useVerificacion`), `PlazoAntes` si no confirma al instante, avisos, SMS. → visita/VisitaL.tsx:21 — las salidas del depósito van en gris bajo el total.
+- [~] **Barra inferior** (`data-screen-label="Booking · barra"`) · botón «Continuar» / «Enviar» · texto de falta. → visita/VisitaL.tsx:21 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
+- [~] **Errores** (`data-pieza="error-envio"`) · precio cambió → refrescar; hora ya tomada → paso 2; tarjeta rechazada → `declinada`. → visita/VisitaL.tsx:21 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Enviar (`pedirVisita`)** · sin sesión → `/entrar`; ok → `/cita/{numero}`. → visita/VisitaL.tsx:21
 - Acciones: `horasDeVisita`, `visitaDelPresupuesto`, `pedirVisita`, `zonaCarro`, `horasDeCambio`, `pedirCambio`, `horasDeGarantia`, `pedirGarantia` (visita/acciones.ts:19–82).
 
@@ -1460,11 +1460,11 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **HORA** (`TimeSlots`) · sin horas: «Ese día no hay consulta» o «No hay horas para pedir en línea. Llama a la oficina.» · botón «Ver el siguiente día libre» · botón «Llamar a la oficina» si no hay días libres y hay teléfono · L84–91. → tramite/TramiteL.tsx:13
 - [x] **Paso 3 · Resumen «TU CONSULTA / TU CITA»** · SERVICIO, opciones, CUÁNDO, CÓMO, CON, LICENCIA (si hay), DÓNDE · L104–109, L96–103. → tramite/TramiteL.tsx:13
 - [x] **PRECIO** · precio `P.l` y `P.s` · «CÓMO SE PAGA»: hoy «Nada» / «$0», consulta en la oficina, «Solo si ganas» (`soloSiGanas`, porcentaje), honorario fijo, gobierno aparte, «Te dan el total por escrito» · L110–117. → tramite/TramiteL.tsx:13
-- [x] **BUENO SABER** · cancelar gratis, qué llevar, aviso legal («To'Latino no da consejo legal. Nadie te garantiza un resultado.») · switch **Avisos** (solo UI, sin efecto en el envío que se ve aquí) · L118–130. → tramite/TramiteL.tsx:13
+- [~] **BUENO SABER** · cancelar gratis, qué llevar, aviso legal («To'Latino no da consejo legal. Nadie te garantiza un resultado.») · switch **Avisos** (solo UI, sin efecto en el envío que se ve aquí) · L118–130. → tramite/TramiteL.tsx:13 — sin tarjeta aparte: en gris bajo el total.
 - [x] **PlazoAntes** (solo si no es confirmación instantánea) · L133. → tramite/TramiteL.tsx:13
-- [x] **Barra inferior** (`Booking · barra`) · «HOY PAGAS» · «Continuar» / «Enviar solicitud» · falta · L140–146. → tramite/TramiteL.tsx:13
+- [~] **Barra inferior** (`Booking · barra`) · «HOY PAGAS» · «Continuar» / «Enviar solicitud» · falta · L140–146. → tramite/TramiteL.tsx:13 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Escritorio** · tres bloques en una página, columna derecha con resumen, precio, botón · `APP-NEG-PRO-BOOKING · desktop` · L148–169. → tramite/TramiteL.tsx:13
-- [x] **Errores** · `role="alert"` · si el precio cambió → refresca; si la hora ya no está → paso 2 · L131, L41–42. → tramite/TramiteL.tsx:13
+- [~] **Errores** · `role="alert"` · si el precio cambió → refresca; si la hora ya no está → paso 2 · L131, L41–42. → tramite/TramiteL.tsx:13 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Sin sesión** · al enviar → `/entrar` · L34. → tramite/TramiteL.tsx:13
 
 #### tramite/acciones.ts (19 líneas, leído)
@@ -1490,7 +1490,7 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **DÍA** (chips de 7 días) · cambiar de día borra la hora · L35. → turno/TurnoL.tsx:12
 - [x] **HORA** (filas; «Quedan N» / «Lleno»; botón Elegir/Elegida, desactivado si lleno) · L36. → turno/TurnoL.tsx:12
 - [x] **UN APODO** (máx. 20; no nombre completo) · L38. → turno/TurnoL.tsx:12
-- [x] **Para cuántas personas** (`PERSONAS_MAX`) · L39. → turno/TurnoL.tsx:12
+- [~] **Para cuántas personas** (`PERSONAS_MAX`) · L39. → turno/TurnoL.tsx:12 — ahora es un contador «− n +».
 - [x] **Error** · nota de advertencia · L40. → turno/TurnoL.tsx:12
 - [x] **Botón «Apartar turno»** · deshabilitado sin día, hora o apodo válido · L41. → turno/TurnoL.tsx:12
 - [x] **Aviso de privacidad** («El lugar ve tu apodo, la hora y para cuántos, solo ese día… Se borra a los 7 días.») · L42. → turno/TurnoL.tsx:12
@@ -1512,10 +1512,10 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [-] **Pago** · si el modo no es `apagado`: llave pública y tarjetas · page.tsx:38–39. — page.tsx
 
 #### fiesta/Booking.tsx (296 líneas; «Booking · pago», «Booking · método de pago», «Booking · tu depósito», «Booking · bueno saber», «Booking · barra»)
-- [x] **Tu fiesta (paso 1) · tarjeta del servicio** · foto, nombre, precio, metadatos y «DEPÓSITO …» · botón Cambiar → `/n/{id}?tab=svc` · L91–99 (lectura: archivo línea = n+25). → fiesta/FiestaL.tsx:15
+- [~] **Tu fiesta (paso 1) · tarjeta del servicio** · foto, nombre, precio, metadatos y «DEPÓSITO …» · botón Cambiar → `/n/{id}?tab=svc` · L91–99 (lectura: archivo línea = n+25). → fiesta/FiestaL.tsx:15 — sin botón «Cambiar»: se vuelve con la flecha.
 - [x] **Visita (si el servicio es `visita`)** · texto «La visita es gratis y no aparta la fecha…» · sin evento ni invitados · L103. → fiesta/FiestaL.tsx:15
 - [x] **EVENTO** (chips: `EVT`; reelegir borra) · L104. → fiesta/FiestaL.tsx:15
-- [x] **¿CUÁNTOS INVITADOS?** (`GUESTS`, 2 columnas; «300+»; precio por invitado si es por unidad) · alerta «Caben hasta N invitados» si excede el máximo (`min(aj.guests, svc.cap)`) · L106–114. → fiesta/FiestaL.tsx:15
+- [~] **¿CUÁNTOS INVITADOS?** (`GUESTS`, 2 columnas; «300+»; precio por invitado si es por unidad) · alerta «Caben hasta N invitados» si excede el máximo (`min(aj.guests, svc.cap)`) · L106–114. → fiesta/FiestaL.tsx:15 — ahora es un contador «− n +».
 - [x] **¿CUÁNTAS HORAS?** (solo servicio por hora; `QtyStepper`, mín. `s.min`, máx. 12) · L115. → fiesta/FiestaL.tsx:15
 - [x] **¿CUÁNTOS? + unidad** (solo servicio por unidad sin medida por invitado) · `QtyStepper` (máx. 2000) · L116. → fiesta/FiestaL.tsx:15
 - [x] **Por invitados** (servicio por unidad con `per`) · texto «Para N invitados: X × unidad (1 cada …)» · L117. → fiesta/FiestaL.tsx:15
@@ -1529,15 +1529,15 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Paso 3 · Resumen «RESUMEN»** · SERVICIO, FECHA, EVENTO, DÓNDE · L167–173. → fiesta/FiestaL.tsx:15
 - [x] **PRECIO** (`ResumenPago`: línea del servicio, total, barra depósito/resto) · **CÓMO SE PAGA** (hoy · depósito; el día del evento; cotiza = «Desde» / «Por escrito») · `data-screen-label="Booking · pago"` · L179–185. → fiesta/FiestaL.tsx:15
 - [x] **Tarjeta del depósito** (`Booking · método de pago`) · si no hay sesión → login; sin tarjeta → agregar; con declinada → mensaje · abre `MetodoPago` · L186–187. → fiesta/FiestaL.tsx:15
-- [x] **Tu depósito (`SalidasDeposito`, «Booking · tu depósito»)** · cuándo se libera (no puede, otra hora, no contestan 24 h), cancelar hasta fecha límite, arrepentimiento (`arrepentirse`), o se queda el negocio · pie según política · L190–195. → fiesta/FiestaL.tsx:15
-- [x] **BUENO SABER** (confirmar en 24 h; cancelar gratis hasta N días; «Lo que no está escrito…») · `data-screen-label="Booking · bueno saber"` · L197–204. → fiesta/FiestaL.tsx:15
+- [~] **Tu depósito (`SalidasDeposito`, «Booking · tu depósito»)** · cuándo se libera (no puede, otra hora, no contestan 24 h), cancelar hasta fecha límite, arrepentimiento (`arrepentirse`), o se queda el negocio · pie según política · L190–195. → fiesta/FiestaL.tsx:15 — las salidas del depósito van en gris bajo el total.
+- [~] **BUENO SABER** (confirmar en 24 h; cancelar gratis hasta N días; «Lo que no está escrito…») · `data-screen-label="Booking · bueno saber"` · L197–204. → fiesta/FiestaL.tsx:15 — sin tarjeta aparte: en gris bajo el total.
 - [x] **Recordatorio (switch SMS)** · activado por defecto · L206–209. → fiesta/FiestaL.tsx:15
-- [x] **Barra inferior** (`Booking · barra`) · «HOY PAGAS» con depósito · botón «Continuar» / «Enviar solicitud» / «Agregar tarjeta» (si solo falta tarjeta) · falta · L220–226. → fiesta/FiestaL.tsx:15
+- [~] **Barra inferior** (`Booking · barra`) · «HOY PAGAS» con depósito · botón «Continuar» / «Enviar solicitud» / «Agregar tarjeta» (si solo falta tarjeta) · falta · L220–226. → fiesta/FiestaL.tsx:15 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Escritorio** · tres bloques, columna derecha de 400 px con resumen, pago, botón · L232–266. → fiesta/FiestaL.tsx:15
 - [x] **Hoja de tarjeta** (`MetodoPago`) · guarda la tarjeta nueva en la lista · L287–292. → fiesta/FiestaL.tsx:15
 - [x] **3-D Secure** (`useVerificacion`) · el banco pide confirmar → hoja, y al confirmar se reenvía con la misma clave · L268 (aprox.). → fiesta/FiestaL.tsx:15
 - [x] **Llave** (`useLlave`, S-65) · antes de enviar · L69. → fiesta/FiestaL.tsx:15
-- [x] **Enviar (`pedirFechaAccion`)** · sin sesión → login; ok → `router.replace('/fiesta/{numero}')` (con `?bajo=1` si aplica); declinada → marca la tarjeta; error de precio, regla o fecha → refresca; si la fecha ocupada, vuelve al paso 2 · L65–82. → fiesta/FiestaL.tsx:15
+- [~] **Enviar (`pedirFechaAccion`)** · sin sesión → login; ok → `router.replace('/fiesta/{numero}')` (con `?bajo=1` si aplica); declinada → marca la tarjeta; error de precio, regla o fecha → refresca; si la fecha ocupada, vuelve al paso 2 · L65–82. → fiesta/FiestaL.tsx:15 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **«Atrás» del teléfono** · vuelve un paso con `popstate`, sin perder lo escrito · L86. → fiesta/FiestaL.tsx:15
 - Estados: visita gratis (`vis`), servicio gratis (`s.gratis`), cotiza (precio por escrito), paquete con día de venta (`s.dias`).
 
@@ -1566,9 +1566,9 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Nota de depósito** («Nada se cobra hasta que aceptes su propuesta…») · L109. → evento-privado/PedirEvpL.tsx:10
 - [x] **A nombre de** (sesión: nombre y últimos 4 del teléfono; sin sesión: «Entra para enviarla» / SMS) · L110–112. → evento-privado/PedirEvpL.tsx:10
 - [x] **Solicitudes abiertas** (`llenoB`) · sale si `pendientes >= maxPend` (bloquea enviar) · L115. → evento-privado/PedirEvpL.tsx:10
-- [x] **Teléfono** · 3 pasos con `StepHeader`, barra fija con resumen corto y botón «Continuar» / «Enviar solicitud» / «Entrar y enviar» · L121–134. Volver del paso 1 → `/n/{id}?tab=rsv`. → evento-privado/PedirEvpL.tsx:10
+- [~] **Teléfono** · 3 pasos con `StepHeader`, barra fija con resumen corto y botón «Continuar» / «Enviar solicitud» / «Entrar y enviar» · L121–134. Volver del paso 1 → `/n/{id}?tab=rsv`. → evento-privado/PedirEvpL.tsx:10 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Escritorio** · una página, columna de 372 px: negocio (`BusinessRow`), TU EVENTO (resumen), botón de enviar, texto de respuesta («suele responder en N h… si no responde a tiempo, se cancela sola») · L136–154. → evento-privado/PedirEvpL.tsx:10
-- [x] **Enviar (`pedirEvpAccion`)** · sin sesión → `/entrar`; ok → `/privado/{numero}`; con llave, `llave.contesto`; si la fecha ya no sirve → vuelve al paso 2 · L41–54 (líneas 46–53). → evento-privado/PedirEvpL.tsx:10
+- [~] **Enviar (`pedirEvpAccion`)** · sin sesión → `/entrar`; ok → `/privado/{numero}`; con llave, `llave.contesto`; si la fecha ya no sirve → vuelve al paso 2 · L41–54 (líneas 46–53). → evento-privado/PedirEvpL.tsx:10 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Llave** (`useLlave`, S-65) · L33, L46. → evento-privado/PedirEvpL.tsx:10
 - Errores: `role="alert"` · L114.
 
@@ -1586,8 +1586,8 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 
 #### noche/Reservar.tsx (249 líneas; «Reserva · pago», «Reserva · método de pago», «Reserva · tu depósito», «Reserva · bueno saber», «Reserva · barra»)
 - [x] **Tu noche · tarjeta del servicio** · foto, nombre, precio, depósito · Cambiar → ficha · L87–96. → noche/NocheL.tsx:12
-- [x] **¿CUÁNTOS VAN?** (botones 1 a máx. — mín(servicio, 20 si lista, 50 si mesa, 10)) · en lista con precio: texto «N en la puerta si llegan antes de la hora de la lista» · L101–105 (archivo: n+0). → noche/NocheL.tsx:12
-- [x] **OCASIÓN · OPCIONAL** (A bailar, Cumpleaños, Despedida, Celebración) · nota «si es cumpleaños…» · L108–110. → noche/NocheL.tsx:12
+- [~] **¿CUÁNTOS VAN?** (botones 1 a máx. — mín(servicio, 20 si lista, 50 si mesa, 10)) · en lista con precio: texto «N en la puerta si llegan antes de la hora de la lista» · L101–105 (archivo: n+0). → noche/NocheL.tsx:12 — ahora es un contador «− n +».
+- [~] **OCASIÓN · OPCIONAL** (A bailar, Cumpleaños, Despedida, Celebración) · nota «si es cumpleaños…» · L108–110. → noche/NocheL.tsx:12 — la nota «si es cumpleaños…» ya no sale (quitada en el plan).
 - [x] **NOTA · OPCIONAL** (máx. 200) · L112–116. → noche/NocheL.tsx:12
 - [x] **Línea fija** (`linea` de la noche) · L117. → noche/NocheL.tsx:12
 - [x] **Paso 2 · NOCHE · HOY Y LAS PRÓXIMAS 6** (`DateStrip`; las cerradas o sin mesa desactivadas) · L124–126. → noche/NocheL.tsx:12
@@ -1597,13 +1597,13 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Paso 3 · Resumen «RESUMEN · LISTA» / «· RESERVA»** · LISTA/RESERVA, NOCHE, PERSONAS, EN LA PUERTA, EDAD · L152–157. → noche/NocheL.tsx:12
 - [x] **Cuenta de la noche** (`Cuenta`, solo mesa, con hora elegida) · L159. → noche/NocheL.tsx:12
 - [x] **PRECIO y CÓMO SE PAGA** (`ResumenPago`) · hoy se retiene el depósito (mesa) o «Anotarte no cobra nada» (lista) · L166–171. → noche/NocheL.tsx:12
-- [x] **Salidas del depósito** (`SalidasDeposito`) · sin mesa o no contestan (libera); cancelar antes de `corte` o dentro de 15 min tras confirmar; no llegar o sin ID (se queda el local); el local cancela · L178–184. → noche/NocheL.tsx:12
-- [x] **BUENO SABER** · identificación obligatoria; lista: salir cuando quieras; mesa: cancelar gratis si no hay depósito; tiempos de confirmación · L186–194. → noche/NocheL.tsx:12
+- [~] **Salidas del depósito** (`SalidasDeposito`) · sin mesa o no contestan (libera); cancelar antes de `corte` o dentro de 15 min tras confirmar; no llegar o sin ID (se queda el local); el local cancela · L178–184. → noche/NocheL.tsx:12 — las salidas del depósito van en gris bajo el total.
+- [~] **BUENO SABER** · identificación obligatoria; lista: salir cuando quieras; mesa: cancelar gratis si no hay depósito; tiempos de confirmación · L186–194. → noche/NocheL.tsx:12 — sin tarjeta aparte: en gris bajo el total.
 - [x] **Avisos (switch SMS)** · activado por defecto; «si sube el cover te avisamos» · L196–203. → noche/NocheL.tsx:12
-- [x] **Barra inferior** (`Reserva · barra`) · «HOY SE RETIENE» / «HOY PAGAS» · botón «Continuar» / «Anotarme» / «Enviar solicitud» / «Agregar tarjeta» · falta · L230–238. → noche/NocheL.tsx:12
+- [~] **Barra inferior** (`Reserva · barra`) · «HOY SE RETIENE» / «HOY PAGAS» · botón «Continuar» / «Anotarme» / «Enviar solicitud» / «Agregar tarjeta» · falta · L230–238. → noche/NocheL.tsx:12 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Escritorio** · tres bloques + columna derecha · L247–265. → noche/NocheL.tsx:12
 - [x] **Hoja de tarjeta y 3DS** (`MetodoPago`, `useVerificacion`) · L268, L290. → noche/NocheL.tsx:12
-- [x] **Enviar (`reservarNocheAccion`)** · sin sesión → login; ok → `/noche/{numero}`; error de precio o tarjeta → refresca o marca; si cambió la hora → paso 1 · L65–81. → noche/NocheL.tsx:12
+- [~] **Enviar (`reservarNocheAccion`)** · sin sesión → login; ok → `/noche/{numero}`; error de precio o tarjeta → refresca o marca; si cambió la hora → paso 1 · L65–81. → noche/NocheL.tsx:12 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Llave** (`useLlave`, S-65) · L44, L69. → noche/NocheL.tsx:12
 
 #### noche/acciones.ts (15 líneas, leído)
@@ -1631,12 +1631,12 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Paso 2 · DÍA** (14 días; hoy primero) · L191. **SALIDA / HORA DE RECOGIDA** (`TimeSlots`; salidas sin asientos suficientes tomadas; «Quedan N asientos · sale de …») · L192–199. → viaje/ViajeL.tsx:15
 - [x] **Paso 3 · Resumen «TU VIAJE»** · SERVICIO, CUÁNDO, PASAJEROS / CAJAS / FOTOS, SALE DE, RECOGIDA, NEGOCIO · L217–224. → viaje/ViajeL.tsx:15
 - [x] **PRECIO CERRADO y CÓMO SE PAGA** (`ResumenPago`) · con tarjeta: se retiene hoy y se cobra al confirmar; mudanza: «Hoy $0» y precio cerrado al aceptar; sin tarjeta: se paga al negocio · L225–236. → viaje/ViajeL.tsx:15
-- [x] **Tu dinero (`SalidasDeposito`)** · no confirma (devuelve), cancelar 24 h antes o más (devuelve), menos de 24 h (se cobra la mitad), la salida no sale · L237–243. → viaje/ViajeL.tsx:15
-- [x] **Barra inferior** (`Reserva · barra`) · «HOY PAGAS» / «SE RETIENE» / «PRECIO CERRADO» · botón «Continuar» / «Reservar» / «Pedir precio cerrado» / «Enviar» · falta · L250–258. → viaje/ViajeL.tsx:15
+- [~] **Tu dinero (`SalidasDeposito`)** · no confirma (devuelve), cancelar 24 h antes o más (devuelve), menos de 24 h (se cobra la mitad), la salida no sale · L237–243. → viaje/ViajeL.tsx:15 — las salidas del depósito van en gris bajo el total.
+- [~] **Barra inferior** (`Reserva · barra`) · «HOY PAGAS» / «SE RETIENE» / «PRECIO CERRADO» · botón «Continuar» / «Reservar» / «Pedir precio cerrado» / «Enviar» · falta · L250–258. → viaje/ViajeL.tsx:15 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Escritorio** · tres bloques, columna derecha con resumen, pago y botón · L262–283. → viaje/ViajeL.tsx:15
 - [x] **Hoja de tarjeta y 3DS** · L285–299. → viaje/ViajeL.tsx:15
 - [x] **Llave** (`useLlave`, S-65) · L22, L92. → viaje/ViajeL.tsx:15
-- [x] **Enviar (`reservarViajeAccion`)** · sin sesión → login; ok → `/viaje/{numero}`; si cambió la salida → paso 2; precio → refresca; tarjeta → marca · L88–105. → viaje/ViajeL.tsx:15
+- [~] **Enviar (`reservarViajeAccion`)** · sin sesión → login; ok → `/viaje/{numero}`; si cambió la salida → paso 2; precio → refresca; tarjeta → marca · L88–105. → viaje/ViajeL.tsx:15 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 
 #### viaje/acciones.ts (15 líneas, leído)
 - `reservarViajeAccion(negocio, f)` · exige origen y sesión; `reservarViaje` (retiene antes de guardar); si ok, `avisarViajeNuevo` (acciones.ts:8–15).
@@ -1660,24 +1660,24 @@ Convención: «Riel» = columna de escritorio (lg:); «Barra» = barra inferior 
 - [x] **Línea fija** (`linea`: de educación, deporte o fe) · L151. → inscribirme/InscribirmeL.tsx:20
 - [x] **Paso 2 · Fecha (iglesias con `b.fecha`)** · «FECHA QUE TE GUSTARÍA» (14 primeras; «Más fechas» muestra hasta 59) + «FRANJA» (`FRANJAS`) + texto «La oficina te confirma…» · L5–11 del bloque (líneas 160+n). → inscribirme/InscribirmeL.tsx:20
 - [x] **Paso 2 · Edad · cupos (bandas, `usaBanda`)** · opciones con su precio; «QUEDA N» / «LLENO» / «TU CUPO» · L12–14. → inscribirme/InscribirmeL.tsx:20
-- [x] **Paso 2 · Grupos (`necesitaGrupo`)** · opciones con etiqueta, «EMPIEZA … · TERMINA …» o «YA EMPEZÓ · TE UNES AHORA»; los llenos desactivados · L15–19. → inscribirme/InscribirmeL.tsx:20
+- [~] **Paso 2 · Grupos (`necesitaGrupo`)** · opciones con etiqueta, «EMPIEZA … · TERMINA …» o «YA EMPEZÓ · TE UNES AHORA»; los llenos desactivados · L15–19. → inscribirme/InscribirmeL.tsx:20 — un grupo lleno se puede escoger y el botón pasa a «Lista de espera».
 - [x] **Sin grupo o sin fecha** · texto «Empiezas cuando el lugar te confirme…» / «Todavía no hay grupos con fecha» · L20. → inscribirme/InscribirmeL.tsx:20
 - [x] **Lista de espera (`sinCupo`)** · «No hay cupo ahora. Si se abre uno, te lo ofrecemos y te lo guardan N horas» o «Estás en la lista… hay N antes que tú» / «Te ofrecieron un cupo: tómalo antes de que venza» · botón «Anotarme en la lista de espera» (`esperaAccion`) · L21–24. → inscribirme/InscribirmeL.tsx:20
 - [x] **Paso 3 · Resumen «RESUMEN»** · INSCRIPCIÓN/LUGAR TUYO, FECHA, GRUPO/EDAD, PARA, NIVEL, EQUIPO, PRECIO, TE LLEVAS (certificado), CONTRATO, CUOTA DE INSCRIPCIÓN, PRIMERA CLASE · L30–38. → inscribirme/InscribirmeL.tsx:20
 - [x] **Texto de «En el lugar»** (lo que se paga en la escuela, con plan o sin plan) · L45–47. → inscribirme/InscribirmeL.tsx:20
 - [x] **Pago (`ResumenPago`)** · matrícula retenida hoy (se descuenta del total); «En el lugar» · L48–57. → inscribirme/InscribirmeL.tsx:20
 - [x] **Tarjeta de la matrícula** · L54–56. → inscribirme/InscribirmeL.tsx:20
-- [x] **Tu matrícula (`SalidasDeposito`)** · no hay cupo o no contestan (libera); te proponen otro grupo (libera); cancelar antes de empezar (devuelve); cancelar después de empezar (se queda la escuela); el grupo no abre (devuelve) · L59–64. → inscribirme/InscribirmeL.tsx:20
+- [~] **Tu matrícula (`SalidasDeposito`)** · no hay cupo o no contestan (libera); te proponen otro grupo (libera); cancelar antes de empezar (devuelve); cancelar después de empezar (se queda la escuela); el grupo no abre (devuelve) · L59–64. → inscribirme/InscribirmeL.tsx:20 — las salidas del depósito van en gris bajo el total.
 - [x] **Plan de pagos** (solo curso con `plan` y grupo elegido) · switch «Pagar el resto en N pagos sin intereses» · al activar aparecen las cuotas con fechas y checkbox «Acepto este plan por escrito» (obligatorio) · L67–81. → inscribirme/InscribirmeL.tsx:20
-- [x] **BUENO SABER** · lo que va aparte, cancelar gratis antes de empezar, contrato de la membresía, identificación el primer día · L82–91. → inscribirme/InscribirmeL.tsx:20
+- [~] **BUENO SABER** · lo que va aparte, cancelar gratis antes de empezar, contrato de la membresía, identificación el primer día · L82–91. → inscribirme/InscribirmeL.tsx:20 — sin tarjeta aparte: en gris bajo el total.
 - [x] **Avisos (switch SMS)** · activado por defecto · L92–100. → inscribirme/InscribirmeL.tsx:20
 - [x] **Error** (`data-insc-error`) · `role="alert"` · L100. → inscribirme/InscribirmeL.tsx:20
 - [x] **Aviso de tope** (`b.tope`) · «ya recibió las solicitudes de este mes en la app: llama a la oficina» (bloquea enviar) · L112. → inscribirme/InscribirmeL.tsx:20
-- [x] **Barra inferior** (`Inscripción · barra`) · «HOY PAGAS» con matrícula · «TOTAL …» · botón «Continuar» / «Enviar solicitud» / «Agregar tarjeta» · falta · L115–121. → inscribirme/InscribirmeL.tsx:20
+- [~] **Barra inferior** (`Inscripción · barra`) · «HOY PAGAS» con matrícula · «TOTAL …» · botón «Continuar» / «Enviar solicitud» / «Agregar tarjeta» · falta · L115–121. → inscribirme/InscribirmeL.tsx:20 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Escritorio** · tres bloques (Para quién, Grupo, Antes de enviar) + columna derecha · L123–145. → inscribirme/InscribirmeL.tsx:20
 - [x] **Hoja de tarjeta y 3DS** · L146–153. → inscribirme/InscribirmeL.tsx:20
 - [x] **Llave** (`useLlave`, S-65) · L51, L81. → inscribirme/InscribirmeL.tsx:20
-- [x] **Enviar (`inscribirmeAccion`)** · sin sesión → login; ok → `/insc/{numero}`; error de precio → refresca y el plan se vuelve a aceptar; tarjeta → marca; si cambió el grupo → paso 2 · L72–91. → inscribirme/InscribirmeL.tsx:20
+- [~] **Enviar (`inscribirmeAccion`)** · sin sesión → login; ok → `/insc/{numero}`; error de precio → refresca y el plan se vuelve a aceptar; tarjeta → marca; si cambió el grupo → paso 2 · L72–91. → inscribirme/InscribirmeL.tsx:20 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Anotarme en la lista de espera (`esperaAccion`)** · sin sesión → login; ok → marca «anotado» · L92–100. → inscribirme/InscribirmeL.tsx:20
 
 #### inscribirme/acciones.ts (28 líneas, leído)
@@ -1857,7 +1857,7 @@ Ver sección 0. Acciones de servidor (`acciones-reserva.ts`): `horasMesa` (horas
 
 #### Riel desktop (RsvRiel, L210 · «Ficha · reservaciones · tu mesa»)
 - [x] **Tu mesa (filas)** · siempre · FECHA, HORA, PERSONAS, ÁREA (con «—» si falta) · :211-216 → PestMesa.tsx:77
-- [x] **Botón «Continuar» / «Elige una hora» / «¿Cuántos son?»** · deshabilitado sin hora o si `ocupado` · `continuar` (sin sesión → `/entrar?volver=…`; con sesión → `retenerMesa` → `/n/{id}/reservar?hold=…`) · :217 → PestMesa.tsx:77
+- [~] **Botón «Continuar» / «Elige una hora» / «¿Cuántos son?»** · deshabilitado sin hora o si `ocupado` · `continuar` (sin sesión → `/entrar?volver=…`; con sesión → `retenerMesa` → `/n/{id}/reservar?hold=…`) · :217 → PestMesa.tsx:77 — el botón dice reservar o lo que falta, sin «Continuar» (limpio/PestMesa.tsx).
 - [x] **Nota del riel** · `railNote` (auto: «confirmada al instante» / solicitud: «responde en unos N min») · :218 → PestMesa.tsx:77
 - [x] **Políticas (riel)** · siempre · :219 → PestMesa.tsx:77
 
@@ -1871,7 +1871,7 @@ Se muestra en la ficha (`Ficha.tsx:599` móvil, `:724` desk) y en la nueva (`Fic
 
 #### Barra de abajo (RsvBarra, L251 · «Ficha · barra de pedido», `lg:hidden`)
 Sale solo con `tab === "rsv"` (Ficha.tsx:759).
-- [x] **Barra de reserva** · fecha y hora elegidas (o «Reservar mesa») · subtítulo (personas, área, tarjeta en garantía o sin depósito) · botón «Continuar» / «¿Cuántos son?» / «Elige una hora» → `continuar` · :253-259 → PestMesa.tsx:92
+- [~] **Barra de reserva** · fecha y hora elegidas (o «Reservar mesa») · subtítulo (personas, área, tarjeta en garantía o sin depósito) · botón «Continuar» / «¿Cuántos son?» / «Elige una hora» → `continuar` · :253-259 → PestMesa.tsx:92 — el botón dice reservar o lo que falta, sin «Continuar» (limpio/PestMesa.tsx).
 
 #### Estados y avisos
 - [x] **Cargando** · `cargando` · sin «sin mesas» mientras llegan las horas · :229, :193 → PestMesa.tsx:22
@@ -1947,7 +1947,7 @@ Ver sección 0. Acciones: `agregar` guarda en localStorage `tl-mercado` (un solo
 - [x] **Mercado lleno (tope del mes)** · `mp.lleno` (Gratis que llegó a su tope) · «Este mercado no toma más pedidos en línea este mes. Ve directo[o llama].» (`data-merc-lleno`) · :123-124, :146 → PestMercado.tsx:22
 - [x] **Al por mayor (MayCatalogo)** · `may` (el negocio vende cajas) · ver sección 10 · :147 → PestMercado.tsx:60
 - [x] **Tu pedido del mercado** · `mio` con líneas · botón completo que abre `/n/{id}/mercado»; «TU PEDIDO · N ARTÍCULOS», «Estimado $X», «Lo que va por peso se cobra al pesar» si hay peso · :127-141, :148 → PestMercado.tsx:35
-- [x] **Notas (hasta 4)** · hay productos · tarjeta de nota por modo: «Pesan…», «se retiene el estimado + 10 %», «Si algo no hay, te preguntan», EBT, 21+ · :149, :73-77 → PestMercado.tsx:51
+- [~] **Notas (hasta 4)** · hay productos · tarjeta de nota por modo: «Pesan…», «se retiene el estimado + 10 %», «Si algo no hay, te preguntan», EBT, 21+ · :149, :73-77 → PestMercado.tsx:51 — las notas están en «Antes de ir» (limpio/Partes.tsx).
 - [x] **Secciones de productos (Fila)** · por sección (las que no tienen sección caen en «OTROS») · fila: foto, nombre, meta (SE COBRA LO QUE PESE, SE ACABÓ HOY, 21+, SOLO EN LA TIENDA, EN TU PEDIDO n), precio (/lb, «LISTO PARA LLEVAR»), precio tachado si hay oferta · tocar abre la hoja · botón «Agregar» (si puede pedir) o «Cómo llegar» (si no y no está agotado) · agotado se ve a 60 % · :102-118, :151-156 → PestMercado.tsx:41
 
 #### Resumen (MeResumen, L347 · «Productos» / «Resumen · productos»)
@@ -1984,15 +1984,15 @@ Abre desde `abrir` (tocar la fila o «Agregar») o desde Tu pedido para editar (
 - [~] **Barra del mayorista (móvil, MeBarra)** · «Ficha · barra del mayorista» · con cajas: total de mayoreo y «Mínimo $X» · «Ordenar» · :431-437 → barraMercado (PestMercado.tsx:129) con textos nuevos; no sale mientras la pestaña de productos está abierta.
 
 #### Columna de pedido (MeRiel, L406 · desk)
-- [x] **Columna de mayoreo** · `may` y no lleno · «Pide por caja» o total · riel (RECOGER, ENVÍO, MÍNIMO) · «Ordenar» (sin cajas: `onCta`, va a la pestaña) · :408-414 → PestMercado.tsx:136
-- [x] **Columna de menudeo** · sin mayoreo · «Estimado $X» / «Pide para recoger» / «Ve directo» · riel (RECOGER, ENVÍO, PAGO) · «Ver pedido» (si hay) o «Ordenar» (`ord`) o «Cómo llegar» · :416-425 → PestMercado.tsx:136
+- [~] **Columna de mayoreo** · `may` y no lleno · «Pide por caja» o total · riel (RECOGER, ENVÍO, MÍNIMO) · «Ordenar» (sin cajas: `onCta`, va a la pestaña) · :408-414 → PestMercado.tsx:136 — los datos ya no van en la columna: en la caja «Hoy».
+- [~] **Columna de menudeo** · sin mayoreo · «Estimado $X» / «Pide para recoger» / «Ve directo» · riel (RECOGER, ENVÍO, PAGO) · «Ver pedido» (si hay) o «Ordenar» (`ord`) o «Cómo llegar» · :416-425 → PestMercado.tsx:136 — los datos ya no van en la columna: en la caja «Hoy».
 - Ficha.tsx:520 (aside desde 1100 px).
 
 #### Mercado en la ficha nueva (MeMenu, L166 · «Ficha · productos», `data-menu="c"`)
 Montado en `FichaNueva.tsx:207` (menú «C», con fotos).
 - [x] **Chips de sección («Todo» + secciones)** · más de una sección · filtra por sección (estado local) · :185-188 → PestMercado.tsx:41
 - [x] **Lo más pedido** · sección «Todo» y `pop` no vacío · MenuTile con foto · «+» y «−» · :189-196 → PestMercado.tsx:41
-- [x] **Tarjetas por sección** · MenuItemRow con tags (AGOTADO, SOLO EN LA TIENDA, 21+, precio por libra, LISTO PARA LLEVAR, EBT) · :197-207 → PestMercado.tsx:41
+- [~] **Tarjetas por sección** · MenuItemRow con tags (AGOTADO, SOLO EN LA TIENDA, 21+, precio por libra, LISTO PARA LLEVAR, EBT) · :197-207 → PestMercado.tsx:41 — EBT ya no sale en la tarjeta: en la hoja del producto.
 - [x] **+ directo** · producto por unidad, sin grupos, sin otro mercado en el carrito, no peso · agrega 1 más (`agregar`) · si no, abre la hoja · :170-171 → PestMercado.tsx:41
 - [x] **− (menos)** · dos líneas del mismo producto → abre «Tu pedido» · si es directo, resta 1 · si no, quita el producto · :173 → PestMercado.tsx:41
 - [~] **Notas y barra (móvil)** · :208-209 → Las notas están en la pestaña; la barra de abajo no sale en esa pestaña (FichaLimpia.tsx:307).
@@ -2102,7 +2102,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/Dealer.tsx`. Gancho `useDea
 #### Pestaña (DlTab, L84 · «Ficha · autos» / «· desktop»)
 - [x] **Tarjeta de arriba (Top)** · siempre · «¿CUÁNTO PAGO EN TOTAL?» (vende: precio + impuesto + placas + cargo), «¿EL PRECIO ES EL TOTAL?» (no vende) o «¿ME GARANTIZAN LA APROBACIÓN?» (financiamiento: «No, nadie puede») · :54-56 → PestAutos.tsx:30
 - [x] **Sello del dealer (top2)** · sello «pa_dealer» · «Verificada por To’Latino con el registro público» · :57-58 → PestAutos.tsx:30
-- [x] **Notas (hasta 4)** · línea fija del negocio; «Cada carro dice millaje, título, historial y el total en la puerta» (vende); «Placas aparte» (si ningún carro trae placas); ITIN (`itin`); «Te llevan el carro a tu casa» (`casa`); NO OBLIGATORIA (financiamiento); sellos; «Pedir la prueba o la cita es gratis y no te compromete»; y solo si no es Pro: «Pide la prueba de manejo o la cita aquí, o llama al lugar» · :60-68 → PestAutos.tsx:30
+- [~] **Notas (hasta 4)** · línea fija del negocio; «Cada carro dice millaje, título, historial y el total en la puerta» (vende); «Placas aparte» (si ningún carro trae placas); ITIN (`itin`); «Te llevan el carro a tu casa» (`casa`); NO OBLIGATORIA (financiamiento); sellos; «Pedir la prueba o la cita es gratis y no te compromete»; y solo si no es Pro: «Pide la prueba de manejo o la cita aquí, o llama al lugar» · :60-68 → PestAutos.tsx:30 — las notas están en «Antes de ir» (limpio/Partes.tsx).
 - [x] **Lista de carros y servicios** · secciones (carros de la pestaña + servicios por sección) · `can` = Pro o `pide` · tocar un carro abre la hoja (Pro) o pide la prueba (no Pro → `/n/{id}/ver?item=`) · vacío: «Ahora no tiene carros a la vista en To’Latino: pregunta en el lote.» · :70-89 → PestAutos.tsx:30
 - [x] **Botón del carro** · «Prueba de manejo» (lote o prueba) o «Pedir oferta» / «Pedir precalificación» / «Pedir cita» según el servicio; «Ver en la subasta» (subasta, Pro) · :40-41, :44 → PestAutos.tsx:30
 
@@ -2111,7 +2111,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/Dealer.tsx`. Gancho `useDea
 - [x] **Precio** · `price` (precio de lista) · :40 → PestAutos.tsx:25
 
 #### Riel desktop (DlRiel, L173)
-- [x] **Columna «Desde»** · `desde`, `td` (datos, solo Pro), línea fija, botón `cta` · Kit4i Riel · :173-175, :72-77 → FichaLimpia.tsx:144
+- [~] **Columna «Desde»** · `desde`, `td` (datos, solo Pro), línea fija, botón `cta` · Kit4i Riel · :173-175, :72-77 → FichaLimpia.tsx:144 — los datos ya no van en la columna: en la caja «Hoy».
 
 #### Barra móvil (DlBarra, L176)
 - [x] **Barra inferior** · sin hoja abierta · desde, `sub` (SIN CRÉDITO / CON ITIN / ciudad), botón `cta` · :176-179 → Está en la vista nueva.
@@ -2148,7 +2148,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/Inmueble.tsx`. Gancho `useI
 
 #### Pestaña (InmTab, L108 · «Ficha · bienes raíces» / «· desktop»)
 - [x] **Tarjeta de arriba (Top)** · siempre · «¿CUÁNTO NECESITO?» (venta), «¿ME GARANTIZAN LA APROBACIÓN?» (préstamos), «¿CUESTA LA ORIENTACIÓN?» (derechos; «No, es gratis» si todo es gratis), «¿EL PRECIO ES EL TOTAL?» (servicios, almacén, locales), «¿PIDEN SEGURO SOCIAL?» (renta, cuartos: «No» o «Sí, o ITIN») · :73-77 → PestCasas.tsx:25
-- [x] **Notas (hasta 4)** · línea fija; renta/cuarto: papeles (y «no piden seguro social» si aplica) y «NO PAGUES» (`NO_PAGUES`); venta sin comisión; NMLS (préstamos, con licencia verificada); sellos; «Precalificar…» o «Pedir una visita o una cita es gratis…»; no Pro: «Pide la visita o la cita aquí, o llama al lugar» · :79-86 → PestCasas.tsx:25
+- [~] **Notas (hasta 4)** · línea fija; renta/cuarto: papeles (y «no piden seguro social» si aplica) y «NO PAGUES» (`NO_PAGUES`); venta sin comisión; NMLS (préstamos, con licencia verificada); sellos; «Precalificar…» o «Pedir una visita o una cita es gratis…»; no Pro: «Pide la visita o la cita aquí, o llama al lugar» · :79-86 → PestCasas.tsx:25 — las notas están en «Antes de ir» (limpio/Partes.tsx).
 - [x] **Lista de propiedades** · secciones: CUARTOS o PARA RENTAR (renta), EN VENTA (venta), y servicios por sección · tocar una propiedad: Pro → hoja; no Pro → `/n/{id}/ver?item=` · vacío: «No publica sus servicios…» (sin propiedades por tipo) o «Ahora no tiene propiedades disponibles…» · :109-116 → PestCasas.tsx:25
 - [x] **Pie de vivienda justa (pie)** · hay propiedades · «Igualdad de oportunidad en la vivienda» + nota de animales de servicio + enlace «Creo que me discriminaron» → `/soporte/discriminacion?negocio=…` · :28-37, :114 (y en el resumen :185, la hoja :177) → PestCasas.tsx:25
 
@@ -2165,7 +2165,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/Inmueble.tsx`. Gancho `useI
 - [~] **Resumen** · `primeros` · top (Pro) · pie vivienda justa (si hay propiedades) · «Pide la visita o la cita aquí, o llama al lugar» (no Pro) · «Ver todo» · :182-186 → Resumen con carrusel, 2 servicios y vivienda justa; la tarjeta de arriba sale solo en la pestaña (PestCasas.tsx:34).
 
 #### Riel desktop (InmRiel, L187) y barra móvil (InmBarra, L190)
-- [x] **Riel** · `desde`, `td` (Pro), línea fija, `cta` · :187-189 → FichaLimpia.tsx:144
+- [~] **Riel** · `desde`, `td` (Pro), línea fija, `cta` · :187-189 → FichaLimpia.tsx:144 — los datos ya no van en la columna: en la caja «Hoy».
 - [~] **Barra móvil** · sin hoja · `desde`, `sub` (N DISPONIBLES · SIN SEGURO SOCIAL; LIBRE DESDE; CON ITIN · ENGANCHE DESDE x %), `cta` · :190-193 → La barra enseña «Desde» y el primer dato de la columna, no el subtítulo de antes (FichaLimpia.tsx:150).
 
 #### Botón principal (cta, L95-97) y «Desde» (L88-93)
@@ -2211,7 +2211,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/apartar/Apartar.tsx`. Sin g
 #### Paso 0 «Tu apartado»
 - [x] **Tarjeta del apartado** · siempre · «Tu apartado» (o «Tu encargo») · N artículos · total · «Ves el total antes de pagar» o «Pagas en la caja…» · «Editar» → vuelve a la tienda · :153-161 → apartar/ApartarL.tsx:16
 - [x] **Líneas (artículos)** · `TD` (todas) · nombre, talla, cantidad, precio, encargo, personalizado (texto entre comillas y fotos) · «Solo queda 1» / «Solo quedan N» / «Se agotó. Quítalo para seguir.» · «Dejar N» (si hay menos de lo apartado) · «Quitar» · :162-177 → apartar/ApartarL.tsx:16
-- [x] **Vacío** · `TD` vacío · «No tienes nada apartado en esta tienda.» (el botón de continuar queda deshabilitado) · :164, :118 → apartar/ApartarL.tsx:16
+- [~] **Vacío** · `TD` vacío · «No tienes nada apartado en esta tienda.» (el botón de continuar queda deshabilitado) · :164, :118 → apartar/ApartarL.tsx:16 — sin «Continuar»: el botón dice lo que falta.
 - [x] **Plan (abono y cuotas)** · `conPlan` (todo lo apartado va en plan, con tarjeta) · «Abono hoy (se retiene)», pagos por día, total sin intereses · :181-188 → apartar/ApartarL.tsx:16
 - [x] **Acuerdo del plan** · `conPlan` · texto del acuerdo (`terminos`), tarjeta del abono (cambiar o agregar), checkbox «Leí el acuerdo y lo acepto» · :189-196 → apartar/ApartarL.tsx:16
 - [x] **Cómo lo recibes (radios)** · puede enviar (tiene envío y pago) y no es plan · «Lo recojo en la tienda» (Gratis; pagas al recoger o ahora) / «Envío a tu casa» (costo de envío, «Llega en N días · con tarjeta») · :197-205 → apartar/ApartarL.tsx:16
@@ -2230,11 +2230,11 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/apartar/Apartar.tsx`. Sin g
 - [x] **Antes de enviar (encargo)** · `data-encargo-condiciones` · «Lo recoges», «Total con impuesto», «Se cobra», «La tienda contesta antes del», «Cancelas gratis hasta el» · :271-285 → apartar/ApartarL.tsx:16
 - [x] **Resumen** · filas ARTÍCULOS, CÓMO, CUÁNDO, TE LO GUARDAN, PAGO (o las variantes de encargo, plan y envío) · :299-305, :286-287 → apartar/ApartarL.tsx:16
 - [x] **Resumen de pago (ResumenPago)** · líneas por artículo, «Impuesto» (si hay cuenta), «Envío», total («En la caja» o «Total») y «HOY SE RETIENE / PAGO» según caso · :305-310 → apartar/ApartarL.tsx:16
-- [x] **Bueno saber** · lista por caso (encargo, envío, ahora, caja) · :311-316 → apartar/ApartarL.tsx:16
+- [~] **Bueno saber** · lista por caso (encargo, envío, ahora, caja) · :311-316 → apartar/ApartarL.tsx:16 — sin tarjeta aparte: en gris bajo el total.
 
 #### Barra de abajo (móvil) y aside (desk)
 - [x] **Total de hoy** · «HOY PAGAS $0» / «SE RETIENE» / «EN LA CAJA $X» · leyenda «SE COBRA AL CONFIRMAR», «SE COBRA AL ENVIARLO», «SE COBRA AL ENTREGAR» · :338-340 → apartar/ApartarL.tsx:16
-- [x] **Botón Continuar / Apartar / Enviar encargo / Aceptar y apartar** · paso 0 y 1 «Continuar»; paso 2 envía · deshabilitado si falta algo · :341 → apartar/ApartarL.tsx:16
+- [~] **Botón Continuar / Apartar / Enviar encargo / Aceptar y apartar** · paso 0 y 1 «Continuar»; paso 2 envía · deshabilitado si falta algo · :341 → apartar/ApartarL.tsx:16 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
 - [x] **Falta (texto)** · `miss` · «Tu apartado está vacío», «Un artículo ya no tiene tantos», «Quita lo agotado», «Elige cuándo pasas», «La dirección del envío», «Tu tarjeta», «Acepta el acuerdo del plan», «Calculando el total» · :118, :343 → apartar/ApartarL.tsx:16
 - [x] **Solo falta la tarjeta** · `soloTarjeta` · el botón abre la hoja de tarjeta (Agregar tarjeta / Elegir tarjeta) · :120, :341, :361 → apartar/ApartarL.tsx:16
 - [x] **Errores** · `errorBox`: texto del servidor (role=alert) y «Corregir» si un artículo o día del encargo cambió (quita la línea y vuelve a la tienda) · :317-321 → apartar/ApartarL.tsx:16
@@ -2260,7 +2260,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/rentar/Rentar.tsx`. Sin gan
 - [x] **¿Cuándo la recoges?** · siempre · días con horario (hoy, mañana o día; 24 horas, hasta la hora de cierre o rango) · «El negocio no abre en los próximos días. Llámalo.» si vacío · :103-111 → rentar/RentarL.tsx:11
 - [x] **Tarjeta (se cobra al recoger)** · `o.tarjeta` y `pago` · «Agregar tu tarjeta» / «Elegir tu tarjeta» · si el banco la rechazó: «TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA» · «HOY NO SE COBRA NADA» · abre MetodoPago (guardar siempre) · :112-120 → rentar/RentarL.tsx:11
 - [x] **Sin renta en la app** · no `o.tarjeta` o sin pago · «Este negocio todavía no renta en la app. Llámalo para apartarla.» · :120 → rentar/RentarL.tsx:11
-- [x] **Cómo se cobra (5 pasos)** · siempre · hoy no se cobra nada; al recogerla se cobra la renta y se retiene el depósito; devolución y depósito; días tarde (24 h para decir si no estás de acuerdo; si callas, se cobra) · sin depósito: textos «se arregla en el local»; vehículo: licencia y 21+, millas incluidas y milla de más · :55-68, :121-125 → rentar/RentarL.tsx:11
+- [~] **Cómo se cobra (5 pasos)** · siempre · hoy no se cobra nada; al recogerla se cobra la renta y se retiene el depósito; devolución y depósito; días tarde (24 h para decir si no estás de acuerdo; si callas, se cobra) · sin depósito: textos «se arregla en el local»; vehículo: licencia y 21+, millas incluidas y milla de más · :55-68, :121-125 → rentar/RentarL.tsx:11 — en gris bajo el total; lo del vehículo, en «Para manejarlo» (rentar/RentarL.tsx).
 - [x] **Nota de retención** · con depósito · «Lo retenido no es un cobro: el depósito vuelve a tu tarjeta…» · :124 → rentar/RentarL.tsx:11
 - [x] **Barra (móvil) y bloque (desk)** · siempre · «TE FALTA · …» (fecha, tarjeta), «HOY NO SE COBRA NADA», botón: «Agregar/Elegir tarjeta» (si solo falta la tarjeta) o «Apartar · $X al recoger» → `apartarLaRenta` → `/renta/{numero}` · :71-77, :129, :127 → rentar/RentarL.tsx:11
 - [x] **Error** · role=alert (texto del servidor; si la tarjeta falla, marca la tarjeta declinada; si cambió el precio, relee y avisa) · :126, :52-54 → rentar/RentarL.tsx:11
@@ -2279,7 +2279,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/plan/Plan.tsx`. Sin gancho 
 - [x] **Qué quieres que revisen (opcional, 300)** · siempre · :115-120 → plan/PlanL.tsx:14
 - [x] **Cómo entrar si no estás (100)** · siempre · :121-124 → plan/PlanL.tsx:14
 - [x] **Tarjeta del plan** · `o.tarjeta` y `pago` · «SE COBRA $X CADA MES · HOY NADA» (o «…EL DÍA DE CADA VISITA») · «Elige tu tarjeta» · declinada: «TU BANCO LA RECHAZÓ…» · sin tarjeta en app: «Este negocio todavía no cobra planes en la app. Llámalo para empezar.» · :125-133 → plan/PlanL.tsx:14
-- [x] **Cómo funciona (4 puntos)** · siempre · visitas el mismo día en franja de 2 h · primer cobro (fecha) y luego cada mes · si no llegan, la visita se repone una vez al mes sin costo · cambiar o cancelar desde el plan · :134-137, :59-65 → plan/PlanL.tsx:14
+- [~] **Cómo funciona (4 puntos)** · siempre · visitas el mismo día en franja de 2 h · primer cobro (fecha) y luego cada mes · si no llegan, la visita se repone una vez al mes sin costo · cambiar o cancelar desde el plan · :134-137, :59-65 → plan/PlanL.tsx:14 — sin tarjeta aparte: en gris bajo el total.
 - [x] **Barra (móvil) y bloque (desk)** · «TE FALTA · …» (casa, compatibilidad, día, tarjeta) · «HOY NO SE COBRA NADA · CANCELAS CUANDO QUIERAS» · «Próximo cobro» (`data-pieza="plan-cobro"`, sin plan mensual) · botón «Empezar el plan · $X/mes» → `empezarElPlan` → `/plan/{numero}` (`?bajo=1` si aplica) · :66-73, :141, :139 → plan/PlanL.tsx:14
 - [x] **Error y precio vigente** · role=alert; si el precio cambió, se enseña el nuevo · :138, :56 → plan/PlanL.tsx:14
 - [x] **Hoja de tarjeta** · MetodoPago con «Se cobra cada mes el mismo día. Cancelas cuando quieras.» · :144-147 → plan/PlanL.tsx:14
@@ -2299,7 +2299,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/pieza/Pieza.tsx`. Sin ganch
 - [x] **Sobre tu pedido (preguntas del servicio)** · el servicio tiene preguntas · `PreguntasServicio` · :134-137 → pieza/PiezaL.tsx:13
 - [x] **Fotos (opcional, máx. PZ_FOTOS_MAX)** · sube (sin sesión → entrar) · quitar · aviso «Que no se vea la placa en las fotos» · :138-147 → pieza/PiezaL.tsx:13
 - [x] **¿A quién se lo mandas? (hasta maxN)** · lista de negocios de piezas (`cands`), con foto, millas o «Misma ciudad» · «el de la ficha» para el negocio actual · desactivado si no atiende la pregunta o si ya llegó al máximo («Ya elegiste N») · «Todos son de tu ciudad. Guarda un lugar en Mi cuenta para ver las millas.» · sin negocios: «Ahora no hay negocios de piezas que reciban esta pregunta» / «Por ahora no hay negocios para elegir.» · :148-160 → pieza/PiezaL.tsx:13
-- [x] **Cómo funciona (3 puntos)** · siempre · cada negocio responde en N horas; el precio vale N horas; apartas y pagas en caja · :161-165, :67-69 → pieza/PiezaL.tsx:13
+- [~] **Cómo funciona (3 puntos)** · siempre · cada negocio responde en N horas; el precio vale N horas; apartas y pagas en caja · :161-165, :67-69 → pieza/PiezaL.tsx:13 — ahora es la lista «Es gratis» de tres puntos y su línea gris (limpio/Pide.tsx, GratisL).
 - [x] **Barra (móvil) y bloque (desk)** · «TE FALTA · …» · botón «Preguntar por la pieza» o «Preguntar precio» (llantas) → `preguntarPieza` → `/pre/{numero}` · deshabilitado si falta algo o apagado · :168-173, :181, :182 → pieza/PiezaL.tsx:13
 - [x] **Error** · role=alert · :165 → pieza/PiezaL.tsx:13
 - [x] **Hoja de vehículo (HojaVehiculo)** · vin obligatorio si la pregunta lo pide · :183 → pieza/PiezaL.tsx:13
@@ -2310,7 +2310,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/pieza/Pieza.tsx`. Sin ganch
 Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/ver/`. Sin gancho. Página `ver/page.tsx`: sin `?item=` → `/n/{id}`; si ya hay visita viva → `/vis/{numero}`.
 
 #### Visita.tsx (`Visita`, L42 · «APP-NEG-VISITA» móvil / desktop)
-- [x] **Tarjeta del bien** · siempre · nombre, «Apartado en persona», precio (Para mudarte, En la puerta o Precio) · «Cambiar» → vuelve a la ficha · :90-98 → ver/VisitaL.tsx:13
+- [~] **Tarjeta del bien** · siempre · nombre, «Apartado en persona», precio (Para mudarte, En la puerta o Precio) · «Cambiar» → vuelve a la ficha · :90-98 → ver/VisitaL.tsx:13 — sin botón «Cambiar»: se vuelve con la flecha.
 - [x] **Día y hora (ElegirHora)** · no bloqueado · días con horas libres; horas con «QUEDAN n», «LIBRE» o «TOMADA» (no se pueden elegir) · :106-118 → ver/VisitaL.tsx:13
 - [x] **Bloqueado** · `tope` (ya se usaron las solicitudes del mes), `pausa` (no recibe solicitudes) o sin horas · texto según caso («Llama al lugar: te dicen las horas.») + botón «Llamar» si hay teléfono · :108-114 → ver/VisitaL.tsx:13
 - [x] **Nota de llamada** · llamada (cita telefónica) · «Es la hora en que te llaman…» · :117 → ver/VisitaL.tsx:13
@@ -2318,13 +2318,13 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/ver/`. Sin gancho. Página 
 - [x] **Línea fija del negocio** · siempre · :89, :127 → ver/VisitaL.tsx:13
 - [x] **Resumen (paso 2)** · PROPIEDAD / CARRO / SERVICIO, DÍA o TE LLAMAN, DÓNDE, precio · :134-139 → ver/VisitaL.tsx:13
 - [x] **Cómo se paga (ResumenPago)** · «HOY PAGAS $0» · «Si la rentas o compras» / «Si lo compras» / «Si lo tomas» / «En el lugar» · :140-146 → ver/VisitaL.tsx:13
-- [x] **Bueno saber** · línea fija, «No piden seguro social», «Lo que piden», «Los papeles se llevan en persona», NO PAGUES, dirección al confirmar, «Cancelar es gratis, con un toque» · lote: SIN_MOVERLO · prueba de manejo: licencia y checkbox «Tengo licencia vigente» obligatorio · :147-164 → ver/VisitaL.tsx:13
+- [~] **Bueno saber** · línea fija, «No piden seguro social», «Lo que piden», «Los papeles se llevan en persona», NO PAGUES, dirección al confirmar, «Cancelar es gratis, con un toque» · lote: SIN_MOVERLO · prueba de manejo: licencia y checkbox «Tengo licencia vigente» obligatorio · :147-164 → ver/VisitaL.tsx:13 — sin tarjeta aparte: en gris bajo el total.
 - [x] **Carro a cambio (trade-in, toggle)** · el negocio lo acepta (`trade`) · año (4), millas (con validación), marca, modelo · :167-175 → ver/VisitaL.tsx:13
 - [x] **Nota (200)** · todo menos Bienes Raíces (`rubro`) · :176-182 → ver/VisitaL.tsx:13
 - [x] **Avisos (SMS, toggle)** · «Te avisamos en Avisos cuando confirmen y 2 horas antes de ir» (o de la llamada) · :183 → ver/VisitaL.tsx:13
 - [x] **Pie de vivienda justa** · solo visita de propiedad (`que` visita), paso 2 y no bloqueado · :195, :212 → ver/VisitaL.tsx:13
-- [x] **Barra (móvil)** · no bloqueado · «HOY PAGAS $0» · botón «Continuar» / «Enviar solicitud» → `pedirVisitaAccion` → `/vis/{numero}` · :198-204 → ver/VisitaL.tsx:13
-- [x] **Errores** · role=alert · precio cambió → refresca (`refrescar`) · hora tomada → vuelve al paso 1 · :74-77, :186 → ver/VisitaL.tsx:13
+- [~] **Barra (móvil)** · no bloqueado · «HOY PAGAS $0» · botón «Continuar» / «Enviar solicitud» → `pedirVisitaAccion` → `/vis/{numero}` · :198-204 → ver/VisitaL.tsx:13 — una sola página, sin pasos ni «Continuar»; el botón dice lo que falta.
+- [~] **Errores** · role=alert · precio cambió → refresca (`refrescar`) · hora tomada → vuelve al paso 1 · :74-77, :186 → ver/VisitaL.tsx:13 — ya no hay paso al que volver: el aviso sale junto al botón, en la misma página.
 - [x] **Desktop (aside)** · resumen, pago y botón «Enviar solicitud» · :206-227 → ver/VisitaL.tsx:13
 - [x] **Sin sesión** · enviar → `/entrar?volver=…` · :67 → ver/VisitaL.tsx:13
 - Cada paso del móvil se cambia con el botón de atrás del encabezado (StepHeader) · :191-192
@@ -2337,7 +2337,7 @@ Ruta: `/home/user/tolatino/apps/web/app/(app)/n/[id]/ver/`. Sin gancho. Página 
 ### 21. PedidoMercado.tsx y PedidoMayoreo.tsx (rutas `/n/{id}/mercado` y `/n/{id}/mercado?may=1`)
 
 NOTA: estos dos archivos NO se leyeron completos (solo grep de exports y atributos). Lo que sigue sale de la grep; falta la lista de funciones detallada.
-- [x] **PedidoMercado (pantalla del pedido de mercado)** · `mercado/page.tsx` sin `?may=1` y con datos del mercado (si no, `/n/{id}`) · export `PedidoMercado({o, es, yo, pago})` (PedidoMercado.tsx:37) · secciones: «Pedido del mercado · tu pedido» (:155), «· cuándo» (:194), «· revisa» (:206), barra «· barra» (:256); pantalla `APP-NEG-MERC-PEDIDO` (:245); aviso «te falta» `data-te-falta` (:261) → mercado/MercadoL.tsx:18
+- [~] **PedidoMercado (pantalla del pedido de mercado)** · `mercado/page.tsx` sin `?may=1` y con datos del mercado (si no, `/n/{id}`) · export `PedidoMercado({o, es, yo, pago})` (PedidoMercado.tsx:37) · secciones: «Pedido del mercado · tu pedido» (:155), «· cuándo» (:194), «· revisa» (:206), barra «· barra» (:256); pantalla `APP-NEG-MERC-PEDIDO` (:245); aviso «te falta» `data-te-falta` (:261) → mercado/MercadoL.tsx:18 — la cantidad se cambia ahí mismo (mercado/MercadoL.tsx).
 - [x] **PedidoMayoreo (pedido por caja)** · `mercado/page.tsx?may=1` · si no hay catálogo o el mes está lleno → `/n/{id}` (page.tsx:22-23) · export `PedidoMayoreo({cat, es, yo, pago, comprador})` (PedidoMayoreo.tsx:34) · líneas `data-linea` (:120), «Mayoreo · tarjeta» (:167), barra «Pedido al por mayor · barra» (:208), hoja «Mayoreo · datos de tu negocio» (:245); pantalla `APP-NEG-MAY-PEDIDO` (:196) → mercado/MayoreoL.tsx:22
 - [x] **Pago** · la página pasa tarjetas y llave solo si el modo de pago no está apagado y el mercado cobra con tarjeta (page.tsx:25, :31) → mercado/MercadoL.tsx:18
 
@@ -2518,7 +2518,7 @@ Visita · prueba en casa -> (sin prueba)
 
 ## visita/ (Visita, CambiarHora, VisitaGarantia)
 ### Visita
-- [x] servicio con foto, opciones, extras, tarifa y depósito; «Cambiar» (v)
+- [~] servicio con foto, opciones, extras, tarifa y depósito; «Cambiar» (v) — sin botón «Cambiar»: se vuelve con la flecha.
 - [x] aviso «Con tu pre-estimado / traslado / presupuesto» (c)
 - [x] tu vehículo / tu casa: agregar, cambiar, fijo por cotización, «Ya no está guardada», si sirve o no y por qué, notas de casa y carro fijo (v agregar; c lo demás)
 - [x] tamaño del carro con precio · medida con «No sé la medida», total y nota de unidad · cantidad con mínimo de horas · medida de llantas con «No la sé» (c)
@@ -2541,7 +2541,7 @@ Visita · prueba en casa -> (sin prueba)
 - [x] para quién, avisos de hijo y de otra persona, edad mínima (v para quién; c avisos) · motivo · nota con contador y borrado (v)
 - [x] con quién (c) · día, hora, tope, vacío y siguiente día (v día y hora) · lista de espera (c) · duración e idioma (v)
 - [x] emergencia 911, resumen, plazo, precio, sesión del paquete, precio que se pregunta, cómo se paga (v lo básico; c paquete y precio que se pregunta)
-- [x] visitas y qué traer, con piezas nuevas (c) · intérprete (c) · avisos y bueno saber (v)
+- [~] visitas y qué traer, con piezas nuevas (c) · intérprete (c) · avisos y bueno saber (v) — «bueno saber» ya no es tarjeta: en gris bajo el total.
 - [x] hoy pagas, nota del pie, lo que falta, error, enviando · hoja del seguro (v)
 - [x] CambiarHora también aquí (c)
 
@@ -2549,13 +2549,13 @@ Visita · prueba en casa -> (sin prueba)
 - [x] servicio, negocio, gratis sin compromiso (v) · vehículo / casa, obligatorio u opcional, si sirve (v agregar; c lo demás) · dónde está el carro (c aquí; v en visita) · tamaño (c)
 - [x] qué le pasa, luces, nota con contador, código del escáner (v) · áreas, marca y edad del equipo (c, Hogar)
 - [x] fotos 0/6; sin sesión manda a entrar (v) · preguntas y aviso del trabajo (c)
-- [x] para cuándo · cómo funciona · es un rango (v) · lo que falta (v) · error, enviando (c) · hojas de carro y casa
+- [~] para cuándo · cómo funciona · es un rango (v) · lo que falta (v) · error, enviando (c) · hojas de carro y casa — «cómo funciona» es ahora la lista «Es gratis» con su línea gris.
 
 ## tramite/
 - [x] puede hacerlo por ley y qué no puede · cómo la quieres · qué pasa con tu trámite (v) · aviso de fecha límite (c)
 - [x] opciones obligatorias con precio · preguntas (c) · nota con contador y borrado (v)
 - [x] con quién y su licencia · día y hora (v) · tope, vacío, siguiente día, llamar a la oficina (c)
-- [x] resumen, precio, cómo se paga, bueno saber, avisos (v) · plazo de respuesta · hoy pagas, lo que falta (v) · error, enviando (c)
+- [~] resumen, precio, cómo se paga, bueno saber, avisos (v) · plazo de respuesta · hoy pagas, lo que falta (v) · error, enviando (c) — «bueno saber» ya no es tarjeta: en gris bajo el total.
 
 ## fotos (GaleriaL)  [x]=conservado
 [x] volver (aria = nombre del negocio)  [x] ojo (N fotos)  [x] título (nombre en teléfono, t.titulo en computadora)  [x] sección y subtítulo
@@ -2580,7 +2580,7 @@ Cambio: el error sale junto al botón (antes arriba); etiqueta desktop/móvil la
 [x] volver, título (pieza o llantas), servicio  [x] gratis / misma pregunta  [x] apagado  [x] vehículo (obligatorio/opcional, compatibilidad, hoja)
 [x] tamaño  [x] llantas: medida (data-medida), cantidad (data-cant), nuevas/usadas, nota  [x] pieza, número de parte, lado, VIN, nota
 [x] preguntas del servicio  [x] fotos (4) y aviso de placa; sin cuenta → Entra  [x] a quién (checkbox, tope, millas/misma ciudad, el de la ficha, vacíos)
-[x] cómo funciona  [x] error  [x] te falta  [x] botón  [x] data-screen-label "Pieza · barra"
+[~] cómo funciona (ahora la lista «Es gratis»)  [x] error  [x] te falta  [x] botón  [x] data-screen-label "Pieza · barra"
 Visto solo con el servicio forzado en pieza/page.tsx (ya revertido): la base local no tiene servicios con subcategoría de piezas; lista de negocios candidatos sin ver.
 
 ## vacante (VacanteL)
@@ -2594,7 +2594,7 @@ Visto solo con el servicio forzado en pieza/page.tsx (ya revertido): la base loc
 [x] privacidad  [x] resumen (computadora)  [x] error  [x] falta / lo ves en tu solicitud  [x] Enviar solicitud  [x] "Aplicar · barra"
 
 ## /viaje
-- [x](v) Foto, nombre, precio (persona/niño, caja, desde, hasta N personas, gratis), Cambiar
+- [~](v) Foto, nombre, precio (persona/niño, caja, desde, hasta N personas, gratis), Cambiar — sin botón «Cambiar»: se vuelve con la flecha.
 - [x](v) Asiento: adultos, niños, topes (14), maletas incluidas, maletas extra
 - [x] Asiento de niño (sale con niños > 0 y si el negocio lo ofrece): no visto
 - [x](v) Vehículo: personas y «Caben hasta» · Caja: 1 a 4
@@ -2602,29 +2602,29 @@ Visto solo con el servicio forzado en pieza/page.tsx (ya revertido): la base loc
 - [x] Direcciones (radio, fuera de su zona apagada): no visto, la cuenta de prueba no tiene
 - [x](v) Agregar otra dirección (guarda el borrador) / Entra para elegir tu dirección
 - [x](v) Destinatario (5 campos, texto de privacidad) y «Lo que no se puede mandar» (role=switch, mismo nombre)
-- [x](v) A dónde va · Nota n/200 · línea fija del precio cerrado en los pasos 1 y 2
+- [~](v) A dónde va · Nota n/200 · línea fija del precio cerrado en los pasos 1 y 2 — ya no hay pasos: sale una vez, en la única página.
 - [x](v) 7 días, salidas u horas, tomadas apagadas, quedan N asientos y de dónde sale · día sin horas: no visto
 - [x](v) Resumen, precio, cómo se paga, tarjeta, tu dinero caso por caso, Te avisamos (data-avisos-viaje)
 - [x](v) Barra: monto, lo que falta, Agregar tarjeta · Enviando, error, tarjeta rechazada, hoja del banco: no vistos
 
 ## /fiesta
-- [x](v) Foto, nombre, precio y detalle, depósito, Cambiar · texto de la visita
+- [~](v) Foto, nombre, precio y detalle, depósito, Cambiar · texto de la visita — sin botón «Cambiar»: se vuelve con la flecha.
 - [x](v) Evento (7), invitados (radiogroup, 6) · precio por invitados cuando la unidad es por persona, y «Caben hasta»: no vistos
 - [x](v) Cuántas horas (mínimo), cuántas unidades · «Para N invitados: …»: no visto
-- [x](v) Nota n/300 · línea fija en los pasos 1 y 2
+- [~](v) Nota n/300 · línea fija en los pasos 1 y 2 — ya no hay pasos: sale una vez, en la única página.
 - [x](v) Días (ocupados apagados), Otra fecha, tu fecha y si está libre, horas, cuánto dura · ocupada o «solo se vende los…»: no vistos
 - [x] Dónde es la fiesta (direcciones, salones, agregar otra, van hasta N millas): no visto
-- [x](v) Resumen, precio, cómo se paga, tu depósito caso por caso, bueno saber, recordatorio
-- [x](v) Hoja de tarjeta · atrás del teléfono vuelve un paso (history, igual que hoy): no probado a mano
+- [~](v) Resumen, precio, cómo se paga, tu depósito caso por caso, bueno saber, recordatorio — «bueno saber» ya no es tarjeta: en gris bajo el total.
+- [~](v) Hoja de tarjeta · atrás del teléfono vuelve un paso (history, igual que hoy): no probado a mano — ya no hay pasos: atrás vuelve a la ficha.
 - [x] Enviando, error, tarjeta rechazada, hoja del banco: no vistos
 
 ## /inscribirme
-- [x](v) Foto, nombre, precio, semanas, Cambiar · Para quién (radio)
+- [~](v) Foto, nombre, precio, semanas, Cambiar · Para quién (radio) — sin botón «Cambiar»: se vuelve con la flecha.
 - [x](v) Hijo: nombre de pila, edad o grado (uno borra al otro; la edad elige su banda), escuela solo si aplica, «Soy su mamá, papá o tutor legal», lo que no pedimos
 - [x] Nivel y nombre del equipo: no vistos
-- [x](v) Nota n/200 con su aviso (médico, cifrado, oficina) · línea fija en los pasos 1 y 2
+- [~](v) Nota n/200 con su aviso (médico, cifrado, oficina) · línea fija en los pasos 1 y 2 — ya no hay pasos: sale una vez, en la única página.
 - [x](v) Grupos con inicio, fin y cupos · edades con cupos, llenas apagadas · Pedir fecha (14, Más fechas, franja)
 - [x] Sin grupos, «empiezas cuando te confirmen», lista de espera (anotarme, anotado, ofrecido): no vistos
-- [x](v) Resumen, cómo se paga, bueno saber, avisos · contrato, cuota de inscripción y primera clase: no vistos
+- [~](v) Resumen, cómo se paga, bueno saber, avisos · contrato, cuota de inscripción y primera clase: no vistos — «bueno saber» ya no es tarjeta: en gris bajo el total.
 - [x](v) Plan de pagos (role=switch «Plan de pagos»), cuotas con fecha, aceptar por escrito
 - [x] Matrícula en la app (tarjeta y casos), tope del mes, Enviando, error (data-insc-error), hoja del banco: no vistos

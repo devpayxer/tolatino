@@ -22,7 +22,7 @@ const pasos = (es: boolean, h: string) => [dosIdiomas(es, `Contestan en ${h}`, `
 const manda = (es: boolean, n: number) => (n > 1 ? dosIdiomas(es, `Mandar a los ${enLetras(true, n)}`, `Send to all ${enLetras(false, n)}`) : dosIdiomas(es, "Mandar", "Send"));
 const cuantos = (x: string) => (x.length > 400 ? `${x.length} / 500` : undefined);
 const TelL = ({ es, si }: { es: boolean; si: boolean }) => (si ? <p className="lf-err" role="alert">{dosIdiomas(es, "Sin teléfonos ni direcciones. Te contestan aquí mismo.", "No phone numbers or addresses. They reply right here.")}</p> : null);
-const FotosPd = ({ p, d }: { p: Comun; d: string }) => (p.conFotos ? <><h2>{dosIdiomas(p.es, "Fotos", "Photos")} {p.fotosOpc ? <OpcL es={p.es} /> : null}</h2><FotosL es={p.es} fotos={p.fotos} max={6} subiendo={p.subiendo} subir={p.subir} quitar={p.quitar} boton={dosIdiomas(p.es, "Agregar foto", "Add photo")} /><p className="pd-no">{d}</p></> : null);
+const FotosPd = ({ p, d }: { p: Comun; d: string }) => (p.conFotos ? <><h2>{dosIdiomas(p.es, "Fotos", "Photos")} {p.fotosOpc ? <OpcL es={p.es} /> : null}</h2><FotosL es={p.es} fotos={p.fotos} max={6} subiendo={p.subiendo} subir={p.subir} quitar={p.quitar} /><p className="pd-no">{d}</p></> : null);
 function AQuien({ p, dice }: { p: Comun; dice?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(p.es, a, b), q = E2("¿A quién se la mandas?", "Who do you send it to?");
   return <><h2>{q}</h2><p className="pd-no">{p.tope > 1 ? <>{E2(`Hasta ${enLetras(true, p.tope)}.`, `Up to ${enLetras(false, p.tope)}.`)}{p.n ? ` ${E2(`Llevas ${enLetras(true, p.n)}.`, `You have ${enLetras(false, p.n)}.`)}` : ""}</> : null}</p>{dice ? <p className="pd-no">{dice}</p> : null}<QuienesL es={p.es} l={q} L={p.quienes} /></>;

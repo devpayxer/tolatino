@@ -16,5 +16,5 @@ export function LicenciaL({ l, tz, lang }: PropsLicencia) {
         <ResumenL filas={[[E2("Emitida por", "Issued by"), L(x.issuer)], [E2("Número", "Number"), x.number ? `${x.label} ${x.number}` : "—"], [E2("Estado", "Status"), st.l], [E2("Próxima revisión", "Next check"), ok ? fechaTz(x.next, es, tz) : "—"]]} />
         <FilaLf i="escu" href={x.url} fuera t={x.local ? E2("Busca la autoridad de tu estado", "Find your state’s authority") : E2("Verifícala tú en el registro oficial", "Check it yourself in the official registry")} d={x.site} /></Tramo>; })}
     <NotasL titulo={E2("Cómo la verificamos", "How we verify it")} l={comoLic(l, E2).map((t) => ["ok", t])} /></>;
-  return <Flujo es={es} pantalla="APP-NEG-LICENCIA" etiqueta={`APP-NEG-LICENCIA · ${l.id}`} titulo={E2("¿Puede hacerlo por ley?", "Are they allowed by law?")} sub={l.nombre} volver={() => r.push(`/n/${l.id}`)} pasos={[{ t: "", c }]} izq={c} barra={null} />;
+  return <Flujo es={es} pantalla="APP-NEG-LICENCIA" etiqueta={`APP-NEG-LICENCIA · ${l.id}`} titulo={E2("¿Puede hacerlo por ley?", "Are they allowed by law?")} sub={l.nombre} volver={() => r.push(`/n/${l.id}`)} izq={c} barra={null} />;
 }

@@ -12,6 +12,7 @@ import type { LL } from "@/lib/mapa-geo";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
 import { enFrase } from "./Comun";
+import { NotaL } from "./Flujo";
 
 function DireccionL({ es, v, onV, err, centro, etiqueta, marco }: { es: boolean; v: ValorDir; onV: (v: ValorDir) => void; err?: string; centro?: LL | null; etiqueta: string; marco: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), d = useDireccion({ v, onV, centro }), lista = `${d.id}-lista`;
@@ -31,7 +32,7 @@ export function LugarL(p: PropsLugar) {
   const k = useLugarCarro(p), { es, E2, dirs, zona, sel, estado, kNueva, onEntrar } = k, nombre = useId();
   const op = (id: string, t: string, d: string, off = false) => <OpcionLf key={id} tipo="radio" nombre={nombre} data-lugar={id} on={sel === id} off={off} onCambio={() => k.elegir(id)} t={t} d={d} />;
   const mia = !!zona && sel === OTRA && !!kNueva && estado?.k === kNueva;
-  return <section data-pieza="lugar-carro" className="lcf-tr"><h2>{k.tituloL}</h2><p className="lc-gris">{k.ayudaL}</p>
+  return <section data-pieza="lugar-carro" className="lcf-tr"><h2>{k.tituloL}</h2>{p.ayuda ? <p className="lc-gris">{k.ayudaL}</p> : null}
     <div role="radiogroup" aria-label={k.tituloL}>{dirs.map((d) => { const fuera = k.fueraZona(d); return <div key={d.id}>{op(d.id, k.rotulo(d.label), `${d.street}${d.apt ? `, ${d.apt}` : ""}, ${d.zip}`, !d.conPunto || fuera)}
         {fuera && zona ? <p data-fuera-zona={d.id} className="lcf-dice" data-tono="ro"><Ic n="ale" s={18} />{E2(`Fuera de la zona de ${zona.negocio}`, `Outside ${zona.negocio}'s area`)}</p> : null}
         {!d.conPunto ? <p className="lcf-dice"><span>{E2("Falta ubicarla en el mapa.", "It still needs to be placed on the map.")}</span><a className="lc-lnk" href={`/cuenta/direcciones?volver=${k.volver}`}>{E2("Mis direcciones", "My addresses")}</a></p> : null}</div>; })}
@@ -40,6 +41,6 @@ export function LugarL(p: PropsLugar) {
     {sel === OTRA ? <DireccionL es={es} v={k.nueva} onV={(x) => { k.setNueva(x); k.emitir(OTRA, x, k.ref); }} centro={k.centro} marco={k.marcoL} etiqueta={enFrase(k.etiquetaL)} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} /> : null}
     {mia && estado?.e === "no" && estado.red ? <button type="button" data-zona-reintentar="" className="lc-b2 lf-aire" onClick={() => k.setOtraVez((x) => x + 1)}>{E2("Reintentar", "Try again")}</button> : null}
     {mia && zona && estado && estado.e !== "no" ? <p data-zona={estado.e} aria-live="polite" className="lcf-dice" data-tono={estado.e === "ok" ? "ok" : undefined}>{estado.e === "ok" ? <><Ic n="ok" s={18} />{E2(`Dentro de la zona de ${zona.negocio}`, `Inside ${zona.negocio}'s area`)}</> : E2("Comprobando la zona…", "Checking the area…")}</p> : null}
-    <CampoLf l={E2("Referencia, si quieres", "Reference, if you want")} value={k.ref} maxLength={REF_MAX} onPointerDown={() => { if (onEntrar) onEntrar(); }} onChange={(e) => { if (onEntrar) return onEntrar(); const x = e.target.value.slice(0, REF_MAX); k.setRef(x); k.emitir(sel, k.nueva, x); }} placeholder={k.ejRef} ayuda={`${k.ref.length}/${REF_MAX}`} />
+    <div onPointerDown={() => { if (onEntrar) onEntrar(); }}><NotaL l={E2("Referencia", "Reference")} es={es} value={k.ref} tope={REF_MAX} onCambio={(x) => { if (onEntrar) return onEntrar(); k.setRef(x); k.emitir(sel, k.nueva, x); }} ph={k.ejRef.replace(/^(Ej\.: |E\.g\. )(.)/, (_, _a: string, c: string) => c.toUpperCase())} /></div>
     {k.error ? <AvisoLf tono="ro" alerta t={k.error} /> : null}</section>;
 }
