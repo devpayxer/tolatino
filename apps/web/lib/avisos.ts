@@ -10,6 +10,7 @@ import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
 import { enviarSms, hayEnvioSms } from "./sms";
 import { FOTO_NEG } from "./foto-se-ve";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 
 /* Avisos (Super Admin secNotif): cada evento deja un aviso en la bandeja de la persona (siempre) y, si la plantilla va por
    SMS, decide si sale: lo crítico siempre; lo demás respeta sus preferencias (users.notif_prefs) y las horas de silencio
@@ -405,12 +406,12 @@ export async function misAvisos(userId: string, antes: string | null) {
   return { filas: L.slice(0, 30), sig: L.length > 30 ? L[29]!.id : null };
 }
 /* 31 dic (MJ) · cliente.limpio: la foto y el nombre del negocio de cada aviso que ya apunta a una orden de la propia persona, todos en UNA consulta. Un negocio delicado
-   (negocio_delicado: consultorios, iglesias, abogados…) no sale: su aviso sigue neutro. */
+   (consultorios, iglesias, abogados…) o una orden reservada no salen: su aviso sigue neutro (OPERACION_DELICADA). */
 export async function negociosDeAvisos(userId: string, ids: string[]): Promise<Record<string, { nombre: string; foto: string | null }>> {
   if (!ids.length) return {};
   const L = (await db().query<{ id: string; nombre: string; foto: string | null }>(
     `select n.id::text, b.name as nombre, ${FOTO_NEG("b")} as foto from notifications n join operations o on o.number = n.ref_id and o.user_id = n.user_id join businesses b on b.id = o.business_id
-      where n.user_id = $1 and n.id = any($2::bigint[]) and n.ref_kind = any($3::text[]) and n.member_id is null and not negocio_delicado(b.id)`, [userId, ids, ["order", "appointment", "table", "trip", "plan"]])).rows;
+      where n.user_id = $1 and n.id = any($2::bigint[]) and n.ref_kind = any($3::text[]) and n.member_id is null and not ${OPERACION_DELICADA("o")}`, [userId, ids, ["order", "appointment", "table", "trip", "plan"]])).rows;
   return Object.fromEntries(L.map((x) => [x.id, { nombre: x.nombre, foto: x.foto }]));
 }
 /* El número de la campana: lo que llegó y todavía no se vio (abrir la campana lo apaga; cada aviso sigue «Nueva» hasta tocarlo). Por el índice de los sin
