@@ -6,10 +6,10 @@
 //   (9) Dicho y sin retirar, el «Entregado» del negocio no la cierra al momento: va por el cierre con aviso previo.
 // Al revés: pruebas/alreves/alrevesNadieLlego.cjs. De verdad: pruebas/e2e/nadie-llego.cjs.
 export const NOMBRE = "nadieLlego";
-const L = "apps/web/lib/", T = `${L}ayuda-etapa.ts`, A = `${L}ayuda-cita.ts`, NA = `${L}citas-no-atendida.ts`, S = `${L}citas-salidas.ts`, SI = `${L}cita-silencio.ts`, AY = `${L}ayuda.ts`, RZ = `${L}cita-razones.ts`, C = "apps/web/app/admin/acciones-colas.ts", F = `${L}citas-flujo.ts`, R = "apps/web/app/(app)/cita/[num]/ayuda/acciones.ts";
+const L = "apps/web/lib/", T = `${L}ayuda-etapa.ts`, A = `${L}ayuda-cita.ts`, NA = `${L}citas-no-atendida.ts`, S = `${L}citas-salidas.ts`, SI = `${L}cita-silencio.ts`, AY = `${L}ayuda.ts`, RZ = `${L}cita-razones.ts`, C = "apps/web/app/admin/acciones-colas.ts", F = `${L}citas-flujo.ts`, X = `${L}datos/exportar.ts`, GR = `${L}garantia-reclamo.ts`, R = "apps/web/app/(app)/cita/[num]/ayuda/acciones.ts";
 export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [T, A, NA, S, SI, AY, RZ, C, F, R]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de «No ha llegado nadie»");
-  const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (x) => x.replace(/\s+/g, " "), t = Object.fromEntries([T, A, NA, S, SI, AY, RZ, C, F, R].map((f) => [f, u(sinComent(f))]));
+  for (const f of [T, A, NA, S, SI, AY, RZ, C, F, R, X, GR]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de «No ha llegado nadie»");
+  const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (x) => x.replace(/\s+/g, " "), t = Object.fromEntries([T, A, NA, S, SI, AY, RZ, C, F, R, X, GR].map((f) => [f, u(sinComent(f))]));
   const crudo = Object.fromEntries([A, NA, T, C, R].map((f) => [f, sinComent(f)]));
   const fn = (f, n) => { const i = crudo[f].search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : u(crudo[f].slice(i, crudo[f].indexOf("\n}", i))); };
   const orden = (x, ...p) => { let i = -1; for (const y of p) { i = x.indexOf(y, i + 1); if (i < 0) return false; } return true; }, de = (n) => new RegExp(`const ${n} = \`([^\`]*)\`;`).exec(t[T])?.[1] ?? "";
@@ -49,6 +49,8 @@ export function nadieLlego({ existsSync, falla, sinComent, archivos, readFileSyn
   const va = fn(NA, "volverALaDeAntes");
   if (!["status = x->>'status'", "first_version = null", 'h.hoy === "escalated" && h.antes !== "escalated"', "first_version ? 'por' for update"].every((x) => va.includes(x))) mal(NA, "volverALaDeAntes: la Ayuda que ya tenía el equipo sigue en su cola");
   if (!t[A].includes("(h.first_version - 'por') || jsonb_build_object('fotos'")) mal(A, "ANTES_SQL: quién contestó o resolvió no sale a la pantalla");
+  if (!t[X].includes('tabla === "help_requests" && k === "first_version" ? sinQuien(v)') || !/const sinQuien = [^;]*filter\(\(\[k\]\) => k !== "por"\)[^;]*k === "previa" \? sinQuien\(v\) : v/.test(t[X])) mal(X, "el archivo de la persona no trae quién contestó o resolvió");
+  for (const f of [A, GR]) if (!t[f].includes("'previa', h.first_version - 'por')")) mal(f, "lo guardado de antes se copia sin quién contestó");
   if (!/\[[^\]]*"llegaron"[^\]]*\]\.includes\(accion\)/.test(fn(R, "ayudaCitaResponder"))) mal(R, "ayudaCitaResponder: «Ya llegaron» no llega al servidor");
   // (9)
   if (!t[S].includes("NADIE_FRENA = `(exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.status <> 'resolved') and ${DOM_SQL} and (${AYUDA_FRENA} or o.scheduled_at >= now() - ${ESPERA_H}))`")) mal(S, "NADIE_FRENA: dicho y sin retirar, frena hasta que se cumpla el aviso de cierre, también en revisión");
