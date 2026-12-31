@@ -24,8 +24,8 @@ La página hace lo mismo, con otro orden. Si la ves así, esto cambia:
   opción te lleva a su parte.
 - Todos los negocios, Pro y Free, tienen esa barra. Un Free enseña sus opciones con lo esencial.
 - El botón de abajo dice lo que haces ahí (**Hacer cita**, **Reservar**, **Ver pedido**…) y el precio sale al lado, no dentro del botón.
-- Reservar, apartar o pedir va paso a paso en el teléfono, con una raya que enseña cuánto falta. En la computadora sale todo en una página, con el total a la derecha.
-- Si falta algo para seguir, el botón está apagado y encima dice qué falta.
+- Reservar, apartar o pedir es una sola página: escoges, y al final está el total. En la computadora el total queda a la derecha.
+- Si falta algo para seguir, el mismo botón lo dice («Escoge la hora») y se enciende cuando ya está todo.
 
 ## Las fotos
 Toca cualquier foto (o «Ver las N fotos») para abrir la **galería**: todas las fotos del negocio en cuadrícula. Toca
@@ -98,8 +98,8 @@ The page does the same things in a different order. If you see it like this, her
   to its part.
 - Every business, Pro and Free, has that bar. A Free one shows its options with the essentials.
 - The button at the bottom says what you do there (**Book**, **Reserve**, **View order**…) and the price is next to it, not inside the button.
-- Booking, reserving or ordering goes step by step on the phone, with a line that shows how much is left. On a computer it is all on one page, with the total on the right.
-- If something is missing, the button is off and the line above it says what is missing.
+- Booking, reserving or ordering is a single page: you choose, and the total is at the end. On a computer the total stays on the right.
+- If something is missing, the button itself says so («Choose the time») and turns on when everything is set.
 
 ### Photos
 Tap any photo (or «See all N photos») to open the **gallery**: all of the business's photos in a grid. Tap one to see it large; move with the arrows, by

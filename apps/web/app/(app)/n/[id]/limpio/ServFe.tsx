@@ -61,9 +61,10 @@ function Primero({ v }: { v: FeV }) {
     {v.paises.length > 0 ? <Caja t={E2("Repatriación, días que tarda", "Repatriation, days it takes")}>{v.paises.map((x) => <Renglon key={x.id} a={x.t} />)}</Caja> : null}</>;
 }
 const sellosFe = (v: FeV): [string, string][] => v.fp.sellos.map((s) => ["verified", `${v.nm(s.titulo)}${s.numero ? `, ${s.etiqueta} ${s.numero}` : ""}`]);
+export const filaFe = (v: FeV) => (it: FeV["primeros"][number]): FilaD => ({ id: it.id, nombre: coma(it.name), desc: it.desc, meta: v.pro ? undefined : it.meta, precio: precioFe(v, v.fp.servicios.find((x) => x.id === it.id)!, it.price), foto: it.foto, al: it.btn ? () => v.abrir(it.id) : undefined });
 export function FeTabL({ v, desk }: { v: FeV; desk: boolean }) {
   const { E2, fp, pro } = v, k = fp.kind, S = fp.servicios;
-  const fila = (it: FeV["primeros"][number]): FilaD => ({ id: it.id, nombre: coma(it.name), desc: it.desc, meta: pro ? undefined : it.meta, precio: precioFe(v, S.find((x) => x.id === it.id)!, it.price), foto: it.foto, al: it.btn ? () => v.abrir(it.id) : undefined });
+  const fila = filaFe(v);
   return <div className="lcs-its"><PestServicio pantalla={desk ? "Ficha · iglesia · desktop" : "Ficha · iglesia"} es={v.es} notas={pro && S.length ? sellosFe(v) : v.notes} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
     vacio={E2("Todavía no publica sus servicios en To’Latino: pregúntalos a la oficina.", "No services posted on To’Latino yet: ask the office.")}
     arriba={k === "fun" || k === "consejo" || !pro ? <Primero v={v} /> : null}

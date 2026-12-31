@@ -133,15 +133,17 @@ const Cta = ({ t }: { t: string }) => { const i = t.lastIndexOf(" · "), m = i >
 function Plato({ mn }: { mn: Mn }) {
   const sh = mn.sh, E2 = mn.E2;
   if (!sh) return null;
-  const alto = sh.desk ? 260 : 220;
+  const alto = sh.desk ? 260 : 220, conFoto = sh.fotos.length > 0 || !!sh.img, faltan = sh.disabled && !sh.no && /^(Elige|Choose)/.test(sh.cta);
+  const cuantas = (m: string, req?: boolean, multi?: boolean) => { const n = m.match(/\d+/)?.[0] ?? "1"; return req ? (multi ? E2(`Escoge hasta ${n}`, `Choose up to ${n}`) : E2("Escoge una", "Choose one")) : multi && n !== "1" ? E2(`Si quieres, hasta ${n}`, `Optional, up to ${n}`) : E2("Si quieres", "Optional"); };
+  const guarda = <button type="button" className="lc-red lcm-guarda" data-guardar-plato="" aria-label={E2("Guardar plato", "Save dish")} aria-pressed={sh.saved} onClick={sh.onSave}><Ic n="cor" lleno={sh.saved} /></button>;
   return (
     <Hoja t={sh.name} cerrarL={mn.lbl.close} onCerrar={sh.onClose} data-screen-label={sh.desk ? "Menú · plato · desktop" : "Menú · plato y opciones"} pie={<>
-      <button type="button" className="lc-red lcm-guarda" data-guardar-plato="" aria-label={E2("Guardar plato", "Save dish")} aria-pressed={sh.saved} onClick={sh.onSave}><Ic n="cor" lleno={sh.saved} /></button>
+      {conFoto ? null : guarda}
       {sh.no ? null : <Cant q={sh.qty} menos={sh.onDec} mas={sh.onInc} menosL={E2("Uno menos", "One less")} masL={E2("Uno más", "One more")} />}
-      <span className="lcm-cta" data-no-se-pide={sh.no ? "" : undefined}><button type="button" className="lc-gde" disabled={sh.disabled} onClick={sh.onAdd}><Cta t={sh.cta} /></button></span>
+      <span className="lcm-cta" data-no-se-pide={sh.no ? "" : undefined}><button type="button" className="lc-gde" disabled={sh.disabled} onClick={sh.onAdd}><Cta t={faltan ? `${sh.cta.replace(/^Elige: /, "Escoge: ").replace(/^Elige /, "Escoge ")} · ${sh.price}` : sh.cta} /></button></span>
     </>}>
-      {sh.fotos.length ? <div className="lcm-pgr"><FotosPlato fotos={sh.fotos} alto={alto} es={mn.es} nombre={sh.name} /></div> : sh.img ? <div className="lcm-pgr" style={{ height: alto, ...fondo(sh.img, 540) }} /> : null}
-      <p className="lcm-precio"><b>{cts(sh.price)}</b><Etiquetas L={sh.tags} /></p>
+      {conFoto ? <div className="lcm-foto">{sh.fotos.length ? <div className="lcm-pgr"><FotosPlato fotos={sh.fotos} alto={alto} es={mn.es} nombre={sh.name} /></div> : sh.img ? <div className="lcm-pgr" style={{ height: alto, ...fondo(sh.img, 540) }} /> : null}{guarda}</div> : null}
+      {sh.tags.length ? <p className="lcm-precio"><Etiquetas L={sh.tags} /></p> : null}
       {sh.desc ? <p className="lcm-des">{sh.desc}</p> : null}
       <Lleva d={sh.dieta} tags={sh.lleva} contiene={sh.contiene} es={mn.es} elegidas={sh.elegidas} />
       {sh.isCustom ? <div className="lcm-info" data-tono="v"><Ic n="ok" s={18} /><span>{sh.customNote}</span></div> : null}
@@ -150,13 +152,12 @@ function Plato({ mn }: { mn: Mn }) {
       {sh.enc ? <div className="lcm-info" data-nota-encargo=""><Ic n="cal" s={18} /><span>{sh.enc.nota}</span></div> : null}
       {sh.groups.map((g) => (
         <fieldset key={g.k} className="lcm-ops">
-          <legend><span>{g.title}</span>{g.required ? <i data-listo={g.done ? "" : undefined}>{enFrase(g.done ? mn.lbl.ready : mn.lbl.req)}</i> : null}</legend>
-          <small>{enFrase(g.meta)}</small>
+          <legend><span>{g.title}</span><small data-listo={g.required && g.done ? "" : undefined}>{cuantas(g.meta, g.required, g.multi)}</small></legend>
           {g.options.map((o, i) => <label key={i} className="lcm-opc" data-off={o.disabled ? "" : undefined}><input type={g.multi ? "checkbox" : "radio"} name={`lcm-${g.k}`} checked={o.selected} disabled={o.disabled} onChange={() => g.onToggle(i)} /><span>{o.label.replace(/ · /g, ", ")}</span>{o.price ? <b>{cts(o.price)}</b> : null}</label>)}
         </fieldset>
       ))}
       {sh.enc ? <CamposEncargo campos={sh.enc.campos} valores={sh.enc.valores} onValor={sh.enc.onValor} error={sh.enc.error} es={mn.es} sesion={mn.sesion} volver={`/n/${mn.m.negocio.id}?tab=menu`} onSubiendo={mn.onSubiendo} /> : null}
-      <label className="lcm-campo"><b>{mn.lbl.kitchen}</b><textarea className="lcn-tex" rows={2} value={sh.note} onChange={(e) => sh.onNote(e.target.value)} placeholder={mn.lbl.kitchenPh} maxLength={200} /></label>
+      <label className="lct-nota"><b>{E2("Nota para la cocina", "Note for the kitchen")}</b><input value={sh.note} onChange={(e) => sh.onNote(e.target.value)} placeholder={E2("Sin cilantro", "No cilantro")} maxLength={200} /></label>
     </Hoja>
   );
 }

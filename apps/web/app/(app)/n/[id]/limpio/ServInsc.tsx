@@ -63,6 +63,14 @@ function preguntas(v: In): [string, string][] {
 }
 
 /* Lo primero del Resumen: los próximos grupos del primer curso que los tiene (o «¿Hay cupo?») y las preguntas. En deporte, solo las preguntas. */
+/* La caja «Hoy»: cuándo empieza el próximo grupo, cuántos cupos quedan o si hay contrato; con lo que el negocio dice de verdad. */
+export function hoyInsc(v: In): string {
+  const { ip, E2, es } = v, n = v.td.find((x) => /^(CONTRATO|CONTRACT)$/i.test(x.k));
+  if (n && /^no$/i.test(n.v)) return E2("Sin contrato", "No contract");
+  const c = ip.rubro === "dep" ? null : ip.cursos.find((x) => x.grupos.length && !cierraCupo(v, x)), libres = c ? c.grupos.reduce((a, g) => a + g.libres, 0) : 0, g = c?.grupos.find((x) => x.libres);
+  if (ip.rubro === "ninos" && c && libres) return libres === 1 ? E2("Queda 1 cupo", "1 spot left") : E2(`Quedan ${libres} cupos`, `${libres} spots left`);
+  return g ? E2(`El próximo grupo empieza el ${fechaLarga(g.inicio, true)}`, `The next group starts ${fechaLarga(g.inicio, es)}`) : "";
+}
 export function GruposDeInsc({ v }: { v: In; ir: (tab: string) => void }) {
   const { ip, E2, es, nm, pro } = v, router = useRouter(), c = ip.rubro === "dep" ? null : ip.cursos.find((x) => x.grupos.length && !cierraCupo(v, x)), Q = preguntas(v), ninos = ip.rubro === "ninos";
   if (!c && !Q.length) return null;
@@ -75,10 +83,11 @@ export function GruposDeInsc({ v }: { v: In; ir: (tab: string) => void }) {
   </>;
 }
 
+export const filaInsc = (v: In) => (it: In["primeros"][number]): FilaD => ({ id: it.id, nombre: coma(it.name), desc: it.desc, meta: v.pro ? undefined : it.meta, precio: precioL(v, v.ip.cursos.find((x) => x.id === it.id)!, it.price), foto: it.foto, al: v.pro ? () => v.abrir(it.id) : undefined });
 export function InTabL({ v, desk }: { v: In; desk: boolean }) {
   const { E2, ip } = v, cur = (id: string) => ip.cursos.find((x) => x.id === id)!;
   /* Lo que va con el precio (matrícula, cuándo empieza) está en la hoja; sin hoja (Free), sigue en la fila. */
-  const fila = (it: In["primeros"][number]): FilaD => ({ id: it.id, nombre: coma(it.name), desc: it.desc, meta: v.pro ? undefined : it.meta, precio: precioL(v, cur(it.id), it.price), foto: it.foto, al: v.pro ? () => v.abrir(it.id) : undefined });
+  const fila = filaInsc(v);
   const hay = (k: Curso["k"]) => ip.cursos.some((x) => x.k === k && x.cents > 0);
   const nota = !ip.cursos.some((x) => x.cents > 0) ? "" : ip.rubro === "edu" ? (hay("curso") ? E2("El precio es el total del curso.", "The price is the course total.") : E2("Se paga en el lugar.", "Paid at the place."))
     : ip.rubro === "ninos" ? (hay("semana") ? E2("La semana se paga en el lugar.", "The week is paid at the place.") : E2("Se paga en el lugar.", "Paid at the place.")) : hay("mes") || hay("curso") ? E2("La cuota se paga en el lugar.", "The fee is paid at the place.") : E2("Se paga en el lugar.", "Paid at the place.");

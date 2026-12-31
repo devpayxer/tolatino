@@ -1,6 +1,6 @@
 /* 30 dic (MG) · Reservar o pedir algo de un negocio (Flujo.tsx). Todo cuelga de [data-lc]. */
 [data-lc] .lf-pag.lcf-tel{padding-bottom:40px}[data-lc] .lf-pag.lcf-tel[data-conpie]{padding-bottom:120px}
-[data-lc] .lcf-pn{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:14px 0 0}[data-lc] .lcf-pn+.lcf-tr{margin-top:14px}[data-lc] .lcf-tr .lf-pil{border:0;background:var(--g)}[data-lc] .lcf-tr .lf-pil[aria-pressed=true]{background:var(--t)}
+[data-lc] .lcf-pn{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:14px 0 0}[data-lc] .lcf-pn+.lcf-tr{margin-top:14px}[data-lc] .lcf-tr .lf-pil{border:0;background:var(--s)}[data-lc] .lcf-tr .lf-pil[aria-pressed=true]{background:var(--t)}
 [data-lc] .lcf-tr{margin-top:26px;min-width:0}[data-lc] .lcf-izq>:first-child:is(.lcf-tr){margin-top:10px}[data-lc] .lcf-tr>h2{margin:0 0 10px;font-size:21px}[data-lc] .lcf-tr>h2+.lc-gris{margin:-6px 0 10px}[data-lc] .lcf-l{display:block}
 [data-lc] .lcf-tr .lcn-qui{margin-bottom:6px}[data-lc] .lcf-tr h3+.lf-hrs{margin-top:0}[data-lc] .lcf-tr .lf-dias+.lf-hrs{margin-top:12px}
 [data-lc] .lcf-nts{display:grid;gap:12px}[data-lc] :is(.lcf-nts,.lcf-sal) li{display:flex;gap:12px;align-items:flex-start;line-height:1.4}[data-lc] :is(.lcf-nts,.lcf-sal) svg{flex:none;margin-top:2px}[data-lc] .lcf-nts li{color:var(--g);font-size:15.5px}[data-lc] .lcf-nts svg{color:var(--t)}

@@ -32,6 +32,8 @@ export const SiQ = ({ es }: { es: boolean }) => <em className="lcpb-si"> {dosIdi
 export const FotosTr = ({ es, t, req, pie, children }: { es: boolean; t?: string; req?: boolean; pie?: ReactNode; children: ReactNode }) => <Tramo t={<>{t ?? dosIdiomas(es, "Fotos", "Photos")}{req ? null : <SiQ es={es} />}</>}><div className="lcpb-fts">{children}</div>{pie ? <p className="lf-leg">{pie}</p> : null}</Tramo>;
 /* Una sola de varias, en pastillas. */
 export const UnaL = ({ l, L }: { l: string; L: { k: string; t: string; d?: string; on: boolean; al: () => void }[] }) => <div role="radiogroup" aria-label={l} className="lf-pils">{L.map((x) => <button key={x.k} type="button" role="radio" aria-checked={x.on} className={`lf-pil lcf-pil${x.d ? " lcpb-pc" : ""}`} onClick={x.al}><span>{x.t}{x.d ? <small>{x.d}</small> : null}</span></button>)}</div>;
+/* Contar algo con espacio: el rótulo, «si quieres» y la caja. */
+export const AreaL = ({ l, es, op, value, onCambio, tope, ph }: { l: string; es: boolean; op?: boolean; value: string; onCambio: (x: string) => void; tope: number; ph?: string }) => <label className="lcf-nta"><b>{l}{op ? <SiQ es={es} /> : null}</b><textarea className="lcpb-area" rows={3} value={value} maxLength={tope} aria-label={l} placeholder={ph} onChange={(e) => onCambio(e.target.value.slice(0, tope))} />{cerca(value.length, tope) ? <small role="status">{cerca(value.length, tope)}</small> : null}</label>;
 /* El tope de lo escrito se dice solo cuando se acerca. */
 export const cerca = (n: number, tope: number) => (n > tope * 0.8 ? `${n}/${tope}` : undefined);
 /* Lo primero que falta, corto, para el botón. */
@@ -44,7 +46,7 @@ const baja = (x: ReactNode) => (typeof x === "string" ? x.charAt(0).toLowerCase(
 /* El resumen con su cuenta: lo escogido, el precio, cuándo se paga cada parte y con qué tarjeta. Las mismas props de ResumenPago y SalidasDeposito, ya resueltas: aquí solo cambia cómo se ven. */
 export function CobroL({ es, pay, sal, filas = [], leg }: { es: boolean; pay: ResumenPagoProps; sal?: SalidasProps | null; filas?: [string, ReactNode][]; leg?: string }) {
   const rows = pay.rows ?? [], c = pay.card, lineas = pay.lines ?? [];
-  const cobro = rows.map((r, i) => (!r.sub ? "" : sal && r.value !== "—" ? frase(r.sub) : i === 0 ? frase(r.sub) : `${fr(r.label)}: ${frase(baja(r.sub))}`)).filter(Boolean).join(" ");
+  const cobro = rows.map((r, i) => (!r.sub ? "" : sal && r.value !== "—" ? frase(r.sub) : i === 0 ? frase(r.sub).replace(/^No se cobra nada/, "Hoy no se cobra nada").replace(/^Nothing is charged\.$/, "Nothing is charged today.") : `${fr(r.label)}: ${frase(baja(r.sub))}`)).filter(Boolean).join(" ");
   return <TotalL data-cobro="" data-screen-label={pay.screenLabel} t={dosIdiomas(es, "Resumen", "Summary")} filas={[...filas.map(([k, v]) => [enFrase(k), typeof v === "string" ? v.replace(/ · /g, ", ") : v] as [string, ReactNode]), ...lineas.map((x) => [String(fr(x.label)), x.value] as [string, ReactNode])]} total={[String(fr(pay.totalLabel)), pay.total]}>
     {sal ? rows.filter((r) => r.value && r.value !== "—").map((r, i) => <div key={i} className="lf-kv"><span>{fr(r.label)}</span><b>{r.value}</b></div>) : null}
     {c ? <div data-screen-label={c.screenLabel}><FilaLf i={c.kind === "none" ? "mas" : "tarj"} t={fr(c.label)} d={fr(c.sub)} onClick={c.onClick} der={c.onClick && c.change ? <span className="lc-b2">{c.change}</span> : undefined} /></div> : null}

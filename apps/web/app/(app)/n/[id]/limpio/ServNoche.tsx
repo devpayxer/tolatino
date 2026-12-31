@@ -44,10 +44,17 @@ export function SemanaDeNoche({ v }: { v: No; ir: (tab: string) => void }) {
   </Kaj>;
 }
 const precioNo = (t: string) => t.replace(/\/hora$/, " la hora").replace(/\/hr$/, " an hour");
+/* La caja «Hoy»: cuánto es el cover de la próxima noche que abre. */
+export function hoyNoche(v: No): string {
+  const { np, E2, es } = v, e = np.porFecha ? null : np.noche; if (!e) return "";
+  const D = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], N = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], q = e.cuando === "hoy" ? E2("Hoy", "Tonight") : e.cuando === "manana" ? E2("Mañana", "Tomorrow") : es ? `El ${D[e.dow]}` : N[e.dow]!;
+  return e.cover ? E2(`${q} el cover es ${usdN(e.cover)}`, `${q}: ${usdN(e.cover)} cover`) : E2(`${q} no hay cover`, `${q}: no cover`);
+}
+export const filaNoche = (v: No) => (it: No["top"][number]): FilaD => ({ id: it.id, nombre: coma(it.name), desc: coma(it.desc), meta: v.pro && it.k !== "evento" ? undefined : it.meta, precio: precioNo(it.price), foto: it.foto, al: v.pro ? () => v.abrir(it.id, "hoja") : undefined });
 export function NoTabL({ v, desk }: { v: No; desk: boolean }) {
   const { E2, np, pro } = v;
   /* Toda la fila abre su hoja; la noche con boletos lleva a su evento. Lo que va con el precio (depósito, hasta cuántos) está en la hoja; sin hoja (Free), sigue en la fila. */
-  const fila = (it: No["top"][number]): FilaD => ({ id: it.id, nombre: coma(it.name), desc: coma(it.desc), meta: pro && it.k !== "evento" ? undefined : it.meta, precio: precioNo(it.price), foto: it.foto, al: pro ? () => v.abrir(it.id, "hoja") : undefined });
+  const fila = filaNoche(v);
   const lic: [string, string][] = np.lic ? [["shield", E2("Licencia de licor verificada por To’Latino (PLCB)", "Liquor license verified by To’Latino (PLCB)")]] : [];
   return <div className="lcs-its"><PestServicio pantalla={desk ? "Ficha · esta noche · desktop" : "Ficha · esta noche"} es={v.es} arriba={pro ? null : <Noche v={v} />} notas={[...(pro ? [] : v.notes), ...lic]} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(fila) }))}
     despues={<Leg>{np.porFecha ? porFechaL(v) : E2("El cover y lo que consumes se pagan en el local. To’Latino no los cobra.", "The cover and what you order are paid at the venue. To’Latino does not charge them.")}</Leg>} /></div>;
