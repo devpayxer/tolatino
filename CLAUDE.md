@@ -20,10 +20,11 @@ todo (salvo El Patio).
 3. `docs/diseno/plan/` — producto: reglas maestras, taxonomía, onboarding, admin.
 4. `docs/diseno/entrega/modelo-datos.md` — la base (130 entidades);
    `solo-prototipo.md` — lo que NO se construye.
-5. `docs/diseno/design-system/` — tokens, README y los 132 componentes fuente
-   (`components-web/`). **El código (`packages/ui`) es la fuente de verdad del
-   sistema de diseño**; el proyecto de Claude Design es referencia congelada.
-6. El prototipo navegable (artifact `tolatino-master+`) manda en el comportamiento
+5. **Sistema de diseño (MK): el modelo interactivo aprobado, estilo «Limpio».** Cliente: «Lo que ve el cliente»
+   (fuente en `docs/diseno/entrega/cliente-limpio/`). Negocio: «Panel del negocio» (LS y LT). Manda en aspecto, orden, textos y
+   navegación, y se copia tal cual (MJ). Sus piezas en código viven UNA vez en `packages/ui` y todas las pantallas las usan.
+   Lo de antes (`docs/diseno/design-system/` y sus componentes) vale solo donde «Limpio» todavía no llega, como el Super Admin.
+6. El prototipo de antes (artifact `tolatino-master+`) queda solo para lo que el modelo aprobado no dibuja: manda en el comportamiento
    de cada pantalla. `docs/diseno/referencia/memoria-del-diseno.md` (342 KB): grep,
    nunca leerlo entero.
 
@@ -94,7 +95,8 @@ todo (salvo El Patio).
     sube un nivel en vez de insistir. Lo que cuesta más explicar que hacer (una edición de dos líneas) lo hace quien orquesta. Un solo dueño a
     la vez del servidor local y de cada archivo. En cada reporte al fundador se dice qué hizo cada modelo.
 15. **Velocidad y tokens (CD, 14 dic; CU, 20 dic).** **Una sesión por mandato:** al cerrarlo se reescribe «Ahora» de PROGRESS y el fundador abre sesión nueva; al arrancar, el estado
-    sale solo (no de memoria). Encargos chicos (≤ 40 líneas, una pieza), que corren solo tipos, sus pruebas y **todos** los guardianes, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
+    sale solo (no de memoria). **Cada tarea grande nace en sesión nueva (MP):** al entregar la suya, una sesión no recibe otra; la siguiente se abre con un encargo corto,
+    trabajan a la vez solo las necesarias, lo ya aprobado no se vuelve a dibujar, y la que organiza también se renueva, con su relevo al día. Encargos chicos (≤ 40 líneas, una pieza), que corren solo tipos, sus pruebas y **todos** los guardianes, **una vez al final** de la pieza (regla 16), y no esperan en bucles ni más de 5 min (la memoria de un ayudante dura 5 min: lo largo lo corren el comando de
     integrar, el CI o la nocturna); las pruebas muestran solo lo que falla; máximo 3 ayudantes a la vez, cada uno con solo sus herramientas
     (CE); en dos carriles: un mandato de flujo y, en paralelo, catálogos (datos) de otras categorías (CU). Lo mecánico lo hace un script. El proceso
     está congelado: no se construye más herramienta de proceso ni se propone un cambio sin medir con `scripts/medir/proceso.py` y sin leer

@@ -1,3 +1,7 @@
+import { familiaNueva, semillasNuevas, verNNuevo } from "@/lib/textos-nuevo";
+import { MapaEnLista } from "../../limpio/Puerta";
+import { vistaMapa } from "../../mapa/vista";
+import type { ubicacion } from "@/lib/ubicacion";
 import { camionesHoy } from "@/lib/camion";
 import { CamionesFila } from "../../camiones/Camiones";
 import { after } from "next/server";
@@ -21,21 +25,29 @@ import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { Patrocinados } from "./Patrocinados";
 import { Armazon, type Atajo, type TarjetaVista } from "./Armazon";
 import { db } from "@/lib/db";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { deLista, tarjetasLimpias, type TarjetaL } from "@/lib/tarjetas-limpias";
+import { horaPared } from "@/lib/encargos-comun";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import type { ExtraLista } from "../../limpio/Lista";
+import { FogonesFila } from "../../limpio/Puerta";
+import { cocinasDeSemana, fogonesDeCiudad } from "@/lib/otro-dia";
 
 /* C-018 · Comida y Bebidas (APP-NEG-CAT · Comida; Henry eligió A el 17 dic): la columna de filtros fija a la izquierda (teléfono: la hoja «Filtros»), el centro
    limpio (título, cifras, pestañas «Qué se te antoja · Por país · Tipo de lugar» con su fila de iconos), Patrocinados más bajo (se esconde al filtrar),
    los chips de lo marcado, Ordenar y las tarjetas A de a 3 por fila (12 por página; 8 en el teléfono). El estado vive en la URL (?sub ?f ?pais ?tipo ?need ?tab
    ?mas ?orden ?p) y el servidor lo valida y decide; todo son enlaces (funciona sin JavaScript). Una sola copia por aparato (lib/ancho). */
 
-type SP = { sub?: string; f?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; orden?: string; p?: string };
+type Ubicado = Awaited<ReturnType<typeof ubicacion>>;
+type SP = { sub?: string; f?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; orden?: string; p?: string; ver?: string; caja?: string };
 type Tab = "need" | "ant" | "pais" | "lugar";
 const TABS: Tab[] = ["ant", "pais", "lugar"];
 const SUBS_VISIBLES = 8, PAISES_VISIBLES = 5;
 
-export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad }: {
-  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string;
+export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, corto }: {
+  slug: string; cat: string; P: Pagina; loc: Ubicado; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; corto: string | null;
 }) {
-  const es = lang === "es", L = (a: string, b: string) => (es ? a : b), borrar = L("Borrar todo", "Clear all"), t = await textosT(lang), ctx = await contexto(), fams = await familiasComida(cat);
+  const es = lang === "es", L = (a: string, b: string) => (es ? a : b), titulo = corto ?? P.title[lang], borrar = L("Borrar todo", "Clear all"), t = await textosT(lang), ctx = await contexto(), fams = await familiasComida(cat);
   const paises = paisesDe(P), platos = platosDe(P);
   const nom = (x: { label: { es: string; en: string } }) => x.label[lang];
 
@@ -48,8 +60,9 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
 
   const estado: EstadoComida = { sub: sub ? reglas.get(sub)! : null, filtros: f, pais, tipo, famSubs };
   const porPagina = movil ? 8 : 12;
+  const limpia = await clienteLimpio();
   const [res, cont] = await Promise.all([
-    resultados({ punto: loc, cat, sub: estado.sub, filtros: f, orden, pagina: pedida, porPagina, ...pedidoGrupos(P, estado) }),
+    resultados({ abiertosPrimero: limpia, punto: loc, cat, sub: estado.sub, filtros: f, orden, pagina: pedida, porPagina, ...pedidoGrupos(P, estado) }),
     contadoresComida(loc, cat, P, estado, fams),
   ]);
   /* C-2 · «Qué necesitas» se suma arriba, primera, cuando el catálogo de Comida está encendido y alguna familia tiene negocios aquí; las otras tres pestañas siguen. */
@@ -62,8 +75,12 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     // Patrocinados: solo sin filtros (se esconde al filtrar); la vitrina la decide el servidor, como siempre.
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
-  const spon0 = vit.length ? await armarTarjetas(loc.ciudad, vit, lang, userId) : [];
-  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
+  const spon0: Tarjeta[] = vit.length ? await (limpia ? tarjetasLimpias : armarTarjetas)(loc.ciudad, vit, lang, userId) : [];
+  /* Lo mismo que dirá su tarjeta en la lista de abajo: delivery y recoger salen de lo que el negocio tiene encendido, no de su frase escrita. */
+  const datosDe = (en: { delivery: boolean; pickup: boolean; feeCents: number; prepMin: number } | undefined) => [
+    ...(en?.delivery ? [en.feeCents > 0 ? `Delivery ${usd(en.feeCents)}` : lang === "en" ? "Free delivery" : "Delivery gratis"] : []), ...(en?.pickup ? [lang === "en" ? `Pickup, ${en.prepMin} min` : `Para recoger, ${en.prepMin} min`] : [])];
+  const entregasSpon = limpia && vit.length ? await entregasDe(vit.map((x) => x.id)) : null;
+  const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, ...(datosDe(entregasSpon?.get(vit[i]!.id)).length ? { chips: datosDe(entregasSpon?.get(vit[i]!.id)).map((label) => ({ variant: "feature", label })) } : {}), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
   if (patrocinados.length && !ctx.robot) after(() => contarVistas("negocio", patrocinados.map((x) => x.sid), userId, userId ? null : ctx.dev));
 
   // C-9 · Los camiones de hoy: sin filtros, en la primera página.
@@ -98,7 +115,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const fila = (id: string, label: string, count: number | undefined, marcada: boolean, h: string, radio = false) => ({ id, label, count, marcada, href: h, radio });
   const verMas = (clave: "pais" | "tipo", total: number, visibles: number) => total > visibles
     ? { href: href({ mas: alt(mas, clave) }), label: mas.includes(clave) ? L("Ver menos", "See less") : L(`Ver los ${total}`, `See all ${total}`) } : undefined;
-  const lugares = TIPOS_LUGAR.map((x) => fila(x.id, x.label[lang], cont.lugar[x.id] ?? 0, f.includes(`lugar-${x.id}`), tf(`lugar-${x.id}`)));
+  const lugares = TIPOS_LUGAR.map((x) => fila(x.id, limpia && es && x.id === "truck" ? "Camión" : x.label[lang], cont.lugar[x.id] ?? 0, f.includes(`lugar-${x.id}`), tf(`lugar-${x.id}`)));
   const paisesVivos = paises.filter((x) => (cont.paisTotal[x.key] ?? 0) > 0 || pais.includes(x.key));
   const paisesVer = mas.includes("pais") ? paisesVivos : paisesVivos.slice(0, PAISES_VISIBLES);
   const platosVivos = platos.filter((x) => (cont.tipoTotal[x.key] ?? 0) > 0 || tipo.includes(x.key));
@@ -117,8 +134,8 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     { id: "ahora", titulo: L("Ahora", "Right now"), filas: ([
       fila("open", L("Abierto ahora", "Open now"), cont.ahora.open ?? 0, f.includes("open"), tf("open")), fila("oferta", L("Con oferta", "With a deal"), cont.ahora.oferta ?? 0, f.includes("oferta"), tf("oferta")),
       fila("verified", L("Verificados", "Verified"), cont.ahora.verified ?? 0, f.includes("verified"), tf("verified")), fila("noche", L("Abierto de noche", "Open late"), cont.ahora.noche ?? 0, f.includes("noche"), tf("noche"))]).filter((r) => activo(r.id)) },
-    { id: "envio", titulo: L("Envío", "Delivery"), filas: activo("delivery") ? ENVIO.filter((k) => (cont.envio[k] ?? 0) > 0 || f.includes(k)).map((k) => fila(k, nomEnvio[k], cont.envio[k] ?? 0, f.includes(k), unico("envio", k), true)) : [] },
-    { id: "dieta", titulo: L("Dieta, dicha por el negocio", "Diet, as stated by the business"), filas: dietas.map((k) => fila(k, nomDieta(k), cont.dieta[k] ?? 0, f.includes(k), tf(k))) },
+    { id: "envio", titulo: limpia ? "Delivery" : L("Envío", "Delivery"), filas: activo("delivery") ? ENVIO.filter((k) => (cont.envio[k] ?? 0) > 0 || f.includes(k)).map((k) => fila(k, nomEnvio[k], cont.envio[k] ?? 0, f.includes(k), unico("envio", k), true)) : [] },
+    { id: "dieta", titulo: limpia ? L("Dieta, según el negocio", "Diet, per the business") : L("Dieta, dicha por el negocio", "Diet, as stated by the business"), filas: dietas.map((k) => fila(k, nomDieta(k), cont.dieta[k] ?? 0, f.includes(k), tf(k))) },
     { id: "calif", titulo: L("Calificación", "Rating"), filas: ([
       fila("cq", L("Cualquiera", "Any"), undefined, !f.includes("r40") && !f.includes("r45"), unico("calif", null), true),
       fila("r40", L("4.0 o más", "4.0 & up"), undefined, f.includes("r40"), unico("calif", "r40"), true), fila("r45", L("4.5 o más", "4.5 & up"), undefined, f.includes("r45"), unico("calif", "r45"), true)]).filter((r) => activo(r.id) || r.id === "cq") },
@@ -147,7 +164,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const tam = movil ? 46 : 56;
   const icono = (id: string): ReactNode => <IconoCategoria id={id} size={tam} />;
   const items: ItemIcono[] = tab === "need"
-    ? famVivas.map((x) => ({ id: x.key, label: x.label[lang], href: href({ need: alt(need, x.key) }), activo: need.includes(x.key), contador: cont.famTotal[x.key] ?? 0, icono: icono(ICONO_FAMILIA[cat]?.(x.key) ?? "fc-lugar-rest") }))
+    ? famVivas.map((x) => ({ id: x.key, label: limpia ? familiaNueva(x.label[lang], lang) : x.label[lang], href: href({ need: alt(need, x.key) }), activo: need.includes(x.key), contador: cont.famTotal[x.key] ?? 0, icono: icono(ICONO_FAMILIA[cat]?.(x.key) ?? "fc-lugar-rest") }))
     : tab === "ant"
     ? ANTOJOS.filter((a) => (cont.antojo[a.id] ?? 0) > 0 || sub === claveAntojo(a.id)).map((a) => ({ id: a.id, label: a.label[lang], href: href({ sub: sub === claveAntojo(a.id) ? null : claveAntojo(a.id) }), activo: sub === claveAntojo(a.id), icono: icono(a.icono) }))
     : tab === "pais"
@@ -161,14 +178,16 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const cards: TarjetaVista[] = res.items.map((b, i) => {
     const tj = tarjetas[i]!, en = entregas.get(b.id);
     const pildoras: PildoraCategoria[] = [];
-    if (b.lugar === "truck") pildoras.push(pil({ texto: "Food truck", tono: "ambar" }));
+    if (b.lugar === "truck") pildoras.push(pil({ texto: limpia && es ? "Camión" : "Food truck", tono: "ambar" }));
     else if (b.lugar === "casa") pildoras.push(pil({ texto: L("Hecho en casa", "Home-made"), tono: "verde" }));
     /* «Hoy»: abierto ahora o abre más tarde hoy («Cerrado · abre 11 AM», sin día ni «mañana»). */
     const hoy = b.open || /(abre|opens) \d/.test(tj.status);
-    if (hoy && en?.delivery) pildoras.push(pil({ texto: L("Entrega hoy", "Delivery today"), tono: "verde" }));
+    if (limpia) {
+      for (const texto of datosDe(en)) pildoras.push(pil({ texto, tono: "verde" }));
+    } else if (hoy && en?.delivery) pildoras.push(pil({ texto: L("Entrega hoy", "Delivery today"), tono: "verde" }));
     else if (hoy && en?.pickup) pildoras.push(pil({ texto: L(`Recoge en ${en.prepMin} min`, `Pickup in ${en.prepMin} min`), tono: "verde" }));
     if (b.oferta) pildoras.push(pil({ texto: b.oferta, tono: "oferta" }));
-    if (en?.delivery && en.feeCents > 0) pildoras.push(pil({ texto: es ? `${usd(en.feeCents)} envío` : `${usd(en.feeCents)} delivery`, tono: "gris" }));
+    if (!limpia && en?.delivery && en.feeCents > 0) pildoras.push(pil({ texto: es ? `${usd(en.feeCents)} envío` : `${usd(en.feeCents)} delivery`, tono: "gris" }));
     const donde = dondeTarjeta(b.cat, b.mi, b.radius, b.fromHome, lang), anos = b.anos != null && b.anos >= 1 ? `${b.anos} ${es ? (b.anos === 1 ? "AÑO" : "AÑOS") : b.anos === 1 ? "YEAR" : "YEARS"}` : b.precio ? "$".repeat(b.precio) : "";
     const meta = [nombresTipo.get(b.subs[0] ?? "") ?? "", donde, anos].filter(Boolean).join(" · ");
     return { id: b.id, href: `/n/${b.id}`, nombre: b.name, foto: tj.photo, verificado: tj.verified, calificacion: b.reviews > 0 && b.rating ? b.rating.toFixed(1) : L("Nuevo", "New"), resenas: b.reviews > 0 && b.rating ? b.reviews : 0, meta,
@@ -192,15 +211,30 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const atajos: Atajo[] = (["pickup", "delivery", "open", "oferta"] as const).filter(activo).map((k) => ({ id: k, on: f.includes(k), href: tf(k),
     label: k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? L("Recoger", "Pickup") : "Delivery" }));
 
+  // 30 dic (MF) · Lo mismo, para la app nueva del cliente (cliente.limpio).
+  const pasteles = cont.antojo.cake ?? 0;
+  // 30 dic (MC, MG) · Lo que se pide hoy para otro día: sin filtros, en la primera página. Si falla, la lista sale sin eso.
+  const [fogones, cocinas] = limpia && res.pagina === 0 && !filtrando ? await Promise.all([fogonesDeCiudad(loc.ciudad).catch(() => []), cocinasDeSemana(loc.ciudad).catch(() => [])]) : [[], []];
+  const enMapa = limpia && sp.ver === "mapa";
+  const limpio: ExtraLista | undefined = limpia ? {
+    mapa: { on: enMapa, aqui: href({}), vista: enMapa ? <MapaEnLista key="mapa" v={await vistaMapa({ ...sp, cat: slug, ctx: "1", m: undefined }, lang, loc, true)} /> : null },
+    tarjetas: deLista(tarjetas, cards, res.items.map((b) => nombresTipo.get(b.subs[0] ?? "") ?? ""), es, "NEG-FOOD"), patrocinados: { titulo: t.spon, L: patrocinados.map((x) => ({ sid: x.sid, t: { ...(x.t as TarjetaL), video: null } })) },
+    camiones: camiones.map((x) => ({ id: x.negocio, nombre: x.nombre, foto: x.foto, lugar: x.lugar, aqui: x.estado === "aqui", cuando: x.estado === "aqui" ? L("Está ahora", "Here now") : x.tarde ? L("Todavía no llega", "Not there yet") : L(`Llega a las ${horaPared(x.desde)}`, `Arrives at ${horaPared(x.desde)}`) })),
+    accesos: filtrando ? [] : [...(camiones.length ? [{ l: L("Camiones hoy", "Food trucks today"), href: "/camiones", icono: <IconoCategoria id="truck" size={38} /> }] : []), ...(pasteles ? [{ l: L("Pasteles a la medida", "Custom cakes"), href: href({ sub: claveAntojo("cake") }), icono: <IconoCategoria id="fc-cake" size={38} /> }] : []),
+      ...(cocinas.length ? [{ l: L("Comida por semana", "Weekly meals"), href: cocinas.length === 1 ? `/semana/${cocinas[0]!.id}` : "/semana", icono: <IconoCategoria id="fc-bowl" size={38} /> }] : [])],
+    fogones: fogones.length ? <FogonesFila key="fogones" L={fogones} es={es} /> : null,
+    vacio: n === 0 ? { t: filtrando ? t.emptyFilters : t.emptyNone.replace("{x}", P.title[lang].toLowerCase()).replace("{c}", nombreCiudad), s: t.emptyBody, borrar: filtrando ? limpiarTodo : null, invita: t.invite, icono: <IconoCliente k="k-menu" n={110} /> } : null, recomendar: `/recomendar?cat=${cat}`,
+  } : undefined;
+
   return (
-    <Armazon clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifras} volverHref="/negocios"
-      txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: resultadosTxt, mapa: L("Mapa", "Map"), limpiar: borrar, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
+    <Armazon limpio={limpio} clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${titulo}`, `Search ${titulo}`), slug, label: titulo }} titulo={titulo} cifras={cifras} volverHref="/negocios"
+      txt={{ filters: t.filters, seeN: (limpia ? verNNuevo(t.seeN, n, lang) : t.seeN).replace("{n}", String(n)), resultados: resultadosTxt, mapa: L("Mapa", "Map"), limpiar: borrar, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       pestanas={pestanas} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={L("Elige lo que necesitas, un antojo, un país o un tipo de lugar", "Pick what you need, a craving, a country or a type of place")} anchoItem={anchoItem}
       spons={patrocinados.length > 0 || camiones.length ? <div className="flex flex-col gap-4">{camiones.length ? <CamionesFila n={camiones.length} ahora={camiones.filter((x) => x.estado === "aqui").length} es={es} /> : null}{patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}</div> : null}
       filtros={{ grupos, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} vacio={vacio}
-      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim }} />
+      semillas={{ items: semillas, titulo: (limpia ? semillasNuevas(t, lang).titulo : t.freeTitle).replace("{c}", nombreCiudad), sub: limpia ? semillasNuevas(t, lang).sub : t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim }} />
   );
 }

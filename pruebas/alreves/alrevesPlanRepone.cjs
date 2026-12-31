@@ -21,7 +21,9 @@ const casos = [
   [V, P, 'x.cobros ? { e: "hecha", monto: 0 } : { e: "nada", monto: 0 }', '{ e: "nada", monto: 0 }', 'se le dice que no se cobró nada'], [V, P, 'Math.min(abierto, resto)', 'abierto', 'más de lo que se pagó'],
   [V, P, '[subId, !v]', '[subId, false]', 'un cobro sin visita no le llega'],
   [V, L + 'citas-salidas.ts', 'if (o.plan) rep = await', 'if (false) rep = await', 'no la repone'],
-  [V, W + 'cita/[num]/Estado.tsx', 'hoja === "cx" && pagada ?', 'false ?', 'no dice que la visita del plan ya se pagó'],
+  // La pantalla de siempre y la nueva (cliente.limpio), cada una por separado.
+  [V, W + 'cita/[num]/Estado.tsx', ') : hoja === "cx" && pagada ? (', ') : false ? (', 'no dice que la visita del plan ya se pagó'],
+  [V, W + 'cita/[num]/Estado.tsx', 'hoja === "cx" && pagada ? <HojaCita', 'false ? <HojaCita', 'no dice que la visita del plan ya se pagó'],
   [V, L + 'citas-negocio.ts', 'reponerVisita(c, o.id, "negocio")', 'planVista("", "")', 'no la repone'],
   [V, P, '.anotarNuevaEnTx(c, "plan_visit_lost", `visita:${opId}`', '.anotarNuevaEnTx(c, "served_unbilled", `visita:${opId}`', 'no le llega al equipo de dinero'],
   [V, L + 'cambio-cita.ts', ' && !det?.repone && !det?.mes) return "plan"', ') return "plan"', 'no puede escoger la hora'],

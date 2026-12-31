@@ -5,6 +5,7 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 «+15 PUNTOS») y **Mi cuenta › Invita vecinos** (`/cuenta/invitar`). Teléfono y escritorio. Solo con cuenta, salvo la tarjeta de reseña. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Comunidad y Eventos](cliente-nuevo-comunidad-y-eventos.md).
 - **Aquí nada se compra: los puntos salen de los votos de tus vecinos, nunca de estar conectado.**
 - **Cómo se ganan los puntos** (los valores los puede ajustar To'Latino; la pantalla dice siempre los vigentes):
   - Voto + en tu publicación: **+2**. Voto + en tu comentario: **+1**.
@@ -78,6 +79,7 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 ## English
 
 ### What it does
+- If you see the new app, these screens look different and do the same: see [The new app: Community and Events](cliente-nuevo-comunidad-y-eventos.md).
 - **Nothing is bought here: points come from your neighbors' votes, never from being online.**
 - **How points are earned** (To'Latino can adjust the values; the screen always shows the current ones):
   - Upvote on your post: **+2**. Upvote on your comment: **+1**.

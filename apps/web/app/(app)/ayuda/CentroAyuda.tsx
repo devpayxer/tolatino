@@ -4,7 +4,7 @@
    Arriba, el buscador (la caja de Buscar) y los chips de tema. Todo lo que llega ya viene filtrado por audiencia desde el servidor. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import type { FilaAyuda, Hallado, Tema } from "@/lib/compa/ayuda-indice";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -13,7 +13,13 @@ const Button = UI.Button as ComponentType<any>, Chip = UI.Chip as ComponentType<
 const MONO = "'JetBrains Mono',monospace";
 type Bi = { es: string; en: string };
 
-export function CentroAyuda({ es, q, t, temas, lista, hallados, conSesion, equipo }: {
+export type PropsCentro = Parameters<typeof CentroAyuda>[0];
+export type CtxCentro = {
+  es: boolean; q: string; t: string | null; temas: Tema[]; lista: FilaAyuda[]; hallados: Hallado[] | null; conSesion: boolean; equipo: boolean; dib?: ReactNode;
+  v: string; setV: (x: string) => void; buscar: (x: string) => void;
+};
+export function CentroAyuda({ es, q, t, temas, lista, hallados, conSesion, equipo, Vista, dib }: {
+  Vista?: ComponentType<CtxCentro>; dib?: ReactNode;
   es: boolean; q: string; t: string | null; temas: Tema[]; lista: FilaAyuda[]; hallados: Hallado[] | null; conSesion: boolean; equipo: boolean;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en || x.es);
@@ -27,6 +33,8 @@ export function CentroAyuda({ es, q, t, temas, lista, hallados, conSesion, equip
     <span className="text-[13px] font-medium leading-normal text-white/75">{E2("Si es sobre un pedido, una cita o un boleto, ábrelo y toca Ayuda: el negocio te responde y To’Latino lo revisa. Para lo demás, te contesta una persona del equipo.", "If it’s about an order, a booking or a ticket, open it and tap Help: the business replies and To’Latino reviews it. For anything else, a person on the team replies.")}</span>
     <div className="flex"><Button variant="action" block onClick={() => router.push(conSesion ? "/soporte?nuevo=1" : "/soporte")}>{E2("Escríbenos", "Write to us")}</Button></div>
   </div>;
+
+  if (Vista) return <Vista {...{ es, q, t, temas, lista, hallados, conSesion, equipo, dib, v, setV, buscar }} />;
 
   const secciones = t ? temas.filter((x) => x.key === t) : temas;
   return (

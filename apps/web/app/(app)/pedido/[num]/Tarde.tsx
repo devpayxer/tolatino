@@ -35,9 +35,11 @@ export function textoCierreTarde(c: CierreTarde, negocio: string, es: boolean): 
   return { ...base, eyebrow: E2("CANCELADO", "CANCELLED"), title: E2("Pedido cancelado", "Order cancelled"), sub: `${c.por === "user" ? E2("Lo cancelaste", "You cancelled it") : E2("Se canceló solo", "It was cancelled automatically")}: ${m.startsWith("DoorDash") ? m : m.charAt(0).toLowerCase() + m.slice(1)}. ${d}` };
 }
 
-export function DecideTarde({ numero, t, es, pago }: { numero: string; t: TardeCliente; es: boolean; pago: { estado: string; monto: string; tarjeta: string | null } | null }) {
+type PDecide = { numero: string; t: TardeCliente; es: boolean; pago: { estado: string; monto: string; queda?: string | null; tarjeta: string | null } | null };
+/* Lo que se decide y lo que se dice, para la vista de siempre y la nueva (limpio/Tarde.tsx). */
+export function useDecideTarde({ numero, t, es, pago }: PDecide) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (b: { es: string; en: string }) => (es ? b.es : b.en);
-  const router = useRouter(), id = useId(), [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [segura, setSegura] = useState(false);
+  const router = useRouter(), [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [segura, setSegura] = useState(false);
   const hacer = async (que: "esperar" | "aceptar" | "cancelar") => {
     if (ocupado) return;
     setOcupado(true); setError(null);
@@ -49,9 +51,21 @@ export function DecideTarde({ numero, t, es, pago }: { numero: string; t: TardeC
   const propone = !!t.nueva && !t.acepto && !t.paso, cobrado = !!pago && (pago.estado === "captured" || pago.estado === "partially_refunded");
   const vuelve = cobrado ? E2(`Te devolvemos todo lo que pagaste a tu ${pago!.tarjeta ?? "tarjeta"}, en 3 a 5 días hábiles.`, `We refund everything you paid to your ${pago!.tarjeta ?? "card"}, in 3 to 5 business days.`)
     : pago ? E2("No se te cobra nada: soltamos lo retenido en tu tarjeta.", "You are not charged: we release the hold on your card.") : E2("No pagaste nada en la app: no hay nada que devolver.", "You paid nothing in the app: there is nothing to refund.");
+  return {
+    hacer, ocupado, error, segura, setSegura, propone, cobrado, vuelve, estado: propone ? "propone" : t.acepto ? "acepto" : t.puede ? "puede" : "espera",
+    frase: propone ? `${E2("Si te sirve, quedan en esa hora. Si no, puedes cancelarlo.", "If it works for you, that becomes the new time. If not, you can cancel.")} ${vuelve}`
+      : t.puede ? `${t.espera ? E2("Nos dijiste que sigues esperando. Todavía puedes cancelarlo. ", "You told us you are still waiting. You can still cancel. ") : E2("Puedes seguir esperando o cancelarlo. ", "You can keep waiting or cancel. ")}${vuelve}`
+      : t.desde ? `${E2(`Si no está, desde ${L(t.desde)} puedes cancelarlo y te devolvemos todo.`, `If it is not ready, from ${L(t.desde)} you can cancel it and we refund everything.`)}${t.espera ? E2(" Mientras, seguimos pendientes.", " Meanwhile, we are keeping an eye on it.") : ""}` : null,
+    sola: t.sola && !t.dd && !propone ? E2(`Si ${t.acepto ? "tampoco está" : "el negocio no contesta"}, se cancela solo ${L(aLas(t.sola))} y te devolvemos todo.`, `If ${t.acepto ? "it is still not ready" : "the business does not answer"}, it is cancelled automatically ${L(aLas(t.sola))} and we refund everything.`) : null,
+    espera: !propone && !t.espera && !(t.acepto && !t.paso),
+  };
+}
+export function DecideTarde(x: PDecide) {
+  const { t, es } = x, E2 = (a: string, b: string) => dosIdiomas(es, a, b), id = useId();
+  const { hacer, ocupado, error, segura, setSegura, propone, cobrado, vuelve, estado, frase, sola, espera } = useDecideTarde(x);
   const p = "m-0 mt-2 text-pretty text-[13px] font-medium leading-[1.5] text-ink/75";
   return (
-    <section data-tarde={propone ? "propone" : t.acepto ? "acepto" : t.puede ? "puede" : "espera"} aria-labelledby={id} className="rounded-[18px] border border-line bg-white px-4 py-3.5">
+    <section data-tarde={estado} aria-labelledby={id} className="rounded-[18px] border border-line bg-white px-4 py-3.5">
       <h2 id={id} className={K}>{E2("QUÉ PUEDES HACER", "WHAT YOU CAN DO")}</h2>
       {segura ? <>
         <p className={p}>{E2("¿Cancelar el pedido? ", "Cancel the order? ")}{vuelve}</p>
@@ -60,13 +74,11 @@ export function DecideTarde({ numero, t, es, pago }: { numero: string; t: TardeC
           <Button variant="secondary" size="md" disabled={ocupado} onClick={() => setSegura(false)}>{E2("No, volver", "No, go back")}</Button>
         </div>
       </> : <>
-        {propone ? <p className={p}>{E2("Si te sirve, quedan en esa hora. Si no, puedes cancelarlo.", "If it works for you, that becomes the new time. If not, you can cancel.")} {vuelve}</p>
-          : t.puede ? <p className={p}>{t.espera ? E2("Nos dijiste que sigues esperando. Todavía puedes cancelarlo. ", "You told us you are still waiting. You can still cancel. ") : E2("Puedes seguir esperando o cancelarlo. ", "You can keep waiting or cancel. ")}{vuelve}</p>
-          : t.desde && <p className={p}>{E2(`Si no está, desde ${L(t.desde)} puedes cancelarlo y te devolvemos todo.`, `If it is not ready, from ${L(t.desde)} you can cancel it and we refund everything.`)}{t.espera ? E2(" Mientras, seguimos pendientes.", " Meanwhile, we are keeping an eye on it.") : ""}</p>}
-        {t.sola && !t.dd && !propone && <p className={p}>{E2(`Si ${t.acepto ? "tampoco está" : "el negocio no contesta"}, se cancela solo ${L(aLas(t.sola))} y te devolvemos todo.`, `If ${t.acepto ? "it is still not ready" : "the business does not answer"}, it is cancelled automatically ${L(aLas(t.sola))} and we refund everything.`)}</p>}
+        {frase && <p className={p}>{frase}</p>}
+        {sola && <p className={p}>{sola}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {propone && <Button variant="primary" size="md" disabled={ocupado} onClick={() => void hacer("aceptar")}>{E2("Me sirve", "That works")}</Button>}
-          {!propone && !t.espera && !(t.acepto && !t.paso) && <Button variant="primary" size="md" disabled={ocupado} onClick={() => void hacer("esperar")}>{E2("Seguir esperando", "Keep waiting")}</Button>}
+          {espera && <Button variant="primary" size="md" disabled={ocupado} onClick={() => void hacer("esperar")}>{E2("Seguir esperando", "Keep waiting")}</Button>}
           {t.puede && <Button variant="secondary" size="md" disabled={ocupado} onClick={() => setSegura(true)}>{cobrado ? E2("Cancelar y que me devuelvan todo", "Cancel and refund everything") : E2("Cancelar pedido", "Cancel order")}</Button>}
         </div>
       </>}

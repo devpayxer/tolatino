@@ -8,6 +8,7 @@ import { centroSQL, DENTRO, radioSQL, type Punto } from "./punto";
    de la ciudad (no la del servidor). */
 
 export const HOME_CATS = ["NEG-FOOD", "NEG-BELL", "NEG-HOGAR", "NEG-FIESTA", "NEG-SALUD", "NEG-MERC", "NEG-NOCHE"]; // prototipo HOME_CATS
+export const HOME_CATS_NUEVO = ["NEG-FOOD", "NEG-BELL", "NEG-HOGAR", "NEG-AUTO", "NEG-SALUD", "NEG-MERC", "NEG-FIESTA"]; // 30 dic (MF) · las del dibujo aprobado
 const ORDEN_ABIERTO = ["NEG-FOOD", "NEG-BELL", "NEG-MERC", "NEG-SALUD", "NEG-AUTO", "NEG-TIENDA", "NEG-HOGAR", "NEG-TRANS"]; // prototipo openNow()
 
 export type Cat = { id: string; label: string; name: string; icon: string; slug: string };
@@ -64,9 +65,10 @@ export async function abiertoAhora(p: Punto, lang: Lang, n: number): Promise<Fil
     [p.ciudad, lang],
   );
   const out: Fila[] = [];
-  for (const cat of ORDEN_ABIERTO) {
+  // El más cercano de cada categoría; si a esta hora no alcanza (de noche cierran varias), el segundo de cada una, y así: la fila no queda con huecos.
+  const porCat = ORDEN_ABIERTO.map((cat) => r.rows.filter((x) => x.cat === cat)), vueltas = n > 4 ? n : 1;
+  for (const b of Array.from({ length: vueltas }, (_, i) => porCat.map((l) => l[i])).flat()) {
     if (out.length >= n) break;
-    const b = r.rows.find((x) => x.cat === cat);
     if (!b) continue;
     const sub = (b.sub ?? "").toUpperCase();
     out.push({

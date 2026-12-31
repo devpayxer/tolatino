@@ -5,22 +5,24 @@
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType } from "react";
-import { idiomaGuardado, leerBoletos, matrizDe, type BoletoGuardado } from "@/lib/boletos-sin-conexion";
+import { estiloGuardado, idiomaGuardado, leerBoletos, matrizDe, type BoletoGuardado } from "@/lib/boletos-sin-conexion";
 import { irAlServidor } from "@/lib/nativo/puente";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { SinSenalNueva } from "./SinSenalNueva";
 
 type N = "Icon" | "Button" | "TicketQR" | "QrCode";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, TicketQR, QrCode } = UI as unknown as Record<N, ComponentType<any>>;
 
 export function BoletosSinSenal() {
-  const [es, setEs] = useState(true), [L, setL] = useState<BoletoGuardado[] | null>(null), [sel, setSel] = useState<string | null>(null), [grande, setGrande] = useState(false);
+  const [es, setEs] = useState(true), [L, setL] = useState<BoletoGuardado[] | null>(null), [sel, setSel] = useState<string | null>(null), [grande, setGrande] = useState(false), [nuevo, setNuevo] = useState(false);
   useEffect(() => {
     setEs(idiomaGuardado());
-    void leerBoletos().then((x) => { setL(x); const c = new URLSearchParams(location.search).get("c"); setSel(x.find((b) => b.code === c)?.code ?? (x.length === 1 ? x[0]!.code : null)); });
+    void Promise.all([leerBoletos(), estiloGuardado()]).then(([x, n]) => { setNuevo(n); setL(x); const c = new URLSearchParams(location.search).get("c"); setSel(x.find((b) => b.code === c)?.code ?? (x.length === 1 ? x[0]!.code : null)); });
   }, []);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), b = L?.find((x) => x.code === sel) ?? null;
   useBrilloQr(!!b); // 8e · el QR del boleto con el brillo al máximo (se devuelve al salir)
+  if (nuevo && L) return <SinSenalNueva {...{ es, L, b, setSel, grande, setGrande }} probar={() => { void irAlServidor("/cuenta/boletos"); }} />;
   return (
     <div data-pantalla="USR-BOLETO-SIN-SENAL" className="min-h-[100dvh] bg-paper">
       <div className="mx-auto flex max-w-[460px] flex-col gap-4 px-4 pb-12 pt-4 lg:pt-8">

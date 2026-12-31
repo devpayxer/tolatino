@@ -78,7 +78,7 @@ const casos = [
   // Entregar sin revisión (servidor).
   [RP, '    if (o.alcohol) { const m = await (await import("./alcohol-entrega")).motivoEntrega(c, o.id); if (m) return { ok: false, msg: m } as const; }\n', '', 'entregar sin revisión (repartidor)', 'pasoRepartidor: con alcohol, «Entregado» pregunta a la base'],
   [RP, 'if (o.alcohol && (paso === "empezar" || paso === "recogi") && ', 'if (false && o.alcohol && (paso === "empezar" || paso === "recogi") && ', 'salir con la RAMP vencida', 'el alcohol sale de la tienda solo con quien tiene su RAMP vigente hoy'],
-  [PE, '      if (m) return { ok: false, msg: m };\n', '', 'lo recogió sin revisión (mostrador)', 'cambiarPaso: «Lo recogió» / «Entregado» con alcohol'],
+  [PE, '.motivoEntrega(c, o.id);\n      if (m) return { ok: false, msg: m };\n', '.motivoEntrega(c, o.id);\n', 'lo recogió sin revisión (mostrador)', 'cambiarPaso: «Lo recogió» / «Entregado» con alcohol'],
   [PE, 'if (o.mode === "pickup" && o.stage !== "ready") return', 'if (false) return', 'lo recogió sin estar listo', 'cambiarPaso: «Lo recogió» / «Entregado» con alcohol'],
   // Ofrecer, ver, aceptar y asignar sin RAMP.
   [OF, ' and (not $3::boolean or repartidor_puede_alcohol(user_id, $1))`', '`', 'ofrecer a quien no tiene RAMP', 'ofrecer: un pedido con alcohol solo se ofrece'],

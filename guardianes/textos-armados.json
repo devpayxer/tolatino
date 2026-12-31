@@ -104,6 +104,13 @@
   "com5h.cjs|[stub→es] I can recommend the shop on Broad",
   "com5h.cjs|[stub→es] Thank you so much, see you next week!",
   "com5h.cjs|[stub→es] This deal is great, the mofongo was perfect",
+  "com-limpio.cjs|Hola vecina",
+  "evt-limpio-cartelera.cjs|Karaoke nuevo",
+  "evt-limpio-cartelera.cjs|Events in Hazleton",
+  "evt-limpio-boletos.cjs|Depósito, 4 entradas incluidas",
+  "evt-limpio-boletos.cjs|Pagado con Visa 4242",
+  "evt-limpio-boletos.cjs|A ••99.",
+  "evt-limpio-boletos.cjs|Noche nueva",
   "evt6a.cjs|No se publicó: La foto no corresponde al evento",
   "evt6a.cjs|OCULTO POR TO’LATINO · No sale en Eventos ni en tu página. Motivo: Evento falso o engañoso",
   "evt6a.cjs|To’Latino pide un cambio: Falta la edad mínima",
@@ -243,5 +250,11 @@
   "wal8g.cjs|APPLE · Anulado",
   "wal8g.cjs|ENVIADO A ••99",
   "wal8g.cjs|GOOGLE · Google Wallet al día",
-  "wal8g.cjs|WALLET · 2 PASES"
+  "wal8g.cjs|WALLET · 2 PASES",
+  "ayuda-negocio-limpio.cjs|Paso 1 de 5",
+  "ayuda-negocio-limpio.cjs|Paso 2 de 5",
+  "ayuda-negocio-limpio.cjs|Paso 3 de 5",
+  "ayuda-negocio-limpio.cjs|Paso 4 de 5",
+  "ayuda-negocio-limpio.cjs|Paso 5 de 5",
+  "ayuda-negocio-limpio.cjs|No encontramos «Zzyx Qwv»"
 ]

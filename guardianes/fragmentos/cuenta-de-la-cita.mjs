@@ -19,4 +19,7 @@ export function cuentaDeLaCita({ falla, sinComent }) {
   pide(TX, "Math.max(0, total - (q?.abono ?? 0))", "con otro total, lo que falta no quita lo que ya se cobró en la app");
   if (!/if \(!q \|\| !\(q\.devuelto \|\| q\.banco\) \|\| !q\.persona\) return "";/.test(sinComent(TX))) falla(NOMBRE, TX, 0, "la explicación sale siempre que algo volvió y queda algo por pagar");
   for (const a of [ES, EC, PC]) pide(a, "cuentaTxt(es, ", "la pantalla no explica lo cobrado, lo devuelto y lo que queda con la frase común");
+  // La hoja del estimado, en la pantalla de siempre y en la nueva (cliente.limpio): la frase se pinta, no solo se consulta.
+  pide(EC, '{cuentaTxt(es, q) && <div data-screen-label="Cita · la cuenta"', "la hoja del estimado no enseña la cuenta");
+  pide("apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx", '{cuentaTxt(es, p.cuenta) && <p data-screen-label="Cita · la cuenta" className="ci-nota">{cuentaTxt(es, p.cuenta)}</p>}', "la hoja nueva del estimado no enseña la cuenta");
 }

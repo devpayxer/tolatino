@@ -10,7 +10,8 @@ const casos = [
   [TX, ', vuelve si no apruebas nada`', '`', 'dice cuánto es y que vuelve'],
   [TX, '  if (!s.cents) return visitaCero(', '  if (!s.cents) return true ? E2("Gratis", "Free") : visitaCero(', 'sale de visitaCero'],
   [VI, 'gratis ? cero.corto : dinero(total);', 'gratis ? E2("Gratis", "Free") : dinero(total);', 'por su cuenta'],
-  [PR, 'visitaCero({}, es).corto', 'E2("Visita gratis", "Free visit")', 'por su cuenta'],
+  [PR, 'visitaCero({}, es).corto}${c.millas', 'E2("Visita gratis", "Free visit")}${c.millas', 'por su cuenta'],
+  [PR, 'visitaCero({}, es).corto, on, off', 'E2("Visita gratis", "Free visit"), on, off', 'por su cuenta'], // la pantalla nueva
   [PS, '(0 = SIN CARGO)', '(0 = GRATIS)', 'por su cuenta'],
   [SQ, '«Sin cargo de visita»', '«Visita gratis»', 'el negocio leería'],
   [FI, 'visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es)', 'visitaCero({ gratis: s0.gratis, siNo: siNoDe(s, total) }, es)', 'la ficha no dice el depósito'],

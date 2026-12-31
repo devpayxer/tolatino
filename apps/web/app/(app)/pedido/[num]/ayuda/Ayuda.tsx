@@ -6,6 +6,7 @@ import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useState, type ComponentType } from "react";
 import type { ItemAyuda, Motivo, Quiere } from "@/lib/ayuda";
 import type { PedidoVista } from "@/lib/pedir";
@@ -22,7 +23,9 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const CON_FOTO = new Set<Motivo>(["danado", "equivocado", "falta"]); // P-2b · solo en un encargo; el servidor lo vuelve a mirar
 const POR_PLATO = new Set<Motivo>(["falta", "equivocado", "frio", "danado"]);
 
-export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, soloNoListo, tambienNoLlego, noRecogido, noEntregado, lineas, plazoH, es }: { soloNoListo: boolean; tambienNoLlego: boolean; noRecogido: boolean; /* S-89 */ p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; noEntregado: boolean /* P-2b · el negocio lo cerró sin entregarlo */; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
+/* 30 dic (LV, MG) · Con cliente.limpio, lo mismo con el dibujo nuevo (Vista.tsx). */
+const AyudaNueva = dynamic(() => import("./Vista").then((m) => m.AyudaNueva), { loading: () => null });
+export function Ayuda({ limpio = false, p, puede, delivery, repone, conFoto, soloNoLlego, soloNoListo, tambienNoLlego, noRecogido, noEntregado, lineas, plazoH, es }: { limpio?: boolean; soloNoListo: boolean; tambienNoLlego: boolean; noRecogido: boolean; /* S-89 */ p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; noEntregado: boolean /* P-2b · el negocio lo cerró sin entregarlo */; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [k, setK] = useState<Motivo | null>(null), [sel, setSel] = useState<Record<string, number>>({}), [quiere, setQuiere] = useState<Quiere>("avisar");
@@ -53,6 +56,17 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, soloNo
   };
   const titulo = step === "home" ? E2("Ayuda con el pedido", "Order help") : R[k!][1];
   const meta = `${E2("PEDIDO #", "ORDER #")}${p.numero} · ${p.negocio.nombre}`.toUpperCase();
+  const elegir = (x: Motivo) => { setK(x); setPaso(0); setSel({}); setFoto(""); setQuiere(repone && (POR_PLATO.has(x) || x === "nollego") ? "reponer" : (delivery && x === "nollego") || x === "nolisto" ? "devolver" : "avisar"); };
+  const opciones = ([...(reponer ? [["reponer", E2("Que me lo repongan", "Replace it"), E2("Pides que te lo vuelvan a mandar, sin costo", "You ask them to send it again, at no cost")]] : []),
+    ["devolver", (!repone && k === "nollego") || k === "nolisto" ? E2("Que me devuelvan el dinero", "Refund my money") : E2("Que me devuelvan lo de esos platos", "Refund those dishes"), p.pago?.estado === "failed" ? E2("Tu tarjeta no se cobró: lo arreglas con el negocio", "Your card was not charged: you settle it with the business") : p.pago ? E2(`Si lo aprueban, vuelve a tu ${p.pago.tarjeta ?? "tarjeta"} en 3 a 5 días hábiles`, `If approved, it goes back to your ${p.pago.tarjeta ?? "card"} in 3 to 5 business days`) : E2("Pagaste al recibir o en el local: lo arreglas con el negocio", "You paid on delivery or in store: you settle it with the business")],
+    ["avisar", E2("Solo quiero que lo sepan", "I just want them to know"), E2("Para que no vuelva a pasar", "So it doesn't happen again")]] as [Quiere, string, string][]);
+  // Las mismas tres salidas, con las palabras del dibujo.
+  const tjL = p.pago?.tarjeta?.replaceAll(" ·· ", " ") ?? E2("tarjeta", "card"), OPL: Record<string, [string, string]> = { reponer: [E2("Que lo repongan", "Send it again"), E2("Te lo mandan otra vez, gratis", "They send it again, for free")],
+    devolver: [E2("Que me devuelvan el dinero", "Refund my money"), p.pago && p.pago.estado !== "failed" ? (porPlato ? E2(`Si lo aprueban, lo de los platos que marques vuelve a tu ${tjL} en 3 a 5 días hábiles`, `If approved, the dishes you mark go back to your ${tjL} in 3 to 5 business days`) : p.pago.queda ? E2(`Si lo aprueban, hasta ${p.pago.queda} a tu ${tjL}, en 3 a 5 días hábiles`, `If approved, up to ${p.pago.queda} to your ${tjL}, in 3 to 5 business days`) : E2(`Si lo aprueban, vuelve a tu ${tjL} en 3 a 5 días hábiles`, `If approved, it goes back to your ${tjL} in 3 to 5 business days`)) : opciones.find(([v]) => v === "devolver")![2]],
+    avisar: [E2("Solo que lo sepan", "Just let them know"), E2("Sin devolución", "No refund")] };
+  const conSuFoto = conFoto && !!k && CON_FOTO.has(k);
+  if (limpio) return <AyudaNueva {...{ p, es, puede, delivery, step: k ? "det" : "home", keys, R, k, elegir, lineas, sel, setSel, porPlato, opciones: k && k !== "pago" && k !== "otro" ? opciones.map(([v]) => [v, ...OPL[v]!] as [Quiere, string, string]) : [], quiere, setQuiere, txt, setTxt, conSuFoto, foto, setFoto, setSubiendo, error, plazo: E2(`${p.negocio.nombre} responde en ${horasTxt(plazoH, true)}. Si no responde, To’Latino revisa tu caso.`, `${p.negocio.nombre} replies within ${horasTxt(plazoH, false)}. If they don't, To’Latino reviews your case.`) }} ve={(x) => router.push(x)}
+    listo={!enviando && !subiendo && (!porPlato || items.length > 0) && (k !== "otro" || !!txt.trim())} enviando={enviando} enviar={() => void enviar()} volver={() => (k ? (setK(null), setPaso(0)) : router.push(`/pedido/${p.numero}`))} />;
 
   let cuerpo: React.ReactNode;
   if (!puede) cuerpo = (
@@ -62,7 +76,7 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, soloNo
     <div className="px-1 text-pretty text-[13px] font-medium leading-[1.55] text-ink/60">{E2(`Todo es una solicitud a ${p.negocio.nombre}: responde en ${horasTxt(plazoH, true)}; si no, To’Latino revisa.`, `Everything is a request to ${p.negocio.nombre}: they reply within ${horasTxt(plazoH, false)}; if not, To’Latino reviews it.`)}</div>
     <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
       {keys.map((x, j) => (
-        <button key={x} type="button" onClick={() => { setK(x); setPaso(0); setSel({}); setFoto(""); setQuiere(repone && (POR_PLATO.has(x) || x === "nollego") ? "reponer" : (delivery && x === "nollego") || x === "nolisto" ? "devolver" : "avisar"); }} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${j ? "border-t border-ink/[.07]" : ""}`}>
+        <button key={x} type="button" onClick={() => elegir(x)} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${j ? "border-t border-ink/[.07]" : ""}`}>
           <span className="grid size-10 flex-none place-items-center rounded-xl bg-[rgba(75,55,245,.1)]"><Icon name={R[x][0]} size={18} color="var(--tl-action)" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold">{R[x][1]}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{R[x][2]}</span></span>
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />
@@ -89,9 +103,7 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, soloNo
       <div className={caja}>
         <div className={K}>{E2("¿QUÉ TE GUSTARÍA?", "WHAT WOULD YOU LIKE?")}</div>
         <div className="mt-2.5 flex flex-col gap-2">
-          {([...(reponer ? [["reponer", E2("Que me lo repongan", "Replace it"), E2("Pides que te lo vuelvan a mandar, sin costo", "You ask them to send it again, at no cost")]] : []),
-            ["devolver", (!repone && k === "nollego") || k === "nolisto" ? E2("Que me devuelvan el dinero", "Refund my money") : E2("Que me devuelvan lo de esos platos", "Refund those dishes"), p.pago?.estado === "failed" ? E2("Tu tarjeta no se cobró: lo arreglas con el negocio", "Your card was not charged: you settle it with the business") : p.pago ? E2(`Si lo aprueban, vuelve a tu ${p.pago.tarjeta ?? "tarjeta"} en 3 a 5 días hábiles`, `If approved, it goes back to your ${p.pago.tarjeta ?? "card"} in 3 to 5 business days`) : E2("Pagaste al recibir o en el local: lo arreglas con el negocio", "You paid on delivery or in store: you settle it with the business")],
-            ["avisar", E2("Solo quiero que lo sepan", "I just want them to know"), E2("Para que no vuelva a pasar", "So it doesn't happen again")]] as [Quiere, string, string][]).map(([v, l, s]) => (
+          {opciones.map(([v, l, s]) => (
             <button key={v} type="button" role="radio" aria-checked={quiere === v} onClick={() => setQuiere(v)} className={`flex items-center gap-3 rounded-[14px] border px-3.5 py-3 text-left ${quiere === v ? "border-ink border-[1.5px]" : "border-ink/[.1]"}`}>
               <span className={`box-border grid size-5 flex-none place-items-center rounded-full border-[1.5px] ${quiere === v ? "border-ink bg-ink" : "border-ink/25"}`}>{quiere === v && <span className="size-2 rounded-full bg-white" />}</span>
               <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{l}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{s}</span></span>
@@ -103,7 +115,7 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, soloNo
       <textarea value={txt} onChange={(e) => setTxt(e.target.value.slice(0, 300))} rows={3} aria-label={E2("Detalle", "Details")} placeholder={E2("Qué pasó y qué te gustaría que hicieran.", "What happened and what you would like them to do.")}
         className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] text-ink outline-none" />
     </div>
-    {conFoto && k && CON_FOTO.has(k) && (
+    {conSuFoto && (
       <div className={caja} data-foto-ayuda>
         <div className={K}>{E2("FOTO · OPCIONAL", "PHOTO · OPTIONAL")}</div>
         <Foto id={foto} nombre={E2("Foto de cómo llegó", "Photo of how it arrived")} boton={E2("Agregar una foto de cómo llegó", "Add a photo of how it arrived")} err={false} onId={setFoto} es={es} sesion volver={`/pedido/${p.numero}/ayuda`} onSubiendo={setSubiendo} />

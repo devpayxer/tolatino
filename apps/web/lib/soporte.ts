@@ -18,7 +18,7 @@ import { cargosQuitadosSql } from "./reparto-comun";
    Las notas internas del equipo NUNCA salen de aquí: el hilo de la persona se lee solo con HILO_VECINO_SQL (`not m.internal`; guardián
    notaInternaNoSale). Lo del equipo vive en lib/soporte-equipo.ts. */
 type Bi = { es: string; en: string };
-export type ResS = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi };
+export type ResS = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi; /* el caso abierto donde seguir, si llegó a su tope */ abierto?: string };
 const no = (es: string, en: string): ResS => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -178,13 +178,15 @@ type Origen = "form" | "panel" | "compa" | "reporte_app" | "correo"; // 9l · «
 /* 8f · Lo que acompaña un «Reportar un problema» (lib/reportar.ts ya lo tapó y lo acotó): queda en support_case_logs, en la MISMA transacción. */
 export type RegistroCaso = { kind: "registro_app" | "captura"; body: Record<string, unknown> };
 const ALTA = /(entr[oó]|entraron|metieron)\s+(a|en)\s+mi\s+cuenta|hacke|me\s+robaron\s+(la|mi)\s+cuenta|no\s+fui\s+yo|me\s+amenaz|me\s+est[aá]\s+acosando|someone\s+(got|logged|broke)\s+into|hacked|not\s+me|threat/i;
+/* Los casos que suben a prioridad alta por lo que dicen: este múltiplo del tope diario normal (soporte_casos_dia_max). */
+const VECES_ALTA = 3;
 export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; vivienda?: { negocio: string; item: string | null; ciudad: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
   const origen: Origen = o.origen ?? (q.negocio ? "panel" : "form");
   const n = q.negocio ? (NEG.test(q.negocio) ? q.negocio : "") : null;
   if (n === "") return no("Ese negocio no existe.", "That business does not exist.");
   const tema = String(x?.tema ?? "") as Tema;
-  // Hogar H-3 · «No me siento seguro» durante una visita (lib/seguridad-cita.ts) también entra como seguridad: lo decide el servidor (o.enVisita), nunca el formulario.
-  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" || o.enVisita || o.vivienda ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
+  // Hogar H-3 · Ligarlo a una visita (lib/seguridad-cita.ts, que además llama a la guardia) lo decide el servidor (o.enVisita), nunca el formulario: desde ahí, seguridad entra sin operación.
+  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : TEMAS_VECINO;
   if (!permitidos.includes(tema)) return no("Elige sobre qué es.", "Pick what it is about.");
   const crudo = limpio(x?.texto, 800);
   if (crudo.replace(/\s+/g, "").length < 10) return no("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).");
@@ -231,6 +233,16 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
       if (!alta) {
         const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and created_at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
         if (hoy >= (await valores("soporte_casos_dia_max")).soporte_casos_dia_max) return no("Abriste muchos casos hoy. Escribe en uno de los que ya tienes o prueba mañana.", "You opened many cases today. Write in one you already have or try tomorrow.");
+      }
+      // 31 dic · Lo que entra con prioridad alta no choca con el tope de arriba, pero tiene el suyo: «Me siento en riesgo» desde el formulario (los de una visita o de Vivienda justa no
+      // cuentan) y los de otro tema que suben por lo que dicen. Cuentan solo los que siguen abiertos, y la respuesta trae uno donde escribir: nadie en riesgo se queda sin salida.
+      const riesgo = tema === "seguridad" && origen === "form" && !o.enVisita && !o.vivienda, porTexto = alta && tema !== "seguridad" && o.prioridad !== "alta";
+      if (riesgo || porTexto) {
+        const ab = (await c.query<{ n: number; num: string | null }>(
+          `select count(*)::int as n, (array_agg(number order by created_at desc))[1] as num from support_cases where user_id = $1 and business_id is not distinct from $2
+              and status not in ('resolved', 'merged') and created_at > now() - interval '1 day' and ${riesgo ? "topic = 'seguridad' and origin = 'form' and operation_id is null and summary is null" : "topic <> 'seguridad' and priority = 'alta'"}`, [q.userId, n])).rows[0]!;
+        if (ab.num && ab.n >= (await valores("soporte_casos_dia_max")).soporte_casos_dia_max * (riesgo ? 1 : VECES_ALTA)) return { ok: false, abierto: ab.num, msg: {
+          es: `Ya tienes varios casos abiertos sobre esto. Escribe en el ${ab.num}: el equipo ya lo tiene. Si estás en peligro ahora, llama al 911.`, en: `You already have several open cases about this. Write in ${ab.num}: the team has it. If you are in danger now, call 911.` } };
       }
       const k = (await c.query<{ id: string; number: string; due: string; tz: string }>(
         `insert into support_cases (number, user_id, business_id, city_id, topic, operation_id, origin, compa_conversation_id, summary, priority, linked_case_id, device, app_version, client_key)

@@ -1,7 +1,7 @@
 "use client";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
 import { fechaEn } from "@/lib/zona";
@@ -15,7 +15,11 @@ export type Recibe = { estado: "offered" | "accepted"; negocio: string; de: stri
 
 /* CTA-2 · Recibir un negocio: qué recibe (el negocio, de quién, cuántos entran hoy, los cobros y Pro) y aceptar o no. Compuesta como la invitación al equipo
    (/e/{código}) con PanelBloques. Aceptar no cambia el dueño: lo aprueba el equipo de To'Latino. */
-export function Recibir({ es, codigo, tz, tel, v, error }: { es: boolean; codigo: string; tz: string; tel: string; v: Recibe | null; error: { es: string; en: string } | null }) {
+/* 30 dic (MF) · Lo que recibe la vista de la app nueva (limpio/Vista.tsx): el estado y los manejadores de aquí, ya hechos. Solo pinta. */
+export type PropsRecibir = { es: boolean; codigo: string; tz: string; tel: string; v: Recibe | null; error: { es: string; en: string } | null };
+export type CtxRecibir = { es: boolean; v: Recibe | null; porque: string; hecho: "" | "si" | "no"; busy: "" | "si" | "no"; err: string; tel: string; vence: string; responder: (si: boolean) => void; otroTel: () => void;
+  queda: { titulo: string; sub: string; si: string; alSi: () => void } | null; cerrarQueda: () => void; cuenta: () => void };
+export function Recibir({ es, codigo, tz, tel, v, error, Vista }: PropsRecibir & { Vista?: ComponentType<CtxRecibir> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [err, setErr] = useState(""), [busy, setBusy] = useState<"" | "si" | "no">(""), [hecho, setHecho] = useState<"" | "si" | "no">("");
@@ -36,6 +40,8 @@ export function Recibir({ es, codigo, tz, tel, v, error }: { es: boolean; codigo
   // Entrar con otro teléfono es salir de esta cuenta: la misma puerta que «Cerrar sesión» (sube lo pendiente y, si queda algo, lo dice aquí y vuelve a preguntar).
   const [queda, setQueda] = useState<ReturnType<typeof useCuentaUi>["hoja"]>(null);
   const otroTel = useSalir(es, { toast: setErr, setHoja: setQueda }, `/traspaso/${codigo}`);
+  if (Vista) return <Vista es={es} v={v} porque={error ? (es ? error.es : error.en) : ""} hecho={hecho} busy={busy} err={err} tel={tl} vence={v ? dia(v.vence) : ""} responder={(si) => void responder(si)} otroTel={() => void otroTel()}
+    queda={queda ? { titulo: queda.title, sub: queda.sub ?? "", si: queda.yes, alSi: queda.onYes } : null} cerrarQueda={() => setQueda(null)} cuenta={cuenta.onClick} />;
   if (hecho === "no") {
     B.push({ type: "head", eye, t: E2("No lo aceptaste", "You declined it"), s: E2("Se lo decimos a quien te lo quiso pasar. El negocio sigue siendo suyo.", "We let the person who offered it know. The business is still theirs.") }, { type: "acts", items: [cuenta] });
   } else if (!v) {

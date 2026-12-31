@@ -7,6 +7,7 @@
 //   (6) 24 dic · la analítica cuenta lo mínimo en lo aprobado y en lo cobrado, con el mismo descuento de la base.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesVisitaMinimo.cjs. Contra la base y la pantalla de verdad: pruebas/e2e/visita-minimo.cjs.
 const G = "minimoLaVisita";
+const PL = "apps/web/app/(app)/cita/[num]/limpio/Estimado.tsx"; // la misma pantalla con cliente.limpio
 export const NOMBRE = G;
 const T = "apps/web/lib/cuenta-cita.ts", E = "apps/web/lib/estimados.ts", P = "apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx", M = "packages/db/migrations/0733_minimo_la_visita.sql";
 const X = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts", AN = "apps/web/lib/admin-analitica.ts";
@@ -59,7 +60,8 @@ export function minimoLaVisita({ existsSync, falla, sinComent, archivos, readFil
   const v = de.indexOf("const minimo = !siNoCita(o); if (vioMinimo !== minimo && descuentoVisita(e.credit, apr, sel.length > 0, true) !== descuentoVisita(e.credit, apr, sel.length > 0, false))"), g = de.indexOf("update estimate_lines set decision");
   if (v < 0 || g < 0 || v > g) falla(G, E, 0, "si la pantalla no dijo la regla de hoy y el total cambia, no se guarda nada");
   // (4)
-  if (!/est\.credit > 0 && <div data-screen-label="Cita · mínimo la visita"/.test(p) || !/estimadoDecidir\(c\.numero, sel, pm, est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: selHold \} : \{\}\), \.\.\.vioT\(selT\) \}\)/.test(p)) falla(G, P, 0, "lo mínimo se dice antes de aprobar, y la pantalla manda qué regla dijo");
+  if (!/est\.credit > 0 && <div data-screen-label="Cita · mínimo la visita"/.test(p) || (p.match(/estimadoDecidir\(c\.numero, sel, pm, est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: selHold \} : \{\}\), \.\.\.vioT\(selT\) \}\)/g) ?? []).length !== 2 /* la pantalla nueva y la de siempre */) falla(G, P, 0, "lo mínimo se dice antes de aprobar, y la pantalla manda qué regla dijo");
+  if (!sinComent(PL).includes('{est.credit > 0 && <p data-screen-label="Cita · mínimo la visita" className="ci-nota">{T.minimoT}</p>}') || !/textos=\{\{[^}]*\bminimoT\b/.test(p)) falla(G, PL, 0, "lo mínimo se dice antes de aprobar también en la pantalla nueva");
   // (5)
   const x = u(sinComent(X)), v5 = u(sinComent(V));
   const sn = /siNoDe = \([^)]*\{[^}]*\}, visita: number\): number => (s\.gratis \?.*?);/.exec(x)?.[1], fn = sn && hacer(["s", "visita"], sn);

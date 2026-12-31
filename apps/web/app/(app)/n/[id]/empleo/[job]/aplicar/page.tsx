@@ -4,6 +4,7 @@ import { idioma } from "@/lib/idioma";
 import { vacanteDetalle } from "@/lib/jobs";
 import { Aplicar } from "./Aplicar";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Aplicar · To'Latino", "Apply · To'Latino");
@@ -18,5 +19,5 @@ export default async function Page({ params }: { params: Promise<{ id: string; j
   if (!v) notFound();
   if (v.app && v.app.status !== "withdrawn") redirect(`/solicitud/${v.app.number}`);
   const nombre = [u.first_name, u.last_name].filter(Boolean).join(" ");
-  return <Aplicar v={v} negocio={id} nombre={nombre} tel={u.phone} es={lang === "es"} />;
+  return <Aplicar limpio={await clienteLimpio()} v={v} negocio={id} nombre={nombre} tel={u.phone} es={lang === "es"} />;
 }

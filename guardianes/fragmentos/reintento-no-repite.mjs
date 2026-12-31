@@ -139,6 +139,9 @@ export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
     const t = lee(f) ?? "", iL = t.indexOf("await llave.lista()"), iC = t.indexOf("await llave.contesto(r");
     if (!t.includes(`useLlave("${k}", `) || iL < 0 || (iC < 0 && !t.includes("await llave.contesto(x)")) || !t.includes("{llave.hoja}")) falla(G, f, 0, "la pantalla no pide su llave al servidor, no la mira antes de mandar o no enseña lo ya hecho");
   }
+  // 31 dic (LV) · Con dos vistas en el mismo archivo (la de hoy y la de cliente.limpio), las DOS enseñan lo ya hecho.
+  for (const f of ["n/[id]/pagar/Pagar.tsx", "viaje/[num]/ViajeEstado.tsx", "pre/[num]/apartar/ApartarPieza.tsx"].map((x) => `${A}(app)/${x}`))
+    if (((lee(f) ?? "").match(/\{llave\.hoja\}/g) ?? []).length < 2) falla(G, f, 0, "la pantalla no pide su llave al servidor en las dos vistas: una no enseña lo ya hecho");
   for (const [f, k, x] of HOJAS) { const t = lee(f) ?? ""; if (!t.includes(`abrirLlave("${k}", `) || !t.includes(x)) falla(G, f, 0, "la hoja que mueve dinero no lleva la llave del servidor"); }
   const B = lee(`${L}boletos.ts`) ?? "", BP = `${A}(app)/eventos/pagar/[apartado]/page.tsx`;
   if (!/hashtext\('bol:' \|\| \$1\)\)`, \[holdId\]\);.*if \(h\.st === "converted" && h\.num\) \{ await c\.query\("commit"\); return \{ ok: true, numero: h\.num \}; \}/.test(B) || !(lee(BP) ?? "").includes('if (p.estado === "converted" && p.numero) redirect(`/eventos/orden/${p.numero}`);')) falla(G, `${L}boletos.ts`, 0, "los boletos: el apartado es la llave; pagado, contesta su orden");

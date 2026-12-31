@@ -8,10 +8,13 @@ import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 import { avisoAbrir, avisosLeerTodo } from "./acciones";
 import { recApagar, recAplazar, recReservar } from "../cuenta/vehiculos/acciones";
 import type { misAvisos } from "@/lib/avisos";
-import { Marco, useCuentaUi, type Bloque, type Yo } from "../cuenta/Marco";
+import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../cuenta/Marco";
 import { recCasaApagar, recCasaAplazar, recCasaBuscar, recCasaHecho } from "../cuenta/casas/acciones";
 import { useAhora } from "@/lib/ahora";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { Ico } from "@tolatino/ui/limpio-formas";
+import { diaL, horaDe } from "../cuenta/fechas";
+import { useLimpio } from "../cuenta/limpio/Interruptor";
 
 type D = Awaited<ReturnType<typeof misAvisos>>;
 const IC: Record<string, string> = { ord_sin_cobro: "card", biz_ord_sin_cobro: "card", biz_rsv_tarde: "clock", cobro_hecho: "card", cobro_no: "card", cobro_solto: "card", cobro_otra: "card", cobro_tienda: "card", biz_cobro_hecho: "card", biz_cobro_no: "card", biz_otra_tarjeta: "card", lay_espera: "card", lay_no_cobro: "card", ord_ok: "bag", ord_no: "bag", ord_exp: "bag", ord_ready: "bag", ord_way: "truck", rsv_ok: "calendar", rsv_alt: "calendar", rsv_no: "calendar", rsv_otra: "calendar", rsv_prop: "calendar", rsv_prop_ret: "calendar", rsv_biz_cx: "calendar", biz_rsv_prop_ok: "calendar", biz_rsv_prop_no: "calendar", biz_rsv_cx: "calendar", biz_rsv_prop_fin: "calendar", job_reply: "brief", help_reply: "help", help_done: "help", mod_hide: "shield", biz_req: "store", biz_help: "help", biz_job: "brief",
@@ -20,10 +23,10 @@ const IC: Record<string, string> = { ord_sin_cobro: "card", biz_ord_sin_cobro: "
    En 2 semanas y No me avises. El id y el ciclo salen del enlace del aviso que guardó el servidor; el servidor vuelve a comprobar todo con la sesión. */
 const REC = /^\/cuenta\/vehiculos\/([0-9a-f-]{36})\?rec=([0-9a-f-]{36})&c=(\d{1,9})$/;
 const REC_CASA = /^\/cuenta\/casas\/[0-9a-f-]{36}\?rec=([0-9a-f-]{36})&c=(\d{1,9})$/;
-export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagina: boolean }) {
+export function Bandeja({ d, es, yo, pagina, caras }: { d: D; es: boolean; yo: Yo; pagina: boolean; caras?: Record<string, { nombre: string; foto: string | null }> /* cliente.limpio: de qué negocio es */ }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const router = useRouter(), ui = useCuentaUi();
+  const router = useRouter(), ui = useCuentaUi(), limpio = useLimpio();
   const hace = (iso: string) => { const m = (ahora - new Date(iso).getTime()) / 60_000; return m < 1 ? E2("AHORA", "NOW") : m < 60 ? E2(`HACE ${Math.floor(m)} MIN`, `${Math.floor(m)} MIN AGO`) : m < 1440 ? E2(`HACE ${Math.floor(m / 60)} H`, `${Math.floor(m / 60)} H AGO`) : E2(`HACE ${Math.floor(m / 1440)} D`, `${Math.floor(m / 1440)} D AGO`); };
   /* 18 dic · Como Facebook: «Nuevas» (sin leer) y «Anteriores». Tocar uno lo marca leído (el servidor) y lleva justo a lo suyo (el comentario: #c<id>);
      «Marcar todo como leído». Lo que llega con la bandeja abierta entra solo (useAvisosVivo). */
@@ -64,5 +67,18 @@ export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagi
   if (d.sig) B.push({ type: "more", l: E2("Ver más", "See more"), on: () => router.push(`/avisos?antes=${d.sig}`) });
   if (pagina) B.push({ type: "more", l: E2("Volver a las más recientes", "Back to the latest"), on: () => router.push("/avisos") });
   B.push({ type: "note", tone: "info", ic: "bell", s: E2("Qué te llega por teléfono lo eliges en Mi cuenta › Avisos.", "Choose what reaches your phone in My account › Notifications."), a: E2("Avisos", "Notifications"), onA: () => router.push("/cuenta/avisos") });
+  if (limpio) {
+    const cuando = (iso: string) => { const m = (ahora - Date.parse(iso)) / 60_000, dd = diaL(iso, yo.tz, es, ahora); return m < 1 ? E2("Ahora", "Now") : m < 60 ? E2(`Hace ${Math.floor(m)} min`, `${Math.floor(m)} min ago`) : dd === E2("Hoy", "Today") ? `${dd}, ${horaDe(iso, yo.tz, es)}` : dd; };
+    const filaL = (x: D["filas"][number]): Fila => { const a = rec(x) ?? recCasa(x), nuevo = !(x.leido || leidos.has(x.id)), nb = caras?.[x.id]; return { key: x.id, forma: "avi", ic: IC[x.tpl] ?? "bell", ph: nb?.foto, t: nb?.nombre ?? x.title, lin: [nb ? [x.title.replace(/\.$/, ""), x.body].filter(Boolean).join(". ") : x.body], /* con el negocio arriba, el título abre el texto: es el que dice qué pasó */ vs: cuando(x.at), nuevo, on: x.href || nuevo ? () => abrir(x) : undefined,
+      acts: a ? [[a[0]![0], "negro", a[0]![2]], a[1]!, [E2("Más", "More"), "secondary", () => ui.setHoja({ title: E2("Opciones", "Options"), yes: "", onYes: () => undefined, opciones: [["clock", E2("Recordármelo en 2 semanas", "Remind me in 2 weeks"), a[2]![2]], ["close", E2("No me avises más de esto", "Stop reminding me about this"), a[3]![2]]] })]] : undefined }; };
+    const L: Bloque[] = [];
+    if (!d.filas.length) L.push({ type: "empty", ic: "bell", t: E2("No tienes avisos", "No notifications"), s: "" });
+    const conRec = (x: D["filas"][number]) => !!(rec(x) ?? recCasa(x)), avisa = nuevas.filter(conRec), nv = nuevas.filter((x) => !conRec(x));
+    if (avisa.length) L.push({ type: "rows", caja: true, rows: avisa.map(filaL) });
+    if (nuevas.length) L.push({ type: "sec", t: E2("Nuevos", "New"), a: E2("Marcar todo leído", "Mark all read"), onA: todo }, ...(nv.length ? [{ type: "rows" as const, rows: nv.map(filaL) }] : []));
+    if (anteriores.length) L.push({ type: "sec", t: nuevas.length ? E2("Anteriores", "Earlier") : E2("Todos", "All") }, { type: "rows", rows: anteriores.map(filaL) });
+    L.push(...B.filter((b) => b.type === "more"));
+    return <Marco es={es} code="APP-NOTIF" back="/cuenta" t={E2("Avisos", "Notifications")} s="" blocks={L} yo={yo} ui={ui} der={<button type="button" className="cl-red" aria-label={E2("Escoger qué te llega", "Choose what you get")} onClick={() => router.push("/cuenta/avisos")}><Ico n="filtro" /></button>} />;
+  }
   return <Marco es={es} code="APP-NOTIF" back="/cuenta" t={E2("Notificaciones", "Notifications")} s={E2("PEDIDOS, RESERVAS, SOLICITUDES Y COMUNIDAD", "ORDERS, BOOKINGS, REQUESTS AND COMMUNITY")} blocks={B} yo={yo} ui={ui} />;
 }

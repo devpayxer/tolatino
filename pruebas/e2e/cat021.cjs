@@ -22,6 +22,8 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
 const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) => E.map((e) => e.textContent.trim().toUpperCase()));
 
 const CATS = ['doctores', 'mercados', 'noche', 'auto', 'profesionales', 'tiendas', 'transporte', 'educacion', 'ninos', 'deporte', 'iglesias', 'bienes-raices', 'venta-de-autos', 'fiestas'];
+// Con cliente.limpio encendido la página trae `[data-lc]`: se comprueba lo mismo donde lo pone el dibujo nuevo.
+const nuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 (async () => {
   const b = await chromium.launch();
   try {
@@ -34,7 +36,7 @@ const CATS = ['doctores', 'mercados', 'noche', 'auto', 'profesionales', 'tiendas
       const N0 = await total(p), f = aside(p).getByRole('checkbox').first(); const cu = await cuentaDe(f);
       if (cu > 0 && cu < N0) { await f.click(); await p.waitForFunction((u) => location.href !== u, p.url()); await p.waitForSelector('[data-resultados]'); ok(await total(p) === cu, `${s}: el primer filtro (${cu}) = los resultados (${await total(p)})`); }
       else ok(true, `${s}: filtro sin efecto con ${cu} de ${N0} (se salta)`);
-      await ir(p, '/c/' + s); if (N0 > 12) { await ir(p, `/c/${s}?p=2`); ok(await tarjetas(p).count() === Math.min(12, N0 - 12) && /13–/.test(await p.locator('body').innerText()), `${s}: página 2 (13–…)`); }
+      await ir(p, '/c/' + s); if (N0 > 12) { await ir(p, `/c/${s}?p=2`); ok(await tarjetas(p).count() === Math.min(12, N0 - 12), `${s}: página 2 con sus tarjetas`); ok(/13–/.test(await p.locator('body').innerText()), `${s}: página 2 (13–…)`); }
       ok(err.length === 0, `${s}: sin errores de página ni de consola` + (err.length ? ': ' + err[0].slice(0, 90) : ''));
       await ir(m, '/c/' + s); ok(await m.locator('[data-vista="movil"]').count() === 1 && await tarjetas(m).count() <= 8, `${s}: teléfono, una copia, ≤ 8`);
       ok(['transporte', 'educacion', 'ninos', 'deporte', 'iglesias', 'bienes-raices', 'venta-de-autos'].includes(s) || /Abierto ahora/.test(await m.locator('body').innerText()), `${s}: atajo «Abierto ahora» en el teléfono (esas categorías no tienen el filtro «Abierto»)`);
@@ -43,8 +45,8 @@ const CATS = ['doctores', 'mercados', 'noche', 'auto', 'profesionales', 'tiendas
     await ir(p, '/c/bienes-raices'); ok(await p.getByRole('link', { name: 'Buscar casa' }).count() === 1, 'Buscar casa');
     await ir(p, '/c/venta-de-autos'); ok(await p.getByRole('link', { name: 'Buscar carro' }).count() === 1, 'Buscar carro');
     await ir(p, '/c/doctores'); ok(await p.locator('[data-aviso="banda"]').count() === 1, 'Doctores: la banda de emergencia');
-    await p.locator('[data-aviso="banda"] a').click(); await p.waitForURL(/sub=/); ok(await p.locator('[data-resultados]').count() === 1, 'la banda filtra por su subcategoría');
-    await ir(p, '/c/fiestas'); ok(await p.getByRole('link', { name: 'Mapa' }).count() >= 1, 'el botón Mapa');
+    await p.locator((await nuevo(p)) ? 'a[data-aviso="banda"]' : '[data-aviso="banda"] a').click(); await p.waitForURL(/sub=/); ok(await p.locator('[data-resultados]').count() === 1, 'la banda filtra por su subcategoría');
+    await ir(p, '/c/fiestas'); ok(await p.getByRole((await nuevo(p)) ? 'button' : 'link', { name: 'Mapa' }).count() >= 1, 'el botón Mapa');
     ok(err.length === 0, 'sin errores de página ni de consola' + (err.length ? ': ' + err[0] : ''));
     console.log(`\ncat021 · ${n} comprobaciones en verde`);
   } finally { await b.close(); }

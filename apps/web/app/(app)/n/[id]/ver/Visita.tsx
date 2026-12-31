@@ -8,6 +8,7 @@
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import { bhphTexto, pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
@@ -39,7 +40,9 @@ function pie(es: boolean) {
   );
 }
 
-export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean }) {
+const VisitaL = dynamic(() => import("./VisitaL").then((m) => m.VisitaL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useVisita)
+export type PropsVisita = Parameters<typeof useVisita>[0];
+export function useVisita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean }) {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z), nm = (x: Bi | null | undefined) => (x ? (es ? x.es : x.en || x.es) : "");
   const router = useRouter();
   const it = b.item, Q = QUE[it.que], cp = it.copia, llamada = soloLlamada(it.que), prueba = it.que === "prueba", carro = prueba || it.que === "lote";
@@ -85,6 +88,28 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   const totalS = it.que === "visita" ? (cp.moveIn != null ? mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es) : cp.cuota != null ? cuotaTexto(cp.cuota, cp.downPct, es) : "")
     : carro && cp.puerta ? [puertaTexto(cp.puerta, es), pagoTexto(cp.est, es), bhphTexto(cp.bhph, es)].filter(Boolean).join(". ") : "";
 
+  const filas: [string, string][] = [[nm(it.que === "visita" ? { es: "PROPIEDAD", en: "PROPERTY" } : carro ? { es: "CARRO", en: "CAR" } : { es: "SERVICIO", en: "SERVICE" }), nm(it.name)],
+    [llamada ? E2("TE LLAMAN", "THEY CALL YOU") : E2("DÍA", "DAY"), H ? `${diaVis(H.dia, es)} · ${horaVis(H.min)}` : "—"],
+    ...(casa ? [[E2("DÓNDE", "WHERE"), E2("En tu casa", "At your home")] as [string, string]] : []),
+    ...(llamada ? [[E2("LA LLAMADA", "THE CALL"), E2("Gratis", "Free")] as [string, string]] : []), ...(llamada && !cp.svcCents ? [] : [[totalK, totalL] as [string, string]])];
+  const pay = {
+    screenLabel: "Visita · cómo se paga", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(it.name), value: totalL /* AUT-50 · «Gratis» solo si el negocio lo marcó gratis; sin precio, «Pregunta el precio» */ }],
+    totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: "$0", howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null, card: null,
+    rows: [[E2("Hoy", "Today"), `${nm(Q.gratis)} ${E2("No se pide tarjeta.", "No card needed.")}`, "$0"],
+      ...(llamada && !cp.svcCents ? [] : [[it.que === "visita" ? E2("Si la rentas o compras", "If you rent or buy") : carro ? E2("Si lo compras", "If you buy it") : llamada ? E2("Si lo tomas", "If you take it") : E2("En el lugar", "At the place"), totalS || E2("Se paga en el lugar, nunca en la app.", "Paid at the place, never in the app."), totalL]])]
+      .map(([label, sub, v], k) => ({ label, sub, value: v, dot: k === 0 ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
+  };
+  const buenoL = [nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social.", "They do not ask for a Social Security number.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
+        it.soloZona ? E2("La dirección exacta te llega cuando confirman la visita.", "The exact address arrives once the visit is confirmed.") : ""] : []),
+        E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")].filter(Boolean) as string[];
+  return { b, es, yo, E2, nm, router, it, Q, cp, llamada, prueba, carro, paso, setPaso, dia, setDia, hora, setHora, casa, setCasa, calle, setCalle, zip, setZip, trade, setTrade, tYear, setTYear, tMake, setTMake, tModel, setTModel, tMiles, setTMiles, licencia, setLicencia, nota, setNota, sms, setSms, error, ocupado, bloqueado, listo, falta, okPaso, volver, llamar, enviar, sigue, TT, totalL, totalK, filas, pay, buenoL };
+}
+
+export function Visita({ limpio, ...p }: PropsVisita & { limpio?: boolean }) {
+  return limpio ? <VisitaL {...p} /> : <VisitaDeSiempre {...p} />;
+}
+function VisitaDeSiempre(p: PropsVisita) {
+  const { b, es, yo, E2, nm, router, it, Q, cp, llamada, prueba, carro, paso, setPaso, dia, setDia, hora, setHora, casa, setCasa, calle, setCalle, zip, setZip, trade, setTrade, tYear, setTYear, tMake, setTMake, tModel, setTModel, tMiles, setTMiles, licencia, setLicencia, nota, setNota, sms, setSms, error, ocupado, bloqueado, listo, falta, okPaso, volver, llamar, enviar, sigue, TT, totalL, totalK, filas, pay, buenoL } = useVisita(p);
   // ── Bloques ──
   const lineaNota = <div className="flex items-start gap-2.5 rounded-[14px] bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="check" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-action-hover">{nm(b.linea)}</span></div>;
   const tarjetaItem = (
@@ -127,29 +152,16 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
       {lineaNota}
     </div>
   );
-  const filas: [string, string][] = [[nm(it.que === "visita" ? { es: "PROPIEDAD", en: "PROPERTY" } : carro ? { es: "CARRO", en: "CAR" } : { es: "SERVICIO", en: "SERVICE" }), nm(it.name)],
-    [llamada ? E2("TE LLAMAN", "THEY CALL YOU") : E2("DÍA", "DAY"), H ? `${diaVis(H.dia, es)} · ${horaVis(H.min)}` : "—"],
-    ...(casa ? [[E2("DÓNDE", "WHERE"), E2("En tu casa", "At your home")] as [string, string]] : []),
-    ...(llamada ? [[E2("LA LLAMADA", "THE CALL"), E2("Gratis", "Free")] as [string, string]] : []), ...(llamada && !cp.svcCents ? [] : [[totalK, totalL] as [string, string]])];
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{E2("RESUMEN", "SUMMARY")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{b.negocio.nombre}</div></div>
       <div className="px-[15px] py-0.5">{filas.map(([k, v2], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v2}</span></div>)}</div>
     </div>
   );
-  const pay = {
-    screenLabel: "Visita · cómo se paga", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(it.name), value: totalL /* AUT-50 · «Gratis» solo si el negocio lo marcó gratis; sin precio, «Pregunta el precio» */ }],
-    totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: "$0", howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null, card: null,
-    rows: [[E2("Hoy", "Today"), `${nm(Q.gratis)} ${E2("No se pide tarjeta.", "No card needed.")}`, "$0"],
-      ...(llamada && !cp.svcCents ? [] : [[it.que === "visita" ? E2("Si la rentas o compras", "If you rent or buy") : carro ? E2("Si lo compras", "If you buy it") : llamada ? E2("Si lo tomas", "If you take it") : E2("En el lugar", "At the place"), totalS || E2("Se paga en el lugar, nunca en la app.", "Paid at the place, never in the app."), totalL]])]
-      .map(([label, sub, v], k) => ({ label, sub, value: v, dot: k === 0 ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
-  };
   const bueno = (
     <div data-screen-label="Visita · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social.", "They do not ask for a Social Security number.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
-        it.soloZona ? E2("La dirección exacta te llega cuando confirman la visita.", "The exact address arrives once the visit is confirmed.") : ""] : []),
-        E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")].filter(Boolean)
+      {buenoL
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}
       {it.que === "lote" && <div className="mt-1 flex items-start gap-2 text-[12.5px] font-bold leading-[1.5]"><span className="grid flex-none pt-0.5"><Icon name="car" size={13} color="var(--tl-ink)" /></span>{nm(SIN_MOVERLO)}</div>}
       {prueba && <>

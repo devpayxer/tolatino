@@ -9,6 +9,7 @@ import { conRed, esFallo } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { TUTOR } from "@/lib/inscripciones-comun";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
@@ -42,7 +43,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
-function diaLargo(hoy: string, i: number, es: boolean) {
+export function diaLargo(hoy: string, i: number, es: boolean) {
   const d = new Date(`${hoy}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
   return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
@@ -52,7 +53,11 @@ const radio = (on: boolean) => (on ? "border-[1.5px] border-ink" : "border borde
 const anillo = (on: boolean) => (on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25");
 
 type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo, mascota }: {
+/* 30 dic (MG) · La vista del diseño nuevo solo se baja con cliente.limpio encendido; la lógica es la misma (useCita). */
+const CitaL = dynamic(() => import("./CitaL").then((m) => m.CitaL), { loading: () => null });
+export type PropsCita = Parameters<typeof useCita>[0];
+export type VCita = ReturnType<typeof useCita>;
+export function useCita({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo, mascota }: {
   dirs: DirGuardada[]; // BEL-4 · sus direcciones, si el negocio va a domicilio
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
   mascota: boolean; // TIE-1b · estética canina: no se pregunta «para quién» y se avisa del carnet de vacunas (se revisa en la tienda y no se guarda: decisión 7)
@@ -159,9 +164,10 @@ export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide,
     : !con ? "" : people.length ? (con === "any" ? E2(`Con «Cualquiera» ves todas las horas del local${asigN ? `. A esa hora te atiende ${asigN}.` : "; te toca quien esté libre."}`, `With "Anyone" you see every time at the shop${asigN ? `. At that time ${asigN} takes you.` : "; whoever is free takes you."}`) : E2(`Horas de la agenda de ${stfN}.`, `Times from ${stfN}'s schedule.`))
       : P.dur >= 180 ? E2(`${who1} atiende a una persona a la vez: solo ves horas en que cabe tu servicio completo.`, `${who1} takes one client at a time: you only see times that fit your full service.`) : "";
   const pFoto = silla && quien ? quien.foto : cp.negocio.foto;
+  const linea0 = (aDom ? E2("A domicilio", "At your place") : silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : ""));
   const whoCard = {
     name: silla && quien ? quien.nombre : cp.negocio.nombre,
-    line: (aDom ? E2("A domicilio", "At your place") : silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")).toUpperCase(),
+    line: linea0.toUpperCase(),
     apr: aprL({ auto, resp }, es, cp.abierto), aprC: aprC({ auto }),
   };
 
@@ -232,6 +238,7 @@ export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide,
   const enviarL = cambiar ? (auto || cambiar.st === "pend" ? E2("Cambiar a esta hora", "Move to this time") : E2("Pedir el cambio", "Request the change")) : auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? (auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : "TOTAL", payV = dep ? dinero(dep - carry) : din(P.cents);
   const payNote = cambiar && carry ? `${E2("NADA NUEVO HOY · RESTO ", "NOTHING NEW TODAY · REST ")}${din(rest)} · ${restW}`.toUpperCase() : dep ? `${E2("RESTO ", "REST ")}${din(rest)} · ${restW}`.toUpperCase() : s.gratis && !P.cents ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : `${E2("NO SE COBRA NADA AHORA · PAGAS ", "NOTHING CHARGED NOW · PAY ")}${restW}`.toUpperCase();
+  const nota0 = cambiar && carry ? `${E2("Nada nuevo hoy. Resto ", "Nothing new today. Rest ")}${din(rest)}, ${restW}` : dep ? `${E2("Resto ", "Rest ")}${din(rest)}, ${restW}` : s.gratis && !P.cents ? E2("No se cobra nada", "Nothing charged") : `${E2("No se cobra nada ahora. Pagas ", "Nothing charged now. Pay ")}${restW}`; // lo mismo, sin mayúsculas: el diseño nuevo lo dice como frase
 
   function entrar() { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); }
   const volver = () => router.push(cambiar ? `/cita/${cambiar.numero}` : `/n/${cp.negocio.id}?tab=svc`);
@@ -266,6 +273,14 @@ export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide,
   const antes = auto ? null : <PlazoAntes negocio={cp.negocio.id} i={i} m={hSel} cambiar={cambiar?.numero} vigente={cambiar?.st === "ok"} quien={who1} resp={resp} es={es} />;
   const T = [E2("Día y hora", "Day and time"), E2("Detalles", "Details"), E2("Revisa y envía", "Review and send")];
 
+  return { cp, dirs, s, inicial, es, pago, yo, cambiar, pide, edadMin, mascota, E2, nm, silla, w, paso, setPaso, con, setCon, seFue, i, setI, setH, setAsig, setHoras, H, cargando, stfN, quien, para, setPara, mayor, setMayor, resps, setResps, nombre, setNombre, edad, setEdad, tutor, setTutor, nota, setNota, fotos, setFotos, subiendo, sms, setSms, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, fallo, ocupado, alerta, setAlerta, setElige, lugar, setLugar, zona, setZona, donde, aDom, llave, V, fileRef, P, din, dinero, dep, auto, resp, who1, optL, addL, hSel, end, dias, grupos, hayLibres, onSlot, hacen, people, porQueNo, agenda, pFoto, whoCard, kidOK, whos, fotoReq, notePh, notaPara, subir, filas, pay, salidas, pol, listo, falta, enviarL, payK, payV, payNote, entrar, volver, enviar, soloTarjeta, tarjetaL2, okPaso, sigue, antes, linea0, nota0, T };
+}
+
+export function Booking({ limpio, ...p }: PropsCita & { limpio?: boolean }) {
+  return limpio ? <CitaL {...p} /> : <BookingDeSiempre {...p} />;
+}
+function BookingDeSiempre(p: PropsCita) {
+  const { cp, dirs, s, inicial, es, pago, yo, cambiar, pide, edadMin, mascota, E2, nm, silla, w, paso, setPaso, con, setCon, seFue, i, setI, setH, setAsig, setHoras, H, cargando, stfN, quien, para, setPara, mayor, setMayor, resps, setResps, nombre, setNombre, edad, setEdad, tutor, setTutor, nota, setNota, fotos, setFotos, subiendo, sms, setSms, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, fallo, ocupado, alerta, setAlerta, setElige, lugar, setLugar, zona, setZona, donde, aDom, llave, V, fileRef, P, din, dinero, dep, auto, resp, who1, optL, addL, hSel, end, dias, grupos, hayLibres, onSlot, hacen, people, porQueNo, agenda, pFoto, whoCard, kidOK, whos, fotoReq, notePh, notaPara, subir, filas, pay, salidas, pol, listo, falta, enviarL, payK, payV, payNote, entrar, volver, enviar, soloTarjeta, tarjetaL2, okPaso, sigue, antes, linea0, nota0, T } = useCita(p);
   // ── Bloques (los comparten teléfono y escritorio) ──
   const tarjetaSvc = (
     <div className={`flex items-center gap-[13px] px-[15px] py-3.5 ${caja}`}>

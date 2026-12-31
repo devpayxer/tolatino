@@ -10,13 +10,15 @@ export const minTxt = (n: number, es: boolean) => `${n} ${es ? (n === 1 ? "minut
 const DIA_SEM = (E2: (a: string, b: string) => string) => [E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday"), E2("domingo", "Sunday")];
 export const diaSemana = (n: number, es: boolean) => DIA_SEM((a, b) => dosIdiomas(es, a, b))[(((Math.round(n) - 1) % 7) + 7) % 7]!;
 export const diaSemanaTxt = (n: number, es: boolean) => (es ? `el ${diaSemana(n, true)}` : diaSemana(n, false));
-/* 23 dic (Hogar H-1b, P5) · La hora límite de una respuesta, con el día cuando no es hoy: «antes de las 5:00 PM», «antes de mañana a las 2:42 AM», «antes del 26/12 a las 2:42 AM». Los
+/* 23 dic (Hogar H-1b, P5) · La hora límite de una respuesta, con el día cuando no es hoy: «antes de las 5:00 PM», «antes de mañana a las 2:42 AM», «antes del 26 dic a las 2:42 AM». Los
    días y la hora llegan de la base, en la hora de la ciudad (lib/citas-salidas.ts › LIMITE_SQL). limiteAviso es para un aviso, que se puede leer al día siguiente: siempre la fecha. */
 export type Limite = { h: string; dias: number; ymd: string };
 /* Una hora del día, en minutos (0 a 1439; lo que se pasa da la vuelta): «2:00 PM». */
 export const horaL = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 export const laHora = (h: string) => `${/^1:/.test(h) ? "la" : "las"} ${h}`;
-const diaMes = (ymd: string, es: boolean) => { const d = Number(ymd.slice(8, 10)), m = Number(ymd.slice(5, 7)); return es ? `${d}/${m}` : `${m}/${d}`; };
+/* El mes en letras, «3 ene» / «Jan 3»: con números, 3/1 y 1/3 se confunden. Las mismas cadenas de los meses que ya usa el resto (evt-comun, fiestas-comun). */
+const MES_C = (E2: (a: string, b: string) => string) => [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")];
+const diaMes = (ymd: string, es: boolean) => { const d = Number(ymd.slice(8, 10)), m = MES_C((a, b) => dosIdiomas(es, a, b))[Number(ymd.slice(5, 7)) - 1]!; return es ? `${d} ${m}` : `${m} ${d}`; };
 export const antesDe = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `antes de ${laHora(x.h)}` : x.dias === 1 ? `antes de mañana a ${laHora(x.h)}` : `antes del ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
   : x.dias <= 0 ? `before ${x.h}` : x.dias === 1 ? `before tomorrow at ${x.h}` : `before ${diaMes(x.ymd, false)} at ${x.h}`;
 export const hastaEl = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `hasta ${laHora(x.h)}` : x.dias === 1 ? `hasta mañana a ${laHora(x.h)}` : `hasta el ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)

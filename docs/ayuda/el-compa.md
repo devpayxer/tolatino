@@ -23,6 +23,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
   luego cuál. Lo de pagos y «Alguien entró a mi cuenta» va a una persona; cambiar tu teléfono, tu ciudad o tu privacidad te abre **Mi cuenta**
   (tú confirmas cada cambio).
 - **Con una persona** está siempre a la vista: abre un caso de Soporte (TK-…) con el resumen de lo que hablaste, para que no tengas que repetirlo.
+- Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ## Cómo se usa
 1. Toca **Ayuda** en tu pedido, tu cita o tu boleto (o **Pregúntale al Compa** en Soporte).
@@ -78,6 +79,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
   and then which one. Payment matters and «Someone got into my account» go to a person; changing your phone, your city or your privacy opens **My
   account** (you confirm each change).
 - **Talk to a person** is always in view: it opens a Support case (TK-…) with a summary of what you talked about, so you do not have to repeat it.
+- If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
 
 ### How to use it
 1. Tap **Help** on your order, your appointment or your ticket (or **Ask El Compa** in Support).

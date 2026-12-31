@@ -3,6 +3,7 @@
    a revisar que la mesa siga libre (si pasaron los 5 minutos y nadie la tomó, se envía igual). */
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { useEffect, useState, type ComponentType } from "react";
@@ -18,13 +19,13 @@ import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../p
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
-const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+export const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const AREA = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { salon: E2("Salón", "Dining room"), terraza: E2("Terraza", "Patio"), barra: E2("Barra", "Bar") }; };
-const OCC = [["cumple", "Cumpleaños", "Birthday"], ["aniv", "Aniversario", "Anniversary"], ["cita", "Cita", "Date night"], ["neg", "Negocios", "Business"], ["cele", "Celebración", "Celebration"]] as const;
-const NEED = [["bebe", "Silla para bebé", "High chair"], ["ruedas", "Silla de ruedas", "Wheelchair"], ["alergia", "Alergias", "Allergies"], ["tranq", "Mesa tranquila", "Quiet table"]] as const;
-const tel = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
+export const OCC = (E2: (a: string, b: string) => string) => [["cumple", E2("Cumpleaños", "Birthday")], ["aniv", E2("Aniversario", "Anniversary")], ["cita", E2("Cita", "Date night")], ["neg", E2("Negocios", "Business")], ["cele", E2("Celebración", "Celebration")]] as [string, string][];
+export const NEED = (E2: (a: string, b: string) => string) => [["bebe", E2("Silla para bebé", "High chair")], ["ruedas", E2("Silla de ruedas", "Wheelchair")], ["alergia", E2("Alergias", "Allergies")], ["tranq", E2("Mesa tranquila", "Quiet table")]] as [string, string][];
+export const tel = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
 
 function Caja({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -35,7 +36,9 @@ function Caja({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+const DetallesL = dynamic(() => import("./DetallesL").then((m) => m.DetallesL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (useDetalles)
+export type PropsDetalles = Parameters<typeof useDetalles>[0];
+export function useDetalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [fin] = useState(() => Date.now() + h.segundos * 1000);
@@ -72,6 +75,8 @@ export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago
   const cta = falta && !exp ? E2("Elegir tarjeta", "Choose card") : exp ? E2("Se liberó la mesa", "Table released") : ed ? (edConf ? E2("Solicitar cambio", "Request change") : E2("Actualizar solicitud", "Update request")) : E2("Enviar solicitud", "Send request");
   const SD = gar ? E2("HOY NO SE COBRA NADA", "NOTHING CHARGED TODAY") : E2("SIN DEPÓSITO", "NO DEPOSIT");
   const ctaNote = (h.auto && (!ed || edConf) ? `${SD}${E2(" · SE CONFIRMA AL INSTANTE", " · CONFIRMED INSTANTLY")}` : `${SD} · ${cerrado ? E2("CONTESTA AL ABRIR", "REPLIES WHEN IT OPENS") : `${nombre}${E2(" RESPONDE EN UNOS ", " REPLIES IN ABOUT ")}${h.reply} MIN`}`).toUpperCase();
+  const SDf = gar ? E2("Hoy no se cobra nada", "Nothing charged today") : E2("Sin depósito", "No deposit");
+  const notaFrase = (h.auto && (!ed || edConf) ? `${SDf}. ${E2("Se confirma al instante", "Confirmed instantly")}` : `${SDf}. ${cerrado ? E2("Contesta al abrir", "Replies when it opens") : `${nombre}${E2(" responde en unos ", " replies in about ")}${h.reply} min`}`);
 
   const enviar = async () => {
     if (exp || enviando) return;
@@ -87,6 +92,15 @@ export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago
     setEnviando(false);
   };
 
+  const smsP = { t: E2("Avisos por SMS", "Text alerts"), d: E2("Cuando confirmen y el día de la reservación", "When they confirm and on the day") };
+  return { smsP, h, es, pago, E2, occ, setOcc, needs, setNeeds, note, setNote, other, setOther, otherName, setOtherName, sms, setSms, error, enviando, tarjetas, setTarjetas, pm, setPm, hoja, setHoja, gar, mia, left, exp, P, areaL, nombre, ed, edConf, meta, volver, title, pol, cta, ctaNote, notaFrase, enviar };
+}
+
+export function Detalles({ limpio, ...p }: PropsDetalles & { limpio?: boolean }) {
+  return limpio ? <DetallesL {...p} /> : <DetallesDeSiempre {...p} />;
+}
+function DetallesDeSiempre(p: PropsDetalles) {
+  const { h, es, pago, E2, occ, setOcc, needs, setNeeds, note, setNote, other, setOther, otherName, setOtherName, sms, setSms, error, enviando, tarjetas, setTarjetas, pm, setPm, hoja, setHoja, gar, mia, left, exp, P, areaL, nombre, ed, edConf, meta, volver, title, pol, cta, ctaNote, notaFrase, enviar } = useDetalles(p);
   const retenida = !exp ? (
     <div className="flex items-center gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-3">
       <span className="grid flex-none"><Icon name="lock" size={16} color="var(--tl-pro-ink)" /></span>
@@ -141,14 +155,14 @@ export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago
       )}
     </div>
   );
-  const chips = (k: string, items: readonly (readonly [string, string, string])[], on: (x: string) => boolean, set: (x: string) => void) => (
+  const chips = (k: string, items: [string, string][], on: (x: string) => boolean, set: (x: string) => void) => (
     <div className={caja}>
       <div className={K}>{k}</div>
-      <div className="mt-[11px] flex flex-wrap gap-[7px]">{items.map(([v, a, b]) => <Chip key={v} variant={on(v) ? "selected" : "filter"} onClick={() => set(v)}>{es ? a : b}</Chip>)}</div>
+      <div className="mt-[11px] flex flex-wrap gap-[7px]">{items.map(([v, a]) => <Chip key={v} variant={on(v) ? "selected" : "filter"} onClick={() => set(v)}>{a}</Chip>)}</div>
     </div>
   );
-  const ocasion = chips(E2("OCASIÓN · OPCIONAL", "OCCASION · OPTIONAL"), OCC, (v) => occ === v, (v) => setOcc(occ === v ? "" : v));
-  const necesitan = chips(E2("¿NECESITAN ALGO? · OPCIONAL", "ANYTHING YOU NEED? · OPTIONAL"), NEED, (v) => needs.includes(v), (v) => setNeeds(needs.includes(v) ? needs.filter((y) => y !== v) : [...needs, v]));
+  const ocasion = chips(E2("OCASIÓN · OPCIONAL", "OCCASION · OPTIONAL"), OCC(E2), (v) => occ === v, (v) => setOcc(occ === v ? "" : v));
+  const necesitan = chips(E2("¿NECESITAN ALGO? · OPCIONAL", "ANYTHING YOU NEED? · OPTIONAL"), NEED(E2), (v) => needs.includes(v), (v) => setNeeds(needs.includes(v) ? needs.filter((y) => y !== v) : [...needs, v]));
   const notaCaja = (
     <div className={caja}>
       <div className="flex items-baseline justify-between gap-2.5"><span className={K}>{E2("NOTA PARA EL RESTAURANTE · OPCIONAL", "NOTE FOR THE RESTAURANT · OPTIONAL")}</span><span className="flex-none font-mono text-[9.5px] font-semibold text-ink/60">{note.length}/200</span></div>

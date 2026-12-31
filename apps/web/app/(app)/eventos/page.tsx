@@ -14,6 +14,9 @@ import { Eventos, type FlyerDato } from "./Eventos";
 import { PieWeb } from "../_legal/PieWeb";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { titulo } from "@/lib/titulo";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { CarteleraVista } from "./limpio/PuertaEventos";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Eventos · To'Latino", "Events · To'Latino", { description: "Fiestas, shows, clases, cultos y eventos de la comunidad cerca de ti, con filtros por día, género, precio y edad." });
@@ -44,8 +47,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const diaDe = (k: TarjetaEvt) => { if (k.ldate === D.hoy) return E2("HOY", "TODAY"); const t = diaCorto(k.ldate, es).split(" "); return `${t[0]} ${es ? t[1] : t[2]}`.toUpperCase(); };
   const plano = (k: TarjetaEvt): FlyerDato => ({ id: k.id, href: k.href, titulo: k.title, foto: k.img, dia: diaDe(k), edad: k.edad ? `${k.edad}+` : null, precio: k.price, gratis: k.free, hora: hora(k.h0), lugar: k.venue,
     van: k.van > 0 ? E2(`${k.van} van`, `${k.van} going`) : "" });
+  const nueva = (await clienteLimpio()) ? { Vista: CarteleraVista, tarjetas, patros: spon, dib: <IconoCliente k="k-boleto" n={76} /> } : {};
   return (<>
-    <Eventos es={es} movil={movil} ciudad={loc.c.name} estado={loc.c.state} s={s} c={c} hoy={D.hoy} items={tarjetas.map(plano)} bol={misBol} rsvp={misRsvp}
+    <Eventos {...nueva} es={es} movil={movil} ciudad={loc.c.name} estado={loc.c.state} s={s} c={c} hoy={D.hoy} items={tarjetas.map(plano)} bol={misBol} rsvp={misRsvp}
       spon={spon.map((k) => ({ ...plano(k), sid: k.sid }))} />
     <PieWeb />
   </>);

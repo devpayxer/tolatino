@@ -155,9 +155,13 @@ let SEMILLA = null;
     // El tope de toques por red (60 por hora, como un negocio): lo de las pruebas anteriores de esta máquina pasa a hace 2 horas (solo «at»).
     if (Number(sql(`select count(*) from contact_taps where ip = '127.0.0.1' and at > now() - interval '1 hour'`)) > 40) sql(`update contact_taps set at = at - interval '2 hours' where ip = '127.0.0.1' and at > now() - interval '1 hour'`);
     await pv.goto(B + '/c/hogar'); await pv.getByText(NOM).first().waitFor({ timeout: 15000 });
-    // 31 dic · Ni en lo que se ve, ni en lo que viaja (HTML y datos).
-    { const h = await (await pv.request.get(B + '/c/hogar')).text(); ok(h.includes(NOM) && !h.includes(TS) && !h.replace(/\D/g, '').includes(TS), 'la página de la categoría no lleva el contacto de una semilla, ni en sus datos'); }
-    await pv.locator('div.grid').filter({ hasText: NOM }).last().getByText('Reclamar', { exact: true }).click();
+    // 31 dic · Ni en lo que se ve, ni en lo que viaja (HTML y datos), con el diseño de hoy y con el nuevo.
+    { const FL = 'cliente.limpio', antes = sql(`select enabled from feature_flags where key = '${FL}'`), lleva = [];
+      try { for (const x of ['false', 'true']) { sql(`update feature_flags set enabled = ${x} where key = '${FL}'`); for (let i = 0; i < 40; i++) { const h = await (await pv.request.get(B + '/c/hogar')).text(); if (!h.includes(NOM)) lleva.push(`${x}: sin la semilla`); else if (h.replace(/\D/g, '').includes(TS) || h.includes(TS)) lleva.push(`${x}: con el contacto`); if (/data-lc=/.test(h) === (x === 'true')) break; await pv.waitForTimeout(500); } } }
+      finally { sql(`update feature_flags set enabled = ${antes === 't'} where key = '${FL}'`); }
+      ok(!lleva.length, `la página de la categoría no lleva el contacto de una semilla, ni en sus datos (${lleva[0] ?? 'los dos diseños'})`); }
+    if (await pv.locator('[data-lc]').count()) { await pv.getByRole('button', { name: new RegExp(NOM) }).first().click(); await pv.getByRole('link', { name: 'Reclamar', exact: true }).first().click(); }
+    else await pv.locator('div.grid').filter({ hasText: NOM }).last().getByText('Reclamar', { exact: true }).click();
     let toques = '0'; for (let i = 0; i < 20 && toques === '0'; i++) { await pv.waitForTimeout(300); toques = sql(`select count(*) from contact_taps where seed_id = ${SEMILLA}`); }
     ok(toques === '1' && sql(`select kind || '|' || (user_id = '${UV}') || '|' || (business_id is null) from contact_taps where seed_id = ${SEMILLA}`) === 'call|true|true', '«Reclamar» en la semilla quedó contado (contact_taps.seed_id, sin negocio)');
     // Las vistas: dos veces la misma ficha el mismo día = 2 vistas y 1 sin repetidos.

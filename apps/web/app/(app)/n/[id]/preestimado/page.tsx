@@ -9,6 +9,7 @@ import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
 import { PreEstimado } from "./PreEstimado";
+import { clienteLimpio } from "@/lib/cliente-limpio";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -30,5 +31,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 25 dic · Un traslado se cotiza con sus dos lugares y su fecha: «Cotizar» abre el mismo formulario que «Pedir a hasta 3», con este negocio elegido. Con esa función apagada, el de siempre.
   if (op.rubro === "auto" && pide?.ask.pq === "traslado" && !op.solOff.pq && admitePq(op.rubro, s.k, { cta: s.cta })) redirect(`/n/${id}/presupuestos?s=${s.id}`);
   const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
-  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={pide} dom={dom} dirs={dirs} />;
+  return <PreEstimado limpio={await clienteLimpio()} op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={pide} dom={dom} dirs={dirs} />;
 }
