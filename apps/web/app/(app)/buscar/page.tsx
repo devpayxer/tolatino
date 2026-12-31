@@ -30,6 +30,8 @@ export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Buscar · To'Latino", "Search · To'Latino");
 const FILTRABLES = new Set(["open", "near", "ver", "dlv", "pk", "walk", "casa", "h24", "esp", "medicaid", "medicare", "chip", "ebt", "sinseg", "sinssn", "free"]);
 // Filtros rápidos según la categoría dominante (prototipo QK).
+/* 31 dic · Dos accesos de Negocios que no son intenciones de texto; solo con la app nueva (cliente.limpio). */
+const ACCESOS = [{ key: "cita", label: { es: "Con cita en línea", en: "Book online" }, tipo: "bz" }, { key: "online", label: { es: "Pago en línea", en: "Pay online" }, tipo: "bz" }];
 const RAPIDOS: Record<string, string[]> = { "NEG-FOOD": ["dlv", "pk"], "NEG-BELL": ["walk", "casa"], "NEG-SALUD": ["medicaid", "medicare", "sinseg", "esp"], "NEG-HOGAR": ["h24", "casa"], "NEG-AUTO": ["walk", "h24"], "NEG-NOCHE": ["free"], "NEG-PRO": ["esp"], "NEG-INMUEBLE": ["sinssn"], "NEG-MERC": ["ebt", "dlv", "pk"] };
 
 type SP = { q?: string; cat?: string; f?: string; orden?: string; p?: string; tab?: string; vc?: string; ef?: string; ic?: string; io?: string; id?: string };
@@ -57,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     : <Buscar v={v} />);
   const q = String(sp.q ?? "").slice(0, 120).trim();
   const catSel = cats.find((c) => c.slug === sp.cat) ?? null;
-  const extra = String(sp.f ?? "").split(",").filter((k) => FILTRABLES.has(k));
+  const extra = String(sp.f ?? "").split(",").filter((k) => FILTRABLES.has(k) || (limpio && ACCESOS.some((x) => x.key === k)));
   const orden = (["rel", "near", "best"] as const).find((o) => o === sp.orden);
   const pagina = Math.max(0, (parseInt(String(sp.p ?? "1"), 10) || 1) - 1);
   // 5e · «Vecinos» (lo que dicen los vecinos en la Comunidad) solo con cuenta: sin sesión la pestaña no existe y no se lee nada.
@@ -72,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   };
 
   // ── Explorar (sin búsqueda): ejemplos con lo que entendemos, lo más buscado de verdad, categorías. ──
-  if (!q && !catSel) {
+  if (!q && !catSel && !(limpio && extra.length)) {
     const [trend, exs] = await Promise.all([
       tendencias(CIUDAD, lang),
       Promise.all(ejemplos.map(async (x) => {
@@ -86,7 +88,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   // ── Resultados ──
   const E0: Entendido = await entender(q, false, { corregir: false });
   for (const k of extra) if (!E0.intenciones.some((i) => i.k === k)) {
-    const it = DATOS.intenciones.find((i) => i.key === k);
+    const it = DATOS.intenciones.find((i) => i.key === k) ?? ACCESOS.find((i) => i.key === k);
     if (it) E0.intenciones.push({ k, frase: "", label: it.label, tipo: it.tipo });
   }
   const limite = tab === "biz" ? 10 : 5;
@@ -191,7 +193,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         peligro: PB?.peligro ? { linea: es ? PB.peligro.linea.es : PB.peligro.linea.en, href: PB.peligro.href } : null,
         falta: prob?.falta ? { t: es ? prob.falta.es : prob.falta.en, slug: catDe(prob.falta.cat)?.slug ?? null } : null,
         subsLado: C.subs.slice(0, 6).map((s) => ({ l: es ? s.es : s.en, m: `${(es ? s.catCorto : s.catCortoEn).toUpperCase()} · ${s.n}`, href: tileHref(es ? s.es : s.en, s.cat) })),
-        probar: (prob ? [...cats].sort((a, b) => Number(b.id === dom) - Number(a.id === dom)) : cats).slice(0, 8).map((c) => ({ l: c.label, slug: c.slug })),
+        probar: (prob ? [...cats].sort((a, b) => Number(b.id === dom) - Number(a.id === dom)) : cats).slice(0, 8).map((c) => ({ l: limpio ? nombreNuevo(c.id, c.label, lang) : c.label, slug: c.slug })),
         catDominante: dom,
         vecinos: V ? { total: V.total, mas: V.mas, items: V.items.map((x) => filaVecino(x, E, es)) } : null,
         eventos: EV && EV.total ? { total: EV.total, f: ef, items: EV.items } : null,

@@ -279,7 +279,7 @@ export async function misRsvpN(userId: string | null) {
    guardados (favoritos del evento: «esta noche» es el de hoy con más) y la hora de la ciudad en minutos (el reloj del cliente parte de ella, no de la del teléfono). */
 export type SemanaEvt = {
   id: string; fecha: string; href: string; img: string | null; title: string; venue: string; addr: string | null; mi: number | null; ldate: string;
-  dia: string; hoy: boolean; ayer: boolean; rep: string | null; h0: number; h1: number; desc: string; esp: Especial[]; tel: string | null; gs: number; saved: boolean;
+  dia: string; hoy: boolean; ayer: boolean; rep: string | null; h0: number; h1: number; desc: string; esp: Especial[]; tel: string | null; gs: number; saved: boolean; precio: string;
 };
 export type SemanaDatos = { ahora: number; noche: boolean; items: SemanaEvt[] };
 type FilaS = FilaT & { addr: string | null; descr: Bi; esp: unknown; tel: string | null; gs: number; ahora: number };
@@ -297,6 +297,7 @@ export async function eventosSemana(p: Punto, viewer: string | null, es: boolean
     id: x.eid, fecha: x.fid, href: `/eventos/${x.slug}?fecha=${x.fid}`, img: x.img, title: bi(x.title, es), venue: x.venue, addr: x.addr, mi: x.mi, ldate: x.ldate,
     hoy: x.ldate <= D.hoy, ayer: x.ldate < D.hoy, dia: x.ldate <= D.hoy ? E2("HOY", "TODAY") : corto(x.ldate), rep: x.kind === "series" && x.rep ? repL(x.inicio, x.rep, es).toUpperCase() || null : null,
     h0: x.h0, h1: x.h1, desc: bi(x.descr, es), esp: especialesDe(x.esp), tel: x.tel, gs: x.gs, saved: x.saved,
+    precio: x.entry === "free" ? E2("Entrada libre", "Free entry") : x.entry === "rsvp" ? E2("Gratis, aparta tu lugar", "Free, save your spot") : x.desde != null ? E2(`Desde ${dinero(x.desde)}`, `From ${dinero(x.desde)}`) : E2("Con boletos", "Ticketed"),
   }));
   // Esta noche = el de hoy con más guardados (a igualdad, el que empieza antes); va primero, el resto sigue por fecha.
   let k = -1;

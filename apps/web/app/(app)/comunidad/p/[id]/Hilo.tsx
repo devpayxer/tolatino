@@ -16,7 +16,7 @@ import { MAX_COMENTARIO } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
 import { useAhora } from "@/lib/ahora";
 import type { Cm, Hilo as H, NegocioCm, OrdenHilo, Rec } from "@/lib/comunidad-hilo";
-import { MONO, type ComUi, type YoCom } from "../../Marco";
+import { MONO, type ComUi, type Hoja as HojaCom, type YoCom } from "../../Marco";
 import { comBorrarCm, comComentar, comEdiciones, comEditarCm, comHilo, comMeSirvio, comNegocios, comRespuestas, comVotarCm, comReportar } from "../../acciones";
 import { YA_NO_LO_VES, abrirReporte } from "../../Reportar";
 import { LINEA988 } from "@/lib/moderacion-comun";
@@ -42,7 +42,15 @@ const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 const horaCorta = (iso: string, es: boolean, tz: string) => fechaEn(iso, es, tz, { hour: "numeric", minute: "2-digit" });
 const JUNTAR_MS = 1500; // los avisos de comentarios se juntan antes de pedir nada: muchos espectadores no piden en cada comentario
 
-export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean; yo: YoCom; pub: Pub; h0: H; orden: OrdenHilo; ui: ComUi; D: boolean; tr: Tr; alPub?: (f: (p: Pub) => Pub) => void }) {
+/* 30 dic (MF) · Con cliente.limpio encendido, limpio/Hilo.tsx pone `Vista` (la conversación) y `hojas` (sus dos hojas propias): pintan con todo lo que esta ya sabe hacer. Sin ellas, lo de siempre. */
+export type VersionCm = { actual?: boolean; at: string; body: string };
+export type HojasHilo = { ediciones: (c: Cm, V: VersionCm[], ahora: number) => HojaCom; yaEsta: (b: { nombre: string }, dup: Rec, sumar: () => void, igual: () => void) => HojaCom };
+export type CtxHilo = { es: boolean; yo: YoCom; pub: Pub; h: H; orden: OrdenHilo; ui: ComUi; ahora: number; puede: boolean; busy: boolean; destacada: Cm | null; raices: Cm[]; mas: string | null; masRaices: () => Promise<void>;
+  resp: Record<string, Resp>; abrir: (root: string) => Promise<void>; masResp: (root: string) => Promise<void>; votar: (c: Cm, v: 1) => Promise<void>; votarRec: (b: Rec) => Promise<void>; responder: (root: Cm, a: Cm | null) => void; sirvio: (c: Cm) => Promise<void>;
+  menu: (c: Cm, raiz: boolean) => void; verEdiciones: (c: Cm) => Promise<void>; cuerpo: (c: Cm) => { body?: string; translate?: { label: ReactNode } }; san: { es: string; en: string } | null; cajaOn: boolean; dest: Destino; editando: Cm | null; cancelar: () => void;
+  txt: string; setTxt: (t: string) => void; att: Adjunto; setAtt: (a: Adjunto) => void; elegido: (b: NegocioCm & { metaT: string }) => void; puedeEnviar: boolean; enviar: () => Promise<void>; tecla: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void; area: React.RefObject<HTMLTextAreaElement | null>;
+  nuevos: Cm[]; verNuevos: () => void; irOrden: (k: string) => void };
+export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub, Vista, hojas }: { es: boolean; yo: YoCom; pub: Pub; h0: H; orden: OrdenHilo; ui: ComUi; D: boolean; tr: Tr; alPub?: (f: (p: Pub) => Pub) => void; Vista?: ComponentType<CtxHilo>; hojas?: HojasHilo }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -223,6 +231,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
   const elegido = (b: NegocioCm & { metaT: string }) => {
     const dup = h.recsTodos.find((x) => x.negocio.id === b.id);
     if (!dup) { setAtt({ id: b.id, nombre: b.nombre, foto: b.foto, meta: b.metaT }); ui.setHoja(null); if (!D) setTimeout(() => area.current?.focus(), 30); return; }
+    if (hojas) { ui.setHoja(hojas.yaEsta(b, dup, () => { ui.setHoja(null); void votarRec(dup); }, () => { setAtt({ id: b.id, nombre: b.nombre, foto: b.foto, meta: b.metaT }); ui.setHoja(null); })); return; }
     ui.setHoja({ title: E2("Recomienda un negocio", "Recommend a business"), extra: (
       <div data-screen-label="Comentario · ya lo recomendaron" style={{ marginTop: 14 }}>
         <div style={{ padding: 14, borderRadius: 14, background: "var(--tl-paper)" }}>
@@ -247,6 +256,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
     const r = await comEdiciones(c.id).catch(() => red);
     if (!r.ok || !("versiones" in r)) return fallo(r);
     const V = r.versiones, ahoraE = ahora;
+    if (hojas) { ui.setHoja(hojas.ediciones(c, V, ahoraE)); return; }
     ui.setHoja({ title: E2("Ediciones del comentario", "Comment edits"), sub: E2(`${c.autor.nombre} · visible para todos los vecinos`, `${c.autor.nombre} · visible to all neighbors`), listo: E2("Cerrar", "Close"),
       extra: (
         <div data-screen-label="Comentario · ediciones" style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -347,6 +357,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr, alPub }: { es: boolean
   const ph = dest ? E2("Escribe tu respuesta…", "Write your reply…") : editando ? E2("Edita tu comentario…", "Edit your comment…") : pub.kind === "pregunta" ? E2("¿Conoces a alguien? Recomiéndalo…", "Know someone? Recommend them…") : E2("Escribe un comentario…", "Write a comment…");
   const cajaOn = !h.cerrados && !san && puede;
   const irOrden = (k: string) => router.replace(`/comunidad/p/${pub.id}${k === "new" ? "?o=new" : ""}`, { scroll: false });
+  if (Vista) return <Vista {...{ es, yo, pub, h, orden, ui, ahora, puede, busy, destacada: T, raices, mas, masRaices, resp, abrir, masResp, votar, votarRec, responder, sirvio, menu, verEdiciones, cuerpo, san, cajaOn, dest, editando, cancelar, txt, setTxt, att, setAtt, elegido, puedeEnviar, enviar, tecla, area, nuevos, verNuevos, irOrden }} />;
   const caja = (
     <CajaComentar modo={D ? "enlinea" : "fija"} screenLabel={D ? "Publicación · comentar desktop" : "Publicación · comentar"} foto={yo.foto} ini={yo.ini} valor={txt} onCambiar={setTxt} onTecla={tecla} areaRef={area} maxLength={MAX_COMENTARIO}
       placeholder={ph} labelCampo={dest ? E2("Tu respuesta", "Your reply") : editando ? E2("Editar tu comentario", "Edit your comment") : E2("Tu comentario", "Your comment")}

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { semillasNuevas, verNNuevo } from "@/lib/textos-nuevo";
 import { Icon, IconoCategoria, ICONO_DE_SUBCATEGORIA, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
 import { fechaEn } from "@/lib/zona";
 import { armarTarjetas } from "@/lib/tarjetas";
@@ -62,7 +63,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const limpia = await clienteLimpio();
   const todas = grupos.flatMap((g) => g.opciones.map((o) => ({ g: g.id, o })));
   const [res, cf, todo, porGrupo, subsTodas, subsAhora, vit] = await Promise.all([
-    resultados({ abiertosPrimero: limpia, punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina }),
+    resultados({ punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina, abiertosPrimero: limpia }),
     cifras(loc, cat, P.stats_tag),
     contar(loc, cat, null, [], todas.map((x) => x.o.pred)),
     Promise.all(colGrupos.map((g) => contar(loc, cat, regla, condsDe(g.id), g.opciones.map((o) => o.pred)))),
@@ -300,7 +301,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
 
   return (
     <Armazon limpio={limpio} clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${titulo}`, `Search ${titulo}`), slug, label: titulo }} titulo={titulo} cifras={cifrasTxt} volverHref="/negocios"
-      txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
+      txt={{ filters: t.filters, seeN: (limpia ? verNNuevo(t.seeN, n, lang) : t.seeN).replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       banda={banda || tuFechaChip || buscarViaje ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{buscarViaje}{banda}{tuFechaChip}</div> : undefined}
       pestanas={tabsUi} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={pestana ? pestana.titulo : ""} anchoItem={anchoItem}
@@ -308,6 +309,6 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       filtros={{ grupos: columna, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}
       n={n} rango={rango} pagina={res.pagina + 1} paginas={res.paginas} hrefPagina={(p) => `${href({ p })}#resultados`} cards={cards}
       ordenOpciones={ORDENES.map((o) => ({ id: o, label: t.sorts[o], href: href({ orden: o }) }))} orden={orden} mapaHref={mapaHref} extraAcciones={buscarInv} vacio={vacio}
-      semillas={{ items: semillas, titulo: t.freeTitle.replace("{c}", nombreCiudad), sub: t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
+      semillas={{ items: semillas, titulo: (limpia ? semillasNuevas(t, lang).titulo : t.freeTitle).replace("{c}", nombreCiudad), sub: limpia ? semillasNuevas(t, lang).sub : t.freeSub, sinReclamar: t.seedUnclaimed, esTuyo: t.seedYours, reclamalo: t.seedClaim, llamar: t.call }} />
   );
 }

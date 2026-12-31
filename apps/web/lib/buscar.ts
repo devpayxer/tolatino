@@ -117,6 +117,9 @@ const FILTRO: Record<string, string> = {
   walk: `b.filter_values && array['walkin','walk']`,
   casa: `(${CON_FILTRO("b", "&&", "array['domicilio']")} or b.works_from_home)`,
   h24: `b.filter_values && array['h24','24h']`,
+  // 31 dic · Los accesos «Con cita en línea» y «Pago en línea» de Negocios (app nueva).
+  cita: CON_FILTRO("b", "@>", "array['cita']"),
+  online: CON_FILTRO("b", "@>", "array['online']"),
   // «Habla español»: solo filtra en categorías donde algún negocio lo marca (en las demás, todos lo hablan).
   esp: `(b.filter_values && array['esp','medesp'] or not exists (select 1 from businesses x where x.category_id = b.category_id and x.filter_values && array['esp','medesp']))`,
   medicaid: `b.filter_values @> array['medicaid']`,

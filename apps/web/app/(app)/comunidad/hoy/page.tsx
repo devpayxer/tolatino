@@ -4,12 +4,16 @@ import { hoyEnElBarrio } from "@/lib/hoy";
 import { catHoy } from "@/lib/hoy-comun";
 import { nuevos } from "@/lib/categoria";
 import { armarTarjetas } from "@/lib/tarjetas";
+import { tarjetasLimpias } from "@/lib/tarjetas-limpias";
 import { idioma } from "@/lib/idioma";
 import { textosT } from "@/lib/cms";
 import { ubicacion } from "@/lib/ubicacion";
 import { compraDigitalAqui } from "@/lib/tiendas/reglas";
 import { conCuenta } from "../sesion";
 import { HoyPublico, HoyVecino } from "./Hoy";
+import { clienteLimpio } from "@/lib/cliente-limpio";
+import { IconoCliente } from "@tolatino/ui/limpio-iconos";
+import { HoyPublicoNuevo, HoyVecinoNuevo } from "../limpio/PuertaMas";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +24,16 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const [u, sp, lang] = await Promise.all([yo(), searchParams, idioma()]);
   const loc = await ubicacion(u), C = catHoy(sp.c), es = lang === "es";
-  const d = await hoyEnElBarrio(loc.c.id, C.cat, null, loc);
-  const [vacio, TX] = await Promise.all([d.historias.length ? Promise.resolve([]) : (async () => armarTarjetas(loc.ciudad, await nuevos(loc, 6), lang, u?.id ?? null))(), textosT(lang)]);
+  const [d, limpio] = await Promise.all([hoyEnElBarrio(loc.c.id, C.cat, null, loc), clienteLimpio()]);
+  const [vacio, TX] = await Promise.all([d.historias.length ? Promise.resolve([]) : (async () => (limpio ? tarjetasLimpias : armarTarjetas)(loc.ciudad, await nuevos(loc, 6), lang, u?.id ?? null))(), textosT(lang)]);
   const vende = await compraDigitalAqui(); // KF · en las apps no se ofrece Pro
   const tx = { hoy: TX.todayTag, llamar: TX.call };
+  const dib = limpio ? { gente: <IconoCliente k="k-gente" n={96} />, pagina: <IconoCliente k="k-pagina" n={76} /> } : {};
   if (u?.first_name && (await enComunidad(u.id)).ok) {
     const s = await conCuenta("/comunidad/hoy");
+    if (limpio) return <HoyVecinoNuevo es={s.es} yo={s.me} ciudad={loc.c.name} cat={C.k} d={d} vende={vende} nuevos={vacio} tx={tx} dib={dib} />;
     return <HoyVecino es={s.es} yo={s.me} ciudad={loc.c.name} cat={C.k} d={d} vende={vende} nuevos={vacio} tx={tx} />;
   }
+  if (limpio) return <HoyPublicoNuevo es={es} ciudad={loc.c.name} estado={loc.c.state} cat={C.k} d={d} vende={vende} nuevos={vacio} conSesion={!!u} tx={tx} dib={dib} />;
   return <HoyPublico es={es} ciudad={loc.c.name} estado={loc.c.state} cat={C.k} d={d} vende={vende} nuevos={vacio} conSesion={!!u} tx={tx} />;
 }

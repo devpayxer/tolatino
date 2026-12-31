@@ -17,7 +17,7 @@ const tipoDe = (ruta: string): Tipo => (/^\/n\/[^/]+/.test(ruta) ? "ficha" : /^\
 
 // 30 dic (MF) · Con la app nueva del cliente, las pantallas que ya son nuevas traen su propio esqueleto (de limpio/Marco.tsx; lo da el marco de la app).
 export const EsqueletoCliente = createContext<ComponentType | null>(null);
-const esNueva = (ruta: string) => /^\/$|^\/(negocios|buscar|mapa)\/?$|^\/c\/[^/]+\/?$/.test(ruta);
+const esNueva = (ruta: string) => /^\/$|^\/(comunidad|eventos|cuenta\/boletos)(\/|$)|^\/(negocios|buscar|mapa)\/?$|^\/c\/[^/]+\/?$/.test(ruta);
 
 export function Pendiente({ children }: { children: ReactNode }) {
   const ruta = usePathname();

@@ -16,7 +16,8 @@ import { Tarjeta } from "./Tarjeta";
 import { HoyCarrusel } from "../HoyCarrusel";
 import type { Historia } from "@/lib/hoy-comun";
 import { useVecinoAcciones } from "./vecinoAcciones";
-import { useTraducir } from "../Traducir";
+import { useTraducir, type Tr } from "../Traducir";
+import type { Dibujos } from "./limpio/Marco";
 import { useComunidadVivo } from "@/lib/comunidad-vivo-cliente";
 
 import { tec } from "@/lib/tec";
@@ -87,7 +88,11 @@ export function useAccionesPub(es: boolean, tz: string, ui: ComUi, poner: (id: s
   return { votar, encuesta, guardar, compartir, menu };
 }
 
-export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy = [] }: { es: boolean; yo: YoCom; ciudad: string; ciudadId?: string; abierta: boolean; filtros: Filtros; inicial: { pubs: Pub[]; mas: string | null }; hoy?: Historia[] }) {
+/* 30 dic (MF) · Con cliente.limpio encendido, limpio/Puerta.tsx pone `Vista`: la pantalla nueva pinta con todo lo que esta ya sabe hacer. Sin ella, la de siempre. */
+export type PropsMuro = { es: boolean; yo: YoCom; ciudad: string; ciudadId?: string; abierta: boolean; filtros: Filtros; inicial: { pubs: Pub[]; mas: string | null }; hoy?: Historia[]; Vista?: ComponentType<CtxMuro>; dib?: Dibujos };
+export type CtxMuro = { es: boolean; yo: YoCom; ciudad: string; abierta: boolean; filtros: Filtros; hoy: Historia[]; ui: ComUi; tr: Tr; pubs: Pub[]; mas: string | null; cargando: boolean; nuevas: Pub[]; arriba: number | null; verNuevas: () => void;
+  acc: ReturnType<typeof useAccionesPub>; ir: (f: Partial<Filtros>) => void; verMas: () => Promise<void>; chips: [string, string, Partial<Filtros>, boolean][]; filtOn: boolean; hojaFiltros: () => void; vacio: { t: string; s: string; cta: boolean }; dib?: Dibujos };
+export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy = [], Vista, dib }: PropsMuro) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ruta = usePathname();
   const ui = useComUi(yo), tr = useTraducir(es);
@@ -197,6 +202,7 @@ export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy 
         sub={E2("LO QUE TRAEN HOY LOS NEGOCIOS · SE BORRA A LAS 24 H", "WHAT BUSINESSES HAVE TODAY · GONE IN 24 H")} ancho={190} alto={250} />
     </div>
   );
+  if (Vista) return <Vista {...{ es, yo, ciudad, abierta, filtros, hoy, ui, tr, pubs, mas, cargando, nuevas, arriba, verNuevas, acc, ir, verMas, chips, filtOn, hojaFiltros, vacio, dib }} />;
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-FEED" titulo={E2("Comunidad", "Community")} sub={`${ciudad.toUpperCase()}${yo.invitado ? E2(` · INVITADO · DE ${yo.invitado.toUpperCase()}`, ` · VISITOR · FROM ${yo.invitado.toUpperCase()}`) : ""}`}>
       <div data-screen-label="APP-COM-FEED · conversación" style={{ background: "var(--tl-white)", borderRadius: 0, maxWidth: 720, overflow: "hidden" }} className="lg:rounded-[20px] lg:border lg:border-ink/[.08]">

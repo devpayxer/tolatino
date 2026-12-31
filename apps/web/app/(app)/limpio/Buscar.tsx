@@ -3,7 +3,7 @@
 import { fotoFondo } from "@tolatino/ui";
 import "@tolatino/ui/limpio-lista.css";
 import "@tolatino/ui/limpio-buscar.css";
-import { bajito, enFrase, Hoja, Ic } from "@tolatino/ui/limpio-cliente";
+import { enFrase, Ic } from "@tolatino/ui/limpio-cliente";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -27,6 +27,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
   }, []);
   const ir = (h: string) => router.push(h);
   const X = v.explorar;
+  const AVISO = E2("Tu voz la convierte en texto el reconocimiento de tu teléfono o de tu navegador (Apple o Google la procesan en sus servidores), no To'Latino. A To'Latino solo llega el texto que buscas. Lo apagas cuando quieras en Mi cuenta › Ajustes › Privacidad.", "Your phone's or browser's speech recognition turns your voice into text (Apple or Google process it on their servers), not To'Latino. To'Latino only gets the text you search. Turn it off anytime in My account › Settings › Privacy.");
 
   return (
     <div data-lc="" data-pantalla="APP-BUSCAR" className="lc-pag lc-bq">
@@ -37,12 +38,16 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
           <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 150)}
             onKeyDown={(e) => { if (e.key === "Escape") { setQ(v.q); inRef.current?.blur(); } }} placeholder={v.cat ? placeholder : E2("Negocio, plato o servicio", "Business, dish or service")} enterKeyHint="search" autoComplete="off" aria-label={t.search} />
           {q ? <button type="button" aria-label={t.clear} onClick={() => { setQ(""); inRef.current?.focus(); }}><Ic n="x" s={18} /></button>
-            : mic ? <button type="button" aria-label={E2("Buscar con la voz", "Search by voice")} onClick={hablar}><Ic n="mic" s={20} /></button> : null}
+            : mic ? <button type="button" aria-label={E2("Buscar hablando", "Search by voice")} onClick={hablar}><Ic n="mic" s={20} /></button> : null}
         </form>
       </div>
       <div className="lc-bq-cuerpo">
         {v.cat ? <button type="button" className="lc-chip lc-bq-alcance" data-si="" aria-label={`${E2("Quitar", "Remove")} ${v.cat.label}`} onClick={() => ir(`${ruta}${v.q ? `?q=${encodeURIComponent(v.q)}` : ""}`)}>{v.cat.label}<Ic n="x" s={15} /></button> : null}
-        {verSugerencias && sug ? (
+        {voz === "escuchando" ? <div className="lc-bq-oye" role="status" data-voz={voz}><i /><i /><i /><b>{E2("Te escucho", "Listening")}</b><button type="button" className="lc-lnk" onClick={cancelarVoz}>{E2("Parar", "Stop")}</button></div>
+          : voz !== "no" ? <div className="lc-bq-voz" data-voz={voz}><h2 role="status">{voz === "sin" ? t.vozNo : E2("Buscar hablando", "Search by voice")}</h2>
+            {voz === "aviso" ? <><p data-aviso-voz="1">{AVISO}</p><button type="button" className="lc-gde" onClick={aceptarVoz}>{E2("Activar y hablar", "Turn on and speak")}</button></> : null}
+            <button type="button" className="lc-b2" onClick={cancelarVoz}>{voz === "aviso" ? E2("Ahora no", "Not now") : t.cancel}</button></div>
+          : verSugerencias && sug ? (
           <div data-screen-label="APP-BUSCAR · sugerencias" onMouseDown={(e) => e.preventDefault()}>
             {sug.peligro ? <PeligroLimpio p={sug.peligro} es={es} onIr={ir} /> : null}
             {sug.intenciones.length > 0 ? <div className="lc-bq-ente"><span>{llano(t.und)}</span>{sug.intenciones.map((l) => <i key={l} className="lc-chip">{enFrase(l)}</i>)}</div> : null}
@@ -65,37 +70,27 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
             <div data-screen-label="APP-BUSCAR · explorar">
               <div className="lc-oculto"><small>{enFrase(f(t.ebCity, { C: v.ciudad }))}</small><h1>{t.hero}</h1><p className="lc-gris">{t.heroSub}</p></div>
               {rec.length > 0 ? <>
-                <div className="lc-st"><h2 className="lc-bq-h2">{t.recent}</h2><button type="button" className="lc-lnk" onClick={borrarRecientes}>{t.clear}</button></div>
-                <div className="lc-bq-sug">{rec.slice(0, 6).map((x) => (
+                <div className="lc-st"><h2 className="lc-bq-h2">{E2("Lo último que buscaste", "Your recent searches")}</h2><button type="button" className="lc-lnk" onClick={borrarRecientes}>{E2("Borrar", "Clear")}</button></div>
+                <div className="lc-bq-sug">{rec.slice(0, 5).map((x) => (
                   <div key={x}><button type="button" onClick={() => buscar(x)}><Ic n="hora" s={19} /><span>{x}</span></button>
                     <button type="button" className="lc-red" aria-label={`${E2("Quitar", "Remove")} ${x}`} onClick={() => quitarReciente(x)}><Ic n="x" s={17} /></button></div>))}</div>
               </> : null}
-              <h2 className="lc-bq-h2">{t.talk}</h2><p className="lc-gris">{t.talkSub}</p>
-              <div className="lc-bq-sug" data-dos="">{X.ejemplos.map((x) => (
-                <button key={x.t} type="button" onClick={() => buscar(x.t)}><Ic n="lupa" s={18} /><span>{x.t}<small>{x.chips.map((c) => enFrase(c.l)).join(", ")}</small></span></button>))}</div>
+              <h2 className="lc-bq-h2">{E2("Escribe como hablas", "Type like you talk")}</h2>
+              <div className="lc-bq-sug">{X.ejemplos.slice(0, 3).map((x) => (
+                <button key={x.t} type="button" onClick={() => buscar(x.t)}><Ic n="lupa" s={18} />{x.t}</button>))}</div>
               {X.tendencias.length >= 3 ? <>
-                <div className="lc-st"><h2 className="lc-bq-h2">{f(t.trend, { c: v.ciudad })}</h2><small>{enFrase(t.week)}</small></div>
-                <div className="lc-bq-opps">{X.tendencias.map((x, i) => (
-                  <button key={x.q} type="button" className="lc-opp" onClick={() => buscar(x.q)}><small>{i + 1}</small>{x.q}{x.cat ? <small>{bajito(x.cat.toUpperCase())}</small> : null}</button>))}</div>
+                <h2 className="lc-bq-h2">{E2(`Lo más buscado en ${v.ciudad}`, `Most searched in ${v.ciudad}`)}</h2>
+                <div className="lc-bq-opps">{X.tendencias.slice(0, 6).map((x) => (
+                  <button key={x.q} type="button" className="lc-opp" onClick={() => buscar(x.q)}>{x.q}</button>))}</div>
               </> : null}
-              <h2 className="lc-bq-h2">{t.cats}</h2>
-              <nav className="lc-cats lc-bq-cats" data-todas="" aria-label={t.cats}>
-                {X.cats.map((c) => <Link key={c.slug} href={`/c/${c.slug}`} prefetch={false}><span aria-hidden="true">{iconos[c.slug]}</span><i>{c.l}</i></Link>)}
+              <h2 className="lc-bq-h2">{E2("Categorías", "Categories")}</h2>
+              <nav className="lc-cats lc-bq-cats" data-en4="" aria-label={t.cats}>
+                {X.cats.slice(0, 7).map((c) => <Link key={c.slug} href={`/c/${c.slug}`} prefetch={false}><span aria-hidden="true">{iconos[c.slug]}</span>{c.l}</Link>)}
+                <Link href="/negocios" prefetch={false}><span className="lc-mast"><Ic n="mas" s={24} /></span>{E2("Todas (17)", "All (17)")}</Link>
               </nav>
             </div>
           ) : null}
       </div>
-      {voz !== "no" ? (
-        <Hoja t={dosIdiomas(es, "Buscar con la voz", "Search by voice")} cerrarL={t.cancel} onCerrar={cancelarVoz} data-voz={voz}>
-          <div className="lc-bq-voz">
-            {voz === "escuchando" ? <div className="lc-bq-oye" aria-hidden="true"><i /><i /><i /></div> : <span className="lc-bq-mic"><Ic n="mic" s={28} /></span>}
-            {voz !== "aviso" ? <h2 role="status">{voz === "sin" ? t.vozNo : t.voz}</h2> : null}
-            {voz === "escuchando" ? <p>{t.vozSub}</p> : null}
-            {voz === "aviso" ? <p data-aviso-voz="1">{E2("Tu voz la convierte en texto el reconocimiento de tu teléfono o de tu navegador (Apple o Google la procesan en sus servidores), no To'Latino. A To'Latino solo llega el texto que buscas. Lo apagas cuando quieras en Mi cuenta › Ajustes › Privacidad.", "Your phone's or browser's speech recognition turns your voice into text (Apple or Google process it on their servers), not To'Latino. To'Latino only gets the text you search. Turn it off anytime in My account › Settings › Privacy.")}</p> : null}
-            {voz === "aviso" ? <button type="button" className="lc-gde" onClick={aceptarVoz}><Ic n="mic" s={20} />{E2("Activar y hablar", "Turn on and speak")}</button> : null}
-            <button type="button" className="lc-b2" onClick={cancelarVoz}>{voz === "aviso" ? E2("Ahora no", "Not now") : t.cancel}</button>
-          </div>
-        </Hoja>) : null}
       {fallo}
     </div>);
 }

@@ -1,34 +1,22 @@
 "use client";
-/* 30 dic (MF) · «Cerca de ti» del Inicio nuevo: el mapa propio (teselas nuestras) con tu punto y los negocios de cerca, y al lado los tres más cercanos con su estado. */
-import { Foto } from "@tolatino/ui";
-import { Tesela, SinFoto } from "@tolatino/ui/limpio-cliente";
-import Link from "next/link";
+/* 30 dic (MF) · «Cerca de ti» del Inicio nuevo: el mapa propio (teselas nuestras) con tu punto y los abiertos más cercanos, cada uno con su nota; tocar uno abre su página y tocar el mapa lo abre entero. */
+import { Tesela } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { agrupar } from "@/app/_dir/MapaCercano";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import type { Cercano } from "@/lib/mapa";
 import { punto, teselas, type LL } from "@/lib/mapa-geo";
 
-export type MapaDatos = { centro: LL; puntos: { lat: number; lng: number; pro: boolean }[]; rad: number; cercanos?: Cercano[] };
+export type MapaDatos = { centro: LL; pines: { id: string; name: string; lat: number; lng: number; nota: string }[] };
 export function CercaMapa({ es, m }: { es: boolean; m: MapaDatos }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), caja = useRef<HTMLButtonElement>(null), [t, setT] = useState<[number, number] | null>(null);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), caja = useRef<HTMLDivElement>(null), [t, setT] = useState<[number, number] | null>(null);
   useEffect(() => { const el = caja.current; if (!el) return; const f = () => setT([Math.max(200, el.clientWidth), Math.max(160, el.clientHeight)]), ro = new ResizeObserver(f); ro.observe(el); f(); return () => ro.disconnect(); }, []);
   const [W, H] = t ?? [360, 230], en = (x: number, y: number) => ({ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` });
-  const z = 15, pts = m.puntos.map((p) => { const q = punto(m.centro, [p.lat, p.lng], z, 1); return { x: Math.round(q.left), y: Math.round(q.top) }; }).filter((d) => Math.abs(d.x) < W / 2 - 16 && Math.abs(d.y) < H / 2 - 16), { solos, grupos } = agrupar(pts);
-  return (<>
-    <button ref={caja} type="button" className="lc-cermm" data-bloque="mini-mapa" aria-label={E2("Ver mapa completo", "See full map")} onClick={() => router.push("/mapa")}>
-      {t ? teselas(m.centro, z, W, H, 1).map((x) => (
-        <Tesela key={x.key} src={x.src} lado={256} style={en(Math.round(x.left), Math.round(x.top))} />)) : null}
-      <span className="lc-yo" style={en(0, 0)} />
-      {solos.map((p, i) => <span key={i} className="lc-pin" data-mudo="" data-pin="negocio" style={en(p.x, p.y)} />)}
-      {grupos.map((g, i) => <span key={i} className="lc-pin" data-pin="grupo" style={en(g.x, g.y)}>{g.n}</span>)}
-    </button>
-    <p className="lc-leyc" data-leyenda=""><span><i />{E2("Negocio", "Business")}</span><span><i data-n="">2</i>{E2("Varios juntos", "Several together")}</span><span><i data-yo="" />{E2("Tú", "You")}</span></p></>);
-}
-export function CercaLista({ es, l }: { es: boolean; l: Cercano[] }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return <ul className="lc-cerl" data-lista="cercanos">{l.map((c) => (
-    <li key={c.id}><Link href={`/n/${c.id}`} prefetch={false} data-negocio={c.id}><span className="lc-mini"><SinFoto s={22} />{c.photo ? <Foto src={c.photo} alt="" ancho={64} /> : null}</span>
-      <span><b>{c.name}</b><small><i className={c.open ? "lc-abi" : "lc-cer"} data-estado={c.open ? "abierto" : "cerrado"}>{c.open ? E2("Abierto", "Open") : E2("Cerrado", "Closed")}</i>{c.mi != null ? `, ${E2("a ", "")}${c.mi} mi` : ""}, {c.cat}</small></span></Link></li>))}</ul>;
+  const z = 15, puestos: { x: number; y: number }[] = [];
+  // Solo los que caben sin taparse: el más cercano primero.
+  const L = m.pines.flatMap((p) => { const q = punto(m.centro, [p.lat, p.lng], z, 1), x = Math.round(q.left), y = Math.round(q.top); if (Math.abs(x) > W / 2 - 34 || Math.abs(y) > H / 2 - 24 || puestos.some((o) => Math.abs(o.x - x) < 56 && Math.abs(o.y - y) < 40)) return []; puestos.push({ x, y }); return [{ ...p, x, y }]; });
+  return (
+    <div ref={caja} className="lc-cermm" data-bloque="mini-mapa">
+      <button type="button" className="lc-cerab" aria-label={E2("Ver mapa completo", "See full map")} onClick={() => router.push("/mapa")}>{t ? teselas(m.centro, z, W, H, 1).map((x) => <Tesela key={x.key} src={x.src} lado={256} style={en(Math.round(x.left), Math.round(x.top))} />) : null}<span className="lc-yo" style={en(0, 0)} /></button>
+      {L.map((p) => <button key={p.id} type="button" className="lc-pin" data-pin="negocio" aria-label={p.name} style={en(p.x, p.y)} onClick={() => router.push(`/n/${p.id}`)}>{p.nota}</button>)}
+    </div>);
 }

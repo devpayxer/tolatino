@@ -2768,7 +2768,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 
 ## 30 dic · Cliente nuevo (LV, MF), sección 1 — lo que quedó anotado
 - [ ] **→ 9b** · (Cliente nuevo) `cliente.limpio` nace apagado y es para todos a la vez. Encenderlo es del fundador, en Super Admin › Sistema, cuando estén servidas las secciones que quiera encender.
-- [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Fogones, para otro día», «Comida por semana», «Pedir presupuesto», «¿Qué carro tienes?» y tu pedido en marcha.
+- [ ] **→ 9b** · (Cliente nuevo, secciones 2, 3 y 6) Del dibujo del Inicio y de las categorías, lo que todavía no va: «Pedir presupuesto» y «¿Qué carro tienes?».
 - [ ] **→ 9b** · (menor, Cliente nuevo) «Sin cita» en Negocios: el dibujo lo trae y hoy no existe ese filtro para toda la ciudad.
 - [ ] **→ 9b** · (menor, Cliente nuevo) El pin gris del dibujo es «cerrado»; aquí es «fuera de tu radio», como hoy. Para pintar cerrado, el mapa tendría que recibir el horario.
 - [ ] **→ 9b** · (Cliente nuevo) Al encender `cliente.limpio`, 20 pruebas que leen el dibujo de hoy se ponen rojas y hay que pasarlas al nuevo antes (con el interruptor apagado siguen verdes): bus9t, c6-filtros-dieta, cat-auto-fam, cat018, cat019, cat020, cat021, ciu9t, ciudad, ciudad2, ciudad3, cms9f, com5e, hogar-buscar-problema, mapa, nav9t, pat002, tarAK, viajes-pantalla y vid001. No se quita ninguna.
@@ -2784,3 +2784,9 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (menor, ya estaba) Mayoreo: «Cancelas gratis hasta …» puede enseñar una hora que ya pasó si recoges a menos de 24 horas.
 - [ ] **→ 9b** · (menor, ya estaba, textos) «Elige el sesión» y «Elige el temporada» en inscripción, «1 semanas», «Faltan 1 días» en la fiesta de hoy, y la guardería con beca que dice «$0 al mes» junto a «Total gratis».
 - [ ] **→ 9b** · (menor, ya estaba) Un paquete de viaje de 12 horas dice «Dura 10 horas»: el cálculo tiene un tope de 600 minutos.
+
+## 30 dic · Cliente nuevo (LV, MF), sección 4 — lo que quedó anotado
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Comunidad, lo que el servidor no da: deshacer al borrar un comentario, «Yo también lo recomiendo», «¿Para qué?» al recomendar, votar desde Hoy la encuesta de un negocio y el ganador del mes.
+- [ ] **→ 9b** · (Cliente nuevo, sección 4) Del dibujo de Eventos, lo que el servidor no da: seguir o reportar a un organizador, preguntas del evento, un nombre por cada entrada de una mesa, «Se repite» al publicar y el nombre de la persona al transferir.
+- [ ] **→ 9b** · (menor, Cliente nuevo, sección 7) «Un negocio para ti» (el enlace para recibir un negocio) sale sin la cabecera en la computadora: su ruta vive fuera del marco de la app, como hoy.
+- [ ] **→ 9b** · (menor, Comunidad de hoy) Las flechas de votar no cambian de color al tocarlas: en `comunidad/Tarjeta.tsx` un comentario se come esas dos propiedades. En la app nueva sí cambian.

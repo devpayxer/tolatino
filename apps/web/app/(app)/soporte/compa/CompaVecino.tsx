@@ -18,8 +18,10 @@ import { compaConfirmar, compaDescartar, compaPaso, compaTurno } from "./accione
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const C = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaUserMsg" | "CompaMsg" | "CompaTyping" | "CompaSlot" | "CompaActionCard" | "CompaHandoffCard" | "CompaChips" | "RequestCard" | "HelpReasonList" | "OptionCard" | "Button", ComponentType<any>>;
+const CB = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaUserMsg" | "CompaMsg" | "CompaTyping" | "CompaSlot" | "CompaActionCard" | "CompaHandoffCard" | "CompaChips" | "RequestCard" | "HelpReasonList" | "OptionCard" | "Button", ComponentType<any>>;
 type Bi = { es: string; en: string };
+/* La app nueva (cliente.limpio) trae su marco y sus piezas, con las mismas props (limpio/Vista.tsx); sin ellas, las de siempre. */
+export type VistaCompa = { Marco?: ComponentType<any>; Piezas?: Partial<typeof CB> };
 type Fuente = { label: string; href?: string; titulo?: string; slug?: string };
 type Blq =
   | { k: "sys"; t: string } | { k: "qa"; t: string } | { k: "note"; t: string; src?: Fuente | null }
@@ -32,9 +34,10 @@ function useAncho() {
   return useAnchoComun(); // 9c · sin salto al cargar: app/_ancho/Ancho.tsx
 }
 
-export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
+export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco, Piezas }: VistaCompa & {
   modo: "sheet" | "page"; es: boolean; nombre: string | null; hoja?: Hoja | null; ops?: OpHoja[]; hor: string; conSesion: boolean;
 }) {
+  const C: typeof CB = Marco ? { ...CB, ...Piezas, CompaFrame: Marco } : CB;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en);
   const router = useRouter(), w = useAncho(), desk = w >= 1024, sheet = modo === "sheet";
   const op0 = hoja?.op ?? null, sup = sheet ? "help_sheet" : "support_page";
@@ -157,9 +160,9 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
   const bloque = (b: Blq, i: number): ReactNode => {
     const on = vivo(i);
     switch (b.k) {
-      case "sys": return <C.CompaSysLine key={i}>{b.t}</C.CompaSysLine>;
+      case "sys": return <C.CompaSysLine key={i} nombres={[op0?.negocio, ...(ops ?? []).map((o) => o.negocio)]}>{b.t}</C.CompaSysLine>;
       case "qa": return <C.CompaUserMsg key={i}>{b.t}</C.CompaUserMsg>;
-      case "note": return <C.CompaMsg key={i} source={b.src ? (b.src.href
+      case "note": return <C.CompaMsg key={i} fuente={b.src} rol={i === 0 && !conSesion ? "invitado" : i === (op0 ? 1 : 0) ? (op0 ? "pregunta" : "hola") : undefined} source={b.src ? (b.src.href
         ? <a href={b.src.href} data-fuente={b.src.slug} style={{ color: "var(--tl-action)", textDecoration: "none" }}>{`${b.src.label} · ${(b.src.titulo ?? "").toUpperCase()}`}</a> : b.src.label) : undefined}>{b.t}</C.CompaMsg>;
       case "ctx": return <C.CompaSlot key={i}><C.RequestCard label={b.op.grupo === "pedido" ? E2("SOBRE ESTE PEDIDO", "ABOUT THIS ORDER") : E2("SOBRE ESTA OPERACIÓN", "ABOUT THIS ITEM")}
         tag={L(b.op.estado.l)} tone={b.op.estado.tone} title={`${b.op.negocio} · ${L(b.op.titulo)}`} sub={L(b.op.cuando)} onClick={() => router.push(b.op.opHref)} /></C.CompaSlot>;
@@ -169,7 +172,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
         const K: [string, string, string][] = [["cita", "calendar", E2("Una cita o reservación", "A booking or reservation")], ["pedido", "bag", E2("Un pedido", "An order")], ["boleto", "ticket", E2("Un boleto", "A ticket")],
           ["pago", "card", E2("Un pago o cobro", "A payment or charge")], ["cuenta", "users", E2("Mi cuenta", "My account")]];
         return <C.CompaSlot key={i} stack>{K.map(([k, ic, t]) => { const o = deGrupo(k)[0];
-          return <C.OptionCard key={k} icon={ic} title={t} on={false} onClick={on ? () => elegirTipo(k, t) : undefined}
+          return <C.OptionCard key={k} dibujo={k} icon={ic} title={t} on={false} onClick={on ? () => elegirTipo(k, t) : undefined}
             sub={o ? `${o.negocio} · ${L(o.cuando)}` : k === "pago" ? E2("Cobros, devoluciones y tarjetas", "Charges, refunds and cards") : k === "cuenta" ? E2("Teléfono, ciudad y privacidad", "Phone, city and privacy")
               : k === "boleto" ? E2("Tus boletos de eventos", "Your event tickets") : E2("No hay recientes", "None recent")} />; })}</C.CompaSlot>;
       }

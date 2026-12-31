@@ -1,6 +1,6 @@
-// 30 dic (LV, MF) · La app nueva del cliente (cliente.limpio): Buscar, el desplegable de la computadora, el selector de ciudad y la ciudad que todavía no abre.
+// 30 dic (LV, MF) · La app nueva del cliente (cliente.limpio): Buscar, el selector de ciudad y la ciudad que todavía no abre.
 //   1 · Apagado, Buscar es la de siempre. 2 · Buscar: explorar, sugerencias al escribir, resultados, quitar lo entendido, pestañas, orden, recientes y sin resultados.
-//   3 · Desplegable: abre desde la cabecera, flechas, cambiar de ciudad y Escape. 4 · Ciudad: buscar un lugar, barrio, distancia con su conteo, guardar y pedir una ciudad.
+//   3 · En la computadora el buscador de la cabecera abre la página. 4 · Ciudad: buscar un lugar, barrio, distancia con su conteo, guardar y pedir una ciudad.
 //   5 · En la lista de categoría la hoja de ciudad conserva su forma (las dos hojas de estilo a la vez). 6 · Pronto. El interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
@@ -22,23 +22,22 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     pone(true);
     // 2 · Buscar
     const m = await pagina(390), caja = m.locator('.lc-bq-caja input');
-    await ve(m, '/buscar'); ok(await m.locator('.lc-bq a[href^="/c/"], .lc-bq .lc-cats button, .lc-bq .lc-cats a').count() >= 17 && await sale(m) <= 0, 'Buscar vacío: las categorías, sin salirse de ancho');
+    await ve(m, '/buscar'); ok(await m.locator('.lc-bq a[href^="/c/"], .lc-bq .lc-cats button, .lc-bq .lc-cats a').count() === 8 && await m.locator('.lc-bq a[href="/negocios"]').count() === 1 && await sale(m) <= 0, 'Buscar vacío: siete categorías y «Todas», sin salirse de ancho');
     await caja.fill('barber'); await m.locator('.lc-bq-sug button, .lc-bq-sug a').first().waitFor(); ok(true, 'Buscar: sugiere al escribir');
-    await caja.fill('barbería abierta ahora'); await caja.press('Enter'); await m.waitForURL(/q=barber/); await m.locator('.lc-bq-ente').waitFor(); await m.locator('.lc-bq-tarjs .lc-tarj').first().waitFor();
-    ok(/abierto ahora/i.test(await m.locator('.lc-bq-ente').innerText()) && await m.locator('.lc-bq-tarjs .lc-tarj').count() > 0, 'Buscar: dice lo que entendió y trae negocios');
+    await caja.fill('barbería abierta ahora'); await caja.press('Enter'); await m.waitForURL(/q=barber/); await m.locator('.lc-bq-ente').waitFor(); await m.locator('.lc-bq-tarjs .lc-filn').first().waitFor();
+    ok(/abierto ahora/i.test(await m.locator('.lc-bq-ente').innerText()) && await m.locator('.lc-bq-tarjs .lc-filn').count() > 0, 'Buscar: dice lo que entendió y trae negocios');
     ok(await m.locator('.lc-bq-tabs button, .lc-bq-tabs a').count() >= 2 && await sale(m) <= 0, 'Buscar: pestañas con sus números');
-    await m.locator('.lc-bq-filtros button').first().click(); await m.locator('.lc-hoja').waitFor(); ok(await m.locator('.lc-bq-radio').count() >= 3, 'Buscar: el orden se elige en su hoja'); await m.keyboard.press('Escape'); await m.locator('.lc-hoja').waitFor({ state: 'detached' });
+    ok(await m.locator('.lc-bq-filtros').count() === 0, 'Buscar: en «Todo» no hay filtros'); await m.locator('.lc-bq-tabs button').nth(1).click(); await m.waitForURL(/tab=biz/); await m.locator('.lc-bq-filtros button').first().click(); await m.locator('.lc-hoja').waitFor(); ok(await m.locator('.lc-bq-radio').count() >= 3, 'Buscar: el orden se elige en su hoja'); await m.keyboard.press('Escape'); await m.locator('.lc-hoja').waitFor({ state: 'detached' });
     await m.locator('.lc-bq-ente').getByRole('button', { name: /abierto ahora/i }).click(); await m.waitForFunction(() => !/abierto ahora/i.test(document.querySelector('.lc-bq-ente')?.textContent ?? '')); ok(true, 'Buscar: lo entendido se quita de un toque');
     await ve(m, '/buscar'); ok(/barber/i.test(await m.locator('.lc-bq').innerText()) && await m.getByRole('button', { name: 'Borrar', exact: true }).count() > 0, 'Buscar: guarda lo último que buscaste, y se borra');
-    await ve(m, '/buscar?q=zzqxv'); ok(await m.locator('.lc-bq').getByText(/zzqxv/).count() > 0 && await m.locator('.lc-bq-tarjs .lc-tarj').count() === 0, 'Buscar: sin resultados lo dice y ofrece salidas');
+    await ve(m, '/buscar?q=zzqxv'); ok(await m.locator('.lc-bq').getByText(/zzqxv/).count() > 0 && await m.locator('.lc-bq-tarjs .lc-filn').count() === 0, 'Buscar: sin resultados lo dice y ofrece salidas');
     const e = await pagina(1440, 'en'); await ve(e, '/buscar?q=tacos'); ok(/Businesses/.test(await e.locator('.lc-bq').innerText()) && !/Negocios|Entendimos/.test(await e.locator('.lc-bq').innerText()) && await sale(e) <= 0, 'Buscar en inglés y en computadora');
-    // 3 · Desplegable
-    const d = await pagina(1440); await ve(d, '/negocios'); await d.locator('[data-encabezado-app]').getByRole('button', { name: /Buscar/ }).first().click();
-    const dd = d.locator('.lc-bq-ddc'); await dd.waitFor(); await dd.locator('input').fill('barber'); await dd.locator('.lc-bq-fp').nth(2).waitFor(); await d.keyboard.press('ArrowDown'); await d.keyboard.press('ArrowDown'); const fon = (q) => dd.locator(q).first().evaluate((x) => getComputedStyle(x).backgroundColor);
-    ok(await dd.locator('.lc-bq-fp[data-on]').count() === 1 && await fon('.lc-bq-fp[data-on]') !== await fon('.lc-bq-fp:not([data-on])'), 'desplegable: sugiere, y las flechas marcan una fila que se ve');
-    await d.keyboard.press('Escape'); await dd.waitFor({ state: 'detached' }); ok(true, 'desplegable: Escape lo cierra');
+    // 3 · Computadora: el buscador de la cabecera
+    const d = await pagina(1440); await ve(d, '/negocios'); const bu = d.locator('[data-abre-buscar]'); await hidratado(bu); await bu.click(); await d.waitForURL('**/buscar'); await d.locator('.lc-bq-caja input').waitFor(); ok(true, 'computadora: el buscador de arriba abre la página de Buscar');
+    // 3b · Los accesos de Negocios traen negocios (abrían Buscar vacío)
+    for (const [l, k] of [['Verificados', 'ver'], ['Con cita en línea', 'cita'], ['Va a tu casa', 'casa'], ['Sin cita', 'walk'], ['Pago en línea', 'online']]) { await ve(d, '/negocios'); await d.locator('.lc-chips').getByRole('link', { name: l, exact: true }).click(); await d.waitForURL('**/buscar?f=' + k); await d.locator('.lc-bq-tarjs .lc-filn').first().waitFor(); ok(await d.locator('.lc-bq-ente button').count() === 1, `acceso «${l}»: trae negocios y se puede quitar`); }
     // 4 · Ciudad
-    await ve(m, '/negocios'); const abre = async (p) => { await p.locator('[data-encabezado-app]').getByRole('button', { name: /Hazleton/ }).last().click(); const h = p.locator('[data-ciudad] .lc-cib, .lc-hoja .lc-cib').first(); await h.waitFor(); return p.locator('.lc-hoja'); };
+    await ve(m, '/'); const abre = async (p) => { await p.locator('[data-encabezado-app]').getByRole('button', { name: /Hazleton/ }).last().click(); const h = p.locator('[data-ciudad] .lc-cib, .lc-hoja .lc-cib').first(); await h.waitFor(); return p.locator('.lc-hoja'); };
     let h = await abre(m); ok(await h.locator('.lc-opps button').count() >= 2 && await h.locator('.lc-props button').count() >= 3, 'ciudad: barrios y distancias');
     const conteo = () => h.locator('[data-conteo]').innerText(), c0 = await conteo(); await h.locator('.lc-props button[aria-pressed=false]').first().click(); await m.waitForFunction((x) => document.querySelector('[data-conteo]').innerText !== x, c0); ok(true, `ciudad: otra distancia, otro conteo (${await conteo()})`);
     const mi = (await h.locator('.lc-props button[aria-pressed=true]').innerText()).trim(); await h.locator('.lc-cipie .lc-gde').click(); await h.waitFor({ state: 'detached' }); h = await abre(m); ok((await h.locator('.lc-props button[aria-pressed=true]').innerText()).trim() === mi, `ciudad: queda guardada (${mi})`);
@@ -48,7 +47,7 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     const forma = async (p) => { const x = await abre(p); const r = await x.evaluate((el) => ['.lc-opps button', '.lc-props button', '.lc-fila', '.lc-punto', '.lc-mapar', '.lc-aro', '.lc-cir'].map((q) => { const y = el.querySelector(q); if (!y) return null; const s = getComputedStyle(y); return [q, s.position, s.display, s.borderRadius, s.backgroundColor, s.height, s.borderTopWidth].join(' '); })); await p.keyboard.press('Escape'); return r; };
     await ve(d, '/'); const f1 = await forma(d); await ve(d, '/c/comida'); await d.waitForTimeout(300); const f2 = await forma(d); ok(JSON.stringify(f1) === JSON.stringify(f2), `ciudad: se ve igual sobre la lista (${f2.filter((x, i) => x !== f1[i]).join(' | ') || 'idéntica'})`);
     // 6 · Pronto
-    for (const w of [390, 1440]) { const p = await pagina(w); await ve(p, '/negocios'); const x = await abre(p); await x.locator('.lc-fila', { hasText: pronto[1] }).click(); await x.locator('.lc-cipie .lc-gde').click(); await p.locator('[data-screen-label="APP-CIUDAD-PRONTO"]').waitFor(); ok(await p.locator('.lc-pr h1').innerText() !== '' && await p.locator('[data-avisame]').isVisible() && await sale(p) <= 0, `${w}: ${pronto[1]} todavía no abre, con «Avísame»`); }
+    for (const w of [390, 1440]) { const p = await pagina(w); await ve(p, '/'); const x = await abre(p); await x.locator('[data-proxima]', { hasText: pronto[1] }).click(); await p.locator('[data-screen-label="APP-CIUDAD-PRONTO"]').waitFor(); ok(await p.locator('.lc-pr h1').innerText() !== '' && await p.locator('[data-avisame]').isVisible() && await sale(p) <= 0, `${w}: ${pronto[1]} todavía no abre, con «Avísame»`); }
     ok(!err.length, `sin errores en las páginas (${err.slice(0, 3).join(' | ') || 'ninguno'})`);
   } finally { pone(antes === 't'); await br.close(); }
   console.log(`${n} comprobaciones`);

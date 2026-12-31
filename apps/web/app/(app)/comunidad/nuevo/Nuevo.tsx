@@ -13,7 +13,8 @@ import { TIPO, rango } from "@/lib/comunidad-comun";
 import { juntas, subirFoto } from "@/lib/subir-foto";
 import type { NegocioRec } from "@/lib/comunidad";
 import { comEditar, comNegocios, comPublicar } from "../acciones";
-import { Avatar, LINE, MONO, Marco, Reglas, useAncho, useComUi, type YoCom } from "../Marco";
+import { Avatar, LINE, MONO, Marco, Reglas, useAncho, useComUi, type ComUi, type YoCom } from "../Marco";
+import type { Dibujos } from "../limpio/Marco";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -26,9 +27,13 @@ type Editar = { id: string; noEsta: true } | { id: string; kind: Tipo; body: str
 type Foto = { id: string; url: string };
 const K = (s: string) => ({ font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)", ...(s ? {} : {}) });
 
-export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
-  es: boolean; yo: YoCom; ciudad: string; abierta: boolean; k: Tipo; texto: string; editar: Editar | null; diasEnc: number[];
-}) {
+/* 30 dic (MF) · Con cliente.limpio encendido, limpio/PuertaHilo.tsx pone `Vista`. Sin ella, la de siempre. */
+type Pon<T> = (x: T) => void;
+export type PropsNuevo = { es: boolean; yo: YoCom; ciudad: string; abierta: boolean; k: Tipo; texto: string; editar: Editar | null; diasEnc: number[]; Vista?: ComponentType<CtxNuevo>; dib?: Dibujos };
+export type CtxNuevo = { es: boolean; yo: YoCom; ciudad: string; abierta: boolean; editar: Editar | null; ed: Exclude<Editar, { noEsta: true }> | null; diasEnc: number[]; ui: ComUi; kind: Tipo; setKind: Pon<Tipo>; body: string; setBody: Pon<string>; topic: string; setTopic: Pon<string>;
+  biz: NegocioRec | null; setBiz: Pon<NegocioRec | null>; noEsMio: boolean; setNoEsMio: Pon<boolean>; para: string | null; setPara: Pon<string | null>; opts: string[]; setOpts: Pon<string[]>; dias: number; setDias: Pon<number>; fotos: Foto[]; setFotos: Pon<Foto[]>;
+  subiendo: boolean; subir: (f: FileList | null) => Promise<void>; err: Bi | null; setErr: Pon<Bi | null>; busy: boolean; bloqueada: boolean; local: Bi | null; emergencia: boolean; puede: boolean; publicar: () => Promise<void>; dib?: Dibujos };
+export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc, Vista, dib }: PropsNuevo) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
   const ed = editar && !("noEsta" in editar) ? editar : null;
@@ -55,7 +60,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
   const emergencia = pareceEmergencia(body);
   const R = reglas(yo.ciudad);
 
-  if (editar && (!ed || !ed.a_tiempo)) {
+  if (editar && (!ed || !ed.a_tiempo) && !Vista) {
     const t = !ed ? E2("Esta publicación ya no está", "This post is no longer here") : E2("Ya no se puede editar", "It can no longer be edited");
     const s = !ed ? E2("La borraste o ya no es tuya.", "You deleted it or it is not yours.") : E2("Ya pasó el tiempo para editarla. Puedes borrarla y publicar otra.", "The time to edit it has passed. You can delete it and post again.");
     return (
@@ -99,6 +104,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
   const n = body.trim().length, caja = { borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 16 } as const;
   const nota = local ? (es ? local.msg.es : local.msg.en).toUpperCase() : E2("LOS PUNTOS LLEGAN CUANDO OTROS VOTAN", "POINTS COME WHEN OTHERS VOTE");
   const silenciado = yo.sancion ?? null, puede = abierta && !silenciado && !bloqueada && !subiendo;
+  if (Vista) return <Vista {...{ es, yo, ciudad, abierta, editar, ed, diasEnc, ui, kind, setKind, body, setBody, topic, setTopic, biz, setBiz, noEsMio, setNoEsMio, para, setPara, opts, setOpts, dias, setDias, fotos, setFotos, subiendo, subir, err, setErr, busy, bloqueada, local: local?.msg ?? null, emergencia, puede, publicar, dib }} />;
   const preview = (
     <div data-screen-label="Publicar · vista previa" style={caja}>
       <div style={K("")}>{E2("ASÍ SE VE EN LA CONVERSACIÓN", "HOW IT LOOKS IN THE FEED")}</div>
