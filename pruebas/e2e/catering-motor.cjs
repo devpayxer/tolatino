@@ -107,6 +107,8 @@ X.correr(async () => {
 
     console.log('7 · Cuando el plazo ya casi llega');
     { const G = await X.persona('Gina'), r = await pide(G, K, { dias: 3 }); ok((await propone(K, r.numero)).ok, 'para dentro de 3 días'); const v = (await C.verCatering(G, r.numero)).propuesta; ok(v.hoyPaga === v.total, 'se paga todo al aceptar'); ok((await acepta(G, r.numero, { autoriza: false })).ok, 'y no pide permiso para otro cobro'); const o = await op(r.numero), [d] = await pagos(r.numero); ok(o.resto === 'pagado' && d.c === 63600 && d.fee === 6360, 'queda pagado, con su 10 %');
+      // El plazo cae hoy a la hora del evento: que ya pasó se fija aquí, para que no dependa de a qué hora corre la prueba.
+      await plazoEn(r.numero, 1); ok((await C.alCancelar(G, r.numero)).pierde === 0, 'antes del plazo, aunque pagó todo, cancelar no cuesta'); await plazoEn(r.numero, -0.02);
       const a = await C.alCancelar(G, r.numero); ok(a.pierde === 15900 && (await C.cancelarCatering(G, r.numero, a.pierde)).ok && (await pagos(r.numero))[0].dev === 63600 - 15900, 'si cancela, pierde solo el depósito'); }
 
     console.log('8 · Lo que vence y los topes');
