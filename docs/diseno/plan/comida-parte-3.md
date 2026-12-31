@@ -67,7 +67,7 @@ Se escanea, se ve la carta sin cuenta, se pide por rondas y se paga desde el tel
 | Q5 | Cancelar | Solo lo que la cocina no ha empezado | decidido |
 | Q6 | Se fue sin pagar | La app no cobra sola. El negocio la cierra como «se fue sin pagar» o «pagó en persona»; a las 6 horas sin movimiento queda «sin pagar» sola, para que la mesa de ayer no se junte con la de hoy. Quien pidió y no pagó lo suyo no pide otra vez en ese negocio hasta que pague tarde, pague en persona o el equipo la perdone | **por decidir** |
 | Q11 | Una ronda que nadie acepta | A los 15 minutos se cierra, se avisa y el inventario vuelve | propuesta |
-| Q12 | Quitar un plato | Solo el negocio, con motivo, y nunca por debajo de lo ya pagado: eso se devuelve | propuesta |
+| Q12 | Quitar un plato | Solo el negocio, con motivo, y nunca por debajo de lo ya pagado, ni en la cuenta ni por la persona que lo pidió: eso se devuelve | propuesta |
 | Q13 | Un resto de menos de $0.50 | No se deja: con tarjeta no se puede cobrar; va en ese pago | técnica |
 | Q7 | Alguien pide desde su casa con una foto del QR | La primera ronda la acepta el personal. El código se cambia en un toque y el viejo deja de valer | propuesta |
 | Q8 | Propina | Opcional, al pagar; entera para el negocio, sin comisión. Nunca obligatoria | decidido; lo obligatorio, al contador |
@@ -132,3 +132,10 @@ Dinero, permisos y datos nacen con su guardián y su «al revés». **Costo:** e
 
 ## Estado (31 dic)
 Reglas, dinero, permisos y pruebas: hechos y apagados. Pantallas: ninguna conectada, esperan el diseño. Lo que falta para encender está en LAUNCH-CHECKLIST, «Comida, parte 3».
+
+Lo que fijó la revisión (31 dic, todo **técnica**):
+- Un evento nunca termina «hecho» con algo por cobrar. Si la tarjeta falla, la segunda prueba es al menos dos horas antes del evento. Llegada la hora sin pagar, se cancela con la regla de C7; si la tarjeta nunca se llegó a probar (por ejemplo, el negocio perdió su cuenta de cobro), vuelve todo.
+- Cada visita del chef lleva el porcentaje y el plazo que se acordaron en el plan, aunque el negocio cambie sus ajustes.
+- Con el interruptor de la ciudad apagado no se propone ni se acepta; lo confirmado sigue su curso.
+- El negocio lee las alergias solo mientras la solicitud está viva. En la mesa, la nota de un plato la ve quien la escribió y el personal, y se vacía un día después de cerrar.
+- Un resto de menos de 50 centavos no lo cobra ninguna tarjeta: en la mesa la cuenta se cierra; en catering entra en el depósito.
