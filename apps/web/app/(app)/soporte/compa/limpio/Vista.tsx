@@ -59,7 +59,6 @@ function Marco({ lang, mode, desktop, title, sub, onClose, onBack, personLabel, 
   const charla = <div className="lc-cp-m" role="log" aria-live="polite">{children}</div>;
   const aviso = <p className="lc-cp-l">{enFraseNodo(disclaimer)}</p>;
   const enCharla = sheet || !!bodyRef; // la barra de abajo de la conversación; en el enlace, los botones van en la página, uno sobre otro
-  const sinCuenta = enCharla && !composer && !confirm; // sin cuenta no hay conversación: solo «Entrar» y el Centro de ayuda, como el dibujo
   const no = confirm ? <button type="button" className="lc-b2" onClick={confirm.onNo}>{confirm.noLabel}</button> : null;
   const si = confirm ? <button type="button" className="lc-gde" onClick={confirm.onOk}>{enCharla ? confirm.okLabel.replace(/^(Sí, cancelar|Yes, cancel) .+$/, "$1") : confirm.okLabel}</button> : null;
   const confirma = confirm ? <div className="lc-cp-conf"><p><b>{frase(confirm.note.replace(" · ", ", "))}</b></p>
@@ -86,9 +85,9 @@ function Marco({ lang, mode, desktop, title, sub, onClose, onBack, personLabel, 
   return (
     <div data-lc="" data-compa-n="" className="lc-cp-pag">
       <div className="lc-cp-col">
-        <div className="lc-ata"><button type="button" className="lc-red" aria-label={es ? "Volver" : "Back"} onClick={onBack}><Ic n="atras" /></button><h1>El Compa</h1>{sinCuenta ? null : persona}</div>
+        <div className="lc-ata"><button type="button" className="lc-red" aria-label={es ? "Volver" : "Back"} onClick={onBack}><Ic n="atras" /></button><h1>El Compa</h1>{persona}</div>
         <div className="lc-cp-g" ref={bodyRef}>{charla}{bodyRef ? null : confirma}</div>
-        {sinCuenta ? null : pie}
+        {pie}
       </div>
     </div>
   );
@@ -176,7 +175,7 @@ const Sugerencias = ({ items }: { items: { l: string; onClick?: Fn }[] }) => <di
 function Boton({ children, onClick, variant }: { children: ReactNode; onClick: Fn; variant?: string }) {
   const t = typeof children === "string" ? dicho(children) : children, b = <button type="button" className={variant === "secondary" ? "lc-b2 lc-anc" : "lc-gde"} onClick={onClick}>{t}</button>;
   /* Sin cuenta: entrar o, sin entrar, leer la ayuda. */
-  return t === "Entrar" || t === "Sign in" ? <>{b}<a className="lc-b2 lc-anc" href="/ayuda">{t === "Entrar" ? "Ver el Centro de ayuda" : "See the Help Center"}</a></> : b;
+  return t === "Entrar" || t === "Sign in" ? <>{b}<a className="lc-b2" href="/ayuda">{t === "Entrar" ? "Ver el Centro de ayuda" : "See the Help Center"}</a></> : b;
 }
 
 const PIEZAS = { CompaSysLine: Sistema, CompaUserMsg: Mio, CompaMsg: Mensaje, CompaTyping: Escribiendo, CompaSlot: Hueco, CompaActionCard: AsiQueda, CompaHandoffCard: Traspaso, CompaChips: Sugerencias, RequestCard: Operacion, HelpReasonList: Razones, OptionCard: Opcion, Button: Boton } as unknown as Record<string, ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
