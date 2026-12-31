@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
+import { DEV_NEGOCIO } from "./cobros";
 import { uuidONulo } from "./llave-sql";
 import { soloLectura } from "./vista-equipo";
 
@@ -16,7 +17,8 @@ export const NOTA_MAX = 300;
 const PAG = 30;
 const PUEDE = `b.category_id = 'NEG-FOOD' and flag_en_ciudad('comida.clientes', b.city_id) and atiende_pedidos(b.id, $2::uuid)`;
 const DE_AQUI = `o.business_id = $1 and o.status = 'done' and o.total_cents > 0 and not o.mayoreo and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(o.id))`;
-const VALE = "greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents)";
+/* Lo que valió para el negocio, sin los cargos de la app y sin lo que se le devolvió. */
+const VALE = `greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0))`;
 const FILA = `u.id::text, coalesce(nullif(btrim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, g.n as pedidos, g.c as gastado, to_char(g.a at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as primera,
   to_char(g.z at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ultima, case when g.n > 1 then greatest(1, round(extract(epoch from g.z - g.a) / 86400 / (g.n - 1)))::int end as "cadaDias"`;
 const DIO = (extra = "") => `(select o.user_id, count(*)::int as n, sum(${VALE})::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI}${extra} group by 1)`;

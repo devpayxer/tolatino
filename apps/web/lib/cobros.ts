@@ -1405,7 +1405,7 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
     const p = (await c.query<{ uid: string; num: string; kind: string; brand: string | null; l4: string | null }>(
       `select p.user_id::text as uid, o.number as num, o.kind, p.card_brand as brand, p.card_last4 as l4 from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [u.pid])).rows[0]!;
     // S-82 (24 dic) · Una renta con otro cobro vivo (la que sí se llevó, o su depósito) dice el de ese: no pasa a «devuelta» porque volvió uno que no se debía.
-    await c.query(`update operations o set pay_status = coalesce(case when o.kind = 'rental' then (select max(z.status) from payments z where z.operation_id = o.id and z.status in ('held', 'captured')) end, $2::text) where o.id = $1::bigint`, [l.op, l.st]);
+    await c.query(`update operations o set pay_status = coalesce(case when o.kind = 'rental' then (select max(z.status) from payments z where z.operation_id = o.id and z.status in ('held', 'captured')) end, $2::text) where o.id = $1::bigint and not exists (select 1 from payments t where t.id = $3::bigint and t.kind = 'tip')`, [l.op, l.st, u.pid]); // C-7a · la propina de después no es el cobro del pedido
     await mesDelCobro(c, u.pid);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
     return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva, idem: u.idem };
@@ -1676,7 +1676,7 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
          from y where p.id = y.id and p.status in ('captured', 'partially_refunded', 'refunded') returning p.status as st, p.operation_id::text as op`, [r.pid, r.amt])).rows[0];
     await mesDelCobro(c, r.pid);
     if (l) {
-      await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [l.op, l.st]);
+      await c.query(`update operations set pay_status = $2 where id = $1::bigint and not exists (select 1 from payments t where t.id = $3::bigint and t.kind = 'tip')`, [l.op, l.st, r.pid]);
       await evento(c, l.op, "refund_failed", { es: `Stripe no pudo completar la devolución de ${money(r.amt)}: el dinero no llegó a la tarjeta`, en: `Stripe could not complete the ${money(r.amt)} refund: the money did not reach the card` });
     }
     return { ...r, bol };

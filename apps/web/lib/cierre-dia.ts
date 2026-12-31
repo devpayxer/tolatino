@@ -42,6 +42,9 @@ const MIO = `o.business_id = $1 and not o.mayoreo and not cuenta_de_dueno_anteri
 /* Lo que valió para el negocio un pedido cerrado, antes de devoluciones. */
 const VALOR = `case when o.status = 'done' then greatest(0, o.total_cents - ${CARGOS}) else greatest(0, ${PAGADO} - ${CARGOS}) end`;
 const CERRADOS = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and ${ENTRE("o.cancelled_at")} and ${PAGADO} > 0) and o.total_cents > 0`;
+/* Lo que entró por la app cuenta el día en que el pedido se cerró, también si se canceló con el cobro ya hecho. Lo devuelto, el día en que volvió; si volvió antes de cerrarse, el día del cierre. Así lo que se resta siempre se sumó. */
+const CON_TARJETA = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and ${ENTRE("o.cancelled_at")})`;
+const VUELVE_EL = `o.status in ('done', 'cancelled') and ${ENTRE("greatest(coalesce(r.done_at, r.created_at), case when o.status = 'done' then o.done_at else o.cancelled_at end)")}`;
 /* Comisión e impuesto de origen de un cobro con tarjeta. */
 const COM0 = `greatest(0, p.fee_cents - coalesce(p.service_cents, 0))`;
 const SER0 = `coalesce(p.service_cents, 0)`;
@@ -62,11 +65,11 @@ export async function cierreDe(negocio: string, dia: string | null): Promise<{ o
          from operations o where o.kind = 'order' and ${MIO} and (${CERRADOS})`, v),
     qAcceso<{ cob: number; com: number; tax: number }>({ negocio }, 
       `select coalesce(sum(p.amount_cents - ${SER0}), 0)::int as cob, coalesce(sum(${COM0}), 0)::int as com, coalesce(sum(${TAX0}), 0)::int as tax
-         from payments p join operations o on o.id = p.operation_id join cities ci on ci.id = o.city_id where o.kind = 'order' and ${MIO} and p.kind = 'full' and ${COBRADO} and (${CERRADOS})`, v),
+         from payments p join operations o on o.id = p.operation_id join cities ci on ci.id = o.city_id where o.kind = 'order' and ${MIO} and p.kind = 'full' and ${COBRADO} and ${CON_TARJETA}`, v),
     // Lo que volvió con cada devolución lo dice cobros › VOLVIO: al centavo, y las de varios días suman lo que dice Cobros.
     qAcceso<{ dev: number; vuelve: number }>({ negocio }, 
       `select coalesce(sum(w.dev), 0)::int as dev, coalesce(sum(w.com), 0)::int as vuelve from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id cross join ${VOLVIO("r", "p")} w
-        where o.kind = 'order' and ${MIO} and p.kind in ('full', 'tip') and r.status = 'done' and ${ENTRE("coalesce(r.done_at, r.created_at)")}`, v),
+        where o.kind = 'order' and ${MIO} and p.kind in ('full', 'tip') and r.status = 'done' and ${VUELVE_EL}`, v),
     qAcceso<{ c: number }>({ negocio }, `select coalesce(sum(p.amount_cents), 0)::int as c from payments p join operations o on o.id = p.operation_id where o.kind = 'order' and ${MIO} and p.kind = 'tip' and ${COBRADO} and ${ENTRE("p.captured_at")}`, v),
     efectivoEntregado(negocio, { desde: d, hasta: d, tz: b.tz, empieza: b.empieza }),
     qAcceso<{ can: number; rec: number }>({ negocio }, `select count(*) filter (where o.status = 'cancelled' and o.cancel_reason is distinct from 'no_recogido' and ${ENTRE("o.cancelled_at")})::int as can,
@@ -115,7 +118,7 @@ export async function informeDe(negocio: string, x: { desde?: string | null; has
     `select to_char((coalesce(o.done_at, o.cancelled_at) at time zone $4) - make_interval(hours => $5::int), 'YYYY-MM-DD') as d, extract(hour from o.sent_at at time zone $4)::int as h, ${CANAL} as canal, count(*)::int as n, sum(${VALOR})::int as c
        from operations o where o.kind = 'order' and ${MIO} and (${CERRADOS}) group by 1, 2, 3`, [negocio, desde, hasta, b.tz, b.empieza]);
   const ant = b.desde && mas(desde, -largo) < b.desde ? { n: 0, c: 0 } : (await qAcceso<{ n: number; c: number }>({ negocio }, `select count(*)::int as n, coalesce(sum(${VALOR}), 0)::int as c from operations o where o.kind = 'order' and ${MIO} and (${CERRADOS})`, [negocio, mas(desde, -largo), mas(desde, -1), b.tz, b.empieza])).rows[0]!;
-  const dev = (await qAcceso<{ c: number }>({ negocio }, `select coalesce(sum(w.dev), 0)::int as c from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id cross join ${VOLVIO("r", "p")} w where o.kind = 'order' and ${MIO} and p.kind = 'full' and r.status = 'done' and ${ENTRE("coalesce(r.done_at, r.created_at)")}`, [negocio, desde, hasta, b.tz, b.empieza])).rows[0]!.c;
+  const dev = (await qAcceso<{ c: number }>({ negocio }, `select coalesce(sum(w.dev), 0)::int as c from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id cross join ${VOLVIO("r", "p")} w where o.kind = 'order' and ${MIO} and p.kind = 'full' and r.status = 'done' and (o.status = 'done' or o.cancel_reason = 'no_recogido') and ${VUELVE_EL}`, [negocio, desde, hasta, b.tz, b.empieza])).rows[0]!.c;
   const junta = <K extends string | number>(k: (y: (typeof r.rows)[number]) => K) => { const m = new Map<K, Tramo>(); for (const y of r.rows) { const z = m.get(k(y)) ?? { pedidos: 0, cents: 0 }; z.pedidos += y.n; z.cents += y.c; m.set(k(y), z); } return m; };
   const H = junta((y) => y.h), D = junta((y) => y.d), W = junta((y) => new Date(`${y.d}T12:00:00Z`).getUTCDay()), C = junta((y) => y.canal), cero = { pedidos: 0, cents: 0 };
   const total = r.rows.reduce((a, y) => ({ pedidos: a.pedidos + y.n, cents: a.cents + y.c }), cero);

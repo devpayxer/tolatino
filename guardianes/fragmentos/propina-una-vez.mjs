@@ -16,6 +16,10 @@ export function propinaUnaVez({ existsSync, falla, sinComent, ultimaFn }) {
   if (!/where o\.user_id = \$1::uuid and o\.number = \$2 and o\.kind = 'order'`/.test(pd)) no(PD, "solo se ve y se deja en un pedido suyo");
   if (!pd.includes("idem: `prd-${x.id}`")) no(PD, "lo que vuelve con el pedido devuelto entero va con una sola llave por propina");
   if (!sinComent(BA).includes(`["propinas",`)) no(BA, "el barrido ya no termina las propinas que quedaron retenidas");
+  // La propina de después no es «el cobro» del pedido: ni Soporte ni Colas la eligen para devolver, ni cambia si el pedido está pagado.
+  const SO = "apps/web/lib/soporte-equipo.ts", AQ = "apps/web/lib/admin-colas.ts", CQ = "apps/web/app/admin/acciones-colas.ts", CO = "apps/web/lib/cobros.ts", SE = "apps/web/lib/stripe-eventos.ts";
+  for (const [f, re, n] of [[SO, /p\.kind <> 'tip'/g, 2], [AQ, /p\.kind <> 'tip' and p\.status in/g, 2], [CQ, /p\.kind <> 'tip' and p\.status in/g, 1], [CO, /not exists \(select 1 from payments t where t\.id = \$3::bigint and t\.kind = 'tip'\)/g, 2], [SE, /returning case when (?:p\.)?kind <> 'tip' then/g, 2], [SE, /if \(p && p\.kind !== "tip"\) await c\.query\(`update operations set pay_status/g, 1]])
+    if ((sinComent(f).match(re) ?? []).length < n) no(f, "la propina de después no es el cobro del pedido: no se elige para devolver ni cambia pay_status");
   const ac = sinComent(AC), eq = ac.slice(ac.indexOf("export async function devolverPropinaEquipo")), pasos = [`!s.puede("tx", "aprobar")`, "p.kind = 'tip'", "esSuPersona(", "esSuNegocio(", "if (p.disputa) return no(", "devolverPago({ paymentId: p.id"].map((t) => eq.indexOf(t));
   if (pasos.some((n, i) => n < 0 || (i && n < pasos[i - 1])) || !eq.includes("cardinality($2::text[]) = 0 or o.city_id = any($2::text[])") || !eq.includes("idem: `adm-${x.clave}`") || !eq.includes("(c, y) => auditar(c,")) no(AC, "el equipo devuelve una propina con permiso de dinero, en su ciudad, sin ser suya ni de su negocio, sin disputa, una vez por toque y con auditoría");
   if (!base) return no(PD, "la base ya no tiene payments_propina_despues");
