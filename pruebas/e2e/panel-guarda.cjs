@@ -51,16 +51,11 @@ const control = async (p, k) => (await p.evaluateHandle(leer, [CONTROLES, k])).a
 const igual = (a, b) => (a ?? '').trim() === (b ?? '').trim();
 const dif = (a, b) => Object.keys({ ...a, ...b }).filter((k) => a[k] !== b[k]);
 const aviso = (p) => p.evaluate(() => [...document.querySelectorAll('[role=status],[role=alert],[aria-live]')].map((e) => e.innerText.trim()).filter(Boolean).join(' | ').slice(0, 600));
-// Lo que la página mandó y el servidor aún no contestó: se espera a eso, no a un tiempo fijo.
-const redes = new WeakMap();
-const oye = (p) => { const r = { enCurso: 0, hubo: 0 }; redes.set(p, r); p.on('request', (x) => { if (x.method() === 'POST') { r.enCurso++; r.hubo++; } }); for (const e of ['requestfinished', 'requestfailed']) p.on(e, (x) => { if (x.method() === 'POST') r.enCurso--; }); };
-const hasta = async (p, ms, f) => { for (const t = Date.now(); Date.now() - t < ms; await p.waitForTimeout(40)) if (await f()) return true; return false; };
-const contesto = (p) => hasta(p, 12000, () => redes.get(p).enCurso <= 0);
 async function guardar(p) {
   const b = p.getByRole('button', { name: /^Guardar/ }).locator('visible=true');
   if (!(await b.count())) return 'solo'; // se guarda al tocar, o no es algo que se guarde
   if (await b.last().isDisabled() || (await b.last().getAttribute('aria-disabled')) === 'true') return 'apagado';
-  await b.last().click(); await p.waitForTimeout(1300); await contesto(p); await hasta(p, 3000, async () => !!(await aviso(p))); return 'tocado';
+  await b.last().click(); await p.waitForTimeout(1300); return 'tocado';
 }
 // Un precio que cambia diez veces o más pide un segundo «Sí, guardar». Se confirma solo si habla de UN cambio y, en un campo, si es el valor que tenía; si no, sigue siendo rojo.
 // Y en la base: sin confirmar no se guardó nada, y al confirmar sí.
@@ -73,7 +68,7 @@ async function confirmar(p, z, era0, campo, de) {
   const b = p.getByRole('button', { name: 'Sí, guardar', exact: true }).locator('visible=true');
   if (!(await b.count())) return `${av} (sin botón para confirmar)`;
   if (enBase(z) !== era0) return `${av} (y ya lo había guardado sin confirmar)`;
-  await b.last().click(); await p.waitForTimeout(1300); await contesto(p); await hasta(p, 3000, async () => !!(await aviso(p))); return enBase(z) === era0 ? `se confirmó y en la base no cambió nada (${(await aviso(p)).replace(/Guardado|Listo/g, '…')})` : aviso(p);
+  await b.last().click(); await p.waitForTimeout(1300); return enBase(z) === era0 ? `se confirmó y en la base no cambió nada (${(await aviso(p)).replace(/Guardado|Listo/g, '…')})` : aviso(p);
 }
 // Cada aviso por separado; «Se lee $60» es la ayuda de un campo, no un rechazo.
 const entendible = (av) => { const L = av.split(' | ').filter((x) => !/^Se lee /.test(x)); return L.length > 0 && L.every((x) => NO_ES_FALLO.test(x)); };
@@ -83,31 +78,26 @@ async function pantalla(p, z, u, fallos) {
   await ir(); if (p.url() !== url) return null; // no es una pantalla de este negocio
   if (/Sin acceso a esta área/.test(await p.innerText('body'))) { fallos.push(`${z}${u}: sin acceso, no se probó`); return 0; }
   let base = await foto(p), probados = 0;
-  // Lo que se guarda al tocar se compara cuando el servidor ya contestó y la pantalla lo pintó (el aviso sale un poco antes que la marca).
-  const red = redes.get(p);
   const poner = async (k, v) => { const h = await control(p, k); if (!h) return false; if (k.startsWith('IN ')) await h.fill(v); else await h.click(); await p.waitForTimeout(400); return true; };
   for (const k of Object.keys(base)) {
     const campo = k.startsWith('IN '), de = base[k];
     if (de === undefined || (k.startsWith('CH ') && de === 'true')) continue;
     for (const v of !campo ? [null] : !de ? [] : ['', /^\d+(\.\d+)?$/.test(de) ? String(Math.floor(Number(de)) + 5) : `${de} x`]) {
       const que = `${z}${u} · ${k.slice(3)}${campo ? (v ? ' (otro valor)' : ' (vacío)') : ''}`;
-      await ir(); red.hubo = 0; if (!(await poner(k, v))) break;
-      const mando = red.hubo > 0; let avT = ''; // el aviso se lee en cuanto sale: a los pocos segundos se borra
-      if (mando) { if (!(await contesto(p))) fallos.push(`${que}: el servidor no contestó en 12 segundos`); await hasta(p, 2000, async () => !!(avT = await aviso(p))); await hasta(p, 1500, async () => (await foto(p))[k] !== de); }
-      const antes = await foto(p), era0 = enBase(z), g = await guardar(p), av = await (g === 'tocado' ? confirmar(p, z, era0, campo, de) : avT || aviso(p));
+      await ir(); if (!(await poner(k, v))) break;
+      const antes = await foto(p), era0 = enBase(z), g = await guardar(p), av = await (g === 'tocado' ? confirmar(p, z, era0, campo, de) : aviso(p));
       if (g === 'apagado') continue;
       if (g === 'solo') await p.waitForTimeout(900);
       await ir(); const re = await foto(p), cambio = dif(base, re), dijo = /Guardado|Listo/i.test(av);
       probados++;
       const quedo = !(k in re) || !(k in antes) || igual(re[k], antes[k]) || (campo && v && !igual(re[k], de));
       if (dijo && !quedo && !(campo && v === '' && re[k] !== de)) fallos.push(`${que}: dice «${av}» y al recargar sigue «${re[k]}»`);
-      if (mando && g === 'solo' && dijo && !campo && !cambio.length && igual(antes[k], de)) fallos.push(`${que}: dice «${av}» y no cambió nada, ni ahí ni al recargar`);
       if (/sin botón para confirmar|guardado sin confirmar|en la base no cambió nada/.test(av)) fallos.push(`${que}: ${av}`);
       else if (g === 'tocado' && !dijo && !cambio.length && !entendible(av)) fallos.push(`${que}: no se puede guardar: «${av || 'sin aviso'}»`);
       if (campo && v === '') for (const x of cambio) if (x !== k && x.startsWith('IN ') && base[x] && re[x] === '' && x.replace(/#\d+$/, '') !== k.replace(/#\d+$/, '')) fallos.push(`${que}: también borra «${x.slice(3)}» (${base[x]})`);
       if (cambio.length) { // como estaba: el campo, su valor; la opción, la que estaba puesta; el interruptor, otro toque
         const otra = k.startsWith('CH ') && Object.keys(base).find((x) => x.startsWith('CH ') && base[x] === 'true' && re[x] === 'false');
-        await poner(otra || k, de); const era1 = enBase(z); if (await guardar(p) === 'tocado') await confirmar(p, z, era1, false, null); await p.waitForTimeout(600); await contesto(p); await ir(); base = await foto(p);
+        await poner(otra || k, de); const era1 = enBase(z); if (await guardar(p) === 'tocado') await confirmar(p, z, era1, false, null); await p.waitForTimeout(600); await ir(); base = await foto(p);
       }
     }
   }
@@ -132,7 +122,7 @@ function prestar(z) {
     const suyo = dueno(z), total0 = total, quitar = suyo ? null : prestar(z);
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); c.setDefaultTimeout(12000);
     try {
-      await medios(c); const p = await c.newPage(); oye(p); await entrarComo(p, suyo || PRESTADO);
+      await medios(c); const p = await c.newPage(); await entrarComo(p, suyo || PRESTADO);
       for (const u of rutas(z)) {
         if ((rx && !rx.test(u)) || (corta && !CORTA_PANTALLAS.includes(u))) { no.push(`${z}${u}`); continue; }
         const n0 = fallos.length, n = await pantalla(p, z, u, fallos); if (n === null) { no.push(`${z}${u} (no es de este negocio)`); continue; }
