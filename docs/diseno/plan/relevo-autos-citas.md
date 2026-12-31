@@ -3,7 +3,7 @@
 Rama `claude/keen-mccarthy-tnz3yq`. Autos está **cerrada** (decisión KV): lo que aparezca va a LAUNCH, salvo un fallo de verdad.
 
 ## Lo primero al volver
-Nada abierto a medias. Los tres últimos encargos están entregados a Integración S-153 (432f4b2a8) y S-155 (e193e5538) están servidas desde el 31 dic; **«No ha llegado nadie», no**. Esta sesión no toca `main`.
+Nada abierto a medias. Los tres últimos encargos están entregados a Integración. S-153 (432f4b2a8) y S-155 (e193e5538) están servidas desde el 31 dic; **«No ha llegado nadie», no**. Esta sesión no toca `main`.
 
 | Pieza | Commit | Paquete | Migraciones |
 |---|---|---|---|
