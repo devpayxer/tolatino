@@ -346,8 +346,9 @@ const NEGOCIO_DEL_DINERO = `case when a.subject_id ~ '^sponsorship_refunds:[0-9]
    when a.kind = 'extra_refund_stuck' then (select z.business_id from gateway_refunds z where z.id = a.subject_id::bigint)
    else null end`;
 /* Seguridad · S-99 · De una alerta sobre algo reservado: el número que no se dice y la referencia de su cobro, que va en su lugar (también en las que ya estaban escritas). */
-const RESERVADA_DE_LA_ALERTA = `select z.number as num, (select max(p.id)::text from payments p where p.operation_id = z.id) as ref from operations z where ${OPERACION_DELICADA("z")} and z.id = coalesce(${OPERACION_DE_LA_ALERTA("a")}, (select p.operation_id from payments p where p.id = ${COBRO_DE_LA_ALERTA("a")}),
-    case when a.subject_id ~ '^seg-plazo:[0-9]{1,18}$' then (select v.operation_id from payment_reviews v where v.id = split_part(a.subject_id, ':', 2)::bigint) end, ${NUMERO_DE_LA_ALERTA("a")})`;
+export const RESERVADA_DE_LA_ALERTA = `select z.number as num, (select max(p.id)::text from payments p where p.operation_id = z.id) as ref from operations z where ${OPERACION_DELICADA("z")} and z.id in (${OPERACION_DE_LA_ALERTA("a")}, (select p.operation_id from payments p where p.id = ${COBRO_DE_LA_ALERTA("a")}),
+    case when a.subject_id ~ '^seg-plazo:[0-9]{1,18}$' then (select v.operation_id from payment_reviews v where v.id = split_part(a.subject_id, ':', 2)::bigint) end, ${NUMERO_DE_LA_ALERTA("a")})
+    order by position(z.number in coalesce(a.detail->>'es', '')) > 0 desc, z.id limit 1`;
 const sinElNumero = <T,>(detalle: T, num: string | null, ref: string | null): T => {
   if (!num || !detalle || typeof detalle !== "object") return detalle;
   const d = detalle as unknown as { es?: string; en?: string }, q = (t: string | undefined, c: string) => t?.split(num).join(ref ? `${c} ${ref}` : c);

@@ -66,9 +66,21 @@ async function panelEquipo(V) {
 /* S-155 · Toda clase de renglón de la auditoría, con lo que tiene detrás. Las filas se arman y se deshacen en la misma transacción: nada queda en la base. Pregunta el rol de la app, sin decir quién pide: una regla que
    leyera una tabla con permisos por fila diría aquí que nada es reservado. Las dos mitades: lo
    reservado, tapado; lo normal, a la vista. El dealer es un negocio normal con una operación reservada: lo que mira solo el negocio falla ahí. */
-function renglones(DE, v, i) {
+function renglones(DE, v, i, LISTA) {
   const otra = uno(`select number from operations where number ~ '^[A-Z]{1,2}-[0-9]+$' and business_id is not null and not negocio_delicado(business_id) and coalesce(details->>'neutro', '') <> 'true' limit 1`); // una operación normal, nombrada antes que la suya
   const Z = 8e12 + i * 100, id = (k) => Z + k, b = v.id, R = v.del, ND = uno(`select negocio_delicado('${b}')`) === 't', X = (t, cols, vals) => `insert into ${t} (${cols}) overriding system value values (${vals});`;
+  // Un cobro del reparto tiene su propia tabla: el suyo lleva aquí el mismo número que un cobro de la app de lo contrario (reservado si este negocio es normal, y al revés).
+  const ajeno = uno(`select p.id from payments p join operations o on o.id = p.operation_id where p.business_id is not null and (negocio_delicado(p.business_id) or coalesce(o.details->>'neutro', '') = 'true') = ${!R} and not exists (select 1 from leg_charges k where k.id = p.id) order by p.id desc limit 1`);
+  const solo = /^\d+$/.test(v.num), cifras = solo ? v.num : `7${String(Date.now()).slice(-8)}${i}`, pi = (k) => `pi_zz${S}${i}${k}`;
+  /* [tipo, sujeto, lo que dice su texto]: una por cada forma en que una alerta habla de UNA operación. */
+  const ALERTAS = [['gateway_review', `tramo-cancelado:${ajeno}`, `El tramo ${id(3)} se canceló con su viaje ya cobrado (cobro ${ajeno}, $1)`], ['hold_stuck', `mdo-vence:${id(4)}`, `Lo retenido del Mandao zz (cobro ${id(4)}, $1)`],
+    ['gateway_review', `cobro-tramo:${id(4)}`, `Lo del repartidor en el tramo ${id(3)}: el cobro ${id(4)} no se pudo cobrar`], ['gateway_review', `capturado:leg_charges:${id(4)}`, `El tramo ${id(3)} (cobro ${id(4)})`], ['gateway_review', `leg_charges:${id(4)}`],
+    ['gateway_review', `captura-tramo:${id(4)}`, `El cobro ${id(4)} del tramo ${id(3)}`], ['gateway_review', `asiento-viejo:${id(4)}`, `El cobro ${id(4)} del tramo ${id(3)}`], ['gateway_review', `propina-sin-viaje:${id(4)}`, `La propina ${id(4)} del tramo ${id(3)}`],
+    ['hold_stuck', `suelta:${pi('t')}`, `El tramo ${id(3)} (cobro ${id(40)})`], ['hold_stuck', `suelta:${pi('v')}`, 'Cobro'], ['hold_stuck', `suelta:${pi('x')}`, `Renovación de la retención (operación ${v.op}; la vieja)`], ['gateway_review', `vuelta:${id(3)}`], ['gateway_review', `asiento-tramo:${id(3)}`],
+    ['refund_stuck', `rebaja:${v.hid}`], ['refund_stuck', `disputa:drive-dev-${id(2)}`], ['gateway_review', `drive-recogida-tardia:${id(2)}`], ['refund_stuck', `drive-decidido:${id(2)}`], ['transfer_reversal_stuck', `drive-parte:${id(41)}`], ['transfer_reversal_stuck', `drive-parte-de-fallida:${id(41)}`],
+    ['notice_stuck', `fallo:${id(13)}`], ['notice_stuck', `tarjeta:${id(13)}`], ['offsession_stuck', `zzzzoffs${S}${i}`], ['gateway_review', `offsession_charges:${id(13)}`], ['notice_stuck', `verifica:${pi('v')}`], ['extra_refund_stuck', id(14)], ['gateway_review', `gateway_refunds:${id(14)}`],
+    ['gateway_review', `hold_renewals:${id(12)}`], ['gateway_review', `refunds:${id(6)}`], ['gateway_review', `capturado:payments:${v.pago}`], ['cash_late_stuck', `cobro:${id(42)}`, `zz dice que cobró $1 en efectivo del pedido ${solo ? v.num : `#${v.num}`} de zz`], ['served_unbilled', `plan:${id(10)}:2026-12`], ['refund_stuck', `plan-visita:${id(10)}`], ['notice_stuck', `espera:${id(10)}:2026-12-31T00:00:00Z`],
+    ['refund_stuck', `cancelacion:drive-vivo-${v.op}`], ['dispute_due', id(43)], ['driver_hold', `disputa-fraude:${id(43)}`], ['notice_stuck', `disputa:${v.dis}`], ['transfer_reversal_stuck', 'zz:1', `Hay que descontarle $1 del pedido #${cifras} a este negocio`], ['refund_stuck', `deuda:${id(44)}`]];
   const arma = [
     X('rentals', 'id, operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method', `${id(1)}, ${v.op}, '${b}', '${v.U}', 'hzl', 1, '{}'::jsonb, 100, 0, 1, 100, current_date, current_date, now(), 'pm_zzz'`),
     X('drive_deliveries', 'id, city_id, business_id, operation_id, attempt, external_delivery_id, status', `${id(2)}, 'hzl', '${b}', ${v.op}, 1, 'tl-zz${S}-${i}', 'cancelled'`),
@@ -91,6 +103,15 @@ function renglones(DE, v, i) {
     ...[['renta', 'rental', 1], ['entrega', 'delivery_incident', 11], ['firmar', 'drive_delivery', 2]].map(([q, k, x], j) => X('queue_items', 'id, queue, subject_kind, subject_id, city_id', `${id(20 + j)}, '${q}', '${k}', '${id(x)}', 'hzl'`)),
     ...[['sop', 'help_request', v.hid], ['ticket', 'support_case', v.kid], ['disputa', 'dispute', v.dis]].map(([q, k, x], j) => X('queue_items', 'id, queue, subject_kind, subject_id, city_id, status, decision, decided_at', `${id(23 + j)}, '${q}', '${k}', '${x}', 'hzl', 'decided', 'x', now()`)),
     ...[['dispute_due', v.dis], ['hold_stuck', `liberar:${v.pago}`], ['entrega_stuck', `abierto:${v.op}`], ['refund_stuck', id(6)], ['hold_stuck', id(12)], ['refund_failed', `leg_charge_refunds:${id(18)}`], ['refund_stuck', `tope:${v.op}`], ['refund_stuck', 'cancelacion:zz', v.num], ['refund_failed', id(6), otra]].map(([k, x, num], j) => X('money_alerts', 'id, kind, subject_id, city_id, amount_cents, detail', `${id(30 + j)}, '${k}', '${x}', 'hzl', 1, ${J(num === otra ? { es: `Después de ${otra} revisa ${v.num}`, en: '' } : num ? { es: `Cita ${num}: revisa`, en: '' } : {})}`)),
+    X('leg_charges', 'id, leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key', `${ajeno}, ${id(3)}, 'return', 'hzl', ${v.op}, '${v.U}', 1, 100, 80, 20, 'leg-${id(3)}', 'zzaj${S}${i}'`),
+    X('leg_charges', 'id, leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, pi', `${id(40)}, ${id(3)}, 'cancel', 'hzl', ${v.op}, '${v.U}', 1, 100, 80, 20, 'leg-${id(3)}', 'zzpi${S}${i}', '${pi('t')}'`),
+    X('drive_recoveries', 'id, city_id, business_id, operation_id, delivery_id, kind, amount_cents, idem_key, reason', `${id(41)}, 'hzl', '${b}', ${v.op}, ${id(2)}, 'reverse', 100, 'zzdr${S}${i}', 'zz prueba'`),
+    X('delivery_late_steps', 'id, operation_id, assignment_id, driver_id, driver_user, business_id, city_id', `${id(42)}, ${v.op}, 1, 1, '${D}', '${b}', 'hzl'`),
+    X('disputes', 'id, stripe_dispute_id, city_id, amount_cents, leg_charge_id', `${id(43)}, 'dp_zz${S}${i}', 'hzl', 100, ${id(4)}`),
+    X('refund_dues', 'id, operation_id, reason, idem_key, initiated_by', `${id(44)}, ${v.op}, '{"es":"","en":""}'::jsonb, 'zzdu${S}${i}', 'policy'`),
+    `insert into payment_actions (pi, user_id, kind, amount_cents, base_idem, idem, expires_at, operation_id) values ('${pi('v')}', '${v.U}', 'en_sesion', 100, 'zzbi${S}${i}', 'zzid${S}${i}', now(), ${v.op});`,
+    solo ? '' : `insert into operations overriding system value select (jsonb_populate_record(o, jsonb_build_object('id', ${id(45)}, 'number', '${cifras}', 'client_key', gen_random_uuid()))).* from operations o where o.id = ${v.op};`,
+    ...ALERTAS.map(([k, x, es], j) => X('money_alerts', 'id, kind, subject_id, city_id, amount_cents, detail', `${id(50 + j)}, '${k}', '${x}', 'hzl', 1, ${J({ es: es ?? 'zz', en: 'zz' })}`)),
     X('leg_charge_refunds', 'id, charge_id, city_id, amount_cents, reason, idem_key', `${id(18)}, ${id(4)}, 'hzl', 10, 'zz prueba', 'zzlcr${S}${i}'`),
   ];
   const ay = `AY-${v.k}${S}`;
@@ -104,6 +125,7 @@ function renglones(DE, v, i) {
     ['chat_message', id(17), { mensaje: 'oculto', hilo: v.hilo }, 'mensaje.ocultar', null, R], ['chat_message', id(17), { mensaje: 'oculto' }, 'mensaje.ocultar', null, true], ['support_thread', v.tk, {}, 'mensajes.leer', null, R], ['queue_item', id(20), {}, 'cola.tomado_vencio', null, R],
     ['case', id(20), {}, 'cola.tomar', null, R], ['case', id(21), {}, 'cola.tomar', null, R], ['case', id(22), {}, 'cola.tomar', null, R], ['case', id(23), {}, 'cola.tomar', null, R], ['case', id(24), {}, 'cola.tomar', null, R], ['case', id(25), {}, 'cola.tomar', null, R],
     ...[30, 31, 32, 33, 34, 35, 36, 37, 38].map((x) => ['money_alert', id(x), {}, 'dinero.alerta.resuelta', null, R]),
+    ...ALERTAS.map(([k, x], j) => ['money_alert', id(50 + j), {}, `${k} ${String(x).replace(/[0-9]+/g, 'N')}`, null, R]), ['dispute', id(43), {}, 'disputa.consulta_corregida', null, R],
     ['user', D, { incidencia: String(id(11)) }, 'repartidor.incidencia.resolver', null, R], ['user', D, { incidencia: String(id(11)), pedido: v.num }, 'repartidor.incidencia.abrir', null, R], ['user', D, { sancion: 'aviso', incidencia: String(id(11)) }, 'repartidor.sancion.aviso', null, R],
     ['user', D, { monto: 'x', tramo: String(id(3)) }, 'repartidor.reclamo', null, R], ['user', D, { estado: 'activa' }, 'usuario.levantar', null, false], ['user', D, { pedido: v.op, monto: 'x' }, 'repartidor.ajuste_pedido', null, false],
     ['media', 'zz', { cola: 'renta', caso: `rental:${id(1)}` }, 'fotos.privada.ver', null, R], ['media', 'zz', { cola: 'sop', caso: `help_request:${v.hid}` }, 'fotos.privada.ver', null, R], ['media', 'zz', { cola: 'cot', caso: `service_request:${id(7)}` }, 'fotos.privada.ver', null, R],
@@ -115,8 +137,11 @@ function renglones(DE, v, i) {
     ['category', 'NEG-SALUD', { estado: 'encendida' }, 'catalogo.cat', null, false], ['event', '1', { venta: 'abierta' }, 'evento.venta', null, false], ['staff', E, { role: 'admin' }, 'equipo.miembro', null, false], ['zz_clase_nueva', '1', { estado: 'x' }, 'zz', null, true],
   ];
   const lit = (x) => (x === null ? 'null::jsonb' : J(x));
-  const r = sql(`begin; set local session_replication_role = replica; delete from money_alerts where kind = 'dispute_due' and subject_id = '${v.dis}'; update chat_threads set compa_reservado_at = ${R ? 'coalesce(compa_reservado_at, now())' : 'null'} where id = ${v.hilo}; ${arma.join(' ')} set local role tolatino_app; select 'R' || a.n || '=' || coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (values ${F.map((x, j) => `(${j}, '${x[0]}'::text, '${x[1]}'::text, ${lit(x[2])}, '${x[3]}'::text, ${lit(x[4])}, '${x[6] ?? ''}')`).join(', ')}) a (n, target_kind, target_id, after, action, before, reason) order by a.n; rollback;`);
+  const r = sql(`begin; set local session_replication_role = replica; delete from money_alerts where kind = 'dispute_due' and subject_id = '${v.dis}'; delete from money_alerts where subject_id in (${ALERTAS.map(([, x]) => `'${x}'`).join(', ')}); update chat_threads set compa_reservado_at = ${R ? 'coalesce(compa_reservado_at, now())' : 'null'} where id = ${v.hilo}; ${arma.join(' ')} select 'L' || a.id || '=' || (z.num is not null) from money_alerts a left join lateral (${LISTA}) z on true where a.id between ${id(30)} and ${id(99)}; set local role tolatino_app; select 'R' || a.n || '=' || coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (values ${F.map((x, j) => `(${j}, '${x[0]}'::text, '${x[1]}'::text, ${lit(x[2])}, '${x[3]}'::text, ${lit(x[4])}, '${x[6] ?? ''}')`).join(', ')}) a (n, target_kind, target_id, after, action, before, reason) order by a.n; rollback;`);
   const m = new Map([...r.matchAll(/^R(\d+)=(true|false)$/gm)].map((x) => [Number(x[1]), x[2] === 'true']));
+  // La lista de alertas dice lo mismo que la auditoría: el número que hay que tapar en la de una operación reservada, ninguno en la normal.
+  const l = [...r.matchAll(/^L(\d+)=(true|false)$/gm)], mal = l.filter((x) => (x[2] === 'true') !== R).map((x) => { const j = Number(x[1]) - id(50); return j >= 0 ? ALERTAS[j].slice(0, 2).join(' ') : `la ${j + 20}`; });
+  ok(l.length === ALERTAS.length + 9 && !mal.length, `${v.k}: la lista de alertas ${R ? 'reconoce las reservadas' : 'no tapa ninguna'} (${l.length})${mal.length ? ` · mal: ${mal.join(' | ')}` : ''}`);
   F.forEach((x, j) => ok(m.get(j) === x[5], `${v.k}: la auditoría de ${x[0]} (${x[3] || 'sin acción'}${x[4] ? ', en lo de antes' : ''}), ${x[5] ? 'tapada' : 'a la vista'}`));
 }
 const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20; pag++) { const r = await C.listaCasos(eqx, { cola, pag }); v.push(...r.casos); if (pag * r.porPagina >= r.hay) break; } return v; };
@@ -266,7 +291,8 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where id = ${op}`);
   }
   console.log('· cada clase de renglón de la auditoría');
-  V.forEach((v, i) => renglones(DE, v, i));
+  const LISTA = app('apps/web/lib/dinero-alertas.ts').RESERVADA_DE_LA_ALERTA;
+  V.forEach((v, i) => renglones(DE, v, i, LISTA));
   // Un Mandao no tiene negocio: no es reservado
   ok(uno(`select ${DE.OPERACION_DELICADA('o')} from (select null::text as business_id, '{}'::jsonb as details) o`) === 'f', 'un Mandao, sin negocio, no se tapa');
   // Fila 30: en una pestaña que dice el rubro no se encuentra a una persona

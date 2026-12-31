@@ -114,6 +114,8 @@ export const REGLAS = [
   // S-155 · Un cobro o un mensaje se miran con las funciones que contestan sí o no (y sí cuando no saben): quien usa la regla no siempre dice quién pide.
   [L + "delicado-equipo.ts", 'where pc.id is not null and cobro_reservado(pc.id))', "el cobro de una alerta se mira con cobro_reservado"],
   [A + "acciones-colas.ts", 'after: { mensaje: "oculto", hilo: q.subject_id }', "ocultar un mensaje de un negocio anota de qué conversación es (sin eso, el renglón sale siempre tapado)"],
+  [L + "delicado-equipo.ts", "or ${a}.detail->>'es' ~ '\\\\mtramo\\\\M' then null", "el «cobro N» de un tramo del reparto no se busca entre los cobros de la app"],
+  [L + "delicado-equipo.ts", "(select dk.operation_id from leg_charges dk where dk.id = d.leg_charge_id)", "la disputa de un tramo se mira por la operación de ese tramo"],
   // S-155 · Cada clase de renglón de la auditoría, con su regla; las colas de «case», enteras; una ayuda, un caso de Soporte y una disputa se miran por su operación, no solo por el negocio.
   [L + "delicado-equipo.ts", 'coalesce((select ${OPERACION_DELICADA("odl")} from operations odl where odl.id = ${op}), ${NEGOCIO_DELICADO(b)})', "un caso con operación se mira por ella; si no, por su negocio"],
   [L + "delicado-equipo.ts", 'CASO_DELICADO(`coalesce(${k}.operation_id, (select hdl.operation_id from help_requests hdl where hdl.id = ${k}.help_request_id))`, `${k}.business_id`)', "un caso de Soporte se mira por su operación o la de su ayuda, no solo por el negocio"],
@@ -123,13 +125,13 @@ export const REGLAS = [
   [L + "delicado-equipo.ts", "and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar')) from queue_items qa", "la auditoría de un caso de Colas no pierde ninguna cola"],
   ...[["operation", "(select bool_or(${OPERACION_DELICADA(\"oa\")}) from operations oa"], ["order", "(select bool_or(${OPERACION_DELICADA(\"oa\")}) from operations oa"], ["ticket", "(select ${NEGOCIO_DELICADO(\"ea.business_id\")} from tickets ta"],
     ["help_request", "(select bool_or(${CASO_DELICADO(\"ha.operation_id\", \"ha.business_id\")}) from help_requests ha"], ["support_case", "(select bool_or(${SOPORTE_DELICADO(\"ka\")}) from support_cases ka"], ["support_thread", "(select bool_or(${SOPORTE_DELICADO(\"ka\")}) from support_cases ka"],
-    ["dispute", "(select ${CASO_DELICADO(\"da.operation_id\", \"da.business_id\")} from disputes da"], ["compa_conversation", "(select bool_or(compa_conversacion_reservada_equipo(ca.id)) from compa_conversations ca"],
+    ["dispute", "(select ${CASO_DELICADO(\"coalesce(da.operation_id, (select dl.operation_id from leg_charges dl where dl.id = da.leg_charge_id))\", \"da.business_id\")} from disputes da"], ["compa_conversation", "(select bool_or(compa_conversacion_reservada_equipo(ca.id)) from compa_conversations ca"],
     ["user", "coalesce((select ${CASO_DELICADO(\"ia.operation_id\", \"ia.business_id\")} from delivery_incidents ia where ia.id = entero_o_nulo(${a}.after->>'incidencia')), false) or coalesce((select ${CASO_DELICADO(\"la.operation_id\", \"null::text\")} from delivery_legs la"],
     ["rental", "(select bool_or(${CASO_DELICADO(\"ra.operation_id\", \"ra.business_id\")}) from rentals ra left join operations oa on oa.id = ra.operation_id where ra.id = entero_o_nulo(${a}.target_id) or oa.number = ${a}.target_id"],
     ["drive_delivery", "${POR_OPERACION(\"drive_deliveries\", a)}"], ["delivery_leg", "${POR_OPERACION(\"delivery_legs\", a, \"null::text\")}"], ["leg_charge", "case when ${a}.action = 'repartidor.devolucion_hecha' then ${POR_OPERACION(\"delivery_legs\", a, \"null::text\")} else ${POR_OPERACION(\"leg_charges\", a, \"null::text\")} end"],
     ["leg_charges", "${POR_OPERACION(\"leg_charges\", a, \"null::text\")}"], ["leg_charge_refunds", "(select ${CASO_DELICADO(\"kc.operation_id\", \"null::text\")} from leg_charge_refunds zc"], ["shipment_link", "${POR_OPERACION(\"shipment_links\", a, \"null::text\")}"],
     ["mandao_recurrence", "(select ${CASO_DELICADO(\"mr.source_operation_id\", \"null::text\")} from mandao_recurrences mr"], ["plan_subscription", "${POR_OPERACION(\"plan_subscriptions\", a)}"], ["hold_renewals", "${POR_OPERACION(\"hold_renewals\", a)}"],
-    ["offsession_charges", "${POR_OPERACION(\"offsession_charges\", a)}"], ["gateway_refunds", "(select ${CASO_DELICADO(\"case gr.subject_kind when 'offsession_charges' then"], ["refund", "(select cobro_reservado(rz.payment_id) from refunds rz"], ["refunds", "(select cobro_reservado(rz.payment_id) from refunds rz"],
+    ["offsession_charges", "${POR_OPERACION(\"offsession_charges\", a)}"], ["gateway_refunds", "(select ${CASO_DELICADO(OPERACION_DE_LO_DE_MAS(\"gr\")"], ["refund", "(select cobro_reservado(rz.payment_id) from refunds rz"], ["refunds", "(select cobro_reservado(rz.payment_id) from refunds rz"],
     ["money_alert", "(select ${CASO_DELICADO(OPERACION_DE_LA_ALERTA(\"ma\"), \"ma.business_id\")} or exists (select 1 from (select ${COBRO_DE_LA_ALERTA(\"ma\")}) pc (id) where pc.id is not null and cobro_reservado(pc.id))"], ["recon_diff", "exists (select 1 from recon_diffs rd"], ["drive_reconciliation_diff", "exists (select 1 from drive_reconciliation_diffs dd"],
     ["service_request", "(select bool_or(${SOLICITUD_DELICADA(\"sa\")}) from service_requests sa"], ["chat_message", "hilo_reservado(entero_o_nulo(${a}.after->>'hilo'))"], ["queue_item", "(select ${CASO_DE_COLA(\"qa\")} from queue_items qa"],
     ["door_incident", "(select ${NEGOCIO_DELICADO(\"pi.business_id\")} from door_incidents pi"], ["media", "foto_de_hilo_reservada(uuid_o_nulo(${a}.target_id)) or coalesce(${FOTO_DE_CASO(`(${a}.after->>'caso')`)}, false) or coalesce((select bool_or(${AYUDA_DELICADA(\"hm\")})"]]
@@ -143,11 +145,11 @@ export const REGLAS = [
   [L + "delicado-equipo.ts", "from entero_o_nulo(nr.value) vr (id) join operations onr on onr.id = vr.id where nr.key = 'operacion'", "una operación reservada se reconoce también por su id"],
   [L + "delicado-equipo.ts", "or exists (select 1 from operations ot where ot.id = ${NUMERO_DE_LA_ALERTA(\"ma\")} and ${OPERACION_DELICADA(\"ot\")})", "una alerta se mira también por el número que nombra su texto"],
   [L + "delicado-equipo.ts", 'order by coalesce(${OPERACION_DELICADA("od")}, false) desc limit 1', "si el texto de una alerta nombra varios números, gana el reservado"],
-  [L + "dinero-alertas.ts", 'end, ${NUMERO_DE_LA_ALERTA("a")})`', "la lista de alertas mira el texto al final, después del cobro y de la revisión"],
+  [L + "dinero-alertas.ts", 'end, ${NUMERO_DE_LA_ALERTA("a")})', "la lista de alertas mira también el número del texto"],
   [L + "delicado-equipo.ts", "or ${a}.after->>'detalle' is not null) and ${NEGOCIO_DELICADO(`${a}.target_id`)})", "el detalle que abrió el equipo en el panel de un negocio reservado sale tapado"],
   [L + "delicado-equipo.ts", "'visita', 'apartado', 'inscripcion', 'operacion', 'pago')", "el número de un pedido se mira en las llaves que lo llevan"],
   [L + "delicado-equipo.ts", 'onr where ${OPERACION_DELICADA("onr")})`', "el número que nombra un renglón se mira por su operación"],
-  [L + "dinero-alertas.ts", 'and z.id = coalesce(${OPERACION_DE_LA_ALERTA("a")}, (select p.operation_id from payments p where p.id = ${COBRO_DE_LA_ALERTA("a")}),', "la lista de alertas usa la misma operación que la auditoría"],
+  [L + "dinero-alertas.ts", 'and z.id in (${OPERACION_DE_LA_ALERTA("a")}, (select p.operation_id from payments p where p.id = ${COBRO_DE_LA_ALERTA("a")}),', "la lista de alertas usa la misma operación que la auditoría"],
   [L + "admin-usuarios.ts", 'taparAuditoria({ ...x, target_kind: "user", target_id: null }, como)', "el historial de Usuario 360 tapa lo reservado"],
   [L + "admin-usuarios.ts", '${AUDITORIA_DELICADA("e")} as reservado', "el historial de Usuario 360 usa la regla de la auditoría"],
   [L + "compa/admin-compa.ts", '${AUDITORIA_DELICADA("e")} as reservado', "el historial de El Compa usa la regla de la auditoría"],
@@ -267,8 +269,56 @@ function auditoriaClasificada({ falla, sinComent, archivos, leer }) {
   for (const [k, n] of usadas) if (n !== (CALCULADAS[k].veces ?? 1)) falla(G, k.split(" › ")[0], 0, `${k} se calcula en ${n} renglones y CALCULADAS dice ${CALCULADAS[k].veces ?? 1}: mira qué clases escribe el nuevo`);
   for (const k of Object.keys(CALCULADAS)) if (!usadas.has(k)) falla(G, k.split(" › ")[0], 0, `CALCULADAS dice ${k} y ya no está: quítalo`);
 }
+/* S-155 · De qué operación habla una alerta de dinero lo dice su sujeto. Cada forma que la app escribe está en la regla (OPERACION_DE_LA_ALERTA o COBRO_DE_LA_ALERTA) o aquí, con su
+   porqué: una nueva sin clasificar falla antes de subir. SUJETO_SUELTO: los que no llevan su nombre escrito, por archivo y tipo de alerta. */
+export const SUJETO_SIN_OPERACION = {
+  cancelacion: "la llave de una cancelación: lleva su negocio", "seg-plazo": "un pago frenado: su texto lo nombra; la lista lo mira además en payment_reviews", capturado: "la regla mira payments y leg_charges; lo demás es de un patrocinio",
+  "por-pagar": "lo que se le debe a una cuenta borrada, sin operación", voz: "el costo del mes", connect: "el costo del mes", drive: "el reporte de DoorDash de un día y sus diferencias, por su referencia", fogon_liquidaciones: "lo que se le paga a un negocio por muchas ventas",
+  fogon_reversas: "una venta de comida con fecha: su tabla tiene permisos por fila; su texto nombra el pedido y lleva su negocio", restaurado: "un negocio, sin operación", "pago-en-pausa": "un pago al banco de un negocio", driver_payouts: "un pago a un repartidor por muchos viajes",
+  driver_payout_reversals: "la reversión de un pago a un repartidor", driver_payout_extra_reversals: "la reversión de un pago a un repartidor", "saldo-repartidor": "el saldo de un repartidor", repartidor: "los pagos de un repartidor", webhook: "un aviso de Stripe, por su referencia", pro: "el plan de un negocio",
+  "repartidor-vencida": "los pagos de un repartidor", cobro: "un cobro en efectivo que subió tarde: su texto nombra el pedido y lleva su negocio (su tabla solo se lee en lib/cobro-tardio.ts)", subscription_charges: "el plan de un negocio",
+  event_settlements: "lo que se le paga a un negocio por un evento entero", event_settlement_reversals: "la reversión de lo pagado por un evento entero", sponsorship_refunds: "la devolución de un patrocinio", sponsorships: "el patrocinio de un negocio", event_sponsorships: "el patrocinio de un evento",
+};
+const SUJETO_SUELTO = {
+  "refunds.id, en la regla": ["boletos-despues.ts refund_failed h.id", "cobros.ts refund_stuck r.id", "cobros.ts refund_failed r.id", "cobros.ts refund_failed h.id", "dinero-alertas.ts refund_stuck r.id", "disputas.ts refund_failed z.id", "evt-cambios.ts refund_stuck r.id", "cobro-queda-alertas.ts refund_stuck `${x.duda}:${x.id}`"],
+  "la llave de offsession_charges, en la regla": ["cobro-fuera.ts offsession_unapplied a.idem", "cobro-fuera.ts offsession_stuck a.idem", "planes.ts offsession_unapplied a.idem"],
+  "su tabla, en la regla": ["dinero-alertas.ts dispute_due d.id", "dinero-alertas.ts dispute_unlinked d.id", "renovar-retencion.ts hold_stuck h.id", "revision-pasarela.ts extra_refund_stuck g.id", "consulta-pasarela.ts gateway_review ref", "cobros.ts hold_stuck sujeto"],
+  "una devolución de Stripe que no está en el libro": ["cobros.ts refund_failed stripeRefundId"], "un día entero": ["conciliacion.ts fallo dia", "conciliacion.ts recon_no_corrio h.ayer"], "un aviso de Stripe, por su referencia": ["stripe-eventos.ts webhook_stuck x.id"],
+  "de un negocio, sin operación": ["dinero-alertas.ts transfer_reversal_stuck r.id", "dinero-alertas.ts payout_failed p.id", "evt-liquidacion.ts transfer_stuck s.id", "evt-liquidacion.ts transfer_reversal_stuck r.id", "patrocinio.ts refund_stuck sujetoDe(r.id)", "planes.ts account_missing al.sujeto", "saldo-conectadas.ts connected_negative sujeto",
+    "suscripcion.ts charge_unapplied idem", "suscripcion.ts charge_unapplied a.idem", "suscripcion.ts charge_stuck a.idem"],
+  "la función por la que pasan: cada llamada se mira donde está": ["dinero-alertas.ts kind sujeto", "repartidor-dinero.ts gateway_review sujeto", "fogon-liquidacion.ts s codigo)", "fogon-liquidacion.ts s v?.resultado ?? \"sin_respuesta\")"],
+};
+const ABRE_ALERTA = /(?<!function )\b(?:(?:alertar|alertarOReabrir|recordarCadaDia)\(\s*|(?:alertarEnTx|anotarNuevaEnTx)\(\s*c\w*,\s*|(alertarAsiento|driveReconAbiertaEnTx)\(\s*)([^,;]+),\s*([^,;]+)/g;
+function alertasClasificadas({ falla, sinComent, archivos, leer }) {
+  const REG = L + "delicado-equipo.ts", r = sinComent(REG), regla = r.slice(r.indexOf("const DISPUTA_DE"), r.indexOf("const SOLICITUD_DELICADA")).replace(/^.* then null$/gm, ""); // esa línea dice lo que NO se busca
+  const con = new Set([...regla.matchAll(/subject_id ~ '\^\(*([^']+)'/g)].flatMap((m) => m[1].match(/[a-z][a-z_]*(?:-[a-z]+)*/g) ?? [])), sueltos = new Set(Object.values(SUJETO_SUELTO).flat()), vistos = new Set();
+  let n = 0;
+  if (con.size < 40) return falla(G, REG, 0, "no se pudieron leer los sujetos de OPERACION_DE_LA_ALERTA");
+  for (const f of archivos) {
+    if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || !/alertar|recordarCadaDia|anotarNuevaEnTx|driveReconAbiertaEnTx/.test(leer(f))) continue;
+    const t = sinComent(f);
+    if (!/dinero-alertas["']/.test(t) && !f.endsWith("/dinero-alertas.ts")) continue;
+    for (const m of t.matchAll(ABRE_ALERTA)) {
+      const linea = t.slice(0, m.index).split("\n").length, [kind, x] = m[1] === "driveReconAbiertaEnTx" ? ["drive_recon", m[3]] : [m[1] ? "gateway_review" : /"([a-z_]+)"/.exec(m[2])?.[1] ?? m[2].trim(), m[3].trim()];
+      const nombres = [...x.matchAll(/`([a-z][a-z_]*(?:-[a-z]+)*)[:_]/g)].map((y) => (con.has(`${y[1]}_`) ? `${y[1]}_` : y[1])), k = `${f.split("/").pop()} ${kind} ${x}`;
+      n++;
+      if (!nombres.length) { if (sueltos.has(k)) vistos.add(k); else falla(G, f, linea, `el sujeto de esta alerta no lleva su nombre escrito (${kind} ${x.slice(0, 60)}): anótalo en SUJETO_SUELTO (guardianes/fragmentos/lo-delicado-tapado-al-equipo.mjs)`); }
+      for (const y of nombres) if (!con.has(y) && !Object.hasOwn(SUJETO_SIN_OPERACION, y)) falla(G, f, linea, `la alerta «${y}:» no está clasificada: ponla en OPERACION_DE_LA_ALERTA (lib/delicado-equipo.ts) o en SUJETO_SIN_OPERACION con su porqué`);
+    }
+  }
+  // Las que llevan el nombre de su tabla (consulta-pasarela › refDe, alertarOtroMonto): cada tabla de su lista cerrada, igual. Y money_alerts se escribe en un solo archivo.
+  for (const [f, re] of [[L + "consulta-pasarela.ts", /export type Tabla =([^;]+);/], [L + "dinero-alertas.ts", /function alertarOtroMonto\(tabla: ([^,]+),/]]) {
+    const tablas = [...(re.exec(sinComent(f))?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    if (tablas.length < 4) falla(G, f, 0, "no se pudo leer la lista de tablas de sus alertas");
+    for (const y of tablas) if (!con.has(y) && !con.has(`capturado:${y}`) && !Object.hasOwn(SUJETO_SIN_OPERACION, y)) falla(G, f, 0, `la alerta de la tabla «${y}» no está clasificada: ponla en OPERACION_DE_LA_ALERTA (lib/delicado-equipo.ts) o en SUJETO_SIN_OPERACION con su porqué`);
+  }
+  for (const f of archivos) if (/^(apps|packages|services)\/.*\.(tsx?|mjs|cjs|js)$/.test(f) && !f.endsWith("lib/dinero-alertas.ts") && /insert into money_alerts\b/.test(leer(f))) falla(G, f, 0, "money_alerts se escribe solo desde lib/dinero-alertas.ts: ahí se mira qué dice su sujeto");
+  if (n < 100) falla(G, REG, 0, `solo se leyeron ${n} alertas de dinero: el recorrido de SUJETO_SIN_OPERACION no está mirando`);
+  for (const k of sueltos) if (!vistos.has(k)) falla(G, REG, 0, `SUJETO_SUELTO dice «${k}» y ya no está: quítalo`);
+}
 export function loDelicadoTapadoAlEquipo({ existsSync, readFileSync, falla, sinComent, archivos }) {
   auditoriaClasificada({ falla, sinComent, archivos, leer: (f) => readFileSync(f, "utf8") });
+  alertasClasificadas({ falla, sinComent, archivos, leer: (f) => readFileSync(f, "utf8") });
   for (const f of archivos.filter((x) => x.startsWith("apps/web/lib/"))) {
     if (!f.endsWith(".ts") || Object.hasOwn(FUERA, f.split("apps/web/lib/")[1])) continue;
     const t = sinComent(f);

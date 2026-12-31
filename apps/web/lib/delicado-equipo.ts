@@ -104,17 +104,37 @@ const FORMA_DE_NUMERO = "\\m[A-Z]{1,2}-[0-9A-Z]+";
 /* La operación de la que habla una alerta de dinero, por lo que dice su sujeto; y el cobro, cuando es de uno. `a`: el alias de
    money_alerts. Las usan la auditoría y la lista de alertas (lib/dinero-alertas.ts). Aquí no se lee ninguna tabla con permisos por fila (cobros, mensajes…): quien usa la regla no
    siempre dice quién pide, y la base le contestaría «nada», que se leería como «no es reservado». Para eso están cobro_reservado() e hilo_reservado(): contestan sí o no, y sí si no saben. */
+/* Lo que la pasarela movió de más y se devuelve: la operación del cobro que lo originó. */
+const OPERACION_DE_LO_DE_MAS = (g: string) => `case ${g}.subject_kind when 'offsession_charges' then (select oc.operation_id from offsession_charges oc where oc.id = ${g}.subject_id) when 'hold_renewals' then (select hw.operation_id from hold_renewals hw where hw.id = ${g}.subject_id) end`;
+const DISPUTA_DE = "(select coalesce(d.operation_id, (select dk.operation_id from leg_charges dk where dk.id = d.leg_charge_id)) from disputes d where d.id = ";
+/* `n`: el id con que termina el sujeto; se lee solo donde la condición ya dijo que termina en número. */
+const N_DE = (a: string) => `substring(${a}.subject_id from '[0-9]+$')::bigint`;
+const OPERACION_DEL_REPARTO = (a: string) => `when ${a}.subject_id ~ '^(mdo-vence|tramo-cancelado|asiento-viejo|captura-tramo|cobro-tramo|propina-sin-viaje|leg_charges|capturado:leg_charges):[0-9]{1,18}$' then (select k.operation_id from leg_charges k where k.id = ${N_DE(a)})
+    when ${a}.subject_id ~ '^(vuelta|asiento-tramo):[0-9]{1,18}$' then (select g.operation_id from delivery_legs g where g.id = ${N_DE(a)})
+    when ${a}.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then (select k.operation_id from leg_charge_refunds z join leg_charges k on k.id = z.charge_id where z.id = ${N_DE(a)})
+    when ${a}.subject_id ~ '^(disputa:drive-dev-|drive-recogida-tardia:|drive-decidido:)[0-9]{1,18}$' then (select y.operation_id from drive_deliveries y where y.id = ${N_DE(a)})
+    when ${a}.subject_id ~ '^(drive-parte|drive-parte-de-fallida):[0-9]{1,18}$' then (select y.operation_id from drive_recoveries y where y.id = ${N_DE(a)})`;
+const OPERACION_FUERA_DE_SESION = (a: string) => `when ${a}.subject_id ~ '^(fallo|tarjeta|offsession_charges):[0-9]{1,18}$' then (select q.operation_id from offsession_charges q where q.id = ${N_DE(a)})
+    when ${a}.kind in ('offsession_stuck', 'offsession_unapplied') then (select q.operation_id from offsession_charges q where q.idem_key = ${a}.subject_id)
+    when ${a}.subject_id ~ '^verifica:' then coalesce((select w.operation_id from payment_actions w where w.pi = substring(${a}.subject_id from 10)), (select q.operation_id from offsession_charges q where q.stripe_pi = substring(${a}.subject_id from 10) order by q.id desc limit 1))
+    when ${a}.subject_id ~ '^suelta:' then coalesce((select k.operation_id from leg_charges k where k.pi = substring(${a}.subject_id from 8)), (select w.operation_id from payment_actions w where w.pi = substring(${a}.subject_id from 8)), substring(${a}.detail->>'es' from 'operación ([0-9]{1,18})')::bigint)
+    when (${a}.kind = 'hold_stuck' and ${a}.subject_id ~ '^[0-9]{1,18}$') or ${a}.subject_id ~ '^hold_renewals:[0-9]{1,18}$' then (select h.operation_id from hold_renewals h where h.id = ${N_DE(a)})
+    when (${a}.kind = 'extra_refund_stuck' and ${a}.subject_id ~ '^[0-9]{1,18}$') or ${a}.subject_id ~ '^gateway_refunds:[0-9]{1,18}$' then (select ${OPERACION_DE_LO_DE_MAS("gx")} from gateway_refunds gx where gx.id = ${N_DE(a)})`;
 export const OPERACION_DE_LA_ALERTA = (a: string) => `case
-    when ${a}.kind = 'dispute_due' then (select d.operation_id from disputes d where d.id = entero_o_nulo(${a}.subject_id))
-    when ${a}.subject_id ~ '^(seg-anuncio-op|abierto|entrega|encargo|listo|reco_|cita|visita|recoger|mesa|sobra|tope|alc-vuelta):[0-9]{1,18}$' or (${a}.kind in ('visit_stuck', 'hold_stuck') and ${a}.subject_id ~ '^disputa:[0-9]{1,18}$') then split_part(${a}.subject_id, ':', 2)::bigint
-    when ${a}.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then (select k.operation_id from leg_charge_refunds z join leg_charges k on k.id = z.charge_id where z.id = split_part(${a}.subject_id, ':', 2)::bigint)
-    when ${a}.kind = 'hold_stuck' and ${a}.subject_id ~ '^[0-9]{1,18}$' then (select h.operation_id from hold_renewals h where h.id = entero_o_nulo(${a}.subject_id))
-    when ${a}.subject_id ~ '^deuda:[0-9]{1,18}$' then (select u.operation_id from refund_dues u where u.id = split_part(${a}.subject_id, ':', 2)::bigint) end`;
-/* Lo último que se mira: el número que nombra su texto; si nombra varios, el reservado. */
-export const NUMERO_DE_LA_ALERTA = (a: string) => `(select od.id from regexp_matches(${a}.detail->>'es', '${FORMA_DE_NUMERO}', 'g') fd (n) join operations od on od.number = fd.n[1] order by coalesce(${OPERACION_DELICADA("od")}, false) desc limit 1)`;
+    when (${a}.kind in ('dispute_due', 'dispute_unlinked') and ${a}.subject_id ~ '^[0-9]{1,18}$') or ${a}.subject_id ~ '^disputa-fraude:[0-9]{1,18}$' or (${a}.kind = 'notice_stuck' and ${a}.subject_id ~ '^disputa:[0-9]{1,18}$') then ${DISPUTA_DE}${N_DE(a)})
+    when ${a}.subject_id ~ '^(seg-anuncio-op|abierto|entrega|encargo|listo|reco_|cita|visita|recoger|mesa|sobra|tope|alc-vuelta|cancelacion:drive-vivo-):?[0-9]{1,18}$' or (${a}.kind in ('visit_stuck', 'hold_stuck') and ${a}.subject_id ~ '^disputa:[0-9]{1,18}$') then ${N_DE(a)}
+    ${OPERACION_DEL_REPARTO(a)}
+    ${OPERACION_FUERA_DE_SESION(a)}
+    when ${a}.subject_id ~ '^rebaja:[0-9]{1,18}$' then (select hb.operation_id from help_requests hb where hb.id = ${N_DE(a)})
+    when ${a}.subject_id ~ '^(plan|plan-visita|espera):[0-9]{1,18}(:|$)' then (select ps.operation_id from plan_subscriptions ps where ps.id = split_part(${a}.subject_id, ':', 2)::bigint)
+    when ${a}.subject_id ~ '^deuda:[0-9]{1,18}$' then (select u.operation_id from refund_dues u where u.id = ${N_DE(a)}) end`;
+/* El número que nombra su texto; si nombra varios, el reservado. Uno de solo cifras se reconoce al empezar o detrás de lo que es («el pedido #1061394»): un tramo o un cobro no lo son. */
+export const NUMERO_DE_LA_ALERTA = (a: string) => `(select od.id from regexp_matches(${a}.detail->>'es', '(${FORMA_DE_NUMERO})|(?:^|(?:pedido|orden|encargo|plan|mercado|boletos) )#?([0-9]{4,18})', 'g') fd (n) join operations od on od.number = coalesce(fd.n[1], fd.n[2]) order by coalesce(${OPERACION_DELICADA("od")}, false) desc limit 1)`;
+/* «cobro N» en el texto es un cobro de payments, salvo en lo de un tramo del reparto, que tiene los suyos (leg_charges). */
 export const COBRO_DE_LA_ALERTA = (a: string) => `case
-    when ${a}.subject_id ~ '^(aviso|captura|cobrada|cobrar|completar|corta|liberar|reparar|revisada):[0-9]{1,18}$' then split_part(${a}.subject_id, ':', 2)::bigint
-    when ${a}.kind in ('refund_stuck', 'refund_failed') and ${a}.subject_id ~ '^((cuenta|mano):)?[0-9]{1,18}$' then (select f.payment_id from refunds f where f.id = substring(${a}.subject_id from '[0-9]+$')::bigint)
+    when ${a}.subject_id ~ '^(aviso|captura|cobrada|cobrar|completar|corta|liberar|reparar|revisada|capturado:payments):[0-9]{1,18}$' then ${N_DE(a)}
+    when (${a}.kind in ('refund_stuck', 'refund_failed') and ${a}.subject_id ~ '^((cuenta|mano):)?[0-9]{1,18}$') or ${a}.subject_id ~ '^refunds:[0-9]{1,18}$' then (select f.payment_id from refunds f where f.id = ${N_DE(a)})
+    when ${a}.subject_id ~ '^(mdo-vence|tramo-cancelado|asiento-viejo|asiento-tramo|captura-tramo|cobro-tramo|propina-sin-viaje|vuelta|leg_[a-z_]+|capturado:leg_charges):' or ${a}.detail->>'es' ~ '\\mtramo\\M' then null
     else substring(${a}.detail->>'es' from 'cobro ([0-9]{1,18})')::bigint end`;
 /* Una solicitud de presupuesto: por su operación, su subcategoría o a quién se le pidió (la misma regla que el archivo de la persona, lib/datos/exportar.ts). */
 const SOLICITUD_DELICADA = (r: string) => `(${CASO_DELICADO(`${r}.operation_id`, `${r}.accepted_business_id`)} or (${r}.subcategory_id is not null and subcategoria_delicada(${r}.subcategory_id)) or exists (select 1 from request_targets tr where tr.request_id = ${r}.id and negocio_delicado(tr.business_id)))`;
@@ -136,7 +156,7 @@ const POR_OPERACION = (tabla: "drive_deliveries" | "delivery_legs" | "leg_charge
 const RENGLONES_DE_DINERO = (a: string) => `when 'plan_subscription' then ${POR_OPERACION("plan_subscriptions", a)}
   when 'hold_renewals' then ${POR_OPERACION("hold_renewals", a)}
   when 'offsession_charges' then ${POR_OPERACION("offsession_charges", a)}
-  when 'gateway_refunds' then (select ${CASO_DELICADO("case gr.subject_kind when 'offsession_charges' then (select oc.operation_id from offsession_charges oc where oc.id = gr.subject_id) when 'hold_renewals' then (select hw.operation_id from hold_renewals hw where hw.id = gr.subject_id) end", "gr.business_id")} from gateway_refunds gr where gr.id = entero_o_nulo(${a}.target_id))
+  when 'gateway_refunds' then (select ${CASO_DELICADO(OPERACION_DE_LO_DE_MAS("gr"), "gr.business_id")} from gateway_refunds gr where gr.id = entero_o_nulo(${a}.target_id))
   when 'refund' then (select cobro_reservado(rz.payment_id) from refunds rz where rz.id = entero_o_nulo(${a}.target_id))
   when 'refunds' then (select cobro_reservado(rz.payment_id) from refunds rz where rz.id = entero_o_nulo(${a}.target_id))
   when 'money_alert' then (select ${CASO_DELICADO(OPERACION_DE_LA_ALERTA("ma"), "ma.business_id")} or exists (select 1 from (select ${COBRO_DE_LA_ALERTA("ma")}) pc (id) where pc.id is not null and cobro_reservado(pc.id)) or exists (select 1 from operations ot where ot.id = ${NUMERO_DE_LA_ALERTA("ma")} and ${OPERACION_DELICADA("ot")}) from money_alerts ma where ma.id = entero_o_nulo(${a}.target_id))
@@ -157,7 +177,7 @@ export const AUDITORIA_DELICADA = (a: string) => `(coalesce(case ${a}.target_kin
   when 'ticket' then (select ${NEGOCIO_DELICADO("ea.business_id")} from tickets ta join events ea on ea.id = ta.event_id where ta.code = ${a}.target_id or ta.id = entero_o_nulo(${a}.target_id) limit 1)
   when 'help_request' then (select bool_or(${CASO_DELICADO("ha.operation_id", "ha.business_id")}) from help_requests ha where ha.id = entero_o_nulo(${a}.target_id) or ha.number = ${a}.target_id)
   when 'support_case' then (select bool_or(${SOPORTE_DELICADO("ka")}) from support_cases ka where ka.number = ${a}.target_id or ka.id = entero_o_nulo(${a}.target_id))
-  when 'dispute' then (select ${CASO_DELICADO("da.operation_id", "da.business_id")} from disputes da where da.id = entero_o_nulo(${a}.target_id))
+  when 'dispute' then (select ${CASO_DELICADO("coalesce(da.operation_id, (select dl.operation_id from leg_charges dl where dl.id = da.leg_charge_id))", "da.business_id")} from disputes da where da.id = entero_o_nulo(${a}.target_id))
   when 'chat_thread' then hilo_reservado(entero_o_nulo(${a}.target_id))
   when 'compa_conversation' then (select bool_or(compa_conversacion_reservada_equipo(ca.id)) from compa_conversations ca where ca.number = ${a}.target_id or ca.id = entero_o_nulo(${a}.target_id))
   when 'case' then (select ${CASO_DE_COLA("qa")} or (${NEGOCIO_DELICADO("qa.business_id")} and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar')) from queue_items qa where qa.id = entero_o_nulo(${a}.target_id))
