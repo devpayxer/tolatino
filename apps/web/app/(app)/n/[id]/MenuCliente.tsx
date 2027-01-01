@@ -18,6 +18,7 @@ type N = "Icon" | "Button" | "Tag" | "Chip" | "MenuItemRow" | "MenuTile" | "Opti
 const { Icon, Button, Tag, Chip, MenuItemRow, MenuTile, OptionGroup, QtyStepper, CartLine, OrderBar } = UI as unknown as Record<N, ComponentType<any>>;
 
 export type Linea = { id: string; ch: Record<string, number[]>; q: number; nt: string; k: Record<string, string[]>;
+  lb?: number; // C-6 · las libras de lo que va por libra (lo repetido las conserva)
   c?: Record<string, string> }; // P-2 · lo personalizado de un producto por encargo, por campo (el texto, o el id de la foto)
 const CLAVE = "tl-carrito-v1", VIDA = 24 * 3600 * 1000;
 import { impuestoDeGrupo, sinTasa, usd as money } from "@/lib/dinero-comun";
