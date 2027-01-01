@@ -62,10 +62,10 @@ Se escanea, se ve la carta sin cuenta, se pide por rondas y se paga desde el tel
 |---|---|---|---|
 | Q1 | Comisión | 5 %, mínimo $1.00 **por cuenta**, no por ronda ni por persona; sin cargo al cliente | decidido (EA 5) |
 | Q2 | Pedir | Hace falta entrar con el teléfono; ver la carta, no | propuesta |
-| Q3 | Cuándo se paga | Al final, una cuenta abierta por mesa, como en Toast. Pagar cada ronda al pedir es la otra opción | **por decidir** (recomendada: al final) |
+| Q3 | Cuándo se paga | Al final, una cuenta abierta por mesa, como en Toast. La tarjeta se guarda al mandar la primera ronda, con aviso claro; en efectivo se pide con el mesero | decidido (ND) |
 | Q4 | Pagar entre varios | Todo, lo mío, o partes iguales. Nunca se cobra más que la cuenta, aunque dos paguen a la vez | técnica |
 | Q5 | Cancelar | Solo lo que la cocina no ha empezado | decidido |
-| Q6 | Se fue sin pagar | La app no cobra sola. El negocio la cierra como «se fue sin pagar» o «pagó en persona»; a las 6 horas sin movimiento queda «sin pagar» sola, para que la mesa de ayer no se junte con la de hoy. Quien pidió y no pagó lo suyo no pide otra vez en ese negocio hasta que pague tarde, pague en persona o el equipo la perdone | **por decidir** |
+| Q6 | Se fue sin pagar | La app no cobra sola. El negocio puede tocar «Cobrar a su tarjeta»: a cada quien, solo lo que pidió, sin propina y con recibo (ND). Si no pasa o no lo hace: El negocio la cierra como «se fue sin pagar» o «pagó en persona»; a las 6 horas sin movimiento queda «sin pagar» sola, para que la mesa de ayer no se junte con la de hoy. Quien pidió y no pagó lo suyo no pide otra vez en ese negocio hasta que pague tarde, pague en persona o el equipo la perdone | decidido (ND); el motor aún tiene la regla de antes |
 | Q11 | Una ronda que nadie acepta | A los 15 minutos se cierra, se avisa y el inventario vuelve | propuesta |
 | Q12 | Quitar un plato | Solo el negocio, con motivo, y nunca por debajo de lo ya pagado, ni en la cuenta ni por la persona que lo pidió: eso se devuelve | propuesta |
 | Q13 | Un resto de menos de $0.50 | No se deja: con tarjeta no se puede cobrar; va en ese pago | técnica |
