@@ -179,11 +179,14 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
 }
 
 /* ¿Encaja la palabra con un texto? 2 = sí, 1 = casi (un error de letra), 0 = no (prototipo m()). */
-const lev = (a: string, b: string) => {
-  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)] as number[]);
-  for (let j = 1; j <= n; j++) d[0]![j] = j;
-  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[m]![n]!;
+// A un error de letra o menos (una de más, de menos o cambiada): distancia de edición ≤ 1. Se mira de una pasada, sin armar la
+// tabla entera: con cientos de subcategorías, la tabla costaba ~0,2 s de procesador en cada búsqueda.
+export const aUnaLetra = (a: string, b: string) => {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const de = a.length >= b.length ? 1 : 0, otro = b.length >= a.length ? 1 : 0;
+  return a.slice(i + de) === b.slice(i + otro);
 };
 export function encaja(g: Grupo, texto: string, vivo = false): 0 | 1 | 2 {
   const n = N(texto), w = W(n);
@@ -193,7 +196,7 @@ export function encaja(g: Grupo, texto: string, vivo = false): 0 | 1 | 2 {
     else if (a.length <= 2 ? w.includes(a) : a.length >= 5 || vivo ? w.some((x) => x.startsWith(a)) : w.some((x) => x === a || x === `${a}s` || x === `${a}es`)) return 2;
   }
   const a = g.w;
-  if (a.length >= 5 && w.some((x) => x.length >= a.length - 1 && (lev(x.slice(0, a.length), a) <= 1 || lev(x, a) <= 1))) return 1;
+  if (a.length >= 5 && w.some((x) => x.length >= a.length - 1 && (aUnaLetra(x.slice(0, a.length), a) || aUnaLetra(x, a)))) return 1;
   return 0;
 }
 
