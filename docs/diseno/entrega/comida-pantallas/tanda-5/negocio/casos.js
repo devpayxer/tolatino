@@ -44,8 +44,8 @@ const CASOS = (() => {
     { t: '23. Evento confirmado', l: [
       { id: 'evento', t: 'Con el depósito pagado', s: 'Dirección, lo pagado y lo que falta', pon: L({ est: 'conf' }) },
       { id: 'evento-cambio', t: 'Pide más personas', s: 'De 40 a 55', pon: L({ est: 'cped', cam: { per: 55 } }) },
-      { id: 'evento-cambio-hacer', t: 'Mandar el cambio', s: 'El depósito no se mueve', pon: (b) => { const x = PR({ tipo: 'change', per: 55, lin: EVN.LAU().map((y, i) => (i === 0 || i === 2 ? { ...y, q: 5 } : y)) }, { est: 'cped', cam: { per: 55 }, lin: EVN.LAU(), inc: EVN.INC })(b); return x; } },
-      { id: 'evento-cambio-mandado', t: 'El cambio, esperando', s: '', pon: L({ est: 'cpro', cn: { per: 55, total: 102926 } }) },
+      { id: 'evento-cambio-hacer', t: 'Mandar el cambio', s: 'El depósito no se mueve', pon: (b) => { const x = PR({ tipo: 'change', per: 55, lin: EVN.LAU(55) }, { est: 'cped', cam: { per: 55 }, lin: EVN.LAU(), inc: EVN.INC })(b); return x; } },
+      { id: 'evento-cambio-mandado', t: 'El cambio, esperando', s: '', pon: L({ est: 'cpro', cn: { per: 55, total: Math.round(EVN.LAU(55).reduce((n, y) => n + y.q * y.u, 0) * 1.06) } }) },
       { id: 'evento-tarjeta', t: 'Su tarjeta no pasó', s: '24 horas para pagar con otra', pon: L({ est: 'fall', f: '2026-12-31', h: '13:00' }) },
       { id: 'evento-pagado', t: 'Todo pagado', s: '', pon: S({ sel: 'EP-109' }) },
       { id: 'evento-quien', t: 'Chef: falta decir quién va', s: '', pon: cena({ va: '' }) },

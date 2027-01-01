@@ -383,7 +383,7 @@ Pediste|You requested
 Apartas|You book
 Cambiar lo que pedí|Change my request
 Retirar la solicitud|Withdraw the request
-Es un cumpleaños. El salón abre a las 2:00 PM.|It's a birthday. The hall opens at 2:00 PM.
+Es un cumpleaños. Pueden llegar desde las 2:00 PM.|It's a birthday. You can arrive from 2:00 PM.
 Cena en casa. La estufa es de gas.|Dinner at home. The stove is gas.
 Hay sitio para estacionar en la entrada.|There is room to park in the driveway.
 Comida para cuatro, de lunes a viernes.|Meals for four, Monday to Friday.

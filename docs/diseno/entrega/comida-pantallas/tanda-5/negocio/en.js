@@ -176,7 +176,7 @@ Le interesa|Interested in
 La dirección|The address
 La dirección completa sale cuando pague el depósito.|The full address shows once they pay the deposit.
 La dirección completa sale cuando acepte tu propuesta.|The full address shows once they accept your proposal.
-Es un cumpleaños. El salón abre a las 2:00 PM.|It's a birthday. The hall opens at 2:00 PM.
+Es un cumpleaños. Pueden llegar desde las 2:00 PM.|It's a birthday. You can arrive from 2:00 PM.
 Es en el patio de la iglesia.|It's in the church yard.
 Hacer propuesta|Make a proposal
 No tienes solicitudes|You have no requests
@@ -259,6 +259,7 @@ Ya no puedo|I can't anymore
 Cambiar la propuesta|Change the proposal
 sin pernil y 45 personas|no roast pork and 45 guests
 Leyó tu propuesta y pide un cambio|Read your proposal and wants a change
+El timbre no sirve. Toca la puerta.|The doorbell doesn't work. Please knock.
 Entrada por atrás|Entrance at the back
 Dónde es|Where it is
 Lo acordado|What was agreed

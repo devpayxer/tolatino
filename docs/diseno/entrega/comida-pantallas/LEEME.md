@@ -225,3 +225,24 @@ Solo de pantalla, sin motor: armar las cantidades con «alcanza para» y avisar 
 
 No se dibujaron, porque no están decididos ni existen: tope de eventos por día, días cerrados y calendario.
 En el dibujo la foto del equipo es su inicial, como en Equipo.
+
+## Tanda 6: comida, Super Admin (parte 4, pantallas 14 a 16; parte 3, pantallas 28 a 31)
+Ajustes de pedidos y entrega de un negocio · interruptores, plazos y comisiones · el pedido en Transacciones, con su cartera y su propina de
+después · eventos · chef cada semana · mesa con código QR. 33 casos, en teléfono y computadora, en español e inglés.
+
+Hecha con las piezas del Super Admin de la app (`packages/ui/src`), sin ninguna nueva. Construir:
+`node tanda-6/admin/construye.mjs <carpeta con node_modules> <salida>`. Todo está en `admin.jsx`.
+
+Dónde vive cada una, sin menú nuevo: 14, 28, 29 y 30, dentro del negocio (Negocios 360°, pestaña «Lo que vende»); 15 y 31, juntas en
+Sistema (Flags y Configuración) y en Planes (Comisiones); 16, en la lista de Transacciones.
+
+Se comparó con (BU): **Stripe** (devolver entero o una parte, con motivo de una lista y nota) y **Shopify** (cancelar dice qué se devuelve
+y pide motivo; queda en la historia del pedido). De las dos se toma el orden: qué pasa con el dinero, motivo, confirmar. No se copió: avisar
+o no a la persona, que Shopify deja escoger (aquí se avisa siempre que el motor avisa), ni cancelar en tanda.
+
+Lo que el motor todavía no da:
+1. Pausar los eventos de un negocio y reanudarlos. Lo pide el plan en la 28; hoy el equipo solo cancela un evento o pausa un plan de cada semana.
+2. Cuando cancela el equipo, el aviso a la persona dice «{negocio} canceló tu evento»: falta uno que diga que fue To'Latino.
+3. En Flags la app enseña la clave; aquí va un nombre claro con la clave debajo. Son solo textos.
+
+Las filas de los interruptores y de Configuración van solas para verlas; en la app entran en sus secciones de siempre, con las demás.
