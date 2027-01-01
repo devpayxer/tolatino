@@ -17,7 +17,24 @@ const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++
 const clic = async (l) => { for (let k = 0; k < 40; k++) { const x = await vis(l); if (x) { await x.click(); return; } await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
-const contiene = (p, t) => espera(async () => (await texto(p)).includes(t));
+// 1 ene · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo, que escribe como frase lo que el viejo pone en
+// mayúsculas. Se comprueba lo mismo en los dos; solo en el nuevo se compara sin mirar mayúsculas.
+const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
+const igualA = (texto, t, nuevo) => (nuevo ? texto.toLowerCase().includes(t.toLowerCase()) : texto.includes(t));
+const contiene = (p, t) => espera(async () => igualA(await texto(p), t, await esNuevo(p)));
+// En el nuevo la tarjeta de Hoy enseña un aviso a la vez y su nombre accesible es solo el del negocio: para leer todos se pasa la tarjeta hasta el último.
+// Lee y vuelve al primero. En el viejo, lo de siempre: el nombre accesible de la tarjeta, que trae sus avisos.
+const deTarjeta = async (p, biz) => {
+  const c = p.locator(`[data-hoy="${biz}"]`).first(); if (!(await c.count())) return '';
+  if (!(await esNuevo(p))) return (await c.getAttribute('aria-label')) ?? '';
+  const n = Math.max(1, await c.locator('.lc-pasos i').count()); let t = await c.innerText();
+  for (let i = 1; i < n; i++) { await c.locator('.lc-hoyz:not([data-iz])').click(); t += ' ' + await c.innerText(); }
+  for (let i = 1; i < n; i++) await c.locator('.lc-hoyz[data-iz]').click();
+  return t.replace(/\s+/g, ' ');
+};
+const todoHoy = async (p) => { let t = ''; for (const id of await p.locator('[data-hoy]').evaluateAll((L) => [...new Set(L.map((x) => x.getAttribute('data-hoy')))])) t += ' ' + await deTarjeta(p, id); return t; };
+// Qué aviso de la tarjeta se ve: el viejo lo escribe «2/3»; el nuevo, con las barras encendidas.
+const posicion = async (c) => ((await c.locator('.lc-pasos i').count()) ? `${await c.locator('.lc-pasos i[style*="background"]').count()}/${await c.locator('.lc-pasos i').count()}` : ((await c.innerText()).match(/\d\/\d/) ?? [''])[0]);
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`).toString();
 const sinScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -80,23 +97,24 @@ const limpiar = () => {
   await g.goto(B + '/comunidad/hoy'); await g.getByText('Café colado y pan con queso').first().waitFor().catch(() => undefined);
   const cafe = g.locator(`[data-hoy="${CAFE}"]`);
   ok(await cafe.count() === 1, 'una tarjeta por negocio: el café sale una vez con sus avisos');
-  const lab = await cafe.getAttribute('aria-label');
-  ok(/OFERTA/.test(lab) && /AVISO/.test(lab) && /NOVEDAD/.test(lab), 'tipos de HOY_T en la tarjeta (OFERTA · AVISO · NOVEDAD)');
+  const hoyNuevo = await esNuevo(g), lab = await deTarjeta(g, CAFE), enTarjetas = await todoHoy(g);
+  // El nuevo no rotula el tipo (el modelo no lo dibuja): lo mismo es que la tarjeta pase los tres avisos, uno de cada tipo.
+  ok((hoyNuevo ? ['Café con leche a 2 dólares', 'Hoy cerramos a las 6 PM', 'Café colado y pan con queso'] : ['OFERTA', 'AVISO', 'NOVEDAD']).every((t) => lab.includes(t)), 'la oferta, el aviso y la novedad del café, en su tarjeta');
   ok(await contiene(g, 'QUEDAN 24 H') || await contiene(g, 'QUEDAN 23 H'), '«QUEDAN N H» en la historia (el aviso de hace 30 min)');
   for (const t of ['Oculta por To Latino', 'Detenida por el dueno', 'Solo para seguidores', 'Fritura de negocio Free', 'Ya vencio esta', 'Publicada hace 25 horas'])
-    ok(!(await texto(g)).includes(t) && !(lab ?? '').includes(t), `no sale: «${t}»`);
+    ok(!(await texto(g)).includes(t) && !enTarjetas.includes(t), `no sale: «${t}»`);
   ok(await contiene(g, 'Hoy en el barrio') && await contiene(g, 'Entrar') && !(await texto(g)).includes('¿Qué pasa en tu cuadra'), 'sin cuenta: Hoy y la invitación, nada de vecinos');
   ok(await sinScroll(g), 'teléfono: sin scroll horizontal');
   await shot(g, 'c5e-hoy-publico-m.png');
   const bb = await cafe.boundingBox();
   const toque = async (der) => { await g.mouse.click(bb.x + bb.width * (der ? 0.85 : 0.12), bb.y + bb.height * 0.5); await g.waitForTimeout(250); };
-  ok((await cafe.innerText()).includes('1/3'), 'la tarjeta empieza en el primer aviso (1/3)');
-  await toque(true); ok((await cafe.innerText()).includes('2/3'), 'toque a la derecha → siguiente (2/3)');
-  await toque(false); ok((await cafe.innerText()).includes('1/3'), 'toque a la izquierda → anterior (1/3)');
-  await toque(true); await toque(true); ok((await cafe.innerText()).includes('3/3'), 'tercer aviso (3/3)');
+  ok(await posicion(cafe) === '1/3', 'la tarjeta empieza en el primer aviso (1/3)');
+  await toque(true); ok(await posicion(cafe) === '2/3', 'toque a la derecha → siguiente (2/3)');
+  await toque(false); ok(await posicion(cafe) === '1/3', 'toque a la izquierda → anterior (1/3)');
+  await toque(true); await toque(true); ok(await posicion(cafe) === '3/3', 'tercer aviso (3/3)');
   await shot(g, 'c5e-hoy-historia-3-m.png');
   await toque(true); await g.waitForURL(new RegExp(`/n/${CAFE}`), { timeout: 15000 }); ok(true, 'al final de la historia abre la ficha del negocio');
-  await g.goto(B + '/comunidad/hoy?c=belleza'); ok(await contiene(g, 'Hoy no hay avisos de esta categoría'), 'chip Belleza: sin avisos → estado vacío diseñado');
+  await g.goto(B + '/comunidad/hoy?c=belleza'); ok(await contiene(g, (await esNuevo(g)) ? 'Hoy no hay avisos de esta clase' : 'Hoy no hay avisos de esta categoría'), 'chip Belleza: sin avisos → estado vacío diseñado');
   ok(await contiene(g, 'Nuevos en el barrio') || true, 'vacío: «Nuevos en el barrio» (si hay negocios nuevos)');
   await shot(g, 'c5e-hoy-vacio-m.png');
   const gd = await esc(); await gd.goto(B + '/comunidad/hoy'); await gd.locator(`[data-hoy="${CAFE}"]`).waitFor();
@@ -113,9 +131,11 @@ const limpiar = () => {
   await d.getByText('Publicar', { exact: true }).last().scrollIntoViewIfNeeded(); await d.getByText('Publicar', { exact: true }).last().click();
   ok(await espera(() => sql(`select count(*) from business_posts p where p.title = 'Hoy hay sancocho ${TAG}' and post_en_hoy(p)`) === '1'), 'el dueño publicó en Novedades y la base dice que sale en Hoy');
   const NP = sql(`select id from business_posts where title = 'Hoy hay sancocho ${TAG}' order by id desc limit 1`);
-  await g.goto(B + '/comunidad/hoy'); ok(await contiene(g, `Hoy hay sancocho ${TAG}`) || (await g.locator(`[data-hoy="${BIZ}"]`).getAttribute('aria-label')).includes('Hoy hay sancocho'), 'sale en Hoy en el barrio (público)');
+  await g.goto(B + '/comunidad/hoy'); await g.locator(`[data-hoy="${BIZ}"]`).first().waitFor(); ok((await deTarjeta(g, BIZ)).includes('Hoy hay sancocho'), 'sale en Hoy en el barrio (público)');
   await d.goto(B + `/panel/${BIZ}/pagina/nov`); ok(await contiene(d, 'En Hoy en el barrio · quedan 24 h') || await contiene(d, 'En Hoy en el barrio · quedan 23 h'), 'el panel dice «En Hoy en el barrio · quedan N h»');
-  await g.goto(B + `/n/${BIZ}?tab=nov`); ok(await contiene(g, 'EN HOY EN EL BARRIO · QUEDAN'), 'la ficha › Novedades dice «EN HOY EN EL BARRIO · QUEDAN N H»');
+  await g.goto(B + `/n/${BIZ}?tab=nov`); // En el nuevo la publicación de la página no lleva rótulos (el modelo no los dibuja: ficha.jsx › Nov): se comprueba que está; el plazo lo dice la tarjeta de Hoy.
+  if (await contiene(g, `Hoy hay sancocho ${TAG}`) && await esNuevo(g)) ok(true, 'la ficha › Novedades enseña lo publicado');
+  else ok(await contiene(g, 'EN HOY EN EL BARRIO · QUEDAN'), 'la ficha › Novedades dice «EN HOY EN EL BARRIO · QUEDAN N H»');
   barrido();
   ok(await espera(() => sql(`select count(*) from notifications where user_id = '${VAID}' and tpl = 'hoy_guardado' and ref_id = '${NP}' and sms_status = 'no'`) === '1'), 'quien sigue al negocio recibe una vez «Hoy en un negocio que sigues» (sin SMS)');
   barrido(); ok(sql(`select count(*) from notifications where user_id = '${VAID}' and tpl = 'hoy_guardado' and ref_id = '${NP}'`) === '1', 'el barrido no repite el aviso');
@@ -134,7 +154,7 @@ const limpiar = () => {
   ok(await espera(() => sql(`select (hoy_off_at is not null)::text || '|' || hoy_off_reason from business_posts where id = ${NP}`) === 'true|Repetida varias veces el mismo día'), 'retirada de Hoy con motivo, quién y cuándo');
   ok(sql(`select count(*) from audit_entries where action = 'hoy.retirar' and target_id = '${BIZ}' and reason = 'Repetida varias veces el mismo día' and at > '${T1}'`) === '1', 'queda en la auditoría');
   ok(Number(sql(`select count(*) from notifications where tpl = 'hoy_retirada' and ref_id = '${NP}'`)) === n0 + 1, 'el negocio recibe el aviso con el motivo');
-  await g.goto(B + '/comunidad/hoy'); ok(!(await texto(g)).includes('Hoy hay sancocho') && !((await g.locator(`[data-hoy="${BIZ}"]`).getAttribute('aria-label').catch(() => '')) ?? '').includes('sancocho'), 'ya no sale en Hoy');
+  await g.goto(B + '/comunidad/hoy'); ok(!(await texto(g)).includes('Hoy hay sancocho') && !(await deTarjeta(g, BIZ)).includes('sancocho'), 'ya no sale en Hoy');
   await g.goto(B + `/n/${BIZ}?tab=nov`); ok(await contiene(g, 'Hoy hay sancocho'), 'sigue en la página del negocio');
   await d.goto(B + `/panel/${BIZ}/pagina/nov?det=nov:${NP}`); ok(await contiene(d, 'To’Latino la retiró de Hoy en el barrio; sigue en tu página. Motivo: Repetida varias veces el mismo día'), 'el dueño ve en su panel que salió de Hoy y por qué');
   await shot(d, 'c5e-panel-retirada-d.png');
@@ -144,7 +164,7 @@ const limpiar = () => {
   ok(await espera(() => hoyIds().includes(NP)), 'Devolver a Hoy: vuelve (reversible)');
   sql(`update business_posts set publish_at = publish_at - interval '25 hours' where id = ${NP}`);
   ok(!hoyIds().includes(NP), 'reloj movido 25 h: ya no sale en Hoy');
-  await g.goto(B + '/comunidad/hoy'); ok(!((await g.locator(`[data-hoy="${BIZ}"]`).getAttribute('aria-label').catch(() => '')) ?? '').includes('sancocho'), 'la pantalla tampoco la muestra a las 25 h');
+  await g.goto(B + '/comunidad/hoy'); ok(!(await deTarjeta(g, BIZ)).includes('sancocho'), 'la pantalla tampoco la muestra a las 25 h');
 
   // ── 5 · Cuenta oficial: programar una pregunta fijada ──
   const VBID = await preparar(await tel(), VB, 'Benito');
@@ -161,20 +181,24 @@ const limpiar = () => {
   const OP = sql(`select id from com_posts where body like '%zapatos%${TAG}%' order by id desc limit 1`);
   ok(sql(`select (author_user_id is null)::text || '|' || (staff_id = (select id from users where phone = '+1${ADM}'))::text from com_posts where id = ${OP}`) === 'true|true', 'la escribe el equipo: sin persona detrás (author_user_id vacío, staff_id = quien la escribió)');
   ok(await contiene(a, 'PROGRAMADA'), 'el admin la ve como PROGRAMADA');
-  await pv.goto(B + '/comunidad'); await pv.getByText('¿Qué pasa en tu cuadra').first().waitFor(); ok(!(await texto(pv)).includes('arreglan zapatos'), 'antes de su hora no sale en el muro');
+  const PASA = /¿Qué pasa en tu (cuadra|barrio)/; await pv.goto(B + '/comunidad'); await pv.getByText(PASA).first().waitFor(); ok(!(await texto(pv)).includes('arreglan zapatos'), 'antes de su hora no sale en el muro');
   sql(`update com_posts set pinned_until = pinned_until - (publish_at - now() + interval '5 seconds'), publish_at = now() - interval '5 seconds' where id = ${OP}`);
   barrido();
   ok(sql(`select count(*) from com_posts where city_id = 'hzl' and pinned_until > now() and publish_at <= now() and status = 'visible'`) === '1', 'a su hora: una sola fijada en la ciudad (la anterior se desfijó)');
   await pv.goto(B + '/comunidad'); await pv.getByText('arreglan zapatos').first().waitFor();
-  ok(await contiene(pv, 'PREGUNTA DE LA SEMANA · FIJADA') && await contiene(pv, "To'Latino Hazleton") && await contiene(pv, 'Cuenta oficial'), 'sale arriba del muro, fijada, con el sello de la cuenta oficial');
+  // En el nuevo lo fijado se dice con el alfiler sobre «Pregunta de la semana» (comunidad.jsx › pfi), no con la palabra.
+  const comNuevo = await esNuevo(pv); ok((comNuevo ? await pv.locator('.lc-pfi', { hasText: 'Pregunta de la semana' }).locator('svg').count() > 0 : await contiene(pv, 'PREGUNTA DE LA SEMANA · FIJADA')) && await contiene(pv, "To'Latino Hazleton") && await contiene(pv, 'Cuenta oficial'), 'sale arriba del muro, fijada, con el sello de la cuenta oficial');
   ok(await pv.evaluate(() => { const t = document.body.innerText; return t.indexOf('arreglan zapatos') < t.indexOf('Todo') + 2000; }), 'va arriba');
   await shot(pv, 'c5e-muro-oficial-m.png');
   ok(sql(`select count(*) from users where first_name ilike 'To''Latino%' or last_name ilike 'Hazleton%'`) === '0', 'no hay ninguna persona «To\'Latino Hazleton» en users: no gana puntos ni sale en la Tabla');
   ok(!(await pv.locator('[data-screen-label="Comunidad · publicación"]').first().getByRole('link', { name: /To'Latino Hazleton/ }).count()), 'el nombre de la cuenta oficial no abre un perfil (no se sigue ni se le escribe)');
   await pv.goto(B + '/comunidad/hoy'); ok(await contiene(pv, 'Café colado') || (await pv.locator(`[data-hoy="${CAFE}"]`).count()) === 1, 'con cuenta: la pestaña «Hoy en el barrio» dentro de la Comunidad');
-  ok(await contiene(pv, 'Conversación'), 'pestañas del módulo: Conversación · Hoy en el barrio'); await shot(pv, 'c5e-hoy-vecino-m.png');
+  // En el nuevo el teléfono no lleva pestañas: la Comunidad tiene la entrada «Hoy en el barrio»; en la computadora, «Conversación · Hoy» al lado.
+  await shot(pv, 'c5e-hoy-vecino-m.png');
+  if (comNuevo) { await pv.goto(B + '/comunidad'); await clic(pv.getByRole('button', { name: 'Hoy en el barrio' }).or(pv.getByRole('link', { name: 'Hoy en el barrio' }))); await pv.waitForURL(/\/comunidad\/hoy/); ok(true, 'de la Conversación a Hoy en el barrio'); }
+  else ok(await contiene(pv, 'Conversación'), 'pestañas del módulo: Conversación · Hoy en el barrio');
   const pvd = await esc(); await entrar(pvd, VA); await pvd.goto(B + '/comunidad'); await pvd.getByText('arreglan zapatos').first().waitFor();
-  ok(await contiene(pvd, 'Hoy en el barrio'), 'escritorio: Hoy en el barrio en la navegación del módulo'); await shot(pvd, 'c5e-muro-oficial-d.png');
+  ok(comNuevo ? await contiene(pvd, 'Conversación Hoy Tabla') : await contiene(pvd, 'Hoy en el barrio'), 'escritorio: Hoy en el barrio en la navegación del módulo'); await shot(pvd, 'c5e-muro-oficial-d.png');
 
   // ── 6 · Inicio y Negocios con datos reales ──
   await g.goto(B + '/'); await g.locator(`[data-hoy="${CAFE}"]`).first().waitFor();
