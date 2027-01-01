@@ -7,6 +7,7 @@
    - NADA sale del teléfono hasta tocar «Enviar» (guardián reporteConConsentimiento): la captura se sube como foto PRIVADA, el registro se lee y
      se manda, y el servidor abre el caso TK- (tema técnico). Al terminar: «Recibimos tu reporte · TK-…».
    Todo lo decide el servidor; aquí solo se muestra. */
+import { volverA } from "@/lib/volver-atras";
 import { conRed } from "@/lib/con-red";
 import { IconButton, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -44,7 +45,7 @@ export function Reportar({ es, conSesion, negocio, agitado, horario, Vista, dib 
   }, [agitado]);
   const elegir = (f: File) => { if (!/^image\//.test(f.type)) return; if (cap) URL.revokeObjectURL(cap.url); setCap({ blob: f, url: URL.createObjectURL(f), origen: "archivo" }); setErr(""); };
   const quitar = () => { if (cap) URL.revokeObjectURL(cap.url); setCap(null); setGrande(false); };
-  const atras = () => router.push(negocio ? `/panel/${negocio.id}/mas` : "/soporte");
+  const atras = () => volverA(router, negocio ? `/panel/${negocio.id}/mas` : "/soporte");
   // «Ver lo que se envía»: el registro, leído y mostrado AQUÍ (no sale del teléfono).
   const ver = () => { if (lineas) { setLineas(null); return; } void registro().then((L) => setLineas(L.slice(-40))); };
 

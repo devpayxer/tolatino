@@ -1,7 +1,7 @@
 /* «Limpio» para el cliente (30 dic, LV y MF) · Negocios, la lista de una categoría y el mapa del dibujo aprobado. Se suma a cliente.css y solo la traen esas pantallas. */
 /* La barra propia de las pantallas a pantalla completa en el teléfono: volver y el título. */
-.lc-ata{display:flex;align-items:center;gap:4px;margin:0 -16px;padding:calc(6px + var(--ar)) 8px 6px;position:sticky;top:0;background:var(--b);z-index:15}[data-lc] .lc-ata h1{font-size:19px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 10px;position:sticky;top:calc(56px + var(--ar));background:var(--b);z-index:14}.lc-chips::-webkit-scrollbar{display:none}
+.lc-ata{display:flex;align-items:center;gap:4px;margin:0 -16px;padding:calc(6px + var(--ar)) 8px 6px;position:sticky;top:var(--cab,0px);background:var(--b);z-index:15}[data-lc] .lc-ata h1{font-size:19px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 10px;position:sticky;top:calc(var(--cab,0px) + 56px + var(--ar));background:var(--b);z-index:14}.lc-chips::-webkit-scrollbar{display:none}
 [data-lc] .lc-chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--s);font-size:15px;font-weight:600;color:var(--t);white-space:nowrap;box-sizing:border-box}[data-lc] .lc-chip:hover{background:var(--l)}[data-lc] .lc-chip[data-si]{background:var(--t);color:var(--b)}
 .lc-pc,.lc-filc{display:none!important}
 /* Negocios: las 17 categorías en filas */
@@ -42,9 +42,9 @@
 .lc-ley{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:14px;color:var(--g)}.lc-ley span{display:inline-flex;align-items:center;gap:7px}.lc-ley i{width:12px;height:12px;border-radius:6px;box-sizing:border-box;background:var(--t)}.lc-ley i[data-ce]{background:var(--g)}.lc-ley i[data-casa]{background:var(--b);border:1.5px dashed var(--t)}
 .lc-mnota{display:flex;gap:10px;padding:14px 16px;border-radius:16px;background:var(--vs);color:var(--vt);font-size:14.5px;line-height:1.4;margin-top:14px}
 @media(max-width:1023px){
-  .lc-map{height:100dvh;padding-bottom:0}.lc-map .lc-mapg{flex:1;min-height:0;display:flex;flex-direction:column}.lc-map .lc-mapd{flex:1;min-height:0;margin:0 -16px;display:flex;flex-direction:column}.lc-map .lc-mapa{flex:1;min-height:0}.lc-map .lc-mpc{bottom:calc(88px + var(--ab))}.lc-map .lc-chips{position:static}.lc-map .lc-osm{bottom:calc(5px + var(--ab))}
+  .lc-map{height:calc(100dvh - var(--cab,0px));padding-bottom:0}.lc-map .lc-mapg{flex:1;min-height:0;display:flex;flex-direction:column}.lc-map .lc-mapd{flex:1;min-height:0;margin:0 -16px;display:flex;flex-direction:column}.lc-map .lc-mapa{flex:1;min-height:0}.lc-map .lc-mpc{bottom:calc(88px + var(--ab))}.lc-map .lc-chips{position:static}.lc-map .lc-osm{bottom:calc(5px + var(--ab))}
   .lc-map[data-vista=lista]{height:auto;padding-bottom:110px}.lc-map[data-vista=lista] .lc-mapd{display:none}.lc-map[data-vista=mapa] .lc-mapl{display:none}.lc-map .lc-ley{padding:0 16px 8px;margin-top:8px}.lc-lis{padding-bottom:110px}
-  .lc-lis[data-mapa] :is(.lc-rejl,.lc-cnt,.lc-lcab,.lc-acr,.lc-qts,.lc-icos,.lc-marc,.lc-emer,.lc-viaj){display:none}.lc-lis[data-mapa] .lc-mapw{position:fixed;inset:calc(116px + var(--ar)) 0 0;z-index:3}
+  .lc-lis[data-mapa] :is(.lc-rejl,.lc-cnt,.lc-lcab,.lc-acr,.lc-qts,.lc-icos,.lc-marc,.lc-emer,.lc-viaj){display:none}.lc-lis[data-mapa] .lc-mapw{position:fixed;inset:calc(var(--cab,0px) + 116px + var(--ar)) 0 0;z-index:3}
   .lc-lis[data-mapa] .lc-chips{background:var(--b);z-index:4;margin-top:18px}.lc-lis[data-mapa] .lc-mbt{top:68px}.lc-lis[data-mapa] .lc-mpc{bottom:calc(88px + var(--ab))}.lc-lis[data-mapa] .lc-osm{bottom:calc(5px + var(--ab))}
 }
 @media(min-width:700px) and (max-width:1023px){.lc-ata,.lc-chips,.lc-qts,.lc-map .lc-mapd{margin-left:-24px;margin-right:-24px}.lc-chips,.lc-qts{padding-left:24px;padding-right:24px}.lc-ata{padding-left:16px;padding-right:16px}}

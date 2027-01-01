@@ -1,6 +1,7 @@
 "use client";
 /* DO-3 (decisión 6) · Su consultorio no puede atenderle ese día: hasta tres cerca que dan cita en la app y aceptan el seguro con el que la pidió, buscar más y la Ayuda.
    Nunca dice por qué. Si el suyo volvió, puede pedirla otra vez (la cancelada no revive). Los datos: lib/salud-parada.ts › trasLaParada. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
@@ -15,7 +16,7 @@ const { InfoCard, Icon, Button } = UI as unknown as Record<"InfoCard" | "Icon" |
 
 export function OtrosConsultorios({ p, volver, es, limpio = false }: { limpio?: boolean; p: { activo: boolean; otros: OtroConsultorio[] }; volver: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
-  if (limpio) return <OtrosLimpio p={p} es={es} volver={() => router.push(volver)} ir={(r) => router.push(r)} />;
+  if (limpio) return <OtrosLimpio p={p} es={es} volver={() => volverA(router, volver)} ir={(r) => router.push(r)} />;
   return (
     <div data-parada="1" className="flex flex-col gap-2.5">
       {p.activo && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(volver)}>{E2("Pedirla otra vez", "Request it again")}</Button></div>}

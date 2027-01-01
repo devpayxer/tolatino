@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (LV, MF) · El mapa en la app nueva del cliente, del dibujo aprobado: en el teléfono ocupa la pantalla y «Lista» lo cambia por la lista; en la computadora van los dos juntos. Lo que hace es lo
    de mapa/Mapa.tsx (useMapa): mismos pines, filtros, radio, arrastre y teselas propias. */
+import { volverAntes } from "@/lib/volver-atras";
 import { Foto, fotoFondo } from "@tolatino/ui";
 import { enFrase, Ic, lineaNegocio, Nota, seguido, Verificado, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
@@ -8,7 +9,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { Pin } from "@/lib/mapa";
 import { useMapa, type VistaMapa } from "../mapa/Mapa";
-import { vinoDeAqui } from "./Pasos";
 
 const ANCHO_PIN = 52, ALTO_PIN = 36; // lo que ocupa una píldora: la que tape a otra más importante sale como punto
 
@@ -63,7 +63,7 @@ export function MapaEnLista({ v }: { v: VistaMapa }) {
 export function MapaNuevo({ v }: { v: VistaMapa }) {
   const [lista, setLista] = useState(false), { med, m } = useLienzo(v), { E2, conPin } = m;
   const mas = Math.min(20, v.pins.length - m.n), sinFiltros = () => m.ir({ m: null, ...(v.ctx ? {} : { cat: null }) });
-  const desk = m.desk, router = useRouter(), aLista = () => (vinoDeAqui() ? router.back() : router.push(v.volver!)); // «Lista» vuelve a la lista de donde vino, con sus filtros
+  const desk = m.desk, router = useRouter(), aLista = () => volverAntes(router, v.volver!); // «Lista» vuelve a la lista de donde vino, con sus filtros
   return (
     <div data-lc="" data-pantalla="APP-NEG-MAPA" data-screen-label={`APP-NEG-MAPA · ${desk ? "desktop" : "móvil"}`} data-vista={lista ? "lista" : "mapa"} className="lc-pag lc-map">
       <div className="lc-ata"><button type="button" className="lc-red" aria-label={E2("Volver", "Back")} onClick={m.atras}><Ic n="atras" /></button><h1>{v.titulo}</h1>

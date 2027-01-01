@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MF) · El perfil de un vecino en la app nueva. Seguir, mensaje, el menú, editar, votar y «Ver más» son los de ../v/[id]/Vecino.tsx: aquí solo se pinta lo que manda. */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-vecino.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { Grupo, Interruptor, Pildora, Renglon, Vacio } from "@tolatino/ui/limpio-mas";
@@ -26,7 +27,7 @@ export function VecinoVista(p: CtxVecino) {
         <div data-screen-label="APP-COM-VECINO · no está">
           <Vacio t={b ? E2(`Bloqueaste a ${b.nombre}`, `You blocked ${b.nombre}`) + (m ? ` · ${m}` : "") : E2("No encontramos a este vecino", "We could not find this neighbor")}
             d={b ? E2("No ves lo que publica y no te puede escribir. No le avisamos.", "You don't see their posts and they can't message you. We didn't tell them.") : E2("Puede que ya no esté en la Comunidad.", "They may no longer be in the Community.")}
-            b={b ? E2("Desbloquear", "Unblock") : E2("Volver a Comunidad", "Back to Community")} al={b ? () => { void vec.deshacer(b.id, "block")(); } : () => router.push("/comunidad")} />
+            b={b ? E2("Desbloquear", "Unblock") : E2("Volver a Comunidad", "Back to Community")} al={b ? () => { void vec.deshacer(b.id, "block")(); } : () => volverA(router, "/comunidad")} />
         </div>
       </Marco>);
   }

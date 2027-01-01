@@ -11,6 +11,7 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { alVolverCon, volverDelNegocio } from "@/lib/volver-atras";
 import { iniciales } from "@/lib/iniciales";
 import { conRed, esFallo } from "@/lib/con-red";
 import { TarjetaConfianza } from "./Confianza";
@@ -97,7 +98,7 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial: tabPedida, platoInicial, productoInicial, rsvInicial }: {
   camion?: React.ReactNode /* C-9 · las paradas del camión, también en Resumen */; fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */;
   puestos?: MercadoPuestos | null;
   fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
@@ -244,6 +245,7 @@ export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, 
     ...(f.faqs.length || dep ? [{ id: "faq", label: E2("Antes de ir", "Before you go"), icon: "help" }] : []),
     ...(f.relacionados.length ? [{ id: "rel", label: E2("Relacionados", "Related"), icon: "store" }] : []),
   ];
+  const [tabInicial] = useState(() => alVolverCon("tab") ?? tabPedida); // al volver de una pantalla de dentro, su pestaña (lib/volver-atras.ts)
   const ini = ({ svc: "cat", menu: "cat", reviews: "rev", ...(f.cat === "NEG-TIENDA" && !conCitaTienda ? { shop: "cat" } : {}) } as Record<string, string>)[tabInicial ?? ""] ?? tabInicial ?? "res";
   const [tab, setTabS] = useState(tabs.some((x) => x.id === ini) ? ini : "res");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -503,7 +505,7 @@ export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, 
           <button type="button" aria-label={t.photosAll} onClick={verFotos} className="absolute inset-0 block">{f.hero ? <span className="block size-full bg-photo-bg-2" style={{ background: `center/cover ${fotoFondo(f.hero, 540)}` }} /> : <Placeholder height="100%" />}</button>
           )}
           <div className="absolute inset-x-5 top-4 flex gap-2">
-            <IconButton icon="chevronLeft" size={40} label={t.back} onClick={() => router.back()} />
+            <IconButton icon="chevronLeft" size={40} label={t.back} onClick={() => volverDelNegocio(router, f.id, f.lista)} />
             <div className="flex-1" />
             <IconButton icon="share" size={40} label={t.share} onClick={compartir} />
             <IconButton icon="heart" size={40} label={guardado ? t.saved : t.save} active={guardado} onClick={guardar} />
@@ -643,7 +645,7 @@ export function FichaNueva({ fogon = null, camion = null, fila, puestos, f: f0, 
             <span className="ml-auto flex flex-none items-center gap-2 whitespace-nowrap pl-6 text-[13.5px] font-extrabold leading-none" style={{ color: stFg }} data-pieza="estado-pegado"><span className="size-2 flex-none rounded-full" style={{ background: stDot }} />{`${f.estadoCorto}${resto ? ` · ${resto}` : ""}`.slice(0, 40)}</span>
           </div>
         </div>
-        <button type="button" onClick={() => router.back()} className="inline-flex min-h-11 items-center gap-1.5 pt-[18px] text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} />{E2("Volver", "Back")}</button>
+        <button type="button" onClick={() => volverDelNegocio(router, f.id, f.lista)} className="inline-flex min-h-11 items-center gap-1.5 pt-[18px] text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} />{E2("Volver", "Back")}</button>
         <div className="h-3" />
         <div className="relative grid h-[448px] grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] grid-rows-2 gap-2 overflow-hidden rounded-[22px]">
           {f.video ? <div className="relative row-span-2 min-w-0 overflow-hidden" data-portada-video=""><VideoPortada src={f.video.src} poster={f.video.poster} es={es} desk onClick={verFotos} /></div> : (

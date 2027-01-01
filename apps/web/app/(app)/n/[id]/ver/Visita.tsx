@@ -5,6 +5,7 @@
    con la línea fija, lo que piden y, en Autos, «Trae tu licencia de conducir» con «Sí, tengo licencia vigente»; nota 0/200 con el aviso de
    números; carro a cambio opcional; avisos). Precalificación y oferta: solo día y hora para que llamen, ningún dato de dinero.
    La pantalla solo muestra lo que copió el servidor; lo decide pedirVisita. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -63,7 +64,7 @@ export function useVisita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boole
     : !okTrade ? E2("Completa el carro a cambio o quítalo", "Complete the trade-in or remove it") : prueba && !licencia ? E2("Marca que tienes licencia vigente", "Check that you have a valid license") : "";
   const okPaso = paso === 0 ? ok0 : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-  const volver = () => router.push(`/n/${b.negocio.id}`);
+  const volver = () => volverA(router, `/n/${b.negocio.id}`);
   const llamar = () => { if (b.negocio.telefono) location.href = `tel:${b.negocio.telefono}`; };
   const enviar = async () => {
     if (!listo || ocupado) return;

@@ -2,6 +2,7 @@
 /* AUT-53 · «Cambiar la hora» de una visita ya pedida, con las piezas de siempre: el día y la hora de «Pedir visita» (ElegirHora) y el marco de «Cambiar la hora» de una cita de Auto
    (n/[id]/visita/CambiarHora.tsx). Un solo paso, y antes de tocar dice qué pasa: el negocio tiene que confirmar la hora nueva, y si ya no está libre se queda la de ahora.
    Comparado con OpenTable y Zillow/Cars.com: se cambia sin cancelar y la de antes no se suelta hasta tener la nueva. Lo decide todo el servidor (lib/visitas-inm.ts › cambiarHoraVisita). */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -27,7 +28,7 @@ export function CambiarHora({ x, h, es }: { x: VisVista; h: CambioVis; es: boole
   const [dia, setDia] = useState<string | null>(libre0?.dia ?? null), [hora, setHora] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const alto = "no" in h ? h.no : !libre0 ? { es: "No queda otra hora libre en los próximos 14 días. La tuya sigue igual.", en: "There is no other open time in the next 14 days. Yours stays the same." } : null;
   const H = horas.find((z) => z.id === hora && horaLibre(z)) ?? null, listo = !!H && !ocupado, nueva = H ? cuandoVis(H.dia, H.min, es) : null;
-  const volver = () => router.push(`/vis/${x.numero}`);
+  const volver = () => volverA(router, `/vis/${x.numero}`);
   const enviar = async () => {
     if (!H || ocupado) return;
     setOcupado(true); setError(null);

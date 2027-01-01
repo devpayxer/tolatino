@@ -2,6 +2,7 @@
 /* 30 dic (MF) · APP-EVT-LISTING en la app nueva (cliente.limpio). Qué se puede hacer, los textos, los precios, los enlaces de compra y las acciones los decide FichaEvento.tsx;
    aquí solo se pinta: la foto, el título, el aviso de estado, cuándo y dónde, fechas, personas, boletos y mesas, especiales, programa, fotos, mapa, quién lo organiza, antes de ir y lo parecido.
    Teléfono: la barra de abajo. Computadora: la columna de la derecha. */
+import { alTocar, volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-eventos.css";
 import "@tolatino/ui/limpio-evento.css";
 import { Foto, fotoFondo } from "@tolatino/ui";
@@ -61,7 +62,7 @@ export function FichaLimpia(c: CtxFicha) {
       <div className="lc-evf0">
         <div className="lc-foto1"><AficheE src={f.img} ancho={800} urgente alt="" /></div>
         <div className="lc-flotb">
-          <button type="button" className="lc-red" aria-label={E2("Volver a Eventos", "Back to Events")} onClick={() => router.push("/eventos")}><Ic n="atras" /></button><i />
+          <button type="button" className="lc-red" aria-label={E2("Volver a Eventos", "Back to Events")} onClick={() => volverA(router, "/eventos")}><Ic n="atras" /></button><i />
           <button type="button" className="lc-red" aria-label={E2("Compartir", "Share")} onClick={c.compartir}><Ic n="comp" s={21} /></button>
           <Corazon className="lc-red lc-corr" on={c.saved} al={c.guardar} titulo={f.title} es={es} />
         </div>
@@ -168,12 +169,12 @@ function Personas({ p, es, pend, porPersona }: { p: NonNullable<CtxFicha["person
 
 /* La ficha de un evento cancelado (mismos textos que la de siempre; no se indexa). */
 export function FichaCancelada({ x, es }: { x: { title: string; org: string; dia: string; h0: number; motivo: string; tix: boolean; img: string | null }; es: boolean }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   return (
     <div data-lc=""><div className="lc-pag lc-evdt" data-pantalla="APP-EVT-LISTING" data-screen-label="Ficha del evento · cancelado">
       <div className="lc-evf0">
         <div className="lc-foto1 lc-cancel">{x.img ? <div role="img" aria-label={x.title} style={{ width: "100%", height: "100%", background: `${fotoFondo(x.img, 540)} center/cover` }} /> : <AficheE src={null} />}</div>
-        <div className="lc-flotb"><Link href="/eventos" className="lc-red" aria-label={E2("Eventos", "Events")}><Ic n="atras" /></Link></div>
+        <div className="lc-flotb"><Link href="/eventos" className="lc-red" aria-label={E2("Eventos", "Events")} onClick={(e) => alTocar(e, () => volverA(router, "/eventos"))}><Ic n="atras" /></Link></div>
       </div>
       <div className="lc-evpu">
         <div className="lc-evt1">

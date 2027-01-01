@@ -106,7 +106,7 @@ on conflict (business_id) do nothing;`);
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const aqui = dirname(fileURLToPath(import.meta.url)), salida = join(aqui, "..", "..", "..", "infra", "pruebas", "demos");
   mkdirSync(salida, { recursive: true });
-  const g = generar(), sql = sqlComun(g.cat, g.negocios, g.ops, g.extra, g.after);
+  const g = generar(), sql = sqlComun(g.cat, g.negocios, g.ops, g.extra, g.after, true);
   writeFileSync(join(salida, g.file), sql);
   const rev = g.ops.filter((o) => o.review).length;
   console.log(`${g.file}: ${g.negocios.length} negocios, ${g.extra.length} bloques, ${g.ops.length} operaciones, ${rev} reseñas, ${g.negocios.reduce((a, b) => a + b.posts.length, 0)} novedades, ${(sql.length / 1e6).toFixed(2)} MB`);

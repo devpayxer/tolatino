@@ -39,3 +39,9 @@ export const versionEdicionesE2 = (): string => G.__tlEdicionesE2?.v ?? "";
 export function enGuardado(es: string, antes: readonly ({ es: string; en?: string } | null | undefined)[] | undefined, sino = ""): string {
   return antes?.find((b) => b?.es.trim() === es.trim())?.en ?? sino;
 }
+
+/* Las fechas de plazo-txt y de los avisos viven aquí (sin imports: los archivos de avisos se cargan solos en las pruebas). El mes en letras, «3 ene» / «Jan 3»: con números, 3/1 y 1/3 se confunden. Las mismas cadenas de los meses que ya usa el resto (evt-comun, fiestas-comun). */
+const MES_C = (E2: (a: string, b: string) => string) => [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")];
+export const diaMes = (ymd: string, es: boolean) => { const d = Number(ymd.slice(8, 10)), m = MES_C((a, b) => dosIdiomas(es, a, b))[Number(ymd.slice(5, 7)) - 1]!; return es ? `${d} ${m}` : `${m} ${d}`; };
+/* El mismo día, en los dos idiomas: para un aviso (avisos › avisar pone el de quien lo recibe). */
+export const diaBi = (ymd: string) => ({ es: diaMes(ymd, true), en: diaMes(ymd, false) });

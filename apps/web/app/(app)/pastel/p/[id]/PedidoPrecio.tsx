@@ -1,6 +1,7 @@
 "use client";
 /* C-7c (dibujos pastel-espera, pastel-precio, pastel-vencido y pastel-no) · Lo que ve quien pidió precio, según cómo va. El botón principal lo decide el servidor con el motivo: solo «ese día» y «muy pronto»
    se arreglan con otra fecha (lib/medida-comun.ts › MOTIVOS). */
+import { volverA } from "@/lib/volver-atras";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -48,12 +49,12 @@ export function PedidoPrecio({ v, otras, cuenta, es, limpio, dib, cara = null }:
   const verOtras = otras ? boton(E2("Ver otras reposterías", "See other bakeries"), () => router.push(`/pastel/otras?menos=${v.negocio.id}`), "secondary") : null;
   const pinta = (izq: ReactNode, der: ReactNode, principal: ReactNode, pantalla: string) => (
     <>
-      <Marco es={es} pantalla={pantalla} titulo={tx(v.nombre, es)} sub={sub(v, E2, es)} volver={() => router.push("/cuenta/pedidos")} atras={E2("Mis pedidos", "My orders")} izq={izq} der={<>{der}</>} barra={desk ? undefined : principal || undefined} />
+      <Marco es={es} pantalla={pantalla} titulo={tx(v.nombre, es)} sub={sub(v, E2, es)} volver={() => volverA(router, "/cuenta/pedidos")} atras={E2("Mis pedidos", "My orders")} izq={izq} der={<>{der}</>} barra={desk ? undefined : principal || undefined} />
       {aviso ? <Aviso msg={aviso} /> : null}
     </>);
 
   if (limpio) return <PedidoLimpio cara={cara} v={v} es={es} cuenta={cuenta} otras={otras} ocupado={ocupado} aviso={aviso} dib={dib} yaNo={() => void hacer(() => yaNo(v.id))} otraVez={() => (v.estado === "retirada" ? router.push(`/pastel/${v.pastel}`) : editar())} editar={editar}
-    pagar={() => router.push(`/pastel/p/${v.id}/pagar`)} escribir={() => router.push(`/cuenta/mensajes/${v.negocio.id}`)} verOtras={() => router.push(`/pastel/otras?menos=${v.negocio.id}`)} verNegocio={() => router.push(`/n/${v.negocio.id}`)} volver={() => router.push("/cuenta/pedidos")} />;
+    pagar={() => router.push(`/pastel/p/${v.id}/pagar`)} escribir={() => router.push(`/cuenta/mensajes/${v.negocio.id}`)} verOtras={() => router.push(`/pastel/otras?menos=${v.negocio.id}`)} verNegocio={() => router.push(`/n/${v.negocio.id}`)} volver={() => volverA(router, "/cuenta/pedidos")} />;
   if (v.estado === "pidiendo") {
     const steps = [{ label: E2("Pediste precio", "You asked for a price"), time: corto(v.pidio, es), state: "done" }, { label: E2("El negocio responde", "The business replies"), time: `${E2("Hasta", "By")} ${corto(v.responde, es)}`, state: "current" }, { label: E2("Apruebas y pagas", "You approve and pay"), time: "", state: "next" }];
     return pinta(

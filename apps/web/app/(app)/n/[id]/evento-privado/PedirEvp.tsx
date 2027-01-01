@@ -3,6 +3,7 @@
    (Tu evento · Fecha y hora · Menú y presupuesto); escritorio en una página con la columna de 372 (el restaurante, TU EVENTO, enviar).
    Línea fija: «Nada se cobra hasta que aceptes su propuesta. Al aceptar, se cobra el depósito y se descuenta del total.» Todo sale del
    sistema de diseño (StepHeader, Chip, IconButton, DateStrip, TimeSlots, AddOnRow, DepositNote, BusinessRow, Button, Icon). */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -136,7 +137,7 @@ function PedirEvpDeSiempre(q: PropsPedirEvp) {
       {/* Teléfono: 3 pasos con StepHeader y barra fija */}
       <div className="lg:hidden">
         <StepHeader title={[E2("Tu evento", "Your event"), E2("Fecha y hora", "Date and time"), E2("Menú y presupuesto", "Menu and budget")][paso - 1]} step={paso} total={3} backLabel={E2("Volver", "Back")}
-          onBack={() => (paso > 1 ? (setPaso(paso - 1), setError(null)) : router.push(`/n/${x.negocio.id}?tab=rsv`))} />
+          onBack={() => (paso > 1 ? (setPaso(paso - 1), setError(null)) : volverA(router, `/n/${x.negocio.id}?tab=rsv`))} />
         <div className="flex flex-col gap-[22px] px-5 pb-7 pt-4">{paso === 3 ? null : llenoB}{paso === 1 ? sec1 : paso === 2 ? sec2 : sec3}</div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-ink/[.08] bg-paper/[.96] px-5 pb-6 pt-3 backdrop-blur-[14px]">
           {paso === 3 ? llenoB : null}
@@ -152,7 +153,7 @@ function PedirEvpDeSiempre(q: PropsPedirEvp) {
       <div className="mx-auto hidden max-w-[1180px] grid-cols-[minmax(0,1fr)_372px] items-start gap-12 px-[30px] pb-16 pt-[22px] lg:grid">
         <div className="flex min-w-0 flex-col gap-[22px]">
           <div className="flex flex-col gap-2">
-            <button type="button" onClick={() => router.push(`/n/${x.negocio.id}?tab=rsv`)} className="flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-action"><Icon name="chevronLeft" size={15} color="var(--tl-action)" strokeWidth={2} />{B}</button>
+            <button type="button" onClick={() => volverA(router, `/n/${x.negocio.id}?tab=rsv`)} className="flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-action"><Icon name="chevronLeft" size={15} color="var(--tl-action)" strokeWidth={2} />{B}</button>
             <span className="font-mono text-[10.5px] font-bold tracking-[0.12em] text-ink/60">{`${E2("EVENTO PRIVADO · ", "PRIVATE EVENT · ")}${B}`.toUpperCase()}</span>
             <h1 className="m-0 text-balance font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.035em]">{E2("Pide tu evento privado", "Request your private event")}</h1>
             <p className="m-0 max-w-[620px] text-pretty text-[14px] font-medium leading-[1.6] text-ink/65">{E2(`${B} atiende grupos de ${a.minParty} o más como evento privado. Cuéntales qué necesitas y te mandan una propuesta con el precio total.`, `${B} hosts groups of ${a.minParty} or more as a private event. Tell them what you need and they send a proposal with the full price.`)}</p>

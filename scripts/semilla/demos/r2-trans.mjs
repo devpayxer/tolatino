@@ -157,7 +157,7 @@ select r.operation_id, r.user_id, r.business_id, r.city_id, 'security', 'card', 
 }
 
 mkdirSync(salida, { recursive: true });
-const sql = sqlComun("NEG-TRANS", negocios, ops, extra, after);
+const sql = sqlComun("NEG-TRANS", negocios, ops, extra, after, true);
 writeFileSync(join(salida, "demo-x-trans.sql"), sql);
 const rev = ops.filter((o) => o.review).length;
 console.log(`demo-x-trans.sql: ${negocios.length} negocios, ${negocios.reduce((a, b) => a + b.items.length, 0)} items, ${ops.length} operaciones (${rentas.length} rentas), ${rev} reseñas, ${negocios.reduce((a, b) => a + b.posts.length, 0)} novedades, ${(sql.length / 1e6).toFixed(2)} MB`);

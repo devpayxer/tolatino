@@ -42,6 +42,10 @@ function useDesk() {
   return useAnchoComun() >= 1024;
 }
 
+// 1 ene (MT) · La cabecera, siempre a la vista en el teléfono (app nueva): compacta y fija en todas las pantallas; Inicio, Comunidad, Eventos y Yo ya la llevaban y siguen con la suya.
+// Lo que se pega arriba va debajo de ella: una sola medida, --cab (packages/ui/src/limpio/cliente.css).
+const CAB_PROPIA = /^\/(comunidad|eventos|cuenta)?$/;
+
 const RUTAS: Record<string, string> = { home: "/", neg: "/negocios", com: "/comunidad", evt: "/eventos", me: "/cuenta" };
 const ICONOS = ["home", "store", "users", "ticket", "wallet"]; // prototipo navIcons
 
@@ -95,9 +99,10 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   // Pantallas de detalle (prototipo showMBrand): encabezado compacto y sin barra inferior en el teléfono.
   // C-002 · En el teléfono, la página de categoría lleva su buscador sobre la portada: el header va sin buscador (sigue la barra de abajo).
   const sinBuscador = !desk && ruta.startsWith("/c/");
-  // La app nueva, en el teléfono: Negocios va sin encabezado, y Comunidad, Eventos y Yo, sin buscador (como el modelo).
+  // La app nueva, en el teléfono: Negocios lleva su buscador en la pantalla (la cabecera va compacta), y Comunidad, Eventos y Yo, sin buscador (como el modelo).
   const sinTecho = limpio && !desk && ruta === "/negocios", sinBusca = !desk && /^\/(cuenta|comunidad|eventos)$/.test(ruta);
   const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|pastel\/|semana\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/|venta\/|camiones)/.test(ruta);
+  const cabFija = limpio && !desk && !CAB_PROPIA.test(ruta), sinCab = (pantallaCompleta || sinTecho) && !cabFija;
   const ir = (id: string) => router.push(id === "me" && !yo ? "/entrar" : RUTAS[id] ?? "/");
   const irBuscar = () => { abrirTeclado(bp?.ph ?? t.searchIn); router.push(bp?.href ?? "/buscar"); };
   const cambiaIdioma = () => pasar(async () => { const r = await conRed(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); return { ok: true as const }; }); if (esFallo(r)) decir(r.msg[lang]); else refrescar(router); });
@@ -108,15 +113,15 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   if (landing && ruta === "/") return <>{children}</>;
   return (
     // 9t · «Letra más grande» (Mi cuenta › Ajustes): toda la app un poco más grande (globals.css [data-letra]); el servidor lo decide por persona.
-    <div className="min-h-dvh bg-white" data-letra={letra ? "grande" : undefined}>
+    <div className="min-h-dvh bg-white" data-letra={letra ? "grande" : undefined} data-cab-fija={cabFija ? "" : limpio && !desk && ruta !== "/" ? "suya" : undefined}>
       {/* 27 dic · En su propia página, quien puede abrir ese panel tiene el camino de vuelta arriba (sus clientes no lo ven): en el teléfono, la barra; en la computadora,
           el botón negro de la cabecera, que no se va al bajar («Ver mi página» abre la página ya en el menú). */}
       {miPagina && !desk ? <BarraDeMiPagina es={lang === "es"} negocio={miPagina.id} /> : null}
-      <div data-encabezado-app className={`sticky top-0 z-40 ${pantallaCompleta || sinTecho ? "hidden" : ""}`}
+      <div data-encabezado-app className={`sticky top-0 z-40 ${sinCab ? "hidden" : ""}`}
         onClickCapture={(e) => { let el = e.target as HTMLElement | null; while (el && !(el.tagName === "SPAN" && el.style.padding === "7px 11px")) el = el.parentElement; clic.current = el ? el.getBoundingClientRect() : null;
           // 9t · El campo de búsqueda del encabezado (escritorio): el desplegable se pone encima, con su mismo borde izquierdo.
           let f = e.target as HTMLElement | null; while (f && f.style?.padding !== "12px 14px 12px 16px") f = f.parentElement; clicBuscar.current = f ? f.getBoundingClientRect() : null; }}>
-        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto || sinBusca} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={desk ? t.searchDesk : t.searchIn} entrar={t.login} vuelta={miPagina ? publicarL : null} tabs={t.tabs} iniciales={yo?.iniciales} miembro={!!yo} avisos={sinLeer} onIr={ir} onIdioma={() => setIdi(true)} onEntrar={() => router.push("/entrar")} onAvatar={() => setMenu(true)} onCampana={aLaCampana} onVuelta={publicar}
+        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto || sinBusca || cabFija} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={desk ? t.searchDesk : t.searchIn} entrar={t.login} vuelta={miPagina ? publicarL : null} tabs={t.tabs} iniciales={yo?.iniciales} miembro={!!yo} avisos={sinLeer} onIr={ir} onIdioma={() => setIdi(true)} onEntrar={() => router.push("/entrar")} onAvatar={() => setMenu(true)} onCampana={aLaCampana} onVuelta={publicar}
           onCiudad={(r) => { clic.current = r; abrir(); }}
           onBuscar={() => { abrirTeclado(t.searchIn); router.push("/buscar"); }} /> : <SiteHeader
           variant={desk ? "desktop" : "mobile"}

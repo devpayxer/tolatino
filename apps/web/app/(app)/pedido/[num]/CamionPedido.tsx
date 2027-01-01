@@ -1,6 +1,7 @@
 "use client";
 /* C-9 (dibujos camion-pedido, camion-llego, camion-tarda, camion-nunca, camion-cambio, camion-cancelada y camion-sefue) · El pedido para una parada de un camión: a dónde va, si ya llegó, el cambio de lugar que
    la persona contesta y lo que se le devolvió. Lo que se puede hacer lo decide el servidor (lib/camion.ts). */
+import { volverA } from "@/lib/volver-atras";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -54,7 +55,7 @@ export function CamionPedido({ p, c, es, codigo, franja = null, guarda = null, l
   if (limpio) return <PedidoConFecha pantalla="CAMION-PEDIDO" p={p} es={es} dib={limpio} franja={franja} arriba={N} t={t!} s={s!} codigo={!fin && codigo && p.status === "confirmed" ? { v: codigo, nota: null } : null}
     pasos={!fin && !ido && !pregunta && p.status === "confirmed" ? pasos.map((x) => ({ t: x.label, hora: x.time })) : null} ya={aqui ? 2 : 1} guarda={!fin && !c.cambio && guarda ? tx(guarda, es) : null}
     lugar={fin || ido ? null : { t: c.cambio?.lugar ?? c.lugar, d: E2(`${c.hoy ? "Hoy" : mayus(tx(diaLargo(c.dia), true))}, ${H}`, `${c.hoy ? "Today" : tx(diaLargo(c.dia), false)}, ${H}`), punto: [c.lat, c.lng], llegar }} cambio={c.cambio && !fin ? { antes: c.cambio.antes, ahora: c.cambio.lugar, ocupado, si: () => void si() } : null}
-    decide={pregunta} cancela={cancela ? { l: pregunta ? E2("Cancelar gratis", "Cancel for free") : E2("Cancelar", "Cancel"), d: null } : null} hora={null} otras={fin ? () => router.push(`/n/${p.negocio.id}`) : null} fin={fin} aviso={aviso} volver={() => router.push("/cuenta/pedidos")} ve={(x) => router.push(x)} />;
+    decide={pregunta} cancela={cancela ? { l: pregunta ? E2("Cancelar gratis", "Cancel for free") : E2("Cancelar", "Cancel"), d: null } : null} hora={null} otras={fin ? () => router.push(`/n/${p.negocio.id}`) : null} fin={fin} aviso={aviso} volver={() => volverA(router, "/cuenta/pedidos")} ve={(x) => router.push(x)} />;
   const noVa = cancela ? <div className="flex justify-center"><button type="button" onClick={() => router.push(`/pedido/${p.numero}/cancelar`)} className={`min-h-11 text-[13.5px] font-bold ${pregunta ? "text-ink/70" : "text-danger"}`}>{pregunta ? E2("Cancelar gratis", "Cancel for free") : E2("Cancelar", "Cancel")}</button></div> : null;
   const barra = fin ? <Button variant="action" block onClick={() => router.push(`/n/${p.negocio.id}`)}>{E2("Ver sus otras paradas", "See its other stops")}</Button> : c.cambio ? <Button variant="action" block disabled={ocupado} onClick={si}>{E2("Sí, recojo ahí", "Yes, I’ll pick up there")}</Button>
     : aqui || c.tarde ? <Button variant="action" icon="pin" block onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button> : undefined;
@@ -65,7 +66,7 @@ export function CamionPedido({ p, c, es, codigo, franja = null, guarda = null, l
     cargos={[["Subtotal", p.sub], [p.taxL, p.tax], ...(p.servicio ? [[p.servicioL, p.servicio]] : []), ...(p.pequeno ? [[p.pequenoL, p.pequeno]] : [])] as [string, string][]} />;
   const escribir = <div className="flex"><Button variant="secondary" icon="chat" block onClick={() => router.push(`/cuenta/mensajes/${p.negocio.id}?op=${encodeURIComponent(p.numero)}`)}>{E2("Escribir al negocio", "Message the business")}</Button></div>;
   return (<>
-    <Marco es={es} pantalla="CAMION-PEDIDO" titulo={E2("Tu pedido", "Your order")} sub={`${E2("Pedido #", "Order #")}${p.numero} · ${N}`} volver={() => router.push(desk ? `/n/${p.negocio.id}` : "/cuenta/pedidos")} atras={N} {...(barra ? { barra } : {})}
+    <Marco es={es} pantalla="CAMION-PEDIDO" titulo={E2("Tu pedido", "Your order")} sub={`${E2("Pedido #", "Order #")}${p.numero} · ${N}`} volver={() => volverA(router, desk ? `/n/${p.negocio.id}` : "/cuenta/pedidos")} atras={N} {...(barra ? { barra } : {})}
       izq={<>{franja}<Encabezado k={k} t={t} s={s}>{!fin && codigo && p.status === "confirmed" ? <div data-codigo-recoger className="mt-4 flex items-center justify-between rounded-[14px] bg-ink/5 px-4 py-3"><span className="text-[13.5px] font-bold">{E2("Tu código", "Your code")}</span><span className="font-display text-[24px] font-extrabold leading-none tracking-[0.06em]">{codigo}</span></div> : null}</Encabezado>
         {cambio}{!fin && !ido && !pregunta && p.status === "confirmed" ? <div className="grid"><OrderTracker steps={pasos} horizontal={desk} /></div> : null}{!fin && !c.cambio ? donde : null}{pregunta ? noVa : null}</>}
       der={<>{!fin && (aqui || c.cambio) ? mapa : null}{cuenta}{fin ? null : escribir}{pregunta ? null : noVa}{fin ? null : <SiAlgoSaleMal es={es} />}</>} />

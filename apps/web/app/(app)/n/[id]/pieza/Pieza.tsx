@@ -2,6 +2,7 @@
 /* C-2a · Auto: «Preguntar por una pieza». Tu vehículo (según el perfil del servicio), qué pieza, número de parte, lado o posición, VIN opcional,
    fotos (hasta 4), nota y a qué negocios de piezas se lo mandas (hasta sol_pq_n). Cada uno responde si la tiene, la consigue en N días o no, con
    precio, condición y garantía; tú apartas con el que quieras. El servidor decide todo; aquí solo se muestra. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -185,7 +186,7 @@ function PiezaDeSiempre(p: PropsPieza) {
   return (
     <div data-screen-label="APP-NEG-AUTO-PIEZA" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{ll ? E2("Preguntar precio de llantas", "Ask for tire prices") : E2("Preguntar por una pieza", "Ask about a part")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{nm(s.name).toUpperCase()}</div></div>
       </div>

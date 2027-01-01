@@ -3,6 +3,7 @@
    prototipo): tu cita, fotos, qué pasó (motivo + nota + cuánto), qué quieres, cómo funciona y «Enviar solicitud»; luego el
    estado (pendiente, aceptó, te proponen un cambio, no pudo, en revisión de To'Latino, terminada), la respuesta del
    negocio, el camino (OrderTracker) y lo que mandaste. Compuesto con el sistema de diseño (Chip, Button, Icon, OrderTracker). */
+import { volverA } from "@/lib/volver-atras";
 import { dePedido } from "@/lib/palabra-pedido";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
@@ -142,7 +143,7 @@ export function AyudaCita({ c, v, es, estaba = false, limpio = false }: { limpio
   const [r, setR] = useState<MotivoCita | null>(sf ? "sifui" : solo ? v.motivos[0]! : noAt ? "noatendio" : v.plan ? (estaba && v.plan.nadie ? "nollego" : "otro") : null), [nota, setNota] = useState(estaba && v.plan?.nadie ? E2("Sí estaba en casa y nadie tocó ni llamó.", "I was home and nobody knocked or called.") : ""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : v.plan ? (v.plan.repuesta ? "avis" : "corr") : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [flash, setFlash] = useState("");
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
-  const volver = () => router.push(c.numero.startsWith("B-") ? `/eventos/orden/${c.numero}` : c.numero.startsWith("M-") ? `/mercado/${c.numero}` : c.numero.startsWith("A-") ? `/apartado/${c.numero}` : c.numero.startsWith("F-") ? `/fiesta/${c.numero}` : c.numero.startsWith("EP-") ? `/privado/${c.numero}` : c.numero.startsWith("V-") ? `/viaje/${c.numero}` : c.numero.startsWith("N-") ? `/noche/${c.numero}` : c.numero.startsWith("I-") ? `/insc/${c.numero}` : c.numero.startsWith("D-") ? `/vis/${c.numero}` : `/cita/${c.numero}`);
+  const volver = () => volverA(router, c.numero.startsWith("B-") ? `/eventos/orden/${c.numero}` : c.numero.startsWith("M-") ? `/mercado/${c.numero}` : c.numero.startsWith("A-") ? `/apartado/${c.numero}` : c.numero.startsWith("F-") ? `/fiesta/${c.numero}` : c.numero.startsWith("EP-") ? `/privado/${c.numero}` : c.numero.startsWith("V-") ? `/viaje/${c.numero}` : c.numero.startsWith("N-") ? `/noche/${c.numero}` : c.numero.startsWith("I-") ? `/insc/${c.numero}` : c.numero.startsWith("D-") ? `/vis/${c.numero}` : `/cita/${c.numero}`);
   const compra = rub === "merc" || rub === "tienda";
   const ins = rub === "edu" || rub === "ninos" || rub === "dep";
   const prueba = c.que === "prueba";

@@ -1,6 +1,7 @@
 "use client";
 /* F-3 (dibujos fogon-pagar-hora y fogon-pagar-pago) · Los dos pasos del pago de una venta con fecha. La tarjeta, la verificación del banco, la dirección y la propina
    son las de Finalizar pedido (n/[id]/pagar/Pagar.tsx). El servidor hace la cuenta y decide: aquí se manda lo que la persona vio. */
+import { volverA } from "@/lib/volver-atras";
 import { CampoDinero } from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -137,13 +138,13 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta, limpio }: Prop
   const nota = `${E2("Para tu pedido de ", "For your order of ")}${usd(c ? c.total : pago.sub)}. ${E2("Se cobra ahora.", "Charged now.")}`;
   const usar = (t: Tarjeta, nueva?: Tarjeta) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); };
   const titulo = paso === 1 ? E2("Hora", "Time") : E2("Pago", "Payment");
-  const volver = () => (paso === 2 ? router.push(`${ruta}/pagar`) : router.push(ruta));
+  const volver = () => (paso === 2 ? volverA(router, `${ruta}/pagar`) : volverA(router, ruta));
   const tipL = ([["p15", "15%"], ["p18", "18%"], ["p20", "20%"]] as const).map(([k, l]) => ({ k, l, m: usd(Math.round((pago.sub * Number(k.slice(1))) / 100)) }));
   if (limpio) {
     // Una sola página: la hora se aparta al tocarla (la misma acción de «Continuar») y el botón de pagar dice lo que falta.
     const lista = !!sel && sel === pago.elegida && modo === pago.modo, sinCuenta = modo !== pago.modo, dom = modo === "delivery";
     const paga = () => { if (sel) return void pagar(); setFaltaHora(true); document.querySelector("[data-cuando]")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); };
-    return <PagoNuevo es={es} pantalla="FOGON-PAGAR" que={tx(pago.venta.titulo, es)} de={pago.negocio.nombre} volver={() => router.push(ruta)} reloj={{ txt: txtReloj, total: limpio.relojMin * 60 }} dl={dom}
+    return <PagoNuevo es={es} pantalla="FOGON-PAGAR" que={tx(pago.venta.titulo, es)} de={pago.negocio.nombre} volver={() => volverA(router, ruta)} reloj={{ txt: txtReloj, total: limpio.relojMin * 60 }} dl={dom}
       modo={pago.venta.recoge && pago.venta.lleva ? { k: modo, envio: dl && c ? (c.envio ? usd(c.envio) : E2("Gratis", "Free")) : null, elegir: (k) => { if (enCurso.current || k === modo) return; setModo(k); if (sel) void elegir(sel, k); } } : null}
       cuando={{ horas: pago.horas, dia, sel, onDia: (f) => { if (f === dia) return; setDia(f); setSel(null); }, onSel: (id) => void elegir(id, modo), falta: faltaHora && !sel }} fija={null}
       lugar={dom ? null : { t: pago.negocio.casa || !pago.negocio.direccion ? pago.negocio.zona : pago.negocio.direccion, d: pago.negocio.casa || !pago.negocio.direccion ? E2("La dirección exacta te sale al pagar", "You get the exact address when you pay") : pago.negocio.nombre }}

@@ -2,6 +2,7 @@
 /* APP-NEG-JOB-ESTADO (prototipo «APP-NEG-JOB-ESTADO · móvil / · desktop»): en qué va la solicitud (enviada, vista,
    respuesta), la propuesta de entrevista para confirmar o llamar, lo que mandaste, retirar y, si no se dio, vacantes
    parecidas. Se actualiza sola mientras sigue abierta. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -51,7 +52,7 @@ export function Solicitud({ a, es, enviada, dib = null }: { a: MiSolicitud; es: 
   const rows: [string, string][] = [[E2("NOMBRE", "NAME"), a.name], [E2("TELÉFONO", "PHONE"), a.phone], [E2("EXPERIENCIA", "EXPERIENCE"), EX[a.exp] ?? "—"], [E2("DÍAS", "DAYS"), a.days.map((d) => DL[d]).join(" · ")],
     [E2("IDIOMAS", "LANGUAGES"), a.langs.map((k) => (k === "es" ? E2("Español", "Spanish") : E2("Inglés", "English"))).join(" · ") || "—"], ...(a.note ? [[E2("NOTA", "NOTE"), a.note] as [string, string]] : [])];
   const num = `${E2("Solicitud ", "Application ")}${a.number} · ${title}`.toUpperCase();
-  const volver = () => router.push(`/n/${a.biz}/empleo/${a.job}`);
+  const volver = () => volverA(router, `/n/${a.biz}/empleo/${a.job}`);
   const correr = async (f: () => Promise<{ ok: boolean; msg?: { es: string; en: string } } | null>, ok: string) => {
     if (busy) return;
     setBusy(true); setError("");

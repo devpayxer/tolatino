@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MF) · La conversación con un vecino en la app nueva. Enviar, la foto, lo en vivo, la traducción y el menú son los de ../mensajes/[id]/Chat.tsx. */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-vecino.css";
 import { Foto, fotoFondo } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
@@ -15,7 +16,7 @@ export function ChatVista(p: CtxChat) {
   const { es, yo, ui } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   if (!p.c) return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-CHAT" titulo={E2("Mensajes", "Messages")} back="/comunidad/mensajes" aside={false}>
-      <div data-screen-label="APP-COM-CHAT · no está"><Vacio t={E2("No encontramos esta conversación", "We could not find this conversation")} d={E2("Puede que esta persona ya no esté en la Comunidad.", "This person may no longer be in the Community.")} b={E2("Volver a Mensajes", "Back to Messages")} al={() => router.push("/comunidad/mensajes")} /></div>
+      <div data-screen-label="APP-COM-CHAT · no está"><Vacio t={E2("No encontramos esta conversación", "We could not find this conversation")} d={E2("Puede que esta persona ya no esté en la Comunidad.", "This person may no longer be in the Community.")} b={E2("Volver a Mensajes", "Back to Messages")} al={() => volverA(router, "/comunidad/mensajes")} /></div>
     </Marco>);
   const { c, ahora, msjs, mas, t, setT, err, setErr, busy, tr, fin, file, foto, setFoto, subiendo, subir, enviar, anteriores, menu } = p;
   const o = c.otro, listo = !!t.trim() || !!foto;

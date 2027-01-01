@@ -72,6 +72,9 @@
 [data-lc] .lc-noche .lc-vifo .lc-sinf{background:var(--tl-lim-noche);color:var(--b)}
 [data-lc] .lc-noche .lc-vmas{margin-top:10px;width:100%;pointer-events:auto}
 [data-lc] .lc-noche .lc-enl{position:static}
+/* «Esta noche» es una pantalla, no un visor de fotos: empieza debajo de la cabecera (1 ene). */
+[data-lc] .lc-noche{top:var(--cab,0px)}
+@media(min-width:1024px){[data-lc] .lc-noche{top:75px}[data-lc] .lc-noche .lc-vic{height:min(860px,calc(100vh - 107px))}}
 [data-lc] .lc-noche .lc-vz:disabled{cursor:default}
 @media(min-width:1024px){
   [data-lc] .lc-pats{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}

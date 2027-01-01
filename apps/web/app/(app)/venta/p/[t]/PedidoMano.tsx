@@ -1,4 +1,5 @@
 "use client";
+import { volverA } from "@/lib/volver-atras";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -32,7 +33,7 @@ export function PedidoMano({ t, x, es, limpio, dib }: { dib?: ReactNode; t: stri
   };
   const fecha = tx(diaLargo(x.fecha), es).replace(/^./, (a) => a.toUpperCase()), sub = x.lineas.reduce((a, l) => a + l.unit * l.q, 0);
   if (limpio) return <PedidoManoLimpio negocioId={x.negocioId} dib={dib} es={es} estado={x.estado} entrega={x.modo === "delivery"} cuando={`${fecha}, ${horaPared(x.hora)}`} negocio={x.negocio} titulo={tx(x.titulo, es)} reloj={txt} lineas={x.lineas.map((l) => ({ q: l.q, n: tx(l.n, es), cents: l.unit * l.q }))} sub={sub} total={x.total} extra={x.total != null && x.total > sub ? x.total - sub : null}
-    msg={msg} ocupado={ocupado} onPagar={pagar} onVer={() => router.push("/cuenta/pedidos")} onVolver={() => router.push(`/n/${x.negocioId}`)} />;
+    msg={msg} ocupado={ocupado} onPagar={pagar} onVer={() => router.push("/cuenta/pedidos")} onVolver={() => volverA(router, `/n/${x.negocioId}`)} />;
   const izq = x.estado === "vencido" ? (
     <div className="rounded-[22px] border border-line bg-white p-5 lg:p-6">
       <div className="flex items-start gap-3.5">
@@ -56,7 +57,7 @@ export function PedidoMano({ t, x, es, limpio, dib }: { dib?: ReactNode; t: stri
     cargos={[["Subtotal", usd(sub)], ...(x.total != null && x.total > sub ? [[E2("Impuesto y cargos", "Tax and fees"), usd(x.total - sub)] as [string, string]] : [])]} />;
   return (
     <>
-      <Marco es={es} pantalla="FOGON-MANO" titulo={E2("Tu pedido", "Your order")} sub={`${tx(x.titulo, es)} · ${x.negocio}`} atras={x.negocio} volver={() => router.push(`/n/${x.negocioId}`)} izq={izq} der={der}
+      <Marco es={es} pantalla="FOGON-MANO" titulo={E2("Tu pedido", "Your order")} sub={`${tx(x.titulo, es)} · ${x.negocio}`} atras={x.negocio} volver={() => volverA(router, `/n/${x.negocioId}`)} izq={izq} der={der}
         barra={vivo ? <Button variant="action" block disabled={ocupado} onClick={pagar}>{E2("Pagar", "Pay")}</Button> : x.estado === "pagado" ? <Button variant="secondary" block onClick={() => router.push("/cuenta/pedidos")}>{E2("Ver mis pedidos", "See my orders")}</Button> : undefined} />
       {msg ? <Aviso msg={msg} /> : null}
     </>

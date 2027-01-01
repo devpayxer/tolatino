@@ -2,6 +2,7 @@
 /* APP-NEG-PEDIDO-AYUDA · móvil y desktop (prototipo helpVals, pedido entregado): qué pasó (falta, equivocado, frío, dañado y,
    en delivery, tarde o no llegó; pago; otro), qué platos y cuántos, qué te gustaría y un detalle. Todo es una solicitud al
    negocio: responde en las horas de Configuración (ayuda_negocio_h, `plazoH`); si no, To'Latino revisa. Con tarjeta, la devolución vuelve a la tarjeta; en el local, se arregla con el negocio. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -46,7 +47,7 @@ export function Ayuda({ limpio = false, p, puede, delivery, repone, conFoto, sol
   const porPlato = !!k && POR_PLATO.has(k), items = lineas.filter((l) => (sel[l.n] ?? 0) > 0).map((l) => ({ n: l.n, q: sel[l.n]! }));
   const pasos = !k ? [] : porPlato ? ["platos", "det"] : ["det"], step = pasos[paso] ?? "home";
   const reponer = repone && (porPlato || k === "nollego");
-  const volver = () => (step === "home" ? router.push(`/pedido/${p.numero}`) : paso > 0 ? setPaso(paso - 1) : (setK(null), setPaso(0)));
+  const volver = () => (step === "home" ? volverA(router, `/pedido/${p.numero}`) : paso > 0 ? setPaso(paso - 1) : (setK(null), setPaso(0)));
   const enviar = async () => {
     if (enviando) return;
     setEnviando(true); setError("");
@@ -66,7 +67,7 @@ export function Ayuda({ limpio = false, p, puede, delivery, repone, conFoto, sol
     avisar: [E2("Solo que lo sepan", "Just let them know"), E2("Sin devolución", "No refund")] };
   const conSuFoto = conFoto && !!k && CON_FOTO.has(k);
   if (limpio) return <AyudaNueva {...{ p, es, puede, delivery, step: k ? "det" : "home", keys, R, k, elegir, lineas, sel, setSel, porPlato, opciones: k && k !== "pago" && k !== "otro" ? opciones.map(([v]) => [v, ...OPL[v]!] as [Quiere, string, string]) : [], quiere, setQuiere, txt, setTxt, conSuFoto, foto, setFoto, setSubiendo, error, plazo: E2(`${p.negocio.nombre} responde en ${horasTxt(plazoH, true)}. Si no responde, To’Latino revisa tu caso.`, `${p.negocio.nombre} replies within ${horasTxt(plazoH, false)}. If they don't, To’Latino reviews your case.`) }} ve={(x) => router.push(x)}
-    listo={!enviando && !subiendo && (!porPlato || items.length > 0) && (k !== "otro" || !!txt.trim())} enviando={enviando} enviar={() => void enviar()} volver={() => (k ? (setK(null), setPaso(0)) : router.push(`/pedido/${p.numero}`))} />;
+    listo={!enviando && !subiendo && (!porPlato || items.length > 0) && (k !== "otro" || !!txt.trim())} enviando={enviando} enviar={() => void enviar()} volver={() => (k ? (setK(null), setPaso(0)) : volverA(router, `/pedido/${p.numero}`))} />;
 
   let cuerpo: React.ReactNode;
   if (!puede) cuerpo = (

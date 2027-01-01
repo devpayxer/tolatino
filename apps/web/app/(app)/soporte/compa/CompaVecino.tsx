@@ -6,6 +6,7 @@
    - page  = 2at · pasos guiados en Soporte (/soporte/compa): Una cita o reservación · Un pedido · Un boleto · Un pago o cobro · Mi cuenta.
    Siempre: el aviso de IA con su línea de privacidad, «Con una persona» y la fuente que abre /ayuda/[slug]. Aquí solo se MUESTRA: todo lo
    decide el servidor (acciones-compa.ts → lib/compa). Una acción preparada se confirma con otro toque (otra petición, el id de un uso). */
+import { volverA } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
@@ -214,7 +215,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion, Marco
     {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "underline", textUnderlineOffset: 2 }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
   const frame = (
     <C.CompaFrame lang={es ? "ES" : "EN"} mode={modo} desktop={desk} top={0} title={sheet ? "El Compa" : E2("Ayuda", "Help")} sub={sheet ? E2("ASISTENTE DE IA", "AI ASSISTANT") : E2("TE GUÍA EL COMPA · IA", "EL COMPA GUIDES YOU · AI")}
-      onClose={cerrar} onBack={() => router.push("/soporte")} personLabel={E2("Con una persona", "Talk to a person")} person2Label={E2("Hablar con una persona", "Talk to a person")}
+      onClose={cerrar} onBack={() => volverA(router, "/soporte")} personLabel={E2("Con una persona", "Talk to a person")} person2Label={E2("Hablar con una persona", "Talk to a person")}
       onPerson={() => { if (!busy && !pend && conSesion) persona(); else if (!conSesion) router.push(`/entrar?volver=${encodeURIComponent("/soporte/compa")}`); }}
       disclaimer={disc} bodyRef={body}
       confirm={pend ? { note: E2("EL COMPA LO PREPARÓ · CONFÍRMALO TÚ", "EL COMPA PREPARED IT · YOU CONFIRM"), okLabel: E2("Sí, cancelar la solicitud", "Yes, cancel the request"), noLabel: E2("No, dejarla", "No, keep it"), onOk: confirmar, onNo: dejar } : null}

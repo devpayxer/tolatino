@@ -3,7 +3,7 @@ import { SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { cfgSql } from "./config";
 import { centroSQL, PUNTO_PUBLICO, type Punto } from "./punto";
 import { db } from "./db";
-import { foto } from "./directorio";
+import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { estado, hora12, restoDelEstado } from "./tarjeta";
@@ -58,7 +58,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     subs: string[]; tags: string[]; attrs: Record<string, unknown>; about: Bi | null; founded: number | null; phone: string | null;
     address: string | null; radius: number | null; from_home: boolean; cocina_no: boolean; lat: number | null; lng: number | null; mi: number | null;
     open: boolean; ciudad: string; estado: string; dow: number; hm: string; dia: number; mes: number; logo: string | null; cerrado_hoy: boolean; cerrado_temp: boolean; chat: boolean;
-    st: string; staff_off: boolean; items_free: number;
+    st: string; staff_off: boolean; items_free: number; cat_corto: string | null;
   }>(
     `select b.id, b.category_id as cat, b.city_id as city, b.name, s.plan, s.verified, s.rating_avg::float as rating, s.review_count as reviews,
             ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
@@ -73,7 +73,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
             extract(dow from now() at time zone c.timezone)::int as dow, to_char(now() at time zone c.timezone, 'HH24:MI') as hm,
             extract(day from now() at time zone c.timezone)::int as dia, extract(month from now() at time zone c.timezone)::int as mes,
             b.logo_url as logo, coalesce(b.closed_on = (now() at time zone c.timezone)::date, false) as cerrado_hoy, coalesce(b.temp_closed_until > now(), false) as cerrado_temp,
-            b.status as st, coalesce(b.modules_off, '{}'::jsonb) ? 'staff' as staff_off
+            b.status as st, coalesce(b.modules_off, '{}'::jsonb) ? 'staff' as staff_off,
+            (select x.short->>'es' from categories x where x.id = b.category_id) as cat_corto
        from businesses b join business_stats_cache s on s.business_id = b.id join cities c on c.id = b.city_id
       where b.id = $1 and (b.status = 'active' or ($2::boolean and b.status <> 'merged'))`,
     [id, o?.equipo === true],
@@ -202,6 +203,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     direccion: enCasa ? null : b.address?.replace(/, ([A-Z][a-z]+) PA$/, ", $1, PA") ?? null,
     zona: enCasa && b.radius ? L(`Va a domicilio hasta ${b.radius} mi`, `Comes to you up to ${b.radius} mi`) : null,
     direccionMeta: `${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}, ${b.estado}`,
+    lista: b.cat_corto ? `/c/${slugCat(b.cat_corto)}` : "/negocios", // a dónde va la flecha si se entró directo (lib/volver-atras.ts)
     faqs: faqs.rows, relacionados: enlaces,
     quien: pro ? quienDetras(gente.rows, b.about?.[lang] || b.about?.es || null, b.founded, b.ciudad, b.verified, lang) : null,
     // C-006 · El equipo de la ficha nueva (Pro): quien aceptó salir en la página, el dueño primero (lo mismo que «Quién está detrás»).

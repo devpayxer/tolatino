@@ -3,6 +3,7 @@
    (enviado · tu pre-estimado · hay que verlo · no lo hacen · sin respuesta · reservaste · cancelado), el camino, la respuesta
    del negocio (rango, qué incluye, qué puede cambiarlo, válido 7 días) con «Reservar con este pre-estimado», lo que mandaste
    y, si no lo hacen, otros negocios de la ciudad. Se actualiza solo mientras espera. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { primerNombre } from "@/lib/nombre";
 import { minTxt } from "@/lib/plazo-txt";
@@ -156,7 +157,7 @@ export function Solicitud({ s, es, urg = null, dibs = null }: { s: SolicitudVist
     : ["rng", "see"].includes(st) ? [["bubble", E2("Preguntar algo", "Ask a question"), () => router.push(`/cuenta/mensajes/${d.negocio.id}`)], ["close", E2("Ya no lo necesito", "No longer needed"), () => setSeguro(true)]]
       : st === "ven" ? pedirOtra : st === "exp" ? [["image", E2("Mandarlo otra vez", "Send again"), () => void hacer("reenviar")]] : st === "used" && s.cita ? [["calendar", E2("Ver tu cita", "See your booking"), () => router.push(`/cita/${s.cita}`)]] : [];
   const notaFin = em && auto ? E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves aquí.", "Nothing is charged now. You pay the business when the job is done, at the call-out price shown here.") : em ? E2("Hoy no se cobra nada. Lo que haga falta después de la salida te lo cotizan en la app antes de hacerlo.", "Nothing is charged now. Anything beyond the call-out is quoted in the app before it is done.") : pq ? E2("Son rangos con fotos. El presupuesto por línea sale en la visita y apruebas cada parte.", "Ranges from photos. The line-by-line estimate comes at the visit and you approve each part.") : uno && st === "rng" ? E2("Este es el precio de tu cita. Nada más se hace ni se cobra sin tu OK.", "This is the price of your booking. Nothing else is done or charged without your OK.") : E2("Un rango con fotos no es un precio final. Nada se hace ni se cobra sin tu OK.", "A range from photos is not a final price. Nothing is done or charged without your OK.");
-  const volver = () => router.push(`/n/${d.negocio.id}?tab=svc`), cancelarYa = () => { setSeguro(false); void hacer("cancelar"); };
+  const volver = () => volverA(router, `/n/${d.negocio.id}?tab=svc`), cancelarYa = () => { setSeguro(false); void hacer("cancelar"); };
   if (dibs && em) {
     const llama = (x: (typeof enPie)[number]) => ({ ...x.negocio, dato: `${x.precio ? `${E2("Salida ", "Call-out ")}${dinero(x.precio)}` : visitaCero({}, es).corto}${x.eta ? E2(`, llega en unos ${x.eta} min`, `, about ${x.eta} min`) : ""}` });
     return <UrgLimpia s={s} es={es} auto={auto} k={stE} urg={urg} enCamino={enCamino} acc={acc ?? null} quien={quienCancelo(urg, es)} cierre={mc ? E2(`Motivo: ${mc.es}.`, `Reason: ${mc.en}.`) : null} cabeza={cu ? { t: cu[4], d: cu[5] } : null} noVa={noVa} volver={volver} error={error} ocupado={ocupado} nota={notaFin}

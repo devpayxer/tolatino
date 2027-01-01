@@ -4,6 +4,7 @@
    Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada.
    P-2 · Un encargo con fecha (x.encargo; con él, pagado y caja son false) dice sus estados con su fecha, lo personalizado y qué vuelve al cancelar. Se mira
    ANTES que «se paga en la caja». */
+import { volverA } from "@/lib/volver-atras";
 import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { dineroAlCancelar, notaAlSoltar } from "@/lib/devolucion-cancelar";
@@ -179,7 +180,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
     : camino ? (x.track ? [["truck", E2("Ver el seguimiento", "Track it"), () => window.open(x.track!, "_blank", "noopener"), true]] : [])
     : x.ship && (x.st === "pending" || x.st === "confirmed") ? [["close", E2("Cancelar", "Cancel"), () => setConfirmar(true)]]
     : x.st === "pending" || x.st === "confirmed" ? [["pin", E2("Cómo llegar", "Directions"), llegar], ["close", E2("Cancelar", "Cancel"), () => setConfirmar(true)]]
-      : x.st === "done" ? [] : [["search", E2("Volver a la tienda", "Back to the store"), () => router.push(`/n/${x.biz}?tab=shop`)]];
+      : x.st === "done" ? [] : [["search", E2("Volver a la tienda", "Back to the store"), () => volverA(router, `/n/${x.biz}?tab=shop`)]];
   const vivas = x.lineas.filter((l) => l.st !== "removed");
   let rows: [string, string, boolean][] = [...vivas.map((l): [string, string, boolean] => [`${nm(l.n)}${l.talla ? ` · ${l.talla}` : ""}${l.qty > 1 ? ` × ${l.qty}` : ""}`.toUpperCase(), l.st === "out" ? (l.otra ? `${E2("Te ofrecen la ", "Offered: ")}${l.otra.label}` : E2("No había", "Out")) : dinero(l.total), l.st === "out"]),
     ...(x.ship ? [[E2("CÓMO", "HOW"), E2("Envío a tu casa", "Ship to your home"), false], [E2("A DÓNDE", "WHERE TO"), x.to ?? "—", false], [E2("ENVÍO", "SHIPPING"), x.envio ? dinero(x.envio) : E2("Gratis", "Free"), false], ...(x.tarjeta ? [[E2("TARJETA", "CARD"), x.tarjeta, false]] : [])] as [string, string, boolean][] : []),
@@ -198,7 +199,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
   return (
     <div data-screen-label="APP-NEG-TIENDA-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver a la tienda", "Back to the store")} onClick={() => router.push(`/n/${x.biz}?tab=shop`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver a la tienda", "Back to the store")} onClick={() => volverA(router, `/n/${x.biz}?tab=shop`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{e ? E2("Tu encargo", "Your special order") : E2("Tu apartado", "Your hold")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${e ? E2("ENCARGO #", "ORDER #") : E2("APARTADO #", "HOLD #")}${x.numero} · ${x.bname}`.toUpperCase()}</div></div>
       </div>

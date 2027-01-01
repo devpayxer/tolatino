@@ -64,9 +64,9 @@ export function EstaNoche({ es, ciudad, slides, inicio, Vista }: { es: boolean; 
       {/* ── Teléfono ── */}
       <div data-screen-label="APP-EVT-NOCHE · móvil" className="bg-black lg:hidden">
         <div className="flex items-center justify-between bg-ink px-5 py-3 text-white"><span style={{ font: `700 10px ${MONO}`, letterSpacing: ".18em", color: "var(--tl-mod-events)" }}>{head}</span>{cerrarB}</div>
-        <div ref={caja} className="hs overflow-y-auto" style={{ height: "calc(100dvh - 57px - 43px)", scrollSnapType: "y mandatory" }}>
+        <div ref={caja} className="hs overflow-y-auto" style={{ height: "calc(100dvh - max(57px, var(--cab, 57px)) - 43px)", scrollSnapType: "y mandatory" }}>
           {slides.map((s, n) => (
-            <div key={s.fecha} data-evento={s.id} className="relative overflow-hidden bg-ink text-white" style={{ height: "calc(100dvh - 57px - 43px)", scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+            <div key={s.fecha} data-evento={s.id} className="relative overflow-hidden bg-ink text-white" style={{ height: "calc(100dvh - max(57px, var(--cab, 57px)) - 43px)", scrollSnapAlign: "start", scrollSnapStop: "always" }}>
               {s.img ? <Foto src={s.img} alt="" ancho={540} urgente={n === 0} className="absolute inset-0 block h-full w-full object-cover" /> : null}
               <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(11,14,18,.45),rgba(11,14,18,0) 30%,rgba(11,14,18,0) 45%,rgba(11,14,18,.92) 88%)" }} />
               <div className="absolute left-4 top-3.5 text-white/70" style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".14em" }}>{`${n + 1} / ${slides.length}`}</div>

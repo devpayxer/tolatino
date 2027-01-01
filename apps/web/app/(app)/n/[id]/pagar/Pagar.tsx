@@ -2,6 +2,7 @@
 /* APP-NEG-CHECKOUT · móvil y desktop (prototipo ckVals). Delivery o Pickup: a dónde (tu dirección, o el local), cuándo
    (lo antes posible o una hora de hoy), cómo te lo entregamos y la propina (delivery), cómo pagas (efectivo al recibir o
    en el local) y el resumen. El servidor vuelve a calcular todo al enviar: precios, zona, mínimo, envío y propina. */
+import { volverA } from "@/lib/volver-atras";
 import { decideAceptarSolo } from "@/lib/aceptar-solo";
 import { alergiaValida } from "@/lib/alergia-comun";
 import { ALERGIA_VACIA, AlergiaPedido, type AlergiaEscrita } from "./AlergiaPedido";
@@ -207,7 +208,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   const buscaDrive = !conF && dl && conTarjeta && !!dir && !!cart?.length && (!driveR || driveR.k !== kDrive); // todavía no se sabe: no se envía con un cargo que puede cambiar
   const envioC = OD ? OD.cargo : ENT.fee;
   const total = ENT.total - ENT.fee + envioC - cupOff - (C.tax - taxCup) + tipC + KC.servicio + KC.pequeno;
-  const volver = () => router.push(`/n/${biz}?tab=menu`);
+  const volver = () => volverA(router, `/n/${biz}?tab=menu`);
   const aqui = encodeURIComponent(`/n/${biz}/pagar`);
   // Platos con horario propio (p. ej. almuerzo hasta las 4): se programa hasta media hora antes.
   const hasta = Math.min(99999, ...lines.map((l) => m.items[l.id]?.hasta ?? 99999));

@@ -1,4 +1,5 @@
 "use client";
+import { conVolver, volverA, volviendo } from "@/lib/volver-atras";
 import { vencida as busquedaVencida } from "@/app/_buscar/AvisoBusqueda";
 import { esFallo, conRed } from "@/lib/con-red";
 /* Panel del negocio v2 (To'Latino Panel negocio v2.dc.html): un marco (barra del negocio y pestañas en el teléfono;
@@ -201,7 +202,7 @@ export type Ctx = {
 function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, fog, med, sem, cam, cobros0, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { lim?: MenuLimpio; trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; fog?: FogData; med?: MedData; sem?: SemData; cam?: CamData; cobros0?: import("./CobroTardePanel").CobrosUi | null; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]), yaSeVe = E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now");
-  const router = useRouter(), path = usePathname(), sp = useSearchParams();
+  const ruteador = useRouter(), router = useMemo(() => conVolver(ruteador), [ruteador]), path = usePathname(), sp = useSearchParams();
   const [pending, start] = useTransition();
   // Los botones de fila se sueltan con la lista ya repintada (el refresco va en la misma transición), o si el servidor falló o no contestó (conRed, 30 s, con su aviso).
   useLayoutEffect(() => { filasOcupadas(pending); return () => filasOcupadas(false); }, [pending]);
@@ -261,7 +262,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const verApp = () => { if (soloVer) { nav("/"); return; } if (sinGuardar()) return; apuntarVuelta(); router.push("/"); };
   const vencio = !!sp.get("bv");
   useEffect(() => { if (vencio) toast(busquedaVencida(lang === "es")); }, [vencio]); // eslint-disable-line react-hooks/exhaustive-deps -- S-75: la búsqueda de la dirección ya no abre
-  const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); router.push(q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
+  const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); volverA(router, q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
   // 21 nov · Devuelve si se guardó (true) o no (false), para el paso que guarda en el servidor en cada toque (pasoSrv en packages/ui): manda el
   // siguiente toque cuando este terminó y vuelve al valor del servidor si dijo que no. Quien no lo espera lo ignora, como antes.
   const run = useCallback((f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void): Promise<boolean> => new Promise<boolean>((fin) => {
@@ -306,8 +307,8 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const ctx: Ctx = { lim, consulta: lim ? `?${sp}` : undefined, guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, verPagina, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, med, sem, cam, cobros0, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
-  const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const D = useMemo(() => (ruta.det ? detalle(ctx) : null), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const S = useMemo(() => conVuelta(secciones(ctx)), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => (ruta.det ? conVuelta(detalle(ctx)) : null), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
@@ -695,6 +696,10 @@ function seccionesDe(c: Ctx): Sec {
 }
 
 /* La cita de una urgencia enseña arriba la hora prometida, o por qué ya no va (debajo de su encabezado). */
+/* 1 ene (MT) · La flecha de cada pantalla del panel (`onBack`) vuelve: lo que haga con go, nav o det retrocede o reemplaza, nunca añade una entrada (lib/volver-atras.ts). */
+function conVuelta<S extends { blocks: (Bloque | null | false | undefined)[] } | null>(sec: S): S {
+  return sec && { ...sec, blocks: sec.blocks.map((b) => { const f = b && "onBack" in b ? b.onBack : undefined; return f ? { ...b, onBack: () => volviendo(f) } as Bloque : b; }) };
+}
 function conUrgencia<S extends { blocks: (unknown)[] }>(c: Ctx, sec: S): S {
   const x = c.citas?.det, B = x ? urgenciaCitaBloques(c, x) : [];
   return B.length ? { ...sec, blocks: [sec.blocks[0], ...B, ...sec.blocks.slice(1)] } : sec;

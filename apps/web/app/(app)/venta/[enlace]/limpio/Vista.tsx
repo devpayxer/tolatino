@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (LV, MG) · La venta del Fogón con el dibujo aprobado (interruptor cliente.limpio). Solo pinta lo que le da Venta.tsx: qué hay, cuánto queda, el carrito, el reloj y lo que hace cada botón
    no viven aquí. Como DoorDash y Goldbelly: la portada con la fecha, lo que queda de cada cosa y el pedido siempre a la mano. */
+import { volverA } from "@/lib/volver-atras";
 import { Foto } from "@tolatino/ui";
 import { Hoja, Ic, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { BarraLf, CampoLf, CantidadLf, EstadoLf, OpcionLf, PildoraLf } from "@tolatino/ui/limpio-formas";
@@ -63,7 +64,7 @@ export function VentaLimpia(p: VentaLimpiaDatos) {
   const botonPagar = cesta ? <button type="button" className="lc-gde lf-reparte" onClick={p.pagar}><Partido t={E2("Escoger hora y pagar", "Pick a time and pay")} v={plata(cesta.sub)} sub /></button> : null;
   return (
     <div data-lc="" data-pantalla="FOGON-VENTA" className="lf-raiz"><div className="lf-pag lf-media">
-      <BarraLf t="Fogón" atrasL={E2("Volver", "Back")} onAtras={() => router.push(`/n/${v.negocio.id}`)}><button type="button" className="lc-red" aria-label={E2("Compartir", "Share")} onClick={comparte}><Ic n="comp" /></button></BarraLf>
+      <BarraLf t="Fogón" atrasL={E2("Volver", "Back")} onAtras={() => volverA(router, `/n/${v.negocio.id}`)}><button type="button" className="lc-red" aria-label={E2("Compartir", "Share")} onClick={comparte}><Ic n="comp" /></button></BarraLf>
       <div className="es-fcab">
         <div className="es-port">{v.foto ? <Foto src={v.foto} alt="" ancho={800} /> : <SinFoto n="img" />}</div>
         <div className="es-fdat">

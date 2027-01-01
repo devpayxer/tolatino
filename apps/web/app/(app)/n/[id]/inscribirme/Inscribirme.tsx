@@ -4,6 +4,7 @@
    nota con el aviso de datos médicos) → 2 Grupo (los llenos no se eligen; sin cupo → lista de espera) → 3 Revisa y envía (resumen, cómo se
    paga, tu matrícula en cada caso, bueno saber, plan por escrito que se acepta, avisos). Lo decide el servidor (inscribirme); la pantalla
    solo muestra. Nunca se piden fecha de nacimiento, fotos ni datos médicos del niño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -71,7 +72,7 @@ export function useInscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: Booking
   const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-  const volver = () => router.push(`/n/${b.negocio.id}?tab=svc`);
+  const volver = () => volverA(router, `/n/${b.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado) return;
     if (!yo) return entrar();

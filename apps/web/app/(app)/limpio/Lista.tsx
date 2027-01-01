@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (LV, MF) · La lista de una categoría en la app nueva del cliente, del dibujo aprobado. Recibe LO MISMO que la carcasa de hoy (c/[slug]/Armazon.tsx): el servidor decide filtros, cuentas,
    orden, patrocinados y páginas; aquí todo sigue siendo enlaces. Una sola copia por aparato: la columna de filtros en la computadora, la hoja «Filtros» en el teléfono. */
+import { alTocar, volverAntes } from "@/lib/volver-atras";
 import { bajito, enFrase, Hoja, Ic, Riel, Seccion, type TrazoLc, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import { Foto } from "@tolatino/ui";
@@ -13,7 +14,6 @@ import type { TarjetaL } from "@/lib/tarjetas-limpias";
 import { AnchoCorrecto } from "../c/[slug]/AnchoCorrecto";
 import { BuscarEnCategoria } from "../c/[slug]/BuscarEnCategoria";
 import { EnlaceCat, EnlacePagina } from "../c/[slug]/EnlaceCat";
-import { vinoDeAqui } from "./Pasos";
 import { TarjetaLimpia } from "./Tarjeta";
 
 type Fila = { id: string; label: string; count?: number; marcada?: boolean; href: string; radio?: boolean };
@@ -65,7 +65,7 @@ export function ListaNueva(p: ListaNuevaProps) {
   return (
     <div data-lc="" data-pantalla="APP-NEG-CAT" data-categoria={p.clave} data-vista={movil ? "movil" : "escritorio"} data-mapa={enMapa ? "" : undefined} className="lc-pag lc-lis">
       <AnchoCorrecto movil={movil} /><BuscarEnCategoria ph={p.buscar.ph} slug={p.buscar.slug} label={p.buscar.label} />
-      <div className="lc-ata"><EnlacePagina className="lc-red" href={p.volverHref} aria-label={E2("Volver", "Back")} onClick={(e) => { if (vinoDeAqui()) { e.preventDefault(); router.back(); } }}><Ic n="atras" /></EnlacePagina><h1>{p.titulo}</h1><EnlacePagina className="lc-red lc-tf0" href="/buscar" aria-label={E2("Buscar en todo", "Search everything")}><Ic n="lupa" /></EnlacePagina></div>
+      <div className="lc-ata"><EnlacePagina className="lc-red" href={p.volverHref} aria-label={E2("Volver", "Back")} onClick={(e) => alTocar(e, () => volverAntes(router, p.volverHref))}><Ic n="atras" /></EnlacePagina><h1>{p.titulo}</h1><EnlacePagina className="lc-red lc-tf0" href="/buscar" aria-label={E2("Buscar en todo", "Search everything")}><Ic n="lupa" /></EnlacePagina></div>
       <div className="lc-lisg">
         {movil ? null : <aside className="lc-filc" data-tl="ColumnaFiltros" aria-label={txt.filters}><div className="lc-st"><h2>{txt.filters}</h2>{limpio ? null : <EnlaceCat className="lc-lnk" href={p.limpiarTodo}>{txt.limpiar}</EnlaceCat>}</div><Filtros p={p} /></aside>}
         <div className="lc-lisc" style={{ minWidth: 0 }}>

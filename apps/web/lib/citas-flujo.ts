@@ -4,6 +4,7 @@ import { ES_UNA_SQL, esUna } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { VIAJE_CUMPLIO } from "./viaje-purga";
 import { sinParte, textoParte } from "./partes-vivas";
+import { diaBi } from "./dos-idiomas";
 import { horasTxt, limiteAviso, minTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
@@ -82,11 +83,11 @@ export const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "s
 
 /* ── Avisos ── */
 async function datos(numero: string) {
-  return (await qAcceso<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null; una: boolean; silla: string | null; dom: boolean; neutro: boolean }>({ sistema: "avisos-citas" }, 
+  return (await qAcceso<{ uid: string; biz: string; negocio: string; ymd: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_ymd: string | null; alt_hora: string | null; rubro: string | null; una: boolean; silla: string | null; dom: boolean; neutro: boolean }>({ sistema: "avisos-citas" }, 
     `select o.details->>'rubro' as rubro, ${ES_UNA_SQL("o")} as una, ${OPERACION_DELICADA("o")} as neutro, coalesce(o.details->>'dom' = 'true' and not (o.details ? 'rubro'), false) as dom, o.user_id::text as uid, o.business_id as biz, b.name as negocio,
-            case when o.details->>'cuenta' = 'silla' then (select m.user_id::text from business_members m where m.id = o.member_id and m.kind = 'renter' and m.status = 'active' and m.leaving is null) end as silla, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
+            case when o.details->>'cuenta' = 'silla' then (select m.user_id::text from business_members m where m.id = o.member_id and m.kind = 'renter' and m.status = 'active' and m.leaving is null) end as silla, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as ymd, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce(u.first_name, '') as cliente, coalesce(o.details #>> '{svc,es}', '') as servicio, coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as servicio_en, o.deposit_cents as dep, p.status as pay,
-            to_char((cp.proposed->>'ymd')::date, 'FMDD/FMMM') as alt_dia, to_char((cp.proposed->>'ymd')::date, 'FMMM/FMDD') as alt_dia_en, case when cp.proposed ? 'm' then to_char(make_time(((cp.proposed->>'m')::int / 60), ((cp.proposed->>'m')::int % 60), 0), 'FMHH12:MI AM') end as alt_hora
+            (cp.proposed->>'ymd')::date::text as alt_ymd, case when cp.proposed ? 'm' then to_char(make_time(((cp.proposed->>'m')::int / 60), ((cp.proposed->>'m')::int % 60), 0), 'FMHH12:MI AM') end as alt_hora
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
        left join payments p on p.operation_id = o.id and p.kind = 'deposit'
        left join lateral (select proposed from change_proposals where operation_id = o.id order by id desc limit 1) cp on true
@@ -94,8 +95,7 @@ async function datos(numero: string) {
 }
 /* 25 nov (LAUNCH e) · El día, la hora propuesta y el servicio salen en los dos idiomas (avisos › avisar pone el de quien lo recibe): antes «26/11» (día/mes) y el
    servicio en español también en un aviso en inglés. Guardián avisoUnIdioma. */
-const diaBi = (es: string, en: string): Bi => ({ es, en });
-const altBi = (d: { alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null }): Bi | string => (d.alt_dia && d.alt_hora ? { es: `${d.alt_dia} ${d.alt_hora}`, en: `${d.alt_dia_en} ${d.alt_hora}` } : "");
+const altBi = (d: { alt_ymd: string | null; alt_hora: string | null }): Bi | string => (d.alt_ymd && d.alt_hora ? { es: `${diaBi(d.alt_ymd).es} ${d.alt_hora}`, en: `${diaBi(d.alt_ymd).en} ${d.alt_hora}` } : "");
 /* Doctores (4j · §3): cada aviso tiene su versión neutra (sin consultorio, servicio ni paciente); el que no la tiene no sale. */
 const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sal_cita_ok", cita_no: "sal_cita_no", cita_alt: "sal_cita_alt", cita_exp: "sal_cita_exp", cita_rec: "sal_cita_rec", cita_alt_fin: "sal_cita_alt_fin", cita_sinmarcar: "sal_cita_sinmarcar", cita_sehizo: "sal_cita_sehizo", cita_sehizo2: "sal_cita_sehizo2", cita_dijo_si: "sal_cita_dijo_si", cita_equipo: "sal_cita_equipo", cita_equipo_no: "sal_cita_equipo_no", cita_hablada: "sal_cita_hablada",
   cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_por_asignar: "sal_cita_por_asignar", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow", cita_noshow_fix: "sal_cita_noshow_fix", cita_dep_cobrado: "sal_dep_cobrado", cita_dep_no: "sal_dep_no",
@@ -110,7 +110,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
   if (d.rubro === "salud") { const t = SAL_C[tpl]; if (!t) return; tpl = t; }
   const { avisar } = await import("./avisos");
   const dev = extra.dev ?? "";
-  await avisar(d.uid, tpl, { negocio: d.negocio, dia: diaBi(d.dia, d.dia_en), hora: horaDom(d.hora, d.dom && DICEN_DOM.has(tpl)), dep: money(d.dep), alt: altBi(d), ...extra, dev }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
+  await avisar(d.uid, tpl, { negocio: d.negocio, dia: diaBi(d.ymd), hora: horaDom(d.hora, d.dom && DICEN_DOM.has(tpl)), dep: money(d.dep), alt: altBi(d), ...extra, dev }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
 }
 /* KC (24 dic) · La silla rentada: el depósito está en la cuenta de quien la renta, y es quien sabe si la cita se hizo. Estos avisos le llegan también, con la misma llave (una vez a cada persona). */
 const TAMBIEN_SILLA = new Set(["biz_cita_sehizo", "biz_cita_sehizo2", "biz_cita_cliente_si", "biz_cita_dijo_si", "biz_cita_equipo", "biz_cita_sinmarcar", "biz_cita_hablada", "biz_cita_dep_no"]);
@@ -121,7 +121,7 @@ async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}, o
   if (d.rubro === "salud") { const t = SAL_N[tpl]; if (!t) return; tpl = t; }
   if (d.rubro === "pro" && PRO_N[tpl]) tpl = d.una ? PRO_UNA_N[tpl]! : PRO_N[tpl]!;
   const { avisarNegocio } = await import("./avisos");
-  await avisarNegocio(d.biz, tpl, { cliente: d.cliente, servicio: d.neutro ? SIN_SERVICIO : d.servicio ? svcDom({ es: d.servicio, en: d.servicio_en || d.servicio }, d.dom) : "", dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: "", dinero: "", alt: altBi(d), ...extra }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}), ...(silla ? { tambien: silla } : {}) });
+  await avisarNegocio(d.biz, tpl, { cliente: d.cliente, servicio: d.neutro ? SIN_SERVICIO : d.servicio ? svcDom({ es: d.servicio, en: d.servicio_en || d.servicio }, d.dom) : "", dia: diaBi(d.ymd), hora: d.hora, dep: "", dinero: "", alt: altBi(d), ...extra }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}), ...(silla ? { tambien: silla } : {}) });
 }
 /* HGR-62 · «Listo» en Hogar y en Auto a domicilio: si el cliente no paga nada (la cubre su plan, vuelve por garantía o es gratis, sin nada más aprobado), el aviso no manda «antes de pagar». La misma cuenta que lib/cita-cubierta.ts. */
 const avisoListo = async (opId: string, auto = false): Promise<string> => {
@@ -160,7 +160,7 @@ export async function horaLibre(numero: string) {
      returning id::text, user_id::text as uid`, [o.biz, o.ymd, o.mid])).rows;
   const { avisar } = await import("./avisos");
   const d = new Date(`${o.ymd}T12:00:00Z`);
-  for (const a of L) await avisar(a.uid, "cita_libre", { negocio: o.negocio, dia: { es: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, en: `${d.getUTCMonth() + 1}/${d.getUTCDate()}` } }, { href: `/n/${o.biz}?tab=svc`, ref: ["appointment", numero] });
+  for (const a of L) await avisar(a.uid, "cita_libre", { negocio: o.negocio, dia: diaBi(d.toISOString().slice(0, 10)) }, { href: `/n/${o.biz}?tab=svc`, ref: ["appointment", numero] });
 }
 
 /* 21 dic (Auto D-3, cambio 21) · «Tu carro está entregado» (cita_entregada): una vez por cita (llave cita_entregada:<opId>), después de cobrarLiquidacion. Si hubo cobro
@@ -191,8 +191,8 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.det?.rubro !== "auto" || !["in", "est", "work", "xtra"].includes(o.detail ?? "")) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     const freno = await frenoPorReclamo(c, o.id, "eta"); if (freno) return { ok: false, msg: freno }; // S-85
-    const nuevo = cuando ? (await c.query<{ iso: string | null; ok: boolean; hora: string; dia_es: string; dia_en: string; hoy: boolean }>(
-      `select t::text as iso, (t > now() and t < now() + interval '14 days') as ok, to_char(t at time zone $3, 'FMHH12:MI AM') as hora, to_char(t at time zone $3, 'FMDD/FMMM') as dia_es, to_char(t at time zone $3, 'FMMM/FMDD') as dia_en,
+    const nuevo = cuando ? (await c.query<{ iso: string | null; ok: boolean; hora: string; dia_es: string; dia_en: string; ymd: string; hoy: boolean }>(
+      `select t::text as iso, (t > now() and t < now() + interval '14 days') as ok, to_char(t at time zone $3, 'FMHH12:MI AM') as hora, to_char(t at time zone $3, 'FMDD/FMMM') as dia_es, to_char(t at time zone $3, 'FMMM/FMDD') as dia_en, to_char(t at time zone $3, 'YYYY-MM-DD') as ymd,
               (t at time zone $3)::date = (now() at time zone $3)::date as hoy
          from (select (($1::date + make_interval(mins => $2::int)) at time zone $3) as t) x`, [cuando.ymd, cuando.m, o.tz])).rows[0]! : null;
     if (nuevo && !nuevo.ok) return no("Pon una hora que todavía no pasó, dentro de los próximos 14 días.", "Pick a time that has not passed yet, within the next 14 days.");
@@ -205,7 +205,7 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
       await c.query(`update operations set details = details || jsonb_build_object('eta_n', $2::int) where id = $1::bigint`, [o.id, antes.n + 1]);
       // La llave lleva el número de aviso (revisión de D, hallazgo 4): volver a una hora ya avisada (3:00 → 5:00 → 3:00) sí avisa; un reintento de la
       // misma acción no la repite porque «valor === antes.v» sale antes.
-      envio = { llave: `cita_eta:${o.id}:${valor}:${antes.n + 1}`, hora: nuevo.hoy ? { es: nuevo.hora, en: nuevo.hora } : { es: `${nuevo.hora} del ${nuevo.dia_es}`, en: `${nuevo.hora} on ${nuevo.dia_en}` } };
+      envio = { llave: `cita_eta:${o.id}:${valor}:${antes.n + 1}`, hora: nuevo.hoy ? { es: nuevo.hora, en: nuevo.hora } : { es: `${nuevo.hora} del ${diaBi(nuevo.ymd).es}`, en: `${nuevo.hora} on ${diaBi(nuevo.ymd).en}` } };
     }
     return { ok: true };
   });
@@ -240,7 +240,7 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   for (const x of seg) {
     await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'cancelled', 'system', $2::jsonb)`, [x.id, JSON.stringify({ es: "No eligió a tiempo: se liberó la hora", en: "Did not choose in time: the time was released" })]);
     const d = await datos(x.number);
-    if (d) { const { avisar } = await import("./avisos"); await avisar(d.uid, "sal_cita_seg_fin", { dia: diaBi(d.dia, d.dia_en) }, { href: `/cita/${x.number}`, ref: ["appointment", x.number] }); }
+    if (d) { const { avisar } = await import("./avisos"); await avisar(d.uid, "sal_cita_seg_fin", { dia: diaBi(d.ymd) }, { href: `/cita/${x.number}`, ref: ["appointment", x.number] }); }
     const L = await saldar(llaveSalida(x.number)); if (!L.length) await dicho(llaveSalida(x.number)); // Doctores no cobra depósito en la app: si hubo dinero, lo dice el barrido
   }
   // «Otra hora» sin respuesta del cliente en su plazo: no hay cita. Toma primero la cita y después la propuesta, como quien acepta: así no se traban, y si la persona la está
@@ -745,8 +745,8 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         [o.id, sin, JSON.stringify(o.det?.precioSin ?? (gratis ? { es: "Gratis", en: "Free" } : { es: L ? (esc ? `Desde ${L} · SEGÚN TUS INGRESOS` : `${L} · SIN SEGURO`) : "Pregunta el precio · SIN SEGURO", en: L ? (esc ? `From ${L} · INCOME-BASED` : `${L} · UNINSURED`) : "Ask the price · UNINSURED" }))]);
       await ev(c, o.id, "accepted", "user", userId, { es: "Sigue con el precio sin seguro", en: "Continues at the uninsured price" });
       despues = async () => { const d = await datos(numero); if (!d) return; const { avisar, avisarNegocio } = await import("./avisos");
-        await avisarNegocio(d.biz, "biz_sal_seg_ok", { dia: diaBi(d.dia, d.dia_en), hora: d.hora }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
-        await avisar(d.uid, "sal_cita_ok", { dia: diaBi(d.dia, d.dia_en), hora: d.hora }, { href: `/cita/${numero}`, ref: ["appointment", numero] }); };
+        await avisarNegocio(d.biz, "biz_sal_seg_ok", { dia: diaBi(d.ymd), hora: d.hora }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
+        await avisar(d.uid, "sal_cita_ok", { dia: diaBi(d.ymd), hora: d.hora }, { href: `/cita/${numero}`, ref: ["appointment", numero] }); };
       return { ok: true };
     }
     /* «No llegó» (solo a domicilio, pasados los minutos de Configuración desde el fin de la franja): sale igual que cancelar, y vuelve todo lo pagado. Pasado ese momento,
@@ -864,7 +864,7 @@ export async function avisarCambioPedido(numero: string) {
     `select p.proposed->>'ymd' as ymd, (p.proposed->>'m')::int as m, greatest(1, ceil(extract(epoch from p.respond_by - now()) / 60))::int as min
        from change_proposals p join operations o on o.id = p.operation_id where o.number = $1 and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1`, [numero])).rows[0];
   if (!p) return;
-  await avisarNeg(numero, "biz_cita_chg", { dia: { es: `${Number(p.ymd.slice(8))}/${Number(p.ymd.slice(5, 7))}`, en: `${Number(p.ymd.slice(5, 7))}/${Number(p.ymd.slice(8))}` }, hora: horaL(p.m), min: p.min, ...(await venceDeAviso(numero)) });
+  await avisarNeg(numero, "biz_cita_chg", { dia: diaBi(p.ymd), hora: horaL(p.m), min: p.min, ...(await venceDeAviso(numero)) });
 }
 
 /* BEL-3 · El cambio quedó guardado solo: el negocio lo sabe, con la hora y la persona que quedaron. */

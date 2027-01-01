@@ -45,6 +45,10 @@ const casos = [
   ['pushSoloServiciosConocidos', CR, '["certs.apple.com", "www.apple.com", ...(env("PASES_AIA_HOSTS")', '["certs.apple.com", "www.apple.com", "otro.example.com", ...(env("PASES_AIA_HOSTS")'],
   // rutasVivas (ampliado: rutas de API con [param])
   ['rutasVivas', W, '`/api/pases/apple/${code}`', '`/api/pases/manzana/${code}`'],
+  // rutasVivas (1 ene: la flecha; el destino de volverA y el «siNada» de volverAntes, literales, con ${…} y en un «??» o ternario)
+  ['rutasVivas', 'apps/web/app/(app)/ayuda/limpio/Centro.tsx', 'volverA(router, "/soporte")', 'volverA(router, "/soporte-viejo")'],
+  ['rutasVivas', 'apps/web/app/(app)/semana/limpio/Cocinas.tsx', 'volverAntes(router, "/c/comida")', 'volverAntes(router, "/categoria/comida")'],
+  ['rutasVivas', 'apps/web/lib/volver-atras.ts', 'volverAntes(r, arriba ?? "/cuenta",', 'volverAntes(r, arriba ?? "/mi-cuenta",'],
 ];
 const crear = [
   ['paseSigueAlBoleto', 'apps/web/lib/pases-otro.ts', 'import "server-only";\nimport { tx } from "./db";\nexport async function anularOtro(id: string) { await tx(async (c) => { await c.query(`update tickets set status = \'void\', void_reason = \'x\' where id = $1::bigint`, [id]); }); }\n'],

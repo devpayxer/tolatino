@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · El pre-estimado con fotos en el diseño nuevo (cliente.limpio): tu carro o tu casa, qué pasa, las fotos y para cuándo. Como Thumbtack (fotos y preguntas cortas antes de un precio) y
    Housecall Pro (gratis, sin compromiso). Solo pinta: lo que falta y lo que se envía salen de usePreEstimado. */
+import { volverA } from "@/lib/volver-atras";
 import { useState } from "react";
 import { AvisoLf } from "@tolatino/ui/limpio-formas";
 import { Flujo, NotaL, QueEs, Tramo } from "../limpio/Flujo";
@@ -29,7 +30,7 @@ export function PreEstimadoL(p: PropsPreEstimado) {
     <Tramo t={E2("¿Para cuándo?", "When do you need it?")}><UnaL l={E2("¿Para cuándo?", "When do you need it?")} L={v.WHEN.map(([k, t, d]) => ({ k, t, d: k === "nada" ? d : undefined, on: toco && v.cuando === k, al: () => { setToco(true); v.setCuando(k); } }))} /></Tramo></>;
   const como = <GratisL es={es} pasos={[E2(`Contesta en unas ${v.resp}, en horario de trabajo`, `They reply in about ${v.resp}, during work hours`), E2("Te da un precio, de cuánto a cuánto", "You get a price range"), E2("Si te gusta, reservas. Vale 7 días", "If you like it, you book. Good for 7 days")]}
     leg={E2("Es un rango, no el precio final: con fotos no se ve todo. Nada se hace ni se cobra sin tu OK.", "It is a range, not the final price: photos do not show everything. Nothing is done or charged without your OK.")} />;
-  return <Flujo media es={es} pantalla={pant} etiqueta={pant} barraEtiqueta="Pre-estimado · barra" titulo={T} volver={() => v.router.push(`/n/${op.negocio.id}?tab=svc`)} error={v.error} izq={izq} lado={como}
+  return <Flujo media es={es} pantalla={pant} etiqueta={pant} barraEtiqueta="Pre-estimado · barra" titulo={T} volver={() => volverA(v.router, `/n/${op.negocio.id}?tab=svc`)} error={v.error} izq={izq} lado={como}
     barra={{ cta: v.ocupado ? E2("Enviando…", "Sending…") : E2("Pedir el precio", "Ask for the price"), al: () => void v.enviar(), off: v.miss.length > 0 || !toco || v.ocupado, falta: v.miss.length ? corto(v.miss[0]) : toco ? null : E2("Escoge para cuándo", "Choose when") }}
     capas={<><HojaVehiculoL v={v.v} vin={v.pideVin} /><HojaCasaL v={v.v} /></>} />;
 }

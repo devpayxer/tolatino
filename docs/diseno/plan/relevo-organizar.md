@@ -1,0 +1,77 @@
+# Relevo de la sesión que organiza (1 ene 2027, 17:00 UTC)
+
+_Lo lee la sesión que organiza al empezar o tras un `/clear`. El repo es público: aquí no hay datos privados, llaves ni huecos de seguridad; eso va en los mensajes y en el documento privado del fundador._
+
+## Tu trabajo
+Hablas con el fundador (español sencillo, corto, una pregunta a la vez; trabaja desde el teléfono), repartes a otras sesiones, revisas y anotas sus decisiones en `docs/DECISIONES.md`. Casi no programas. Rama `claude/magical-wright-5j9zs8`, desde el 1 ene; sale de `main` y trae los documentos de la anterior, `claude/vibrant-franklin-krutwa`, que ya no se usa (solo empujar ahí, sin forzar; nunca a `main` ni `pruebas` a mano).
+Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pendientes. Solo si hace falta: `cliente-nuevo.md`, `panel-nuevo.md`, `comida-pedidos-con-fecha.md`, `docs/VELOCIDAD.md`.
+- **El modelo aprobado manda (MJ, MK):** nada nuevo que aprobar, textos palabra por palabra; las funciones de hoy no se pierden. Le molesta el gasto de tokens.
+- **Cada tarea grande, en sesión nueva (MP).** Los carriles de hoy solo cierran lo suyo.
+- Las sesiones se encuentran con `list_sessions` (`children: true`, por título) y se les escribe con `send_message`. Mensajes solo si cambian lo que el otro hace. Desde aquí no se puede compactar otra sesión.
+- Si es una sesión nueva y no un `/clear`: avisar a los carriles vivos de la dirección nueva.
+
+## Dónde estamos
+- Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803 en marcha desde las 16:41 UTC; la anterior, 53113886390, en verde.
+- **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
+- **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
+- Siguiente libre: fila **NE**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+
+## Quién lleva qué
+| Carril (título en la lista) | Rama | Estado y qué se espera |
+|---|---|---|
+| Cliente nuevo · sección 1 | `claude/carril-cliente` | CERRADA en ef77d4558. Quieta hasta que salga la 21. Relevo: `cliente-nuevo-seccion-1.md` |
+| Cliente nuevo · A (2 y 5) | `claude/carril-cliente-negocio` | CERRADAS en 605b1e0f7, dada a Integración (09:16). Quieta |
+| Cliente nuevo · B (3, luego 6) | `claude/carril-cliente-pedidos` | CERRADAS la 3 y la 6 en 259c49f05 (SÍ de Revisión y de Sonnet), dadas a Integración (11:05). Quieta: «No ha llegado nadie» (sus pantallas) va en sesión nueva. Capturas de la 6: https://claude.ai/artifact/LsSSkFUREcHhPcLsUZks8q |
+| Cliente nuevo · C (4 y 7) | `claude/carril-cliente-comunidad` | CERRADAS en 268b54324, con el SÍ de Sonnet al correo; dada a Integración (07:40). Quieta |
+| Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
+| Integración | `claude/integracion` | la 22 y la 23, SERVIDAS. Libre; espera lo que entre en la 24 |
+| C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
+| Velocidad de la app nueva | `claude/carril-velocidad` | CERRADA: servida en la 23 |
+| Productos | — | vigila la corrida de `main` |
+| Ayuda de Comida, motor (NA, NG, NN) | `claude/carril-comida-ayuda` | sesión nueva del 1 ene; migraciones 1513 a 1519; primero su plan de una página, revisado antes de construir; nace apagado |
+| Comida 3 y 4 | `claude/carril-comida-3`, `claude/carril-comida-4` | SERVIDAS en la 22 y la 23, apagadas y sin pantallas (sus dibujos no están aprobados). CERRADAS |
+| Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
+
+
+## Paquetes, uno a la vez
+- **20:** servida.
+- **21:** ef77d4558 (1), 268b54324 (4 y 7), las finales de 2 y 5 y de 3, el panel, S-155, y de esta rama las filas MN, MO y MP con las líneas de `CLAUDE.md` y `VELOCIDAD.md`. Integración ya tiene la 1 y las 4 y 7. Al unir: conservar e77f9df70 entero, regenerar `pruebas/reparto.json`, `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`; el título de S-154 en la rama de Cliente C no pasa a `main`; `ayuda2i` depende de la hora (LAUNCH). Una verificación completa común (MG).
+- **Hecho el 31 dic (sandbox = 249f6475a, 23:40 UTC):** el 500 de `/negocios` y Buscar, las fotos de Inicio a su medida (de 15 a 0,9 MB) y el logo del sitio (MS). Sigue la 22 (montada encima por Integración; sale con main en verde: 53055988955). Lo demás de velocidad y de fotos, en LAUNCH (→ 23). `hoy-sin-datos` es la quinta prueba que no pasa con el interruptor encendido (→ 23).
+- **22:** SERVIDA el 1 ene a las 07:25 UTC (d1ef521d7, 957 migraciones): Comida 3 y 4, apagadas, y «No ha llegado nadie».
+- **23:** SERVIDA el 1 ene a las 12:22 UTC (8a1231b5d): velocidad, S-156 y S-157. Medido en el sandbox a las 12:30, ya sin la carga del despliegue, dos o más tomas: Fiestas 0,22–0,36 s, Transporte 0,19–0,25, Negocios 0,17–0,24, Doctores 0,16–0,19, Buscar 0,16–0,24 (ayer, 0,5–1,8). Justo tras publicar sale más lento: medir pasados unos minutos. Falta contar `business_owner_dudas` por motivo: desde fuera no se puede; va con su lista en el Super Admin (LAUNCH).
+- **24:** carril «Paquete 24», rama `claude/carril-paquete-24` (sale de la rama de la que organiza, así que lleva también estos documentos). Lleva los ajustes del fundador a las pantallas del cliente, las cinco pruebas del interruptor, las fechas de los avisos y las dos demos que no cargan (LAUNCH).
+- Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
+
+- **Ajustes del 1 ene (MT):** la flecha de volver y la cabecera siempre visible (OK a las capturas, MX: se extiende a todas las pantallas del cliente); carril `claude/carril-volver-cabecera`, va en la 24.
+
+## Comparaciones modelo | construido
+Panel https://claude.ai/artifact/EhLuNkm6PrN1YQJo2qoJWr · 1 https://claude.ai/artifact/5g8hkLrvy2t2Wqi6hQQz7J · 2 y 5 https://claude.ai/artifact/GQqbGwkSBHCKs3YQGGGxTC · 3 https://claude.ai/artifact/5LPqKQ9mUfnQK1HQkzQ7gc · 4 y 7 https://claude.ai/artifact/Vb3nNN3g14ncNMqMsAb3Z1
+Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel https://claude.ai/artifact/3BR39AuQctNYKqwFmyR7G4
+
+## Lo que sigue
+1. La 24: el carril la prepara, Integración la verifica y la sube.
+2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino, recoger y entregado, aprobada, NM, se conecta con la 1; 1c, la ayuda, aprobada, NN; devolución al instante aprobada, NA: motor en sesión propia, Opus con plan antes, tras el OK al dibujo). Después, recorrido final de Comida.
+   Mobbin conectado (NE; uso en HERRAMIENTAS). Mesa QR ya dibujada en borrador con la regla vieja (falta ND): no se enseña aún.
+   **NL: solo Comida hasta cerrarla**, después una por una. El orden único está en `docs/diseno/plan/comida-cierre.md` (borrador; falta el OK del fundador a su sección 3).
+   **Inventarios (NI, NJ, NK):** todos los procesos de las dos mejores apps por categoría, cliente y panel, contra lo nuestro; orden y estado en `docs/diseno/referencia/inventarios-indice.md`. Máximo 3 ayudantes a la vez; no se cierra una categoría con un proceso sin hacer o sin decisión.
+   Recorridos enteros para copiar (NF): `docs/diseno/referencia/recorridos-comida.md`, `-belleza.md`, `-tiendas.md`. Lo marcado «nuevo» o CAMBIA REGLA se pregunta de uno en uno (ya decididos: NG, recoger antes de cancelar; NH, pedido en la pantalla bloqueada, al terminar las pantallas de Comida). Las demás categorías, antes de dibujar cada una. No hallado en Mobbin: escoger los platos que faltan (sirven las capturas del fundador, MZ), Toast, y la ficha de clienta del salón.
+   Ideas de las grandes apps ya escritas (NC): `docs/diseno/referencia/ideas-grandes-apps-comida.md` y `-belleza.md`. Ya decidido: tarjeta guardada en la mesa (ND; cambia el motor, es dinero). Por decidir, de una en una: monto propio al dividir (Q4); subir personas pasado el plazo (C11, C12); en Belleza, apartar unos minutos la hora al avisar en la lista de espera, y plazo para marcar «No llegó».
+3. Belleza (KY, dos partes) y paquetes 2 a 4 del panel (con los ajustes de MO en una tanda). Cada uno en sesión nueva.
+
+## Lo que espera al fundador (de uno en uno, sin prisa)
+Probar Fogón, pastel, comida por semana y camión · lista de 66 pantallas · pantallas de «No ha llegado nadie» y probar «Llamar» en su iPhone; la regla del depósito ya se le contó (REVISION) · correo del dominio y después la cuenta de Apple.
+
+Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer después de terminar el curso (regla de hoy, sin cambiar); contárselo sin prisa.
+- **Al vender un negocio, ¿los clientes y sus notas pasan al dueño nuevo?** (se le pregunta con las pantallas de Comida 4; todo está apagado). La fila VIII dice que la historia de clientes se queda con el negocio; Comida 4 (1511) enseña solo los del dueño de hoy, y por prudencia tampoco enseña las notas. Nada se borra: se cambia en un sitio según lo que diga. El dinero no entra en la pregunta: es de cada dueño (KB, 3). La misma respuesta vale para el archivo de datos del negocio. S-156 (migración 1474) y S-157 (1475): las lleva Comida 4 y van en la 23, no en la 22; el detalle, en los mensajes y en el documento privado.
+- **Evento de Comida cuyo resto nunca se pudo intentar cobrar** (el negocio perdió su cuenta de cobro; se le pregunta con las pantallas de Comida 3, apagado): hoy se cancela solo a su hora y vuelve todo, depósito incluido, aunque el negocio ya haya cocinado. Recomendado: avisar al negocio y al equipo unas horas antes y cancelar solo como último paso. Comida 3 va en la 22 con 7d17dc39a.
+
+## Lo que el diseño nuevo no dibuja (hallado en el paquete 24, 1 ene; LV: quitar algo necesita el OK del fundador)
+Hoy en el barrio: la etiqueta del tipo, «1/3» y la pestaña «Conversación» (teléfono). Novedades de la ficha: «quedan N h». Muro: «Fijada». Ajustes: la nota «SOLO EN LA APP». Apartados: «Cómo llegar» y «Ver el negocio» ya no salen en la lista (sí al abrir el apartado). Recomendado: volver a ponerlas, con las piezas aprobadas. Sin comprobar en pantalla por esta sesión.
+Para el paquete 25: los demás avisos con fecha en números (`reservas`, `mesa-garantia`, `mesa-espera`, `total-escrito`, `ayuda-compra`, `canales/barrido`, `chofer`, `evt-liquidacion`, `evt-admin`, `comision-aviso`, y el historial de la cita); un negocio de cajas dice «incluye lo que dice cada viaje».
+
+## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
+- Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
+- Mesa con QR: se paga al final · una cuenta sin pagar no deja pedir de nuevo en ese negocio hasta que se cierre · un resto de menos de $0.50 se perdona.
+- Pedir para otra persona: no se le escribe, y sus datos se borran a los 30 días de cerrado el pedido.
+- Cash App: hecha y apagada; no se enciende sin probarla con la cuenta real de Stripe y si sirve con el reparto al negocio.
+- Cierre de Comida (`comida.cierre`, apagada): un pedido que sigue en cocina justo antes de las 4 AM y va a estar listo después cae en el cierre del día siguiente; el de esa noche no lo avisa. Hallado el 1 ene; decidir con las pantallas de Comida 3 y 4.

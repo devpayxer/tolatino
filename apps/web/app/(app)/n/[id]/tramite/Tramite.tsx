@@ -2,6 +2,7 @@
 /* APP-NEG-PRO-BOOKING · móvil y desktop (neg-pro-flow.js): 1 Tu trámite (¿puede hacerlo por ley?, cómo quieres la consulta,
    tu situación, nota) → 2 Día y hora (con quién: con su licencia) → 3 Revisa y envía (hoy $0; cómo se paga según la forma de
    cobrar; nadie te garantiza un resultado). Nada se cobra en la app. El servidor decide horas y precio. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -59,7 +60,7 @@ export function useTramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: Pr
   const ok0 = !!modo && !sinElegir, ok1 = hSel != null, listo = ok0 && ok1, okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const falta = !modo ? una ? E2("Elige cómo quieres la cita", "Choose how you want the appointment") : E2("Elige cómo quieres la consulta", "Choose how you want the consultation") : !O ? E2("Esa combinación no se puede pedir en línea", "That combination can’t be booked online") : O.falta !== null ? E2(`Elige: ${nm(grupos[O.falta]!.t)}`, `Choose: ${nm(grupos[O.falta]!.t)}`) : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-  const volver = () => router.push(`/n/${pp.negocio.id}?tab=svc`);
+  const volver = () => volverA(router, `/n/${pp.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();

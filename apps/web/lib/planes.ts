@@ -1,4 +1,5 @@
 import "server-only";
+import { diaBi } from "./dos-idiomas";
 import { lineaCobro, type CobroPlan } from "./plan-cobro-texto";
 import { soloCobros } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
@@ -28,8 +29,6 @@ import { fijarTarjeta, noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva"
    - Todo lo hace el barrido (idempotente: un cobro por período con `idem`); corre al abrir el plan o el panel. */
 type Q = PoolClient | ReturnType<typeof db>;
 type Bi = { es: string; en: string };
-/* «21/11» · «11/21»: el día y el mes de una fecha YMD, en el orden de cada idioma (avisos › avisar pone el de quien lo recibe). */
-const diaMes = (ymd: string): Bi => { const d = new Date(`${ymd}T12:00:00Z`); return { es: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, en: `${d.getUTCMonth() + 1}/${d.getUTCDate()}` }; };
 type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean };
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/, NUM = /^PL-\d{1,10}$/;
@@ -173,7 +172,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
   }).catch((e): Res<{ numero: string; bajo?: number }> => (e as { constraint?: string } | null)?.constraint === "plan_casa_viva" // H-7 (0840) · quitó la casa mientras contrataba: no quedó nada
     ? no("Esa casa ya no está. Elige otra.", "That home is gone. Pick another.") : sinParte("cliente")(e)); // Decisión DE
   if (r.ok && aviso) {
-    const a = aviso as { negocio: string; nombre: string; plan: Bi; dia: string; cliente: string | null }, av = await import("./avisos"), diaL = diaMes(a.dia);
+    const a = aviso as { negocio: string; nombre: string; plan: Bi; dia: string; cliente: string | null }, av = await import("./avisos"), diaL = diaBi(a.dia);
     await av.avisar(userId, "plan_activo", { plan: a.plan, negocio: a.nombre, dia: diaL }, { href: `/plan/${r.numero}`, ref: ["plan", r.numero] });
     await av.avisarNegocio(a.negocio, "biz_plan_nuevo", { cliente: a.cliente ?? { es: "Un cliente", en: "A customer" }, plan: a.plan, dia: diaL }, { href: `/panel/${a.negocio}/hoy`, ref: ["plan", r.numero] });
   }
@@ -525,7 +524,7 @@ export async function mesesAlDia(c: PoolClient, x: { id: string; numero: string 
   // Pagada, vencida y nadie dijo si se dio (caso 6): se repone antes de cuadrar los meses. Sus avisos, con lo que el plan debe.
   const L = (await conMeses(c, x.id)) ? await (await candadoCitas(c, x.id), (await import("./plan-botones")).reponerCalladas(c, x.id)) : [];
   for (const v of L) await debeAvisos(c, x.id, v.num, v.rep.dia ? "plan_repone" : v.rep.dev || v.rep.sinCobro ? "plan_no_repone" : "plan_sin_fecha", v.rep.dia ? "biz_plan_cambio" : "biz_plan_no_repone", v.dia,
-    v.rep.dia ? { es: `la visita del ${diaMes(v.dia).es} venció sin marcar y se repone el ${diaMes(v.rep.dia).es}`, en: `the ${diaMes(v.dia).en} visit expired unmarked and is made up on ${diaMes(v.rep.dia).en}` } : v.rep.dev || v.rep.sinCobro ? await loQuePasa(v.rep, c) : { es: "Lo revisa To'Latino.", en: "To'Latino reviews it." }, v.rep.dia);
+    v.rep.dia ? { es: `la visita del ${diaBi(v.dia).es} venció sin marcar y se repone el ${diaBi(v.rep.dia).es}`, en: `the ${diaBi(v.dia).en} visit expired unmarked and is made up on ${diaBi(v.rep.dia).en}` } : v.rep.dev || v.rep.sinCobro ? await loQuePasa(v.rep, c) : { es: "Lo revisa To'Latino.", en: "To'Latino reviews it." }, v.rep.dia);
   return alDia(c, x.id, (fecha) => visitaSiDeja(c, x.numero, fecha, entorno));
 }
 async function unPlan(x: { id: string; numero: string; city: string }, entorno: string): Promise<void> {
@@ -585,7 +584,7 @@ async function volverDePausa(x: { id: string; numero: string }, hoy: string): Pr
     while (next < hoy) next = siguienteVisita(next, w.dow, w.nth, w.meses);
     const plan: Bi = { es: w.plan, en: w.plan_en }, llave = `plan_vuelve:${x.id}:${w.hasta}`;
     const debe: AvisosPlan | null = avisa && cobro && (w.meses?.length || cobro !== w.cobro) ? { desde: new Date().toISOString(), avisos: [
-      { a: "u", quien: w0.uid, tpl: "plan_vuelve", v: { plan, dia: diaMes(next), cobro: diaMes(cobro) }, href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: llave },
+      { a: "u", quien: w0.uid, tpl: "plan_vuelve", v: { plan, dia: diaBi(next), cobro: diaBi(cobro) }, href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: llave },
       { a: "b", quien: w0.biz, tpl: "biz_plan_cambio", v: { cliente: w.cl ?? { es: "El cliente", en: "The customer" }, plan, que: { es: "terminó la pausa y su plan sigue; los meses en pausa no se cobran", en: "the pause ended and the plan continues; the paused months are not charged" } }, href: `/panel/${w0.biz}/hoy`, ref: ["plan", x.numero], unaVez: llave }] } : null;
     if (cobro && cobro !== w.cobro) perd = await perdonadas(c, x.id, cobro);
     await c.query(`update plan_subscriptions set status = 'active', paused_until = null, next_charge_on = $2::date, notice_owed = coalesce($3::jsonb, notice_owed), updated_at = now() where id = $1::bigint`, [x.id, cobro, debe ? JSON.stringify(debe) : null]);
@@ -723,8 +722,8 @@ async function avisaQuitadas(c: PoolClient, subId: string, L: { num: string; dia
       from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id join users u on u.id = s.user_id where s.id = $1::bigint`, [subId])).rows[0]!;
   const plan: Bi = { es: n.plan, en: n.plan_en }, ref: [string, string] = ["plan", n.num];
   const avisos = L.flatMap((v): AvisosPlan["avisos"] => [
-    { a: "u", quien: n.uid, tpl: "plan_visita_quitada", v: { plan, negocio: n.negocio, dia: diaMes(v.dia) }, href: `/plan/${n.num}`, ref, unaVez: `plan_visita_quitada:${v.num}` },
-    { a: "b", quien: n.biz, tpl: "biz_plan_visita_quitada", v: { cliente: n.cl ?? { es: "un cliente", en: "a customer" }, plan, dia: diaMes(v.dia) }, href: `/panel/${n.biz}/hoy`, ref, unaVez: `plan_visita_quitada:${v.num}` }]);
+    { a: "u", quien: n.uid, tpl: "plan_visita_quitada", v: { plan, negocio: n.negocio, dia: diaBi(v.dia) }, href: `/plan/${n.num}`, ref, unaVez: `plan_visita_quitada:${v.num}` },
+    { a: "b", quien: n.biz, tpl: "biz_plan_visita_quitada", v: { cliente: n.cl ?? { es: "un cliente", en: "a customer" }, plan, dia: diaBi(v.dia) }, href: `/panel/${n.biz}/hoy`, ref, unaVez: `plan_visita_quitada:${v.num}` }]);
   await sumaAvisos(c, subId, avisos);
 }
 const sumaAvisos = (c: PoolClient, subId: string, avisos: AvisosPlan["avisos"]) => c.query(`update plan_subscriptions set notice_owed = case when notice_owed is null then $2::jsonb else jsonb_set(notice_owed, '{avisos}', coalesce(notice_owed->'avisos', '[]'::jsonb) || ($2::jsonb->'avisos')) end where id = $1::bigint`,
@@ -733,8 +732,8 @@ const sumaAvisos = (c: PoolClient, subId: string, avisos: AvisosPlan["avisos"]) 
 async function debeAvisos(c: PoolClient, subId: string, cita: string, tplU: string, tplB: string, dia: string, sigue: Bi, nueva: string | null): Promise<void> {
   const n = (await c.query<{ num: string; uid: string; biz: string; negocio: string; plan: string; plan_en: string; cl: string | null }>(`select o.number as num, s.user_id::text as uid, s.business_id as biz, b.name as negocio, o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, nullif(u.first_name, '') as cl
       from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id join users u on u.id = s.user_id where s.id = $1::bigint`, [subId])).rows[0]!, plan: Bi = { es: n.plan, en: n.plan_en }, ref: [string, string] = ["appointment", cita];
-  await sumaAvisos(c, subId, [{ a: "u", quien: n.uid, tpl: tplU, v: { negocio: n.negocio, dia: diaMes(dia), plan, sigue, ...(nueva ? { nueva: diaLargo(nueva) } : {}) }, href: `/cita/${cita}`, ref, unaVez: `${tplU}:${cita}` },
-    { a: "b", quien: n.biz, tpl: tplB, v: { cliente: n.cl ?? { es: "un cliente", en: "a customer" }, plan, dia: diaMes(dia), que: sigue, sigue }, href: `/panel/${n.biz}/hoy?det=cita:${cita}`, ref, unaVez: `${tplB}:${cita}` }]);
+  await sumaAvisos(c, subId, [{ a: "u", quien: n.uid, tpl: tplU, v: { negocio: n.negocio, dia: diaBi(dia), plan, sigue, ...(nueva ? { nueva: diaLargo(nueva) } : {}) }, href: `/cita/${cita}`, ref, unaVez: `${tplU}:${cita}` },
+    { a: "b", quien: n.biz, tpl: tplB, v: { cliente: n.cl ?? { es: "un cliente", en: "a customer" }, plan, dia: diaBi(dia), que: sigue, sigue }, href: `/panel/${n.biz}/hoy?det=cita:${cita}`, ref, unaVez: `${tplB}:${cita}` }]);
 }
 /* El negocio volvió: el plan sigue como «Reanudar» (la próxima visita después de hoy y su cobro ese día; lo que estuvo parado no se cobra) y al cliente le llega
    plan_sigue. S-46 · También el que esperaba a su servicio. Una vez (where pause_reason; la base la borra al salir de la pausa). */
@@ -750,7 +749,7 @@ async function seguirPlanDelNegocio(x: { id: string; numero: string }, hoy: stri
     await pararSinMarcar(c, x.id);
     await mesesAlDia(c, x, ENTORNO); // otra vez al volver, antes de que toque ningún cobro: también la del plan que se paró sin pasar por planFrenado
     const next = siguienteVisita(hoy, w.dow, w.nth, w.meses);
-    const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [{ a: "u", quien: w.uid, tpl: "plan_sigue", v: { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaMes(next) },
+    const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [{ a: "u", quien: w.uid, tpl: "plan_sigue", v: { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaBi(next) },
       href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `plan_sigue:${x.id}:n${w.desde}` }] };
     perd = await perdonadas(c, x.id, next);
     await c.query(`update plan_subscriptions set status = 'active', next_visit_on = $2::date, next_charge_on = greatest(coalesce(next_charge_on, $2::date), $2::date), retry_on = null, fail_count = 0, notice_owed = $3::jsonb, updated_at = now() where id = $1::bigint`,
@@ -1085,7 +1084,7 @@ async function mandarTarde(x: Tarde | null, numero: string): Promise<void> {
    aplicaba. Si el proceso se corta entre confirmar y avisar, lo manda barrerCobrosFuera (avisarFallo), una vez. Guardián falloUnaVez; al revés
    alrevesFalloUnaVez. */
 const SIGUE_PAUSA: Bi = { es: "Tu plan quedó en pausa: no hay visitas ni cobros hasta que cambies la tarjeta en tu plan.", en: "Your plan is paused: no visits or charges until you change the card in your plan." };
-const sigueReintento = (retry: string): Bi => ({ es: `Lo intentamos otra vez el ${diaMes(retry).es}; si quieres, cambia la tarjeta en tu plan.`, en: `We try again on ${diaMes(retry).en}; if you want, change the card in your plan.` });
+const sigueReintento = (retry: string): Bi => ({ es: `Lo intentamos otra vez el ${diaBi(retry).es}; si quieres, cambia la tarjeta en tu plan.`, en: `We try again on ${diaBi(retry).en}; if you want, change the card in your plan.` });
 const SIGUE_REVISA: Bi = { es: "Es el mes de una visita que ya se dio: lo revisa To'Latino.", en: "It is the month of a visit that was already given: To'Latino reviews it." };
 const NEGOCIO_PAUSA: Bi = { es: "Fue el tercer intento: el plan quedó en pausa y se quitaron sus visitas sin pagar. Sigue cuando el cliente cambie la tarjeta.", en: "It was the third attempt: the plan is paused and its unpaid visits were removed. It continues when the customer changes the card." };
 const NEGOCIO_REVISA: Bi = { es: "Fue el tercer intento: lo revisa To'Latino.", en: "It was the third attempt: To'Latino reviews it." };
@@ -1133,8 +1132,8 @@ export async function falloPlan(id: string): Promise<void> {
       await recalcular(c, y.ref);
       const b = (await c.query<{ biz: string; cl: string | null; visita: string | null }>(`select s.business_id as biz, nullif(u.first_name, '') as cl, (select min((v.scheduled_at at time zone ci.timezone)::date)::text from operations v where v.kind = 'appointment' and v.details->>'plan' = $2 and v.status = 'confirmed' and (v.scheduled_at at time zone ci.timezone)::date >= (now() at time zone ci.timezone)::date
           and plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone) = ($3 || '-01')::date) as visita from plan_subscriptions s join users u on u.id = s.user_id join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [y.ref, y.num, y.para.slice(8, 15)])).rows[0]!;
-      const que: Bi = !u.retry ? (y.anulado ? NEGOCIO_REVISA : NEGOCIO_PAUSA) : { es: `Lo intentamos otra vez el ${diaMes(u.retry).es}.`, en: `We try again on ${diaMes(u.retry).en}.` };
-      const va: Bi = b.visita && u.retry ? { es: ` Su visita del ${diaMes(b.visita).es} todavía no está pagada: tú decides si vas.`, en: ` Their visit on ${diaMes(b.visita).en} is not paid yet: you decide whether to go.` } : { es: "", en: "" };
+      const que: Bi = !u.retry ? (y.anulado ? NEGOCIO_REVISA : NEGOCIO_PAUSA) : { es: `Lo intentamos otra vez el ${diaBi(u.retry).es}.`, en: `We try again on ${diaBi(u.retry).en}.` };
+      const va: Bi = b.visita && u.retry ? { es: ` Su visita del ${diaBi(b.visita).es} todavía no está pagada: tú decides si vas.`, en: ` Their visit on ${diaBi(b.visita).en} is not paid yet: you decide whether to go.` } : { es: "", en: "" };
       await CF.aplicarFallo(c, id, [{ a: "u", quien: y.uid, tpl: sinVerificar ? "plan_sin_verificar" : "plan_rechazo", v: { plan, sigue: y.anulado && !u.retry ? SIGUE_REVISA : sigue }, href: `/plan/${y.num}`, ref: ["plan", y.num], unaVez: `plan_fallo:${id}` },
         { a: "b", quien: b.biz, tpl: "biz_plan_no_cobro", v: { cliente: b.cl ?? { es: "un cliente", en: "a customer" }, plan, sigue: { es: que.es + va.es, en: que.en + va.en } }, href: `/panel/${b.biz}/hoy`, ref: ["plan", y.num], unaVez: `plan_fallo_negocio:${id}` }]);
       return;
@@ -1256,7 +1255,7 @@ async function siguePorCuenta(x: { id: string; numero: string }, hoy: string): P
   if (!(await puedeCobrarNuevo({ negocio: w.biz, persona: w.uid })).ok) return; // Decisión DE · con una de las partes fuera no sigue ni se le dice que sigue
   if ((await db().query(`select 1 where ${PLAN_SIN_SERVICIO("$1::bigint")}`, [x.id])).rowCount) return; // S-46
   const next = siguienteVisita(hoy, w.dow, w.nth, w.meses);
-  const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [{ a: "u", quien: w.uid, tpl: "plan_sigue", v: { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaMes(next) },
+  const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [{ a: "u", quien: w.uid, tpl: "plan_sigue", v: { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaBi(next) },
     href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `plan_sigue:${x.id}:${w.desde}` }] };
   let perd: Perdonada[] = [];
   const hecho = await tx(async (c) => {
@@ -1452,14 +1451,14 @@ const datosVisita = async (id: string) => (await db().query<{ numero: string; bi
 /* Al negocio, una vez por plazo, con el enlace a la visita para marcarla. La primera hora se repite con su llave, por si el proceso se cortó. */
 async function avisarSinMarcar(id: string): Promise<void> {
   const d = await datosVisita(id);
-  if (d.reciente) await (await import("./avisos")).avisarNegocio(d.biz, "biz_plan_sin_marcar", { cita: d.numero, plan: { es: d.plan, en: d.plan_en }, dia: diaMes(d.dia), horas: String(d.horas) }, { href: `/panel/${d.biz}/hoy?det=cita:${d.numero}`, ref: ["appointment", d.numero], unaVez: `plan_sin_marcar:${id}:${d.desde}` });
+  if (d.reciente) await (await import("./avisos")).avisarNegocio(d.biz, "biz_plan_sin_marcar", { cita: d.numero, plan: { es: d.plan, en: d.plan_en }, dia: diaBi(d.dia), horas: String(d.horas) }, { href: `/panel/${d.biz}/hoy?det=cita:${d.numero}`, ref: ["appointment", d.numero], unaVez: `plan_sin_marcar:${id}:${d.desde}` });
 }
 async function avisarNoDada(id: string): Promise<void> {
   const d = await datosVisita(id), av = await import("./avisos"), DC = await import("./devolucion-cancelar"), plan: Bi = { es: d.plan, en: d.plan_en };
   const s = d.pid ? (await db().query<{ sub: string }>(`select s.id::text as sub from plan_subscriptions s join operations v on v.details->>'plan' = (select number from operations where id = s.operation_id) where v.id = $1::bigint and s.user_id = v.user_id`, [id])).rows[0] : null;
   const dev = (s && d.pid ? await (await import("./cobros")).devDeLaLlave(d.pid, llaveVisita({ sub: s.sub, pid: d.pid })) : null) ?? { e: "en_camino" as const, monto: 0 };
-  await av.avisar(d.uid, "plan_visita_dev", { negocio: d.negocio, plan, dia: diaMes(d.dia), dinero: DC.dineroAlCancelar(dev) }, { href: `/cita/${d.numero}`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
-  await av.avisarNegocio(d.biz, "biz_plan_visita_dev", { cita: d.numero, plan, dia: diaMes(d.dia), dinero: soloCobros(DC.dineroAlNegocio(dev)) }, { href: `/panel/${d.biz}/hoy`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
+  await av.avisar(d.uid, "plan_visita_dev", { negocio: d.negocio, plan, dia: diaBi(d.dia), dinero: DC.dineroAlCancelar(dev) }, { href: `/cita/${d.numero}`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
+  await av.avisarNegocio(d.biz, "biz_plan_visita_dev", { cita: d.numero, plan, dia: diaBi(d.dia), dinero: soloCobros(DC.dineroAlNegocio(dev)) }, { href: `/panel/${d.biz}/hoy`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
 }
 /* Decisión DE · Los planes de quien pidió borrar su cuenta (todos, si no se dice quién): en pausa por la cuenta desde que lo pide, también los que ya estaban en pausa por otra razón. */
 export async function pararPlanesDe(persona: string | null): Promise<void> {
@@ -1775,7 +1774,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       const x = await (await import("./plan-botones")).saltarOPausar(c, userId, numero, que);
       if (!x.ok) return x;
       dicho = x.dicho;
-      aviso = { ...(x.pasoA ? { tpl: "plan_pago_pasa", v: { plan: s.plan, dia: diaLargo(x.pasoA) } } : que === "pausar" ? { tpl: "plan_pausa", v: { plan: s.plan, dia: diaMes(x.vuelve!) } } : { tpl: "", v: {} }), biz: s.biz, que: x.que, cl: s.cl, plan: s.plan };
+      aviso = { ...(x.pasoA ? { tpl: "plan_pago_pasa", v: { plan: s.plan, dia: diaLargo(x.pasoA) } } : que === "pausar" ? { tpl: "plan_pausa", v: { plan: s.plan, dia: diaBi(x.vuelve!) } } : { tpl: "", v: {} }), biz: s.biz, que: x.que, cl: s.cl, plan: s.plan };
       return { ok: true };
     }
     // 23 dic (dinero, provisional) · Con meses fijos la próxima visita puede quedar a medio año: «Pausar un mes» no se acepta.
@@ -1794,8 +1793,8 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     if (suya) dicho = que === "pausar"
       ? { es: `Tu visita del ${diaLargo(suya).es} ya está pagada y sigue en pie. Después, el plan vuelve el ${diaLargo(next).es}`, en: `Your visit on ${diaLargo(suya).en} is already paid for and still stands. After that, the plan resumes on ${diaLargo(next).en}` }
       : { es: `Tu visita del ${diaLargo(suya).es} ya está pagada y sigue en pie. Se salta la del ${diaLargo(salta).es} y ese mes no se cobra`, en: `Your visit on ${diaLargo(suya).en} is already paid for and still stands. The one on ${diaLargo(salta).en} is skipped and that month is not charged` };
-    if (que === "pausar") aviso = { tpl: suya ? "plan_pausa_pagada" : "plan_pausa", v: { plan: s.plan, dia: diaMes(next), ...(suya ? { visita: diaMes(suya) } : {}) }, biz: s.biz, que: { es: "pausó un mes", en: "paused for a month" }, cl: s.cl, plan: s.plan };
-    else aviso = { tpl: "", v: {}, biz: s.biz, que: suya ? { es: `saltó la visita del ${diaMes(salta).es}`, en: `skipped the visit on ${diaMes(salta).en}` } : { es: "saltó la próxima visita", en: "skipped the next visit" }, cl: s.cl, plan: s.plan };
+    if (que === "pausar") aviso = { tpl: suya ? "plan_pausa_pagada" : "plan_pausa", v: { plan: s.plan, dia: diaBi(next), ...(suya ? { visita: diaBi(suya) } : {}) }, biz: s.biz, que: { es: "pausó un mes", en: "paused for a month" }, cl: s.cl, plan: s.plan };
+    else aviso = { tpl: "", v: {}, biz: s.biz, que: suya ? { es: `saltó la visita del ${diaBi(salta).es}`, en: `skipped the visit on ${diaBi(salta).en}` } : { es: "saltó la próxima visita", en: "skipped the next visit" }, cl: s.cl, plan: s.plan };
     return { ok: true };
   });
   if (r.ok) await avisarPerdonadas(perd);

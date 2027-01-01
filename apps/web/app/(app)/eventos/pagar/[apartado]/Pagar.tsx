@@ -4,6 +4,7 @@
    la tarjeta (MetodoPago: guardada o nueva; simulador en el sandbox), el resumen con lo que decidió el servidor, «CARGOS INCLUIDOS · NADA
    MÁS EN LA PUERTA», ANTES DE PAGAR (y la línea de ID si es 18+ o 21+) y «Pagar $X». Tarjeta rechazada: «No se cobró nada y tus
    boletos siguen guardados.»; agotado mientras pagabas: «Se acabaron mientras pagabas. No se cobró nada.». */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
@@ -58,7 +59,7 @@ export function Pagar({ p, es, pago, Vista }: PropsPagar) {
     if (r && !r.ok && r.vencido) setFin(true);
   };
   const cambiar = async () => { await evtSoltar(p.apartado).catch(() => null); router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`); };
-  const volverElegir = () => router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`);
+  const volverElegir = () => volverA(router, `/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`);
   const cuando = p.evento.cuando.toUpperCase();
 
   const guardado = fin ? (

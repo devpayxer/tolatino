@@ -2,6 +2,7 @@
 /* APP-COM-POST · la publicación (prototipo postV): la tarjeta completa con su menú, «Publicado. Lo ven tus vecinos…» al llegar recién
    publicada, quién publica y las reglas del barrio a la derecha en escritorio, y el hilo (./Hilo.tsx, 5b): la destacada, los
    recomendados con su %, los comentarios por votos con sus respuestas, comentar y responder. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -44,7 +45,7 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
         <div data-screen-label="Publicación · no está" style={{ margin: D ? 0 : "14px 16px", maxWidth: 720, borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 18 }}>
           <div style={{ font: "800 18px/1.25 Sora,sans-serif", letterSpacing: "-.02em" }}>{borrada ? E2("Borraste esta publicación", "You deleted this post") : E2("Esta publicación ya no está", "This post is no longer here")}</div>
           <div style={{ marginTop: 6, font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{borrada ? E2("Puedes deshacerlo en los siguientes segundos.", "You can undo it in the next few seconds.") : E2("La borró quien la publicó o ya no se puede ver.", "It was deleted or can no longer be seen.")}</div>
-          <div style={{ marginTop: 14, display: "flex" }}><Button variant="secondary" size="md" icon="chevronLeft" onClick={() => router.push("/comunidad")}>{E2("Volver a la Comunidad", "Back to the Community")}</Button></div>
+          <div style={{ marginTop: 14, display: "flex" }}><Button variant="secondary" size="md" icon="chevronLeft" onClick={() => volverA(router, "/comunidad")}>{E2("Volver a la Comunidad", "Back to the Community")}</Button></div>
         </div>
       </Marco>);
   }

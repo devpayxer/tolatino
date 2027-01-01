@@ -2,6 +2,7 @@
 /* APP-NEG-RESENA-ESTADO (prototipo «APP-NEG-RESENA-ESTADO · móvil / · desktop», revSVals): cómo va tu reseña (publicada,
    el negocio respondió, el negocio pidió revisarla, revisada), así la ven los vecinos, los pasos con su hora, hasta cuándo
    se edita, Editar y Borrar. Todo sale del servidor; la respuesta del negocio solo se ve si el negocio es Pro. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -36,7 +37,7 @@ export function useTuya({ m, es, nombre, flash }: { m: MiResena; es: boolean; no
     const w = g("weekday").replace(".", ""), mo = g("month").replace(".", "");
     return es ? `${w.charAt(0).toUpperCase()}${w.slice(1)} ${g("day")} ${mo} · ${hm(m.hasta)}` : `${w} ${mo} ${g("day")} · ${hm(m.hasta)}`;
   })();
-  const ficha = () => router.push(`/n/${b.id}${m.pro ? "?tab=rev" : ""}`);
+  const ficha = () => volverA(router, `/n/${b.id}${m.pro ? "?tab=rev" : ""}`);
 
   // Estado (revSVals · H): publicada, respondió, en revisión, revisada; y oculta por To'Latino con su motivo.
   const st = m.oculta ? "hid" : m.estado ?? (m.pro && c.reply ? "rep" : "pub");

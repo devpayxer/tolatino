@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MF) · La orden de boletos en la app nueva: qué pasó, tus boletos con su código, lo que puedes hacer y el recibo. Todo lo decide ../orden/[num]/Orden.tsx con lo que dice el servidor. */
+import { volverA } from "@/lib/volver-atras";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { BarraAtras, Renglon } from "@tolatino/ui/limpio-mas";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, 
   const va = !cancelada && !cx && !noVas && !sinBoletos && !elegible && !todoDevuelto, paso = ev.pasado ? 3 : ev.hoy ? 1 : 0;
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="APP-EVT-ORDEN"><div className="lc-pag lc-pagr">
-      <BarraAtras t={`${E2("Orden", "Order")} ${o.numero}`} h1={false} volver={E2("Mis boletos", "My tickets")} al={() => router.push("/cuenta/boletos")} />
+      <BarraAtras t={`${E2("Orden", "Order")} ${o.numero}`} h1={false} volver={E2("Mis boletos", "My tickets")} al={() => volverA(router, "/cuenta/boletos")} />
       <div className="lc-dosc"><div>
         <div className="lc-citc" data-screen-label="Orden · estado">{va && !ev.pasado ? <span className="lc-okg" aria-hidden="true"><Ic n="ok" s={40} /></span> : <Afiche src={ev.img} />}<div><h1>{t}</h1><p>{s}</p></div></div>
         {va ? <div className="lc-pas" role="list" aria-label={E2("Cómo va", "Progress")}>{[E2("Boletos listos", "Tickets ready"), E2("Día del evento", "Event day"), E2("En la puerta", "At the door"), E2("Después", "After")].map((x, i) => <div key={x} role="listitem" aria-current={i === paso ? "step" : undefined} className={i <= paso ? "lc-si" : undefined}><u><i style={{ width: i <= paso ? "100%" : 0 }} /></u>{x}</div>)}</div> : null}
