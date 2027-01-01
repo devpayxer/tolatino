@@ -43,6 +43,7 @@ En tu perfil|In your profile
 Solo por mensaje, no oigo|Messages only, I can't hear
 Se ve al pagar|Shown at checkout
 Diez segundos para volver|Ten seconds to go back
+Solo «Volver» lo para|Only “Back” stops it
 Si no tocas nada, se envía|If you do nothing, it's sent
 Código e indicaciones|Code and directions
 Escoger otra dirección|Choose another address
@@ -57,6 +58,9 @@ Error. El pedido sigue igual|Error. Your order stays the same
 Aceptaron, pero tu banco no dejó cobrar|Accepted, but your bank declined the charge
 Error, con 10 minutos|Error, with 10 minutes
 Te proponen un cambio|They offer a swap
+Lo cancelaste|You canceled it
+Sin costo|No cost
+Lo cancelaste porque se acabó un plato.|You canceled it because a dish ran out.
 Cuesta lo mismo|Same price
 Cuesta menos|Costs less
 Cuesta más|Costs more
@@ -76,8 +80,8 @@ Lo que ve quien lo abre|What the other person sees
 Sin cuenta|No account
 El enlace ya se cerró|The link is closed
 Escribe en otro idioma|Writes in another language
-Con «Ver traducción»|With “See translation”
-Traducido|Translated
+Se traduce solo|Translated by itself
+Ver original|See original
 No se pudo traducir|Couldn't translate
 Sin mensajes|No messages
 Vacío. Con frases listas|Empty. With quick phrases
@@ -311,7 +315,7 @@ Decirles que no oigo|Tell them I can't hear
 Enviar ya|Send now
 Segundos para volver|Seconds to go back
 ¿Todo bien?|All good?
-Todavía no se envía ni se cobra nada.|Nothing is sent or charged yet.
+Se envía solo, aunque cierres la app. Para pararlo, toca «Volver».|It sends by itself, even if you close the app. To stop it, tap “Back”.
 Te lo llevan a|Delivered to
 Recoges en|Pick up at
 Cuándo|When
@@ -460,6 +464,7 @@ export const EN = { ...E3.EN };
 for (const l of PARES.split('\n')) { const i = l.indexOf('|'); EN[l.slice(0, i)] = l.slice(i + 1); }
 const e = (x) => EN[x] || x, MAS = ', in 3 to 5 business days', V = { 'hoy a las 3:00 PM': 'today at 3:00 PM', 'el domingo 3': 'Sunday 3', 'mañana a las 12:30 PM': 'tomorrow at 12:30 PM' };
 export const FR = [
+  [/^¿Cancelar todo\? Te devolvemos (\$[\d.]+)\.$/, (m) => `Cancel everything? We refund ${m}.`],
   [/^Escoge (\d)$/, (n) => `Choose ${n}`], [/^Desde (.+ lb) hasta (.+ lb)\. Pagas las libras que pides\.$/, (x, y) => `From ${x} to ${y}. You pay for the pounds you order.`],
   [/^(\$[\d.]+) menos en (.+)$/, (m, n) => `${m} off at ${n}`], [/^(\$[\d.]+) menos$/, (m) => `${m} off`], [/^Desde (\$[\d.]+)\. Vence (.+)$/, (m, v) => `From ${m}. Expires ${V[v] || v}`], [/^(\w+\d), (\$[\d.]+) menos$/, (c, m) => `${c}, ${m} off`], [/^Cupón (\w+\d)$/, (c) => `Coupon ${c}`], [/^Cupón aplicado: (\$[\d.]+) menos$/, (m) => `Coupon applied: ${m} off`],
   [/^Te faltan (\$[\d.]+)\. Ahora no baja nada\.$/, (m) => `You need ${m} more. It's not taking anything off.`], [/^Te faltan (\$[\d.]+)$/, (m) => `You need ${m} more`], [/^Tienes (\d+) cupones para pedir$/, (n) => `You have ${n} coupons to order with`], [/^Tienes (\d+) para este pedido$/, (n) => `You have ${n} for this order`], [/^Tienes (\d+)$/, (n) => `You have ${n}`], [/^Tuyos en (.+)$/, (n) => `Yours at ${n}`], [/^(.+), vence el 27 de enero$/, (n) => `${n}, expires January 27`],

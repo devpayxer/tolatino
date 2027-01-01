@@ -6,7 +6,7 @@ const pl = (id, o = {}, n = 'sabor') => { const p = neg(n).menu.find((x) => x.id
 const k = (sub, env, prop, tj) => { const serv = tj ? Math.max(99, Math.min(499, Math.round(sub * 0.08))) : 0, chico = tj && sub < 1200 ? 200 : 0, imp = Math.round(sub * 0.06); return { sub, env, serv, chico, imp, prop, cup: 0, total: sub + env + serv + chico + imp + prop }; };
 const comida = () => [pl('bandera', { q: 2, ex: ['Pollo guisado'] }), pl('tostones')];
 const DIRS = () => [{ ...DIR0[0], lug: 'apto', cod: '#4410' }, { t: 'Vecina', c: '640 N Locust St', ap: '', z: '18201', mi: 0.6, n: '' }, ...DIR0.slice(1)];
-const ped = (o = {}) => { const c = o.c || comida(), sub = c.reduce((x, y) => x + y.u * y.q, 0), ca = o.modo !== 'recoger'; return { neg: 'sabor', c, modo: 'casa', num: '#1056', pago: 'tarj', tar: 'Visa 4242', cuando: '', puerta: false, dir: DIRS()[0], paso: 1, av: 0.5, fijo: 1, vio: 1, k: k(sub, ca ? 199 : 0, ca ? 360 : 0, 1), ...o }; };
+const ped = (o = {}) => { const c = o.c || comida(), sub = c.reduce((x, y) => x + y.u * y.q, 0), ca = o.modo !== 'recoger'; return { neg: 'sabor', c, modo: 'casa', num: '#1056', pago: 'tarj', tar: 'Visa 4242', cuando: '', puerta: false, dir: DIRS()[0], paso: 1, av: 0.5, fijo: 1, vio: 1, k: k(sub, ca ? 199 : 0, ca ? Math.round(sub * 0.18) : 0, 1), ...o }; };
 const PG = (id, t, d, s, h, hd, sc) => ({ id, t, d, sc, v: 'pagar', s: () => ({ neg: 'sabor', carro: comida(), dirs: DIRS(), sinJ: 1, ...(typeof s === 'function' ? s() : s) }), ...(h ? { h, hd } : {}) });
 const V = (id, t, d, o, h, s, hd) => ({ id, t, d, v: 'vivo', s: () => ({ dirs: DIRS(), pedido: ped(typeof o === 'function' ? o() : o), ...(s ? s() : {}) }), ...(h ? { h, hd } : {}) });
 const hist = () => [{ ...HIST().find((x) => x.num === '#1038') }, { ...HIST()[0], num: '#1031', e: 'listo', ya: 1, f: 'Martes 22, 6:10 PM' }, { ...HIST().find((x) => x.num === '#1038'), num: '#1012', neg: 'jugos', c: [pl('jugo', { q: 2, ex: ['Chinola'] }, 'jugos')], f: '9 de diciembre', ya: 1 }, { ...HIST().find((x) => x.num === '#1038'), num: '#1008', neg: 'bahia', c: [{ p: neg('bahia').menu[0], q: 1, u: neg('bahia').menu[0].p, ex: [], nota: '' }], f: '2 de diciembre', ya: 1 }];
@@ -44,7 +44,7 @@ export const CASOS = () => [
     { id: 'contacto', t: 'Por llamada o mensaje', d: 'En tu perfil', v: 'cu', p: 'perfil', h: ['contacto'], s: () => ({}) },
     { id: 'contacto-msj', t: 'Solo por mensaje, no oigo', d: '', v: 'cu', p: 'perfil', h: ['contacto'], s: () => ({ cont: 'msj', oye: 1 }) },
     PG('contacto-pagar', 'Se ve al pagar', '', { cont: 'msj', oye: 1 })] },
-  { t: 'Al enviar', i: 'hora', l: [PG('enviando', 'Diez segundos para volver', 'Si no tocas nada, se envía', {}, ['enviando'])] },
+  { t: 'Al enviar', i: 'hora', l: [PG('enviando', 'Diez segundos para volver', 'Solo «Volver» lo para', {}, ['enviando'])] },
   { p: 'Con el pedido enviado', t: 'Cambiar la dirección', i: 'pin', l: [
     V('indica', 'Código e indicaciones', 'Con el pedido enviado', {}, ['indica']),
     V('dir', 'Escoger otra dirección', 'Hasta que salga', {}, ['cambiad']),
@@ -60,6 +60,7 @@ export const CASOS = () => [
     V('falto-menos', 'Cuesta menos', 'Te devuelven la diferencia', () => ({ c: [pl('bandera', { q: 2 }), pl('morir')], falto: { i: 1, nu: 'limonada', e: 'pide' }, pos: 2 })),
     V('falto-mas', 'Cuesta más', 'Pagas lo mismo', { falto: { i: 1, nu: 'moro', e: 'pide' }, pos: 2 }),
     V('falto-solo', 'Era lo único de tu pedido', '', () => ({ c: [pl('mofongo', { ex: ['Chicharrón'] })], falto: { i: 0, nu: 'picapollo', e: 'pide' }, pos: 2 })),
+    V('falto-cancela', 'Lo cancelaste', 'Sin costo', { cae: 'yo', porFalta: 1 }),
     V('falto-si', 'Dijiste que sí', '', () => ({ c: [pl('bandera', { q: 2, ex: ['Pollo guisado'] }), pl('maduros')], falto: { i: 1, nu: 'maduros', e: 'si', x: 0, de: 'Tostones' } })),
     V('falto-no', 'Lo quitaron', 'Te devuelven ese plato', { dv: { i: 1, n: 1, d: { sub: 500, imp: 30, total: 530 } }, falto: { i: 1, e: 'no', x: 530, de: 'Tostones' } }),
     V('falto-tarde', 'No contestaste a tiempo', '', { dv: { i: 1, n: 1, d: { sub: 500, imp: 30, total: 530 } }, falto: { i: 1, e: 'tarde', x: 530, de: 'Tostones' } }),
@@ -75,8 +76,8 @@ export const CASOS = () => [
     { id: 'publico', t: 'Lo que ve quien lo abre', d: 'Sin cuenta', v: 'segpub', s: () => ({ yo: '', pedido: ped({ paso: 2 }) }) },
     { id: 'publico-fin', t: 'El enlace ya se cerró', d: 'Vacío', v: 'segpub', s: () => ({ yo: '', pedido: ped({ paso: 4, segF: 1 }) }) }] },
   { t: 'Mensajes con quien lo lleva', i: 'msj', l: [
-    CH('chat', 'Escribe en otro idioma', 'Con «Ver traducción»'),
-    CH('chat-tr', 'Traducido', '', { tr: 1 }),
+    CH('chat', 'Escribe en otro idioma', 'Se traduce solo'),
+    CH('chat-original', 'Ver original', '', { ori: 1 }),
     CH('chat-mal', 'No se pudo traducir', 'Error', { mal: 2 }),
     CH('chat-vacio', 'Sin mensajes', 'Vacío. Con frases listas', { vacio: 1 })] },
   { p: 'Tu cuenta', t: 'Recuperarla con el correo', i: 'escu', l: [

@@ -46,6 +46,8 @@ Esperando su respuesta|Waiting for an answer
 Dijo que sí|Said yes
 Dijo que no|Said no
 No contestó a tiempo|Didn’t answer in time
+Prefirió cancelar todo|Chose to cancel everything
+Le devuelves todo|You refund everything
 Combos|Combos
 Tus combos|Your combos
 En Menú|In Menu
@@ -197,6 +199,7 @@ Escoge qué se acabó.|Pick what ran out.
 Escoge qué le ofreces, o quítalo.|Pick what you offer, or remove it.
 Agotado hoy|Sold out today
 Se acabó un producto|An item ran out
+No se hizo. Se acabó un producto.|Not made. An item ran out.
 Pollo|Chicken
 Arroz|Rice
 Acompañantes|Sides

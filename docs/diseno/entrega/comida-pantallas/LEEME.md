@@ -248,7 +248,7 @@ Lo que el motor todavía no da:
 Las filas de los interruptores y de Configuración van solas para verlas; en la app entran en sus secciones de siempre, con las demás.
 
 ## Tanda 1d, cliente: lo que faltaba para pedir
-Filas C-5, 9, 11, 21, 22, 48, 55, 63, 64, 66, 95, 96, 97, 112 y 115 del inventario. 63 casos, en teléfono y computadora, en español e inglés. Se
+Filas C-5, 9, 11, 21, 22, 48, 55, 63, 64, 66, 95, 96, 97, 112 y 115 del inventario. 64 casos, en teléfono y computadora, en español e inglés. Se
 dibuja sobre la 1c; lo aprobado queda igual y cada cosa entra donde ya se pide, sin menú nuevo salvo «Mis cupones» en la cuenta.
 Construir: `node construye.mjs 1d/cliente <carpeta> <salida>`.
 
@@ -268,7 +268,8 @@ Se comparó con (BU), por `referencia/` y Mobbin iOS:
   segundos para volver solo se vieron en Uber Eats.
 
 Reglas que se ven en el dibujo (donde faltaba decidir, va lo más seguro):
-- Al enviar hay 10 segundos para volver. En ellos no se envía, no se aparta y no se cobra. Con Apple Pay, Google Pay y Cash App no sale: ya confirman.
+- Al enviar hay 10 segundos para volver. En ellos no se aparta ni se cobra. El pedido sale al terminar aunque se cierre la app: lo cuenta el
+  servidor, no la pantalla, y solo «Volver» lo para. Con Apple Pay, Google Pay y Cash App no sale: ya confirman.
 - La dirección se cambia hasta que sale, y solo si el envío cuesta igual o menos; si cuesta menos, vuelve la diferencia. Con DoorDash, no.
 - La tarjeta se cambia antes de que acepten: se aparta en la nueva y luego se suelta la otra. Si la nueva no pasa, el pedido sigue igual.
 - Un plato que se acaba: el cliente nunca paga más. Tiene 10 minutos; si no contesta, se quita y se le devuelve. Si era lo único, se cancela todo.
@@ -282,7 +283,7 @@ cambiar la tarjeta cuando aceptaron y el banco no deja cobrar; cupones de seguid
 Lo que el motor todavía no da:
 1. Tipo de lugar, edificio y código de la entrada en la dirección (hoy, apartamento sin aviso y nota libre).
 2. Cambiar dirección o indicaciones de un pedido enviado, y devolver la diferencia del envío.
-3. Los segundos para volver: hoy se envía de una.
+3. Los segundos para volver, contados en el servidor: hoy se envía de una.
 4. «Pide otra vez»: el motor está hecho y apagado (`comida.repetir`); falta la fila.
 5. Una lista de «mis cupones» que junte los de seguidores, y decir en Pagar por qué uno no sirve.
 6. El enlace público del seguimiento, con su cierre, cuando reparte el negocio.
@@ -294,12 +295,13 @@ Lo que el motor todavía no da:
 12. «Cómo contactarme» y «no oigo», y que lo lean el negocio y quien lo lleva.
 13. «Si algo se acaba» y el cambio de plato con el pedido aceptado (Mercados sí lo tiene), con su devolución por plato y su impuesto.
 
-Preguntas abiertas, con recomendación: (1) si la app se cierra en los 10 segundos, ¿se envía? No. (2) Si la dirección nueva cuesta más, ¿se cobra la
-diferencia? Por ahora no. (3) ¿Mapa en el enlace compartido? No. (4) Si se acaba un plato, ¿puede cancelar todo sin costo? Sí; falta ese botón.
-(5) ¿24 horas para recuperar? Sí. (6) ¿Traducir solo el chat de quien lo lleva? Sí, con «Ver original»; dibujado a petición, como el del negocio.
+Preguntas abiertas, con recomendación: (1) si la app se cierra en los 10 segundos, ¿se envía? Decidido: sí. (2) Si la dirección nueva cuesta más, ¿se cobra la
+diferencia? Por ahora no. (3) ¿Mapa en el enlace compartido? No. (4) Si se acaba un plato, ¿puede cancelar todo sin costo? Decidido: sí, mientras
+espera su respuesta; está debajo de «No, quítalo».
+(5) ¿24 horas para recuperar? Sí. (6) ¿Traducir solo el chat de quien lo lleva? Decidido: sí, y se traduce solo, con «Ver original».
 
 ## Tanda 1d, negocio: lo que faltaba para vender
-Filas N-7, 11, 23, 32, 52, 63, 70, 75 y 76 del inventario, y C-22. 65 casos, en teléfono y computadora, en español e inglés. Se dibuja sobre la 1c
+Filas N-7, 11, 23, 32, 52, 63, 70, 75 y 76 del inventario, y C-22. 66 casos, en teléfono y computadora, en español e inglés. Se dibuja sobre la 1c
 del negocio; lo aprobado queda igual. El ticket (N-36) no se repite: está en la tanda 2.
 Construir: `node construye-panel.mjs 1d/negocio <carpeta del panel> <salida>`.
 

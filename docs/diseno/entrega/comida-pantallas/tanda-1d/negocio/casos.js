@@ -4,7 +4,7 @@ const CASOS = (() => {
   const TODO = { menu: 1, imp: 1, hor: 1, ent: 1, map: 1, per: 1, cob: 1 }, nuevo = (fa, x = {}, sec = 'zven', y = {}) => (b) => ({ v: { sec, det: null }, vend: 0, hechos: 0, F: { ...b.F, pedidos: [] }, M: [], G: [], z: Zz(b, { fa, ...x }), ...y });
   const prueba = (e, sec = 'pedidos') => (b, c) => ({ ...nuevo(TODO, { pru: 'va' })(b), v: { sec, det: sec === 'pedidos' ? 'prueba' : null }, F: { ...b.F, pedidos: [{ ...FALTO.PRUEBA(c), e, t0: 0 }] } });
   /* el pedido de Laura, el mismo del dibujo del cliente */
-  const LAU = (c, o = {}) => { const x = c.item('pedidos', ['Laura P.', 'Delivery, 0.8 mi', o.li || ['2 La bandera', '1 Tostones'], 0, 1, '', { min: 30, el: 300, tel: '570-555-0122', dir: '701 N Wyoming St, Apt 2', env: 199, ser0: 232, prop: 360, pre: 'ok', ll: 'e0', ...o }], 1056, c.TIPOS.comida); return { ...x, id: 'laura', num: 1056 }; };
+  const LAU = (c, o = {}) => { const x = c.item('pedidos', ['Laura P.', 'Delivery, 0.8 mi', o.li || ['2 La bandera', '1 Tostones'], 0, 1, '', { min: 30, el: 300, tel: '570-555-0122', dir: '701 N Wyoming St, Apt 2', env: 199, ser0: 232, prop: 522, pre: 'ok', ll: 'e0', ...o }], 1056, c.TIPOS.comida); return { ...x, id: 'laura', num: 1056 }; };
   const A = (o = {}, ac, frm, y = {}) => (b, c) => { const x = LAU(c, o); return { v: { sec: 'pedidos', det: 'laura' }, F: { ...b.F, pedidos: [x, ...b.F.pedidos] }, z: Zz(b, ac ? { ac: { laura: { de: 'Tostones', a: 'Maduros', dev: 530, ...ac } } } : {}), ...(frm ? H('zaca', { de: 'Tostones', a: '', ag: true, ...frm }, { id: 'laura' }) : {}), ...y }; };
   const M = (t, x = {}, y = {}) => En('menu', x, { mTab: t, ...y }), D = { ti: 'pct', v: '', max: '', min: '', pla: 'Tostones', qn: 'todos', una: true, tope: '', dias: 14 }, E = (x = {}) => En('cobros', x, { cobP: 'estado' }), par = FALTO.PAR(), lib = (x, y = {}) => (b) => { const q = b.C.menu.find((z) => z.n === 'Chivo guisado'); return { v: { sec: 'menu', det: null }, z: Zz(b, { lb: { 'Chivo guisado': { paso: .5, min: '1', max: '10', ...x } } }), h: { k: 'menu', id: q.id, foto: q.foto, s0: q.s }, frm: { n: q.n, p: (q.p / 100).toFixed(2), s: q.s, d: q.d, dur: 30, ops: [], hasta: q.hasta, on: '', op: '' }, ...y }; };
   return [
@@ -35,13 +35,14 @@ const CASOS = (() => {
       { id: 'acabo-quitar', t: 'Quitarlo y devolver', s: '', pon: A({}, null, { a: '-' }) },
       { id: 'acabo-no', t: 'Pidió que no le cambien nada', s: '', pon: A({ pre: 'no' }, null, { a: '-' }) },
       { id: 'acabo-llama', t: 'Prefiere que le llamen', s: '', pon: A({ pre: 'lla' }, null, {}) },
-      { id: 'acabo-unico', t: 'Era lo único', s: 'Se cancela entero', pon: A({ li: ['1 Mofongo'], ser0: 99 }, null, { de: 'Mofongo', a: '-' }) },
+      { id: 'acabo-unico', t: 'Era lo único', s: 'Se cancela entero', pon: A({ li: ['1 Mofongo'], ser0: 99, prop: 216 }, null, { de: 'Mofongo', a: '-' }) },
       { id: 'acabo-efectivo', t: 'Paga en efectivo', s: 'Se cobra menos', pon: A({ cash: true }, null, { a: '-' }) },
       { id: 'acabo-falta', t: 'Falta escoger', s: 'Error', pon: A({}, null, { de: '' }, { xe: 'Escoge qué se acabó.' }) },
       { id: 'acabo-espera', t: 'Esperando su respuesta', s: '', pon: A({}, { e: 'esp' }) },
       { id: 'acabo-si', t: 'Dijo que sí', s: '', pon: A({ li: ['2 La bandera', '1 Maduros'] }, { e: 'si' }) },
       { id: 'acabo-dijo-no', t: 'Dijo que no', s: '', pon: A({ li: ['2 La bandera'] }, { e: 'no' }) },
-      { id: 'acabo-tarde', t: 'No contestó a tiempo', s: '', pon: A({ li: ['2 La bandera'] }, { e: 'venc' }) }] },
+      { id: 'acabo-tarde', t: 'No contestó a tiempo', s: '', pon: A({ li: ['2 La bandera'] }, { e: 'venc' }) },
+      { id: 'acabo-cancela', t: 'Prefirió cancelar todo', s: 'Le devuelves todo', pon: A({ e: 9, porque: 'Se acabó un producto' }, { e: 'cancela' }) }] },
     { t: 'Combos', l: [
       { id: 'combos', t: 'Tus combos', s: 'En Menú', pon: M('combos') },
       { id: 'combos-vacio', t: 'Sin combos', s: 'Vacío', pon: M('combos', { C: [] }) },

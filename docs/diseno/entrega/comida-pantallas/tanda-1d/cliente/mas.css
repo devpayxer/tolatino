@@ -12,3 +12,4 @@
 .opc.no{opacity:1}.opc.no b{color:var(--g)}.opc.no input{opacity:.4}
 .ent .lnk{display:flex;margin:10px auto 0}
 .ent{grid-template-columns:minmax(0,1fr)}.ent .err{color:#A3182D}
+.hoja:has(.mdq) .hj .red{visibility:hidden}.prop .mdl{display:block;margin:2px auto 0;min-height:44px;font-size:15px;font-weight:500;color:var(--g)}.mdx{display:flex;margin:10px 0 6px;align-items:center;gap:16px;min-height:44px}.mdx p{flex:1}
