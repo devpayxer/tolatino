@@ -56,7 +56,8 @@ const SECCIONES = [['Negocios', 1, '/negocios', '[data-pantalla="APP-NEG-HOME"]'
         await hidratado(boton); await boton.click(); await p.waitForURL((u) => u.pathname === ruta); await p.locator(pantalla).first().waitFor();
         await p.waitForLoadState('networkidle');
         const bajo = await codigoDeRed(p);
-        ok(!bajo.length, `${quien}: tocar ${nombre} no baja código (${bajo.join(' ') || 'nada'})`);
+        const como = bajo.length ? await p.evaluate((L) => performance.getEntriesByType('resource').filter((e) => L.includes(new URL(e.name).pathname)).map((e) => `${e.initiatorType} ${e.transferSize}/${e.encodedBodySize} ${Math.round(e.duration)}ms`), bajo) : [];
+        ok(!bajo.length, `${quien}: tocar ${nombre} no baja código (${bajo.join(' ') || 'nada'}${como.length ? ` · ${como.join(', ')} · adelantados: ${bajo.filter((u) => despues.includes(u)).length} de ${bajo.length}` : ''})`);
         await c.close();
       }
     }

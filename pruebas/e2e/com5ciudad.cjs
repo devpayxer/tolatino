@@ -60,8 +60,11 @@ const MSG_ES = 'Solo comentas y votas en la Comunidad de tu ciudad', MSG_EN = 'Y
     ok(await espera(() => sql(`select count(*) from com_comments where post_id = ${H} and author_user_id = '${RY}' and status = 'visible'`) === '1'), 'Hazleton: comenta');
     const capCm = await accion(new RegExp(`^\\["${H}",\\{"body"`));
     const card = d.locator('[data-screen-label="APP-COM-POST · publicación"]');
+    const sinVoto = await card.innerText();
     await card.getByRole('button', { name: 'Votar a favor' }).click();
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'post' and target_id = ${H}`) === '1'), 'Hazleton: vota la publicación');
+    // La fila se guarda antes de que el aviso vuelva a la página, y mientras espera no atiende otro toque: se espera a ver el número nuevo.
+    ok(await espera(async () => await card.innerText() !== sinVoto), 'Hazleton: el voto se ve en la publicación');
     const capVoto = await accion(new RegExp(`^\\["${H}",1\\]$`));
     await card.getByRole('button', { name: 'Votar a favor' }).click(); // el mismo toque lo quita
     ok(await espera(() => sql(`select count(*) from com_votes where user_id = '${RY}' and target_kind = 'post' and target_id = ${H}`) === '0'), 'Hazleton: el mismo toque quita el voto');
