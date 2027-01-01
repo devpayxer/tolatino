@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 018f9face (el encendido de `cliente.limpio`, MQ, servido hacia las 17:54 UTC), 937 migraciones. Completa 52996020727, verde. El fundador lo está probando.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
-- Siguiente libre: fila **MT**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **MT**, migración **1477** (la 1476 es de Velocidad; 1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -26,6 +26,7 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
 | Integración | `claude/integracion` | la 21 (e193e5538), SERVIDA 15:51 con `cliente.limpio` apagado. Ahora el encendido (MQ), solo: 018f9face, su completa 52996020727 verde, SERVIDO; nada más entra a `main` hasta entonces. Al servirse, el fundador abre Inicio y dice si ve el diseño nuevo y las calles del mapa. Después, la 22 (Comida 3 y 4 y Autos), con el turno ya dado. Las cuatro pruebas del interruptor y las fechas de los avisos van en una sesión nueva, con los ajustes que pida el fundador |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
+| Velocidad de la app nueva | `claude/carril-velocidad` | ABIERTA el 1 ene, 00:30 UTC (session_01CAVQofFLSzgCYTt7wwurZ6; Sonnet, medio), con el sí del fundador («Empieza ya con la velocidad»). Cambio de pantalla, consultas lentas, fotos de Formas y la demostración de boletos. Tiene la migración 1476. Entrega para la 23 |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 7d17dc39a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
