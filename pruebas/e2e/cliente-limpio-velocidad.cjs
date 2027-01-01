@@ -60,7 +60,7 @@ const SECCIONES = [['Negocios', 1, '/negocios', '[data-pantalla="APP-NEG-HOME"]'
         // WebKit pone transferSize aunque salga de su caché: ahí manda la fecha del servidor (la misma de cuando se adelantó = la misma copia, sin ir a la red).
         const bajo = (await codigoDeRed(p)).filter((u) => !(antesDelToque.get(u) && (fechas.get(u) ?? []).every((f) => f === antesDelToque.get(u))));
         const como = bajo.length ? await p.evaluate((L) => performance.getEntriesByType('resource').filter((e) => L.includes(new URL(e.name).pathname)).map((e) => `${e.initiatorType} ${e.transferSize}/${e.encodedBodySize} ${Math.round(e.duration)}ms`), bajo) : [];
-        ok(!bajo.length, `${quien}: tocar ${nombre} no baja código (${bajo.join(' ') || 'nada'}${como.length ? ` · ${como.join(', ')} · adelantados: ${bajo.filter((u) => despues.includes(u)).length} de ${bajo.length}` : ''})`);
+        ok(!bajo.length, `${quien}: tocar ${nombre} no baja código (${bajo.join(' ') || 'nada'}${como.length ? ` · ${como.join(', ')} · adelantados: ${bajo.filter((u) => despues.includes(u)).length} de ${bajo.length} · fechas: ${bajo.map((u) => `${antesDelToque.get(u) ?? 'sin'}→${(fechas.get(u) ?? []).slice(1).join('/') || 'ninguna'}`).join('; ')}` : ''})`);
         await c.close();
       }
     }
