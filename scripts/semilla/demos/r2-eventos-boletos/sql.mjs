@@ -463,7 +463,7 @@ begin
      and exists (select 1 from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null
                   where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = dx.id and p.status in ('captured', 'partially_refunded', 'refunded'))
      and (not (dx.status = 'cancelled' or ex.status = 'cancelled') or exists (select 1 from event_cancellations cx where cx.event_id = ex.id and (cx.event_date_id is null or cx.event_date_id = dx.id) and cx.status = 'done'))
-   order by dx.ends_at on conflict (event_date_id) do nothing;
+   order by dx.ends_at on conflict (event_date_id, tramo) do nothing; -- 1247: la liquidación es por fecha y tramo
   -- Las fechas de una serie que ya pasaron quedan 'done' (evt_extender_series, el barrido de la app).
   update event_dates dy set status = 'done' from events ey where ey.id = dy.event_id and ey.kind = 'series' and ey.id in (select id from k20_map) and dy.status = 'scheduled' and dy.ends_at < now() - interval '12 hours';
 end $k20e$;

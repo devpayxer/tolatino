@@ -197,6 +197,11 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
 export const DESDE = `from businesses b join business_stats_cache s on s.business_id = b.id, c, t
              where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")}
                and ${DENTRO("c.default_radius")}`;
+/* 31 dic (paquete 23) · Los contadores de una categoría preguntan por decenas de filtros en una sola consulta, y cada CON_FILTRO volvía a calcular las etiquetas a la vista del
+   mismo negocio (en Fiestas, forma_abierta 1.118 veces: 170 de 210 ms). Aquí se calculan una vez por negocio (`fv.v`, la misma expresión FILTROS_A_LA_VISTA) y las columnas
+   y condiciones la leen. `offset 0` impide que Postgres la vuelva a meter en cada columna. */
+export const DESDE_CONTAR = DESDE.replace("on s.business_id = b.id", `on s.business_id = b.id cross join lateral (select ${FILTROS_A_LA_VISTA("b")} as v offset 0) fv`);
+export const unaVez = (sql: string) => sql.replaceAll(FILTROS_A_LA_VISTA("b"), "fv.v");
 /* FI-1a · Fiestas: quien cancela fiestas confirmadas sale al final de su grupo (Pro o no) mientras dura su baja (lib/fiestas-vigilar.ts), sea cual sea el orden elegido. */
 const BAJA_FIESTA = (cat: string) => (cat === "NEG-FIESTA" ? "(exists (select 1 from fiesta_settings f where f.business_id = r.id and f.baja_hasta > now())), " : "");
 export const FOTO = (x: string) =>
@@ -296,7 +301,9 @@ export async function destacados(p: Punto, n: number): Promise<Resultado[]> {
           fx as (select business_id, mode, created_at from featured where city_id = $1 and placement = 'negocios' and retired_at is null and from_at <= now() and to_at > now()),
           fij as (select ${COLUMNAS}, 0 as rn, 0 as npro, 0 as grupo, (select extract(epoch from min(f.created_at)) from fx f where f.business_id = b.id)::float8 as orden
                     ${DESDE} and b.id in (select business_id from fx where mode = 'fijar')),
-          base as (select ${COLUMNAS} ${DESDE} and s.plan = 'pro' and negocio_abierto(b.id, t.t)
+          base as (select ${COLUMNAS} ${DESDE} and s.plan = 'pro'
+                     /* 31 dic · El horario se mira solo de los Pro: sin el «case», Postgres lo preguntaba de TODOS los negocios de la ciudad antes de mirar el plan. */
+                     and case when s.plan = 'pro' then negocio_abierto(b.id, t.t) else false end
                      and exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible')
                      and b.id not in (select business_id from fx)),
           r as (select *, (row_number() over (order by id) - 1)::int as rn, count(*) over ()::int as npro from base),
