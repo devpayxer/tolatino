@@ -149,6 +149,8 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   // 1513 · Los platos de una ayuda de Comida van con su solicitud y su pedido.
   "help_request_items.user_id": { columnas: { help_id: SUYO, line_id: SUYO, business_id: NEGOCIO_PASA, photo_id: SUYO } },
   // 1514 · La devolución al momento y el bloqueo siguen a la persona (su límite suma las dos cuentas); la huella de la tarjeta se queda.
+  // 1517 · El pedido que pasó a recoger sigue a quien lo pidió.
+  "pickup_switches.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA } },
   // 1516 · Un reporte de salud sigue a quien lo mandó, con su pedido.
   "health_reports.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, photo_id: SUYO, answered_by: EQUIPO } },
   "instant_refunds.user_id": { columnas: { help_id: SUYO, operation_id: SUYO, payment_id: SUYO, refund_id: SUYO, business_id: NEGOCIO_PASA } },

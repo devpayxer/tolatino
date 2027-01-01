@@ -18,7 +18,7 @@ import { hora } from "./pedir";
 import { AUTO_MAX_FABRICA } from "./aceptar-solo";
 import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { deClase, type ClaseEncargo, franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
-import { cargosAppSql, totalPagaSql } from "./reparto-comun";
+import { cargosAppSql, recogerQuitaSql, totalPagaSql } from "./reparto-comun";
 import { carritoDeOps } from "./linea-pedido";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
@@ -360,7 +360,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
   const VT = soloVer ? "false" : VE_TELEFONO("o"); // lib/ve-telefono.ts
   const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; cargos_app: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string | null; rid: string | null; rnombre: string | null; equipo: boolean }>(
-    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} as cargos_app, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
+    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents - ${recogerQuitaSql("o", "envio")} as delivery_cents, o.tip_cents - ${recogerQuitaSql("o", "propina")} as tip_cents, o.discount_cents, ${cargosAppSql("o")} as cargos_app, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
             ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VT} then u.phone end as phone, ${VE} as ve,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
@@ -399,6 +399,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     ready: (q) => (o.mode === "delivery" ? { es: `Listo para llevar${q ? ` · ${q}` : ""}`, en: `Ready to deliver${q ? ` · ${q}` : ""}` } : { es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
     on_the_way: (q) => ({ es: `Salió en camino${q ? ` · ${q}` : ""}`, en: `Out for delivery${q ? ` · ${q}` : ""}` }),
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
+    pickup_switch: () => ({ es: "El cliente pasó a recogerlo", en: "The client switched to pickup" }),
     en_persona: (q) => ({ es: `La tarjeta no se dejó cobrar: se paga en persona${q ? ` · ${q}` : ""}`, en: `The card could not be charged: paid in person${q ? ` · ${q}` : ""}` }),
     otra_tarjeta: () => ({ es: "El cliente pagó con otra tarjeta", en: "The client paid with another card" }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),

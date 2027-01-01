@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
 import { VOLVIO } from "./cobros";
 import { efectivoDecidido, efectivoEntregado } from "./cobro-tardio";
-import { totalPagaSql } from "./reparto-comun";
+import { recogerQuitaSql, totalPagaSql } from "./reparto-comun";
 
 /* C-4b y C-12 (docs/diseno/plan/comida-parte-4.md, D1, D2, I1; 1507) · El cierre del día y los informes de Comida. Todo sale de los pedidos y de sus cobros; nada se escribe a mano ni se guarda aparte.
    · El día empieza a la hora del negocio (de fábrica, 4 AM): lo de la 1 AM cuenta en la noche anterior.
@@ -40,7 +40,7 @@ const CARGOS = "(o.service_fee_cents + o.small_order_fee_cents)";
 const PAGADO = "pedido_cobrado(o.id)";
 const MIO = `o.business_id = $1 and not o.mayoreo and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id))`;
 /* Lo que valió para el negocio un pedido cerrado, antes de devoluciones. */
-const VALOR = `case when o.status = 'done' then greatest(0, o.total_cents - ${CARGOS}) else greatest(0, ${PAGADO} - ${CARGOS}) end`;
+const VALOR = `case when o.status = 'done' then greatest(0, o.total_cents - ${CARGOS} - ${recogerQuitaSql("o")}) else greatest(0, ${PAGADO} - ${CARGOS}) end`;
 const CERRADOS = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and ${ENTRE("o.cancelled_at")} and ${PAGADO} > 0) and o.total_cents > 0`;
 /* Lo que entró por la app cuenta el día en que el pedido se cerró, también si se canceló con el cobro ya hecho. Lo devuelto, el día en que volvió; si volvió antes de cerrarse, el día del cierre. Así lo que se resta siempre se sumó. */
 const CON_TARJETA = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and ${ENTRE("o.cancelled_at")})`;
@@ -59,7 +59,7 @@ export async function cierreDe(negocio: string, dia: string | null): Promise<{ o
   const [ped, tar, dev, tips, efe, per, abi, tarde] = await Promise.all([
     qAcceso<{ n: number; platos: number; des: number; imp: number; env: number; pro: number; nn: number; nc: number; local: number }>({ negocio }, 
       `select count(*) filter (where o.status = 'done')::int as n, coalesce(sum(o.subtotal_cents) filter (where o.status = 'done'), 0)::int as platos, coalesce(sum(o.discount_cents) filter (where o.status = 'done'), 0)::int as des,
-              coalesce(sum(o.tax_cents) filter (where o.status = 'done'), 0)::int as imp, coalesce(sum(o.delivery_cents) filter (where o.status = 'done'), 0)::int as env, coalesce(sum(o.tip_cents) filter (where o.status = 'done'), 0)::int as pro,
+              coalesce(sum(o.tax_cents) filter (where o.status = 'done'), 0)::int as imp, coalesce(sum(o.delivery_cents - ${recogerQuitaSql("o", "envio")}) filter (where o.status = 'done'), 0)::int as env, coalesce(sum(o.tip_cents - ${recogerQuitaSql("o", "propina")}) filter (where o.status = 'done'), 0)::int as pro,
               count(*) filter (where o.status = 'cancelled')::int as nn, coalesce(sum(${VALOR}) filter (where o.status = 'cancelled'), 0)::int as nc,
               coalesce(sum(${totalPagaSql("o")}) filter (where o.status = 'done' and o.pay_mode <> 'app' and o.mode is distinct from 'delivery'), 0)::int as local
          from operations o where o.kind = 'order' and ${MIO} and (${CERRADOS})`, v),
@@ -75,7 +75,7 @@ export async function cierreDe(negocio: string, dia: string | null): Promise<{ o
     qAcceso<{ can: number; rec: number }>({ negocio }, `select count(*) filter (where o.status = 'cancelled' and o.cancel_reason is distinct from 'no_recogido' and ${ENTRE("o.cancelled_at")})::int as can,
               count(*) filter (where o.status = 'declined' and ${ENTRE("o.answered_at")} or o.status = 'expired' and ${ENTRE("o.respond_by")})::int as rec
          from operations o where o.kind = 'order' and ${MIO} and o.status in ('cancelled', 'declined', 'expired') and o.sent_at >= ${INI} - interval '120 days' and o.sent_at < ${FIN}`, v),
-    qAcceso<{ n: number; c: number }>({ negocio }, `select count(*)::int as n, coalesce(sum(greatest(0, o.total_cents - ${CARGOS})), 0)::int as c from operations o
+    qAcceso<{ n: number; c: number }>({ negocio }, `select count(*)::int as n, coalesce(sum(greatest(0, o.total_cents - ${CARGOS} - ${recogerQuitaSql("o")})), 0)::int as c from operations o
         where o.kind = 'order' and ${MIO} and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now()) and ${ENTRE("coalesce(o.scheduled_at, o.ready_at, o.sent_at)")}`, v),
     efectivoDecidido(negocio, d, true),
   ]);

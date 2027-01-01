@@ -187,6 +187,7 @@ const CASOS = {
   // 1513, 1514 y 1516 · Los platos de una ayuda de Comida, su devolución al momento y un reporte de salud: siguen a la persona (sin sus disparadores: solo hace falta la fila).
   'help_request_items.user_id': async (x) => { const d = await deComida(x); return [{ donde: `id = ${(await sinDisparar(x, `insert into help_request_items (help_id, line_id, business_id, user_id, city_id, qty, what) values ($1, $2, $3, $4, 'hzl', 1, 'no_llego') returning id`, [d.h, d.l, x.biz, x.D])).id}` }]; },
   'instant_refunds.user_id': async (x) => { const d = await deComida(x); return [{ donde: `id = ${(await sinDisparar(x, `insert into instant_refunds (help_id, operation_id, business_id, user_id, city_id, amount_cents, state, why) values ($1, $2, $3, $4, 'hzl', 500, 'no', 'veces') returning id`, [d.h, d.o, x.biz, x.D])).id}` }]; },
+  'pickup_switches.user_id': async (x) => { const d = await deComida(x); await sinDisparar(x, `insert into pickup_switches (operation_id, business_id, user_id, city_id, delivery_cents, tip_cents, before_cents, pays_cents, how) values ($1, $2, $3, 'hzl', 300, 100, 1400, 1000, 'persona') returning operation_id as id`, [d.o, x.biz, x.D]); return [{ donde: `operation_id = ${d.o}` }]; }, // 1517
   'health_reports.user_id': async (x) => { const d = await deComida(x); return [{ donde: `id = ${(await sinDisparar(x, `insert into health_reports (operation_id, business_id, city_id, user_id, kind, body) values ($1, $2, 'hzl', $3, 'malestar', 'Me cayó mal') returning id`, [d.o, x.biz, x.D])).id}` }]; },
   // C-12 (1508) · La nota de un negocio sobre su cliente: la escribe su equipo (aquí, sin sus disparadores: solo hace falta la fila).
   'cliente_notas.user_id': async (x) => {
@@ -1138,8 +1139,8 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     await q(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [x.D, x.H]);
     const st2 = {};
     for (const u of ['D', 'H']) st2[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
-    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 7 && st.H.reportes === 1 && st.D.pedidos === 0,
-      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 7 pedidos (el de la petición de alergia, el que era para otra persona y los tres de la ayuda de Comida entre ellos) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
+    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 8 && st.H.reportes === 1 && st.D.pedidos === 0,
+      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 8 pedidos (el de la petición de alergia, el que era para otra persona y los cuatro de la ayuda de Comida entre ellos) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
     if (parar('3')) throw PARAR;
 
     // ── 4 · La base tampoco lo deja ──

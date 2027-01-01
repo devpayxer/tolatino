@@ -231,6 +231,8 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
   });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
   if (tocada) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, p.amount, r.cobrado);
+  // 1 ene 2027 · Pasó a recoger mientras se cobraba el total de antes: el envío y la propina vuelven (lib/pasar-a-recoger.ts); si aquí no sale, el barrido lo repite.
+  if (tocada) await (await import("./pasar-a-recoger")).devolverLoDeRecoger(opId).catch((e) => console.error(`[recoger] pedido ${opId}: espera al barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   // 25 dic · Un pedido ya entregado que se cobra después (el reintento): su recibo sale ahora, cuando se cobró (al entregar no salió). Uno por pedido.
   if (tocada) await (await import("./correo/recibos")).reciboPedido(opId).catch(() => undefined);
   return { ok: true };

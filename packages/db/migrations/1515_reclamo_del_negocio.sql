@@ -147,6 +147,7 @@ create or replace function operacion_del_reclamo(reclamo bigint) returns bigint 
 $$;
 
 revoke execute on function operacion_del_reclamo(bigint) from public;
+grant execute on function operacion_del_reclamo(bigint) to tolatino_app;
 revoke execute on function refund_claims_antes(), refund_claim_payouts_antes(), instant_refunds_reclamo() from public;
 select tolatino_privilegios();
 commit;

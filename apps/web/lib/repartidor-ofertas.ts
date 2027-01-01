@@ -130,8 +130,8 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_offers where id = $1::bigint and leg_id is null`, [ofertaId])).rows[0]?.op;
     if (!op) return no("Esa oferta no existe.", "That offer does not exist.");
-    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean }>(
-      `select ${yaSalioSql("operations")} as salio, number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
+    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean; recoge: boolean }>(
+      `select kind = 'order' and coalesce(mode, 'pickup') <> 'delivery' as recoge, ${yaSalioSql("operations")} as salio, number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
               exists (select 1 from operation_encargos ee where ee.operation_id = operations.id) as enc, alcohol from operations where id = $1::bigint for update`, [op])).rows[0];
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
       `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];
@@ -148,6 +148,7 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     // 9al-6 · Con alcohol, solo quien tiene su constancia RAMP vigente HOY (pudo vencer desde que se ofreció). Antes de escribir nada.
     if (o?.alcohol && !(await c.query<{ x: boolean }>(`select repartidor_puede_alcohol($1::uuid, $2) as x`, [userId, f.negocio])).rows[0]?.x)
       return no("Este pedido lleva alcohol y tu constancia RAMP no está vigente.", "This order has alcohol and your RAMP certificate is not current.");
+    if (o?.recoge) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ahora lo recoge el cliente.", "The client is picking that order up now."); } // 1517
     const sale = o?.enc && o.status === "confirmed" ? await (await import("./encargo-salida")).noSaleAun(c, op, o.futuro) : null; // P-2b
     if (sale) return { ok: false, msg: sale };
     if (!o || o.status !== "confirmed" || o.stage === "delivered" || (o.salio && !o.driver) || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
