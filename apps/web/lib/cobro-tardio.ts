@@ -1,4 +1,5 @@
 import "server-only";
+import { qAcceso } from "./acceso-db";
 import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
@@ -247,17 +248,30 @@ export async function listarPorDevolver(q: Decisor, o: { numero?: string | null;
   return { filas, mas: L.length > POR_PAGINA ? filas[filas.length - 1]!.id : null };
 }
 
+/* C-4b · El efectivo que cada repartidor dio al negocio entre dos días (los dos incluidos; el día empieza a la hora del negocio), para el cierre del día. La misma cuenta que «Repartidores › corte»
+   (repartidor › corteDe): lo que quedó al entregar. Lo que decidió después una persona va aparte, el día en que se decidió (efectivoDecidido). */
+export async function efectivoEntregado(negocio: string, x: { desde: string; hasta: string; tz: string; empieza: number }): Promise<{ id: string; nombre: string; c: number }[]> {
+  return (await qAcceso<{ id: string; nombre: string; c: number }>({ negocio },
+    `select d.id::text, d.display_name as nombre, sum(${negocioDeSql("k.dado")})::int as c from operations o join delivery_drivers d on d.id = o.driver_id
+       left join lateral (select x.was_cents as era, true as hay from delivery_late_steps x where x.operation_id = o.id and x.outcome = 'cobro' and x.in_order order by x.resolved_at, x.id limit 1) pr on true
+       cross join lateral (select case when pr.hay then pr.era else o.cash_collected_cents end as dado) k
+      where o.business_id = $1 and o.kind = 'order' and not o.mayoreo and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id)) and k.dado is not null
+        and o.cash_collected_at >= (($2::date + make_interval(hours => $5::int)) at time zone $4) and o.cash_collected_at < (($3::date + 1 + make_interval(hours => $5::int)) at time zone $4) group by 1, 2 order by 2`,
+    [negocio, x.desde, x.hasta, x.tz, x.empieza])).rows;
+}
+
 /* ── El corte ── */
 /* Lo decidido entra en el corte del día en que se decide (hora del negocio), con el día en que se cobró. Sin `dia`, el de hoy, y además lo de otros días que sigue por entregar.
    efectivo: lo que movió esa decisión (una corrección a menos resta). debe: lo que falta entregar del pedido con lo último decidido. deMas: lo entregado que sobra tras corregir. */
 export type MovTarde = { cobro: string; numero: string; dia: string; decidido: string; efectivo: number; propina: number; enEsteCorte: boolean; porEntregar: boolean; recibido: boolean; debe: number; deMas: number };
-export async function efectivoDecidido(negocio: string, dia: string | null): Promise<(MovTarde & { repartidor: string; falta: number })[]> {
+/* `suyo`: solo lo de los pedidos del dueño de hoy (el cierre del día). */
+export async function efectivoDecidido(negocio: string, dia: string | null, suyo = false): Promise<(MovTarde & { repartidor: string; falta: number })[]> {
   return (await db().query<MovTarde & { repartidor: string; falta: number }>(`select * from (
       select l.id::text as cobro, o.number as numero, case when l.in_order then o.driver_id else l.driver_id end::text as repartidor, to_char(l.cash_at at time zone c.timezone, 'YYYY-MM-DD') as dia, to_char(l.resolved_at at time zone c.timezone, 'YYYY-MM-DD') as decidido,
              m.e as efectivo, ${cambioSql()} - m.e as propina, ${FALTO} as falta, (l.resolved_at at time zone c.timezone)::date = coalesce($2::date, (now() at time zone c.timezone)::date) as "enEsteCorte", k.debe > 0 as "porEntregar", l.handed_at is not null as recibido, greatest(0, k.debe) as debe, greatest(0, least(${entregadoSql()}, -k.debe)) as "deMas"
         from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id cross join lateral (select ${mueveSql()} as e) m cross join lateral (select ${debeSql()} as debe) k
-       where l.business_id = $1 and ${EN_CORTE} and ($2::date is null and (l.handed_at is null or l.resolved_at > now() - interval '2 days' or exists (select 1 from delivery_late_steps z where z.operation_id = l.operation_id and z.resolved_at > l.handed_at)) or l.resolved_at >= $2::date - interval '2 days' and l.resolved_at < $2::date + interval '3 days')) t
-    where t."enEsteCorte" or $2::date is null and t."porEntregar" order by t.cobro::bigint`, [negocio, dia])).rows;
+       where l.business_id = $1 and (not $3::boolean or (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id))) and ${EN_CORTE} and ($2::date is null and (l.handed_at is null or l.resolved_at > now() - interval '2 days' or exists (select 1 from delivery_late_steps z where z.operation_id = l.operation_id and z.resolved_at > l.handed_at)) or l.resolved_at >= $2::date - interval '2 days' and l.resolved_at < $2::date + interval '3 days')) t
+    where t."enEsteCorte" or $2::date is null and t."porEntregar" order by t.cobro::bigint`, [negocio, dia, suyo])).rows;
 }
 type Marca = { ok: true; ya?: true } | No;
 const CAMBIO: No = no("Cambió mientras lo veías. Actualiza la pantalla.", "It changed while you were looking. Refresh the screen.");

@@ -67,7 +67,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const servicio = async (b, vis) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', $2, 'plan', $3::jsonb, true, 'live') returning id::text`, [b, PRECIO, JSON.stringify({ fr: 'mes', ...(vis ? { vis } : {}) })])).id;
     const dia = (n, f) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     // Un plan de verdad, empezado el lunes 4 de enero de 2027: visitas el segundo lunes.
-    const plan = async (x = {}) => { await pon('2027-01-04 06:00'); const b = x.b ?? await negocio(), it = await servicio(b, x.vis), o = await PL.opcionesPlan(b, it), fecha = '2027-01-11';
+    const plan = async (x = {}) => { await pon(x.hoy ?? '2027-01-04 06:00'); const b = x.b ?? await negocio(), it = await servicio(b, x.vis), o = await PL.opcionesPlan(b, it), fecha = x.fecha ?? '2027-01-11';
       const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: PRECIO } }, E); if (!r.ok) throw new Error(r.msg.es);
       const s = await v1(`select s.id::text, s.operation_id::text as op from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [r.numero]), otros = (await q(`select id::text from plan_subscriptions where id <> $1`, [s.id])).rows.map((y) => y.id);
       const p = { num: r.numero, id: s.id, op: s.op, b, it, fecha,
@@ -91,6 +91,25 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const ficha = (num) => tx(async (c) => { await L('acceso-db').ponerAcceso(c, { usuario: yo }); return B.visitaDelPlan(c, num); });
     const hechaV = (v, sd = null) => q(`update operations set status = $2, status_detail = $3 where id = $1`, [v.id, sd ? 'confirmed' : 'done', sd]);
     const alertas = async (p, k) => (await q(`select subject_id as s from money_alerts where kind = $1 and business_id = $2`, [k, p.b])).rows.length;
+    // 1 ene 2027 · El cobro y la visita SÍ pueden caer en meses distintos (una pagada que se mueve, un cobro que entra al reintentar). Lo que dice si está pagada es la fila de su mes, no las fechas.
+    console.log('Fin de mes · Cada mes: el cobro y la visita a los dos lados del cambio de mes');
+    { const p = await plan({ hoy: '2027-01-12 06:00', fecha: '2027-02-01' }); await p.barre('2027-01-31 23:30'); const antes = await p.pagos(), f0 = await p.filas();
+      ok(!antes.length && f0 === '2027-02 open', 'visita el día 1: el 31 a las 11:30 PM de la ciudad (ya día 1 en UTC) todavía no se cobra', { antes, f0 });
+      await p.barre('2027-02-01 00:10'); const ya = await p.pagos(); ok(ya.length === 1 && ya[0].mes === '2027-02' && ya[0].fila === 'paid', 'y a las 12:10 AM del día 1 se cobra, para el mes de esa visita', ya); }
+    for (const que of ['saltar', 'pausar', 'cancelar']) { const p = await plan({ hoy: '2027-01-12 06:00', fecha: '2027-01-28' }); await p.barre('2027-01-28 06:00'); const v = (await p.visitas())[0], c0 = await p.pagos();
+      const pr = await CN.proponerHora(p.b, v.num, { i: 4, m: 480 }, yo), ac = await CF.citaCliente(yo, v.num, 'aceptar'), w = (await p.visitas())[0];
+      ok(c0.length === 1 && c0[0].mes === '2027-01' && pr.ok && ac.ok && w.dia === '2027-02-01' && w.d.mes === '2027-01-01', `«${que}»: cobrada el 28 de enero, pasa al 1 de febrero y sigue siendo la visita de enero`, { c0, pr, ac, dia: w.dia, mes: w.d.mes });
+      await p.barre('2027-01-31 23:30'); const r = await boton(p, que), t = (await p.visitas()).find((x) => x.num === v.num), d1 = await devs(p); await p.barre('2027-02-25 06:00'); const c1 = await p.pagos(), f = await p.filas();
+      if (que === 'cancelar') ok(r.ok && t.st === 'cancelled' && c1.length === 1 && d1.length === 1 && d1[0].n === PRECIO && f.startsWith('2027-01 refunded'), '«cancelar» el 31: lo pagado vuelve entero, una vez, y no se cobra más', { r, c1, d1, f });
+      else ok(r.ok && t.st === 'cancelled' && c1.length === 1 && c1[0].mes === '2027-02' && c1[0].fila === 'paid' && !d1.length && f.startsWith('2027-01 moved · 2027-02 paid'), `«${que}» el 31: lo pagado pasa a la visita de febrero, que no se cobra otra vez`, { r, c1, d1, f }); }
+    // Un plan vendido antes del registro por mes (sin filas): su visita no se mueve, así que el cobro de su mes y su día siguen juntos. Pagada, con ningún botón se queda la persona sin la visita.
+    const VC = L('visitas-cambio');
+    for (const que of ['saltar', 'pausar', 'cancelar']) { const p = await plan({ hoy: '2027-01-12 06:00', fecha: '2027-01-28' }); await require('../lib/plan-sin-meses.cjs')(q, p.num); await p.barre('2027-01-28 06:00'); const v = (await p.visitas())[0], c0 = await p.pagos();
+      const pr = await CN.proponerHora(p.b, v.num, { i: 4, m: 480 }, yo), cl = await VC.cambiarVisita(yo, p.b, v.num, { i: 4, m: 480 }), fj = await B.cambiarFija(yo, v.num, '2027-02-01', 480), w = (await p.visitas())[0]; ok(!pr.ok && !cl.ok && !fj.ok && w.dia === '2027-01-28', `sin registro por mes: ni el negocio ni la persona pasan la visita pagada al mes siguiente`, { pr, cl, fj, dia: w.dia });
+      const r = await boton(p, que), t = (await p.visitas()).find((x) => x.num === v.num), c1 = await p.pagos(), d1 = await devs(p); ok(r.ok && c0.length === 1 && c1.length === 1 && t.st === 'confirmed' && !d1.length, `sin registro por mes, «${que}»: la visita pagada sigue en pie, con un solo cobro`, { r, st: t.st, c1, d1 }); }
+    { const p = await plan({ hoy: '2027-01-12 06:00', fecha: '2027-01-28' }); banco = 'no'; await p.barre('2027-01-28 06:00'); const v = (await p.visitas())[0]; await hechaV(v); const s0 = await p.sub(); banco = 'si';
+      for (let d = 29; d <= 31; d++) { banco = 'no'; await p.barre(`2027-01-${d} 06:00`); } banco = 'si'; for (let d = 1; d <= 8 && !(await p.pagos()).some((x) => x.st === 'captured'); d++) await p.barre(`2027-02-0${d} 06:00`);
+      const c = (await p.pagos()).filter((x) => x.st === 'captured'), f = await p.filas(); ok(s0.fallos === 1 && c.length === 1 && c[0].mes === '2027-01' && f.includes('2027-01 paid') && !f.includes('2027-02 paid'), 'el banco rechaza en enero y el cobro entra en febrero: paga enero, y febrero sigue sin cobrarse', { s0, c, f }); }
     console.log('HGR-59 · Contratar cuando la próxima visita está a meses');
     const J = JSON.stringify;
     { const b0 = await negocio(), it = await servicio(b0, [4, 10]), mensual = await servicio(b0, null), entre = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / 864e5);

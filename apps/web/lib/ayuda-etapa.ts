@@ -12,7 +12,15 @@ import type { Limite } from "./plazo-txt";
 export type Etapa = "media" | "sin" | "otra" | "fuera";
 export const CITA_SIN_EMPEZAR = `(o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '')`;
 export const CITA_A_MEDIAS = `(o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and o.status_detail in ('road', 'in', 'est', 'work', 'xtra', 'ready'))`;
-export const ETAPA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${CITA_SIN_EMPEZAR} then 'sin'
+/* 31 dic · «No ha llegado nadie» (docs/diseno/plan/nadie-llego.md): en Hogar y Auto a domicilio, el negocio marcó «Llegué» y no hay nada más: ni estimado ni trabajo. Es el mismo reclamo que «No me
+   atendieron» (motivo noatendio), así que lleva su freno, su plazo, su barrido y su cola. La urgencia no: allí está «Buscar a otro» (lib/urgencia-otra.ts). */
+export const LLEGO_SIN_MAS = `(o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail = 'in' and (o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true')) and not o.details ? 'emer'
+    and not exists (select 1 from estimates en where en.operation_id = o.id) and not exists (select 1 from estimate_lines el where el.operation_id = o.id and el.decision = 'ok'))`;
+/* Lo que se cancela y se devuelve entero con ese reclamo: sin empezar, o en «Llegó» y sin nada más. Una sola cuenta para quien lo cancela, el barrido y lo que pasa al equipo. */
+export const NADIE_ATENDIO = `(${CITA_SIN_EMPEZAR} or ${LLEGO_SIN_MAS})`;
+/* Lo dijo y sigue sin resolverse: la visita deja de estar «en marcha» para la Ayuda (nada se rebaja: o se cancela, o sigue). */
+export const RECLAMO_EN_CASA = `(${LLEGO_SIN_MAS} and exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.status <> 'resolved'))`;
+export const ETAPA_SQL = `case when ${RECLAMO_EN_CASA} then 'sin' when ${CITA_A_MEDIAS} then 'media' when ${CITA_SIN_EMPEZAR} then 'sin'
     when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') not in ('consulted', 'quote', 'hired') then 'otra' else 'fuera' end`;
 /* 23 dic (Transporte TR-1, regla 10) · El viaje en marcha: el negocio ya marcó que salió, que recogió la caja, que abordó o que no se presentó. Desde ahí se puede pedir ayuda, sin esperar a que llegue. */
 export const VIAJE_MARCADO = `(coalesce(o.status_detail, '') in ('camino', 'recogida') or exists (select 1 from run_seats s where s.operation_id = o.id and s.status in ('boarded', 'noshow')))`;
@@ -24,12 +32,20 @@ const SIN_DECIR = `(o.details #>> '{sm,si}' is null and o.details #>> '{sm,no}' 
 export const PUEDE_NO_ATENDIDA = `(${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} and ${SIN_DECIR}
     and o.scheduled_at <= now() - make_interval(mins => ${cfgSql("cita_noatendio_min")}) and o.scheduled_at > now() - interval '7 days')`;
 
+/* Se espera desde lo último entre «Llegué» y la hora de la visita, el espejo de «No había nadie» (citas-salidas › llegadaPuede). Y hasta 7 días. */
+const NADIE_DESDE = `(greatest(o.scheduled_at, coalesce((select max(ea.at) from operation_events ea where ea.operation_id = o.id and ea.kind = 'arrived'), o.updated_at)) + make_interval(mins => ${cfgSql("nadie_llego_min")}))`;
+/* Si la visita ya la revisa el equipo (cita-silencio › pasarAlEquipo), no se abre otra decisión sobre el mismo dinero. */
+const SIN_EQUIPO = `coalesce(o.details #>> '{sm,eq}' is null or o.details #>> '{sm,ep}' is distinct from 'in', true)`;
+export const PUEDE_NADIE_LLEGO = `coalesce(${LLEGO_SIN_MAS} and ${SIN_DECIR} and ${SIN_EQUIPO} and ${NADIE_DESDE} <= now() and ${NADIE_DESDE} > now() - interval '7 days' and not o.details ? 'espero', false)`;
+
 /* La Ayuda con la cita abierta, dicha en Tu cita (citas › citaVista) con las mismas reglas de arriba. momento: 'media' o 'noatendio' = ya se puede pedir. desde: en el local y sin
    empezar, la hora en que se abre «No me atendieron». Con alias c = cities; va en el select de la cita, sin otra consulta. */
 export const PEDIR_AYUDA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as ay_momento,
-       case when ${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} and ${SIN_DECIR} then to_char((o.scheduled_at + make_interval(mins => ${cfgSql("cita_noatendio_min")})) at time zone c.timezone, 'FMHH12:MI AM') end as ay_desde`;
-export type PedirAyuda = { puede: boolean; momento: "media" | "noatendio" | null; desde: string | null };
-export const pedirAyuda = (r: { ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ayuda: unknown }): PedirAyuda => ({ puede: !!r.ay_momento && !r.ayuda, momento: r.ay_momento, desde: r.ay_desde });
+       case when ${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} and ${SIN_DECIR} then to_char((o.scheduled_at + make_interval(mins => ${cfgSql("cita_noatendio_min")})) at time zone c.timezone, 'FMHH12:MI AM') end as ay_desde,
+       case when ${LLEGO_SIN_MAS} and ${SIN_DECIR} and ${NADIE_DESDE} > now() - interval '7 days' and ${SIN_EQUIPO} and not o.details ? 'espero' 
+         and not exists (select 1 from help_requests hx where hx.operation_id = o.id and hx.reason = 'noatendio') then jsonb_build_object('ya', ${PUEDE_NADIE_LLEGO}, 'desde', to_char(${NADIE_DESDE} at time zone c.timezone, 'FMHH12:MI AM')) end as ay_nadie`;
+export type PedirAyuda = { puede: boolean; momento: "media" | "noatendio" | null; desde: string | null; nadie: { ya: boolean; desde: string } | null /* «No ha llegado nadie»: si ya se puede decir, o desde qué hora */ };
+export const pedirAyuda = (r: { ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ay_nadie: PedirAyuda["nadie"]; ayuda: unknown }): PedirAyuda => ({ puede: !!r.ay_momento && !r.ayuda, momento: r.ay_momento, desde: r.ay_desde, nadie: r.ay_nadie });
 
 /* 24 dic (S-104) · Después de «No llegó» (lib/cita-no-llego.ts): si la persona puede decir «Sí fui», si el depósito está detenido y si el negocio puede deshacerlo. Con alias o = operations. */
 const FALTO = `(o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'noshow' and o.details ? 'nl')`;
@@ -57,9 +73,13 @@ export const FALTO_CON = (limite: string) => `case when ${FALTO} then jsonb_buil
 
 /* 24 dic (S-85) · Con su «No me atendieron» sin contestar, el negocio no mueve la cita: ni la empieza, ni la cierra, ni le cambia la hora. Primero contesta; si calla, se cumple lo que se le
    dijo al cliente. Una sola pregunta para todos los pasos y categorías, con la cita ya bloqueada (el reclamo bloquea la misma fila al entrar). En revisión del equipo también frena: con la cita empezada ya no podría cancelarla y devolver (cancelarNoAtendida pide que no haya empezado).
+   31 dic · A domicilio frena solo en «Llegó» y sin nada más: si después de «Sí estuve» la visita avanzó y la persona pide revisión, el trabajo sigue y se ve por la rebaja, como toda visita en marcha.
    `paso`: el que se quiere dar («cambio» = aceptar otra hora; «cliente» = lo toca quien reclamó, y se le habla a esa persona). null = puede seguir. */
 export async function frenoPorReclamo(c: Pick<PoolClient, "query">, opId: string, paso: string): Promise<{ es: string; en: string } | null> {
-  const st = (await c.query<{ status: string }>(`select status from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status in ('open', 'escalated')`, [opId])).rows[0]?.status;
+  const f = (await c.query<{ status: string; casa: boolean; avanzo: boolean }>(`select status, exists (select 1 from operations o where o.id = operation_id and ${LLEGO_SIN_MAS}) as casa, exists (select 1 from operations o where o.id = operation_id and ${A_DOMICILIO} and not ${LLEGO_SIN_MAS}) as avanzo from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status in ('open', 'escalated')`, [opId])).rows[0], st = f?.avanzo ? undefined : f?.status;
+  if (st && f!.casa) return paso === "cliente" ? { es: "Dijiste que no ha llegado nadie: la visita no cambia hasta que eso se resuelva. Míralo en la Ayuda de tu visita.", en: "You said nobody has come: the visit does not change until that is resolved. See it in your visit’s Help." }
+    : st === "open" ? { es: "El cliente dice que no ha llegado nadie. Contéstale en la Ayuda antes de seguir.", en: "The client says nobody has come. Answer them in Help before you go on." }
+    : { es: "El cliente dijo que no llegó nadie y To'Latino lo está revisando. La visita no se mueve hasta que termine.", en: "The client said nobody came and To'Latino is reviewing it. The visit stays as it is until that is done." };
   if (st && paso === "cliente") return { es: "Dijiste que no te atendieron: la hora no cambia hasta que eso se resuelva. Míralo en la Ayuda de tu cita.", en: "You said you were not seen: the time does not change until that is resolved. See it in your booking’s Help." };
   return !st ? null : st === "open" ? { es: "El cliente dice que llegó y no lo atendieron. Contéstale en la Ayuda antes de seguir.", en: "The client says they came and were not seen. Answer them in Help before you go on." }
     : { es: "El cliente dijo que no lo atendieron y To'Latino lo está revisando. La cita no se mueve hasta que termine.", en: "The client said they were not seen and To'Latino is reviewing it. The booking stays as it is until that is done." };

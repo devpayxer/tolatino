@@ -6,7 +6,7 @@ const G = "reintentoConFreno";
 export const NOMBRE = G;
 const L = "apps/web/lib/", CF = L + "cobro-freno.ts", DC = L + "deposito-comun.ts"; // la lista de códigos vive en deposito-comun y cobros la reexporta
 // [archivo, quien cobra, el barrido que lo reintenta]
-const COBRAN = [["cobros", "cobrarOperacion", "repararPagos"], ["apartados", "cobrarApartado", "repararApartados"], ["estimados", "cobrarLiquidacion", "repararEstimados"], ["mercado", "liquidarMercado", "repararMercado"], ["layaway", "liquidarCuota", "repararPlanes"], ["rentas", "liquidarDeposito", "barrerRentas"]];
+const COBRAN = [["cobros", "cobrarOperacion", "repararPagos"], ["apartados", "cobrarApartado", "repararApartados"], ["estimados", "cobrarLiquidacion", "repararEstimados"], ["mercado", "liquidarMercado", "repararMercado"], ["layaway", "liquidarCuota", "repararPlanes"], ["rentas", "liquidarDeposito", "barrerRentas"], ["propina-despues", "cobrarPropina", "barrerPropinas"]];
 // Siempre negado: «not (… y ya no se cobra)».
 const FRENO = /and\s+not \((?:(?!\n {6}order by)[\s\S]){0,330}?and (?:exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status = 'held' and )?\$\{YA_NO_SE_COBRA\}\)|not \(o\.status in \('confirmed', 'done'\) (?:and o\.pay_mode is distinct from 'local' )?and coalesce\(p\.failure_code, ''\) = any\(\$2::text\[\]\)\s*and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)/;
 
