@@ -17294,7 +17294,9 @@ const guardianes = {
       // Seguridad · S-12 · lib/vigia.ts lee /srv/estado, el montaje de solo lectura de /var/www/estado (docker-compose del sandbox): no es de la imagen.
       "apps/web/lib/vigia.ts": 1,
       // Seguridad · S-47 · un video conservado se cifra, se abre y se entrega desde la carpeta temporal de la subida: no es de la imagen.
-      "apps/web/lib/cifrado.ts": 2, "apps/web/lib/entrega-privada.ts": 1 };
+      "apps/web/lib/cifrado.ts": 2, "apps/web/lib/entrega-privada.ts": 1,
+      // 1 ene (velocidad) · lib/adelanto.ts lee los manifiestos que deja el propio build en .next (van dentro del standalone que copia el Dockerfile): no es del repo.
+      "apps/web/lib/adelanto.ts": 1 };
     const RE_LEE = /\b(readFile|readFileSync|createReadStream|existsSync|readdir|readdirSync|statSync|lstatSync|opendir|opendirSync|accessSync|readlinkSync)\s*\(/g;
     const vistos = new Set();
     for (const f of fuentes.filter((x) => RAICES.some((r) => en(x, r)) && /\.(tsx?|jsx?|mjs|cjs)$/.test(x))) {

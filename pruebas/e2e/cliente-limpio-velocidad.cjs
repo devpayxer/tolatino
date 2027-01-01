@@ -52,7 +52,7 @@ const SECCIONES = [['Negocios', 1, '/negocios', '[data-pantalla="APP-NEG-HOME"]'
           ok(!pedidas.some((u) => /^\/(comunidad|eventos|negocios|buscar)\/?$/.test(u)), `${quien}: y ningún dato de las otras secciones`);
         }
         await p.evaluate(() => performance.clearResourceTimings());
-        const boton = i === 0 ? p.locator('[data-abre-buscar]').first() : p.locator(w < 700 ? '.lc-nav button' : '.lc-men button').nth(w < 700 ? i : i - 1);
+        const boton = i === 0 ? p.locator('[data-abre-buscar]').first() : p.locator(w < 700 ? '.lc-nav button' : '.lc-men button').filter({ hasText: nombre });
         await hidratado(boton); await boton.click(); await p.waitForURL((u) => u.pathname === ruta); await p.locator(pantalla).first().waitFor();
         await p.waitForLoadState('networkidle');
         const bajo = await codigoDeRed(p);
