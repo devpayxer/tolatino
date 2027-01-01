@@ -195,3 +195,33 @@ Lo que el motor todavía no da:
 4. «Otros que pueden ese día», con fecha, personas y alergias ya puestas.
 5. La puerta «Para un evento», con filtro por clase y por número de personas.
 6. Cuántas bandejas hacen falta: es una cuenta de la pantalla con el dato «alcanza para» de cada plato.
+
+## Tanda 5: comida, parte 3, eventos en el panel del negocio (18 a 24)
+Ajustes por clase · lo que ofreces y para cuántos alcanza · solicitudes · una solicitud · hacer la propuesta · evento confirmado · chef cada
+semana. 54 casos, en teléfono y computadora, en español e inglés. `tanda-5/negocio` sobre la tanda 3.
+Construir: `node construye-panel.mjs 5/negocio <carpeta del panel> <salida>`.
+
+Dónde vive, sin menú nuevo: en «Catering», que ya estaba en Agregar función del panel aprobado. Dentro: Eventos, Cada semana (solo chef) y
+Ajustes. Lo que espera respuesta sale también en Inicio. Ningún componente nuevo; la alergia usa el aviso de siempre, en rojo. Es la misma Laura de la tanda 4: EP-118, $912.66.
+
+Se comparó con (BU, NC): **ezCater** (ajustes por renglón con su «Cambiar»; tiempo mínimo; pide contestar rápido), **Toast** (propuesta por
+líneas, depósito y resto en la misma cuenta, volver a mandar lo cambiado) y **Take a Chef** (qué incluye el precio, quién va).
+- Copiado: el tiempo que queda a la vista; la propuesta se arma sola con lo que la persona marcó; copiar una anterior; depósito, resto, comisión y
+  lo que te queda antes de mandar; «Vamos en camino».
+- No copiado: aceptar sola y los 15 minutos (aquí son 24 horas y el precio lo pone el negocio), firma y contrato, factura por correo.
+
+Reglas que se ven, tal como las hace el motor: los límites de cada ajuste; comisión de 10 % de cada pago y propina entera; impuesto y total los
+calcula la base (6 % en el ejemplo); nada con alcohol; otra fecha se avisa siempre; si falta poco se paga todo; el depósito no cambia con el
+cambio; un cambio se contesta hasta el plazo, y si no, todo queda como estaba; la dirección sale al confirmarse y se cierra 12 horas después; si cancela el negocio vuelve todo; si cancela
+tarde la persona, queda el depósito menos su comisión; quien va necesita foto en Equipo; quien no lleva Cobros no ve los pagos.
+
+Lo que el motor todavía no da:
+1. Las horas que quedan para contestar: están guardadas, pero no llegan al panel.
+2. «Falta el permiso»: hoy esa clase no sale en la lista, sin decir por qué.
+3. Copiar una propuesta anterior y los eventos que ya pasaron: el panel solo recibe los abiertos.
+4. «Vamos en camino» y su aviso (lo mismo que en la tanda 4).
+5. Próximas visitas del chef: el panel recibe solo la primera.
+Solo de pantalla, sin motor: armar las cantidades con «alcanza para» y avisar que ese día ya hay otro evento.
+
+No se dibujaron, porque no están decididos ni existen: tope de eventos por día, días cerrados y calendario.
+En el dibujo la foto del equipo es su inicial, como en Equipo.

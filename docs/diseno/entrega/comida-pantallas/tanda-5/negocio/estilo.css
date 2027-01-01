@@ -1,0 +1,5 @@
+/* Los eventos en el panel: solo cómo se acomodan las piezas de siempre. */
+.evf{margin-top:8px}.evf .li{display:flex;justify-content:space-between;gap:18px;font-size:16px;padding:11px 0}.evf .li p:first-child{color:var(--g);flex:none}.evf .li p+p{text-align:right}
+.nt.ma{background:#FCEBE9;color:#8C1D16}.evk{margin:0 0 -10px}.qui .mqb .b2{background:#F1F2F4}.hoj .qo .cr{flex:none}.hoj .qo.si{background:var(--vs)}.hoj .qo{padding:9px 10px;border-radius:12px}.hoj .qo.off .cr{opacity:.45}
+.pie .b2.g{flex:1}.evc .ch{margin-top:0}.de .ps{margin-top:16px}
+.evm{flex:none;margin:0;padding:10px 32px 0;border-top:1px solid var(--l)}.te .evm{padding:10px 16px 0}.evm+.pie{border-top:0;padding-top:8px}
