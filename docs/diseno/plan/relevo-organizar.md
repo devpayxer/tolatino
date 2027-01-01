@@ -63,3 +63,4 @@ Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer despu�
 - Mesa con QR: se paga al final · una cuenta sin pagar no deja pedir de nuevo en ese negocio hasta que se cierre · un resto de menos de $0.50 se perdona.
 - Pedir para otra persona: no se le escribe, y sus datos se borran a los 30 días de cerrado el pedido.
 - Cash App: hecha y apagada; no se enciende sin probarla con la cuenta real de Stripe y si sirve con el reparto al negocio.
+- Cierre de Comida (`comida.cierre`, apagada): un pedido que sigue en cocina justo antes de las 4 AM y va a estar listo después cae en el cierre del día siguiente; el de esa noche no lo avisa. Hallado el 1 ene; decidir con las pantallas de Comida 3 y 4.
