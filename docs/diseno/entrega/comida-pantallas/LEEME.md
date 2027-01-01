@@ -119,9 +119,13 @@ Lo que el motor todavía no da:
 5. Reclamar una devolución, decidirla y que la ponga To'Latino. Hay una devolución que no toca lo del negocio, pero solo para Drive.
 6. El motivo de salud, directo a una persona y sin pasar por el negocio.
 7. El recibo con el plato en $0 y lo que quedó pagando.
-8. «¿Se resolvió?» en la ayuda del pedido: Soporte ya guarda sí o no; las estrellas son nuevas.
+8. «¿Se resolvió?» en la ayuda del pedido: Soporte ya guarda sí o no.
 9. Pasar de entrega a recoger con el pedido hecho: comprobar otra vez que nadie lo tomó, devolver envío y propina, y avisar al negocio.
 10. «Devuelto al momento» aparte en el cierre del día: hoy es una sola línea, «Devuelto».
+
+Aprobada el 1 de enero (NN), con cuatro reglas: «no llegó un plato» vuelve al momento con foto de lo que sí llegó; un ingrediente o un tamaño, lo
+decide el negocio; si el negocio reclama y gana, lo paga To'Latino y al cliente no se le dice; «¿Se resolvió?» es solo sí o no. Retoque al
+aprobar: fuera las estrellas.
 
 ## Tanda 3: comida, parte 3, la mesa con código QR (cliente 12 a 17, negocio 25 a 27)
 Cliente: la carta de la mesa · tu ronda · la cuenta de la mesa · pagar (todo, lo mío, partes iguales) · pagado · no se puede. Negocio: mesas y
