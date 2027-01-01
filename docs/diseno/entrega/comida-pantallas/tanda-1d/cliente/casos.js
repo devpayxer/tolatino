@@ -13,6 +13,7 @@ const hist = () => [{ ...HIST().find((x) => x.num === '#1038') }, { ...HIST()[0]
 const LI = (id, t, d, s) => ({ id, t, d, v: 'lista', cat: 'comida', s });
 const R = (id, t, d, hd) => ({ id, t, d, v: 'yo', h: ['recup'], hd, s: () => ({ yo: '' }) });
 const CH = (id, t, d, ini) => ({ id, t, d, v: 'chat', nid: 'sabor', q: 'Juan', ini, s: () => ({ pedido: ped({ paso: 2 }) }) });
+const CO = (id, t, d, hd) => ({ id, t, d, v: 'pagar', h: ['demenu'], hd, s: () => ({ neg: 'sabor', carro: comida(), dirs: DIRS(), sinJ: 1 }) });
 const T2 = () => [...TAR0, { m: 'Visa', n: '0002', v: '05/28' }];
 export const CASOS = () => [
   { p: 'Antes de pedir', t: 'En la lista de Comida', i: 'bolsa', l: [
@@ -25,6 +26,12 @@ export const CASOS = () => [
     PG('cupon-seguir', 'Uno para seguidores', '', () => ({ cups: [{ ...CUP0[0], sig: 1 }] }), ['cupon']),
     PG('cupon-puesto', 'Ya aplicado', '', { cupon: 'BARRIO5' }, 0, 0, '#q-pago'),
     PG('cupon-falta', 'Quitaste un plato y ya no llega', 'Error', () => ({ cupon: 'BARRIO5', carro: [pl('bandera')] }), 0, 0, '#q-pago')] },
+  { t: 'Un combo o algo por libra', i: 'menu', l: [
+    CO('combo', 'Escoger un combo', 'Un precio y sus partes', { id: 'combo' }),
+    CO('combo-listo', 'Combo escogido', 'Con lo que suma', { id: 'combo', e: [[0], [1], [0, 1], []] }),
+    CO('combo-falta', 'Falta una parte', 'Error', { id: 'combo', e: [[0], [1], [0], []], ve: 1 }),
+    CO('libra', 'Por libra', 'Cuántas libras y cuánto es', { id: 'chivolb', lb: 1.5 }),
+    { ...PG('combo-pedido', 'Los dos en tu pedido', '', () => ({ carro: [{ p: neg('sabor').menu.find((x) => x.id === 'combo'), q: 1, u: 3000, ex: ['Pica pollo entero', 'Moro de guandules', 'Tostones', 'Maduros'], pa: [['Pollo', 'Pica pollo entero', 0], ['Arroz', 'Moro de guandules', 200], ['Acompañante', 'Tostones', 0], ['Acompañante', 'Maduros', 0]], nota: '' }, { p: neg('sabor').menu.find((x) => x.id === 'chivolb'), q: 1, u: 2400, lb: 1.5, ex: [], nota: '' }] }), 0, 0, '.ren') }] },
   { p: 'Al pagar', t: 'Tu pedido', i: 'bolsa', l: [
     PG('juntos', 'Se piden juntos', '', { sinJ: 0 }, 0, 0, '.mdj'),
     PG('acaba', 'Si algo se acaba', 'Lo escoges antes', {}, ['acaba']),

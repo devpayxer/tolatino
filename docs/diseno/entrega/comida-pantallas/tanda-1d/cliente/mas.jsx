@@ -1,4 +1,4 @@
-/* Comida, tanda 1d, cliente: lo que faltaba antes de abrir (C-5, 9, 11, 21, 48, 55, 63, 64, 66, 95, 96, 97, 112, 115).
+/* Comida, tanda 1d, cliente: lo que faltaba antes de abrir (C-5, 9, 11, 21, 48, 55, 63, 64, 66, 95, 96, 97, 112, 115 y C-22).
    Todo va dentro de pantallas ya aprobadas y con sus mismas piezas. */
 import React, { useState, useEffect, useRef } from 'react';
 import { Ic, Img, Hoja, $, $$, neg, subt, Fila, Sec, Plato } from './app.jsx';
@@ -181,3 +181,26 @@ export function RecupH({ a, d, cerrar }) {
 
 /* ---------- La lista para el fundador (no es parte de la app) ---------- */
 export const Guia = ({ a }) => <div className="pag pgui"><h1>Lo que faltaba para pedir</h1><p className="gris">Toca una para verla. Dentro todo se puede tocar.</p>{a.casos.map((g) => <section key={g.t}>{g.p && <h2 className="pvgu">{g.p}</h2>}<h2>{g.t}</h2>{g.l.map((c) => <Fp key={c.id} k="simple" i={g.i} t={c.t} d={c.d} al={() => a.caso(c)} />)}</section>)}</div>;
+
+/* ---------- Escoger un combo y las libras (C-22). Lo que se paga y el recibo ya estaban en la tanda 1 ---------- */
+const MN = NEG.find((x) => x.id === 'sabor').menu;
+if (!MN.some((p) => p.id === 'combo')) { MN.splice(6, 0, { id: 'combo', n: 'Combo familiar', d: 'Un pollo, un arroz y dos acompañantes.', p: 2800, f: 'picapollo', g: 'Platos', par: [
+  { t: 'Pollo', q: 1, l: [['Pica pollo entero', 0], ['Pollo guisado', 0], ['Chivo guisado', 400]] }, { t: 'Arroz', q: 1, l: [['Arroz blanco', 0], ['Moro de guandules', 200], ['Mofongo', 300, 1]] }, { t: 'Acompañante', q: 2, l: [['Tostones', 0], ['Maduros', 0], ['Ensalada', 0]] }, { t: 'Postre', q: 1, op: 1, l: [['Tres leches', 300]] }] },
+{ id: 'chivolb', n: 'Chivo por libra', d: 'Guisado y listo para servir, sin arroz.', p: 1600, pl: 1600, lbs: [0.5, 1, 10], f: MN.find((p) => p.id === 'chivo').f, g: 'Platos' }); }
+export function PlatoD({ n, p, a, cerrar, ini }) {
+  const ya = a.s.carro.find((x) => x.p.id === p.id && p.pl), [e, se] = useState(() => (ini && ini.e) || (p.par || []).map(() => [])), [lb, sl] = useState((ini && ini.lb) || (p.lbs ? p.lbs[1] : 0)), [q, sq] = useState(1), [ve, sv] = useState((ini && ini.ve) || 0), [nota, sn] = useState(''), [cam, sc] = useState(false);
+  useEffect(() => { if (ve) { const x = document.querySelector('.ops .err'); if (x) x.scrollIntoView({ block: 'center' }); } }, [ve]);
+  if (!p.par && !p.pl) return <Plato n={n} p={p} a={a} cerrar={cerrar} />;
+  const pa = (p.par || []).flatMap((g, i) => e[i].map((k) => [g.t, g.l[k][0], g.l[k][1]])), u = p.pl ? Math.round(p.pl * lb) : p.p + pa.reduce((x, y) => x + y[2], 0), falta = (g, i) => !g.op && e[i].length < g.q, mal = (p.par || []).some(falta);
+  const mete = (limpia) => { if (mal) return sv((x) => x + 1); if (a.s.carro.length && a.s.neg !== n.id && !limpia) return sc(true); if (ya && !limpia) { a.p((z) => ({ carro: z.carro.map((y) => (y.p.id === p.id ? { ...y, lb: Math.min(p.lbs[2], y.lb + lb), u: Math.round(p.pl * Math.min(p.lbs[2], y.lb + lb)) } : y)) })); return cerrar(); } a.agrega(n.id, p.pl ? { p, q: 1, u, lb, ex: [], nota: nota.trim() } : { p, q, u, ex: pa.map((x) => x[1]), pa, nota: nota.trim() }, limpia); cerrar(); };
+  const toca = (g, i, k) => se(e.map((v, j) => (j !== i ? v : v.includes(k) ? (g.q === 1 && !g.op ? v : v.filter((z) => z !== k)) : g.q === 1 ? [k] : v.length < g.q ? [...v, k] : v)));
+  if (cam) return <Hoja t="Tienes otro pedido" cerrar={cerrar} pie={<><button className="b2" onClick={cerrar}>No, dejarlo</button><button className="gde" onClick={() => mete(true)}>Empezar uno nuevo</button></>}><p className="pcam">Ya tienes comida de {neg(a.s.neg).n}. Un pedido es de un solo negocio. Si empiezas uno nuevo, ese se borra.</p></Hoja>;
+  const Cu = ({ v, menos, mas, no, tope }) => <span className="cant"><button onClick={menos} disabled={no} aria-label="Quitar uno"><Ic n="menos" s={18} /></button><b>{v}</b><button onClick={mas} disabled={tope} aria-label="Agregar uno"><Ic n="mas" s={18} /></button></span>;
+  return <Hoja t={p.n} cerrar={cerrar} pie={<>{p.pl ? <Cu v={N.lbT(lb)} no={lb <= p.lbs[1]} tope={lb >= p.lbs[2]} menos={() => sl(lb - p.lbs[0])} mas={() => sl(lb + p.lbs[0])} /> : <Cu v={q} no={q < 2} menos={() => sq(q - 1)} mas={() => sq(q + 1)} />}<button className="gde bar" onClick={() => mete()}><span>Agregar</span><span>{$$(u * q)}</span></button></>}>
+    <Img n={p.f} className="pgr" /><p className="pdes">{p.d}</p>
+    {p.pl ? <><p><b>{`${$$(p.pl)} la libra`}</b></p><p className="gris">{`Desde ${N.lbT(p.lbs[1])} hasta ${N.lbT(p.lbs[2])}. Pagas las libras que pides.`}</p></> : p.par.map((g, i) => <fieldset key={g.t} className="ops"><legend>{g.t}<small>{g.op ? 'Si quieres' : g.q === 1 ? 'Escoge una' : `Escoge ${g.q}`}</small></legend>{ve > 0 && falta(g, i) && <p className="err">{g.q > 1 && e[i].length ? 'Te falta una' : 'Falta escoger aquí'}</p>}
+      {g.l.map(([l, c, ag], k) => { const si = e[i].includes(k), no = ag || (!si && g.q > 1 && e[i].length >= g.q); return <label key={l} className={'opc' + (no ? ' no' : '')}><input type={g.q === 1 && !g.op ? 'radio' : 'checkbox'} name={g.t} checked={si} disabled={!!no} onChange={() => toca(g, i, k)} /><span>{ag ? <b>{l}</b> : l}{ag && <small className="gris">Agotado hoy</small>}</span>{c > 0 && !ag && <b>+{$$(c)}</b>}</label>; })}</fieldset>)}
+    <label className="campo"><b>Nota para la cocina</b><input value={nota} onChange={(x) => sn(x.target.value)} maxLength="120" placeholder="Sin cilantro" /></label>
+  </Hoja>;
+}
+export const DeMenu = ({ a, d, cerrar }) => <PlatoD n={neg('sabor')} p={MN.find((x) => x.id === d.id)} a={a} cerrar={cerrar} ini={d} />;

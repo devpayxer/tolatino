@@ -429,6 +429,29 @@ Vacío|Empty
 Tienes 1 cupón para pedir|You have 1 coupon to order with
 Enlace copiado|Link copied
 Se abre para mandarlo|Opening to send it
+Un combo o algo por libra|A combo or something by the pound
+Escoger un combo|Choosing a combo
+Un precio y sus partes|One price and its parts
+Combo escogido|Combo chosen
+Con lo que suma|With what it adds
+Falta una parte|A part is missing
+Por libra|By the pound
+Cuántas libras y cuánto es|How many pounds and how much
+Un pollo, un arroz y dos acompañantes.|A chicken, a rice and two sides.
+Guisado y listo para servir, sin arroz.|Braised and ready to serve, no rice.
+Chivo por libra|Goat by the pound
+Los dos en tu pedido|Both in your order
+Arroz blanco|White rice
+Agregar|Add
+Agregar uno|Add one
+Agotado hoy|Sold out today
+Ensalada|Salad
+Postre|Dessert
+Tres leches|Tres leches
+Nota para la cocina|Note for the kitchen
+Sin cilantro|No cilantro
+Falta escoger aquí|Pick one here
+Te falta una|One more to pick
 Ese enlace ya no abre|That link no longer opens
 Cobrado. Tu pedido sigue|Charged. Your order continues
 Gracias. El cambio sigue|Thanks. The change goes on
@@ -437,6 +460,7 @@ export const EN = { ...E3.EN };
 for (const l of PARES.split('\n')) { const i = l.indexOf('|'); EN[l.slice(0, i)] = l.slice(i + 1); }
 const e = (x) => EN[x] || x, MAS = ', in 3 to 5 business days', V = { 'hoy a las 3:00 PM': 'today at 3:00 PM', 'el domingo 3': 'Sunday 3', 'mañana a las 12:30 PM': 'tomorrow at 12:30 PM' };
 export const FR = [
+  [/^Escoge (\d)$/, (n) => `Choose ${n}`], [/^Desde (.+ lb) hasta (.+ lb)\. Pagas las libras que pides\.$/, (x, y) => `From ${x} to ${y}. You pay for the pounds you order.`],
   [/^(\$[\d.]+) menos en (.+)$/, (m, n) => `${m} off at ${n}`], [/^(\$[\d.]+) menos$/, (m) => `${m} off`], [/^Desde (\$[\d.]+)\. Vence (.+)$/, (m, v) => `From ${m}. Expires ${V[v] || v}`], [/^(\w+\d), (\$[\d.]+) menos$/, (c, m) => `${c}, ${m} off`], [/^Cupón (\w+\d)$/, (c) => `Coupon ${c}`], [/^Cupón aplicado: (\$[\d.]+) menos$/, (m) => `Coupon applied: ${m} off`],
   [/^Te faltan (\$[\d.]+)\. Ahora no baja nada\.$/, (m) => `You need ${m} more. It's not taking anything off.`], [/^Te faltan (\$[\d.]+)$/, (m) => `You need ${m} more`], [/^Tienes (\d+) cupones para pedir$/, (n) => `You have ${n} coupons to order with`], [/^Tienes (\d+) para este pedido$/, (n) => `You have ${n} for this order`], [/^Tienes (\d+)$/, (n) => `You have ${n}`], [/^Tuyos en (.+)$/, (n) => `Yours at ${n}`], [/^(.+), vence el 27 de enero$/, (n) => `${n}, expires January 27`],
   [/^(\d )?(.+) y (\d) más$/, (q, p, n) => `${q}${e(p.trim())} and ${n} more`], [/^Guardar (.+)$/, (n) => `Save ${n}`], [/^Delivery (desde )?(\$[\d.]+), (\d+) a (\d+) min$/, (d, m, x, y) => `Delivery ${d ? 'from ' : ''}${m}, ${x} to ${y} min`], [/^Delivery gratis, (\d+) a (\d+) min$/, (x, y) => `Free delivery, ${x} to ${y} min`], [/^Para recoger, (.+)$/, (x) => `Pickup, ${x}`], [/^Cierra a las (.+)$/, (h) => `Closes at ${h}`], [/^Abre a las (.+)$/, (h) => `Opens at ${h}`],

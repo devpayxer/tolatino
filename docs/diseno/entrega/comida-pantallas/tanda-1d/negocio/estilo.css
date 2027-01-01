@@ -1,0 +1,9 @@
+
+/* Tanda 1d: solo cómo se acomodan las piezas de siempre. */
+.fbt{display:block;margin-top:16px}.fdm .ch{flex-wrap:nowrap;margin-bottom:0}.hoj .fbt{width:100%}
+.fok{width:26px;height:26px;border-radius:26px;display:grid;place-items:center;background:#E9F7EF;color:#0A5E34;flex:none;text-decoration:none}.fok.no{background:#fff;border:2px solid #B9BEC4}.te .es:has(>.fok){flex-wrap:nowrap}
+.fpv{padding:14px 16px;margin-top:12px;border-radius:14px}.fpv b{font-size:16px;overflow-wrap:anywhere;display:inline-block}.fpv .b1{display:inline-flex;align-items:center}.fpv b.cod{font:600 14px/1.5 ui-monospace,Menlo,monospace}
+.fqr{text-align:center;padding:22px 18px;margin-top:12px}.fqr b{font-size:21px;font-weight:800}.fqr svg{display:block;width:190px;margin:14px auto}.fqr p{font-size:15px;color:var(--g)}
+.an>.ls:first-of-type{margin-top:6px}.hoj .ls .es:last-child,.hoj .aj:last-child{border-bottom:0}.ac>.ls{margin-bottom:10px}.ac>.ls .es{border-bottom:0;border-top:1px solid var(--l)}
+.es.ago .tx{opacity:.55}.pcx .fvo{display:flex;align-items:center;gap:4px;min-height:44px;font-size:15.500px;font-weight:700;margin-left:-6px}.te .fvo{padding:0;margin-left:-6px}
+.hoj .mal,.hoj .cu2{scroll-margin-bottom:18px}input,textarea,select{font-family:'Figtree',system-ui,-apple-system,sans-serif}

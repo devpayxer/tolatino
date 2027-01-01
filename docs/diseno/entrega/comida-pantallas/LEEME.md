@@ -248,14 +248,16 @@ Lo que el motor todavía no da:
 Las filas de los interruptores y de Configuración van solas para verlas; en la app entran en sus secciones de siempre, con las demás.
 
 ## Tanda 1d, cliente: lo que faltaba para pedir
-Filas C-5, 9, 11, 21, 48, 55, 63, 64, 66, 95, 96, 97, 112 y 115 del inventario. 58 casos, en teléfono y computadora, en español e inglés. Se
+Filas C-5, 9, 11, 21, 22, 48, 55, 63, 64, 66, 95, 96, 97, 112 y 115 del inventario. 63 casos, en teléfono y computadora, en español e inglés. Se
 dibuja sobre la 1c; lo aprobado queda igual y cada cosa entra donde ya se pide, sin menú nuevo salvo «Mis cupones» en la cuenta.
 Construir: `node construye.mjs 1d/cliente <carpeta> <salida>`.
 
 Dónde vive cada una: «Pide otra vez» y el aviso de cupones, en la lista de Comida · «Mis cupones», en la cuenta y en la hoja de cupón · «Se piden
 juntos» y «Si algo se acaba», en Pagar · tipo de lugar, apartamento y código, en la dirección · «Cómo contactarme», en el perfil · los diez
 segundos, al tocar «Hacer pedido» · dirección, tarjeta, compartir, cambio de plato y otros negocios, en el pedido · traducir, en el chat de quien
-lo lleva · recuperar con el correo, en la hoja de entrar.
+lo lleva · recuperar con el correo, en la hoja de entrar. Después se sumó la
+hoja para escoger un combo y las libras (C-22), al tocar el plato en el menú: lo que se paga y el recibo ya estaban en la tanda 1. Un plato que se
+acabó sale apagado dentro del combo, y si falta una parte lo dice ahí mismo.
 
 Se comparó con (BU), por `referencia/` y Mobbin iOS:
 - **Uber Eats**: segundos para volver al enviar, cambiar la tarjeta y la dirección en curso, compartir el seguimiento, «se piden juntos», preferencia
@@ -295,3 +297,54 @@ Lo que el motor todavía no da:
 Preguntas abiertas, con recomendación: (1) si la app se cierra en los 10 segundos, ¿se envía? No. (2) Si la dirección nueva cuesta más, ¿se cobra la
 diferencia? Por ahora no. (3) ¿Mapa en el enlace compartido? No. (4) Si se acaba un plato, ¿puede cancelar todo sin costo? Sí; falta ese botón.
 (5) ¿24 horas para recuperar? Sí. (6) ¿Traducir solo el chat de quien lo lleva? Sí, con «Ver original»; dibujado a petición, como el del negocio.
+
+## Tanda 1d, negocio: lo que faltaba para vender
+Filas N-7, 11, 23, 32, 52, 63, 70, 75 y 76 del inventario, y C-22. 65 casos, en teléfono y computadora, en español e inglés. Se dibuja sobre la 1c
+del negocio; lo aprobado queda igual. El ticket (N-36) no se repite: está en la tanda 2.
+Construir: `node construye-panel.mjs 1d/negocio <carpeta del panel> <salida>`.
+
+Dónde vive cada una: «Te falta para vender» y el pedido de prueba, en Inicio · «Si no contestas», dentro de «¿Estás recibiendo?» · «Se acabó algo»,
+en un pedido que se está preparando · «Combos» y «Descuentos», dos pestañas más en Menú · «Por libra», en la hoja del plato · «Enlace para pedir»,
+en Mi página · «Estado de cuenta» y el 1099-K, una pestaña más en Cobros. No hay menú nuevo.
+
+Se comparó con (BU), por las referencias ya guardadas del inventario:
+- **DoorDash**: revisar la tienda antes de abrir, avisar por teléfono, pausar cuando el local no responde, descuentos propios, pedir desde la web del
+  negocio, estado de cuenta del mes y su 1099-K. **Uber Eats**: la pausa por pedidos sin aceptar, cambiar un plato con el pedido aceptado, ofertas,
+  combos, enlace para pedir y archivo para el contador. **Toast**: las partes del combo, como ya las tiene nuestro editor.
+- Copiado: la pausa que vuelve sola, el descuento con su tope, el cambio que el cliente aprueba, el estado por mes con lo que llegó al banco.
+- No copiado: pausar sin avisar ni dejar abrir antes, cobrarle más al cliente por el cambio, sumar descuentos, pagar por salir primero, y una
+  comisión distinta por el enlace. El pedido de prueba no se vio descrito en ninguna de las dos: sale de nuestra lista.
+
+Reglas que se ven en el dibujo (donde faltaba decidir, va lo más seguro):
+- Pausa automática: viene prendida, tras 2 pedidos seguidos sin respuesta, 30 minutos; avisa, vuelve sola y se puede abrir antes.
+- La llamada viene apagada. Al prenderla se acepta ahí mismo, con su texto. Solo avisa: por teléfono no se acepta ningún pedido.
+- Se acabó algo: el cliente nunca paga más. Si lo nuevo cuesta más, la diferencia la pone el negocio; si cuesta menos, se devuelve con su impuesto.
+  Tiene 10 minutos; si no contesta, se quita y se le devuelve. Si era lo único, se cancela entero. En efectivo se cobra menos. El cargo de To'Latino
+  no se mueve en un cambio parcial.
+- Descuentos: los paga el negocio y son de Pro. El tope en dólares es obligatorio ($10 a $2,000); al llegar se apagan solos. Un solo descuento por
+  pedido. La comisión va sobre lo que queda, como hoy. Porcentaje de 5 a 50, con lo más que baja en un pedido.
+- Pedido de prueba: no se cobra, no cuenta en ventas ni en el cierre, y se quita al terminar.
+- Combos: hasta cuatro por parte; no entran platos por libra, otros combos ni alcohol. Si se acaba todo lo de una parte, hoy no se vende.
+- Por libra: pasos de 1, ½ o ¼, con lo menos y lo más. Se cobra lo que se pide; no se pesa.
+- Estado de cuenta: tarjeta y efectivo aparte, y los martes que llegó dinero. El 1099-K lo hace Stripe: aquí se dice dónde está y nada más.
+
+Ya existía y no se dibuja como nuevo: pausa a mano y cerrar por hoy, vencer a los 10 minutos, sonido de pedido nuevo, agotar un plato, cupones por
+monedas y para seguidores, «delivery gratis desde», compartir la ficha, exportar todo, abrir Stripe con código. Los combos tienen motor y pantalla
+hechos, pero apagados; aquí van en estilo «Limpio».
+
+Lo que el motor todavía no da:
+1. La pausa automática y su aviso.
+2. La llamada, y guardar el permiso para llamar (hay que contratar o usar el servicio de voz).
+3. Proponer un cambio o quitar un plato con el pedido aceptado (Mercados sí lo tiene), con su devolución por plato y su impuesto.
+4. Descuentos en porcentaje, 2 por 1 y delivery gratis con tope en dólares, y apagarse solos al llegar.
+5. El estado de cuenta por mes, en PDF y en CSV.
+6. Saber si el 1099-K ya está. Mientras, basta el texto y el enlace a Stripe.
+7. La lista completa de «te falta para vender» (hoy solo permiso, platos sin precio y cobro) y el pedido de prueba.
+8. El enlace para pedir, su código y contar cuántos lo abrieron y pidieron.
+9. Vender un plato del menú por libra, con lo menos y lo más propios. Combos y cobro completo están hechos y apagados.
+
+Preguntas abiertas, con recomendación: (1) ¿La pausa automática viene prendida? Sí, con aviso. (2) ¿La llamada entra antes de abrir? Después: pide
+servicio de voz y revisión legal del permiso; la pausa ya cubre lo peor. (3) ¿Los descuentos propios son de Pro? Sí, como los cupones. (4) ¿Los
+aprueba To'Latino? No, si tienen tope; el Super Admin los puede apagar. (5) ¿La misma comisión por el enlace? Sí, por ahora. (6) ¿Quién ve el estado
+de cuenta? Quien tenga Cobros; Stripe, solo quien es dueño. (7) ¿El texto del 1099-K lo revisa el contador? Sí, antes de encenderlo. (8) ¿El combo
+se sigue vendiendo si se acaba un plato de una parte? Sí, mientras esa parte tenga otro.

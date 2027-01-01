@@ -8,7 +8,7 @@ export const CAMBIOS = {
     ["import * as Y from './ayuda.jsx';", "import * as Y from './ayuda.jsx';\n" + P],
     ['guia: V.Guia, panel: Y.PanelY,', 'guia: Fa.Guia, segpub: Fa.SegPub, panel: Y.PanelY,'],
     ['chat: C.Chat,', 'chat: (x) => (x.a.r.q ? <Fa.ChatR {...x} /> : <C.Chat {...x} />),'],
-    ['cupon: G.Cupon,', 'cupon: Fa.CuponH, platoj: Fa.PlatoJ, acaba: Fa.AcabaH, contacto: Fa.ContactoH, enviando: Fa.EnviandoH, cambiad: Fa.CambiaD, segui: Fa.SeguiH, tarped: Fa.TarPed, recup: Fa.RecupH,'],
+    ['cupon: G.Cupon,', 'cupon: Fa.CuponH, platoj: Fa.PlatoJ, demenu: Fa.DeMenu, acaba: Fa.AcabaH, contacto: Fa.ContactoH, enviando: Fa.EnviandoH, cambiad: Fa.CambiaD, segui: Fa.SeguiH, tarped: Fa.TarPed, recup: Fa.RecupH,'],
     ['const INI = () => ({ ', 'const INI = () => ({ ...Fa.INI1, canje: [], locN: 0, sinJ: 0, '],
     ["({ h, d: h === 'recibo'", "({ h, d: c.hd ? c.hd : h === 'recibo'"],
     ["pasoA < 4 && r.v !== 'vivo'", "pasoA < 4 && r.v !== 'vivo' && !s.pedido.fijo"],
@@ -17,6 +17,10 @@ export const CAMBIOS = {
     ["idioma: 'es', rec:", "idioma: globalThis.IDIFIJO || (location.search === '?en' ? 'en' : 'es'), rec:"],
     ["v: c.v, pan: c.pan,", "v: c.v, cat: c.cat, id: c.nid, q: c.q, pan: c.pan,"],
     ['disabled={num.length < 10}>Enviarme el código</button>', "disabled={num.length < 10}>Enviarme el código</button><button type=\"button\" className=\"lnk\" onClick={() => { cerrar(); a.abre('recup', {}); }}>Ya no tengo ese teléfono</button>"]],
+  'ficha.jsx': [
+    ["import { Ic, Est, Img, Ver, Hoja, Plato,", P + "\nimport { Ic, Est, Img, Ver, Hoja, Plato,"],
+    [': <Plato n={n} p={abre}', ': <Fa.PlatoD n={n} p={abre}'],
+    ["'Agotado hoy' : $$(p.p)}", "'Agotado hoy' : p.pl ? `${$$(p.pl)} la libra` : $$(p.p)}"]],
   'lista.jsx': [
     ["import { Accesos } from './cot.jsx';", "import { Accesos } from './cot.jsx';\n" + P],
     ['{limpio && !map && cam.length > 0 && <Sec t="Camiones hoy"', '{limpio && !map && c === \'comida\' && <><Fa.OtraVez a={a} /><Fa.CupF a={a} /></>}{limpio && !map && cam.length > 0 && <Sec t="Camiones hoy"']],
