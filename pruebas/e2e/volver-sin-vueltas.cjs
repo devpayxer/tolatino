@@ -78,7 +78,7 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
       // E · la pestaña: el negocio abierto en otra, la urgencia pide Servicios (?tab=svc) y a esa se vuelve, también en la dirección.
       const pestana = async () => {
         const p = await tab(); await p.goto(B + '/n/gruas-el-primo'); await viva(p); await flecha(p);
-        await ir(p, '/emergencia?r=auto&b=gruas-el-primo'); await vuelve(p); await p.waitForTimeout(600);
+        await ir(p, '/emergencia?r=auto&b=gruas-el-primo'); await vuelve(p); await llega(p, (r, u) => u.searchParams.get('tab') === 'svc');
         ok(p.url().includes('tab=svc') && ruta(p) === '/n/gruas-el-primo', `${D} · pestaña: vuelve a Servicios (${p.url().replace(B, '')})`);
         const on = await p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts(); ok(!on.some((t) => /resumen/i.test(t)), `${D} · pestaña: la abierta no es el resumen (${on.join(' / ')})`);
         // Entrado a mitad: el visor de fotos del negocio, dos niveles seguidos.
