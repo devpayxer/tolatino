@@ -76,13 +76,13 @@ export const NEGOCIOS_POR_PLATO = (q: string) =>
     where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}
    union
    select i.business_id as id from service_templates al
-     cross join lateral (select x.* from items x where x.template_id = al.id and x.removed_at is null and x.module in ('menu', 'svc') offset 0) i
+     cross join lateral (select x.* from items x where x.template_id = al.id offset 0) i
      join businesses nb on nb.id = i.business_id and nb.city_id = $1 and nb.status = 'active' and nb.category_id = any(${CATS_SQL})
      join categories ak on ak.id = nb.category_id and ak.catalog_on
      join business_stats_cache nst on nst.business_id = nb.id
      cross join lateral (select nb.category_id as cat, nst.plan = 'pro' as pro, nb.modules_on as mods, nb.modules_off as off) n
      left join item_sections sec on sec.id = i.section_id
-    where al.alias_doc @@ to_tsquery('simple', ${q}) and ${REGLA}`;
+    where al.alias_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;
 
 /* 9t-2 · La razón de la fila de un negocio («Tiene Mofongo de chicharrón · $12»): para cada negocio de la lista (≤ 10, una sola consulta), lo
    que más encaja de lo que su ficha muestra, con su precio de ficha (los servicios sin número: «Precio en la ficha» no se repite aquí). */
