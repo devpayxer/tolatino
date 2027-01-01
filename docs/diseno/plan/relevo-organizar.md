@@ -11,7 +11,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Si es una sesión nueva y no un `/clear`: avisar a los carriles vivos de la dirección nueva.
 
 ## Dónde estamos
-- Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803 en marcha desde las 16:41 UTC; la anterior, 53113886390, en verde.
+- Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803: ROJA, solo en los anchos 375, 834 y 1024 (nueve pruebas); la arregla la sesión «Nocturna roja» en `claude/carril-nocturna-anchos`, para el paquete 25. La anterior, 53113886390, en verde. Mientras no vuelva el verde, nada se deja para la noche (CE).
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
 - Siguiente libre: fila **NP**, migración **1520** (1513 a 1519 son de la ayuda de Comida), número **S-158**. Los da esta sesión.
