@@ -3,7 +3,7 @@
 //   A · Inicio → lista → negocio → pantalla de dentro; flecha y flecha: se sale a la lista, y el historial no crece ni una entrada.   B · por enlace directo a la de dentro.
 //   C · recargando en la de dentro.   D · el «atrás» del navegador después de la flecha no regresa a la pantalla que se dejó.
 //   E · la pestaña del negocio que pide la pantalla de dentro (?tab=) sigue.   F · la solicitud enviada (/pre) y una dos niveles adentro.   G · el panel: cerrar un detalle no suma entradas.
-// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone).
+// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo o SOLO=siempre, un solo diseño).
 const ENT = require('../lib/entorno.cjs');
 const PW = require('playwright'); const { execSync } = require('child_process');
 const NN = require('../lib/negocio-nuevo.cjs'); const { hidratado } = require('../lib/hidratado.cjs');
@@ -14,9 +14,13 @@ const ruta = (p) => new URL(p.url()).pathname, largo = (p) => p.evaluate(() => h
 const llega = (p, f, ms = 12000) => p.waitForURL((u) => f(u.pathname, u), { timeout: ms, waitUntil: 'commit' }).then(() => true, () => false);
 // Ir como lo hace un toque: por el enrutador de la app, sin recargar.
 const ir = async (p, h) => { const q = new URL(h, B).pathname; await p.evaluate((x) => window.next.router.push(x), h); if (!(await llega(p, (r) => r === q))) throw new Error(`no abrió ${h}: sigue en ${p.url()}`); await flecha(p); };
-const FLECHA = '[aria-label^="Volver"]:visible, [aria-label="Eventos"]:visible, button:has-text("Volver"):visible';
+// En la computadora de siempre, la flecha lleva el nombre de a dónde va: el negocio (apartar, la vacante) o «EVENTOS EN HAZLETON».
+const FLECHA = `[aria-label^="Volver"]:not([data-pieza="volver-arriba"]):visible, [aria-label="Eventos"]:visible, button:has-text("Volver"):visible, button:has-text("EVENTOS EN"):visible, ${sql(`select string_agg(quote_ident(name), '|') from businesses where id in ('ferreteria-central', (select business_id from job_postings where status = 'live' order by id limit 1))`).split('|').map((s) => `button:text-is("${s.replace(/"/g, '')}"):visible`).join(', ')}`;
 const flecha = async (p) => { const l = p.locator(FLECHA).first(); await hidratado(l); await p.waitForTimeout(150); return l; };
-const vuelve = async (p) => { const antes = ruta(p); await (await flecha(p)).click(); await llega(p, (r) => r !== antes); await p.waitForTimeout(350); return ruta(p); };
+// La dirección cambia antes que el dibujo: se da por vuelta cuando la flecha que se tocó ya no está (la pantalla de antes se fue).
+const vuelve = async (p) => { const antes = ruta(p), f = await (await flecha(p)).elementHandle(); await f.click(); await llega(p, (r) => r !== antes); await p.waitForFunction((e) => !e.isConnected, f, { timeout: 8000 }).catch(() => null); await p.waitForTimeout(350); return ruta(p); };
+// Un toque antes de que la página esté viva se pierde: se espera a que algo suyo ya responda.
+const viva = async (p) => { await p.waitForFunction(() => window.next?.router); await hidratado(p.locator('button:visible').first()); await p.waitForTimeout(150); };
 const renta = sql(`select min(id) from items where business_id = 'renta-camionetas-hzl' and module = 'renta' and sell and status = 'live' and removed_at is null`);
 
 const evento = sql(`select e.slug from events e join event_dates d on d.event_id = e.id where e.status = 'live' and d.starts_at > now() + interval '1 day' order by d.starts_at, e.slug limit 1`);
@@ -44,17 +48,16 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
     // F · una solicitud ya enviada a la grúa (lo del video, sin pasar por el formulario).
     sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, status) values ('${num}', 'pz', '${yo}', 'hzl', 'NEG-AUTO', 'auto', '{"pieza":"Llanta 225/65R17","medida":"225/65R17","n":1,"pref":"cualquiera","llanta":{"medida":"225/65R17","n":1,"pref":"cualquiera"},"svc":{"es":"Llanta","en":"Tire"}}', now() + interval '1 day', 'sent') returning id) insert into request_targets (request_id, business_id, status, notified_at) select id, 'gruas-el-primo', 'sent', now() from r`);
     FAM.push(['solicitud enviada', '/c/autos', 'gruas-el-primo', `/pre/${num}`]);
-    for (const limpio of [true, false]) for (const w of [390, 1440]) {
-      sql(`update feature_flags set enabled = ${limpio}, scope = 'all', cities = '{}' where key = '${FL}'`);
+    for (const limpio of process.env.SOLO === 'siempre' ? [false] : process.env.SOLO === 'nuevo' ? [true] : [true, false]) { sql(`update feature_flags set enabled = ${limpio}, scope = 'all', cities = '{}' where key = '${FL}'`); await Promise.all([390, 1440].map(async (w) => {
       const D = `${limpio ? 'nuevo' : 'de siempre'} ${w}`;
       const tab = async () => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: 'es-US', storageState: estado, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) }); return c.newPage(); };
-      // Las familias, a la vez de tres en tres.
+      // Las familias, a la vez de dos en dos.
       const cola = [...FAM], obra = async () => { for (let f; (f = cola.shift());) await familia(f).catch((e) => ok(false, `${D} · ${f[0]}: ${e.message.split('\n')[0]}`)); };
       const familia = async ([nom, , neg, dentro]) => {
         const T = `${D} · ${nom}`, lista = neg ? slugs[neg] : '/eventos', arriba = neg ? `/n/${neg}` : '/eventos', q = new URL(dentro, B).pathname, p = await tab();
         // A · desde la lista
-        await p.goto(B + '/negocios'); await p.waitForFunction(() => window.next?.router);
-        await p.evaluate((x) => window.next.router.push(x), lista); await llega(p, (r) => r === lista); await p.waitForTimeout(400);
+        await p.goto(B + '/negocios'); await viva(p);
+        await p.evaluate((x) => window.next.router.push(x), lista); if (!(await llega(p, (r) => r === lista))) throw new Error(`no abrió la lista ${lista}`); await viva(p); await p.waitForTimeout(400);
         if (neg) await ir(p, arriba);
         await ir(p, dentro); const h0 = await largo(p);
         ok((await vuelve(p)) === arriba, `${T}: la flecha de dentro lleva a ${arriba} (está en ${ruta(p)})`);
@@ -65,16 +68,16 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         // B · enlace directo, y C · recargando
         for (const recarga of [false, true]) {
           const p2 = await tab();
-          await p2.goto(B + (recarga && neg ? arriba : dentro)); if (recarga) { if (neg) await ir(p2, dentro); await p2.reload(); }
+          await p2.goto(B + (recarga && neg ? arriba : dentro)); await viva(p2); if (recarga) { if (neg) await ir(p2, dentro); await p2.reload(); await viva(p2); }
           const a = await vuelve(p2), b = neg ? await vuelve(p2) : a, k = neg ? await vuelve(p2).catch(() => 'sin flecha') : '';
-          ok(a === arriba && b !== q && b !== arriba && (!neg || b === lista), `${T}: ${recarga ? 'recargada' : 'enlace directo'}, sale: ${a} → ${b}`); if (neg) ok(k !== arriba && k !== q, `${T}: y no regresa (${k})`);
+          ok(a === arriba && (!neg || b === lista), `${T}: ${recarga ? 'recargada' : 'enlace directo'}, sale: ${a} → ${b}`); if (neg) ok(k !== arriba && k !== q, `${T}: y no regresa (${k})`);
           await p2.context().close();
         }
         await p.context().close();
       };
       // E · la pestaña: el negocio abierto en otra, la urgencia pide Servicios (?tab=svc) y a esa se vuelve, también en la dirección.
       const pestana = async () => {
-        const p = await tab(); await p.goto(B + '/n/gruas-el-primo'); await p.waitForFunction(() => window.next?.router); await flecha(p);
+        const p = await tab(); await p.goto(B + '/n/gruas-el-primo'); await viva(p); await flecha(p);
         await ir(p, '/emergencia?r=auto&b=gruas-el-primo'); await vuelve(p); await p.waitForTimeout(600);
         ok(p.url().includes('tab=svc') && ruta(p) === '/n/gruas-el-primo', `${D} · pestaña: vuelve a Servicios (${p.url().replace(B, '')})`);
         const on = await p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts(); ok(!on.some((t) => /resumen/i.test(t)), `${D} · pestaña: la abierta no es el resumen (${on.join(' / ')})`);
@@ -83,12 +86,12 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         const h = await largo(p); const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'] && (await largo(p)) === h, `${D} · sin nada antes, el negocio sale a la lista de su categoría (${r2})`);
         await p.context().close();
       };
-      await Promise.all([obra(), obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
-    }
+      await Promise.all([obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
+    })); }
     // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
     const telD = sql(`select u.phone from business_members m join users u on u.id = m.user_id where m.business_id = 'el-fogon' and m.kind = 'owner' and m.status = 'active' limit 1`).replace('+1', '');
     const cp = await br.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-US', isMobile: true, hasTouch: true }), pp = await cp.newPage(); await NN.entrarComo(pp, telD);
-    await pp.goto(B + '/panel/el-fogon/vendes'); await pp.waitForFunction(() => window.next?.router);
+    await pp.goto(B + '/panel/el-fogon/vendes'); await viva(pp);
     await pp.evaluate(() => window.next.router.push('/panel/el-fogon/vendes/menu')); await llega(pp, (r) => r.endsWith('/menu'));
     const at = pp.locator('[aria-label="Atrás"]:visible, [aria-label="Volver"]:visible, button:has-text("Volver"):visible').first(); await hidratado(at); const hp = await largo(pp); await at.click(); await llega(pp, (r) => r.endsWith('/vendes')); await pp.waitForTimeout(300);
     ok(ruta(pp) === '/panel/el-fogon/vendes' && (await largo(pp)) === hp, `panel: la flecha de Menú vuelve a la lista sin sumar entradas (${ruta(pp)}, ${hp} → ${await largo(pp)})`);
