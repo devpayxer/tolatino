@@ -84,6 +84,8 @@ const equipoCasa = async (x) => (await x.q1(`with h as (insert into user_homes (
 // Lo que nace sin sus disparadores (sus reglas las prueban chef-motor y mesa-qr-motor), y una cuenta de mesa cerrada.
 const callado = async (x, f) => { await x.q(`set local session_replication_role = replica`); const r = await f(); await x.q(`set local session_replication_role = origin`); return r; };
 const mesaF = (x, biz, n) => callado(x, async () => (await x.q1(`with m as (insert into salon_mesas (business_id, city_id, nombre, codigo) values ($1, 'hzl', $2, mesa_codigo()) returning id) insert into mesa_cuentas (mesa_id, business_id, city_id, estado, cerrada_at) select id, $1, 'hzl', 'pagada', now() from m returning id`, [biz, n])).id);
+const deComida = async (x) => { const o = (await x.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, client_key, is_test) values ($1, 'order', 'hzl', $2, $3, 'pending', 'pickup', 'entrega', 1000, 1000, gen_random_uuid(), true) returning id`, [String(9e8 + crypto.randomInt(9e7)), x.biz, x.D])).id; return { o, h: -o, l: -o }; };
+const sinDisparar = async (x, sql, v) => { await x.q(`set local session_replication_role = replica`); const r = await x.q1(sql, v); await x.q(`set local session_replication_role = origin`); return r; };
 const CASOS = {
   'user_addresses.user_id': async (x) => [{ donde: `id = '${x.dir}'` }],
   'user_homes.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_homes (user_id, address_id) values ($1, $2) returning id`, [x.D, x.dir])).id}'` }],
@@ -178,6 +180,10 @@ const CASOS = {
     await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
     return [{ donde: `operation_id = ${o}` }];
   },
+  // 1513, 1514 y 1516 · Los platos de una ayuda de Comida, su devolución al momento y un reporte de salud: siguen a la persona (sin sus disparadores: solo hace falta la fila).
+  'help_request_items.user_id': async (x) => { const d = await deComida(x); return [{ donde: `id = ${(await sinDisparar(x, `insert into help_request_items (help_id, line_id, business_id, user_id, city_id, qty, what) values ($1, $2, $3, $4, 'hzl', 1, 'no_llego') returning id`, [d.h, d.l, x.biz, x.D])).id}` }]; },
+  'instant_refunds.user_id': async (x) => { const d = await deComida(x); return [{ donde: `id = ${(await sinDisparar(x, `insert into instant_refunds (help_id, operation_id, business_id, user_id, city_id, amount_cents, state, why) values ($1, $2, $3, $4, 'hzl', 500, 'no', 'veces') returning id`, [d.h, d.o, x.biz, x.D])).id}` }]; },
+  'health_reports.user_id': async (x) => { const d = await deComida(x); return [{ donde: `id = ${(await sinDisparar(x, `insert into health_reports (operation_id, business_id, city_id, user_id, kind, body) values ($1, $2, 'hzl', $3, 'malestar', 'Me cayó mal') returning id`, [d.o, x.biz, x.D])).id}` }]; },
   // C-12 (1508) · La nota de un negocio sobre su cliente: la escribe su equipo (aquí, sin sus disparadores: solo hace falta la fila).
   'cliente_notas.user_id': async (x) => {
     await x.q(`set local session_replication_role = replica`); await x.q(`insert into cliente_notas (business_id, user_id, city_id, nota) values ($1, $2, 'hzl', 'Sin cilantro')`, [x.biz, x.D]); await x.q(`set local session_replication_role = origin`);

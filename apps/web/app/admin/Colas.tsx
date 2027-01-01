@@ -41,7 +41,7 @@ import type { AjustesColas } from "@/lib/admin-colas";
 import { hojaEt, useE2 } from "./idioma-admin";
 
 import { crearSemilla,
- decidirCambio, decidirLicencia, inspeccionAvisada, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirMano, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, decidirTextoVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
+ decidirCambio, decidirLicencia, inspeccionAvisada, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirMano, decidirReclamoDev, contestarSaludCaso, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, decidirTextoVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
 import { compaHilo } from "./acciones-compa";
 import { botonRetirar } from "./retirar-pedido";
 import { verFotosSalud } from "./acciones-sistema";
@@ -667,6 +667,40 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         { l: E2("Revisado, sin cambios", "Reviewed, no changes"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2("¿Qué encontraste?", "What did you find?"), sub: E2("El caso se cierra; si marca 3 «No vino» más en 30 días, se abre otro.", "The case closes; if they mark 3 more “No-show” in 30 days, a new one opens."), cta: E2("Cerrar el caso", "Close the case"),
           plantillas: [E2("De verdad no fueron: tiene sus mensajes.", "They really didn't come: they have the messages."), E2("Hablamos con el negocio y lo corrigió.", "We talked to the business and they fixed it.")], nota: "interna", hacer: (m) => decidirNoche(k.id, false, m) }) },
       ];
+    }
+    if (k.queue === "reclamo" && "reclamoDev" in k && k.reclamoDev) {
+      // 1515 · Un negocio reclama una devolución al momento: los platos con su foto, lo que le costó y cuántas veces pasa.
+      const r = k.reclamoDev, usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+      const Q: Record<string, string> = { no_llego: E2("No llegó", "Did not arrive"), falta_algo: E2("Le faltaba algo", "Something was missing"), tamano: E2("Tamaño equivocado", "Wrong size"), otro_plato: E2("Era otro", "It was a different one"), frio: E2("Frío o mal hecho", "Cold or badly made"), danado: E2("Llegó dañado", "Arrived damaged") };
+      cuerpoB.push({ type: "kv", cols: 3, items: [{ k: E2("PEDIDO", "ORDER"), v: `#${r.num}` }, { k: E2("SE DEVOLVIÓ", "REFUNDED"), v: usd(r.monto) }, { k: E2("LE COSTÓ AL NEGOCIO", "COST THE BUSINESS"), v: usd(r.costo), fg: "var(--tl-pro-ink)" }] });
+      cuerpoB.push({ type: "note", tone: "info", icon: "store", t: `${E2("El negocio dice", "The business says")}: «${r.motivo}»` });
+      cuerpoB.push({ type: "rows", k: E2("LO QUE SE DEVOLVIÓ", "WHAT WAS REFUNDED"), items: r.platos.map((p) => ({ icon: "card", t: `${p.q} × ${en ? p.n.en || p.n.es : p.n.es}`, s: `${Q[p.que] ?? p.que}${p.monto !== null ? ` · ${usd(p.monto)}` : ""}${p.cual ? ` · «${p.cual}»` : ""}` })) });
+      const F = r.platos.flatMap((p) => (p.foto ? [p.foto] : []));
+      if (F.length) cuerpoB.push({ type: "photos", k: E2("LAS FOTOS", "THE PHOTOS"), cols: 4, items: F.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
+      cuerpoB.push({ type: "rows", k: E2("CUÁNTAS VECES", "HOW OFTEN"), items: [
+        { icon: "users", t: E2("La persona", "The person"), s: E2(`${r.persona.momento} devoluciones al momento · ${r.persona.conEste} con este negocio · ${r.persona.reclamadas} reclamadas`, `${r.persona.momento} instant refunds · ${r.persona.conEste} with this business · ${r.persona.reclamadas} disputed`) },
+        { icon: "store", t: E2("El negocio", "The business"), s: E2(`${r.negocio.reclamos} reclamos · ${r.negocio.ganados} a su favor`, `${r.negocio.reclamos} disputes · ${r.negocio.ganados} in its favor`) },
+        { icon: "truck", t: E2("Quién lo llevó", "Who delivered it"), s: r.conDoorDash ? "DoorDash" : r.llevo ?? E2("Se recogió en el local, o lo llevó el negocio", "Picked up, or delivered by the business") }] });
+      if (r.disputa) cuerpoB.push({ type: "note", tone: "warn", icon: "warning", t: E2("El banco tiene una disputa de este cobro: si al negocio se le repone algo, sale cuando la disputa cierre.", "The bank has a dispute on this charge: anything returned to the business goes out once the dispute closes.") });
+      const dec = (salida: "business" | "tolatino" | "doordash", titulo: string, sub: string, plantillas: string[]) => () => setConf({ titulo, sub, cta: E2("Decidir y contestar", "Decide and reply"), plantillas, nota: "persona", hacer: (t) => decidirReclamoDev(k.id, salida, t) });
+      const repone = E2(`Al negocio le vuelven ${usd(r.costo)}, lo que de verdad le costó.`, `The business gets ${usd(r.costo)} back, what it really cost.`);
+      if (k.puedeDecidir && "dinero" in k && k.dinero) acts = [
+        { l: E2("La pone To'Latino", "To'Latino covers it"), v: "action", icon: "check", onClick: dec("tolatino", E2("La pone To'Latino", "To'Latino covers it"), repone, [E2("Tienes razón: las fotos no muestran el problema.", "You are right: the photos do not show the problem.")]) },
+        ...(r.conDoorDash ? [{ l: E2("Fue DoorDash", "It was DoorDash"), v: "secondary" as const, icon: "truck", onClick: dec("doordash", E2("Fue DoorDash", "It was DoorDash"), E2(`${repone} Queda anotado como gasto que se le pide a DoorDash.`, `${repone} It is recorded as an expense to claim from DoorDash.`), [E2("El pedido salió bien de tu local: el problema fue en la entrega.", "The order left your place in good shape: the problem was in the delivery.")]) }] : []),
+        { l: E2("La paga el negocio", "The business pays"), v: "secondary", icon: "close", onClick: dec("business", E2("La paga el negocio", "The business pays"), E2("La devolución se queda como está. El negocio lee tu respuesta.", "The refund stays as it is. The business reads your answer."), [E2("Las fotos muestran que faltó lo que pidió.", "The photos show that what was ordered was missing.")]) },
+      ];
+    }
+    if (k.queue === "salud" && "salud" in k && k.salud) {
+      // 1516 · Un reporte de salud: la persona primero. El negocio no lo ve.
+      const h = k.salud, QS = { alergia: E2("Una alergia", "An allergy"), malestar: E2("Le cayó mal", "It made them sick"), objeto: E2("Había algo en la comida", "There was something in the food") }[h.que];
+      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: QS, fg: "var(--tl-pro-ink)" }, { k: E2("PEDIDO", "ORDER"), v: `#${h.num}` }, { k: E2("PERSONA", "PERSON"), v: h.persona ?? "—" }, { k: E2("TELÉFONO", "PHONE"), v: h.telefono ?? "—" }] });
+      if (h.texto) cuerpoB.push({ type: "note", tone: "warn", icon: "warning", t: `«${h.texto}»` });
+      cuerpoB.push({ type: "rows", k: E2("LO QUE PIDIÓ", "WHAT THEY ORDERED"), items: h.platos.map((p) => ({ icon: "card", t: `${p.q} × ${en ? p.n.en || p.n.es : p.n.es}` })) });
+      if (h.foto) cuerpoB.push({ type: "photos", k: E2("SU FOTO", "THEIR PHOTO"), cols: 4, items: [{ bg: `url(${h.foto})`, key: h.foto, onClick: () => window.open(h.foto!, "_blank", "noopener") }] });
+      if (h.otros > 0) cuerpoB.push({ type: "note", tone: "warn", icon: "store", t: E2(`Este negocio tiene ${h.otros} reportes más de salud en 30 días.`, `This business has ${h.otros} more health reports in 30 days.`) });
+      cuerpoB.push({ type: "note", tone: "info", icon: "lock", t: E2("El negocio no lo ve ni recibe aviso. Si tiene que saberlo, llámalo tú.", "The business does not see this or get a notice. If it must know, you call.") });
+      if (k.puedeDecidir) acts = [{ l: E2("Contestar y cerrar", "Reply and close"), v: "action", icon: "chat", onClick: () => setConf({ titulo: E2("Contestarle a la persona", "Reply to the person"), sub: E2("Lee tu respuesta en su pedido. El caso se cierra.", "They read your answer in their order. The case closes."), cta: E2("Contestar y cerrar", "Reply and close"),
+        plantillas: [E2("Gracias por contarnos. Hablamos contigo por teléfono y ya lo estamos viendo con el negocio.", "Thank you for telling us. We spoke by phone and are looking into it with the business.")], nota: "persona", hacer: (t) => contestarSaludCaso(k.id, t) }) }];
     }
     if (k.queue === "mano" && "mano" in k && k.mano) {
       // 1146 (IX) · Lo que escribió el negocio y con qué del catálogo coincide.

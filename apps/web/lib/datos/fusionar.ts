@@ -146,6 +146,12 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
     encima: { puesto_apartados: { pasa: "lo que la cuenta que queda ya había apartado en ese puesto sigue: no cobra nada, y lo ve y lo cancela por los dos lados. Apartar de nuevo en él, no (puesto_propio)" } },
   },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
+  // 1513 · Los platos de una ayuda de Comida van con su solicitud y su pedido.
+  "help_request_items.user_id": { columnas: { help_id: SUYO, line_id: SUYO, business_id: NEGOCIO_PASA, photo_id: SUYO } },
+  // 1514 · La devolución al momento y el bloqueo siguen a la persona (su límite suma las dos cuentas); la huella de la tarjeta se queda.
+  // 1516 · Un reporte de salud sigue a quien lo mandó, con su pedido.
+  "health_reports.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, photo_id: SUYO, answered_by: EQUIPO } },
+  "instant_refunds.user_id": { columnas: { help_id: SUYO, operation_id: SUYO, payment_id: SUYO, refund_id: SUYO, business_id: NEGOCIO_PASA } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
     columnas: {

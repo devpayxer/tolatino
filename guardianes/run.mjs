@@ -1481,6 +1481,8 @@ const guardianes = {
       if (f === `${dir}/1431_pastel_a_la_medida.sql`) sinTexto = sinTexto.replace(/check \(motivo in \('dia', 'diseno', 'pronto', 'alergia'\)\)|raise exception 'alergia: (?:un pedido con petición no nace aceptado|la petición no tiene su forma)'/g, "");
       // 27 dic (C-10) · La comida por semana lleva la misma petición de un pedido: por qué tiene que escoger («su alergia») y el mensaje de la 0855 que se repite.
       if (f === `${dir}/1432_comida_por_semana.sql`) sinTexto = sinTexto.replace(/y\.alergenos && d\.alergenos\) then 'alergia'|raise exception 'alergia: la petición no tiene su forma'/g, "");
+      // 1 ene 2027 (comida-ayuda-motor, S1) · El reporte de salud de un pedido: la persona dice qué pasó y solo lo lee el equipo (health_reports, guardián saludSoloDelEquipo). Solo esta lista exacta.
+      if (f === `${dir}/1516_salud_con_un_pedido.sql`) sinTexto = sinTexto.replace("check (kind in ('alergia', 'malestar', 'objeto'))", "");
       const m = MAL.exec(sinTexto); if (m) falla("ninosSinDatosSensibles", f, i + 1, `«${m[0]}»: la app no guarda datos médicos ni de identidad de un niño`);
     });
   },
@@ -6217,7 +6219,7 @@ const guardianes = {
       // 9w-2 · lib/repartidor-dinero.ts transfiere a la cuenta de un REPARTIDOR (su pago, uno por semana: pagoRepartidorUnaVez) y revierte la de un pago
       // fallido (con su intención: devolucionPreguntaALaPasarela); nunca a un organizador.
       // 9dd-2 · lib/drive-dinero.ts devuelve al NEGOCIO lo que DoorDash acreditó (su único camino; guardián driveRecobroUnCamino): no es un organizador.
-      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && x !== "apps/web/lib/drive-dinero.ts" && x !== "apps/web/lib/fogon-liquidacion.ts" /* F-2: al negocio de una venta con fecha (fogonSinSobreventa) */ && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
+      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && x !== "apps/web/lib/drive-dinero.ts" && x !== "apps/web/lib/fogon-liquidacion.ts" /* F-2: al negocio de una venta con fecha (fogonSinSobreventa) */ && x !== "apps/web/lib/ayuda-reclamo.ts" /* 1515: al negocio que ganó un reclamo (reclamoDelNegocio) */ && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
       for (const q of tx.match(/`[^`]*`/g) ?? []) if (/update event_settlements set[^`]*\b(gross_cents|fee_cents|refunded_cents|disputed_cents|base_cents|carry_cents|net_cents|destination)\s*=/.test(q)) falla(G, x, 0, "los montos de una liquidación los pone la base, nunca la app");
     }
     if (existsSync(R) && !/liq\.liquidar\(\)/.test(readFileSync(R, "utf8"))) falla(G, R, 0, "la liquidación del martes corre en el barrido");
@@ -21440,7 +21442,7 @@ const guardianes = {
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "inspeccionAvisada", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirPlanMes", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda", "decidirTextoVivienda", "decidirMano",
           "decidirMedios", "decidirVideo", "retenerPorMenores", "decidirRetencion", "decidirRec", "decidirRep", "decidirRepNeg", "decidirReincide", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
-        decidirDmca: ["abrirDmca"], senalarDmca: ["abrirDmca"], decidirContra: ["abrirDmca"], decidirSop: [], reponerSop: [], verNinoCaso: [] },
+        decidirReclamoDev: ["decidirReclamo"], contestarSaludCaso: ["contestarSalud"], decidirDmca: ["abrirDmca"], senalarDmca: ["abrirDmca"], decidirContra: ["abrirDmca"], decidirSop: [], reponerSop: [], verNinoCaso: [] },
       [A + "acciones-derechos.ts"]: { levantarDerechos: [] },
       [A + "acciones-urgencias-adm.ts"]: { urgenciaQuitarPausa: ["quitarPausa"] },
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
@@ -28027,7 +28029,7 @@ const guardianes = {
       const t = sinComent(f);
       if (/update\s+event_settlements\b[^`]*?\bstatus\s*=\s*'paying'\s*(?:,|where)/.test(t)) falla(G, f, 0, "pasa una liquidación a 'paying' fuera de liquidar (que mira las devoluciones fallidas)");
       // 9w-2 · El pago de un repartidor (lib/repartidor-dinero.ts › ejecutarPago) no es de un organizador: lo vigila pagoRepartidorUnaVez.
-      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts" && f !== "apps/web/lib/drive-dinero.ts" /* 9dd-2: al negocio, no a un organizador (driveRecobroUnCamino) */ && f !== "apps/web/lib/fogon-liquidacion.ts" /* F-2: lo mismo (fogonSinSobreventa) */) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
+      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts" && f !== "apps/web/lib/drive-dinero.ts" /* 9dd-2: al negocio, no a un organizador (driveRecobroUnCamino) */ && f !== "apps/web/lib/fogon-liquidacion.ts" /* F-2: lo mismo (fogonSinSobreventa) */ && f !== "apps/web/lib/ayuda-reclamo.ts" /* 1515: al negocio que ganó un reclamo (reclamoDelNegocio) */) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
     }
     // (D) La carrera: la base frena 'paying' dentro de la transacción; liquidar lo retiene (no tumba la tarea). «Soltar» no suelta una 'devolucion'.
     if (!/\} catch \(e\) \{\s*if \(!\/evt_liq_fallida:\/\.test\(String\(\(e as Error\)\?\.message \?\? ""\)\)\) throw e;\s*await retenerAuto\(s\.id, "devolucion"\)/.test(li)) falla(G, LQ, 0, "liquidar: si la base frena 'paying' (evt_liq_fallida, una carrera), se retiene por 'devolucion' y la tarea no sale fallida");

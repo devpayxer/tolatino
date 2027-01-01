@@ -1,7 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import sharp from "sharp";
-import { CASO_DELICADO } from "./delicado-equipo";
+import { qAcceso } from "./acceso-db";
+import { ABIERTO, CASO_DELICADO } from "./delicado-equipo";
 import { db } from "./db";
 import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { ANCHOS, cifrasGuardadas, clavesVariantes, leerSiHay, variantesDe } from "./fotos-variantes";
@@ -195,6 +196,13 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
   if (P) return !e.ciudades.length || e.ciudades.includes(P.ciudad)
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: P.ciudad, kind: "service_request", ref: P.ref, salud: false }, staff: e.id }
     : { ok: false };
+  // 1515 y 1516 · La foto de un plato en el reclamo de un negocio, y la de un reporte de salud (solo con ese caso abierto con motivo). Nunca lo suyo ni de su negocio.
+  const Z = (await qAcceso<CasoFoto>({ equipo: e.id }, `select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref, q.queue = 'salud' as salud from queue_items q
+      where q.status = 'open' and not (q.business_id = any (sus_negocios($2::uuid))) and (
+            (q.queue = 'reclamo' and q.subject_kind = 'refund_claim' and q.subject_id in (select k.id::text from help_request_items t join instant_refunds i on i.help_id = t.help_id join refund_claims k on k.instant_id = i.id where t.photo_id = $1::uuid))
+         or (q.queue = 'salud' and q.subject_kind = 'health_report' and ${ABIERTO("health_report", "$2", "q.subject_id")} and q.subject_id in (select h.id::text from health_reports h where h.photo_id = $1::uuid))) order by q.id`, [id, e.id])).rows
+    .find((x) => e.colas.includes(x.cola) && (!e.ciudades.length || (!!x.ciudad && e.ciudades.includes(x.ciudad))));
+  if (Z) return { ok: true, por: "equipo", ...base, caso: Z, staff: e.id };
   const C = (await q.query<CasoFoto>(
     `with ${LADOS}
      select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref,

@@ -2050,3 +2050,27 @@ export async function decidirMano(id: string, mostrar: boolean, texto: string, v
   listo();
   return { ok: true, mensaje: mostrar === true ? E2("Listo: ya no está oculto.", "Done: it is no longer hidden.") : E2("Queda oculto con el motivo. El dueño recibe el aviso.", "It stays hidden with the reason. The owner is notified.") };
 }
+
+/* 1515 · El reclamo de un negocio por una devolución al momento: quién la paga y qué se le contesta (lib/ayuda-reclamo.ts lo vuelve a exigir todo). */
+export async function decidirReclamoDev(id: string, salida: "business" | "tolatino" | "doordash", texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no decide dinero.", "Your role does not decide money."));
+  const r = await (await import("@/lib/ayuda-reclamo")).decidirReclamo(s, String(id ?? ""), salida, texto);
+  if (!r.ok) return no(E2(r.msg.es, r.msg.en));
+  listo();
+  const n = usd(r.repone);
+  return { ok: true, mensaje: r.repone > 0 ? E2(`Listo: el negocio ya tiene tu respuesta y le vuelven ${n}.`, `Done: the business has your answer and gets ${n} back.`) : E2("Listo: el negocio ya tiene tu respuesta.", "Done: the business has your answer.") };
+}
+
+/* 1516 · Contestar un reporte de salud, con el caso abierto con motivo. */
+export async function contestarSaludCaso(id: string, texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir };
+  const r = await (await import("@/lib/salud-pedido")).contestarSalud(s, String(id ?? ""), texto);
+  if (!r.ok) return no(E2(r.msg.es, r.msg.en));
+  listo();
+  return { ok: true, mensaje: E2("Listo: la persona ya tiene tu respuesta.", "Done: the person has your answer.") };
+}

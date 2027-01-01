@@ -196,6 +196,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera", en: { title: b, sub: "Posted from the app · light review" } }
       : x.queue === "lic" && x.subject_kind === "business" ? { title: `Inspección sin etiqueta · ${b}`, sub: "Ofrece la inspección del estado y no la ha declarado · no sale", en: { title: `Inspection without a label · ${b}`, sub: "Offers the state inspection and has not declared it · not shown" } }
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}`, en: { title: `License · ${b}`, sub: `${x.ltitle_en ?? "License"} · ${licEstado(x.lst, x.lnext, undefined, true)}` } }
+      : x.queue === "reclamo" ? { title: `Reclamo de una devolución · ${b}`, sub: "El negocio no está de acuerdo con una devolución al momento", en: { title: `Refund dispute · ${b}`, sub: "The business disagrees with an instant refund" } }
+      : x.queue === "salud" ? { title: "Salud con un pedido", sub: "Una persona espera respuesta", en: { title: "Health with an order", sub: "Someone is waiting for an answer" } }
       : x.queue === "mano" ? { title: `Escrito a mano · ${b}`, sub: `«${x.vji?.es ?? "Artículo"}» · ${x.priority === "alta" ? "oculto hasta que se decida" : "publicado, para mirarlo"}`, en: { title: `Typed by hand · ${b}`, sub: `“${(x.vji?.en || x.vji?.es) ?? "Item"}” · ${x.priority === "alta" ? "hidden until decided" : "published, to look at"}` } }
       : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji?.es ?? "Propiedad"}»`, en: { title: `Senior housing · ${b}`, sub: `62 or older statement to review · “${(x.vji?.en || x.vji?.es) ?? "Property"}”` } }
       : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · ${x.vjp ? `${x.vjp} publicado${x.vjp === 1 ? "" : "s"} por revisar` : "nada se publicó"}`, en: { title: `Fair housing · ${b}`, sub: `${x.vjn} text${x.vjn === 1 ? "" : "s"} stopped in 30 days${x.vjf ? ` · “${x.vjf}”` : ""} · ${x.vjp ? `${x.vjp} published to review` : "nothing was published"}` } }
@@ -331,6 +333,7 @@ export async function reservaDeCaso(s: Staff, q: DeCaso): Promise<{ clase: Clase
   else if (q.queue === "renta") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from rentals r join operations o on o.id = r.operation_id where r.id = entero_o_nulo($1)`, p)).rows[0]; }
   else if (q.queue === "entrega") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from delivery_incidents i join operations o on o.id = i.operation_id where i.id = entero_o_nulo($1)`, p)).rows[0]; }
   else if (cola === "firmar") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from drive_deliveries dd join operations o on o.id = dd.operation_id where dd.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (cola === "salud") { clase = "health_report"; x = { id: q.subject_id, del: true }; }
   else return null;
   return x?.del ? { clase, id: clase === "operation" ? llaveOperacion(x.id) : x.id, abierto: await casoAbierto(s.id, clase, x.id) } : null;
 }
@@ -568,6 +571,9 @@ export async function caso(s: Staff, id: string) {
       `select reason, note, created_at as at from photo_reports where media_id = $1::uuid and status = 'open' order by created_at`, [q.subject_id])).rows;
     return { ...base, negocio, foto: m ?? null, reportes: reps };
   }
+  // 1515 y 1516 · El reclamo de un negocio por una devolución al momento, y un reporte de salud sobre un pedido. Lo suyo o de su negocio no se le enseña.
+  if (q.queue === "reclamo") return { ...base, negocio, reclamoDev: suyoN || suyoP || pk.desconocido ? null : await (await import("./ayuda-reclamo")).casoReclamo(s.id, q.subject_id), dinero: s.puede("tx", "aprobar") };
+  if (q.queue === "salud") return { ...base, negocio, salud: suyoN || suyoP || pk.desconocido ? null : await (await import("./salud-pedido")).casoSalud(s.id, q.subject_id) };
   if (q.queue === "mano" && q.business_id) return { ...base, negocio, mano: await (await import("./escrito-a-mano")).casoEscrito(db(), q.subject_id, q.business_id) };
   if (q.queue === "plantones") {
     // 4ie · Las visitas marcadas «No vino» en 30 días: cuál, qué, para cuándo y cuándo se marcó. Nunca la nota ni la dirección del cliente.
