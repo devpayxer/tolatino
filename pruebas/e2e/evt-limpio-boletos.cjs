@@ -146,7 +146,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     ok(!!FIRMADO && await espera(() => p1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r)), 20000), 'y la pantalla sin señal también');
     // Que la cáscara esté guardada no basta: el service worker la deja antes de activarse (como en evt6h, se espera a que esté activo y lleve la página).
     ok(await espera(() => p1.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active) && !!navigator.serviceWorker.controller)), 20000), 'el service worker de Mis boletos está activo y lleva la página');
-    let alRecargar = ''; await p1.context().setOffline(true); await p1.reload().catch((e) => { alRecargar = e.message.split('\n')[0]; });
+    let alRecargar = ''; await p1.context().setOffline(true); /* se vuelve a abrir la misma dirección, como en evt6h: page.reload sin señal revienta el WebKit de Playwright («internal error») */ await p1.goto(p1.url()).catch((e) => { alRecargar = e.message.split('\n')[0]; });
     const sale = await espera(async () => await p1.locator(SS).count() === 1, 20000) && await espera(async () => !!(await leerQR(p1, SS)));
     if (!sale) console.log(`  · sin señal se quedó en ${p1.url()} · ${alRecargar} · pantallas: ${await p1.locator(SS).count()} · «${(await texto(p1).catch(() => '')).slice(0, 200)}»`);
     ok(sale, 'sin señal, al recargar: el boleto con el diseño nuevo');
