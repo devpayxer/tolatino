@@ -5,7 +5,7 @@ dibujado o en plan, falta, decidido que no o después. Ninguna categoría se cie
 Se hace **justo antes** de dibujar o cerrar la categoría. Dos archivos: `inventario-<categoría>-cliente.md` y `-negocio.md`. Uso de Mobbin: `docs/HERRAMIENTAS.md`.
 
 «En Mobbin»: **sí** = visto el 1 ene; **?** = sin comprobar. Las apps de la columna son la propuesta de la sesión que organiza; si la categoría ya tiene un plan `*-completa.md`
-con su comparación, manda lo de ahí. El orden después de Belleza es propuesta: lo confirma el fundador.
+con su comparación, manda lo de ahí. **Una a la vez (NL): Comida hasta cerrarla.** El resto del orden es propuesta.
 
 | Orden | Categoría | Cliente | En Mobbin | Panel del negocio | Estado |
 |---|---|---|---|---|---|
