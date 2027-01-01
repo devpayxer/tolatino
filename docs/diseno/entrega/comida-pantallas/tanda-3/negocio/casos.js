@@ -30,6 +30,8 @@ const CASOS = (() => {
       { id: 'mesa-cobrada', t: 'Ya cobrado', s: 'Sin propina y con recibo', pon: (b) => A({ mqA: 'q2', mq: q7(b, { ...L, est: 'pagada', p: [MESA.PAGO, MESA.IDA] }) }) },
       { id: 'mesa-cobro-no', t: 'Una tarjeta no pasó', s: 'Cobras a una y la otra queda sin pagar', pon: (b) => A({ mqA: 'q2', mq: q7(b, { ...L, est: 'sin_pagar', np: ['Marisol'], p: [MESA.IDA] }) }) },
       { id: 'mesa-sin-pagar', t: 'Quedó sin pagar', s: 'Se cerró sola a las 6 horas', pon: () => A({ mqA: 'q4' }) },
+      { id: 'mesa-plazo', t: 'Pasaron las 24 horas', s: 'Ya no se puede cobrar a su tarjeta', pon: (b) => A({ mqA: 'q4', mq: b.mq.map((q) => (q.id === 'q4' ? { ...q, venc: 1 } : q)) }) },
+      { id: 'mesa-equipo', t: 'Lo que ve el resto del equipo', s: 'Sin el botón de cobrar', pon: () => A({ mqA: 'q4', mqEq: 1 }) },
       { id: 'mesa-pagada', t: 'Pagada, y devolver', s: 'Todo o una parte', pon: (b) => A({ mqA: 'q2', mq: q7(b, { ...L, est: 'pagada', p: [MESA.PAGO, MESA.P2] }) }) }] },
   ];
 })();

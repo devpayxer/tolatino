@@ -1,7 +1,12 @@
 /* Inglés de la tanda 4, cliente. Lo que ya estaba en la tanda 1 viene de ahí (en1.js).
    PARES: el texto igual. MOLDES: con huecos {1}, {2}…; lo de dentro (fechas, nombres, platos) se traduce también. */
 import * as E1 from './en1.js';
-const PARES = `Si estás en peligro, llama al 911.|If you're in danger, call 911.
+const PARES = `Tu chef viene hoy|Your chef comes today
+Kelvin llega a las 10:00 AM. Esta visita ya está pagada.|Kelvin arrives at 10:00 AM. This visit is already paid.
+Viene hoy|Coming today
+El día de la visita|The day of the visit
+Quién va, y la ayuda|Who is coming, and help
+Si estás en peligro, llama al 911.|If you're in danger, call 911.
 Con una persona|With a person
 Hola,|Hi,
 . ¿Qué necesitas|. What do you need

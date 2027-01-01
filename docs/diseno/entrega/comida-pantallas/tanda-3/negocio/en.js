@@ -108,7 +108,14 @@ El tope va de $20 a $1,000.|The limit can be from $20 to $1,000.
 El código sigue igual: no hay que imprimirlo otra vez.|The code stays the same: no need to print it again.
 Falta por persona|Left to pay, by person
 Cobrar a su tarjeta|Charge their card
-Úsalo solo si se fueron. Nunca se cobra solo.|Use it only if they left. It's never charged on its own.
+Úsalo solo si se fueron. Nunca se cobra solo. Puedes hasta 24 horas después de cerrar la cuenta.|Use it only if they left. It's never charged on its own. You can do it up to 24 hours after the check closes.
+Su tarjeta ya se olvidó|Their card was forgotten
+Pasaron 24 horas desde que se cerró la cuenta. Ya no se puede cobrar a su tarjeta.|24 hours have passed since the check closed. Their card can no longer be charged.
+Cobrar a su tarjeta es solo para el dueño y el encargado.|Only the owner and the manager can charge their card.
+Pasaron las 24 horas|The 24 hours passed
+Ya no se puede cobrar a su tarjeta|Their card can no longer be charged
+Lo que ve el resto del equipo|What the rest of the team sees
+Sin el botón de cobrar|Without the charge button
 Solo si ya se fueron. A cada quien, lo que pidió, con su impuesto y sin propina. Les llega el recibo y pueden reclamar.|Only if they've already left. Each person pays for what they ordered, with its tax and no tip. They get the receipt and can dispute it.
 Cobrar|Charge
 Escoge a quién le cobras.|Choose who to charge.

@@ -1,6 +1,10 @@
 /* Inglés de la tanda 3, cliente. Lo que ya estaba en la tanda 1 viene de ahí (en1.js). */
 import * as E1 from './en1.js';
-const PARES = `Comida: pedir en la mesa|Food: order at the table
+const PARES = `Pasaron las 24 horas|The 24 hours passed
+Ya no se puede cobrar a su tarjeta|Their card can no longer be charged
+Lo que ve el resto del equipo|What the rest of the team sees
+Sin el botón de cobrar|Without the charge button
+Comida: pedir en la mesa|Food: order at the table
 Lo que ve el cliente|What the customer sees
 La carta|The menu
 Tu ronda|Your round

@@ -64,6 +64,7 @@ export const CASOS = () => [
   { t: 'Chef cada semana', i: 'hora', l: [
     { id: 'chef', t: 'Tu plan', d: 'Próximas visitas y cuándo se cobran', ...ch('act', V2) },
     { id: 'chef-pagada', t: 'Con una visita ya pagada', d: 'Cancelarla cuesta una parte', ...ch('act', [['2027-01-02', 1], ['2027-01-09', 0]]) },
+    { id: 'chef-hoy', t: 'El día de la visita', d: 'Quién va, y la ayuda', ...ch('hoy', [['2027-01-02', 1], ['2027-01-09', 0]]) },
     { id: 'chef-pausa', t: 'En pausa', d: '', ...ch('paus') },
     { id: 'chef-tarjeta', t: 'La tarjeta no pasó dos veces', d: '', ...ch('tarj') },
     { id: 'chef-precio', t: 'Cambió el precio', d: 'No sigue sin tu permiso', ...ch('prec') },
