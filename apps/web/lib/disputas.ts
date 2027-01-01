@@ -434,7 +434,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   if (!e) return [];
   const { pdfTexto } = await import("./pdf-simple");
   const o = (await db().query<{ op: string; num: string; total: number; sub: number; tax: number; env: number; tip: number; negocio: string; dir: string | null; neutro: boolean }>(
-    `select ${OPERACION_DELICADA("o")} as neutro, o.id::text as op, o.number as num, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents - ${recogerQuitaSql("o")} end as total, coalesce(case when o.mayoreo then k.sub else o.subtotal_cents end, 0) as sub, coalesce(case when o.mayoreo then k.tax else o.tax_cents end, 0) as tax, coalesce(case when o.mayoreo then k.envio else o.delivery_cents - ${recogerQuitaSql("o", "envio")} end, 0) as env, coalesce(o.tip_cents, 0) - ${recogerQuitaSql("o", "propina")} as tip,
+    `select ${OPERACION_DELICADA("o")} as neutro, o.id::text as op, o.number as num, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${recogerQuitaSql("o")} as total, coalesce(case when o.mayoreo then k.sub else o.subtotal_cents end, 0) as sub, coalesce(case when o.mayoreo then k.tax else o.tax_cents end, 0) as tax, coalesce(case when o.mayoreo then k.envio else o.delivery_cents - ${recogerQuitaSql("o", "envio")} end, 0) as env, coalesce(o.tip_cents, 0) - ${recogerQuitaSql("o", "propina")} as tip,
             b.name as negocio, b.address as dir
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id left join lateral mayoreo_cuenta(o.id) k on o.mayoreo where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];

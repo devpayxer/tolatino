@@ -36,7 +36,7 @@ begin
     raise exception 'recoger: lo anotado no se cambia' using errcode = '23514', hint = 'recoger_fijo';
   end if;
   select * into o from operations where id = new.operation_id;
-  if o.id is null or o.kind <> 'order' or o.mode is distinct from 'delivery' or o.status not in ('pending', 'confirmed') or coalesce(o.stage, '') in ('on_the_way', 'delivered') or o.driver_id is not null or coalesce(o.alcohol, false)
+  if o.id is null or o.kind <> 'order' or o.mode is distinct from 'delivery' or o.status not in ('pending', 'confirmed') or coalesce(o.stage, '') in ('on_the_way', 'delivered') or o.driver_id is not null or coalesce(o.alcohol, false) or o.mayoreo
      or exists (select 1 from operation_encargos e where e.operation_id = o.id) or exists (select 1 from operation_drive_splits s where s.operation_id = o.id)
      or exists (select 1 from drive_deliveries d where d.operation_id = o.id and (d.picked_up_at is not null or d.status not in ('cancelled', 'quote_rejected')))
      or exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null) then

@@ -3,7 +3,7 @@
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d).slice(0, 700)}`); } };
 (async () => {
-  const FL = ['comida.ayuda_por_plato', 'comida.devolver_al_momento'], K = await require('../lib/comida-local.cjs')('ayrec', 'Cocina del reclamo', FL), { B, DU, q, q1, persona, pide, crypto } = K;
+  const FL = ['comida.ayuda_por_plato', 'comida.devolver_al_momento', 'comida.cierre'], K = await require('../lib/comida-local.cjs')('ayrec', 'Cocina del reclamo', FL), { B, DU, q, q1, persona, pide, crypto } = K;
   const PAS = K.S['apps/web/lib/pagos/pasarela.ts'] = K.L('pagos/pasarela');
   const AY = K.L('ayuda'), AR = K.L('ayuda-reclamo'), AM = K.L('ayuda-momento'), PED = K.L('pedidos'), COB = K.L('cobros'), AD = K.L('acceso-db'), FP = K.L('fotos-privadas'), SP = K.L('su-persona');
   const espera = async (fn, n = 20) => { for (let i = 0; i < n; i++) { const r = await fn(); if (r) return r; await new Promise((z) => setTimeout(z, 100)); } return null; };
@@ -47,10 +47,13 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     { const suyo = equipo(a.u), R = [await AR.decidirReclamo(equipo(jefe, { puede: (m, x) => m !== 'tx' }), a.k.cola, 'tolatino', RES), await AR.decidirReclamo(equipo(jefe, { colas: ['rep'] }), a.k.cola, 'tolatino', RES), await AR.decidirReclamo(equipo(jefe, { cities: ['alt'] }), a.k.cola, 'tolatino', RES), await AR.decidirReclamo(suyo, a.k.cola, 'tolatino', RES),
         await AR.decidirReclamo(equipo(DU), a.k.cola, 'tolatino', RES), await AR.decidirReclamo(J, a.k.cola, 'tolatino', ''), await AR.decidirReclamo(J, a.k.cola, 'otra', RES), await AR.decidirReclamo(J, a.k.cola, 'doordash', RES)];
       ok(R.every((x) => !x.ok) && (await q1(`select status from refund_claims where id = $1::bigint`, [a.k.id])).status === 'open', 'ni sin permiso, ni de otra cola o ciudad, ni lo suyo, ni sin respuesta, ni «DoorDash» si no lo llevó DoorDash', R);
+      const dia = async () => (await K.L('cierre-dia').cierreDe(B, null)).cierre, C0 = await dia();
       const D = await Promise.all([AR.decidirReclamo(J, a.k.cola, 'tolatino', RES), AR.decidirReclamo(J, a.k.cola, 'tolatino', RES), AR.decidirReclamo(J, a.k.cola, 'business', RES)]), p = await pago(a.k), v = await AR.reclamoDelNegocio(B, a.num), m = await q1(`select r.status, p.refunded_cents as n from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [a.i.dev]);
       const gano = await q1(`select outcome from refund_claims where id = $1::bigint`, [a.k.id]);
       ok(D.filter((x) => x.ok).length === 1, 'tres decisiones a la vez: vale una', D);
       if (gano.outcome === 'tolatino') ok(p.n === costo && p.salio === 1 && p.monto === costo && p.pasos === 'sent,done' && v.e === 'contestado' && v.repone === costo && v.enviado && v.respuesta === RES, 'al negocio le vuelve lo que le costó, una vez', { p, v });
+      { const C1 = await dia(), g = gano.outcome === 'tolatino'; ok(C0.alMomento.n >= 1 && C0.alMomento.cents >= a.i.n && C0.alMomento.cents <= C0.tarjeta.devuelto, 'el cierre dice aparte lo devuelto al momento, que ya va dentro de lo devuelto', C0);
+        ok(C1.repuesto.n === C0.repuesto.n + (g ? 1 : 0) && C1.repuesto.cents === C0.repuesto.cents + (g ? costo : 0) && JSON.stringify(C1.tarjeta) === JSON.stringify(C0.tarjeta), 'lo que repone To\'Latino va en otro renglón, el día en que se paga, y el total no cambia', { C0, C1 }); }
       ok(m.status === 'done' && m.n === a.i.n, 'y la devolución de la persona no se toca', m);
       const A = await espera(async () => q1(`select body from notifications where user_id = $1::uuid and tpl = 'biz_reclamo' and href like $2`, [DU, `%ped:${a.num}`])); ok(!!A && !(await q1(`select 1 as x from notifications where user_id = $1::uuid and tpl = 'biz_reclamo'`, [a.u])), 'el negocio recibe su respuesta; la persona, nada', A);
       ok((await q(`select 1 from audit_entries where action = 'reclamo.decidir' and target_id = $1`, [a.k.cola])).length === 1, 'con su auditoría'); }

@@ -19,6 +19,7 @@ export function reclamoDelNegocio({ existsSync, falla, sinComent, ultimaFn, read
   if (!/and \$\{AYUDA_DE_HOY\(\)\}`, \[numero, negocio\]/.test(de("export async function reclamoDelNegocio(", "export type CasoReclamo"))) no(R, "el negocio lee solo lo suyo de hoy");
   if (!sinComent(D).includes("`drive-reclamo-${x.reclamo}`")) no(D, "el gasto va con su llave propia, aparte de la de Ayuda");
   if (!/if \(x\?\.st === "failed"\) await \(await import\("\.\/ayuda-reclamo"\)\)\.reclamoDeFallida\(devolucion\);/.test(sinComent(M))) no(M, "si la devolución falla después de pagado el reclamo, lo ve el equipo de dinero");
+  { const z = sinComent(`apps/web/lib/cierre-dia.ts`); if (!z.includes("z.outcome = 'done'") || !z.includes('ENTRE("x.at")') || !z.includes("tuyo: t.cob + tip - t.com - t.tax - r.dev + r.vuelve }")) no("apps/web/lib/cierre-dia.ts", "lo repuesto va aparte, el día en que se pagó, y no cambia lo tuyo"); }
   if (!sinComent(B).includes("barrerReclamos()")) no(B, "el barrido manda lo que no salió");
   const s = readFileSync(S, "utf8"), a = String(ultimaFn("refund_claims_antes") ?? ""), p = String(ultimaFn("refund_claim_payouts_antes") ?? "");
   if ((s.match(/using \(\(select acceso_ve_todo\(\)\)\) with check \(\(select acceso_ve_todo\(\)\)\)/g) ?? []).length !== 3) no(S, "solo el equipo y el sistema leen estas tablas");

@@ -131,7 +131,7 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_offers where id = $1::bigint and leg_id is null`, [ofertaId])).rows[0]?.op;
     if (!op) return no("Esa oferta no existe.", "That offer does not exist.");
     const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean; recoge: boolean }>(
-      `select kind = 'order' and coalesce(mode, 'pickup') <> 'delivery' as recoge, ${yaSalioSql("operations")} as salio, number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
+      `select coalesce(mode, 'pickup') <> 'delivery' as recoge, ${yaSalioSql("operations")} as salio, number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
               exists (select 1 from operation_encargos ee where ee.operation_id = operations.id) as enc, alcohol from operations where id = $1::bigint for update`, [op])).rows[0];
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
       `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];

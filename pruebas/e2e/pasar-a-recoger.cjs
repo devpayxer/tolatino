@@ -17,7 +17,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       const o = await q1(`select id::text from operations where number = $1`, [r.numero]); return { u, id: o.id, num: r.numero }; };
     const mira = async (o) => ({ ...(await q1(`select o.mode, o.pay_mode as pay, o.status, o.total_cents as total, o.delivery_cents as env, o.tip_cents as pro, o.service_fee_cents + o.small_order_fee_cents as car, o.details ? 'to' as dir, exists (select 1 from delivery_codes d where d.operation_id = o.id) as cod,
       (select count(*)::int from operation_events e where e.operation_id = o.id and e.kind = 'pickup_switch') as ev, s.how, s.pays_cents as paga from operations o left join pickup_switches s on s.operation_id = o.id where o.id = $1::bigint`, [o.id])),
-      pg: await q1(`select id::text, status, amount_cents as n, refunded_cents as dev, fee_cents as fee, coalesce(service_cents, 0) as ser, failure_code as fallo from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [o.id]) ?? null,
+      pg: await q1(`select id::text, status, amount_cents as n, refunded_cents as dev, fee_cents as fee, coalesce(service_cents, 0) as ser, failure_code as fallo from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [o.id]) ?? null,
       dev: (await q(`select r.idem_key as k, r.amount_cents as n, r.status from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint order by r.id`, [o.id])) });
     const panel = (o) => PED.pedidoNegocio(B, o.num), cliente = (o) => K.PEDIR.pedidoDe(o.u, o.num, 'es');
     const cent = (t) => (t == null ? 0 : Math.round(Number(String(t).replace(/[^0-9.]/g, '')) * 100));
@@ -77,6 +77,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       await no('en camino', /repartidor/, (o) => K.mueve(o.id, `update operations set stage = 'on_the_way' where id = $1::bigint`));
       await no('con DoorDash pedido', /DoorDash/, (o) => K.mueve(o.id, `insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status) select city_id, business_id, id, 1, 'tl-prec-' || id, 'created' from operations where id = $1::bigint`));
       await no('con alcohol', /alcohol/, (o) => K.mueve(o.id, `update operations set alcohol = true where id = $1::bigint`));
+      await no('de un negocio que no es de comida', null, () => K.mueve(B, `update businesses set category_id = 'NEG-TIENDA' where id = $1`)); await K.mueve(B, `update businesses set category_id = 'NEG-FOOD' where id = $1`);
       await no('ya entregado', null, (o) => K.mueve(o.id, `update operations set status = 'done', done_at = now() where id = $1::bigint`));
       await no('con una parte ya devuelta', /revisando/, async (o) => { const p = (await mira(o)).pg, r = await COB.devolverPago({ paymentId: p.id, centavos: 50, por: 'business', actorId: DU, motivo: 'prueba', idem: `prueba-${crypto.randomUUID()}` }); if (!r.ok) throw new Error(JSON.stringify(r)); });
       await no('si el banco dijo que no', /revisando/, (o) => K.mueve(o.id, `update payments set failure_code = 'card_declined' where operation_id = $1::bigint`));
@@ -88,7 +89,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       const R = await Promise.all([PR.pasarARecoger(o.u, o.num, { paga: v.paga }), OF.aceptarOferta(REP, of)]), y = await mira(o), dr = (await q1(`select driver_id from operations where id = $1::bigint`, [o.id])).driver_id;
       ok(R.filter((r) => r.ok).length === 1 && (R[0].ok ? y.mode === 'pickup' && !dr : y.mode === 'delivery' && !!dr), 'los dos a la vez: gana uno', R);
       const p = await vende('Paco'), w = await PR.recogerDelCliente(p.u, p.num); await K.mueve(p.id, `update operations set stage = 'ready' where id = $1::bigint`); await PR.pasarARecoger(p.u, p.num, { paga: w.paga });
-      await K.mueve(p.id, `insert into delivery_offers (operation_id, business_id, city_id, driver_id, expires_at, created_by) values ($1::bigint, $2, 'hzl', null, now() + interval '5 minutes', $3)`, [B, DU]); const of2 = (await q1(`select id::text from delivery_offers where operation_id = $1::bigint order by id desc limit 1`, [p.id])).id;
+      await K.mueve(p.id, `insert into delivery_offers (operation_id, business_id, city_id, driver_id, expires_at, created_by) values ($1::bigint, $2, 'hzl', null, now() + interval '5 minutes', $3)`, [B, DU]); const of2 = (await q1(`select id::text from delivery_offers where operation_id = $1::bigint order by delivery_offers.id desc limit 1`, [p.id])).id;
       await K.mueve(o.id, `update operations set status = 'done', done_at = now() - interval '3 days' where id = $1::bigint`);
       await K.mueve(o.id, `update operations set status = 'cancelled', cancelled_at = now() - interval '9 days' where driver_id = $2::bigint and id <> $1::bigint`, [drv]);
       const t = await OF.aceptarOferta(REP, of2), s = await q1(`select status from delivery_offers where id = $1::bigint`, [of2]); ok(!t.ok && /recoge/.test(t.msg.es) && s.status === 'cancelled', 'una oferta que quedó abierta ya no se puede tomar, y se cierra', { t, s }); }
@@ -101,6 +102,6 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       ok(c.efectivo.local === X[2].paga && c.tarjeta.devuelto > 0, 'el efectivo del local es lo que se pagó, y lo devuelto sale en su renglón', c);
       ok(vh.n === 3 && vh.cents === neto.reduce((s, n) => s + n, 0) - 700 - 300 - 700 + Math.round(X[1].car * 700 / X[1].total), '«Vendido hoy» ya va sin lo devuelto (con la parte del cargo de servicio que vuelve en proporción)', { vh, neto }); }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e?.stack ?? e); }
-  await K.fin(fallas);
+  finally { await K.fin(fallas); }
   console.log(`\n${fallas ? '✗' : '✓'} pasar-a-recoger: ${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
 })();

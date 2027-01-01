@@ -1,8 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { qAcceso, txAcceso } from "./acceso-db";
-import { paraTodos, soloCobros } from "./aviso-dinero";
+import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { soloCobros } from "./aviso-dinero";
 import { anotarDevolucionPago, bajarLoRetenido, ejecutarDevolucionPago } from "./cobros";
+import { tx } from "./db";
 import { usd } from "./dinero-comun";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { cobroPorAclarar, totalPagaSql, yaSalioSql } from "./reparto-comun";
@@ -21,7 +22,7 @@ export const llaveRecoger = (op: string, pago: string) => `prc-${op}-p${pago}`;
 type Fila = { id: string; negocio: string; ciudad: string; on: boolean; status: string; stage: string | null; mode: string | null; ya: boolean; conductor: boolean; salio: boolean; alcohol: boolean; encargo: boolean; drive: boolean; externa: boolean; recoge: boolean; caja: boolean; abierto: boolean; listo: string | null;
   enApp: boolean; antes: number; envio: number; propina: number; pago: string | null; pst: string | null; monto: number | null; fee: number | null; servicio: number | null; devuelto: number | null; fallo: string | null; duda: boolean; cobros: number };
 const HORA = `greatest(now(), coalesce(o.scheduled_at + make_interval(mins => o.extra_min), now()), coalesce(${LISTO_AHORA_SQL}, now())) at time zone c.timezone`;
-const FILA = `select o.id::text, o.business_id as negocio, o.city_id as ciudad, flag_en_ciudad('comida.pasar_a_recoger', o.city_id) as on, o.status, o.stage, o.mode, exists (select 1 from pickup_switches s where s.operation_id = o.id) as ya,
+const FILA = `select o.id::text, o.business_id as negocio, o.city_id as ciudad, flag_en_ciudad('comida.pasar_a_recoger', o.city_id) and not o.mayoreo and exists (select 1 from businesses bc where bc.id = o.business_id and bc.category_id = 'NEG-FOOD') as on, o.status, o.stage, o.mode, exists (select 1 from pickup_switches s where s.operation_id = o.id) as ya,
        o.driver_id is not null as conductor, ${yaSalioSql("o")} as salio, coalesce(o.alcohol, false) as alcohol, exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
        exists (select 1 from operation_drive_splits s where s.operation_id = o.id) or exists (select 1 from drive_deliveries d where d.operation_id = o.id and (d.picked_up_at is not null or d.status not in ('cancelled', 'quote_rejected'))) as drive,
        o.status = 'confirmed' and o.details->>'ext' is not null as externa, coalesce(ds.pickup, true) as recoge, coalesce(ds.pay_cash_pickup, true) as caja, negocio_abierto(o.business_id, ${HORA}) as abierto, to_char(${HORA}, 'HH24:MI') as listo,
@@ -57,7 +58,7 @@ const comoPaga = (o: Fila): "retenido" | "cobrado" | "persona" => (!o.enApp ? "p
 export type Recoger = { puede: false; msg: Bi } | ({ puede: true; como: "retenido" | "cobrado" | "persona"; listo: string | null } & ReturnType<typeof cuenta>);
 export async function recogerDelCliente(userId: string, numero: string): Promise<Recoger | null> {
   if (!NUM.test(numero)) return null;
-  const o = (await qAcceso<Fila>({ sistema: "pasar-a-recoger" }, `${FILA} where o.number = $1 and o.user_id = $2::uuid and o.kind = 'order'`, [numero, userId])).rows[0];
+  const o = (await txAcceso({ sistema: "pasar-a-recoger" }, (c) => c.query<Fila>(`${FILA} where o.number = $1 and o.user_id = $2::uuid and o.kind = 'order'`, [numero, userId]))).rows[0];
   if (!o || !o.on || o.ya || o.mode !== "delivery" || !["pending", "confirmed"].includes(o.status)) return null;
   const m = porQueNo(o);
   return m ? { puede: false, msg: m.msg } : { puede: true, como: comoPaga(o), listo: o.listo, ...cuenta(o) };
@@ -67,7 +68,8 @@ export async function recogerDelCliente(userId: string, numero: string): Promise
 export async function pasarARecoger(userId: string, numero: string, visto: { paga: unknown }): Promise<{ ok: true; paga: number; vuelve: number } | No> {
   const nada = no("Ese pedido no existe.", "That order does not exist.");
   if (!NUM.test(numero)) return nada;
-  const r = await txAcceso({ sistema: "pasar-a-recoger" }, async (c): Promise<{ o: Fila; dev: string | null; cliente: string | null } | No> => {
+  const r = await tx(async (c): Promise<{ o: Fila; dev: string | null; cliente: string | null } | No> => {
+    await ponerAcceso(c, { sistema: "pasar-a-recoger" });
     const id = (await c.query<{ id: string }>(`select id::text from operations where number = $1 and user_id = $2::uuid and kind = 'order'`, [numero, userId])).rows[0]?.id;
     if (!id) return nada;
     // El orden de candados del proyecto: los cobros y después el pedido. Lo que se decide se lee en otra consulta, con los dos tomados.
@@ -102,7 +104,7 @@ export async function pasarARecoger(userId: string, numero: string, visto: { pag
   else await devolverLoDeRecoger(r.o.id).catch(() => undefined);
   const k = cuenta(r.o), persona = comoPaga(r.o) === "persona";
   await (await import("./avisos")).avisarNegocio(r.o.negocio, "biz_recoge", { num: numero, cliente: r.cliente ?? { es: "el cliente", en: "the customer" },
-    dinero: persona ? paraTodos({ es: `Paga ${usd(k.paga)} en el local.`, en: `They pay ${usd(k.paga)} at the store.` }) : k.vuelve ? soloCobros({ es: `Le vuelven ${usd(k.vuelve)} del envío y la propina.`, en: `They get back ${usd(k.vuelve)} for delivery and tip.` }) : "" },
+    dinero: soloCobros(persona ? { es: `Paga ${usd(k.paga)} en el local.`, en: `They pay ${usd(k.paga)} at the store.` } : k.vuelve ? { es: `Le vuelven ${usd(k.vuelve)} del envío y la propina.`, en: `They get back ${usd(k.vuelve)} for delivery and tip.` } : { es: "", en: "" }) },
     { href: `/panel/${r.o.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero], actor: userId, unaVez: `biz_recoge:${r.o.id}` }).catch((e) => console.error(`[recoger] aviso del pedido ${r.o.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   return { ok: true, paga: k.paga, vuelve: k.vuelve };
 }
@@ -110,7 +112,8 @@ class Deshacer extends Error { constructor(readonly msg: Bi) { super("recoger");
 
 /* El cobro se cruzó con el cambio: el banco cobró el total de antes. Lo de más vuelve, una vez, y la fila dice que se cobró. True si este cobro queda explicado por eso. */
 export async function devolverLoDeRecoger(op: string): Promise<boolean> {
-  const dev = await txAcceso({ sistema: "pasar-a-recoger" }, async (c) => {
+  const dev = await tx(async (c) => {
+    await ponerAcceso(c, { sistema: "pasar-a-recoger" });
     if (!(await c.query(`select 1 from pickup_switches where operation_id = $1::bigint and how = 'retenido'`, [op])).rowCount) return null;
     await c.query(`select 1 from payments p where p.operation_id = $1::bigint order by p.id for update of p`, [op]);
     const x = await deMas(c, op);

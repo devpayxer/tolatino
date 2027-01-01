@@ -32618,7 +32618,7 @@ const guardianes = {
       ["apps/web/lib/pases/pases.ts|disponible", [1, `${OTRA_RAMA} (obtenerPase: el pass_log del pase que ya tenía)`]],
       ["apps/web/lib/platos-guardados.ts|guardarPlato", [1, SIN_FILAS]],
       ["apps/web/lib/puerta-equipo.ts|aceptarPortero", [4, `${INTENTO} (puerta.codigo_malo); los otros «no» van en ramas sin escritura`]],
-      ["apps/web/lib/repartidor-ofertas.ts|aceptarOferta", [2, "a propósito (los dos): la oferta de un pedido que ya no está activo o que ya tomó otro se cierra (cancelled) y ese cierre tiene que quedar"]],
+      ["apps/web/lib/repartidor-ofertas.ts|aceptarOferta", [3, "a propósito (los tres): la oferta de un pedido que ya no está activo, que ahora recoge el cliente (1517) o que ya tomó otro se cierra (cancelled) y ese cierre tiene que quedar"]],
       ["apps/web/lib/repartidor.ts|aceptarInvitacion", [3, `${INTENTO} (repartidor.codigo_malo); los otros «no» van en ramas sin escritura`]],
       ["apps/web/lib/repartidor.ts|pasoRepartidor", [9, `${INTENTO} (recogida_intentos); los demás: ${OTRA_RAMA} (S-10: la prueba que piden las señales de ubicación, como la que pide el negocio: sin prueba no se escribió nada de la entrega)`]],
       ["apps/web/lib/resenas.ts|guardarResena", [2, `${OTRA_RAMA}; el insert de la reseña es on conflict do nothing (${SIN_FILAS})`]],

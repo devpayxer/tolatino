@@ -8,7 +8,7 @@ const Q = '${recogerQuitaSql("o")}';
 /* Cada sitio que arma el total sin totalPagaSql resta lo que no se cobró. */
 const LEEN = [["cierre-dia.ts", `greatest(0, o.total_cents - \${CARGOS} - ${Q})`, 2], ["cierre-dia.ts", 'o.delivery_cents - ${recogerQuitaSql("o", "envio")}', 1], ["cierre-dia.ts", 'o.tip_cents - ${recogerQuitaSql("o", "propina")}', 1],
   ["vendido-hoy.ts", `greatest(o.total_cents - ${Q}, p.pagado)`, 1], ["clientes-comida.ts", `o.small_order_fee_cents - ${Q} - coalesce(`, 3], ["pedido-sin-cobro.ts", `o.small_order_fee_cents - ${Q} as "enPersona"`, 1],
-  ["otra-tarjeta.ts", "v.total -= v.quita;", 1], ["otra-tarjeta.ts", `${Q} as quita,`, 1], ["disputas.ts", `else o.total_cents - ${Q} end as total`, 1],
+  ["otra-tarjeta.ts", "v.total -= v.quita;", 1], ["otra-tarjeta.ts", `${Q} as quita,`, 1], ["disputas.ts", `else o.total_cents end - ${Q} as total`, 1],
   ["pedidos.ts", 'o.delivery_cents - ${recogerQuitaSql("o", "envio")} as delivery_cents, o.tip_cents - ${recogerQuitaSql("o", "propina")} as tip_cents', 1], ["pedir.ts", "o.tip_cents -= o.rec_propina; o.total_cents -= o.rec_vuelve;", 1]];
 export function pasarARecoger({ existsSync, falla, sinComent, ultimaFn, readFileSync }) {
   for (const f of [M, R, S]) if (!existsSync(f)) return falla(G, f, 0, "ya no está: el guardián se quedó sin qué mirar");
@@ -16,6 +16,7 @@ export function pasarARecoger({ existsSync, falla, sinComent, ultimaFn, readFile
   const por = de("function porQueNo(", "const cuenta = "), pasa = de("export async function pasarARecoger(", "class Deshacer "), ve = de("export async function recogerDelCliente(", "export async function pasarARecoger("), dev = de("export async function devolverLoDeRecoger(", "const DE_MAS");
   for (const [x, q] of [["if (o.drive) return no(", "con DoorDash pedido o fijado no se puede"], ["if (o.conductor || o.salio ||", "con repartidor o ya en camino no se puede"], ["if (o.alcohol) return no(", "con alcohol no se puede"], ["if (!o.recoge) return no(", "el negocio tiene que entregar en el local"],
     ["o.duda || o.fallo !== null || o.monto !== o.antes ||", "el cobro tiene que estar entero y sin nada pendiente"]]) if (!por.includes(x)) no(M, q);
+  if (!m.includes("and not o.mayoreo and exists (select 1 from businesses bc where bc.id = o.business_id and bc.category_id = 'NEG-FOOD') as on")) no(M, "solo pedidos de comida del día, nunca al por mayor");
   const o = ["for update of p`", "for update of o`", "const m = porQueNo(o);", "await cobroPorAclarar(c, id)", "if (visto?.paga !== k.paga) return", "insert into pickup_switches", "await bajarLoRetenido(c, id, k.paga, o.fee!, o.servicio ?? 0)", "idem: llaveRecoger(id, o.pago!)", "set mode = 'pickup'", "delete from delivery_codes", "await ejecutarDevolucionPago(r.dev"].map((x) => pasa.indexOf(x));
   if (o.some((x, i) => x < 0 || (i && x < o[i - 1]))) no(M, "los cobros, el pedido, mirar otra vez, el monto que vio, anotar, mover el dinero, cambiar el pedido y, después del commit, mandar");
   if (!/o\.number = \$1 and o\.user_id = \$2::uuid and o\.kind = 'order'/.test(ve) || !/number = \$1 and user_id = \$2::uuid and kind = 'order'/.test(pasa) || !ve.includes("!o.on ||") || !pasa.includes("if (!o || !o.on) return nada;")) no(M, "solo quien lo pidió, y con el interruptor de su ciudad encendido");
