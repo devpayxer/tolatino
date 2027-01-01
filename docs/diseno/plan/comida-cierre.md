@@ -11,8 +11,8 @@ Borrador de la sesión que organiza: el orden y lo marcado «propuesta» los apr
 | 1b | En camino, recoger, entregado, calificar | C-56, 71, 77, 99, 117; N-42 | aprobado (NM) |
 | 1c | Ayuda, devolución al instante, recoger antes de cancelar | C-73, 74, 68; N-58, 59 | aprobado (NN) |
 | Mesa | QR con tarjeta guardada (ND) | C-37; N-71 | aprobada (NO); falta dibujar el plazo de 24 h y quién puede cobrar |
-| Eventos | Catering, chef y barra | C-38; N-72 | falta |
-| 1d | **Lo que salió de los inventarios**, en un solo dibujo | sección 3 | falta |
+| Eventos | Catering, chef y barra | C-38; N-72 | dibujados (tandas 4, 5 y 6), esperando OK |
+| 1d | **Lo que salió de los inventarios**, en un solo dibujo | sección 3 | dibujándose |
 
 ## 2. Construir, en serie donde toquen lo mismo (CF)
 | | Mandato | Filas | Toca | Quién |
