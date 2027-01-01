@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-RESERVA · móvil y desktop (prototipo rsvDetVals). Te guardamos esta mesa 5 minutos (9t: los de Configuración si la guardó la lista de espera); al enviar, el servidor vuelve
    a revisar que la mesa siga libre (si pasaron los 5 minutos y nadie la tomó, se envía igual). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -60,7 +61,7 @@ export function useDetalles({ h, es, pago = null }: { h: RsvHold; es: boolean; p
   const areaL = AREA(es)[h.area] ?? h.area;
   const nombre = h.negocio.nombre, ed = !!h.editar, edConf = ed && h.editarConfirmada;
   const meta = `${nombre} · ${P(h.p)}`.toUpperCase();
-  const volver = () => router.push(`/n/${h.negocio.id}?tab=rsv${ed ? `&editar=${h.editar}` : ""}`);
+  const volver = () => volverA(router, `/n/${h.negocio.id}?tab=rsv${ed ? `&editar=${h.editar}` : ""}`);
   const title = ed ? E2("Cambiar reservación", "Change reservation") : E2("Solicitud de mesa", "Table request");
   const durL = h.dur === 60 ? E2("1 hora", "1 hour") : h.dur === 120 ? E2("2 horas", "2 hours") : "1 h 30 min";
   const cerrado = h.plazo && !h.plazo.abierto && !ed ? plazoMesaFrase(h.plazo, nombre, es) : null;

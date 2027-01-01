@@ -3,6 +3,7 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { volverA } from "@/lib/volver-atras";
 import { iniciales } from "@/lib/iniciales";
 import { verAviso } from "@/lib/ver-aviso";
 import { conRed, esFallo } from "@/lib/con-red";
@@ -241,7 +242,7 @@ export function useCita({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide,
   const nota0 = cambiar && carry ? `${E2("Nada nuevo hoy. Resto ", "Nothing new today. Rest ")}${din(rest)}, ${restW}` : dep ? `${E2("Resto ", "Rest ")}${din(rest)}, ${restW}` : s.gratis && !P.cents ? E2("No se cobra nada", "Nothing charged") : `${E2("No se cobra nada ahora. Pagas ", "Nothing charged now. Pay ")}${restW}`; // lo mismo, sin mayúsculas: el diseño nuevo lo dice como frase
 
   function entrar() { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); }
-  const volver = () => router.push(cambiar ? `/cita/${cambiar.numero}` : `/n/${cp.negocio.id}?tab=svc`);
+  const volver = () => volverA(router, cambiar ? `/cita/${cambiar.numero}` : `/n/${cp.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();

@@ -7,6 +7,7 @@
    pide 3-D Secure) o «No, que corten»; el sustituto por libra dice su precio por libra.
    9n · Con el repartidor del mercado: quién lo lleva, el mapa en vivo desde «Recogí» (MapaVivo, como un pedido de comida), tu código para recibir,
    lo que te escribió y la foto de la entrega. Lo real se cobra cuando el repartidor marca «Entregado». */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaMercado } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
@@ -204,14 +205,14 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       {v.negocio.tel && <Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${v.negocio.tel}`; }}>{E2("Llamar al mercado", "Call the market")}</Button>}
       {v.st === "done" && <Button block icon="star" onClick={() => router.push(`/n/${v.negocio.id}/resena?pedido=${v.numero}`)}>{E2("¿Cómo te fue? · Reseña verificada", "How was it? · Verified review")}</Button>}
       {(v.st === "done" || (!aviso && !!ayuda && (ayuda.ya || ayuda.noEntregado))) && <Button block variant="secondary" icon="help" onClick={() => router.push(hrefAyuda)}>{E2("Ayuda con el pedido", "Order help")}</Button>}
-      {!vivo && <Button block variant="secondary" icon="search" onClick={() => router.push(`/n/${v.negocio.id}`)}>{E2("Volver al mercado", "Back to the market")}</Button>}
+      {!vivo && <Button block variant="secondary" icon="search" onClick={() => volverA(router, `/n/${v.negocio.id}`)}>{E2("Volver al mercado", "Back to the market")}</Button>}
     </div>);
   return (
     <div data-pantalla="APP-NEG-MERC-ESTADO" className="min-h-dvh bg-paper pb-[60px] lg:px-[30px] lg:pt-[22px]">
       {V.hoja}
       <div className="mx-auto lg:max-w-[1080px]">
         <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-0">
-          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${v.negocio.id}`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
+          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${v.negocio.id}`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
           <div className="min-w-0 flex-1"><div className="truncate font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] lg:text-[26px]">{`${E2("Pedido ", "Order ")}${v.numero}`}</div><div className="mt-[3px] truncate font-mono text-[9px] font-semibold tracking-[0.06em] text-ink/60">{`${v.negocio.nombre} · ${del ? E2("ENVÍO", "DELIVERY") : E2("PARA RECOGER", "PICKUP")} · ${cuando}`.toUpperCase()}</div></div>
         </div>
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10 lg:px-0 lg:pt-0">

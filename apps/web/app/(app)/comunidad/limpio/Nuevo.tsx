@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MF) · Publicar y editar en la app nueva. Lo escrito, las fotos, las reglas de cada tipo, el filtro y el envío son los de ../nuevo/Nuevo.tsx: aquí solo se pinta. */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-hilo.css";
 import { Foto } from "@tolatino/ui";
 import { Ic, Verificado, type TrazoLc } from "@tolatino/ui/limpio-cliente";
@@ -24,7 +25,7 @@ export function NuevoVista(x: CtxNuevo) {
   if (editar && (!ed || !ed.a_tiempo)) return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-NUEVO" titulo={titulo} back={`/comunidad/p/${editar.id}`}>
       <div role="alert"><Vacio icono={dib.gente} data-screen-label="Publicar · ya no se edita" t={ed ? E2("Ya no se puede editar", "It can no longer be edited") : E2("Esta publicación ya no está", "This post is no longer here")}
-        d={ed ? E2("Ya pasó el tiempo para editarla. Puedes borrarla y publicar otra.", "The time to edit it has passed. You can delete it and post again.") : E2("La borraste o ya no es tuya.", "You deleted it or it is not yours.")} b={E2("Volver", "Back")} al={() => router.push(ed ? `/comunidad/p/${editar.id}` : "/comunidad")} /></div>
+        d={ed ? E2("Ya pasó el tiempo para editarla. Puedes borrarla y publicar otra.", "The time to edit it has passed. You can delete it and post again.") : E2("La borraste o ya no es tuya.", "You deleted it or it is not yours.")} b={E2("Volver", "Back")} al={() => volverA(router, ed ? `/comunidad/p/${editar.id}` : "/comunidad")} /></div>
     </Marco>);
   /* [lo que se lee, el ejemplo, el nombre del campo para quien no ve la pantalla] */
   const TX: Record<Tipo, [string, string, string]> = {

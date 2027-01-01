@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-GALERIA (diseño «To'Latino Galería»): cuadrícula de fotos del negocio, visor a pantalla completa (flechas,
    deslizar, teclado) y «Reportar foto». Las fotos de los vecinos (reseñas) se suman cuando existan las reseñas (Fase 2). */
+import { volverA } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -33,7 +34,7 @@ export function useGaleria({ es, g, inicial, conSesion, t, motivos }: {
   const toque = useRef<number | null>(null);
   const n = g.fotos.length;
   const ir = (d: number) => n > 1 && setVi((v) => (((v + d) % n) + n) % n);
-  const volver = () => router.push(`/n/${g.id}`);
+  const volver = () => volverA(router, `/n/${g.id}`);
 
   // Teclado: ← → para moverse, Esc para cerrar (visor u hoja de reporte).
   useEffect(() => {

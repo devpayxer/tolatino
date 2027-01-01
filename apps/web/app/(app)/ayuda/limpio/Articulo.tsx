@@ -1,5 +1,6 @@
 "use client";
 /* El artículo en la app nueva. El texto llega ya filtrado por audiencia; un artículo pausado solo dice que se está revisando. */
+import { volverA } from "@/lib/volver-atras";
 import { mesLargo } from "@/lib/mes-largo";
 import "@tolatino/ui/limpio-ayuda.css";
 import { BarraAtras, Grupo, Pildora, Renglon, Vacio } from "@tolatino/ui/limpio-mas";
@@ -14,7 +15,7 @@ type Bi = { es: string; en: string };
 export function ArticuloVista(c: CtxArticulo) {
   const { es, ver, a, tema, mismos } = c;
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), L = (x: Bi) => (es ? x.es : x.en || x.es), router = useRouter(), en = ver === "en";
-  const volver = () => router.push(tema ? `/ayuda?t=${tema.key}` : "/ayuda");
+  const volver = () => volverA(router, tema ? `/ayuda?t=${tema.key}` : "/ayuda");
   const pausado = a.status === "paused", soloAviso = pausado && !a.paused_reason; // un vecino: solo que se está revisando; el equipo lo sigue leyendo
   const mas = mismos.length ? <Grupo t={`${E2("Más de ", "More on ")}${tema ? L(tema.label).toLowerCase() : ""}`}>{mismos.map((x) => <Renglon key={x.slug} t={L(x.title)} al={() => router.push(`/ayuda/${x.slug}`)} />)}</Grupo> : null;
   const otra = <Pie es={es} conSesion={c.conSesion} dib={c.dib} label="Ayuda · ¿no es lo que buscabas?" />;

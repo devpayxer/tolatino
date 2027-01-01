@@ -1,5 +1,6 @@
 "use client";
 /* Ig-6 · Apartar un turno (Plentiful: el turno desde el teléfono, sin su perfil de familia; Church Center: apuntarse en un paso). Compuesta con los bloques del sistema. */
+import { volverA } from "@/lib/volver-atras";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -35,7 +36,7 @@ export function Turno({ limpio, foto, mio, ...p }: PropsTurno & { limpio?: boole
 function TurnoDeSiempre(p: PropsTurno) {
   const { es, negocio, dias, yo, tengo, vuelve, primero, E2, router, ocupado, setYmd, min, setMin, apodo, setApodo, n, setN, err, setErr, dia, listo, apartar } = useTurno(p);
   const B: (Bloque | null)[] = [
-    { type: "head", eye: negocio.nombre.toUpperCase(), t: E2("Apartar turno", "Book a turn"), s: E2("Para no hacer fila. No es obligatorio: sin turno te atienden igual.", "So you skip the line. It is not required: you are helped without a turn too."), onBack: () => router.push(`/n/${negocio.id}`) },
+    { type: "head", eye: negocio.nombre.toUpperCase(), t: E2("Apartar turno", "Book a turn"), s: E2("Para no hacer fila. No es obligatorio: sin turno te atienden igual.", "So you skip the line. It is not required: you are helped without a turn too."), onBack: () => volverA(router, `/n/${negocio.id}`) },
     vuelve ? { type: "note", tone: "info", icon: "calendar", t: E2(`Aquí puedes volver desde el ${fechaCorta(vuelve, es)}. Solo tú lo ves y no te impide apartar.`, `You can come back here from ${fechaCorta(vuelve, es)}. Only you see this and it does not stop you from booking.`) } : null,
     primero ? { type: "note", tone: "info", icon: "clock", t: E2("Se canceló tu turno anterior: por 24 horas eliges primero el próximo día.", "Your last turn was canceled: for 24 hours you pick first for the next day.") } : null,
   ];

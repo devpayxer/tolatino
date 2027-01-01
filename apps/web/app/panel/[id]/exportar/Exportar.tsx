@@ -3,6 +3,7 @@
    del panel —encabezado, nota, filas, campo y acciones—). El archivo trae lo que el panel ya muestra (tu página, catálogo, equipo, operaciones,
    cobros, clientes con su nombre e inicial y reseñas), nunca más. Solo el dueño lo pide (con el código otra vez o, 9t, con su llave de acceso si
    tiene una y este dispositivo puede usarla) y lo baja, una vez, en 24 horas. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,7 @@ export function Exportar({ es, tz, negocio, dueno, tel, archivos, dias, pruebas,
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [paso, setPaso] = useState<"ver" | "codigo">("ver"), [code, setCode] = useState(""), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [prueba, setPrueba] = useState<string | null>(null);
-  const atras = () => router.push(`/panel/${negocio.id}/mas`);
+  const atras = () => volverA(router, `/panel/${negocio.id}/mas`);
   const telL = tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
   const p = puedePedir(archivos, es, tz);
   // 9t · La llave: el servidor dice si la cuenta tiene una y aquí se ofrecen (`llave`); el dispositivo, si puede usarla (`cap`).

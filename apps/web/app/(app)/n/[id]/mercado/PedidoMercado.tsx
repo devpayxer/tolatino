@@ -3,6 +3,7 @@
    · 2 Cuándo (hoy / mañana; pickup cada 30 min, envío en franjas de 1 h, con cupo) · 3 Revisa y envía (lo que se retiene, cómo
    se cobra, bueno saber, tarjeta o pagar en el mercado). Los montos que se ven aquí son para mostrar: el servidor los vuelve a
    calcular y decide. Compuesto con el sistema de diseño (Button, Icon, MetodoPago). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -262,7 +263,7 @@ function PedidoMercadoDeSiempre(p: PropsPedidoMercado) {
     <div data-pantalla="APP-NEG-MERC-PEDIDO" className="min-h-dvh bg-paper pb-[130px] lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">
       <div className="mx-auto lg:max-w-[1080px]">
         <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-0">
-          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${o.negocio.id}?tab=svc`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
+          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${o.negocio.id}?tab=svc`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
           <div className="min-w-0 flex-1"><div className="truncate font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] lg:text-[26px]">{E2("Tu pedido del mercado", "Your market order")}</div><div className="mt-[3px] truncate font-mono text-[9px] font-semibold tracking-[0.06em] text-ink/60">{o.negocio.nombre.toUpperCase()}</div></div>
         </div>
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-10 lg:px-0 lg:pt-0">

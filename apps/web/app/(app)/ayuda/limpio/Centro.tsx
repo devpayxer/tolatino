@@ -1,5 +1,6 @@
 "use client";
 /* El Centro de ayuda en la app nueva. Solo pinta: qué se puede leer lo decide el servidor. */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-ayuda.css";
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { Ico } from "@tolatino/ui/limpio-formas";
@@ -28,7 +29,7 @@ export function CentroVista(c: CtxCentro) {
   return (
     <div data-lc="" data-ayn="" data-pantalla="WEB-AYUDA" className="lc-pag">
       <div className="lc-ayp">
-        <BarraAtras t={E2("Centro de ayuda", "Help center")} volver={E2("Volver", "Back")} al={() => router.push("/soporte")} h1={false} />
+        <BarraAtras t={E2("Centro de ayuda", "Help center")} volver={E2("Volver", "Back")} al={() => volverA(router, "/soporte")} h1={false} />
         <h1 className="lc-hola" data-screen-label="Ayuda · título">{E2("¿Qué quieres saber?", "What do you want to know?")}</h1>
         <form role="search" className="lc-bmen" onSubmit={(e) => { e.preventDefault(); c.buscar(v); }}>
           <Ic n="lupa" s={20} /><input value={v} onChange={(e) => c.setV(e.target.value.slice(0, 120))} name="q" enterKeyHint="search" autoComplete="off" aria-label={E2("Buscar en la ayuda", "Search help")} placeholder={E2("Busca: devolución, cancelar, boletos", "Search: refund, cancel, tickets")} />

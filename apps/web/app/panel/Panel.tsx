@@ -1,4 +1,5 @@
 "use client";
+import { empuja, volverA, volviendo } from "@/lib/volver-atras";
 import { vencida as busquedaVencida } from "@/app/_buscar/AvisoBusqueda";
 import { esFallo, conRed } from "@/lib/con-red";
 /* Panel del negocio v2 (To'Latino Panel negocio v2.dc.html): un marco (barra del negocio y pestañas en el teléfono;
@@ -241,13 +242,13 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const url = (sec: Ruta["sec"], sub?: string | null) => (lim && sec === "pag" && !sub ? `${base}/pagina` : sec === "hoy" ? `${base}/hoy${lim && sub ? `/${sub}` : ""}` : sec === "cli" ? `${base}/clientes` : sec === "citas" ? `${base}/citas` : sec === "msg" ? `${base}/mensajes` : sec === "dlv" ? `${base}/entrega` : sec === "env" ? `${base}/envios${sub ? `/${sub}` : ""}` : sec === "pay" ? `${base}/cobros${sub ? `/${sub}` : ""}` : sec === "mas" ? `${base}/mas` : sec === "cpa" ? `${base}/compa` : sec === "evt" ? `${base}/eventos` : sec === "mod" ? `${base}/vendes${sub ? `/${sub}` : ""}` : sub ? `${base}/pagina/${sub}` : base);
   const go = useCallback((sec: Ruta["sec"], sub?: string | null) => {
     setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null, cierre: null, resolver: false });
-    router.push(conEq(url(sec, sub ?? null)));
+    empuja(router, conEq(url(sec, sub ?? null)));
     if (!desk) window.scrollTo({ top: 0 });
   }, [router, desk, conEq]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 28 dic (LU) · Panel nuevo: a una dirección de su menú (relativa al panel), como `go`. */
   const irA = useCallback((a: string) => { setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null, cierre: null, resolver: false, apaga: null }); router.push(conEq(`${base}${a}`)); if (!desk) window.scrollTo({ top: 0 }); }, [router, desk, conEq, base, setUi]);
-  const det = useCallback((id: string, enSuLugar = false) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); if (enSuLugar) router.replace(`${path}?${q}`, { scroll: false }); else router.push(`${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
-  const nav = useCallback((href: string) => router.push(conEq(href), { scroll: false }), [router, conEq]);
+  const det = useCallback((id: string, enSuLugar = false) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); if (enSuLugar) router.replace(`${path}?${q}`, { scroll: false }); else empuja(router, `${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
+  const nav = useCallback((href: string) => empuja(router, conEq(href), { scroll: false }), [router, conEq]);
   /* 27 dic · Con el panel nuevo, salir a To'Latino o a su página, en la misma pestaña. Con algo sin guardar no se sale: se perdería, y en su página tampoco se vería. La vista del
      equipo y la app Negocios (que no abre la de vecinos) la abren aparte, como antes. */
   const sinGuardar = () => { if (!edRef.current) return false; toast(dosIdiomas(lang === "es", "Tienes cambios sin guardar. Guárdalos o descártalos primero.", "You have unsaved changes. Save or discard them first.")); return true; };
@@ -261,7 +262,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const verApp = () => { if (soloVer) { nav("/"); return; } if (sinGuardar()) return; apuntarVuelta(); router.push("/"); };
   const vencio = !!sp.get("bv");
   useEffect(() => { if (vencio) toast(busquedaVencida(lang === "es")); }, [vencio]); // eslint-disable-line react-hooks/exhaustive-deps -- S-75: la búsqueda de la dirección ya no abre
-  const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); router.push(q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
+  const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); volverA(router, q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
   // 21 nov · Devuelve si se guardó (true) o no (false), para el paso que guarda en el servidor en cada toque (pasoSrv en packages/ui): manda el
   // siguiente toque cuando este terminó y vuelve al valor del servidor si dijo que no. Quien no lo espera lo ignora, como antes.
   const run = useCallback((f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void): Promise<boolean> => new Promise<boolean>((fin) => {
@@ -306,8 +307,8 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const ctx: Ctx = { lim, consulta: lim ? `?${sp}` : undefined, guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, verPagina, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, med, sem, cam, cobros0, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
-  const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const D = useMemo(() => (ruta.det ? detalle(ctx) : null), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const S = useMemo(() => conVuelta(secciones(ctx)), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => (ruta.det ? conVuelta(detalle(ctx)) : null), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
@@ -695,6 +696,10 @@ function seccionesDe(c: Ctx): Sec {
 }
 
 /* La cita de una urgencia enseña arriba la hora prometida, o por qué ya no va (debajo de su encabezado). */
+/* 1 ene (MT) · La flecha de cada pantalla del panel (`onBack`) vuelve: lo que haga con go, nav o det retrocede o reemplaza, nunca añade una entrada (lib/volver-atras.ts). */
+function conVuelta<S extends { blocks: (Bloque | null | false | undefined)[] } | null>(sec: S): S {
+  return sec && { ...sec, blocks: sec.blocks.map((b) => { const f = b && "onBack" in b ? b.onBack : undefined; return f ? { ...b, onBack: () => volviendo(f) } as Bloque : b; }) };
+}
 function conUrgencia<S extends { blocks: (unknown)[] }>(c: Ctx, sec: S): S {
   const x = c.citas?.det, B = x ? urgenciaCitaBloques(c, x) : [];
   return B.length ? { ...sec, blocks: [sec.blocks[0], ...B, ...sec.blocks.slice(1)] } : sec;

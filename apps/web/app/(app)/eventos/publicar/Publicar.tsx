@@ -5,6 +5,7 @@
    «Así lo ven los vecinos» y, enviado, «Tu evento está en revisión» con sus 3 pasos → el panel. Decisiones del grupo (§6 #1–#2, #5):
    el precio que pones es el que paga el vecino (cargos incluidos, la comisión sale de lo tuyo); la venta es en la app (nunca en la puerta); Eventos es Pro.
    El borrador vive en este teléfono hasta enviarlo. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { CampoCantidad, CampoDinero } from "@tolatino/ui";
@@ -109,7 +110,7 @@ export function Publicar({ v, Vista }: { v: VistaPub; Vista?: ComponentType<CtxP
     const r = await subirFoto(fotoDe("event", file)).catch(() => null); setSubiendo(false);
     if (r?.ok && r.id && r.url) up({ foto: { id: r.id, url: r.url } }); else if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
-  const atras = () => router.push("/eventos");
+  const atras = () => volverA(router, "/eventos");
   const precioC = numeroDe(f.precio, (t) => leerDinero(t, LIM_NUM.boletoVenta), 0) || 0, money = usd;
   const entL = f.entrada === "free" ? E2("Entrada libre", "Free entry") : f.entrada === "rsvp" ? E2("Gratis con RSVP", "Free with RSVP") : f.entrada === "tickets" ? `${precioC ? money(precioC) : "$—"}${E2(" · boletos en la app", " · tickets in the app")}` : "—";
   const whenL = `${diaCorto(dia, es)} · ${hora(f.h0)} – ${hora(f.h1)}`, whereL = f.donde === "other" ? (f.lugar.trim() || E2("Otro lugar", "Another venue")) : O ? O.name : E2("Tu negocio", "Your business");

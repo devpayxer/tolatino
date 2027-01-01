@@ -3,6 +3,7 @@
    NO HAY MESA · SIN RESPUESTA · BUENA NOCHE · NO LLEGASTE · NO ENTRASTE: SIN IDENTIFICACIÓN · CANCELADA. El código de la puerta solo
    mientras está viva (y la mesa, ya confirmada). Pasos, tu noche (lo de la puerta como se copió al enviar), tu dinero (depósito ·
    mínimo «es consumo») y las acciones: Cómo llegar · Llamar · Salir de la lista / Cancelar (con la regla de esa noche a la hora real). */
+import { volverA } from "@/lib/volver-atras";
 import { rotuloPago } from "@/lib/como-se-pago";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaNoche } from "@/lib/puede-cancelar";
@@ -131,7 +132,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
   return (
     <div data-screen-label="APP-NEG-NOCHE-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver al local", "Back to the venue")} onClick={() => router.push(`/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver al local", "Back to the venue")} onClick={() => volverA(router, `/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Tu noche", "Your night")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${E2("RESERVA #", "BOOKING #")}${x.numero} · ${B}`.toUpperCase()}</div></div>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 /* C-10 (dibujos semana-escoger y semana-choca) · Cambiar los platos de una semana. Comparado (BU): CookUnity y HelloFresh: el mismo menú de apuntarse, con el corte a la vista y «Saltar» al lado. */
+import { volverA } from "@/lib/volver-atras";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -23,7 +24,7 @@ export function Platos({ m, es, limpio }: { m: NonNullable<Awaited<ReturnType<ty
   const [cuantos, setCuantos] = useState<Record<string, number>>(() => Object.fromEntries(m.platos.filter((p) => p.mio).map((p) => [p.id, p.mio])));
   const [al, setAl] = useState<AlergiaEscrita>({ alergenos: m.alergenos as AlergiaEscrita["alergenos"], nota: m.nota ?? "" });
   const cambio = al.nota.trim() !== (m.nota ?? "") || [...al.alergenos].sort().join() !== [...m.alergenos].sort().join();
-  const suma = Object.values(cuantos).reduce((a, n) => a + n, 0), volver = () => router.push(ruta);
+  const suma = Object.values(cuantos).reduce((a, n) => a + n, 0), volver = () => volverA(router, ruta);
   const titulo = E2("Tus platos", "Your meals");
   if (!m.abierta) {
     if (limpio) return <Tarde es={es} titulo={titulo} volver={volver} atras={E2("Mi plan", "My plan")} k={E2("YA NO SE PUEDE CAMBIAR", "TOO LATE TO CHANGE")} t={E2(`La semana del ${fecha(m.dia, true)} no está abierta a cambios`, `The week of ${fecha(m.dia, false)} isn’t open for changes`)} s={E2(`El corte es el ${momento(m.corte, true)}.`, `The cutoff is ${momento(m.corte, false)}.`)}

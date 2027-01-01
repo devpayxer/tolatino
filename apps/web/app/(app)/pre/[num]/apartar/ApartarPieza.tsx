@@ -2,6 +2,7 @@
 /* C-2a · «Apartar con este»: la pieza y su precio (de la respuesta del negocio), cuándo pasas (los días y horas que ofrece el servidor; con «la consigo
    en N días», desde ese día) y confirmar. No se cobra nada en la app: la recoges y pagas en caja; el negocio confirma, propone otra hora o dice que no.
    Compuesto con las piezas del Apartado de la Tienda. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import dynamic from "next/dynamic";
@@ -50,7 +51,7 @@ export function ApartarPieza({ o, es, limpio = false, sub, cerrar }: { o: Opcion
   const cuando = dia && h != null ? `${dL(dia)} · ${hL(h)}` : "—";
   const filas: [string, string][] = [[E2("PIEZA", "PART"), o.pieza], ...(ll ? [[E2("PRECIO", "PRICE"), E2(`${exacto(o.precio)} por llanta · ${o.n} llantas = ${exacto(o.total)}`, `${exacto(o.precio)} per tire · ${o.n} tires = ${exacto(o.total)}`)] as [string, string]] : [[E2("PRECIO", "PRICE"), exacto(o.precio)] as [string, string]]), [E2("DÓNDE", "WHERE"), o.negocio.alConfirmar ? E2("El negocio te da la dirección al confirmar", "The business gives you the address when it confirms") : o.negocio.dir || o.negocio.nombre],
     [E2("CUÁNDO", "WHEN"), cuando], [E2("TE LA GUARDAN", "HELD FOR"), E2(`${o.horas} horas`, `${o.horas} hours`)], [E2("CÓMO SE PAGA", "HOW YOU PAY"), E2("En caja, al recogerla", "At the counter, when you pick it up")]];
-  const ponDia = (id: string) => { setI(Number(id.slice(1))); setH(null); }, ponHora = (t: string) => { const m = dia?.horas.find((z) => hL(z) === t); if (m != null) setH(m); }, volver = () => router.push(`/pre/${num}`);
+  const ponDia = (id: string) => { setI(Number(id.slice(1))); setH(null); }, ponHora = (t: string) => { const m = dia?.horas.find((z) => hL(z) === t); if (m != null) setH(m); }, volver = () => volverA(router, `/pre/${num}`);
   const llegan = o.desde > 0 ? E2(`La consiguen en ${o.desde} días: eliges desde ese día.`, `They can get it in ${o.desde} days: you pick from that day.`) : null, guardan = E2(`Te la guardan ${o.horas} horas desde esa hora.`, `They hold it ${o.horas} hours from that time.`);
   const smsT = E2("Avisos por SMS", "Text updates"), smsD = E2("Cuando el negocio te la confirme. Antes de que venza te avisamos en la app.", "When the business confirms it. Before it expires we let you know in the app.");
   if (limpio) return <ApartarL es={es} volver={cerrar ?? volver} pieza={o.pieza} negocio={o.negocio.nombre} sub={sub ?? o.negocio.nombre} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow) }))} dia={`d${i}`} onDia={ponDia} espera={o.desde} horas={(dia?.horas ?? []).map(hL)} hora={h != null ? hL(h) : null} onHora={ponHora} guarda={o.horas} donde={filas.find(([k]) => k === E2("DÓNDE", "WHERE"))![1]}

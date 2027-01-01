@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MF) · Una publicación y su conversación en la app nueva. Comentar, responder, votar, «Me sirvió», el menú, lo que llega en vivo y los avisos son los de ../p/[id]/Publicacion.tsx y
    ../p/[id]/Hilo.tsx: aquí solo se pinta lo que mandan. */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-hilo.css";
 import { Ic, salta, Verificado } from "@tolatino/ui/limpio-cliente";
 import { Grupo, Pildora, Vacio } from "@tolatino/ui/limpio-mas";
@@ -33,7 +34,7 @@ export function PublicacionVista({ es, yo, pub, h, borrada, orden, nueva, crisis
   if (!pub || !h || borrada) return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={E2("Publicación", "Post")} back="/comunidad">
       <Vacio icono={dib.gente} data-screen-label="Publicación · no está" t={borrada ? E2("Borraste esta publicación", "You deleted this post") : E2("Esta publicación ya no está", "This post is no longer here")}
-        d={borrada ? E2("Puedes deshacerlo en los siguientes segundos.", "You can undo it in the next few seconds.") : E2("La borraron o ya no se puede ver.", "It was deleted or can no longer be seen.")} b={E2("Volver a Comunidad", "Back to Community")} al={() => router.push("/comunidad")} />
+        d={borrada ? E2("Puedes deshacerlo en los siguientes segundos.", "You can undo it in the next few seconds.") : E2("La borraron o ya no se puede ver.", "It was deleted or can no longer be seen.")} b={E2("Volver a Comunidad", "Back to Community")} al={() => volverA(router, "/comunidad")} />
     </Marco>);
   const a = pub.autor, puede = yo.participa.includes(pub.ciudad), abierto = pub.estado === "visible" && !h.cerrados && puede;
   return (

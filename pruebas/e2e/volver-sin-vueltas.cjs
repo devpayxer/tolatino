@@ -1,0 +1,102 @@
+// 1 ene (MT) · La flecha de volver nunca da vueltas (apps/web/lib/volver-atras.ts). Fallo del fundador: Urgencia → flecha → el negocio → flecha → Urgencia… sin fin.
+// Por familia (comida, tienda, auto con urgencia, hogar, belleza, renta, evento, empleo), en los dos diseños (cliente.limpio encendido y apagado), teléfono y computadora:
+//   A · Inicio → lista → negocio → pantalla de dentro; flecha y flecha: se sale a la lista, y el historial no crece ni una entrada.   B · por enlace directo a la de dentro.
+//   C · recargando en la de dentro.   D · el «atrás» del navegador después de la flecha no regresa a la pantalla que se dejó.
+//   E · la pestaña del negocio que pide la pantalla de dentro (?tab=) sigue.   F · la solicitud enviada (/pre) y una dos niveles adentro.   G · el panel: cerrar un detalle no suma entradas.
+// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone).
+const ENT = require('../lib/entorno.cjs');
+const PW = require('playwright'); const { execSync } = require('child_process');
+const NN = require('../lib/negocio-nuevo.cjs'); const { hidratado } = require('../lib/hidratado.cjs');
+const B = ENT.B, TEL = NN.telLibre(), FL = 'cliente.limpio';
+const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1 -q`, { input: q }).toString().trim();
+let n = 0; const mal = [], ok = (c, m) => { if (c) { n++; console.log('  ✓', m); } else { mal.push(m); console.log('  ✗', m); } };
+const ruta = (p) => new URL(p.url()).pathname, largo = (p) => p.evaluate(() => history.length);
+const llega = (p, f, ms = 12000) => p.waitForURL((u) => f(u.pathname, u), { timeout: ms, waitUntil: 'commit' }).then(() => true, () => false);
+// Ir como lo hace un toque: por el enrutador de la app, sin recargar.
+const ir = async (p, h) => { const q = new URL(h, B).pathname; await p.evaluate((x) => window.next.router.push(x), h); if (!(await llega(p, (r) => r === q))) throw new Error(`no abrió ${h}: sigue en ${p.url()}`); await flecha(p); };
+const FLECHA = '[aria-label^="Volver"]:visible, [aria-label="Eventos"]:visible, button:has-text("Volver"):visible';
+const flecha = async (p) => { const l = p.locator(FLECHA).first(); await hidratado(l); await p.waitForTimeout(150); return l; };
+const vuelve = async (p) => { const antes = ruta(p); await (await flecha(p)).click(); await llega(p, (r) => r !== antes); await p.waitForTimeout(350); return ruta(p); };
+const renta = sql(`select min(id) from items where business_id = 'renta-camionetas-hzl' and module = 'renta' and sell and status = 'live' and removed_at is null`);
+
+const evento = sql(`select e.slug from events e join event_dates d on d.event_id = e.id where e.status = 'live' and d.starts_at > now() + interval '1 day' order by d.starts_at, e.slug limit 1`);
+const vacante = sql(`select business_id || '/empleo/' || id from job_postings where status = 'live' order by id limit 1`), negV = vacante.split('/')[0];
+const FAM = [
+  ['comida', '/c/comida', 'el-fogon', '/n/el-fogon/resena'],
+  ['tienda', '/c/tiendas', 'ferreteria-central', '/n/ferreteria-central/apartar'],
+  ['auto · urgencia', '/c/autos', 'gruas-el-primo', '/emergencia?r=auto&b=gruas-el-primo'],
+  ['hogar · urgencia', '/c/hogar', 'destapes-express', '/emergencia?b=destapes-express'],
+  ['belleza', '/c/belleza', 'barberia-quisqueya', `/n/barberia-quisqueya/resena`],
+  ['renta', '/c/transporte', 'renta-camionetas-hzl', `/n/renta-camionetas-hzl/rentar?a=${renta}`],
+  ['evento', '/eventos', null, `/eventos/${evento}`],
+  ['empleo', '/c/comida', negV, `/n/${vacante}`],
+];
+const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') from businesses b join categories c on c.id = b.category_id where b.id in (${FAM.filter((f) => f[2]).map((f) => `'${f[2]}'`).join(',')})`).split('\n').map((l) => l.split('|')).map(([b, s]) => [b, '/c/' + s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')]));
+
+(async () => {
+  const antes = sql(`select enabled || '|' || scope || '|' || cities::text from feature_flags where key = '${FL}'`).split('|');
+  const br = await PW[process.env.MOTOR || 'chromium'].launch();
+  const num = 'Z-8' + String(Date.now()).slice(-7);
+  try {
+    const c0 = await br.newContext({ locale: 'es-US' }), p0 = await c0.newPage();
+    await NN.entrarComo(p0, TEL); const estado = await c0.storageState(); await c0.close();
+    const yo = sql(`select id from users where phone = '+1${TEL}'`);
+    // F · una solicitud ya enviada a la grúa (lo del video, sin pasar por el formulario).
+    sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, status) values ('${num}', 'pz', '${yo}', 'hzl', 'NEG-AUTO', 'auto', '{"pieza":"Llanta 225/65R17","medida":"225/65R17","n":1,"pref":"cualquiera","llanta":{"medida":"225/65R17","n":1,"pref":"cualquiera"},"svc":{"es":"Llanta","en":"Tire"}}', now() + interval '1 day', 'sent') returning id) insert into request_targets (request_id, business_id, status, notified_at) select id, 'gruas-el-primo', 'sent', now() from r`);
+    FAM.push(['solicitud enviada', '/c/autos', 'gruas-el-primo', `/pre/${num}`]);
+    for (const limpio of [true, false]) for (const w of [390, 1440]) {
+      sql(`update feature_flags set enabled = ${limpio}, scope = 'all', cities = '{}' where key = '${FL}'`);
+      const D = `${limpio ? 'nuevo' : 'de siempre'} ${w}`;
+      const tab = async () => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: 'es-US', storageState: estado, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) }); return c.newPage(); };
+      // Las familias, a la vez de tres en tres.
+      const cola = [...FAM], obra = async () => { for (let f; (f = cola.shift());) await familia(f).catch((e) => ok(false, `${D} · ${f[0]}: ${e.message.split('\n')[0]}`)); };
+      const familia = async ([nom, , neg, dentro]) => {
+        const T = `${D} · ${nom}`, lista = neg ? slugs[neg] : '/eventos', arriba = neg ? `/n/${neg}` : '/eventos', q = new URL(dentro, B).pathname, p = await tab();
+        // A · desde la lista
+        await p.goto(B + '/negocios'); await p.waitForFunction(() => window.next?.router);
+        await p.evaluate((x) => window.next.router.push(x), lista); await llega(p, (r) => r === lista); await p.waitForTimeout(400);
+        if (neg) await ir(p, arriba);
+        await ir(p, dentro); const h0 = await largo(p);
+        ok((await vuelve(p)) === arriba, `${T}: la flecha de dentro lleva a ${arriba} (está en ${ruta(p)})`);
+        if (neg) { const r = await vuelve(p); ok(r === lista, `${T}: la del negocio sale a la lista ${lista} (está en ${r})`); }
+        ok((await largo(p)) === h0, `${T}: volver no añadió entradas al historial`);
+        // D · el atrás del navegador sigue hacia afuera
+        await p.goBack().catch(() => null); await p.waitForTimeout(300); ok(ruta(p) !== q, `${T}: el atrás del navegador no regresa a la de dentro (${ruta(p)})`);
+        // B · enlace directo, y C · recargando
+        for (const recarga of [false, true]) {
+          const p2 = await tab();
+          await p2.goto(B + (recarga && neg ? arriba : dentro)); if (recarga) { if (neg) await ir(p2, dentro); await p2.reload(); }
+          const a = await vuelve(p2), b = neg ? await vuelve(p2) : a, k = neg ? await vuelve(p2).catch(() => 'sin flecha') : '';
+          ok(a === arriba && b !== q && b !== arriba && (!neg || b === lista), `${T}: ${recarga ? 'recargada' : 'enlace directo'}, sale: ${a} → ${b}`); if (neg) ok(k !== arriba && k !== q, `${T}: y no regresa (${k})`);
+          await p2.context().close();
+        }
+        await p.context().close();
+      };
+      // E · la pestaña: el negocio abierto en otra, la urgencia pide Servicios (?tab=svc) y a esa se vuelve, también en la dirección.
+      const pestana = async () => {
+        const p = await tab(); await p.goto(B + '/n/gruas-el-primo'); await p.waitForFunction(() => window.next?.router); await flecha(p);
+        await ir(p, '/emergencia?r=auto&b=gruas-el-primo'); await vuelve(p); await p.waitForTimeout(600);
+        ok(p.url().includes('tab=svc') && ruta(p) === '/n/gruas-el-primo', `${D} · pestaña: vuelve a Servicios (${p.url().replace(B, '')})`);
+        const on = await p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts(); ok(!on.some((t) => /resumen/i.test(t)), `${D} · pestaña: la abierta no es el resumen (${on.join(' / ')})`);
+        // Entrado a mitad: el visor de fotos del negocio, dos niveles seguidos.
+        await ir(p, '/n/gruas-el-primo/resena'); await ir(p, '/emergencia?r=auto&b=gruas-el-primo'); const r = await vuelve(p); ok(r === '/n/gruas-el-primo', `${D} · dos niveles adentro: la flecha va a su pantalla de arriba (${r})`);
+        const h = await largo(p); const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'] && (await largo(p)) === h, `${D} · sin nada antes, el negocio sale a la lista de su categoría (${r2})`);
+        await p.context().close();
+      };
+      await Promise.all([obra(), obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
+    }
+    // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
+    const telD = sql(`select u.phone from business_members m join users u on u.id = m.user_id where m.business_id = 'el-fogon' and m.kind = 'owner' and m.status = 'active' limit 1`).replace('+1', '');
+    const cp = await br.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-US', isMobile: true, hasTouch: true }), pp = await cp.newPage(); await NN.entrarComo(pp, telD);
+    await pp.goto(B + '/panel/el-fogon/vendes'); await pp.waitForFunction(() => window.next?.router);
+    await pp.evaluate(() => window.next.router.push('/panel/el-fogon/vendes/menu')); await llega(pp, (r) => r.endsWith('/menu'));
+    const at = pp.locator('[aria-label="Atrás"]:visible, [aria-label="Volver"]:visible, button:has-text("Volver"):visible').first(); await hidratado(at); const hp = await largo(pp); await at.click(); await llega(pp, (r) => r.endsWith('/vendes')); await pp.waitForTimeout(300);
+    ok(ruta(pp) === '/panel/el-fogon/vendes' && (await largo(pp)) === hp, `panel: la flecha de Menú vuelve a la lista sin sumar entradas (${ruta(pp)}, ${hp} → ${await largo(pp)})`);
+    await cp.close();
+  } finally {
+    sql(`set session_replication_role = replica; delete from request_targets where request_id in (select id from service_requests where number = '${num}'); delete from service_requests where number = '${num}'`);
+    sql(`update feature_flags set enabled = ${antes[0]}, scope = '${antes[1]}', cities = '${antes[2]}' where key = '${FL}'`);
+    await br.close();
+  }
+  console.log(mal.length ? `\n✗ ${mal.length} fallas, ${n} bien` : `\n✓ volver-sin-vueltas: ${n} comprobaciones`); process.exit(mal.length ? 1 : 0);
+})().catch((e) => { console.error('✗', e); process.exit(1); });

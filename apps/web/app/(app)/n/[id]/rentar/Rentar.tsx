@@ -2,6 +2,7 @@
 /* APP-NEG-RENTAR (diseño neg-hogar-plan.js › rentForm, sobre la vista del pre-estimado): dónde la recoges (te la guardan
    48 horas), cuántos días (la semana paga 5), cuándo la recoges, la tarjeta con la que se cobra al recoger y cómo se cobra.
    Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -89,7 +90,7 @@ function RentarDeSiempre(p: PropsRentar) {
   return (
     <div data-screen-label="APP-NEG-RENTAR" className="min-h-[100dvh] bg-paper pb-[190px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${o.negocio.id}?tab=shop`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${o.negocio.id}?tab=shop`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{`${E2("Rentar · ", "Rent · ")}${name}`}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${dinero(a.precio)}${E2("/DÍA · ", "/DAY · ")}${!o.tarjeta ? "" : sinDep ? `${E2("SIN DEPÓSITO", "NO DEPOSIT")} · ` : `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(a.dep)} · `}${o.negocio.nombre}`.toUpperCase()}</div></div>
       </div>

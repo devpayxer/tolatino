@@ -1,6 +1,7 @@
 "use client";
 /* 28 dic (LU) · Panel nuevo › Pedidos: la lista de lo que está en marcha y el pedido al lado (en el teléfono, uno u otro). Todo lo que se puede hacer sale de los bloques de siempre
    (Pedidos.tsx, MercadoPanel.tsx, Apartados.tsx), con sus permisos y sus condiciones: aquí solo se colocan. */
+import { volviendo } from "@/lib/volver-atras";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PanelAccion as Accion, PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AvanceLimpio, BotonLimpio, conCentavos, frase, IconoLimpio, PanelBloquesLimpio, PasosLimpio, Trazo } from "@tolatino/ui/limpio";
@@ -60,7 +61,7 @@ export function ListaPedidos({ c, extra }: { c: Ctx; extra: Bs }) {
       <span className="lm-fl"><b>{x.n}</b><b>{x.t}</b></span><p>{x.sub}</p>{x.li ? <p>{x.li}</p> : null}{x.al ? <p className="lm-al">{x.al}</p> : null}
       {x.va ? <AvanceLimpio pct={x.g === "nuevos" ? 100 - avance(x.va, c.ahora) : avance(x.va, c.ahora)} ambar={x.g === "nuevos"} /> : null}
     </button>);
-  if (tablero) return <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><button type="button" className="lm-lk" onClick={() => c.nav(`/panel/${c.d.id}/hoy/pedidos`)}><Trazo d="atras" /> {E2("Lo que está en marcha", "In progress")}</button>
+  if (tablero) return <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><button type="button" className="lm-lk" onClick={() => volviendo(() => c.nav(`/panel/${c.d.id}/hoy/pedidos`))}><Trazo d="atras" /> {E2("Lo que está en marcha", "In progress")}</button>
     <PanelBloquesLimpio bloques={hoyTablero(c).filter((b) => b?.type !== "group")} atras={E2("Atrás", "Back")} /></div>;
   const vivos = L.length - ya.length, nYa = H?.cuentas.hechos ?? 0, resto = extra.filter((b): b is Bloque => !!b);
   const pinta = (B: Bloque[]) => (B.length ? <div className="lm-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloquesLimpio bloques={B} atras={E2("Atrás", "Back")} /></div> : null);

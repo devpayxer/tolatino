@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Tu pedido del mercado, con el diseño nuevo: qué llevas y cómo lo recibes, cuándo, y el total. Como Instacart y DoorDash (la lista, si algo no hay, la hora, y lo retenido explicado).
    Todo (cuentas, envío, edad, lo que falta y lo que se envía) sale de usePedidoMercado. */
+import { volverA } from "@/lib/volver-atras";
 import { Foto } from "@tolatino/ui";
 import { AvisoLf, CantidadLf, FilaLf, HorasLf, Ico, OpcionLf, PildoraLf, UnaDeLf } from "@tolatino/ui/limpio-formas";
 import { salidaDeMotivo, TEXTO_MOTIVO, textoAlcohol } from "@/lib/alcohol-pantallas";
@@ -19,7 +20,7 @@ export function MercadoL(pr: PropsPedidoMercado) {
   const v = usePedidoMercado(pr), { o, es, yo, pago, E2, nm, lineas, modo, dia, hora, local, OD, tarjeta, alcErr, miss, soloTarjeta, editada, edit, KC } = v, { tarjetas } = v;
   if (!v.listo) return <div data-lc="" className="lf-raiz" />;
   const casa = modo === "delivery", hayPeso = lineas.some((x) => x.p.k === "peso"), envioL = v.buscaDrive ? "…" : (casa ? v.envio : o.fee) ? usd(casa ? v.envio : o.fee) : E2("Gratis", "Free"), ids = alcErr ? (alcErr.items.length ? alcErr.items : v.alcIds) : [], sale = alcErr ? salidaDeMotivo(alcErr.motivo, alcErr.dato) : null;
-  const volver = () => v.router.push(`/n/${o.negocio.id}?tab=svc`), dirs = () => v.router.push("/cuenta/direcciones"), unos = E2("Unos ", "About ");
+  const volver = () => volverA(v.router, `/n/${o.negocio.id}?tab=svc`), dirs = () => v.router.push("/cuenta/direcciones"), unos = E2("Unos ", "About ");
   if (!lineas.length) return <Flujo es={es} pantalla="APP-NEG-MERC-PEDIDO" etiqueta="APP-NEG-MERC-PEDIDO" titulo={E2("Tu compra", "Your order")} volver={volver} barra={null} error={v.error} izq={<div className="lcf-tr lcf-nada" data-screen-label="Pedido del mercado · tu pedido"><Ico n="bolsa" s={44} /><h2>{E2("Tu compra está vacía", "Your order is empty")}</h2><button type="button" className="lc-gde" onClick={volver}>{E2("Ver los pasillos", "See the aisles")}</button></div>} capas={<>{v.V.hoja}{v.llave.hoja}</>} />;
   const como = <div className="lcf-tr">{o.pk && o.env ? <UnaDeLf ancho l={E2("Cómo lo recibes", "How you get it")} ops={[{ k: "delivery", t: "Delivery", d: envioL, on: casa, onClick: () => v.setModo("delivery") }, { k: "pickup", t: E2("Recoger", "Pickup"), d: E2("Gratis", "Free"), on: !casa, onClick: () => v.setModo("pickup") }]} /> : null}
     {o.sinEnvio ? <p data-sin-envio="" className="lf-leg">{E2("Este mercado todavía no hace envíos por la app.", "This market is not delivering through the app yet.")}</p> : null}{casa && v.soloP ? <AvisoLf tono="ro" data-solo-recoger="" t={v.soloP} /> : null}

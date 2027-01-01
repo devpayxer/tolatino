@@ -1,6 +1,7 @@
 "use client";
 /* C-10 (dibujos semana-escoger, semana-apuntarse y semana-llena) · Escoger tamaño y platos, y apuntarse. Comparado (BU): CookUnity (platos a escoger con el corte a la vista) y HelloFresh (cuántos a la
    semana primero; qué se cobra y cuándo antes de confirmar). El precio y el permiso los pone el servidor: se manda el total que la persona vio. Lo de alergias solo vive en la memoria de la pantalla. */
+import { volverA } from "@/lib/volver-atras";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -29,8 +30,8 @@ type Borrador = { semana: string; dias: number; cuantos: Record<string, number> 
 export function NoSeOfrece({ msg, negocio, es, limpio }: { msg: { es: string; en: string }; negocio: string; es: boolean; limpio: boolean }) {
   const router = useRouter(), ir = () => router.push(`/n/${negocio}`);
   if (limpio) return <Llena es={es} pantalla="SEMANA-NO" nombre={nombreSemana(es)} pil={dosIdiomas(es, "No disponible", "Not available")} t={tx(msg, es)} s={dosIdiomas(es, "Puedes ver el resto de su menú.", "You can see the rest of their menu.")}
-    boton={{ t: dosIdiomas(es, "Ver el negocio", "See the business"), off: false, on: ir }} volver={ir} atras={dosIdiomas(es, "El negocio", "The business")} foto={FOTO_SEMANA} aviso={null} />;
-  return <Marco es={es} pantalla="SEMANA-NO" titulo={nombreSemana(es)} sub="" volver={ir} atras={dosIdiomas(es, "El negocio", "The business")}
+    boton={{ t: dosIdiomas(es, "Ver el negocio", "See the business"), off: false, on: ir }} volver={() => volverA(router, `/n/${negocio}`)} atras={dosIdiomas(es, "El negocio", "The business")} foto={FOTO_SEMANA} aviso={null} />;
+  return <Marco es={es} pantalla="SEMANA-NO" titulo={nombreSemana(es)} sub="" volver={() => volverA(router, `/n/${negocio}`)} atras={dosIdiomas(es, "El negocio", "The business")}
     izq={<Encabezado k={dosIdiomas(es, "NO DISPONIBLE", "NOT AVAILABLE")} t={tx(msg, es)} s={dosIdiomas(es, "Puedes ver el resto de su menú.", "You can see the rest of their menu.")} />}
     der={<div className="grid"><Button variant="action" block onClick={ir}>{dosIdiomas(es, "Ver el negocio", "See the business")}</Button></div>} />;
 }
@@ -61,7 +62,7 @@ export function Oferta({ h, es, sesion, pago, acepta, limpio }: { h: HojaSemana;
     } catch { /* sin almacenamiento: empieza vacío */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const alNegocio = () => router.push(`/n/${o.negocio}`);
+  const alNegocio = () => volverA(router, `/n/${o.negocio}`);
   if (!a) {
     const pedirAviso = async () => { if (!sesion) return entrar(); if (await hacer(() => conRed(() => avisame(o.negocio), { repetible: true }))) setEspero(true); };
     if (limpio) return <Llena es={es} pantalla="SEMANA-LLENA" nombre={nombreSemana(es)} pil={h.sigue ? E2("Llena", "Full") : E2("Sin menú o sin lugar", "No menu or no room")} t={h.sigue ? E2(`Hay lugar desde el ${fechaL(h.sigue, true)}`, `There’s room from ${fechaL(h.sigue, false)}`) : E2("Las próximas semanas están llenas", "The coming weeks are full")}

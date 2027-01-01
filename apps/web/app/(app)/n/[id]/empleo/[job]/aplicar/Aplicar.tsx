@@ -2,6 +2,7 @@
 /* APP-NEG-JOB-APLICAR (prototipo «APP-NEG-JOB-APLICAR · móvil / · desktop», «Aplicar · barra»): nombre, teléfono,
    experiencia, nota opcional, días que puedes (marcados los del puesto), idiomas y confirmar requisitos. Sin CV, sin
    estatus migratorio ni SSN. El servidor revisa todo y da el número de solicitud. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -33,7 +34,7 @@ export function useAplicar({ v, negocio, nombre, tel, es }: { v: VacanteDet; neg
   const ph = phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""), reqOk = reqs.every(Boolean), fit = days.length > 0 && v.days.every((d) => days.includes(d));
   const miss = !name.trim() ? E2("TU NOMBRE", "YOUR NAME") : ph.length < 10 ? E2("TU TELÉFONO", "YOUR PHONE") : exp == null ? E2("TU EXPERIENCIA", "YOUR EXPERIENCE")
     : !days.length ? E2("LOS DÍAS QUE PUEDES", "THE DAYS YOU CAN WORK") : !reqOk ? E2("CONFIRMAR LOS REQUISITOS", "CONFIRM THE REQUIREMENTS") : "";
-  const volver = () => router.push(`/n/${negocio}/empleo/${v.id}`);
+  const volver = () => volverA(router, `/n/${negocio}/empleo/${v.id}`);
   const enviar = async () => {
     if (miss || enviando) return;
     setEnviando(true); setError("");

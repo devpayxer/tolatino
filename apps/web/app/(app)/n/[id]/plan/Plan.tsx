@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-PLAN (diseño neg-hogar-plan.js › planForm): tu casa, el día fijo (el mismo cada mes), la primera visita
    (3 opciones, franja de 2 h), qué quieres que revisen, cómo entrar, la tarjeta del plan y cómo funciona. Hoy no se cobra
    nada; el primer cobro es el día de la primera visita. Compuesto con el sistema de diseño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -85,7 +86,7 @@ function PlanDeSiempre(p: PropsPlan) {
   return (
     <div data-screen-label="APP-NEG-HOGAR-PLAN" className="min-h-[100dvh] bg-paper pb-[190px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{nm(s.name)}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${dinero(precio)}${E2(" AL MES · ", " A MONTH · ")}${op.negocio.nombre}`.toUpperCase()}</div></div>
       </div>

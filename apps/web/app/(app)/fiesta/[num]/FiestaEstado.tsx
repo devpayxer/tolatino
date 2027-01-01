@@ -3,6 +3,7 @@
    CAMBIO · NO PUDIERON (con sus fechas libres) · SIN RESPUESTA · CANCELADA · FIESTA TERMINADA. La línea fija «La fecha no es tuya
    hasta que te la confirmen.» va mientras no esté confirmada. Pasos, tu fiesta, tu dinero (depósito · resto el día del evento ·
    total) y las acciones: Llamar · Cancelar (con la regla que aplica) · Aceptar esta hora / No me sirve · Pedir esta. */
+import { volverA } from "@/lib/volver-atras";
 import { rotuloPago } from "@/lib/como-se-pago";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaFiesta } from "@/lib/puede-cancelar";
@@ -91,7 +92,7 @@ export function FiestaEstado({ x, es, bajo = false, franja = null }: { bajo?: bo
   return (
     <div data-screen-label="APP-NEG-FIESTA-CITA" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver al negocio", "Back to the business")} onClick={() => router.push(`/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver al negocio", "Back to the business")} onClick={() => volverA(router, `/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{vis ? E2("Tu visita", "Your tour") : E2("Tu fiesta", "Your party")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${E2("FIESTA #", "PARTY #")}${x.numero} · ${B}`.toUpperCase()}</div></div>
       </div>

@@ -3,6 +3,7 @@
    cada opción cambia lo de abajo; en la computadora todo va en una página, la barra lleva a cada parte y la tarjeta de la derecha se queda a la vista.
    Cambia cómo se ve, no las reglas: los ganchos (useSvc, useMenu, useOficio…), las acciones del servidor, los plazos y los permisos son los de FichaNueva.tsx y Ficha.tsx. Sirve a los
    negocios Pro y a los Free (con lo que cada uno enseña hoy). Con el interruptor apagado este archivo ni se baja (Puerta.tsx). */
+import { alVolverCon, volverDelNegocio } from "@/lib/volver-atras";
 import "./ficha.css";
 import { bajito, Estrella, Hoja, Ic, mayu, recoger, salta, useAvisoCorto, Verificado, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
@@ -91,7 +92,7 @@ const ICO: Record<string, TrazoLc> = { "NEG-FOOD": "menu", "NEG-BELL": "tij", "N
 const FEM = /^(Membres|Clases|Misas|Mesas|Noches|Próximas|Salidas|Canchas|Visitas|Consultas)/i;
 const TIT: Record<string, [string, string]> = { hor: ["Horario y cómo llegar", "Hours and directions"], rsv: ["Reservar mesa", "Reserve a table"] };
 
-export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, secciones = [], silla = null, dib }: Props) {
+export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial: tabPedida, platoInicial, productoInicial, rsvInicial, secciones = [], silla = null, dib }: Props) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), pro = f0.pro;
   let f = f0;
   const conCitaTienda = f.cat === "NEG-TIENDA" && !!svc, cfg = conCitaTienda ? CFG_TIENDA_CITA : CFG_FICHA[f.cat] ?? CFG_TIENDA_CITA, L = (x: [string, string]) => (es ? x[0] : x[1]);
@@ -218,6 +219,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
     ...(hayShop ? [{ id: "shop", t: tienda!.V.length ? E2("Tienda", "Shop") : E2("Rentar", "Rent"), tz: "bolsa" as TrazoLc }] : []), ...(rv ? [{ id: "rsv", t: E2("Reservar", "Reserve"), tz: "cal" as TrazoLc }] : []),
     ...(eventos.length ? [{ id: "evt", t: E2("Eventos", "Events"), tz: "bol" as TrazoLc }] : []), ...(jobs.length ? [{ id: "jobs", t: "Jobs", tz: "mal" as TrazoLc }] : []), ...(sinLocal || porContrato ? [] : [{ id: "hor", t: f.direccion ? E2("Horario", "Hours") : E2("Dónde va", "Where they go"), tz: "hora" as TrazoLc }]),
     ...(f.faqs.length || dep || vende?.faq?.length || bueno.length ? [{ id: "faq", t: E2("Antes de ir", "Before you go"), tz: "ayu" as TrazoLc }] : []), ...(f.relacionados.length ? [{ id: "rel", t: E2("Relacionados", "Related"), tz: "tienda" as TrazoLc }] : [])];
+  const [tabInicial] = useState(() => alVolverCon("tab") ?? tabPedida); // al volver de una pantalla de dentro, su pestaña (lib/volver-atras.ts)
   const ini = ({ svc: "cat", menu: "cat", reviews: "rev", ...(f.cat === "NEG-TIENDA" && !conCitaTienda ? { shop: "cat" } : {}) } as Record<string, string>)[tabInicial ?? ""] ?? tabInicial ?? "res", hay = (x: string) => tabs.some((t) => t.id === x);
   const [tab, setTab] = useState(hay(ini) ? ini : "res"), [peg, setPeg] = useState(false), desk = useAncho() >= 1024, raiz = useRef<HTMLDivElement>(null), marca = useRef<HTMLDivElement>(null), barraR = useRef<HTMLDivElement>(null), cab = useRef(0);
   const alto = () => (window.innerWidth >= 1024 ? cab.current : 0) + 52, ids = tabs.map((t) => t.id).join();
@@ -325,7 +327,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
     <div data-lc="" data-pantalla="APP-NEG-LISTING" data-ficha="limpia"><div className="lcn" ref={raiz}>
       <div className="lcn-fot" data-n={celdasDe(f.fotos.length, !!f.video)}>
         <Fotos fotos={f.fotos} hero={f.hero} video={f.video ? { src: f.video.src, poster: f.video.poster } : null} desk={desk} es={es} ver={verFotos} />
-        <button type="button" className="lc-red lcn-bl" data-v="" aria-label={E2("Volver", "Back")} onClick={() => router.back()}><Ic n="atras" /></button>
+        <button type="button" className="lc-red lcn-bl" data-v="" aria-label={E2("Volver", "Back")} onClick={() => volverDelNegocio(router, f.id, f.lista)}><Ic n="atras" /></button>
         <button type="button" className="lc-red lcn-bl lcn-m" data-c="" aria-label={E2("Compartir", "Share")} onClick={() => void compartir()}><Ic n="comp" /></button>
         <button type="button" className="lc-red lcn-bl lcn-m" data-g="" aria-pressed={guardado} aria-label={gL} onClick={(e) => void guardar(e.currentTarget)}><Ic n="cor" lleno={guardado} /></button>
         {f.nFotos ? <button type="button" className="lcn-nfo" onClick={() => verFotos()}><Ic n="img" s={18} />{f.nFotos === 1 ? E2("1 foto", "1 photo") : E2(`${f.nFotos} fotos`, `${f.nFotos} photos`)}</button> : null}

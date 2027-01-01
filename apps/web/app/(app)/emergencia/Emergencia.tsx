@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-EMERGENCIA (diseño neg-hogar-mas.js › emForm): tu casa, qué pasa (elige uno), con cuántos Pro pueden ir y el rango de sus
    salidas (o, si no llega ninguno, a quién llamar), cómo entrar si no estás, fotos opcionales (hasta 3), cómo funciona y la línea del 911, que nunca
    se suaviza. Una emergencia es ahora (H-1b: se quitó «en las próximas 3 horas»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -71,7 +72,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
     E2("Hoy no se cobra nada. La salida se paga al terminar; lo demás te lo cotizan antes en la app.", "Nothing is charged now. The call-out is paid when done; anything else is quoted in the app first.")];
   // El rango exacto, con sus centavos: es lo más que puede acabar pagando sin decir que sí otra vez.
   const rango = cambio ? rangoSalida(cambio) : o?.n ? rangoSalida(o) : "";
-  const volver = () => router.push(desde ? `/n/${desde}?tab=svc` : "/"), irCasa = () => (v ? v.setSheet("casa") : router.push(`/cuenta/direcciones?volver=${encodeURIComponent("/emergencia")}`));
+  const volver = () => volverA(router, desde ? `/n/${desde}?tab=svc` : "/"), irCasa = () => (v ? v.setSheet("casa") : router.push(`/cuenta/direcciones?volver=${encodeURIComponent("/emergencia")}`));
   const noCambio = () => { setCambio(null); refrescar(router); };
   if (dibujos) return <UrgenciaLimpia es={es} auto={false} pantalla="APP-NEG-HOGAR-EMERGENCIA" volver={volver} linea911={es ? linea911.es : linea911.en} dibujos={dibujos} tipos={opciones.map((x) => ({ ek: x.ek, t: es ? x.t.es : x.t.en }))} ek={ek} onEk={(k) => setEk(ek === k ? null : k)}
     rango={rango} n={casa && o ? o.n : 0} nadie={nadie} sinNadie={sinNadie} casa={{ t: casa ? casa.dir : E2("Agrega tu casa", "Add your home"), hay: !!casa, al: irCasa }}
