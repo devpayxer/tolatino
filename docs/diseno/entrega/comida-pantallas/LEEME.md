@@ -125,7 +125,7 @@ Lo que el motor todavía no da:
 
 ## Tanda 3: comida, parte 3, la mesa con código QR (cliente 12 a 17, negocio 25 a 27)
 Cliente: la carta de la mesa · tu ronda · la cuenta de la mesa · pagar (todo, lo mío, partes iguales) · pagado · no se puede. Negocio: mesas y
-códigos · mesas ahora · la cuenta de una mesa. 49 casos (30 y 19), en teléfono y computadora, en español e inglés.
+códigos · mesas ahora · la cuenta de una mesa. 66 casos (40 y 26), en teléfono y computadora, en español e inglés.
 
 Va en dos dibujos dentro de un solo enlace: `tanda-3/cliente` sobre la tanda 1 y `tanda-3/negocio` sobre la tanda 2 (`BASE` en su `cambios.mjs`).
 El del cliente lleva la lista y abre el panel dentro. Construir, con la misma carpeta de siempre:
@@ -138,6 +138,16 @@ Se comparó con (BU): **Toast** (un código por mesa, se pide y se vuelve a pedi
 terminar), **Square** (cada código atado a su mesa, cuenta abierta que se paga antes de irse) y **sunday** (pagar lo tuyo o una parte, con propina
 y recibo al momento; cobra un cargo al cliente, que aquí no existe).
 
+Con la decisión ND (1 de enero) y las ideas de `referencia/` (parte A, recorridos 6b y 6c):
+- La tarjeta se guarda al mandar la primera ronda. El aviso va pegado al botón, siempre a la vista. Quien paga en efectivo pide con el mesero.
+- Si se fueron, el negocio toca «Cobrar a su tarjeta»: ve el monto de cada persona, escoge a quién y confirma. Solo lo suyo, con impuesto y sin
+  propina. A la persona le llega el recibo y puede reclamar. Si la tarjeta no pasa, queda «Sin pagar» como antes.
+- Copiado: sumarse a la cuenta abierta, sumar a otro desde tu teléfono (código o enlace), la cuenta por persona, «Pagado $X de $Y», «Solo lo mío»
+  marcado de entrada, propina de $1 en $1, «Algo de aquí no es mío» (avisa, no quita), tope de cuenta, y el nombre que no cambia el código.
+- No copiado: teclear el total, deslizar para pagar, pagar «un monto que yo escriba», dividir por asiento, el reloj de 20 minutos y pedir el
+  teléfono antes de la carta. La marca «Listo» del pedido en grupo es aquí «Ya pagó»: cada quien manda su propia ronda.
+- Pieza nueva: la barra de «Pagado». No había una de avance continuo.
+
 Lo que el motor todavía no da:
 1. Con un código viejo no dice de qué negocio era: por eso el botón es «Buscar el negocio» y no «Ver la carta».
 2. La opinión al pagar en la mesa: hoy una cuenta de mesa no cuenta como visita verificada.
@@ -147,3 +157,7 @@ Lo que el motor todavía no da:
 6. La hoja para imprimir el código.
 7. Apple Pay, Google Pay y Cash App en la mesa: hoy solo tarjeta guardada.
 8. La comisión de cada pago en la cuenta que ve el negocio.
+9. Todo ND: hoy la mesa no guarda tarjeta. Guardarla con su aviso y permiso, cobrarla después sin la persona delante, recibo, y cuándo se olvida.
+10. Lo que debe cada persona si otra pagó de más o en partes iguales. En el dibujo se reparte lo que falta en proporción, nunca más de lo que falta.
+11. Reclamar el cobro de una mesa por la Ayuda.
+12. «Algo de aquí no es mío», el tope de cuenta y sumarse a la mesa antes de pedir.

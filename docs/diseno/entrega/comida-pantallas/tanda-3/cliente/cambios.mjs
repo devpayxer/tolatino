@@ -6,7 +6,7 @@ export const CAMBIOS = {
   'app.jsx': [
     ["import * as N from './nuevas.jsx';", "import * as N from './nuevas.jsx';\nimport * as Q from './mesa.jsx';"],
     ['guia: N.Guia,', 'guia: Q.Guia, carta: Q.Carta, ronda: Q.RondaP, mqc: Q.CuentaP, mqp: Q.PagarP, mqr: Q.PagadoP, mqno: Q.NoP, panel: Q.PanelP,'],
-    ['otrah: N.OtraH,', 'otrah: N.OtraH, platom: Q.PlatoM, otram: Q.OtraM,'],
+    ['otrah: N.OtraH,', 'otrah: N.OtraH, platom: Q.PlatoM, otram: Q.OtraM, mqnom: Q.NoMio, mqinv: Q.Invita, mqrec: Q.Reclama,'],
     ['const INI = () => ({ ', "const INI = () => ({ yo: 'Laura', neg: null, mq: null, "],
     ["k: k.current++, y: scrollY }, { v: c.v,", "k: k.current++, y: scrollY }, ...(c.tras || []).map((v) => ({ v, k: k.current++ })), { v: c.v, pan: c.pan,"],
     ["h === 'recibo' ? { o: o.hist[0] } : {}", "h === 'recibo' ? { o: o.hist[0] } : c.hd || {}"],

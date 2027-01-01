@@ -111,6 +111,104 @@ Entra para pedir y pagar en tu mesa.|Sign in to order and pay at your table.
 Entra para pedir. Tu ronda se queda igual.|Sign in to order. Your round stays as it is.
 La carta se ve sin entrar|You can see the menu without signing in
 Ver la cuenta|See the check
+Ya hay una cuenta abierta. Cada quien paga lo suyo.|There's already an open check. Everyone pays their own.
+Sumarme|Join
+Ya hay una cuenta abierta|There's already an open check
+Entra para sumarte a la mesa.|Sign in to join the table.
+Ya estás en la cuenta de la mesa|You're on the table's check
+Sumar a alguien a la mesa|Add someone to the table
+Suma a alguien a la mesa|Add someone to the table
+Copiar el enlace|Copy the link
+Enlace copiado|Link copied
+Que lo escanee desde tu teléfono, o pásale el enlace. Cada quien pide y paga desde el suyo.|Let them scan it from your phone, or send them the link. Everyone orders and pays from their own.
+Tu tarjeta|Your card
+No pasó|Declined
+Código QR del boleto|QR code
+Usar esta tarjeta|Use this card
+Número de la tarjeta|Card number
+Vence|Expires
+Código|Code
+CVC|CVC
+Código postal|ZIP code
+Nombre|Name
+Como sale en ella|As it appears on the card
+Guardar para la próxima|Save for next time
+La guarda Stripe. To'Latino nunca ve el número completo.|Stripe stores it. To'Latino never sees the full number.
+Falta el número|Number missing
+Falta la fecha|Date missing
+Falta el código|Code missing
+Falta el código postal|ZIP code missing
+Falta el nombre|Name missing
+El mes va del 01 al 12.|The month goes from 01 to 12.
+Esta tarjeta ya venció.|This card has expired.
+Es la pregunta de seguridad de tu banco. Si cierras sin confirmar, no se cobra nada.|It's your bank's security check. If you close without confirming, nothing is charged.
+Un momento.|One moment.
+Agrega una tarjeta|Add a card
+Agregar tarjeta|Add a card
+Guardada para esta mesa|Saved for this table
+Se guarda al mandar tu primera ronda|Saved when you send your first round
+Hace falta para mandar tu primera ronda|You need one to send your first round
+¿Pagas en efectivo? Pide con el mesero.|Paying cash? Order with your server.
+Ahora no se cobra; guardamos tu tarjeta.|No charge now; we save your card.
+Pagas al final. Si te vas sin pagar, Sabor Dominicano puede cobrarle lo que pediste, con impuesto y sin propina.|You pay at the end. If you leave without paying, Sabor Dominicano can charge it for what you ordered, with tax and no tip.
+Tu banco no la aceptó. Prueba con otra. No se cobró nada y tu ronda no se ha mandado.|Your bank didn't accept it. Try another one. You weren't charged and your round hasn't been sent.
+Avisaste que no es tuyo|You said it isn't yours
+Tú|You
+Ya pagó|Paid
+Algo de aquí no es mío|Something here isn't mine
+¿Qué no es tuyo?|What isn't yours?
+Avisar al personal|Tell the staff
+Escoge un plato|Choose an item
+El personal lo revisa y, si no es tuyo, lo quita de la cuenta.|The staff checks it and, if it isn't yours, takes it off the check.
+Pagar lo mío|Pay my part
+Solo lo mío|Just my part
+De $1 en $1|$1 at a time
+Algo no está bien|Something isn't right
+¿Qué no está bien?|What isn't right?
+Ya había pagado|I had already paid
+Me cobraron algo que no pedí|I was charged for something I didn't order
+El monto está mal|The amount is wrong
+Algo más, si quieres|Anything else, if you want
+Cuéntanos|Tell us
+Escoge una|Choose one
+Enviar|Send
+Enviado|Sent
+Lo estamos viendo|We're looking into it
+Sabor Dominicano te contesta en 24 horas. Si no, lo revisa To'Latino.|Sabor Dominicano answers within 24 hours. If not, To'Latino reviews it.
+Pide el nuevo al personal, o que alguien de tu mesa te pase el enlace.|Ask the staff for the new one, or have someone at your table send you the link.
+Se guarda tu tarjeta, con aviso antes de mandar|Your card is saved, with a notice before you send
+Toca «Sumarme»|Tap "Join"
+Escanea tu teléfono o le pasas el enlace|They scan your phone or you send the link
+Sin tarjeta|No card
+Hace falta una para mandar|You need one to send
+El banco no la acepta al guardar|The bank turns it down when saving
+La segunda|The second one
+La tarjeta ya está guardada|The card is already saved
+Lo de cada quien, por separado|Each person's part, separately
+Algo no es mío|Something isn't mine
+Avisa al personal; no se quita solo|It tells the staff; it isn't removed on its own
+Sale marcado de entrada|It starts selected
+La escribes o la subes de $1 en $1|Type it or raise it $1 at a time
+Si te vas sin pagar|If you leave without paying
+El negocio cobró a tu tarjeta|The business charged your card
+Solo lo tuyo, sin propina y con recibo|Only your part, no tip and with a receipt
+Reclamar ese cobro|Disputing that charge
+El negocio contesta; si no, To'Latino|The business answers; if not, To'Latino
+Tu tarjeta no pasó|Your card didn't go through
+Queda sin pagar y se paga con otra|It stays unpaid and you pay with another
+Un tope de cuenta|A check limit
+Si se pasa, la próxima ronda la aceptas tú|If it goes over, you accept the next round
+Cambiar el nombre|Change the name
+El código sigue igual|The code stays the same
+Alguien dice que un plato no es suyo|Someone says an item isn't theirs
+Lo quitas o lo dejas|You remove it or leave it
+Una cuenta que pasó del tope|A check over the limit
+Se fueron: cobrar a su tarjeta|They left: charge their card
+El monto de cada persona, antes de cobrar|Each person's amount, before charging
+Ya cobrado|Charged
+Sin propina y con recibo|No tip and with a receipt
+Una tarjeta no pasó|A card didn't go through
+Cobras a una y la otra queda sin pagar|You charge one and the other stays unpaid
 Mandar a la cocina|Send to the kitchen
 Enviando|Sending
 Una sin ensalada|One without salad
@@ -255,4 +353,7 @@ export const FR = [
   [/^Pagaste (\$[\d,.]+)$/, (m) => `You paid ${m}`], [/^A la mesa le faltan (\$[\d,.]+)\.$/, (m) => `The table has ${m} left to pay.`], [/^Recibo (MQ-\d+)$/, (n) => `Receipt ${n}`],
   [/^Sabor Dominicano, mesa (\S+)\. Hoy, (.+)$/, (n, h) => `Sabor Dominicano, table ${n}. Today, ${h}`], [/^Pagado con tu (.+)\.$/, (t) => `Paid with your ${t}.`],
   [/^Mesa (\S+), (.+)\. Págala o habla con el personal, y después pides\.$/, (n, d) => `Table ${n}, ${dia(d)}. Pay it or talk to the staff, and then you can order.`], [/^Quedó sin pagar (.+)\. Págala o habla con el personal, y después pides\.$/, (d) => `Left unpaid ${dia(d)}. Pay it or talk to the staff, and then you can order.`],
+  [/^(\$[\d,.]+) con impuesto$/, (m) => `${m} with tax`], [/^Pagado (\$[\d,.]+)$/, (m) => `${m} paid`], [/^de (\$[\d,.]+)$/, (m) => `of ${m}`],
+  [/^Sabor Dominicano te cobró (\$[\d,.]+)$/, (m) => `Sabor Dominicano charged you ${m}`], [/^La mesa (\S+) quedó sin pagar\. Es solo lo que pediste tú, con su impuesto y sin propina\.$/, (n) => `Table ${n} was left unpaid. It's only what you ordered, with its tax and no tip.`], [/^Cobrado a tu (.+)\.$/, (t) => `Charged to your ${t}.`],
+  [/^Mesa (\S+), (.+)\. Tu tarjeta no pasó\. Págala con otra o habla con el personal, y después pides\.$/, (n, d) => `Table ${n}, ${dia(d)}. Your card didn't go through. Pay with another or talk to the staff, and then you can order.`], [/^Quedó sin pagar (.+) y tu tarjeta no pasó\. Págala con otra o habla con el personal, y después pides\.$/, (d) => `Left unpaid ${dia(d)} and your card didn't go through. Pay with another or talk to the staff, and then you can order.`],
   [/^Ver tu ronda, (\d+)$/, (n) => `See your round, ${n}`], [/^Poner (\$[\d,.]+)$/, (m) => `Add ${m}`], [/^Gracias\. Tu opinión ya se ve en la página de (.+)\.$/, (n) => `Thank you. Your review is now on ${n}'s page.`], ...E1.FR];

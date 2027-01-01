@@ -99,6 +99,32 @@ Se acabó el pollo|We ran out of chicken
 Aceptada|Accepted
 A la cocina|To the kitchen
 Ronda servida|Round served
+Tope de la cuenta|Check limit
+Cambiar|Change
+Sin tope: las rondas entran solas después de la primera|No limit: rounds go straight in after the first one
+Al pasarlo nadie se queda sin pedir: la próxima ronda espera a que la aceptes.|Going over it doesn't stop anyone from ordering: the next round waits for you to accept it.
+Cuánto, o vacío para no tener|How much, or empty for no limit
+El tope va de $20 a $1,000.|The limit can be from $20 to $1,000.
+El código sigue igual: no hay que imprimirlo otra vez.|The code stays the same: no need to print it again.
+Falta por persona|Left to pay, by person
+Cobrar a su tarjeta|Charge their card
+Úsalo solo si se fueron. Nunca se cobra solo.|Use it only if they left. It's never charged on its own.
+Solo si ya se fueron. A cada quien, lo que pidió, con su impuesto y sin propina. Les llega el recibo y pueden reclamar.|Only if they've already left. Each person pays for what they ordered, with its tax and no tip. They get the receipt and can dispute it.
+Cobrar|Charge
+Escoge a quién le cobras.|Choose who to charge.
+Lo cobraste a su tarjeta, sin propina|You charged their card, no tip
+Un tope de cuenta|A check limit
+Si se pasa, la próxima ronda la aceptas tú|If it goes over, you accept the next round
+El código sigue igual|The code stays the same
+Alguien dice que un plato no es suyo|Someone says an item isn't theirs
+Lo quitas o lo dejas|You remove it or leave it
+Una cuenta que pasó del tope|A check over the limit
+Se fueron: cobrar a su tarjeta|They left: charge their card
+El monto de cada persona, antes de cobrar|Each person's amount, before charging
+Ya cobrado|Charged
+Sin propina y con recibo|No tip and with a receipt
+Una tarjeta no pasó|A card didn't go through
+Cobras a una y la otra queda sin pagar|You charge one and the other stays unpaid
 Ronda en la cocina|Round in the kitchen
 Sale de la cuenta, y en la mesa ven que lo quitaste y por qué.|It comes off the check, and the table sees that you removed it and why.
 Se acabaron|We ran out
@@ -116,7 +142,7 @@ Salieron sin avisar|They left without saying
 Qué pasó|What happened
 Se fue sin pagar|Left without paying
 La perdono|I'm forgiving it
-Quien pidió y no pagó lo suyo no puede pedir otra vez aquí hasta que pague. No se cobra solo.|Whoever ordered and didn't pay their part can't order here again until they pay. Nothing is charged on its own.
+Quien pidió y no pagó lo suyo no puede pedir otra vez aquí hasta que pague. No se cobra solo: después puedes cobrar a su tarjeta.|Whoever ordered and didn't pay their part can't order here again until they pay. Nothing is charged on its own: you can charge their card afterwards.
 Queda cerrada y nadie debe nada.|It's closed and no one owes anything.
 Pasó 6 horas sin movimiento y se cerró sola. Nada se cobra solo. Di qué pasó.|It went 6 hours with no activity and closed on its own. Nothing is charged automatically. Tell us what happened.
 Perdonar|Forgive
@@ -133,4 +159,4 @@ Sin propina|No tip
 Aquí se abre la ventana de imprimir|The print window opens here
 Imprimir|Print`.split('\n')) { const i = l.indexOf('|'); EN[l.slice(0, i)] = l.slice(i + 1); }
 FR.unshift([/^(2[567])\. (Mesas|La cuenta).*$/, (n) => ({ 25: '25. Tables and codes', 26: '26. Tables now', 27: "27. One table's check" })[n]], [/^(.+, MQ-\d+)$/, (x) => x], [/^Devolver (MQ-\d+)$/, (x) => `Refund ${x}`], [/^(.+) lo va a leer\. No se cobra nada\.$/, (n) => `${n} will read it. Nothing is charged.`],
-  [/^Te pagaron (\S+) con efectivo o en tu máquina\. Aquí no se cobra nada\.$/, (m) => `They paid you ${m} in cash or on your terminal. Nothing is charged here.`], [/^(.+) pagó (\S+), con la propina\. Vuelve a su tarjeta y la cuenta no se abre otra vez\.$/, (n, m) => `${n} paid ${m}, tip included. It goes back to their card and the check doesn't reopen.`], [/^Motivo: (.+)$/, (m) => `Reason: ${m}`]);
+  [/^Te pagaron (\S+) con efectivo o en tu máquina\. Aquí no se cobra nada\.$/, (m) => `They paid you ${m} in cash or on your terminal. Nothing is charged here.`], [/^(.+) pagó (\S+), con la propina\. Vuelve a su tarjeta y la cuenta no se abre otra vez\.$/, (n, m) => `${n} paid ${m}, tip included. It goes back to their card and the check doesn't reopen.`], [/^(.+) pagó (\S+)\. Vuelve a su tarjeta y la cuenta no se abre otra vez\.$/, (n, m) => `${n} paid ${m}. It goes back to their card and the check doesn't reopen.`], [/^((?:Visa|Mastercard) \d{4})$/, (x) => x], [/^Motivo: (.+)$/, (m) => `Reason: ${m}`]);
