@@ -301,7 +301,7 @@ espera su respuesta; está debajo de «No, quítalo».
 (5) ¿24 horas para recuperar? Sí. (6) ¿Traducir solo el chat de quien lo lleva? Decidido: sí, y se traduce solo, con «Ver original».
 
 ## Tanda 1d, negocio: lo que faltaba para vender
-Filas N-7, 11, 23, 32, 52, 63, 70, 75 y 76 del inventario, y C-22. 66 casos, en teléfono y computadora, en español e inglés. Se dibuja sobre la 1c
+Filas N-7, 11, 23, 32, 52, 63, 70, 75 y 76 del inventario, y C-22. 67 casos, en teléfono y computadora, en español e inglés. Se dibuja sobre la 1c
 del negocio; lo aprobado queda igual. El ticket (N-36) no se repite: está en la tanda 2.
 Construir: `node construye-panel.mjs 1d/negocio <carpeta del panel> <salida>`.
 
@@ -319,7 +319,7 @@ Se comparó con (BU), por las referencias ya guardadas del inventario:
 
 Reglas que se ven en el dibujo (donde faltaba decidir, va lo más seguro):
 - Pausa automática: viene prendida, tras 2 pedidos seguidos sin respuesta, 30 minutos; avisa, vuelve sola y se puede abrir antes.
-- La llamada viene apagada. Al prenderla se acepta ahí mismo, con su texto. Solo avisa: por teléfono no se acepta ningún pedido.
+- La llamada se propone para después de abrir: sus casos van aparte en la lista, y «Si no contestas» abre sin esa fila. Viene apagada. Al prenderla se acepta ahí mismo, con su texto. Solo avisa: por teléfono no se acepta ningún pedido.
 - Se acabó algo: el cliente nunca paga más. Si lo nuevo cuesta más, la diferencia la pone el negocio; si cuesta menos, se devuelve con su impuesto.
   Tiene 10 minutos; si no contesta, se quita y se le devuelve. Si era lo único, se cancela entero. En efectivo se cobra menos. El cargo de To'Latino
   no se mueve en un cambio parcial.

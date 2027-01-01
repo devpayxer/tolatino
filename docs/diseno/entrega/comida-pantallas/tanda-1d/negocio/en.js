@@ -19,6 +19,9 @@ En «¿Estás recibiendo?»|In “Are you taking orders?”
 La pausa automática|The automatic pause
 Viene prendida|On by default
 La llamada|The call
+Después de abrir: la llamada|After launch: the call
+Dónde se prende|Where to turn it on
+Prendida, con tu permiso|On, with your permission
 Apagada hasta que la aceptes|Off until you agree to it
 Un teléfono que no va|A phone number that doesn’t work
 Sin la pausa|Without the pause
@@ -46,7 +49,7 @@ Esperando su respuesta|Waiting for an answer
 Dijo que sí|Said yes
 Dijo que no|Said no
 No contestó a tiempo|Didn’t answer in time
-Prefirió cancelar todo|Chose to cancel everything
+Canceló el pedido|Canceled the order
 Le devuelves todo|You refund everything
 Combos|Combos
 Tus combos|Your combos
@@ -94,7 +97,7 @@ Todavía sin ventas|No sales yet
 Quien no lleva Cobros|Someone without Payments access
 No lo ve|Can’t see it
 El 1099-K ya está|The 1099-K is ready
-Al final del mes|At the end of the month
+En enero, con diciembre cerrado|In January, with December closed
 Sin 1099-K este año|No 1099-K this year
 Abrir Stripe|Open Stripe
 Con un código|With a code

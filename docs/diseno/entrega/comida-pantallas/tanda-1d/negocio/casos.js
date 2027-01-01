@@ -21,10 +21,7 @@ const CASOS = (() => {
     { t: 'Si no contestas', l: [
       { id: 'recibes', t: 'Dónde se pone', s: 'En «¿Estás recibiendo?»', pon: (b) => ({ ...En('inicio')(b), ...H('abr') }) },
       { id: 'pausa', t: 'La pausa automática', s: 'Viene prendida', pon: (b) => ({ ...En('inicio')(b), ...H('zpau', { tel: FALTO.TEL }) }) },
-      { id: 'llamada', t: 'La llamada', s: 'Apagada hasta que la aceptes', pon: (b) => ({ ...En('inicio', { pa: { ...b.z.pa, ll: true } })(b), ...H('zpau', { tel: FALTO.TEL }) }) },
-      { id: 'llamada-mal', t: 'Un teléfono que no va', s: 'Error', pon: (b) => ({ ...En('inicio', { pa: { ...b.z.pa, ll: true } })(b), ...H('zpau', { tel: '570-555' }), xe: 'Pon un teléfono de 10 números.' }) },
       { id: 'pausa-no', t: 'Sin la pausa', s: 'Con su aviso', pon: (b) => ({ ...En('inicio', { pa: { ...b.z.pa, au: false } })(b), ...H('zpau', { tel: FALTO.TEL }) }) },
-      { id: 'llamamos', t: 'Te llamamos y nadie contestó', s: 'En el pedido que espera', pon: (b) => { const q = b.F.pedidos.find((z) => z.e === 0); return { v: { sec: 'pedidos', det: q.id }, z: Zz(b, { lla: 'no' }), F: { ...b.F, pedidos: b.F.pedidos.map((z) => (z.id === q.id ? { ...z, el: 290 } : z)) } }; } },
       { id: 'pausado', t: 'Pedidos en pausa', s: '', pon: (b) => ({ ...En('inicio', { paz: 'sola' })(b), F: { ...b.F, pedidos: b.F.pedidos.filter((z) => z.e) } }) }] },
     { t: 'Se acabó algo de un pedido aceptado', l: [
       { id: 'acabo', t: 'Dónde se toca', s: 'Dentro del pedido', pon: A() },
@@ -42,7 +39,7 @@ const CASOS = (() => {
       { id: 'acabo-si', t: 'Dijo que sí', s: '', pon: A({ li: ['2 La bandera', '1 Maduros'] }, { e: 'si' }) },
       { id: 'acabo-dijo-no', t: 'Dijo que no', s: '', pon: A({ li: ['2 La bandera'] }, { e: 'no' }) },
       { id: 'acabo-tarde', t: 'No contestó a tiempo', s: '', pon: A({ li: ['2 La bandera'] }, { e: 'venc' }) },
-      { id: 'acabo-cancela', t: 'Prefirió cancelar todo', s: 'Le devuelves todo', pon: A({ e: 9, porque: 'Se acabó un producto' }, { e: 'cancela' }) }] },
+      { id: 'acabo-cancela', t: 'Canceló el pedido', s: 'Le devuelves todo', pon: A({ e: 9, porque: 'Se acabó un producto' }, { e: 'cancela' }) }] },
     { t: 'Combos', l: [
       { id: 'combos', t: 'Tus combos', s: 'En Menú', pon: M('combos') },
       { id: 'combos-vacio', t: 'Sin combos', s: 'Vacío', pon: M('combos', { C: [] }) },
@@ -78,10 +75,15 @@ const CASOS = (() => {
       { id: 'estado-nov', t: 'Un mes cerrado', s: 'Para descargar', pon: E({ mes: '2026-11' }) },
       { id: 'estado-vacio', t: 'Todavía sin ventas', s: 'Vacío', pon: E({ nuevo: true }) },
       { id: 'estado-equipo', t: 'Quien no lleva Cobros', s: 'No lo ve', pon: E({ eq: true }) },
-      { id: 'k1099', t: 'El 1099-K ya está', s: 'Al final del mes', pon: E({ t9: 'lista', mes: '2026-12' }) },
-      { id: 'k1099-no', t: 'Sin 1099-K este año', s: '', pon: E({ t9: 'nada' }) },
-      { id: 'stripe', t: 'Abrir Stripe', s: 'Con un código', pon: (b) => ({ ...E({ t9: 'lista' })(b), ...H('zstr', { a: '' }) }) },
-      { id: 'stripe-mal', t: 'El código no es', s: 'Error', pon: (b) => ({ ...E({ t9: 'lista' })(b), ...H('zstr', { a: '000000' }), xe: 'Ese código no es. Revisa el último mensaje.' }) }] }];
+      { id: 'k1099', t: 'El 1099-K ya está', s: 'En enero, con diciembre cerrado', pon: E({ t9: 'lista', ene: true }) },
+      { id: 'k1099-no', t: 'Sin 1099-K este año', s: '', pon: E({ t9: 'nada', ene: true }) },
+      { id: 'stripe', t: 'Abrir Stripe', s: 'Con un código', pon: (b) => ({ ...E({ t9: 'lista', ene: true })(b), ...H('zstr', { a: '' }) }) },
+      { id: 'stripe-mal', t: 'El código no es', s: 'Error', pon: (b) => ({ ...E({ t9: 'lista', ene: true })(b), ...H('zstr', { a: '000000' }), xe: 'Ese código no es. Revisa el último mensaje.' }) }] },
+    { t: 'Después de abrir: la llamada', l: [
+      { id: 'llamada-no', t: 'Dónde se prende', s: 'Apagada hasta que la aceptes', pon: (b) => ({ ...En('inicio', { voz: true })(b), ...H('zpau', { tel: FALTO.TEL }) }) },
+      { id: 'llamada', t: 'La llamada', s: 'Prendida, con tu permiso', pon: (b) => ({ ...En('inicio', { voz: true, pa: { ...b.z.pa, ll: true } })(b), ...H('zpau', { tel: FALTO.TEL }) }) },
+      { id: 'llamada-mal', t: 'Un teléfono que no va', s: 'Error', pon: (b) => ({ ...En('inicio', { voz: true, pa: { ...b.z.pa, ll: true } })(b), ...H('zpau', { tel: '570-555' }), xe: 'Pon un teléfono de 10 números.' }) },
+      { id: 'llamamos', t: 'Te llamamos y nadie contestó', s: 'En el pedido que espera', pon: (b) => { const q = b.F.pedidos.find((z) => z.e === 0); return { v: { sec: 'pedidos', det: q.id }, z: Zz(b, { voz: true, lla: 'no' }), F: { ...b.F, pedidos: b.F.pedidos.map((z) => (z.id === q.id ? { ...z, el: 290 } : z)) } }; } }] }];
 })();
 /* los errores y las cuentas abren donde se ven */
 const casoV = NUEVO.caso; NUEVO.caso = (id) => { casoV(id); const q = /-(mal|falta)$/.test(id) ? '.mal' : /^acabo-(igual|mas|menos|quitar|unico|efectivo)$|^desc-(nuevo|dinero)$/.test(id) ? '.cu2' : ''; if (q) setTimeout(() => FALTO.ver(q), 260); };
