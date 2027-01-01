@@ -9,7 +9,7 @@ Borrador de la sesión que organiza: el orden y lo marcado «propuesta» los apr
 |---|---|---|---|
 | 1 | Pedir mejor; el negocio (cocina, cierre, informes, tope, tramos, clientes) | C-29, 33, 41, 46, 79; N-35 a 37, 44, 67, 78, 79 | aprobados (MV, MY) |
 | 1b | En camino, recoger, entregado, calificar | C-56, 71, 77, 99, 117; N-42 | aprobado (NM) |
-| 1c | Ayuda, devolución al instante, recoger antes de cancelar | C-73, 74, 68; N-58, 59 | dibujándose |
+| 1c | Ayuda, devolución al instante, recoger antes de cancelar | C-73, 74, 68; N-58, 59 | aprobado (NN) |
 | Mesa | QR con tarjeta guardada (ND) | C-37; N-71 | rehacer con ND |
 | Eventos | Catering, chef y barra | C-38; N-72 | falta |
 | 1d | **Lo que salió de los inventarios**, en un solo dibujo | sección 3 | falta |

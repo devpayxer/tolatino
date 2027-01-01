@@ -28,6 +28,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Velocidad de la app nueva | `claude/carril-velocidad` | CERRADA: servida en la 23 |
 | Productos | — | vigila la corrida de `main` |
+| Ayuda de Comida, motor (NA, NG, NN) | `claude/carril-comida-ayuda` | sesión nueva del 1 ene; migraciones 1520 a 1529; primero su plan de una página, revisado antes de construir; nace apagado |
 | Comida 3 y 4 | `claude/carril-comida-3`, `claude/carril-comida-4` | SERVIDAS en la 22 y la 23, apagadas y sin pantallas (sus dibujos no están aprobados). CERRADAS |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 
@@ -49,7 +50,7 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 
 ## Lo que sigue
 1. La 24: el carril la prepara, Integración la verifica y la sube.
-2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino, recoger y entregado, aprobada, NM, se conecta con la 1; 1c, la ayuda, dibujándose; devolución al instante aprobada, NA: motor en sesión propia, Opus con plan antes, tras el OK al dibujo). Después, recorrido final de Comida.
+2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino, recoger y entregado, aprobada, NM, se conecta con la 1; 1c, la ayuda, aprobada, NN; devolución al instante aprobada, NA: motor en sesión propia, Opus con plan antes, tras el OK al dibujo). Después, recorrido final de Comida.
    Mobbin conectado (NE; uso en HERRAMIENTAS). Mesa QR ya dibujada en borrador con la regla vieja (falta ND): no se enseña aún.
    **NL: solo Comida hasta cerrarla**, después una por una. El orden único está en `docs/diseno/plan/comida-cierre.md` (borrador; falta el OK del fundador a su sección 3).
    **Inventarios (NI, NJ, NK):** todos los procesos de las dos mejores apps por categoría, cliente y panel, contra lo nuestro; orden y estado en `docs/diseno/referencia/inventarios-indice.md`. Máximo 3 ayudantes a la vez; no se cierra una categoría con un proceso sin hacer o sin decisión.
