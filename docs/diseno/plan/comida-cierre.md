@@ -1,7 +1,7 @@
 # Comida: el cierre, en un solo orden (1 ene 2027; NI, NL, MU)
 
 Junta lo que falta de `comida-completa.md` con los dos inventarios (`docs/diseno/referencia/inventario-comida-cliente.md`, C-nº; `inventario-comida-negocio.md`, N-nº).
-Borrador de la sesión que organiza: el orden y lo marcado «propuesta» los aprueba el fundador. «Está» sale de leer el código, no de recorrerlo: cada encargo lo comprueba antes de construir.
+La sección 3 está decidida entera (NU, NV, NW); el orden de construir lo lleva la sesión que organiza. «Está» sale de leer el código, no de recorrerlo: cada encargo lo comprueba antes de construir.
 **Cerrada** (NL) = cada fila de los inventarios hecha o con decisión escrita, en cliente, panel y Super Admin; recorrida en teléfono y computadora; con su ayuda; y el OK del fundador.
 
 ## 1. Dibujos (carril `carril-comida-pantallas`, en serie)
@@ -38,7 +38,7 @@ Cada motor de dinero o permisos lleva antes su página de plan, su guardián y s
 **Después de abrir (aprobado, NU):** C-15, 32, 53, 54, 88, 92, 103, 104, 111; N-64, 65, 68, 69, 80, 83.
 **No se hace (aprobado, NU):** C-30, 81, 106, 107, 109, 110.
 **Las nueve menores (aprobado, NV):** después de abrir, C-105, 108, 114 y N-62; no se hace, C-34, 89, 116, 118 y N-45.
-**Ya se decidió que no o después, y NI pide mirarlo otra vez:** pedido en grupo (C-35), dos tiendas en un viaje (C-36), cambiar platos antes de cocinar (C-65), membresía (C-50), carritos entre aparatos (C-25), crédito o tarjetas de regalo (C-49), entrar con Apple o Google (C-3), PayPal y Venmo (C-42), anuncios en el pedido (C-93). Recomendado: no cambiar ninguna antes de abrir.
+**Ya se decidió que no o después, y NI pide mirarlo otra vez:** pedido en grupo (C-35), dos tiendas en un viaje (C-36), cambiar platos antes de cocinar (C-65), membresía (C-50), carritos entre aparatos (C-25), crédito o tarjetas de regalo (C-49), entrar con Apple o Google (C-3), PayPal y Venmo (C-42), anuncios en el pedido (C-93). Aprobado: ninguna antes de abrir (NW).
 
 ## 4. Lo que espera a otros (se deja listo y apagado)
 - Telnyx (llamadas de «Nadie abre», C-72, N-49: el motor existe; BLOQUEA abrir). Stripe de verdad (N-4). Contador (C-5 y eventos). Abogado (alcohol, garantía de mesa, llamada automática). DoorDash Drive (9dd).
