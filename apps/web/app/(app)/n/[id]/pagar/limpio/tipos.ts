@@ -6,11 +6,12 @@ import type { HorasParada } from "@/lib/camion";
 import type { Bi } from "@/lib/alcohol-pantallas";
 import type { DropPref, FechasEncargo } from "@/lib/pedir";
 import type { MenuFicha } from "@/lib/unidades-menu";
+import type { Tramo } from "@/lib/tramos-envio";
 import type { ModoTarjeta, Tarjeta } from "../../../../pago/MetodoPago";
 import type { Linea, Modo } from "../../MenuCliente";
 import type { AlergiaEscrita } from "../AlergiaPedido";
 
-export type DirPagar = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; sitio: string; aviso: Bi | null };
+export type DirPagar = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; sitio: string; aviso: Bi | null; entrega: { mi: number; fee: number; min: number; fuera: boolean } | null /* con el envío según la distancia */ };
 export type DiaPagar = { fecha: string; dia: { es: string; en: string }; lleno: boolean; quedan: number | null; horas: string[] };
 export type DatosPagar = {
   es: boolean; m: MenuFicha; vacio: boolean; lines: Linea[]; volver: () => void; aqui: string;
@@ -23,6 +24,9 @@ export type DatosPagar = {
   cuando: string; whenL: string; whenSub: string; chips: { l: string; v: string }[]; elegirCuando: (v: string) => void; hastaL: string | null; otroDia: boolean; elegirOtro: (on: boolean) => void; canOrd: boolean; hoyF: string /* hoy en el reloj del negocio */; mirarDias: (on: boolean) => void; soloAntes: boolean; millas: number | null;
   fechas: { cargando: boolean; error: string | null; dias: DiaPagar[]; diaE: string | null; diaOk: DiaPagar | null; horaOk: string | null; horas: { h: string; t: string; llena: boolean }[]; elegirDia: (d: string) => void; elegirHora: (h: string) => void; paraE: string | null; cancela: string | null; contesta: string | null; err: string | null; mezcla: boolean };
   parada: { par: ParadaVista; paradas: ParadaVista[]; hp: HorasParada | null; local: boolean; elegir: (id: string | null) => void } | null;
+  /* El envío según la distancia, de la dirección elegida (null: sin interruptor, sin tramos o sin distancia). falta: lo que falta para el mínimo cuando es lo único que impide enviar. */
+  tramos: { mi: number; hasta: number; fee: number; min: number; gratis: number; falta: number; fuera: boolean; lista: Tramo[] } | null;
+  llenas: { l: string; v: string }[] /* las horas de hoy sin sitio en la cocina */; cocina: "corre" | "nada" | null /* «lo antes posible»: se corre o ya no queda sitio */; horaMal: string | null;
   fuera: string | null; bloqueo: string; aviso: string | null; pct: string | null;
   drop: DropPref["drop"]; setDrop: (d: DropPref["drop"]) => void; at: string[]; togAt: (k: string) => void; AT: { k: string; l: string }[]; nota: string; setNota: (s: string) => void; guardar: boolean; setGuardar: (b: boolean) => void;
   propina: { ops: { k: string; l: string; c: number }[]; k: string; c: number; elegir: (k: string) => void; otra: string; ponerOtra: (t: string) => void; mal: (t: string) => string | null; dd: boolean } | null;
@@ -30,7 +34,7 @@ export type DatosPagar = {
   alergias: { atiende: boolean } | null; alergia: AlergiaEscrita; setAlergia: (v: AlergiaEscrita) => void;
   edad: { vigente: boolean | null; fecha: string; setFecha: (v: string) => void; confirma: boolean; setConfirma: (v: boolean) => void; err: string | null; pagoAlc: boolean; quitar: () => void } | null;
   rechazo: { t: string; nombres: string[]; quitar: (() => void) | null; recoger: (() => void) | null; tarjeta: (() => void) | null } | null;
-  error: { msg: string; menu: boolean; aqui?: true } | null; sinPedidos: boolean; cerrado: { t: string; s: string | null }; corregir: (() => void) | null; soloP: string; aRecoger: (() => void) | null;
+  error: { msg: string; menu: boolean; aqui?: true; precio?: true /* cambió el precio: se dice junto al botón */ } | null; sinPedidos: boolean; cerrado: { t: string; s: string | null }; corregir: (() => void) | null; soloP: string; aRecoger: (() => void) | null;
   pago: { modo: ModoTarjeta; pk: string | null } | null; conTarjeta: boolean; hayTarjeta: boolean; hayEfectivo: boolean; elegirPago: (k: "card" | "cash") => void; tarjetas: Tarjeta[]; tarjeta: Tarjeta | null; declinada: string | null; usar: (t: Tarjeta, nueva?: Tarjeta) => void; hoja: boolean; setHoja: (b: boolean) => void; notaTarjeta: string;
   cupon: { puesto: { code: string; off: number } | null; en: string; escribe: (s: string) => void; err: string; busca: boolean; aplicar: () => Promise<boolean>; quitar: () => void };
   k: { sub: number; envio: number; propina: number | null; imp: number; servicio: number; pequeno: number; total: number; explica: string };

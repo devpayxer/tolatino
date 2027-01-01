@@ -96,6 +96,7 @@ export type PEstado = {
   encargos: { on: boolean; efectivo: boolean; entrega: boolean }; // P-2 · toma encargos (aunque esté cerrado, en pausa o pasado el último pedido), si se pagan en efectivo al recoger y si los entrega (P-2b)
   camion: { solo: boolean /* todo lo que vende sale en sus paradas */; paradas: ParadaVista[] } | null; // C-9 · un camión con paradas (lib/camion.ts)
   demora: number | null; // C-4b · minutos que se corre «lo antes posible» porque la cocina está llena (ya sumados); null = ahora no hay sitio: solo con hora
+  llenas?: { pick: PSlot[]; dlv: PSlot[] }; // C-4b · las horas que salieron de slots y slotsD por estar llenas: la pantalla nueva las enseña apagadas. No se pueden pedir
   otraPersona: boolean; // C-7a · se puede pedir para otra persona
   propinaRecoger: boolean; // C-7a · se puede dejar propina al recoger, con tarjeta
   otroDia: { fecha: string; dia: Bi; corto: Bi; modos: ("delivery" | "pickup")[] } | null; // F-1 · recibe pedidos para otro día (el primero con sitio), con las formas de ese día
@@ -388,6 +389,7 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
   // C-4b · Con tope por franja: las horas llenas no se ofrecen y «lo antes posible» dice la primera con sitio.
   const cierre = R.find(([a, z]) => a <= est.now && est.now < z)?.[1] ?? null, FH = est.canOrd ? await franjasHoy(db(), { negocio, hoy: b.hoy, tz: b.tz, listo: est.now + est.readyMin, hasta: cierre, horas: [...est.slots, ...est.slotsD].map((s) => hm2m(s.v)), camino: b.travel_min }) : null;
   if (FH) {
+    est.llenas = { pick: est.slots.filter((s) => FH.llenas.has(hm2m(s.v))), dlv: est.slotsD.filter((s) => FH.llenasD.has(hm2m(s.v))) };
     est.slots = est.slots.filter((s) => !FH.llenas.has(hm2m(s.v))); est.slotsD = est.slotsD.filter((s) => !FH.llenasD.has(hm2m(s.v))); est.demora = FH.demora;
     if (FH.demora) { est.readyMin += FH.demora; if (est.dlv) est.dlv = { ...est.dlv, d1: est.dlv.d1 + FH.demora, d2: est.dlv.d2 + FH.demora }; }
   }
@@ -559,6 +561,14 @@ export async function dirEntrega(c: Q, userId: string, negocio: string, zona: nu
   return a ? { id: a.id, label: a.label, street: a.street, apt: a.apt, zip: a.zip, mi: a.mi, dentro: a.mi != null && a.mi <= zona, drop: a.drop_pref } : null;
 }
 
+/* La distancia de cada dirección guardada a este negocio (la misma cuenta de dirEntrega), para decir al lado su envío y su mínimo. Solo lectura y solo las suyas. */
+export async function millasDeMisDirecciones(c: Q, userId: string, negocio: string): Promise<Map<string, number>> {
+  const r = await c.query<{ id: string; mi: number }>(
+    `select a.id::text, round((st_distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float as mi from user_addresses a, businesses b
+      where a.user_id = $1 and a.removed_at is null and a.geo is not null and b.id = $2 and b.geo_publico is not null`, [userId, negocio]);
+  return new Map(r.rows.map((x) => [x.id, x.mi]));
+}
+
 /* ── Enviar el pedido ── */
 
 export type LineaIn = { item: string; ch: Record<string, number[]>; k?: Record<string, string[]>; q: number; nota?: string;
@@ -588,6 +598,7 @@ export type PedidoIn = {
 export type PedidoOut = { ok: true; numero: string; sinAlergia?: true } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
   edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown };
   apertura?: { fecha?: boolean; item?: string };             // F-1 · qué corregir de un pedido para otro día
+  hora?: true;                                               // C-4b · la hora (o «lo antes posible») se quedó sin sitio en la cocina
   listo?: number;                                            // C-4b · la cocina está llena: estaría listo a esta hora (minutos del día); la pantalla la enseña y vuelve a enviar con ella
   recibe?: true;                                             // C-7a · los datos de quien recibe: hay que corregirlos
   parada?: true;                                             // C-9 · esa parada o esa hora ya no: hay que elegir otra
@@ -846,7 +857,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // C-4b · El tope por franja, con el candado del negocio y ANTES de retener. Una hora elegida no se mueve; «lo antes posible» pasa a la primera con sitio, y si es más tarde de lo que la persona vio, se le enseña.
     const listoPide = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra, nPlatos = Math.max(1, L.reduce((a, x) => a + x.q, 0));
     const FR = E ? null : await franjaPara(c, { negocio: b.id, hoy: b.hoy, tz: b.tz, listo: listoPide, platos: nPlatos, fijo: programado != null, hasta: R.find(([a, z]) => a <= est.now && est.now < z)?.[1] ?? null });
-    if (FR && !FR.ok) { await c.query("rollback"); const x = programado != null ? LLENA_HORA : LLENA_HOY; return no(x.es, x.en); }
+    if (FR && !FR.ok) { await c.query("rollback"); const x = programado != null ? LLENA_HORA : LLENA_HOY; return no(x.es, x.en, { hora: true }); }
     const listoMin = FR?.listo ?? listoPide;
     if (listoMin > listoPide && !(Number(p.listo) >= listoMin)) { await c.query("rollback"); return no(`La cocina está llena: estaría listo a las ${hora(listoMin)}. Confírmalo o elige otra hora.`, `The kitchen is full: it would be ready at ${hora(listoMin)}. Confirm or pick another time.`, { listo: listoMin }); }
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
@@ -957,7 +968,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (X) return no(X.es, X.en, { encargo: { fecha: (e as { hint?: string }).hint === "encargo_lleno" } });
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
     const FE = errorFranja(e);
-    if (FE) return no(FE.es, FE.en);
+    if (FE) return no(FE.es, FE.en, { hora: true });
     const RE = errorRecibe(e);
     if (RE) return no(RE.es, RE.en, { recibe: true });
     const G = errorAlergia(e);

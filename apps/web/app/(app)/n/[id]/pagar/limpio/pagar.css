@@ -6,3 +6,9 @@
 /* El mapa de Recoger llena su caja, sin la línea vacía del nombre: 180 en el teléfono y 220 (lo que cubren las teselas) en la computadora. */
 [data-lc] .lf-gru>.lf-mapa [data-pieza=mini-mapa]>div>div:first-child:not(:last-child){display:none!important}[data-lc] .lf-gru>.lf-mapa [data-pieza=mini-mapa]>div>div{height:180px!important}
 @media(min-width:1024px){[data-lc] .lf-gru>.lf-mapa{height:220px}[data-lc] .lf-gru>.lf-mapa [data-pieza=mini-mapa]>div>div{height:220px!important}}
+/* El envío según la distancia: el mínimo va debajo del tramo, y «Cambiar a recoger» separado de su explicación. */
+[data-lc] .pg-tramos .lf-kv small{display:block}
+[data-lc] .pg-tramos .lf-kv>span>b{font-size:14px}
+[data-lc] .pg-arriba{margin-top:12px}
+[data-lc] .lf-barra>[data-precio-cambio]{margin:0 0 8px}
+[data-lc] .lf-solo-c>[data-precio-cambio]{margin:10px 0}
