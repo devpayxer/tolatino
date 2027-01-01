@@ -37,7 +37,7 @@ export function Publicacion({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, o
   const vota = (v: 1 | -1) => (e: React.MouseEvent<HTMLButtonElement>) => { salta(e.currentTarget.firstElementChild); onVote?.(v); };
   return (
     <article className={`lc-pub${full ? " lc-full" : ""}`} data-pub={p.id} data-screen-label={full ? "APP-COM-POST · publicación" : "Comunidad · publicación"}>
-      {p.fijada ? <p className="lc-pfi"><Ic n="pin" s={16} />{p.kind === "pregunta" ? E2("Pregunta de la semana", "Question of the week") : E2("Fijada", "Pinned")}</p> : null}
+      {p.fijada ? <p className="lc-pfi"><Ic n="pin" s={16} />{p.kind === "pregunta" ? E2("Pregunta de la semana, fijada", "Question of the week, pinned") : E2("Fijada", "Pinned")}</p> : null}
       <header>{onAuthor ? <button type="button" className="lc-pqu" onClick={onAuthor}>{quien}</button> : <div className="lc-pqu">{quien}</div>}{onMenu ? <button type="button" className="lc-red" aria-label={E2("Opciones", "Options")} onClick={onMenu}><Ic n="pts" /></button> : null}</header>
       {p.estado === "hidden" ? <div className="lc-peli" role="note"><p><Ic n="ale" s={20} /><span><b>{E2("Ocultamos tu publicación.", "We hid your post.")}</b> {E2("Solo tú la ves.", "Only you can see it.")}{p.motivo ? ` ${E2("Motivo", "Reason")}: ${motivoBi(p.motivo)[es ? "es" : "en"].replace(/^\p{Lu}(?=\p{Ll})/u, (l) => l.toLowerCase()).replace(/\.$/, "")}.` : ""}</span></p>{p.mia ? <div><a className="lc-b1" href={`/cuenta/moderacion?k=com_post&id=${p.id}`}>{E2("Apelar", "Appeal")}</a></div> : null}</div> : null}
       {p.kind === "pregunta" && p.resuelta ? <Pildora c="ok">{E2("Resuelta", "Solved")}</Pildora> : null}

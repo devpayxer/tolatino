@@ -27,6 +27,7 @@ import type { EnPersona } from "./pago-local";
 import { tarifaDe } from "./tarifa";
 import { direccionCita, lugarCita, type DirVista, type LugarVista } from "./lugar-auto";
 import { cantidadMedidaDe, precioVivo, type CantMedida } from "./oficios-texto";
+import { diaBi } from "./dos-idiomas";
 
 /* Citas en el panel del negocio (Panel v2 · reqRow/detBlocks k='cita', Hoy y Clientes). El servidor decide el estado:
    antes de leer se vencen las que nadie contestó. Con sillas rentadas cada barbero ve las suyas y el dueño todas. */
@@ -171,8 +172,8 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   // S-121 · Pasada la cita, su total tampoco: con seguro es cero y sin seguro no.
   if (r.salud && !r.viva) r.total = 0;
   if (r.tapada) Object.assign(r, { det: r.salud ? { rubro: "salud" } : {}, nota: null, total: 0, fotos: [], ee: null, pago: null, pfallo: null, devuelto: 0, lp_falta: null, eta_ymd: null, falto: null });
-  const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
-    `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
+  const tl = (await db().query<{ kind: string; note: Bi | null; ymd: string; h: string }>(
+    `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'YYYY-MM-DD') as ymd, to_char(e.at at time zone $2, 'FMHH12:MI AM') as h from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
     .filter((e) => !((soloLectura() || !r.viva) && r.salud && e.kind === "declined" && r.st !== "no") && !(r.tapada && !LO_QUE_SALE.has(e.kind)) && !(r.tapada && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro
   const K: Record<string, Bi> = {
     sent: { es: "Pidió la cita", en: "Booking requested" }, accepted: { es: "Confirmada", en: "Confirmed" }, declined: { es: "No se pudo", en: "Declined" }, expired: { es: "Venció sin respuesta", en: "Expired without reply" },
@@ -205,7 +206,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done", "nos"].includes(r.st) ? "confirmed" : r.st, r.pago, r.pfallo), devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true && !r.tapada } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
-    tl: tl.map((e) => ({ t: (r.tapada ? null : ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en }, ...(pasoDelCobro(e.kind, e.note) ? { cobro: true as const, ...(!pasoDelCobro(e.kind, null) && K[e.kind] ? { sin: K[e.kind] } : {}) } : {}) })),
+    tl: tl.map((e) => ({ t: (r.tapada ? null : ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: `${e.h} · ${diaBi(e.ymd).es}`, en: `${e.h} · ${diaBi(e.ymd).en}` }, ...(pasoDelCobro(e.kind, e.note) ? { cobro: true as const, ...(!pasoDelCobro(e.kind, null) && K[e.kind] ? { sin: K[e.kind] } : {}) } : {}) })),
     cuenta: r.tapada ? null : await cuentaCita({ negocio }, numero),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),

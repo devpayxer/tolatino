@@ -20,6 +20,7 @@ import { topePersona } from "./tope-persona";
 import { cfgSql } from "./config";
 import { cargoSiCancela, disputarGarantia, garantiaEncendida, guardarGarantia, ofreceGarantia, pideGarantia, tarjetaParaGarantia, terminos, vistaGarantia, type AceptaGarantia, type AjustesGarantia } from "./mesa-garantia";
 import { usd as money } from "./dinero-comun";
+import { diaBi } from "./dos-idiomas";
 
 /* Reservación de mesa (Fase 2 · bloque 2e; prototipo neg-rsv.js TLRsv y rsvVals / rsvDetVals / rsvStVals; Panel v2
    Lo que vendes › Reservaciones). La disponibilidad es real: las mesas de cada área por tamaño (menos las que no se
@@ -517,13 +518,13 @@ export async function vencerMesas(f: { negocio?: string; userId?: string; numero
    contestó la solicitud (rsv_exp) o el cliente no contestó la otra hora que le propusieron (rsv_alt_fin). Una mesa no cobra ni retiene nada en la app (pay_mode «none»,
    sin depósito): no hay retención que soltar, y el texto lo dice así. Respeta «Avísame por SMS» del cliente (Detalles); el restaurante, sin SMS, y su grupo «reservas». */
 async function avisarMesaVencida(numero: string, porAlt: boolean) {
-  const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null; dia: string; dia_en: string; hora: string; sms: boolean }>(
-    `select o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia,
-            to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora, coalesce((o.details->>'sms')::boolean, true) as sms
+  const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null; ymd: string; hora: string; sms: boolean }>(
+    `select o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as ymd,
+            to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora, coalesce((o.details->>'sms')::boolean, true) as sms
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id where o.number = $1 and o.kind = 'table' and o.status = 'expired'`, [numero])).rows[0];
   if (!o) return;
   const { avisar, avisarNegocio } = await import("./avisos");
-  const dia: Bi = { es: o.dia, en: o.dia_en };
+  const dia: Bi = diaBi(o.ymd);
   await Promise.allSettled([
     avisar(o.uid, porAlt ? "rsv_alt_fin" : "rsv_exp", { negocio: o.negocio, num: numero, dia, hora: o.hora }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms }),
     avisarNegocio(o.biz, porAlt ? "biz_rsv_alt_fin" : "biz_rsv_exp", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia, hora: o.hora }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] }),
@@ -532,11 +533,11 @@ async function avisarMesaVencida(numero: string, porAlt: boolean) {
 
 /* C-11a · Al restaurante: qué pasó con la otra hora que propuso para una mesa confirmada (la aceptó, prefiere la suya o no contestó). `hora` es la que vale ahora. */
 export async function avisarRespuestaMesa(numero: string, tpl: "biz_rsv_prop_ok" | "biz_rsv_prop_no" | "biz_rsv_prop_fin" | "biz_rsv_cx" | "biz_rsv_tarde", mas: import("./aviso-dinero").VarsNegocio = {}) {
-  const o = (await db().query<{ biz: string; cliente: string | null; dia: string; dia_en: string; hora: string }>(
-    `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en,
+  const o = (await db().query<{ biz: string; cliente: string | null; ymd: string; hora: string }>(
+    `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as ymd,
             to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora
        from operations o join cities c on c.id = o.city_id join users u on u.id = o.user_id where o.number = $1 and o.kind = 'table'`, [numero])).rows[0];
-  if (o) await (await import("./avisos")).avisarNegocio(o.biz, tpl, { ...mas, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: { es: o.dia, en: o.dia_en }, hora: o.hora }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
+  if (o) await (await import("./avisos")).avisarNegocio(o.biz, tpl, { ...mas, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: diaBi(o.ymd), hora: o.hora }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
 }
 
 /* ── El estado de una reservación (APP-NEG-RESERVA-ESTADO): solo quien la hizo ── */
