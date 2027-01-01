@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803 en marcha desde las 16:41 UTC; la anterior, 53113886390, en verde.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
-- Siguiente libre: fila **MX**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **MZ**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -41,7 +41,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - **24:** carril «Paquete 24», rama `claude/carril-paquete-24` (sale de la rama de la que organiza, así que lleva también estos documentos). Lleva los ajustes del fundador a las pantallas del cliente, las cinco pruebas del interruptor, las fechas de los avisos y las dos demos que no cargan (LAUNCH).
 - Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
 
-- **Ajustes del 1 ene (MT):** la flecha de volver y la cabecera siempre visible; carril `claude/carril-volver-cabecera`, va en la 24.
+- **Ajustes del 1 ene (MT):** la flecha de volver y la cabecera siempre visible (OK a las capturas, MX: se extiende a todas las pantallas del cliente); carril `claude/carril-volver-cabecera`, va en la 24.
 
 ## Comparaciones modelo | construido
 Panel https://claude.ai/artifact/EhLuNkm6PrN1YQJo2qoJWr · 1 https://claude.ai/artifact/5g8hkLrvy2t2Wqi6hQQz7J · 2 y 5 https://claude.ai/artifact/GQqbGwkSBHCKs3YQGGGxTC · 3 https://claude.ai/artifact/5LPqKQ9mUfnQK1HQkzQ7gc · 4 y 7 https://claude.ai/artifact/Vb3nNN3g14ncNMqMsAb3Z1
@@ -49,7 +49,7 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 
 ## Lo que sigue
 1. La 24: el carril la prepara, Integración la verifica y la sube.
-2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 1b, el pedido en camino, MW, por dibujar). Después, recorrido final de Comida.
+2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino y recoger, MW, por dibujar). Después, recorrido final de Comida.
 3. Belleza (KY, dos partes) y paquetes 2 a 4 del panel (con los ajustes de MO en una tanda). Cada uno en sesión nueva.
 
 ## Lo que espera al fundador (de uno en uno, sin prisa)
