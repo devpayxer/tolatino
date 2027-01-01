@@ -51,7 +51,7 @@ Enlaces: [seguimiento](https://mobbin.com/flows/015ab754-ffcf-4132-aea4-68e7564a
 Segunda (Starbucks): al revisar se eligen local, cómo y **hora en tramos de 5 min**; el local sin pedidos en línea lo dice en la lista ([pedir](https://mobbin.com/flows/30c612e8-4852-4924-bce3-69db5fb4e4d4) · [cambiar hora](https://mobbin.com/flows/f8adebc9-5f40-496e-a27e-9276ecbf726a)).
 Enlaces: [recoger](https://mobbin.com/flows/dcda7c8c-33cb-411a-b40f-28899d2de6e9) · [marcar recogido](https://mobbin.com/flows/f64c31f4-6be9-41e4-99b5-3010cac04401).
 **Copiar:** dos botones con jerarquía (enseñar, y luego «ya lo recogí») y la confirmación; transporte a pie o en carro.
-**No copiar:** tarjetas regalo y reservas metidas en el seguimiento. «Cambiar a recoger y te devolvemos el envío» ([ver](https://mobbin.com/screens/2f653571-3779-4c6a-b6f8-16670bb8aef5)) solo aplica hoy si se queda sin repartidor; ofrecerlo siempre es **nuevo**.
+**No copiar:** tarjetas regalo y reservas metidas en el seguimiento. «Cambiar a recoger y te devolvemos el envío» ([ver](https://mobbin.com/screens/2f653571-3779-4c6a-b6f8-16670bb8aef5)) solo aplica hoy si se queda sin repartidor; ofrecerlo antes de cancelar ya está decidido (**NG**).
 **No visto:** el lado del local al entregar; la pantalla que sale al tocar «enseñar».
 
 ## 4. Ayuda y devolución (DoorDash, por fin con resultado parcial)
@@ -70,7 +70,7 @@ Enlaces: [reportar un problema](https://mobbin.com/flows/2cc3e0a4-2c39-4d3b-a8a8
 Uber Eats: solo entrada (detalle del pedido con «Pedir ayuda», [ver](https://mobbin.com/flows/1906a8be-096d-49be-8060-f4b0a729efa1)). Instacart: ayuda con tarjetas por pedido y preguntas bajo cada una ([ver](https://mobbin.com/screens/ef948120-9008-43ad-924a-37fb5c8e26f6)); artículos devueltos con el precio tachado ([ver](https://mobbin.com/flows/dc0442e7-46e4-46b7-aff0-db08f9706f47)).
 **Copiar:** resultado con monto, destino y fecha, uno por devolución; el «no» con su motivo concreto; motivos cortos según el estado del pedido; el renglón del recibo en $0 con el precio tachado.
 **No copiar:** límite de 24 h (chocaría con los 7 días de «No me llegó»); crédito en vez de dinero (NA devuelve a la tarjeta); texto obligatorio además de la foto (NA pide foto, no texto); el chat como único camino.
-**No visto / no hallado:** elegir platos y cantidad que faltan, y la devolución aprobada por ese motivo, en DoorDash, Uber Eats e Instacart. No hallado.
+**No visto / no hallado:** elegir lo que falta en DoorDash, Uber Eats e Instacart. Sí salió en 7-Eleven y Walmart: sección 4b.
 
 ## 5. Cancelar un pedido (mejor: Instacart)
 | Nº | Pantalla | Arriba / medio / abajo | Botón principal | Después |
@@ -128,3 +128,18 @@ Enlaces: [Chick-fil-A](https://mobbin.com/flows/72726d2f-bbe5-40ef-8661-ce0bd45c
 **Copiar:** la puerta «para un grupo» junto a Entrega/Recoger y el filtro por número de personas.
 **No copiar:** carrito directo para eventos: el nuestro es pedir propuesta (C1–C5).
 **No visto:** personas, fecha, depósito, cambios y confirmación. No hallado.
+
+## 4b. Escoger lo que falta o llegó mal (visto con búsqueda profunda)
+| Nº | Pantalla | Qué muestra | Botón | Después |
+|---|---|---|---|---|
+| 1 | Artículos (7-Eleven) | casilla «todo el pedido» y una por artículo; bajo cada uno, lo ya marcado | tocar un artículo | 2 |
+| 2 | Qué pasó, por artículo (hoja) | **cuántos**, con − y +; equivocado, falta, calidad, dañado | «Guardar» | vuelve a 1; luego «Continuar» |
+| 3 | Contar y foto (7-Eleven) | texto y una foto obligatoria | «Enviar» | no visto |
+| 4 | Revisar (Walmart) | artículo, motivo y **cuánto vuelve** por partes: subtotal, envío, impuesto | «Enviar» | 5 |
+| 5 | Resultado (Walmart) | «tu dinero va en camino», no hay que devolver el artículo, monto | «Listo» | el historial dice la fecha y el plazo del banco |
+
+Enlaces: 7-Eleven [reportar](https://mobbin.com/flows/4d23bdc2-dde5-4f4b-bfb7-e76c70049093), [artículos](https://mobbin.com/screens/082a231c-1468-480a-8d09-cb8d959cffbe), [cancelar](https://mobbin.com/flows/bb07080b-3fcc-455a-af25-918e5ffced92) · Walmart [pedir devolución](https://mobbin.com/flows/de9e4f96-1ace-4ba9-94cd-39383fe3a125).
+**Copiar:** 1, 2, 4 y 5 en ese orden; se ve el monto **antes** de enviar. **No copiar:** ofrecer primero crédito por ser más rápido (NA).
+
+## 2b. El pedido en la pantalla bloqueada (**nuevo**, sin decidir)
+- Gojek: con el teléfono bloqueado se ven la hora, el local, «casi llega» y la barra ([ver](https://mobbin.com/screens/9dfe946f-6d0d-42eb-ac25-398e9651e66c)). Necesita código propio de iPhone y Android: pedir OK y costo; no entra en la 1b.

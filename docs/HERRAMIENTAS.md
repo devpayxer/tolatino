@@ -205,6 +205,8 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
 
 ## Mobbin: ver cómo lo hacen las grandes apps (1 ene, NE)
 - Conector ya puesto en la cuenta. `search_flows` = recorridos enteros (reservar, pedir ayuda); `search_screens` = pantallas sueltas. Se pregunta en inglés y nombrando la app («Booksy booking an appointment»).
-- En `search_screens` se usa `mode: standard`; `deep` gasta créditos del mes. Con 3 o 4 resultados basta: cada imagen ocupa memoria de la sesión.
+- **Todo lo que trae:** pantallas y recorridos de apps (`ios`) y de web (`web`: sirve para paneles de negocio); elementos sueltos (barra de pasos, hoja, filtros) pidiéndolos en `search_screens`; partes de páginas públicas con `search_sections` (portada, precios, preguntas); colecciones y comentarios. «Site» y «UI Elements» de su página son esto mismo. Las animaciones y el historial de versiones solo se ven en mobbin.com.
+- **Colecciones del fundador** (privadas, las ve en su teléfono): Comida, Belleza y Tiendas. Ahí se guarda lo mejor de cada estudio (`save_content`); una por categoría nueva. Si él guarda o comenta algo, se lee con `get_collection_contents` antes de dibujar.
+- En `search_screens` se empieza con `mode: standard`. Si no aparece, `deep`: entiende la frase y encontró lo que la normal no, pero gasta créditos del mes (unos 5 de 300). Con 3 o 4 resultados basta: cada imagen ocupa memoria de la sesión.
 - Se miran las imágenes, no los títulos; solo llega una muestra de cada recorrido, así que no se afirma lo que no se vio. Se cita el enlace `mobbin_url`.
 - **Nunca** se sube al repo una imagen ajena, ni se escriben en la búsqueda datos del proyecto. Está Booksy, Fresha, Uber Eats y DoorDash; Toast no.

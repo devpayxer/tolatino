@@ -123,3 +123,7 @@ Mejor: **Target** ([volver a pedir](https://mobbin.com/screens/f0728b43-beb5-418
 4. Barra de 4 pasos, contador de recogidos, cambio con respuestas de un toque.
 5. «Devolver» en el historial, con los tres pasos explicados.
 6. Enviado con guía y transportista; devolución con máximo disponible.
+
+## 5b. La devolución por dentro (Walmart, visto después)
+Pedido → «Iniciar devolución» → artículo y motivo (dañado, vencido, falta, mala calidad), nota opcional → revisar con monto por partes y a dónde vuelve → confirmado: dinero en camino y si hay que regresar el artículo ([ver](https://mobbin.com/flows/de9e4f96-1ace-4ba9-94cd-39383fe3a125)). **Copiar** el orden y el monto antes de enviar; las reglas son las nuestras (FL).
+Panel: Etsy abre con «lo urgente» (pedidos atrasados, para enviar hoy, mensajes) antes que las cifras ([ver](https://mobbin.com/screens/eae6c5dc-be47-4eba-95d3-fc23402e92c9)).

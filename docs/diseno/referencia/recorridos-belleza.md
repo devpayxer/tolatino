@@ -117,3 +117,7 @@ Mejor: **Fresha** (web).
 - Clienta: escribir reseña y subir fotos; pagar el resto y dar propina desde su teléfono; recibo; aviso y confirmación de la lista de espera; «Ya llegué» o «voy tarde».
 - Negocio: ficha de clienta con notas, fórmula e historial; agenda en teléfono; ajustes de la regla de cancelar y del depósito; fila sin cita con espera; crear paquetes; cierre del día por persona.
 - Lado de quien renta una silla: nada en ninguna app.
+
+## 6b. Ficha de clienta (no hay de salón; se vio en otras)
+- Square ([ver](https://mobbin.com/screens/b57097e2-8cd4-46db-a47a-c655400446b1)): lista a la izquierda y ficha al lado: visitas, contacto, notas y archivos con recordatorio. Sweatpals ([ver](https://mobbin.com/screens/1ef91d43-2a03-46ad-9cda-ab9162448089)): última visita y total gastado arriba; nota con quién la escribió y cuándo. Calendly ([ver](https://mobbin.com/screens/099b5b59-4ecc-4445-8a93-e7609d8bd953)): todo en una línea de tiempo.
+- **Copiar:** última visita y próxima cita arriba, nota con autor y fecha, línea de tiempo de citas. Teléfono y nombre según MY (permiso «Clientes»). Fórmulas de color: no halladas.
