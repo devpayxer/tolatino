@@ -9,7 +9,7 @@ con su comparación, manda lo de ahí. **Una a la vez (NL): Comida hasta cerrarl
 
 | Orden | Categoría | Cliente | En Mobbin | Panel del negocio | Estado |
 |---|---|---|---|---|---|
-| 1 | Comida y Bebidas | DoorDash, Uber Eats | sí | DoorDash Merchant, Uber Eats Manager (no están; por su ayuda) | negocio hecho: 86 procesos; cliente en curso |
+| 1 | Comida y Bebidas | DoorDash, Uber Eats | sí | DoorDash Merchant, Uber Eats Manager (no están; por su ayuda) | inventarios hechos (118 cliente, lista de Mobbin agotada; 86 negocio); orden en `docs/diseno/plan/comida-cierre.md` |
 | 2 | Belleza y Salud | Fresha, Booksy | sí | Fresha (sí, en web), Booksy Biz | inventarios hechos (91 negocio, 84 cliente; no agotan Mobbin); espera a que cierre Comida (NL) |
 | 3 | Tiendas | Instacart, Walmart, SHEIN | sí | Shopify (sí), Square | recorridos hechos; inventario pendiente |
 | 4 | Mercados y Bodegas | Instacart, Uber Eats (súper) | sí | Shopify, Instacart para tiendas (?) | pendiente |

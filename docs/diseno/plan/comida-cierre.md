@@ -8,7 +8,7 @@ Borrador de la sesión que organiza: el orden y lo marcado «propuesta» los apr
 | | Qué | Filas | Estado |
 |---|---|---|---|
 | 1 | Pedir mejor; el negocio (cocina, cierre, informes, tope, tramos, clientes) | C-29, 33, 41, 46, 79; N-35 a 37, 44, 67, 78, 79 | aprobados (MV, MY) |
-| 1b | En camino, recoger, entregado, calificar | C-56, 58 (no), 71, 77, 99; N-42 | esperando OK |
+| 1b | En camino, recoger, entregado, calificar | C-56, 71, 77, 99, 117; N-42 | esperando OK |
 | 1c | Ayuda, devolución al instante, recoger antes de cancelar | C-73, 74, 68; N-58, 59 | dibujándose |
 | Mesa | QR con tarjeta guardada (ND) | C-37; N-71 | rehacer con ND |
 | Eventos | Catering, chef y barra | C-38; N-72 | falta |
@@ -31,11 +31,11 @@ Cada motor de dinero o permisos lleva antes su página de plan, su guardián y s
 
 ## 3. Lo nuevo de los inventarios: propuesta
 **Antes de abrir, por valor:**
-- Cliente: código del portón y aviso de apartamento (C-9); cambiar indicaciones o dirección ya enviado (C-64); segundos para arrepentirse (C-55); pedidos anteriores en Comida (C-11); mis cupones a la vista (C-48); compartir el seguimiento (C-63); ofrecer otros si no contestan (C-97); traducir el chat del repartidor (C-95); cambiar la tarjeta con el pedido en curso (C-96); recuperar la cuenta con el correo (C-5; permisos, en todas las categorías).
+- Cliente: código del portón y aviso de apartamento (C-9); cambiar indicaciones o dirección ya enviado (C-64); segundos para arrepentirse (C-55); pedidos anteriores en Comida (C-11); mis cupones a la vista (C-48); compartir el seguimiento (C-63); ofrecer otros si no contestan (C-97); traducir el chat del repartidor (C-95); cambiar la tarjeta con el pedido en curso (C-96); recuperar la cuenta con el correo (C-5; permisos, en todas las categorías); «se piden juntos» (C-112); sordera o cómo contactarme (C-115, dato personal).
 - Negocio: ticket e impresión (N-36; el dibujo está en la parte 4); pausa sola y llamada si no contestan (N-23, 32); descuentos propios con tope (N-63); estado de cuenta mensual y dónde está el 1099-K (N-75, 76); «te falta para vender» y pedido de prueba (N-7); enlace «Pedir» para su web e Instagram (N-70); combos y libras cobrando (N-11, C-22).
 
-**Después de abrir (propuesta; decide el fundador, todo junto):** mapa de recoger cerca (C-15), foto de la puerta (C-32), El Compa que recomienda (C-92), repetir por semana (C-103), escanear tarjeta (C-104), gustos (C-105), 2 pasos del cliente (C-108), familia y trabajo (C-53, 54), modo oscuro (C-88), fidelidad propia (N-68), calidad de la tienda (N-80), anuncios por clic e informe de promos (N-64, 65), campañas a clientes (N-69), varias sucursales juntas (N-83), reseñas con código (N-62).
-**Hacer no, o poco valor (propuesta):** prioritario (C-30), adorno de regalo (C-34), listas propias (C-81), voz del teléfono (C-89), calorías (C-106), recorrido de videos (C-107), varias cuentas (C-109), pedir por texto (C-110), zonas dibujadas (N-45).
+**Después de abrir (propuesta; decide el fundador, todo junto):** mapa de recoger cerca (C-15), foto de la puerta (C-32), El Compa que recomienda (C-92), repetir por semana (C-103), calificar cada plato (C-111), enseñar qué ve de mí el repartidor (C-114), escanear tarjeta (C-104), gustos (C-105), 2 pasos del cliente (C-108), familia y trabajo (C-53, 54), modo oscuro (C-88), fidelidad propia (N-68), calidad de la tienda (N-80), anuncios por clic e informe de promos (N-64, 65), campañas a clientes (N-69), varias sucursales juntas (N-83), reseñas con código (N-62).
+**Hacer no, o poco valor (propuesta):** prioritario (C-30), adorno de regalo (C-34), listas propias (C-81), voz del teléfono (C-89), calorías (C-106), recorrido de videos (C-107), programas de socios (C-118), verificar identidad fuera del alcohol (C-116), varias cuentas (C-109), pedir por texto (C-110), zonas dibujadas (N-45).
 **Ya se decidió que no o después, y NI pide mirarlo otra vez:** pedido en grupo (C-35), dos tiendas en un viaje (C-36), cambiar platos antes de cocinar (C-65), membresía (C-50), carritos entre aparatos (C-25), crédito o tarjetas de regalo (C-49), entrar con Apple o Google (C-3), PayPal y Venmo (C-42), anuncios en el pedido (C-93). Recomendado: no cambiar ninguna antes de abrir.
 
 ## 4. Lo que espera a otros (se deja listo y apagado)
