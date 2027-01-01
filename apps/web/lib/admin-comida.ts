@@ -79,7 +79,7 @@ export async function quitarAjusteComida(s: Staff, x: { negocio: string; que: st
     return { ok: true };
   });
   if (!r.ok) return r;
-  await (await import("./avisos")).avisarNegocio(x.negocio, "biz_ajuste_equipo", { ajuste: que === "tramos" ? { es: "Tu envío por distancia. Vuelve a tu precio único", en: "Your delivery by distance. Back to your single price" } : { es: "El tope de tu cocina cada 15 minutos", en: "Your kitchen’s limit every 15 minutes" }, motivo: m.m }, { href: `/panel/${x.negocio}/negocio` });
+  await (await import("./avisos")).avisarNegocio(x.negocio, "biz_ajuste_equipo", { ajuste: que === "tramos" ? { es: "Tu envío por distancia. Vuelve a tu precio único", en: "Your delivery by distance. Back to your single price" } : { es: "El tope de tu cocina cada 15 minutos", en: "Your kitchen’s limit every 15 minutes" }, motivo: m.m }, { href: que === "tramos" ? `/panel/${x.negocio}/entrega` : `/panel/${x.negocio}/vendes/pedidos` }); // donde se pone cada uno: Entrega, y Pedidos en línea
   return { ok: true };
 }
 

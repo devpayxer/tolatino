@@ -124,7 +124,7 @@ const rechaza = async (f) => { try { await f(); return null; } catch (e) { retur
     const quita = (s, que, m = 'Envío mal puesto') => AC.quitarAjusteComida(s, { negocio: B, que, motivo: m });
     ok(!(await quita(eq({ no: 'neg:retirar' }), 'tramos')).ok && !(await quita(eq({ id: DU }), 'tramos')).ok && !(await quita(eq({ c: ['abe'] }), 'tramos')).ok && !(await quita(eq(), 'tramos', '')).ok && !(await quita(eq(), 'zona')).ok, 'no quita un ajuste sin permiso, si es su negocio, de otra ciudad, sin motivo ni uno que no existe');
     ok((await quita(eq(), 'tramos')).ok && (await quita(eq(), 'tope')).ok, 'los quita'); n = await AC.comida360(eq(), B); ok(n.envio.tramos === null && n.envio.fee === 300 && n.tope === null, 'vuelve a su precio único y sin tope', n);
-    a = await q(`select body from notifications where user_id = $1::uuid and tpl = 'biz_ajuste_equipo' order by notifications.id`, [DU]); ok(a.length === 2 && /Envío mal puesto/.test(a[0].body) && !(await quita(eq(), 'tope')).ok, `el negocio se entera: «${a[0]?.body}»`, a);
+    a = await q(`select body, href from notifications where user_id = $1::uuid and tpl = 'biz_ajuste_equipo' order by notifications.id`, [DU]); ok(a.length === 2 && /Envío mal puesto/.test(a[0].body) && a[0].href === `/panel/${B}/entrega` && a[1].href === `/panel/${B}/vendes/pedidos` && !(await quita(eq(), 'tope')).ok, `el negocio se entera, y cada aviso abre donde se pone: «${a[0]?.body}»`, a);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     for (const f of antes) await q(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = $1`, [f.key, f.enabled, f.scope, f.cities]).catch(() => undefined);
