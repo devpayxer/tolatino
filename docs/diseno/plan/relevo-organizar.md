@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803 en marcha desde las 16:41 UTC; la anterior, 53113886390, en verde.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
-- Siguiente libre: fila **MZ**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **NA**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -49,7 +49,7 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 
 ## Lo que sigue
 1. La 24: el carril la prepara, Integración la verifica y la sube.
-2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino y recoger, MW, por dibujar). Después, recorrido final de Comida.
+2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino, recoger y entregado, y 1c, la ayuda, MW y MZ, por dibujar; pendiente del fundador: devolución al instante y quién la paga). Después, recorrido final de Comida.
 3. Belleza (KY, dos partes) y paquetes 2 a 4 del panel (con los ajustes de MO en una tanda). Cada uno en sesión nueva.
 
 ## Lo que espera al fundador (de uno en uno, sin prisa)
