@@ -35,12 +35,14 @@ export const CASOS = () => [
     { id: 'propuesta-barra', t: 'Barra sin alcohol', d: '', ...d('jugos') },
     { id: 'propuesta-semana', t: 'Chef cada semana', d: 'Sin depósito', ...d('sem') },
     { id: 'propuesta-cambio', t: 'Pedir un cambio', d: '', ...d('sabor', { e: 'prop' }), h: ['evcam'], hd: { num: 'EP-118' } },
-    { id: 'propuesta-vencio', t: 'La propuesta venció', d: '', ...d('sabor', { e: 'venc' }) }] },
+    { id: 'propuesta-vencio', t: 'La propuesta venció', d: '', ...d('sabor', { e: 'venc' }) },
+    { id: 'propuesta-retirada', t: 'El negocio la retiró', d: 'Ya no puede ese día', ...d('sabor', { e: 'reti' }) }] },
   { t: 'Apartar la fecha', i: 'tarj', l: [
     { id: 'pagar', t: 'El depósito', d: 'Con tu permiso para cobrar el resto', ...pg('sabor') },
     { id: 'pagar-todo', t: 'Todo, porque falta poco', d: '', ...pg('chimi') },
     { id: 'pagar-semana', t: 'Chef cada semana', d: 'Hoy no se cobra nada', ...pg('sem') },
     { id: 'pagar-nueva', t: 'Llegó otra propuesta mientras pagabas', d: 'Toca «Pagar»', ...pg('sabor', {}, {}, { caso: 'nueva' }) },
+    { id: 'pagar-retirada', t: 'La retiraron mientras pagabas', d: 'Toca «Pagar»', ...pg('sabor', {}, {}, { caso: 'reti' }) },
     { id: 'pagar-banco', t: 'La tarjeta no pasa', d: 'Marca el permiso y toca «Pagar»', ...pg('sabor', {}, { tars: [{ m: 'Visa', n: '0002', v: '05/27' }, { m: 'Visa', n: '4242', v: '08/28' }] }) }] },
   { t: 'Tu evento', i: 'cal', l: [
     { id: 'evento', t: 'Confirmado', d: 'Lo pagado, lo que falta y cuándo se cobra', ...d('sabor', { e: 'conf' }) },

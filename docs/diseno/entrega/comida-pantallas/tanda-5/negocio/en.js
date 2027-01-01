@@ -259,6 +259,24 @@ Ya no puedo|I can't anymore
 Cambiar la propuesta|Change the proposal
 sin pernil y 45 personas|no roast pork and 45 guests
 Leyó tu propuesta y pide un cambio|Read your proposal and wants a change
+Ese día ya llegaste a tu tope.|You've reached your limit that day.
+Retirar la propuesta|Withdraw the proposal
+La retiraste|You withdrew it
+Ese día ya lo tengo lleno|I'm already full that day
+Ese día ya no puedo|I can no longer do that day
+Me equivoqué en el precio|I got the price wrong
+Ya no la puede aceptar. No se cobra nada, y la app le enseña otros negocios.|They can no longer accept it. Nothing is charged, and the app shows them other businesses.
+18. Un día se llena con propuestas mandadas|18. A day fills up with proposals already sent
+El aviso, en Inicio|The notice, on Home
+Arriba de lo que espera|Above what's waiting
+La propuesta mandada|The sent proposal
+Sigue valiendo hasta su fecha|It's still good until its date
+Retirarla|Withdraw it
+La persona lee el motivo|The customer reads the reason
+Ya retirada|Already withdrawn
+La persona pagó primero|The customer paid first
+Gana el pago: queda confirmado|Payment wins: it's confirmed
+Ver|See
 Tus fechas|Your dates
 Vale para todos los eventos que ofreces.|Applies to every kind of event you offer.
 Eventos por día|Events per day

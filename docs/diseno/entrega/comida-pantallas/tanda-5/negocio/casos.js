@@ -3,6 +3,7 @@ const CASOS = (() => {
   const E = EVN.EV, V = (ev, x = {}) => ({ v: { sec: 'cot', det: null }, ev, ...x }), S = (x, y) => (b) => V({ ...b.ev, ...x }, y), A = (x, y) => S({ tab: 'aj', ...x }, y);
   const L = (o, y, z = {}) => (b) => V({ ...b.ev, sel: 'EP-118', L: [{ ...E.laura(), lin: EVN.LAU(), inc: EVN.INC, ...o }, E.yokasta(), E.carmen(), E.alta()], ...z }, y), PR = (x, o = {}, z = {}) => (b) => V({ ...b.ev, sel: 'EP-118', L: [{ ...E.laura(), ...o }, E.yokasta(), E.carmen(), E.alta()], pr: { id: 'EP-118', tipo: 'quote', f: '2027-01-23', h: '16:00', dur: 240, per: 40, lin: EVN.LAU(), inc: EVN.INC, men: 'Todo va sin maní, hecho aparte.', pct: 25, plazo: 3, ...x }, ...z });
   const H = (k, frm = {}, x = {}) => ({ h: { k, ...x }, frm }), CH = (x, y) => (b, c) => V(EVN.deChef(c, x), y), cena = (o, y) => CH({ sel: 'EP-121', L: [{ ...E.cena(), ...o }] }, y), W = (v, w = {}) => (b, c) => { const e = EVN.deChef(c, { tab: 'sem' }); e.W = e.W.map((x, i) => (i ? x : { ...x, ...w, v })); return e; };
+  const LL = (o, y) => (b) => V({ ...b.ev, tope: 1, sel: 'EP-119', L: [E.laura(), { ...E.yokasta(), ...o }, E.rosa(), E.carmen(), E.alta()] }, y);
   const V2 = [['2027-01-02', 0], ['2027-01-09', 0]], VP = [['2027-01-02', 1], ['2027-01-09', 0]];
   return [
     { t: '18. Ajustes', l: [
@@ -24,6 +25,12 @@ const CASOS = (() => {
       { id: 'fechas-evento', t: 'Ese día ya tienes un evento', s: 'Sigue: no se cancela', pon: A({}, H('vfe', { m: 'uno', f: '2027-01-10', g: '' })) },
       { id: 'fechas-evento-lista', t: 'Ya agregada, con ese evento', s: 'Baja hasta «Tus fechas»', pon: A({ cer: [['2027-01-10', '2027-01-10']] }) },
       { id: 'fechas-chef', t: 'Chef: ese día hay una visita', s: 'Las visitas cuentan igual', pon: CH({ tab: 'aj' }, H('vfe', { m: 'uno', f: '2027-01-09', g: '' })) }] },
+    { t: '18. Un día se llena con propuestas mandadas', l: [
+      { id: 'lleno-inicio', t: 'El aviso, en Inicio', s: 'Arriba de lo que espera', pon: (b) => ({ v: { sec: 'inicio', det: null }, ev: LL({})(b).ev }) },
+      { id: 'lleno-propuesta', t: 'La propuesta mandada', s: 'Sigue valiendo hasta su fecha', pon: LL({}) },
+      { id: 'lleno-retirar', t: 'Retirarla', s: 'La persona lee el motivo', pon: LL({}, H('vre', { n: 'Ese día ya lo tengo lleno' }, { id: 'EP-119' })) },
+      { id: 'lleno-retirada', t: 'Ya retirada', s: '', pon: LL({ est: 'reti', mot: 'Ese día ya lo tengo lleno' }) },
+      { id: 'lleno-pago-antes', t: 'La persona pagó primero', s: 'Gana el pago: queda confirmado', pon: LL({ est: 'conf', gano: 1 }) }] },
     { t: '19. Lo que ofreces', l: [
       { id: 'platos', t: 'Para cuántos alcanza', s: 'Baja hasta «Lo que ofreces»', pon: A({ q: 'bandeja' }) },
       { id: 'platos-alcanza', t: 'Cambiar para cuántos alcanza', s: '', pon: A({}, H('vpl', { a: '12' }, { i: 0 })) },

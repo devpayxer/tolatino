@@ -327,6 +327,13 @@ Lo montan y cada quien se sirve|They set it up and guests serve themselves
 Servicio en la mesa|Table service
 Van meseros|With servers
 ¿Cuándo es?|When is it?
+Retiró su propuesta: «Ese día ya lo tengo lleno».|They withdrew their proposal: “I'm already full that day”.
+La retiraron|Withdrawn
+El negocio la retiró|The business withdrew it
+Ya no puede ese día|They can no longer do that day
+El negocio la retiró antes de que pagaras. No se cobró nada.|The business withdrew it before you paid. Nothing was charged.
+Ver otros negocios|See other businesses
+La retiraron mientras pagabas|Withdrawn while you were paying
 Tachado: no disponible.|Crossed out: not available.
 No disponible. Elige otra fecha.|Not available. Choose another date.
 no disponible|not available
@@ -630,7 +637,8 @@ No lo aceptaron|Not accepted
 Cancelada|Cancelled
 No hay más visitas ni cobros.|No more visits or charges.
 No hay más visitas ni cobros hasta que lo sigas.|No more visits or charges until you resume it.`;
-const MOLDES = `El {1} ya no está disponible. Elige otra fecha: lo demás sigue como lo dejaste.|{1} is no longer available. Choose another date: the rest stays as you left it.
+const MOLDES = `{1} ya no puede ese día|{1} can no longer do that day
+El {1} ya no está disponible. Elige otra fecha: lo demás sigue como lo dejaste.|{1} is no longer available. Choose another date: the rest stays as you left it.
 El {1} ya no está disponible. Elige otra fecha. Tu evento sigue igual.|{1} is no longer available. Choose another date. Your event stays the same.
 De {1} a {2}, para {3} personas|{1} to {2}, for {3} guests
 Opciones de {1}|More from {1}

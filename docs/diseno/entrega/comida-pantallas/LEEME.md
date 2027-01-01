@@ -172,7 +172,7 @@ el dueño y el encargado. Agregado al dibujo: hasta qué hora se puede, lo que s
 
 ## Tanda 4: comida, parte 3, catering, chef, barra y camión (cliente 1 a 11)
 Por dónde se entra («Para un evento» en Comida y en la página del negocio) · la lista de precios · pedir la propuesta · tu solicitud · la
-propuesta · apartar la fecha · tu evento · el resto no pasó · cambiar · cancelar · propina · el chef de cada semana. 56 casos, en teléfono y
+propuesta · apartar la fecha · tu evento · el resto no pasó · cambiar · cancelar · propina · el chef de cada semana. 58 casos, en teléfono y
 computadora, en español e inglés. `tanda-4/cliente` sobre la tanda 1. Construir: `node construye.mjs 4/cliente <carpeta> <salida>`.
 
 Se comparó con (BU): **ezCater** y **CaterCow** (primero cuántas personas; cuántas bandejas hacen falta), **DoorDash** y **Uber Eats** (puerta
@@ -196,7 +196,9 @@ Lo que el motor todavía no da:
 5. La puerta «Para un evento», con filtro por clase y por número de personas.
 6. Cuántas bandejas hacen falta: es una cuenta de la pantalla con el dato «alcanza para» de cada plato.
 7. Los días que un negocio no puede: el tope y sus fechas (ver la tanda 5). El servidor tiene que contestar que ese día ya no se puede al mandar la
-   solicitud, al pedir un cambio de fecha y al apartar.
+   solicitud y al pedir un cambio de fecha. Al apartar NO se rechaza por el tope: una propuesta ya mandada vale hasta su fecha.
+8. Propuesta retirada por el negocio: decirlo con sus palabras (hoy sale como «no puede») y enseñar otros negocios. Si la retira mientras la
+   persona paga, gana lo que pasó primero: con el pago hecho, el evento queda confirmado. Casos: `propuesta-retirada`, `pagar-retirada`.
 
 Días no disponibles (pedido al aprobar la tanda 4): el día lleno o que el negocio no trabaja sale tachado, con «No disponible», sin decir cuál de las
 dos cosas es. Si se llena mientras la persona escribe, sus datos se quedan y se le ofrece otra fecha u otros negocios ese día. Si es un cambio de
@@ -204,7 +206,7 @@ fecha, su evento sigue igual. Casos: `pedir-fecha`, `pedir-se-lleno`, `cambio-se
 
 ## Tanda 5: comida, parte 3, eventos en el panel del negocio (18 a 24)
 Ajustes por clase · lo que ofreces y para cuántos alcanza · solicitudes · una solicitud · hacer la propuesta · evento confirmado · chef cada
-semana. 68 casos, en teléfono y computadora, en español e inglés. `tanda-5/negocio` sobre la tanda 3.
+semana. 73 casos, en teléfono y computadora, en español e inglés. `tanda-5/negocio` sobre la tanda 3.
 Construir: `node construye-panel.mjs 5/negocio <carpeta del panel> <salida>`.
 
 Dónde vive, sin menú nuevo: en «Catering», que ya estaba en Agregar función del panel aprobado. Dentro: Eventos, Cada semana (solo chef) y
@@ -242,7 +244,14 @@ Casos: los nueve `fechas…` y `propuesta-tope`. Copiar una anterior: `propuesta
 
 Para esto, el motor no da: el tope por día; las fechas que no trabaja para eventos (hay días especiales del horario, que hoy los eventos no miran);
 contar juntos eventos y visitas, también cuando dos personas apartan a la vez; y saber si el precio de una línea copiada cambió.
-Por decidir: si «se aparta el cupo» al aceptar (así está dibujado) o ya al pedir. Calendario: no se dibujó.
+Decidido: el cupo se ocupa al aceptar y pagar; un solo tope para todo el negocio; proponer un día lleno se avisa y no se para. Calendario: no se dibujó.
+
+Un día se llena con propuestas mandadas: siguen valiendo hasta su fecha. El negocio lo ve en Inicio y en la propuesta («Ese día ya llegaste a tu
+tope. Tienes 1 propuesta mandada que todavía pueden aceptar») y la puede retirar con su motivo. Casos: `lleno-inicio`, `lleno-propuesta`,
+`lleno-retirar`, `lleno-retirada`, `lleno-pago-antes`.
+En la propuesta mandada, el botón «Ya no puedo» ahora se llama «Retirarla».
+Retirar: el servidor ya acepta «No puedo» con una propuesta mandada, y eso la cierra con su motivo. Falta: el aviso del día lleno, llamarla
+«retirada» y no «no puede», y probar que si el pago pasó primero el evento queda confirmado.
 En el dibujo la foto del equipo es su inicial, como en Equipo.
 
 ## Tanda 6: comida, Super Admin (parte 4, pantallas 14 a 16; parte 3, pantallas 28 a 31)
