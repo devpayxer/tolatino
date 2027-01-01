@@ -49,6 +49,41 @@ Lo que el motor todavía no da o hace distinto:
 5. Volver a un solo precio de envío borra los tramos: al prenderlo otra vez se empieza de nuevo.
 6. «Gratis desde» existe en la app y no está en el panel aprobado; aquí tampoco se dibuja.
 
+Aprobada tal cual (MY), con tres reglas para cuando se conecte:
+1. Al vender el negocio, el dueño nuevo empieza con sus propios clientes: no ve los de antes ni sus notas.
+2. Clientes y notas van con un permiso aparte, «Clientes», no con el de Pedidos. Cambia permisos del motor: lo escribe Opus y lo revisa otro modelo.
+3. Los nombres: «María G.» en Clientes y completos dentro del pedido abierto. El ticket sale por la ventana de imprimir.
+
+## Tanda 1b: el pedido en camino, recoger y entregado (MW, MZ, NF)
+Cambia una pantalla ya aprobada: el pedido. 56 casos (46 del cliente y 10 del negocio), en teléfono y computadora, en español e inglés.
+Construir: `node construye.mjs 1b/cliente <carpeta> <salida>` y `node construye-panel.mjs 1b/negocio <carpeta del panel> <salida>/negocio`.
+El cliente va sobre la tanda 1 y el negocio sobre la 2; un solo enlace, con el panel dentro.
+
+Piezas nuevas, porque no había: **la hoja que se sube y baja** (dedo, teclado o botón; en computadora es la columna de al lado) y **la línea de
+pasos con icono y hora**. Las etiquetas negras del mapa también son nuevas. Lo demás son piezas aprobadas.
+
+Se comparó con (BU, NC): **DoorDash** (mapa con hoja, barra de cuatro pasos, recoger con «enseñar» y «ya lo recogí»), **Uber Eats**
+(indicaciones mientras viene), **Careem** y **Talabat** («a tiempo» junto a la hora, pasos con su hora), **Erewhon** (línea del negocio para recoger).
+
+De `referencia/recorridos-comida.md`, recorridos 2 y 3:
+- Copiado: una sola pantalla que cambia de título y avanza la barra; quién lo lleva antes de salir; entregado con la hora real; calificar por separado
+  a quien lo llevó y al negocio; el fallo con qué pasó, cuánto vuelve, a dónde y cuándo; recoger con «Enseñar al personal», «Ya lo recogí» y su confirmación; a pie o en carro.
+- No copiado: pulgar, créditos, juegos, añadir platos o de otra tienda, rehacer gratis (nuevo), compartir la entrega (sin decidir), la pantalla
+  bloqueada (NH), «está en el local» (el motor no lo sabe) y las tres caras al reabrir (ya están las estrellas). «Pásalo a recoger» (NG) va en la 1c.
+
+Lo que el motor todavía no da:
+1. Mapa: la ruta, los minutos y el punto del local. Hoy solo da la última posición desde «Recogí». El servidor de rutas ya existe.
+2. «A tiempo» o «Va con retraso» junto a la hora: los datos están (hora prometida y minutos extra); falta enseñarlos así.
+3. Foto de la bolsa al recogerla: hoy solo en Mandaos. Lleva permisos y cuánto se guarda.
+4. Estrellas y entregas de quien reparte para un negocio: hoy solo en Mandaos. El promedio sale desde 5 calificaciones.
+5. Propina mientras viene: hoy, una al pedir y otra después de entregar. Aquí se apunta y se cobra al entregar con la misma «propina después».
+6. Cambiar apartamento e indicaciones con el pedido hecho, y avisar a quien lo lleva.
+7. Recoger: ubicación de quien viene, minutos, «Ya llegué» y dónde está. Dato personal nuevo: solo la última posición, se borra al recoger,
+   cancelar o parar; el negocio ve los minutos, nunca el punto. En la web se para al cerrar la pantalla; en la app, con el teléfono bloqueado.
+8. Escribir y llamar a quien lo llevó después de entregar: hoy se corta al entregar. Haría falta una ventana corta.
+9. La hoja para el personal. La línea de dónde se recoge ya existe (`pickup_note`); falta en el panel aprobado y que no acepte teléfonos.
+10. Los motivos fijos de la calificación, y que salga una sola vez.
+
 ## Tanda 3: comida, parte 3, la mesa con código QR (cliente 12 a 17, negocio 25 a 27)
 Cliente: la carta de la mesa · tu ronda · la cuenta de la mesa · pagar (todo, lo mío, partes iguales) · pagado · no se puede. Negocio: mesas y
 códigos · mesas ahora · la cuenta de una mesa. 49 casos (30 y 19), en teléfono y computadora, en español e inglés.
