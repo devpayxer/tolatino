@@ -14,6 +14,9 @@ const desborde = (p) => p.evaluate(() => {
   }
   return { exceso: document.documentElement.scrollWidth - W, quien: out };
 });
+// Espera a que terminen las animaciones de la página (p. ej. la entrada de 26 px al cambiar de pantalla): medir a medio deslizar da un desborde que no existe quieta.
+const quieta = (p) => p.evaluate(() => new Promise((si) => requestAnimationFrame(() => requestAnimationFrame(si)))
+  .then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))));
 // true si no hay scroll de lado; si lo hay, lo escribe (para el registro del CI) y da false.
 const sinDesborde = async (p, nombre = '') => {
   const d = await desborde(p);
@@ -21,4 +24,4 @@ const sinDesborde = async (p, nombre = '') => {
   console.log(`  · desborde ${nombre} +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible: ¿una barra?)'}`);
   return false;
 };
-module.exports = { desborde, sinDesborde };
+module.exports = { desborde, sinDesborde, quieta };

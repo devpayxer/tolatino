@@ -27,13 +27,14 @@ const SECCIONES = [['Negocios', 1, '/negocios', '[data-pantalla="APP-NEG-HOME"]'
     if (sesion) await entrarComo(p, VECINA);
     if (red) await p.addInitScript((r) => Object.defineProperty(Navigator.prototype, 'connection', { get: () => ({ ...r, addEventListener() {}, removeEventListener() {} }) }), red);
     const pedidas = []; p.on('request', (r) => pedidas.push(new URL(r.url()).pathname));
+    const fechas = new Map(); p.on('response', (r) => { const u = new URL(r.url()).pathname; if (u.startsWith('/_next/static/')) fechas.set(u, [...(fechas.get(u) ?? []), r.headers().date]); });
     await p.goto(B + '/', { waitUntil: 'load' });
     await hidratado(p.locator('[data-encabezado-app]'));
     const cargados = await p.evaluate(() => performance.getEntriesByType('resource').length);
     // Quieto: más que la espera del adelanto (0,6 s + respiro ≤ 3 s) y sin pedidos en el último segundo.
     await p.waitForTimeout(4500); for (let k = pedidas.length; ; k = pedidas.length) { await p.waitForTimeout(1000); if (pedidas.length === k) break; }
     const despues = await p.evaluate((i) => performance.getEntriesByType('resource').slice(i).map((e) => new URL(e.name).pathname).filter((u) => /^\/_next\/static\/.*\.(js|css)$/.test(u)), cargados);
-    return { c, p, pedidas, despues };
+    return { c, p, pedidas, despues, fechas };
   };
   const codigoDeRed = (p) => p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/_next\/static\/.*\.(js|css)$/.test(new URL(e.name).pathname) && e.transferSize > 0).map((e) => new URL(e.name).pathname));
   try {
@@ -46,16 +47,18 @@ const SECCIONES = [['Negocios', 1, '/negocios', '[data-pantalla="APP-NEG-HOME"]'
       const quien = `${w} ${sesion ? 'con sesión' : 'visita'}`;
       for (const [nombre, i, ruta, pantalla] of SECCIONES) {
         if (w >= 700 && ruta === '/buscar') continue; // en la computadora se busca en el desplegable de siempre
-        const { c, p, pedidas, despues } = await inicio(w, { sesion });
+        const { c, p, pedidas, despues, fechas } = await inicio(w, { sesion });
         if (nombre === 'Negocios') {
           ok(despues.some((u) => /\/app\/\(app\)\/comunidad\/page-/.test(decodeURIComponent(u))) && despues.some((u) => u.endsWith('.css')), `${quien}: con Inicio quieto se adelanta código y hojas (${despues.length} archivos)`);
           ok(!pedidas.some((u) => /^\/(comunidad|eventos|negocios|buscar)\/?$/.test(u)), `${quien}: y ningún dato de las otras secciones`);
         }
         await p.evaluate(() => performance.clearResourceTimings());
+        const antesDelToque = new Map([...fechas].map(([u, f]) => [u, f[0]]));
         const boton = i === 0 ? p.locator('[data-abre-buscar]').first() : p.locator(w < 700 ? '.lc-nav button' : '.lc-men button').filter({ hasText: nombre });
         await hidratado(boton); await boton.click(); await p.waitForURL((u) => u.pathname === ruta); await p.locator(pantalla).first().waitFor();
         await p.waitForLoadState('networkidle');
-        const bajo = await codigoDeRed(p);
+        // WebKit pone transferSize aunque salga de su caché: ahí manda la fecha del servidor (la misma de cuando se adelantó = la misma copia, sin ir a la red).
+        const bajo = (await codigoDeRed(p)).filter((u) => !(antesDelToque.get(u) && (fechas.get(u) ?? []).every((f) => f === antesDelToque.get(u))));
         const como = bajo.length ? await p.evaluate((L) => performance.getEntriesByType('resource').filter((e) => L.includes(new URL(e.name).pathname)).map((e) => `${e.initiatorType} ${e.transferSize}/${e.encodedBodySize} ${Math.round(e.duration)}ms`), bajo) : [];
         ok(!bajo.length, `${quien}: tocar ${nombre} no baja código (${bajo.join(' ') || 'nada'}${como.length ? ` · ${como.join(', ')} · adelantados: ${bajo.filter((u) => despues.includes(u)).length} de ${bajo.length}` : ''})`);
         await c.close();

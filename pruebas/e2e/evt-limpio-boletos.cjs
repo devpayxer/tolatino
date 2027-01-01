@@ -19,8 +19,8 @@ const clic = async (l) => { let x = null; await espera(async () => (x = await vi
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 // Lo que se sale de lado, en px; si hay, dice qué elemento (en WebKit no se puede mirar en la máquina de trabajo).
-const { desborde: quien } = require('../lib/desborde.cjs');
-const desborde = async (p) => { const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
+const { desborde: quien, quieta } = require('../lib/desborde.cjs'); // al cambiar de pantalla la nueva entra deslizando 26 px (limpio/Pasos.tsx): se mide ya quieta
+const desborde = async (p) => { await quieta(p); const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
 async function leerQR(p, sel) {
   const d = await p.evaluate((s) => { const g = document.querySelector(s)?.querySelector('svg[role="img"]'), t = g?.querySelector('path'); return t ? { d: t.getAttribute('d'), vb: g.getAttribute('viewBox') } : null; }, sel);
   if (!d) return null;

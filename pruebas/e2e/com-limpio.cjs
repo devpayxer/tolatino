@@ -17,8 +17,8 @@ const clic = async (l) => { let x = null; await espera(async () => (x = await vi
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 // Lo que se sale de lado, en px; si hay, dice qué elemento (en WebKit no se puede mirar en la máquina de trabajo).
-const { desborde: quien } = require('../lib/desborde.cjs');
-const desborde = async (p) => { const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
+const { desborde: quien, quieta } = require('../lib/desborde.cjs'); // al cambiar de pantalla la nueva entra deslizando 26 px (limpio/Pasos.tsx): se mide ya quieta
+const desborde = async (p) => { await quieta(p); const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
 const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = '5705550288', FL = 'cliente.limpio';
 
 (async () => {
