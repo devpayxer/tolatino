@@ -100,7 +100,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     ok((await campo.inputValue()) === '225/65R17', `precargada con la del vehículo («${await campo.inputValue()}»)`);
     ok(await p.getByText(/Está en el costado de la llanta/).first().isVisible(), 'la ayuda dice dónde se lee en el costado');
     ok(await p.getByRole('button', { name: 'No la sé' }).first().isVisible(), 'trae «No la sé»');
-    await p.getByRole('button', { name: 'No la sé' }).first().click();
+    await (await hidratado(p.getByRole('button', { name: 'No la sé' }).first())).click();
     ok(await campo.isDisabled() && (await campo.inputValue()) === '', '«No la sé» deja el campo vacío y apagado');
     await p.getByRole('button', { name: 'No la sé' }).first().click();
     await campo.fill('P225 65 17');
@@ -118,7 +118,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     // Una medida mala: el servidor la rechaza y el error sale tal cual.
     await p.getByRole('button', { name: /Atrás|Volver|Back/ }).first().click().catch(() => undefined);
     await ir(p, `/n/${T}/visita?s=${gomaId}`);
-    await p.locator('input[data-medida]:visible').first().fill('abc');
+    await (await hidratado(p.locator('input[data-medida]:visible').first())).fill('abc');
     await horaLibre();
     await p.locator('button:visible, [role="button"]:visible', { hasText: /Confirmar cita|Enviar solicitud/ }).first().click();
     await p.getByText(/Revisa la medida de tus llantas/).first().waitFor({ timeout: 120000 });
@@ -126,7 +126,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     await p.locator('button:visible, [role="button"]:visible', { hasText: /^Atrás$|^Volver$/ }).first().click().catch(() => undefined);
     await ir(p, `/n/${T}/visita?s=${gomaId}`);
     const c2 = p.locator('input[data-medida]:visible').first(); await c2.waitFor({ timeout: 180000 });
-    await c2.fill('P225 65 17');
+    await (await hidratado(c2)).fill('P225 65 17');
     await horaLibre();
     await p.locator('button:visible, [role="button"]:visible', { hasText: /Confirmar cita|Enviar solicitud/ }).first().click();
     await p.waitForURL(/\/cita\/C-\d+/, { timeout: 180000 });
@@ -179,7 +179,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     ok((await p.getByLabel('Pieza', { exact: true }).count()) === 0 && (await p.getByLabel('VIN').count()) === 0 && (await p.getByLabel('Número de parte').count()) === 0, 'sin pieza, número de parte ni VIN');
     ok(await p.getByText(/No escribas direcciones ni teléfonos/).first().isVisible(), 'el aviso «No escribas direcciones ni teléfonos» sigue');
     const mas = p.locator('[data-cant]:visible').first().getByRole('button', { name: 'Una más' }), menos = p.locator('[data-cant]:visible').first().getByRole('button', { name: 'Una menos' });
-    for (let i = 0; i < 4; i++) await mas.click();
+    await hidratado(mas); for (let i = 0; i < 4; i++) await mas.click();
     ok((await p.locator('[data-cant]:visible').first().innerText()).includes('6'), 'la cantidad llega a 6 y no pasa');
     await menos.click(); await menos.click();
     ok(/Escribe la medida|Elige nuevas/.test(await p.locator('body').innerText()), 'falta elegir nuevas, usadas o me da igual: el botón lo dice');
@@ -203,7 +203,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     await abrir(d);
     await d.getByText('4 llantas · 225/65R17 · Nuevas').first().waitFor({ timeout: 60000 });
     ok(true, 'el panel dice «4 llantas · 225/65R17 · Nuevas»');
-    await d.getByRole('button', { name: 'Mandar respuesta' }).first().click();
+    await (await hidratado(d.getByRole('button', { name: 'Mandar respuesta' }).first())).click();
     const lp = d.getByLabel('PRECIO POR LLANTA INSTALADA · DÓLARES').first();
     await lp.waitFor({ timeout: 60000 });
     ok(true, 'la etiqueta del precio dice «Precio por llanta instalada»');
@@ -216,7 +216,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     // (medido en el CI 50944304667: la ventana baja 233 px y ahí el botón responde). No se usa force: si algo lo tapa de verdad, falla.
     const bajarA = (l) => l.evaluate((b) => { const d = b.closest('[role="dialog"]'); if (d) d.scrollTop += b.getBoundingClientRect().bottom - d.getBoundingClientRect().bottom + 24; });
     const btn = de.getByRole('button', { name: 'Mandar respuesta' }).first();
-    await bajarA(btn); await btn.click();
+    await hidratado(btn); await bajarA(btn); await btn.click();
     await de.getByLabel('PRECIO POR LLANTA INSTALADA · DÓLARES').first().fill('120'); await de.getByLabel('GARANTÍA · DÍAS').first().fill('365');
     await foto(de, 'panel-respondiendo', E);
     const mandada = de.waitForResponse((x) => x.request().method() === 'POST' && !!x.request().headers()['next-action'], { timeout: 60000 });
@@ -234,7 +234,7 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
     await ir(de, `/panel/${T}/vendes/servicios?det=of:${pmId}`);
     await de.getByText(/El precio depende de la medida: el cliente te pregunta/).first().waitFor({ timeout: 180000 });
     const nom = de.getByLabel('NOMBRE', { exact: true }).first();
-    await nom.fill('Prueba llantas nuevas instaladas MED v2');
+    await (await hidratado(nom)).fill('Prueba llantas nuevas instaladas MED v2');
     const guardado = de.waitForResponse((x) => x.request().method() === 'POST' && !!x.request().headers()['next-action'], { timeout: 60000 });
     guardado.catch(() => undefined);
     await de.getByRole('button', { name: 'Guardar', exact: true }).last().click();
