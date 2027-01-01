@@ -15,7 +15,7 @@ import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
 import { montoEntrega } from "./pago-local";
 import { OPERACION_DELICADA, SIN_SERVICIO } from "./operacion-delicada";
 import { cerrarCita, corregirFinal, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
-import { aDom, bellDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, enManosDelEquipo, horaDom, LLEGADA_SQL, llegadaPuede, LLEGUE_ANTES_MIN, moverHora, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, svcDom, vaAlCliente, yaDijeron } from "./citas-salidas";
+import { aDom, bellDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, enManosDelEquipo, horaDom, LLEGADA_SQL, llegadaPuede, LLEGUE_ANTES_MIN, moverHora, NADIE_FRENA, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, svcDom, vaAlCliente, yaDijeron } from "./citas-salidas";
 import type { Razon } from "./cita-razones";
 import { esComoPago } from "./pago-local";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q, cierraA, haceServicio, YA_CIERRA } from "./citas";
@@ -52,7 +52,7 @@ import { venceDeAviso } from "./plazo-negocio";
 export type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
   dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; conf_tarde: boolean; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; ido: boolean; det: Record<string, unknown>;
-  aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; prometio: number | null; // citas-salidas › LLEGADA_SQL
+  aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; esperaba: boolean; prometio: number | null; // citas-salidas › LLEGADA_SQL
 };
 const SEL_CITA = `select o.id::text, o.number, o.status, o.status_detail as detail, o.business_id as biz, o.user_id::text as uid, o.member_id::text as mid,
        (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as dur, o.buffer_min as buf,
@@ -542,6 +542,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
           await c.query(`update operations set details = (details - 'ee') #- '{sm,pide}' where id = $1::bigint`, [o.id]); }
         await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, rubro === "auto" && !dom ? "cita_listo_auto" : await avisoListo(o.id, autoDom)); }; return { ok: true }; }
       if (paso === "entregado") {
+        // 31 dic · Dijo que no había llegado nadie y el negocio, que sí estuvo: primero el aviso de cierre, con su plazo, y se cierra sola (citas-salidas › cerrarListas).
+        if (d === "ready" && (await c.query(`select 1 from operations o where o.id = $1::bigint and ${NADIE_FRENA}`, [o.id])).rowCount) return no("El cliente dijo que no había llegado nadie. Antes de cerrar la visita le avisamos: si no dice nada en su plazo, se cierra sola.", "The client said nobody had come. We let them know before the visit closes: if they say nothing in time, it closes on its own.");
         const falta = d === "ready" ? await depositoPendiente(c, o.id) : null;
         if (falta) return { ok: false, msg: falta };
         if (d !== "ready" || !(await cerrarCita(c, o.id))) return ya; // D4 · cierra y deja su total final (lib/cita-cierre.ts)

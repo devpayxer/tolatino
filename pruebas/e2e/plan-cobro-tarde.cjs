@@ -105,9 +105,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     p = await plan(); r = await enMedio(p, async () => { await cita(p.cita, `status = 'done', status_detail = 'done'`); return cancela(p); }); x = await como(p);
     ok(r.ok && x.pagos === 1 && !x.refs.length && !(await alerta('offsession_unapplied', x.llave)) && /su visita ya se hizo/.test(x.nota.join()), 'la visita ya se hizo: ese cobro la paga y se queda', { r, x });
     // La visita de ese mes ya pasó y el día de cobro cae después: hecha o sin marcar, ese cobro no vuelve solo (con el mes de calendario de la base, no con la ventana del cobro).
+    // A las 10 del día 1; antes de esa hora del día 1, hace un minuto: la visita siempre ha pasado ya y siempre es de este mes.
+    const MES0 = `(date_trunc('month', now() at time zone 'America/New_York') at time zone 'America/New_York')`;
     for (const st of ['done', 'confirmed']) { p = await plan(); const n = `C-8${String(Date.now()).slice(-6)}${st === 'done' ? 1 : 2}`;
       await q(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
-        select $1, kind, city_id, business_id, user_id, member_id, $3, (date_trunc('month', now() at time zone 'America/New_York') + interval '10 hours') at time zone 'America/New_York', duration_min, details, 0, 0, 'app', gen_random_uuid(), true from operations where number = $2`, [n, p.cita, st]);
+        select $1, kind, city_id, business_id, user_id, member_id, $3, least(${MES0} + interval '10 hours', greatest(${MES0}, now() - interval '1 minute')), duration_min, details, 0, 0, 'app', gen_random_uuid(), true from operations where number = $2`, [n, p.cita, st]);
       r = await enMedio(p, () => cancela(p)); x = await como(p); const primero = (await v1(`select extract(day from now() at time zone 'America/New_York')::int as d`)).d === 1; // el día 1 la visita cae en su ventana
       ok(r.ok && x.pagos === 1 && !x.refs.length && (await alerta('offsession_unapplied', x.llave) || primero && st === 'done'), `la visita de ese mes ya pasó (${st}): no vuelve solo, lo decide el equipo`, { r, x }); }
     p = await plan(); await q(`update plan_subscriptions set visit_months = '{4,10}' where id = $1::bigint`, [p.sub]); r = await enMedio(p, () => cancela(p)); x = await como(p);

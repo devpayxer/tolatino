@@ -72,7 +72,7 @@ export async function reclamarOtraVez(c: Q, opId: string, userId: string, x: { r
     `update help_requests h set widened_at = now(), first_version = jsonb_build_object('at', ${iso("created_at")}, 'reason', h.reason, 'wants', h.wants, 'body', coalesce(h.body, ''), 'amount', h.amount_cents, 'status', h.status,
               'decision', h.decision, 'offer', h.offer_cents, 'reply', h.reply, 'replyAt', ${iso("reply_at")}, 'resolution', h.resolution, 'resolvedAt', ${iso("resolved_at")}, 'closedBy', h.closed_by, 'refunded', h.refunded_cents,
               'fotos', coalesce((select jsonb_agg(m.id::text order by m.sort) from media m where m.owner_kind = 'help' and m.owner_id = h.id::text), '[]'::jsonb),
-              'garantia', true, 'visita', h.warranty_op_id::text, 'previa', h.first_version),
+              'garantia', true, 'visita', h.warranty_op_id::text, 'previa', h.first_version - 'por'),
             warranty_op_id = null, reason = $3, wants = $4, body = $5, amount_cents = null, status = 'open', escalated_at = null, escalated_by = null, outside_refund = null,
             decision = null, offer_cents = null, reply = null, reply_at = null, reply_by = null, resolution = null, resolved_at = null, resolved_by = null, closed_by = null, updated_at = now()
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.user_id = $2 and ${REABRE}

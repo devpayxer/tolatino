@@ -84,7 +84,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
               round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
               count(*) filter (where o.status in ('cancelled', 'expired') or o.status_detail = 'noshow')::int as canc,
-              count(*) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_llego')::int as "noLlego",
+              count(*) filter (where o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'nadie_vino'))::int as "noLlego",
               count(*) filter (where o.sent_at > now() - interval '30 days')::int as ops30,
               (select coalesce(sum(n), 0)::int from business_views_daily where business_id = $1 and day > (now() at time zone zona_negocio($1))::date - 30) as vistas,
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as contactos
@@ -103,7 +103,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
       `select o.id::text, ${OPERACION_DELICADA("o")} as reservado, o.number as num, o.kind as k, ${EST_TX} as st,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), 'Cliente') as quien,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when ${OPERACION_DELICADA("o")} then null when o.details->>'rubro' = 'salud' or (o.kind = 'appointment' and (select b.category_id from businesses b where b.id = o.business_id) = 'NEG-SALUD') then 0 else coalesce(coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end), 0) - ${cargosQuitadosSql("o")} end as total, (not ${OPERACION_DELICADA("o")} and ${CITA_DESDE("o")}) as desde, case when not ${OPERACION_DELICADA("o")} then ${CITA_HASTA("o")} end as hasta, o.local_paid as como,
-              coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
+              coalesce(o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'nadie_vino'), false) as "noLlego",
               case when o.kind = 'enrollment' and not ${OPERACION_DELICADA("o")} then coalesce(o.deposit_cents, 0) end as mat -- D8 · de una clase, por la app solo pasa la matrícula
          from operations o left join users u on u.id = o.user_id
         where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none')
