@@ -1,5 +1,5 @@
 /* «Limpio» para el cliente · Publicar tu negocio (dibujo aprobado, clases .p8*). Todo cuelga de [data-lc]. */
-[data-lc].lc-p8raiz{display:flow-root;min-height:100dvh;background:var(--b)}
+[data-lc].lc-p8raiz{display:flow-root;min-height:calc(100dvh - var(--cab,0px));background:var(--b)}
 [data-lc] .lc-p8pag{max-width:1180px;margin:0 auto;padding:0 16px 130px;box-sizing:border-box}
 [data-lc] .lc-p8cab{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + var(--ar)) 0 6px;margin-left:-10px}
 [data-lc] .lc-p8num{display:grid;justify-items:center;line-height:1.2;text-align:center}[data-lc] .lc-p8num small{font-size:12.5px}
@@ -64,7 +64,7 @@
 [data-lc] .lc-p8vis{border:1px solid var(--l);border-radius:22px;padding:14px}[data-lc] .lc-p8visc{display:flex;align-items:center;justify-content:space-between;gap:10px}[data-lc] .lc-p8visc small{font-weight:600}[data-lc] .lc-p8visc .lc-p8tag{margin:0}
 [data-lc] .lc-p8tar{margin-top:10px;min-width:0;overflow-wrap:anywhere}[data-lc] .lc-p8tar>div{aspect-ratio:1.6;border-radius:14px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--g);margin-bottom:12px}[data-lc] .lc-p8tar>div>svg{width:46px;height:46px}[data-lc] .lc-p8tar>b{display:block;font-size:17px;font-weight:800;line-height:1.25}[data-lc] .lc-p8tar>p{color:var(--g);font-size:14.5px;line-height:1.35;margin:3px 0 0}[data-lc] .lc-p8tar+:is(.lc-gris,.lc-lnk){margin-top:10px}
 .lc-p8viv{max-height:calc(100vh - 300px);overflow-y:auto;scrollbar-width:none;border-radius:16px;border:1px solid var(--l);margin:10px 0}.lc-p8viv::-webkit-scrollbar{display:none}[data-lc] .lc-p8vis>.lc-gris{font-size:13.5px}
-@media(max-width:1023px){body:has([data-publica-nueva]) :is([data-cabecera-nueva],.lc-nav){display:none}}
+@media(max-width:1023px){body:has([data-publica-nueva]) .lc-nav{display:none}}
 @media(min-width:700px) and (max-width:1023px){[data-lc] .lc-p8pag{max-width:680px;padding-left:24px;padding-right:24px}[data-lc] .lc-p8cats{grid-template-columns:repeat(5,1fr)}[data-lc] .lc-p8barra{padding-left:max(24px,calc(50% - 316px));padding-right:max(24px,calc(50% - 316px))}}
 @media(min-width:1024px){
   [data-lc] .lc-p8pag{padding:0 24px 80px}[data-lc] .lc-p8cab{margin:18px 0 10px -10px}

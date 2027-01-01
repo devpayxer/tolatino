@@ -1,7 +1,7 @@
 /* «Limpio» · El Compa (hoja, página y enlace de un uso), portado del dibujo aprobado. Todo va bajo [data-lc][data-compa-n]. */
-@media(max-width:1023px){body:has([data-compa-n].lc-cp-pag) :is([data-cabecera-nueva],.lc-nav){display:none}}
-[data-lc][data-compa-n].lc-cp-pag{background:var(--b);min-height:100dvh;padding:0 16px;box-sizing:border-box}
-[data-lc][data-compa-n] .lc-cp-col{max-width:760px;margin:0 auto;display:flex;flex-direction:column;min-height:100dvh}
+@media(max-width:1023px){body:has([data-compa-n].lc-cp-pag) .lc-nav{display:none}}
+[data-lc][data-compa-n].lc-cp-pag{background:var(--b);min-height:calc(100dvh - var(--cab,0px));padding:0 16px;box-sizing:border-box}
+[data-lc][data-compa-n] .lc-cp-col{max-width:760px;margin:0 auto;display:flex;flex-direction:column;min-height:calc(100dvh - var(--cab,0px))}
 [data-lc][data-compa-n] .lc-cp-g{flex:1;padding-bottom:16px}
 [data-lc][data-compa-n] .lc-ata h1{margin:0}
 [data-lc][data-compa-n] .lc-cp-per{min-height:44px;padding:0 14px;font-size:14.5px;flex:none}

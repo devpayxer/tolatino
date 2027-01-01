@@ -222,7 +222,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
   const [tabInicial] = useState(() => alVolverCon("tab") ?? tabPedida); // al volver de una pantalla de dentro, su pestaña (lib/volver-atras.ts)
   const ini = ({ svc: "cat", menu: "cat", reviews: "rev", ...(f.cat === "NEG-TIENDA" && !conCitaTienda ? { shop: "cat" } : {}) } as Record<string, string>)[tabInicial ?? ""] ?? tabInicial ?? "res", hay = (x: string) => tabs.some((t) => t.id === x);
   const [tab, setTab] = useState(hay(ini) ? ini : "res"), [peg, setPeg] = useState(false), desk = useAncho() >= 1024, raiz = useRef<HTMLDivElement>(null), marca = useRef<HTMLDivElement>(null), barraR = useRef<HTMLDivElement>(null), cab = useRef(0);
-  const alto = () => (window.innerWidth >= 1024 ? cab.current : 0) + 52, ids = tabs.map((t) => t.id).join();
+  const alto = () => cab.current + 52, ids = tabs.map((t) => t.id).join();
   const ir = (x: string, suave = true) => {
     if (!hay(x)) return;
     const top = (marca.current?.getBoundingClientRect().top ?? 0) + window.scrollY - alto();
@@ -238,7 +238,7 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
     setTab(a);
   }, [ids]);
   useEffect(() => {
-    const mide = () => { cab.current = document.querySelector<HTMLElement>("[data-encabezado-app]")?.offsetHeight ?? 0; raiz.current?.style.setProperty("--cab", `${window.innerWidth >= 1024 ? cab.current : 0}px`); mirar(); };
+    const mide = () => { cab.current = document.querySelector<HTMLElement>("[data-encabezado-app]")?.offsetHeight ?? 0; raiz.current?.style.setProperty("--cab", `${cab.current}px`); mirar(); };
     mide();
     /* Con un enlace directo a una parte (?tab=): lo de arriba puede acabar de cargar después del salto; se vuelve a ella hasta que la persona toque algo (o 4 s). */
     let ro: ResizeObserver | null = null; const para = () => { ro?.disconnect(); ro = null; }, TOCA = ["wheel", "touchstart", "pointerdown", "keydown"] as const, t = window.setTimeout(para, 4000);

@@ -45,7 +45,7 @@ function LicenciaDeSiempre({ l, tz, lang }: PropsLicencia) {
   return (
     <div data-screen-label={`APP-NEG-LICENCIA · ${l.id} · ${desk ? "desktop" : "móvil"}`} style={{ background: "var(--tl-paper)", color: "var(--tl-ink)", font: "500 14px Manrope,sans-serif", minHeight: "100dvh" }}>
       {!desk ? (
-        <div style={{ position: "sticky", top: 0, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: "1px solid rgba(11,14,18,.07)", display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ position: "sticky", top: "var(--cab, 0px)", zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: "1px solid rgba(11,14,18,.07)", display: "flex", alignItems: "center", gap: 12 }}>
           <Link href={`/n/${l.id}`} onClick={(e) => alTocar(e, () => volverA(router, `/n/${l.id}`))} role="button" aria-label={E2("Volver", "Back")} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none", color: "var(--tl-ink)" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></Link>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ font: "800 15px/1.2 Sora,sans-serif", letterSpacing: "-.02em" }}>{E2("Licencia", "License")}</div>
