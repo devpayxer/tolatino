@@ -84,7 +84,11 @@ const equipoCasa = async (x) => (await x.q1(`with h as (insert into user_homes (
 // Lo que nace sin sus disparadores (sus reglas las prueban chef-motor y mesa-qr-motor), y una cuenta de mesa cerrada.
 const callado = async (x, f) => { await x.q(`set local session_replication_role = replica`); const r = await f(); await x.q(`set local session_replication_role = origin`); return r; };
 const mesaF = (x, biz, n) => callado(x, async () => (await x.q1(`with m as (insert into salon_mesas (business_id, city_id, nombre, codigo) values ($1, 'hzl', $2, mesa_codigo()) returning id) insert into mesa_cuentas (mesa_id, business_id, city_id, estado, cerrada_at) select id, $1, 'hzl', 'pagada', now() from m returning id`, [biz, n])).id);
-const deComida = async (x) => { const o = (await x.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, client_key, is_test) values ($1, 'order', 'hzl', $2, $3, 'pending', 'pickup', 'entrega', 1000, 1000, gen_random_uuid(), true) returning id`, [String(9e8 + crypto.randomInt(9e7)), x.biz, x.D])).id; return { o, h: -o, l: -o }; };
+const deComida = async (x) => { // un pedido con su plato y su ayuda, de verdad: la base vuelve a mirar las llaves al cambiar la persona
+  const o = (await x.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, client_key, is_test) values ($1, 'order', 'hzl', $2, $3, 'pending', 'pickup', 'entrega', 1000, 1000, gen_random_uuid(), true) returning id`, [String(9e8 + crypto.randomInt(9e7)), x.biz, x.D])).id;
+  return callado(x, async () => ({ o, l: (await x.q1(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1, '{"es":"Plato"}', 1, 1000, 1000) returning id`, [o])).id,
+    h: (await x.q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status) values ('H-' || nextval('help_request_number_seq'), $1, $2, 'hzl', $3, 'falta', 'resolved') returning id`, [o, x.biz, x.D])).id }));
+};
 const sinDisparar = async (x, sql, v) => { await x.q(`set local session_replication_role = replica`); const r = await x.q1(sql, v); await x.q(`set local session_replication_role = origin`); return r; };
 const CASOS = {
   'user_addresses.user_id': async (x) => [{ donde: `id = '${x.dir}'` }],
@@ -1134,8 +1138,8 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     await q(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [x.D, x.H]);
     const st2 = {};
     for (const u of ['D', 'H']) st2[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
-    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 4 && st.H.reportes === 1 && st.D.pedidos === 0,
-      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 4 pedidos (uno, el de la petición de alergia; otro, para otra persona) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
+    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 7 && st.H.reportes === 1 && st.D.pedidos === 0,
+      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 7 pedidos (el de la petición de alergia, el que era para otra persona y los tres de la ayuda de Comida entre ellos) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
     if (parar('3')) throw PARAR;
 
     // ── 4 · La base tampoco lo deja ──
