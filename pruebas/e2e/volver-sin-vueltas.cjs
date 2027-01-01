@@ -3,7 +3,7 @@
 //   A · Inicio → lista → negocio → pantalla de dentro; flecha y flecha: se sale a la lista, y el historial no crece ni una entrada.   B · por enlace directo a la de dentro.
 //   C · recargando en la de dentro.   D · el «atrás» del navegador después de la flecha no regresa a la pantalla que se dejó.
 //   E · la pestaña del negocio que pide la pantalla de dentro (?tab=) sigue.   F · la solicitud enviada (/pre) y una dos niveles adentro.   G · el panel: cerrar un detalle no suma entradas.
-// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo o SOLO=siempre, un solo diseño).
+// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo, siempre o panel, una parte).
 const ENT = require('../lib/entorno.cjs');
 const PW = require('playwright'); const { execSync } = require('child_process');
 const NN = require('../lib/negocio-nuevo.cjs'); const { hidratado } = require('../lib/hidratado.cjs');
@@ -48,7 +48,7 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
     // F · una solicitud ya enviada a la grúa (lo del video, sin pasar por el formulario).
     sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, status) values ('${num}', 'pz', '${yo}', 'hzl', 'NEG-AUTO', 'auto', '{"pieza":"Llanta 225/65R17","medida":"225/65R17","n":1,"pref":"cualquiera","llanta":{"medida":"225/65R17","n":1,"pref":"cualquiera"},"svc":{"es":"Llanta","en":"Tire"}}', now() + interval '1 day', 'sent') returning id) insert into request_targets (request_id, business_id, status, notified_at) select id, 'gruas-el-primo', 'sent', now() from r`);
     FAM.push(['solicitud enviada', '/c/autos', 'gruas-el-primo', `/pre/${num}`]);
-    for (const limpio of process.env.SOLO === 'siempre' ? [false] : process.env.SOLO === 'nuevo' ? [true] : [true, false]) { sql(`update feature_flags set enabled = ${limpio}, scope = 'all', cities = '{}' where key = '${FL}'`); await Promise.all([390, 1440].map(async (w) => {
+    for (const limpio of process.env.SOLO === 'panel' ? [] : process.env.SOLO === 'siempre' ? [false] : process.env.SOLO === 'nuevo' ? [true] : [true, false]) { sql(`update feature_flags set enabled = ${limpio}, scope = 'all', cities = '{}' where key = '${FL}'`); await Promise.all([390, 1440].map(async (w) => {
       const D = `${limpio ? 'nuevo' : 'de siempre'} ${w}`;
       const tab = async () => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: 'es-US', storageState: estado, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) }); return c.newPage(); };
       // Las familias, a la vez de dos en dos.
@@ -89,12 +89,12 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
       await Promise.all([obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
     })); }
     // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
-    const telD = sql(`select u.phone from business_members m join users u on u.id = m.user_id where m.business_id = 'el-fogon' and m.kind = 'owner' and m.status = 'active' limit 1`).replace('+1', '');
+    const telD = sql(`select u.phone from business_members m join users u on u.id = m.user_id where m.business_id = 'gruas-el-primo' and m.kind = 'owner' and m.status = 'active' limit 1`).replace('+1', '');
     const cp = await br.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-US', isMobile: true, hasTouch: true }), pp = await cp.newPage(); await NN.entrarComo(pp, telD);
-    await pp.goto(B + '/panel/el-fogon/vendes'); await viva(pp);
-    await pp.evaluate(() => window.next.router.push('/panel/el-fogon/vendes/menu')); await llega(pp, (r) => r.endsWith('/menu'));
+    await pp.goto(B + '/panel/gruas-el-primo/vendes'); await hidratado(pp.getByText('Servicios', { exact: true }).filter({ visible: true }).first());
+    await pp.evaluate(() => window.next.router.push('/panel/gruas-el-primo/vendes/servicios')); await llega(pp, (r) => r.endsWith('/servicios'));
     const at = pp.locator('[aria-label="Atrás"]:visible, [aria-label="Volver"]:visible, button:has-text("Volver"):visible').first(); await hidratado(at); const hp = await largo(pp); await at.click(); await llega(pp, (r) => r.endsWith('/vendes')); await pp.waitForTimeout(300);
-    ok(ruta(pp) === '/panel/el-fogon/vendes' && (await largo(pp)) === hp, `panel: la flecha de Menú vuelve a la lista sin sumar entradas (${ruta(pp)}, ${hp} → ${await largo(pp)})`);
+    ok(ruta(pp) === '/panel/gruas-el-primo/vendes' && (await largo(pp)) === hp, `panel: la flecha de Servicios vuelve a la lista sin sumar entradas (${ruta(pp)}, ${hp} → ${await largo(pp)})`);
     await cp.close();
   } finally {
     sql(`set session_replication_role = replica; delete from request_targets where request_id in (select id from service_requests where number = '${num}'); delete from service_requests where number = '${num}'`);
