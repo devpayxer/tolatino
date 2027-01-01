@@ -26,7 +26,7 @@ Borrador de la sesión que organiza: el orden y lo marcado «propuesta» los apr
 | 7 | Mesa QR (ND) | C-37; N-71 | dinero | Opus + revisión |
 | 8 | Catering, chef y barra, conectar | C-38; N-72 | dinero | apagado hasta el contador |
 | 9 | Lo de la sección 3 | | según la fila | |
-| 10 | Aprobado en 1 y 1b y sin motor: foto de la bolsa; «Ya lo tengo» y «Ya lo recogí» (el cliente cierra el pedido y eso cobra); hora de apertura al repetir | C-77, 99 | dinero y permisos | plan aparte, Opus + revisión |
+| 10 | Aprobado en 1 y 1b y sin motor: foto de la bolsa; «Ya lo tengo» y «Ya lo recogí» (el cliente cierra el pedido y eso cobra); hora de apertura al repetir | C-56, 71, 79 | dinero y permisos | plan aparte, Opus + revisión |
 
 Cada motor de dinero o permisos lleva antes su página de plan, su guardián y su «al revés», y nace apagado.
 
