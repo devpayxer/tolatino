@@ -5,6 +5,7 @@
 // unir duplicados; macros sin HTML; límite de casos por día. Teléfono 390 y escritorio 1360.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Configuración llegó al servidor (mira que la escucha viva), en vez de dormir 16 s
+const { hidratado } = require('../lib/hidratado.cjs'); // un clic antes de que React conecte la página se pierde (1 ene)
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs');
 const OUT = ENT.S + '/cap/', B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
@@ -60,7 +61,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   await espera(async () => p.url().endsWith('/soporte'));
   ok((await texto(p)).includes('TUS CASOS') && (await texto(p)).includes('lunes a viernes, de 9 AM a 6 PM'), '/soporte: TUS CASOS y el horario de Configuración');
   await p.screenshot({ path: OUT + 'e7b-soporte-390.png', fullPage: true });
-  await p.getByRole('button', { name: 'Escríbenos' }).first().click();
+  await (await hidratado(p.getByRole('button', { name: 'Escríbenos' }).first())).click();
   await p.waitForSelector('[data-screen-label="Soporte · caso nuevo"]');
   await p.click('[data-tema="pago"]');
   await p.waitForSelector(`[data-op="${OPNUM}"]`);
@@ -190,7 +191,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   ok(await espera(async () => p.url().includes('/soporte?negocio=rentas-hazleton-latino')), 'esperaba: p.url().includes(/soporte?negocio=rentas-hazleton-latino)');
   t = await texto(p);
   ok(t.includes('LOS CASOS DE TU NEGOCIO') && t.includes('RENTAS HAZLETON LATINO'), 'el Soporte del negocio, con sus casos');
-  await p.getByRole('button', { name: 'Escríbenos' }).first().click();
+  await (await hidratado(p.getByRole('button', { name: 'Escríbenos' }).first())).click();
   await p.waitForSelector('[data-tema]');
   const temas = await p.$$eval('[data-tema]', (xs) => xs.map((x) => x.getAttribute('data-tema')));
   ok(temas.join(',') === 'pago,cuenta,tecnico,sugerencia', `el negocio elige pago · cuenta · técnico · sugerencia (${temas.join(',')})`);
