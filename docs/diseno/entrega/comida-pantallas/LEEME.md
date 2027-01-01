@@ -228,7 +228,7 @@ En el dibujo la foto del equipo es su inicial, como en Equipo.
 
 ## Tanda 6: comida, Super Admin (parte 4, pantallas 14 a 16; parte 3, pantallas 28 a 31)
 Ajustes de pedidos y entrega de un negocio · interruptores, plazos y comisiones · el pedido en Transacciones, con su cartera y su propina de
-después · eventos · chef cada semana · mesa con código QR. 33 casos, en teléfono y computadora, en español e inglés.
+después · eventos · chef cada semana · mesa con código QR. 36 casos, en teléfono y computadora, en español e inglés.
 
 Hecha con las piezas del Super Admin de la app (`packages/ui/src`), sin ninguna nueva. Construir:
 `node tanda-6/admin/construye.mjs <carpeta con node_modules> <salida>`. Todo está en `admin.jsx`.
@@ -244,5 +244,12 @@ Lo que el motor todavía no da:
 1. Pausar los eventos de un negocio y reanudarlos. Lo pide el plan en la 28; hoy el equipo solo cancela un evento o pausa un plan de cada semana.
 2. Cuando cancela el equipo, el aviso a la persona dice «{negocio} canceló tu evento»: falta uno que diga que fue To'Latino.
 3. En Flags la app enseña la clave; aquí va un nombre claro con la clave debajo. Son solo textos.
+4. La cuenta cobrada a la tarjeta de quien se fue (ND, NO): cuánto, quién del negocio la cobró y si hay reclamo. Sale del cobro de la mesa, sin construir.
+
+Distinto de la app de hoy: en las hojas con un valor (Configuración, Comisiones, devolver una parte) la app pinta el campo encima del título y de
+la flecha. Aquí van primero el título y la explicación, luego el campo y el motivo (`amount` de `ReasonConfirm`). Al conectar, así para todas.
+
+Un plan de cada semana en pausa por su tarjeta lo puede reanudar la persona. «No dejar que siga» es la pausa del equipo sobre ese plan: la
+persona ya no puede, hasta que el equipo la quite. El motor ya lo hace.
 
 Las filas de los interruptores y de Configuración van solas para verlas; en la app entran en sus secciones de siempre, con las demás.
