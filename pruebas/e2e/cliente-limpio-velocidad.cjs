@@ -2,11 +2,12 @@
 //   1 · Encendido, visita y con sesión, 390 y 1440: con Inicio quieto queda guardado el código de las secciones de la barra, sin pedir ni un dato de ellas; al tocar
 //       cada una no baja ni un archivo de código ni una hoja (solo datos y fotos).
 //   2 · Con «Ahorro de datos» o en 3G no se adelanta nada. 3 · Apagado: Inicio quieto no pide código de otras pantallas.
-// Un archivo que salió de la caché del navegador tiene transferSize 0. El interruptor vuelve a como estaba en finally.
+// Con perfil en disco (lib/perfil.cjs), como el de una persona. Un archivo que salió de la caché del navegador tiene transferSize 0. El interruptor vuelve a como estaba en finally.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { entrarComo } = require('../lib/negocio-nuevo.cjs');
 const { hidratado } = require('../lib/hidratado.cjs');
+const { perfil } = require('../lib/perfil.cjs');
 const { execSync } = require('child_process');
 const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
@@ -21,7 +22,7 @@ const SECCIONES = [['Negocios', 1, '/negocios', '[data-pantalla="APP-NEG-HOME"]'
   const pone = (v) => sql(`update feature_flags set enabled = ${v} where key = 'cliente.limpio'`);
   // Inicio abierto y quieto: lo bajado por la red (código y hojas) después de cargar, y las rutas que se pidieron.
   const inicio = async (w, { sesion, red } = {}) => {
-    const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) });
+    const c = await perfil(br, { viewport: { width: w, height: w < 700 ? 844 : 900 }, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) });
     await c.addCookies([{ name: 'tl_lang', value: 'es', url: B }, { name: 'tl_ancho', value: String(w), url: B }]);
     const p = await c.newPage(); p.on('pageerror', (e) => err.push(`${w} ${p.url()} ${e.message}`));
     if (sesion) await entrarComo(p, VECINA);

@@ -19,6 +19,7 @@ const clic = async (l) => { let x = null; await espera(async () => (x = await vi
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 // Lo que se sale de lado, en px; si hay, dice qué elemento (en WebKit no se puede mirar en la máquina de trabajo).
+const { perfil } = require('../lib/perfil.cjs');
 const { desborde: quien, quieta } = require('../lib/desborde.cjs'); // al cambiar de pantalla la nueva entra deslizando 26 px (limpio/Pasos.tsx): se mide ya quieta
 const desborde = async (p) => { await quieta(p); const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
 async function leerQR(p, sel) {
@@ -50,7 +51,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
   const F = sql(`select id from event_dates where event_id = ${EV}`), SLUG = sql(`select slug from events where id = ${EV}`), GEN = sql(`select id from ticket_types where event_id = ${EV} and cfg_key = 'gen'`);
   sql(`insert into discount_codes (event_id, city_id, business_id, code, kind, value, uses_max) values (${EV}, 'hzl', '${NEG}', 'NUEVA10', 'pct', 10, 5)`);
   const br = await chromium.launch();
-  const persona = async (tel, w) => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 1000 }, isMobile: w < 700, hasTouch: w < 700 }), p = await c.newPage(); p.fallos = []; p.on('pageerror', (e) => p.fallos.push(e.message)); await entrar(p, tel); return p; };
+  const perfiles = []; /* con perfil en disco: sin él, el WebKit de Playwright no reabre nada sin señal */ const persona = async (tel, w) => { const c = await perfil(br, { viewport: { width: w, height: w < 700 ? 844 : 1000 }, isMobile: w < 700, hasTouch: w < 700 }), p = await c.newPage(); perfiles.push(c); p.fallos = []; p.on('pageerror', (e) => p.fallos.push(e.message)); await entrar(p, tel); return p; };
   try {
     const p1 = await persona(C1, 390); tarjeta(C1);
     // 1 · Escoger
@@ -149,6 +150,8 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     let alRecargar = ''; await p1.context().setOffline(true); /* se vuelve a abrir la misma dirección, como en evt6h: page.reload sin señal revienta el WebKit de Playwright («internal error») */ await p1.goto(p1.url()).catch((e) => { alRecargar = e.message.split('\n')[0]; });
     const sale = await espera(async () => await p1.locator(SS).count() === 1, 20000) && await espera(async () => !!(await leerQR(p1, SS)));
     if (!sale) console.log(`  · sin señal se quedó en ${p1.url()} · ${alRecargar} · pantallas: ${await p1.locator(SS).count()} · «${(await texto(p1).catch(() => '')).slice(0, 200)}»`);
+    if (!sale) { const n = await persona(C1, 390), u = `${B}/cuenta/boletos/${COD[2]}`; await n.goto(u); await espera(() => n.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active) && !!navigator.serviceWorker.controller)), 20000); await espera(() => n.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r)), 20000);
+      await n.context().setOffline(true); let e = ''; await n.goto(u).catch((x) => { e = x.message.split('\n')[0]; }); console.log('SONDA evt recien abierto', await espera(async () => await n.locator(SS).count() === 1, 15000) ? 'SALE' : 'no sale', n.url(), e); }
     ok(sale, 'sin señal, al recargar: el boleto con el diseño nuevo');
     ok(await leerQR(p1, SS) === FIRMADO && await contiene(p1, COD[2]), 'su código se lee y es el mismo que firmó el servidor');
     ok(await p1.locator(`${SS} .lc-bolt`).first().evaluate((x) => parseFloat(getComputedStyle(x).borderTopLeftRadius)) >= 12 && await desborde(p1) <= 0, 'con sus estilos y sin desborde');
@@ -162,5 +165,5 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     pon(false); await p2.goto(`${B}/eventos/${SLUG}/boletos?fecha=${F}`);
     ok(await contiene(p2, 'POR PERSONA') && await p2.locator('[data-eventos-nuevo]').count() === 0, 'con el interruptor apagado sale la pantalla de siempre');
     console.log(`\n✓ evt-limpio-boletos: ${n} comprobaciones`);
-  } finally { await br.close(); pon(antes === 't'); limpiar(); }
+  } finally { for (const c of perfiles) await c.close().catch(() => undefined); await br.close(); pon(antes === 't'); limpiar(); }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });
