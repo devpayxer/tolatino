@@ -18,6 +18,8 @@ export const CASOS = () => [
   { t: 'Pedir la propuesta', i: 'lista', l: [
     { id: 'pedir', t: 'En blanco', d: 'Toca «Pedir propuesta» para ver lo que falta', v: 'evpide', r: { id: 'sabor' }, s: () => ({}) },
     { id: 'pedir-lleno', t: 'Lista para mandar', d: '', v: 'evpide', get r() { return { id: 'sabor', o: { ...EV.sabor(), num: 0 } }; }, s: () => ({}) },
+    { id: 'pedir-fecha', t: 'Días no disponibles', d: 'Tachados, sin decir por qué', v: 'evpide', get r() { return { id: 'sabor', o: { ...EV.sabor(), num: 0, f: '2027-01-08' } }; }, s: () => ({}) },
+    { id: 'pedir-se-lleno', t: 'El día se llenó mientras escribías', d: 'Otra fecha, u otros ese día', v: 'evpide', get r() { return { id: 'sabor', ll: '2027-01-23', o: { ...EV.sabor(), num: 0 } }; }, s: () => ({}) },
     { id: 'pedir-semana', t: 'Un chef cada semana', d: '', v: 'evpide', get r() { return { id: 'yuli', o: { ...EV.sem(), num: 0 } }; }, s: () => ({}) },
     { id: 'pedir-lejos', t: 'El lugar queda lejos', d: 'Jugos Tropical va hasta 5 millas', v: 'evpide', get r() { return { id: 'jugos', o: { ...EV.jugos(), num: 0 } }; }, s: () => ({ dir: 3 }) },
     { id: 'pedir-tope', t: 'Ya tienes 3 abiertas', d: '', v: 'evpide', get r() { return { id: 'sabor', o: { ...EV.sabor(), num: 0 }, tope: 1, mal: 'to' }; }, s: () => ({}) }] },
@@ -52,6 +54,7 @@ export const CASOS = () => [
     { id: 'resto-cancelado', t: 'Nadie lo pagó', d: 'El evento se cancela', ...d('sabor', { e: 'cpag', tarde: 1 }) }] },
   { t: 'Cambiar algo', i: 'gente', l: [
     { id: 'cambio-pedir', t: 'Más personas u otra fecha', d: '', ...d('sabor', { e: 'conf' }), h: ['evcam'], hd: { num: 'EP-118' } },
+    { id: 'cambio-se-lleno', t: 'La fecha nueva ya se llenó', d: 'Tu evento sigue igual', ...d('sabor', { e: 'conf' }), h: ['evcam'], hd: { num: 'EP-118', ll: '2027-01-24', t: 'Mejor el domingo' } },
     { id: 'cambio-espera', t: 'Esperando que contesten', d: '', ...d('sabor', { e: 'cped', cam: { per: 55 } }) },
     { id: 'cambio', t: 'Antes y después', d: 'Lo aceptas o lo dejas como estaba', ...d('sabor', { e: 'cpro', cam: { per: 55 } }) }] },
   { t: 'Cancelar', i: 'x', l: [

@@ -259,6 +259,58 @@ Ya no puedo|I can't anymore
 Cambiar la propuesta|Change the proposal
 sin pernil y 45 personas|no roast pork and 45 guests
 Leyó tu propuesta y pide un cambio|Read your proposal and wants a change
+Tus fechas|Your dates
+Vale para todos los eventos que ofreces.|Applies to every kind of event you offer.
+Eventos por día|Events per day
+Sin tope|No limit
+Con tope|With a limit
+Fechas que no trabajas|Dates you're off
+Ninguna. Te pueden pedir cualquier día.|None. People can request any day.
+Quitada. Ya te pueden pedir|Removed. People can request it again
+Cuentan los eventos confirmados y las visitas de chef de ese día. Al llegar al tope, nadie más te puede pedir esa fecha.|Confirmed events and chef visits that day count. Once you reach the limit, no one else can request that date.
+Cuántos aceptas|How many you accept
+Por día|Per day
+Pon un número de 1 a 50.|Enter a number from 1 to 50.
+Una fecha que no trabajas|A date you're off
+Nadie te puede pedir esos días. Lo que ya está confirmado sigue.|No one can request those days. What's already confirmed stays.
+Cuánto|How long
+Un día|One day
+Varios días|Several days
+Desde|From
+Hasta|To
+Elige las dos fechas.|Choose both dates.
+Elige la fecha.|Choose the date.
+Elige una fecha desde hoy.|Choose a date from today.
+La última fecha no puede ser antes que la primera.|The last date can't be before the first.
+Ya tienes una de esas fechas en la lista.|One of those dates is already on your list.
+Agregada|Added
+Ese día pusiste que no trabajas. La puedes mandar igual.|You marked that day as off. You can still send it.
+18. Tus fechas, en Ajustes|18. Your dates, in Settings
+Sin tope y sin fechas|No limit and no dates
+Como empieza. Baja hasta «Tus fechas»|How it starts. Scroll to “Your dates”
+Con tope y fechas puestas|With a limit and dates set
+Un día y un rango. Baja hasta «Tus fechas»|One day and a range. Scroll to “Your dates”
+Cambiar el tope|Change the limit
+Un número, o sin tope|A number, or no limit
+Un tope que no va|A limit that doesn't work
+Agregar una fecha|Add a date
+Un día o varios|One day or several
+Un rango mal puesto|A wrong range
+Ese día ya tienes un evento|You already have an event that day
+Sigue: no se cancela|It stays: it isn't canceled
+Ya agregada, con ese evento|Already added, with that event
+Baja hasta «Tus fechas»|Scroll to “Your dates”
+Chef: ese día hay una visita|Chef: there's a visit that day
+Las visitas cuentan igual|Visits count too
+Pasas tu tope de ese día|You're over that day's limit
+En blanco, sin anteriores|Blank, with none before
+No sale la opción de copiar|The copy option doesn't show
+Escoger cuál copias|Choose which one to copy
+Las de antes, con su cliente y personas|Earlier ones, with their customer and guests
+Copiada|Copied
+La fecha y las personas no cambian|The date and guests don't change
+Copiada, y un precio cambió|Copied, and a price changed
+Va el de hoy, y lo dice|Today's is used, and it says so
 El timbre no sirve. Toca la puerta.|The doorbell doesn't work. Please knock.
 Entrada por atrás|Entrance at the back
 Dónde es|Where it is

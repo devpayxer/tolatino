@@ -327,6 +327,15 @@ Lo montan y cada quien se sirve|They set it up and guests serve themselves
 Servicio en la mesa|Table service
 Van meseros|With servers
 ¿Cuándo es?|When is it?
+Tachado: no disponible.|Crossed out: not available.
+No disponible. Elige otra fecha.|Not available. Choose another date.
+no disponible|not available
+Días no disponibles|Days not available
+Tachados, sin decir por qué|Crossed out, without saying why
+El día se llenó mientras escribías|The day filled up while you were writing
+Otra fecha, u otros ese día|Another date, or others that day
+La fecha nueva ya se llenó|The new date filled up
+Mejor el domingo|Sunday is better
 Otra fecha|Another date
 ¿Dónde es?|Where is it?
 Hasta que aceptes la propuesta, el negocio solo ve la zona y las millas.|Until you accept the proposal, the business only sees the area and the miles.
@@ -621,7 +630,9 @@ No lo aceptaron|Not accepted
 Cancelada|Cancelled
 No hay más visitas ni cobros.|No more visits or charges.
 No hay más visitas ni cobros hasta que lo sigas.|No more visits or charges until you resume it.`;
-const MOLDES = `De {1} a {2}, para {3} personas|{1} to {2}, for {3} guests
+const MOLDES = `El {1} ya no está disponible. Elige otra fecha: lo demás sigue como lo dejaste.|{1} is no longer available. Choose another date: the rest stays as you left it.
+El {1} ya no está disponible. Elige otra fecha. Tu evento sigue igual.|{1} is no longer available. Choose another date. Your event stays the same.
+De {1} a {2}, para {3} personas|{1} to {2}, for {3} guests
 Opciones de {1}|More from {1}
 Desde {1}|From {1}
 Llega en {1} a {2} min|Arrives in {1} to {2} min
