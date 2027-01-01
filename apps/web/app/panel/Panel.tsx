@@ -1,5 +1,5 @@
 "use client";
-import { empuja, volverA, volviendo } from "@/lib/volver-atras";
+import { conVolver, volverA, volviendo } from "@/lib/volver-atras";
 import { vencida as busquedaVencida } from "@/app/_buscar/AvisoBusqueda";
 import { esFallo, conRed } from "@/lib/con-red";
 /* Panel del negocio v2 (To'Latino Panel negocio v2.dc.html): un marco (barra del negocio y pestañas en el teléfono;
@@ -202,7 +202,7 @@ export type Ctx = {
 function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, fog, med, sem, cam, cobros0, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { lim?: MenuLimpio; trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; fog?: FogData; med?: MedData; sem?: SemData; cam?: CamData; cobros0?: import("./CobroTardePanel").CobrosUi | null; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]), yaSeVe = E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now");
-  const router = useRouter(), path = usePathname(), sp = useSearchParams();
+  const ruteador = useRouter(), router = useMemo(() => conVolver(ruteador), [ruteador]), path = usePathname(), sp = useSearchParams();
   const [pending, start] = useTransition();
   // Los botones de fila se sueltan con la lista ya repintada (el refresco va en la misma transición), o si el servidor falló o no contestó (conRed, 30 s, con su aviso).
   useLayoutEffect(() => { filasOcupadas(pending); return () => filasOcupadas(false); }, [pending]);
@@ -242,13 +242,13 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const url = (sec: Ruta["sec"], sub?: string | null) => (lim && sec === "pag" && !sub ? `${base}/pagina` : sec === "hoy" ? `${base}/hoy${lim && sub ? `/${sub}` : ""}` : sec === "cli" ? `${base}/clientes` : sec === "citas" ? `${base}/citas` : sec === "msg" ? `${base}/mensajes` : sec === "dlv" ? `${base}/entrega` : sec === "env" ? `${base}/envios${sub ? `/${sub}` : ""}` : sec === "pay" ? `${base}/cobros${sub ? `/${sub}` : ""}` : sec === "mas" ? `${base}/mas` : sec === "cpa" ? `${base}/compa` : sec === "evt" ? `${base}/eventos` : sec === "mod" ? `${base}/vendes${sub ? `/${sub}` : ""}` : sub ? `${base}/pagina/${sub}` : base);
   const go = useCallback((sec: Ruta["sec"], sub?: string | null) => {
     setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null, cierre: null, resolver: false });
-    empuja(router, conEq(url(sec, sub ?? null)));
+    router.push(conEq(url(sec, sub ?? null)));
     if (!desk) window.scrollTo({ top: 0 });
   }, [router, desk, conEq]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 28 dic (LU) · Panel nuevo: a una dirección de su menú (relativa al panel), como `go`. */
   const irA = useCallback((a: string) => { setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null, cierre: null, resolver: false, apaga: null }); router.push(conEq(`${base}${a}`)); if (!desk) window.scrollTo({ top: 0 }); }, [router, desk, conEq, base, setUi]);
-  const det = useCallback((id: string, enSuLugar = false) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); if (enSuLugar) router.replace(`${path}?${q}`, { scroll: false }); else empuja(router, `${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
-  const nav = useCallback((href: string) => empuja(router, conEq(href), { scroll: false }), [router, conEq]);
+  const det = useCallback((id: string, enSuLugar = false) => { const q = new URLSearchParams(sp.toString()); q.set("det", id); if (enSuLugar) router.replace(`${path}?${q}`, { scroll: false }); else router.push(`${path}?${q}`, { scroll: !desk }); }, [router, path, sp, desk]);
+  const nav = useCallback((href: string) => router.push(conEq(href), { scroll: false }), [router, conEq]);
   /* 27 dic · Con el panel nuevo, salir a To'Latino o a su página, en la misma pestaña. Con algo sin guardar no se sale: se perdería, y en su página tampoco se vería. La vista del
      equipo y la app Negocios (que no abre la de vecinos) la abren aparte, como antes. */
   const sinGuardar = () => { if (!edRef.current) return false; toast(dosIdiomas(lang === "es", "Tienes cambios sin guardar. Guárdalos o descártalos primero.", "You have unsaved changes. Save or discard them first.")); return true; };

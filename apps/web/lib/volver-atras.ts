@@ -33,7 +33,7 @@ function actual(nueva = false): Pila {
   return q;
 }
 
-/* Se instala al cargar el código (antes de que Next guarde su copia de pushState y replaceState): cada entrada nace con su número. */
+/* Lo carga app/_cascara/Arranque.tsx, en la raíz. Se instala al cargar el código (antes de que Next guarde su copia de pushState y replaceState): cada entrada nace con su número. */
 function instala() {
   if (puesta) return;
   puesta = true;
@@ -104,11 +104,9 @@ export function alTocar(e: { preventDefault: () => void; metaKey: boolean; ctrlK
 /* El panel: su flecha llama a las mismas funciones que su menú; dentro de `volviendo`, ir a una pantalla es volver a ella. */
 let sube = false;
 export function volviendo(f: () => void): void { sube = true; try { f(); } finally { sube = false; } }
-export const empuja = (r: Ruteador, h: string, o?: { scroll?: boolean }): void => (sube ? volverA(r, h, o) : r.push(h, o));
+export const conVolver = <R extends Ruteador>(r: R): R => ({ ...r, push: (h: string, o?: { scroll?: boolean }) => (sube ? volverA(r, h, o) : r.push(h, o)) });
 
 /* El ?tab= que pidió la flecha al volver a esta pantalla: la entrada a la que se retrocede puede no llevarlo. */
 export const alVolverCon = (clave: string): string | null => (vuelta && typeof location !== "undefined" && vuelta.pathname === location.pathname ? vuelta.searchParams.get(clave) : null);
 /* ¿El cambio de pantalla que acaba de pasar fue un «volver» que puso una en lugar de otra? (limpio/Pasos.tsx la desliza desde la izquierda.) */
 export const fueVuelta = (): boolean => { const x = reemplaza; reemplaza = false; return x; };
-/* En la raíz de la app: solo tiene que cargarse (ver instala). */
-export function CuentaPasos() { return null; }
