@@ -38,7 +38,10 @@ const mira = () => {
 (async () => {
   const antes = sql(`select enabled || '|' || scope || '|' || cities::text from feature_flags where key = '${FL}'`).split('|'), pon = (v) => sql(`update feature_flags set enabled = ${v}, scope = 'all', cities = '{}' where key = '${FL}'`);
   const br = await PW[MOTOR].launch(), lista = process.env.SOLO ? RUTAS.filter((r) => process.env.SOLO.split(',').some((s) => r.startsWith(s))) : RUTAS;
-  let perfil = false;
+  let perfil = false, corrida = false;
+  // «Esta noche» necesita un evento hoy: si no hay, el próximo se adelanta a hoy mientras dura la prueba.
+  const HOY = `(now() at time zone 'America/New_York')::date`, fecha = sql(`select case when exists (select 1 from event_dates where city_id = 'hzl' and status = 'scheduled' and local_date = ${HOY} and starts_at > now()) then '' else (select id::text || '|' || (local_date - ${HOY}) from event_dates where city_id = 'hzl' and status = 'scheduled' and local_date > ${HOY} order by starts_at limit 1) end`), [fId, dias] = fecha.split('|');
+  const correFecha = (d) => fId && sql(`update event_dates set starts_at = starts_at + interval '${d} days', ends_at = ends_at + interval '${d} days', doors_at = doors_at + interval '${d} days', local_date = local_date + (${d}) where id = ${fId}`);
   try {
     if (zona === 'null') sql(`update users set zone_id = 'hzl-centro' where id = '${uid}'`);
     perfil = sql(`insert into community_profiles (user_id, adult, welcome_at, rules_ok_at) values ('${uid}', true, now(), now()) on conflict (user_id) do nothing returning 1`) === '1';
@@ -47,7 +50,7 @@ const mira = () => {
     const tab = async (modo) => { const w = modo === 'pc' ? 1440 : 390, c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: 'es-US', storageState: estado, deviceScaleFactor: process.env.FOTOS ? 2 : 1, ...(w < 700 && MOTOR !== 'firefox' ? { isMobile: true, hasTouch: true } : {}) });
       await c.addInitScript((x) => { try { localStorage.setItem('tl-carrito-v1', x); } catch { /* sin almacenamiento */ } }, carro); const p = await c.newPage();
       if (modo === 'muesca') await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } }); return p; };
-    pon(true);
+    correFecha(-Number(dias)); corrida = !!fId; pon(true);
     const obra = async (modo, cola) => { const p = await tab(modo); for (let r; (r = cola.shift());) { const T = `${modo} ${r}`; try {
       await p.goto(B + r, { waitUntil: 'load' }); await p.locator('[data-encabezado-app]').waitFor({ state: 'attached', timeout: 15000 }); await p.waitForTimeout(500);
       if (new URL(p.url()).pathname !== new URL(r, B).pathname) console.log(`  · ${T} → ${p.url().replace(B, '')}`);
@@ -58,16 +61,28 @@ const mira = () => {
     } catch (e) { ok(false, `${T}: ${e.message.split('\n')[0]}`); } } await p.context().close(); };
     const modos = MOTOR === 'chromium' ? ['tel', 'muesca', 'pc'] : ['tel', 'pc'];
     await Promise.all(modos.map((m) => obra(m, [...lista])));
-    if (!process.env.SOLO) {
+    if (!process.env.SOLO || process.env.SOLO === 'extra') {
       const p = await tab('tel');
       // Una hoja va encima; el visor de fotos cubre la cabecera; un campo enfocado no queda debajo.
-      await p.goto(B + '/n/sabor-dominicano/fotos'); await p.waitForTimeout(800); { const x = await p.evaluate(mira); ok(x.sin || x.tapan.length > 0, 'el visor de fotos sigue a pantalla completa'); }
+      await p.goto(B + '/n/sabor-dominicano/fotos'); const foto = p.locator('.lcf-mosaico button').first(); await hidratado(foto); await foto.click(); await p.locator('.lcf-visor').waitFor(); await p.waitForTimeout(500); { const x = await p.evaluate(mira); ok(x.sin || x.tapan.length > 0, 'el visor de fotos sigue a pantalla completa'); }
       await p.goto(B + '/c/comida'); const fil = p.getByRole('button', { name: /^Filtros/ }).filter({ visible: true }).first(); await hidratado(fil); await fil.click(); const hoja = p.getByRole('dialog').filter({ visible: true }).first(); await hoja.waitFor(); await p.waitForTimeout(500);
       ok(await hoja.evaluate((h) => { const b = h.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, Math.max(4, b.top + 20)); return h.contains(e) || e === h; }), 'la hoja de filtros va por encima de la cabecera');
+      // Teclado abierto (queda media pantalla): la cabecera sigue arriba y el cuadro de escribir se ve, sin taparse entre ellos.
+      await p.goto(B + '/cuenta/mensajes/sabor-dominicano'); const caja = p.locator('textarea, input[type=text], input:not([type])').filter({ visible: true }).last(); await hidratado(caja); await p.setViewportSize({ width: 390, height: 430 }); await caja.focus(); await p.waitForTimeout(500);
+      { const x = await p.evaluate(mira), v = await caja.evaluate((e) => { const b = e.getBoundingClientRect(), q = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { arriba: b.top, abajo: b.bottom, alto: innerHeight, suyo: q === e || e.contains(q) || !!q?.contains(e) }; });
+        ok(!x.sin && x.top === 0 && !x.tapan.length, 'teclado abierto: la cabecera sigue entera'); ok(v.arriba >= x.pie && v.abajo <= v.alto && v.suyo, `teclado abierto: se ve donde escribes (${JSON.stringify(v)})`); } await p.setViewportSize({ width: 390, height: 844 });
+      // Salto a una sección del menú: su título queda debajo de todo lo pegado.
+      await p.goto(B + '/n/sabor-dominicano?tab=menu'); await p.locator('[data-msec] h3').nth(2).waitFor({ state: 'attached' }); await p.waitForTimeout(800); const secs = p.locator('[data-msec]'), t3 = secs.nth(2).locator('h3').first(), nombre = (await t3.evaluate((e) => e.firstChild.textContent)).trim();
+      const pest = p.getByRole('button', { name: nombre, exact: true }).or(p.getByRole('tab', { name: nombre, exact: true })).or(p.getByRole('link', { name: nombre, exact: true })).filter({ visible: true }).first(); await pest.click(); await p.waitForTimeout(1500);
+      { const v = await t3.evaluate((e) => { const b = e.getBoundingClientRect(), q = document.elementFromPoint(b.left + 20, b.top + b.height / 2); return { arriba: Math.round(b.top), suyo: q === e || e.contains(q), y: scrollY }; }); ok(v.suyo && v.y > 0 && v.arriba < 500, `salto a «${nombre}»: el título se ve debajo de las barras (${JSON.stringify(v)})`); }
+      // «Esta noche» con un evento: la historia empieza debajo de la cabecera y su botón de cerrar se puede tocar.
+      for (const m of ['muesca', 'pc']) { const q = m === 'muesca' && MOTOR !== 'chromium' ? await tab('tel') : await tab(m); await q.goto(B + '/eventos/esta-noche'); const v = q.locator('.lc-noche .lc-vic'); await v.waitFor(); await q.waitForTimeout(500); const x = await q.evaluate(mira), b = await v.boundingBox(), W = q.viewportSize();
+        ok(!x.sin && !x.tapan.length && b.y >= x.pie - 1 && b.y + b.height <= W.height + 1, `${m}: «Esta noche» va debajo de la cabecera (${JSON.stringify([x.pie, x.tapan, b])})`); if (process.env.FOTOS) await q.screenshot({ path: `${process.env.FOTOS}/${m}-noche.png` });
+        ok(await q.locator('.lc-noche .lc-vix').evaluate((e) => { const c = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)); }), `${m}: «Esta noche» se puede cerrar`); await q.context().close(); }
       // Apagado: Buscar y la página del negocio, como siempre.
       pon(false); await p.goto(B + '/buscar'); await p.waitForTimeout(600); ok(await p.locator('[data-cab-fija]').count() === 0 && !(await p.locator('[data-encabezado-app]').isVisible()), 'apagado: Buscar sigue a pantalla completa, sin cabecera');
       await p.goto(B + '/n/sabor-dominicano'); await p.waitForTimeout(600); ok(await p.locator('[data-cab-fija],[data-cabecera-nueva]').count() === 0, 'apagado: la página del negocio no lleva nada de la app nueva'); await p.context().close();
     }
-  } finally { if (perfil) sql(`delete from community_profiles where user_id = '${uid}'`); if (zona === 'null') sql(`update users set zone_id = null where id = '${uid}'`); sql(`update feature_flags set enabled = ${antes[0]}, scope = '${antes[1]}', cities = '${antes[2]}' where key = '${FL}'`); await br.close(); }
+  } finally { if (corrida) correFecha(Number(dias)); if (perfil) sql(`delete from community_profiles where user_id = '${uid}'`); if (zona === 'null') sql(`update users set zone_id = null where id = '${uid}'`); sql(`update feature_flags set enabled = ${antes[0]}, scope = '${antes[1]}', cities = '${antes[2]}' where key = '${FL}'`); await br.close(); }
   console.log(mal.length ? `\n✗ ${mal.length} fallas, ${n} bien` : `\n✓ cabecera-siempre: ${n} comprobaciones en ${lista.length} pantallas`); process.exit(mal.length ? 1 : 0);
 })().catch((e) => { console.error('✗', e); process.exit(1); });
