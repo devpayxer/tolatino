@@ -3,6 +3,7 @@
    Reutiliza por import los ayudantes del grupo A (negocio, textos, SQL de historia). Uso: node scripts/semilla/demos/r2-merc.mjs  →  infra/pruebas/demos/demo-x-merc.sql
    Determinista, idempotente (llaves fijas, «on conflict do nothing»), una transacción. SOLO SANDBOX.
    Rangos reservados: dueños +1484555 3000…3249 · clientes +1717555 1500…1746 · operaciones M-26000000 en adelante. */
+import { CORTE } from "./trozos.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { rng, q, j, bi, photoUrl, money, FIRST_F, FIRST_M, SURN, CIUDAD_IDS } from "./a/comun.mjs";
 import { FUNCIONES } from "./a/sql.mjs";
@@ -148,7 +149,7 @@ let sql = `-- Demo X · Mercados (NEG-MERC-06 … 30): ${negocios.length} negoci
 -- novedades, seguidores). Solo hechos base: lo derivado (★, conteos, fuerza del perfil) lo recalculan las funciones de la propia app.
 -- Repetible: llaves fijas y «on conflict do nothing»; nada se borra. Rangos: dueños +1484555 3000…, clientes +1717555 1500…, pedidos M-26000000…
 begin;
-set local statement_timeout = 0;
+set statement_timeout = 0;
 `;
 sql += CLIENTES_SQL + FUNCIONES;
 for (const b of negocios) sql += bloqueNegocio(b, b.sqlExtra);
@@ -161,13 +162,14 @@ create temp table da_var on commit drop as
 for (const b of negocios) {
   const h = b.hist;
   sql += `do $$ begin perform pg_temp.da_merc(${q(b.id)}, ${jsonSql(h.ops)}); perform pg_temp.da_reviews(${q(b.id)}, ${jsonSql(h.reviews)});
-  perform pg_temp.da_posts(${q(b.id)}, ${jsonSql(h.posts)}); perform pg_temp.da_follows(${q(b.id)}, ${b.fol.st}, ${b.fol.n}, ${b.fol.stp}, 3000); end $$;\n`;
+  perform pg_temp.da_posts(${q(b.id)}, ${jsonSql(h.posts)}); perform pg_temp.da_follows(${q(b.id)}, ${b.fol.st}, ${b.fol.n}, ${b.fol.stp}, 3000); end $$;\n${CORTE}\n`; // cada negocio en su transacción (trozos.mjs)
 }
 sql += `-- Derivados con las funciones de la propia app (nunca a mano).
 do $$ begin perform reviews_stats(id) from businesses where id = any(array[${ids.map(q).join(",")}]::text[]); end $$;
 update business_stats_cache s set profile_strength = perfil_fuerza(s.business_id) where s.business_id = any(array[${ids.map(q).join(",")}]::text[]);
 commit;
 `;
+sql = sql.replace(/ on commit drop/g, ""); // con cortes, las temporales siguen hasta el final
 writeFileSync(SALIDA + "demo-x-merc.sql", sql);
 const nops = negocios.reduce((s, b) => s + b.hist.ops.length, 0), nrev = negocios.reduce((s, b) => s + b.hist.reviews.length, 0), npost = negocios.reduce((s, b) => s + b.hist.posts.length, 0);
 console.log(`demo-x-merc.sql: ${negocios.length} negocios · ${nops} operaciones · ${nrev} reseñas · ${npost} novedades · ${(sql.length / 1048576).toFixed(2)} MB`);

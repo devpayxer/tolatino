@@ -4,6 +4,7 @@
    Uso: node scripts/semilla/demos/r2-food.mjs   →  infra/pruebas/demos/demo-x-food.sql
    Determinista (PRNG con semilla), una transacción, llaves fijas y «on conflict do nothing». SOLO SANDBOX.
    Rangos reservados: dueños +1484555 0000–0479 · clientes +1717555 0000–0299 · números de operación 21000000–21999999. */
+import { CORTE } from "./trozos.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { rng, q, j, bi, hash, FIRST_F, FIRST_M, SURN, CIUDAD_IDS, photoUrl } from "./a/comun.mjs";
 import { armar, ciudadDe, anioFundado } from "./a/negocio.mjs";
@@ -119,7 +120,7 @@ let sql = `-- Demo R2 · Comida y Bebidas (NEG-FOOD-06 a 53): ${negocios.length}
 -- respuestas, novedades, seguidores). Solo hechos base: lo derivado lo recalculan las funciones de la propia app (reviews_stats, perfil_fuerza y el barrido).
 -- Repetible: llaves fijas, nada se borra.
 begin;
-set local statement_timeout = 0;
+set statement_timeout = 0;
 ` + CLIENTES_SQL() + FUNCIONES.split("247").join(String(N_CLI));
 for (const b of negocios) sql += bloqueNegocio(b, b.sqlExtra);
 sql += `create temp table da_it on commit drop as
@@ -131,13 +132,14 @@ create temp table da_var on commit drop as
 for (const b of negocios) {
   const h = b.hist;
   sql += `do $$ begin perform pg_temp.da_food(${q(b.id)}, ${jsonSql(h.ops)}); perform pg_temp.da_reviews(${q(b.id)}, ${jsonSql(h.reviews)});
-  perform pg_temp.da_posts(${q(b.id)}, ${jsonSql(h.posts)}); perform pg_temp.da_follows(${q(b.id)}, ${b.fol.st}, ${b.fol.n}, ${b.fol.stp}, 3000); end $$;\n`;
+  perform pg_temp.da_posts(${q(b.id)}, ${jsonSql(h.posts)}); perform pg_temp.da_follows(${q(b.id)}, ${b.fol.st}, ${b.fol.n}, ${b.fol.stp}, 3000); end $$;\n${CORTE}\n`; // cada negocio en su transacción (trozos.mjs)
 }
 sql += `-- Derivados con las funciones de la propia app (nunca a mano).
 do $$ begin perform reviews_stats(id) from businesses where id = any(${listaIds}); end $$;
 update business_stats_cache s set profile_strength = perfil_fuerza(s.business_id) where s.business_id = any(${listaIds});
 commit;
 `;
+sql = sql.replace(/ on commit drop/g, ""); // con cortes, las temporales siguen hasta el final
 writeFileSync(SALIDA + "demo-x-food.sql", sql);
 const tot = (f) => negocios.reduce((s, b) => s + f(b), 0);
 console.log(`demo-x-food.sql: ${negocios.length} negocios · ${tot((b) => b.nItems)} ítems · ${tot((b) => b.hist.ops.length)} pedidos · ${tot((b) => b.hist.reviews.length)} reseñas · ${tot((b) => b.hist.posts.length)} novedades · ${(sql.length / 1e6).toFixed(1)} MB`);

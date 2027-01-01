@@ -10,7 +10,8 @@ $f$;
 create or replace function pg_temp.k_pick(bz text, md text, a int, ks text[]) returns items language sql as $f$
   select it.* from items it where it.id = (
     select s.id from (select i.id, row_number() over (order by i.id) rn, count(*) over () c from items i
-                       where i.business_id = bz and i.module = md and i.removed_at is null and not i.is_extra and i.sell and (ks is null or i.svc_kind = any(ks))) s
+                       where i.business_id = bz and i.module = md and i.removed_at is null and not i.is_extra and i.sell and (ks is null or i.svc_kind = any(ks))
+                         and not exists (select 1 from item_mayoreo m where m.item_id = i.id and m.enabled)) s
      where s.rn = 1 + (a % s.c) limit 1)
 $f$;
 

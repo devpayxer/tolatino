@@ -1,5 +1,6 @@
 // Piezas comunes del grupo D (Fiestas, Transporte, Educación, Niños, Iglesias). Solo SANDBOX.
 // Todo es determinista: la misma salida cada vez (PRNG con semilla por texto).
+import { porTrozos } from "../trozos.mjs";
 import { createHash } from "node:crypto";
 
 export const ANCHOR = "2026-11-17"; // «hoy» del generador; lo próximo se emite relativo a current_date
@@ -109,9 +110,10 @@ export const RESPUESTA_MAL = { es: ["Lamentamos que no fuera lo que esperabas. Y
   en: ["We are sorry it was not what you expected. We spoke with the team to fix it; message us and we will make it right.", "Thank you for telling us. You are partly right and we are adjusting. Call us and we will sort it out.", "Sorry for the trouble. Send us your request number by message and we will review it today.", "Thanks for being straight with us. We took note and will improve; we would like another chance."] };
 
 /* ── Núcleo de emisión: lo común a las cinco categorías ── */
-export function sqlComun(cat, negocios, ops, extra, after = []) {
+export function sqlComun(cat, negocios, ops, extra, after = [], trozos = false) {
   const out = [];
   const P = (x) => out.push(x);
+  const G = (x, col) => out.push(trozos ? porTrozos(x, col) : x); // lo que toma un candado por fila (trozos.mjs)
   P(`-- Negocios demo del grupo D · ${cat}. Generado por scripts/semilla/demos/grupo-d.mjs. SOLO SANDBOX. No editar a mano.`);
   P(`-- Idempotente: llaves fijas, on conflict / not exists. Nada se borra.`);
   P("begin;");
@@ -194,15 +196,15 @@ select op.id, (select i.id from items i where i.business_id = o.b and i.name->>'
   P(`create temp table _e (ck text, ph text, k text, a text, t timestamp) on commit drop;`);
   const erows = ops.flatMap((o) => o.ev.map((e) => `(${s(o.ck)}, ${s(o.ph)}, ${s(e[0])}, ${s(e[1])}, ${ts(e[2])})`));
   for (let k = 0; k < erows.length; k += 800) P(`insert into _e values\n${erows.slice(k, k + 800).join(",\n")};`);
-  P(`insert into operation_events (operation_id, kind, actor, actor_id, at)
+  G(`insert into operation_events (operation_id, kind, actor, actor_id, at)
 select op.id, e.k, e.a, case when e.a = 'user' then u.id::text end, e.t at time zone '${TZ}'
   from _e e join users u on u.phone = e.ph join operations op on op.user_id = u.id and op.client_key = e.ck::uuid
- where not exists (select 1 from operation_events x where x.operation_id = op.id);`);
-  P(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, refunded_cents, status, card_brand, card_last4, held_at, captured_at, released_at, simulated, created_at, updated_at)
+ where not exists (select 1 from operation_events x where x.operation_id = op.id);`, "op.id");
+  G(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, refunded_cents, status, card_brand, card_last4, held_at, captured_at, released_at, simulated, created_at, updated_at)
 select op.id, op.user_id, o.b, op.city_id, o.paykind, 'card', 'pi_sim_' || substr(o.ck, 1, 20), o.payamt, o.payfee, case when o.paystat = 'refunded' then o.payamt else 0 end, o.paystat, 'visa', lpad((abs(hashtext(o.ck)) % 10000)::text, 4, '0'),
        o.sent at time zone '${TZ}', case when o.paystat in ('captured', 'refunded') then coalesce(o.conf, o.sent) at time zone '${TZ}' end, case when o.paystat in ('released', 'refunded') then coalesce(o.canc, o.ans, o.resp, o.done) at time zone '${TZ}' end, true, o.sent at time zone '${TZ}', coalesce(o.done, o.canc, o.conf, o.sent) at time zone '${TZ}'
   from _o o join users u on u.phone = o.ph join operations op on op.user_id = u.id and op.client_key = o.ck::uuid
- where o.payamt is not null and not exists (select 1 from payments p where p.operation_id = op.id);`);
+ where o.payamt is not null and not exists (select 1 from payments p where p.operation_id = op.id);`, "op.id");
   /* reseñas (de operaciones terminadas) */
   P(`create temp table _r (ck text, ph text, stars int, body text, lang text, ans jsonb, rec text, reply text, rlang text, d int, rd int) on commit drop;`);
   const rrows = ops.filter((o) => o.review).map((o) => { const v = o.review; return `(${s(o.ck)}, ${s(o.ph)}, ${v.stars}, ${s(v.body)}, ${s(v.lang)}, ${j(v.ans)}, ${s(v.rec)}, ${s(v.reply)}, ${s(v.rlang)}, ${v.d}, ${v.rd})`; });
@@ -218,5 +220,6 @@ on conflict do nothing;`);
   P(`do $$ declare x text; begin for x in select id from businesses where id in (${negocios.map((b) => s(b.id)).join(",")}) loop perform reviews_stats(x); perform licencias_refrescar(x); end loop; end $$;`);
   P(`update business_stats_cache c set profile_strength = perfil_fuerza(c.business_id) where c.business_id in (${negocios.map((b) => s(b.id)).join(",")});`);
   P("commit;");
-  return out.join("\n") + "\n";
+  const sql = out.join("\n") + "\n";
+  return trozos ? sql.replace(/ on commit drop/g, "") : sql; // con cortes, las temporales siguen hasta el final
 }
