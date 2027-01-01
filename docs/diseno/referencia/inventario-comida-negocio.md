@@ -71,7 +71,7 @@ Mobbin no trae los paneles de DoorDash ni Uber Eats (solo las apps de clientes);
 | 46 | Repartidores propios y cuadrar efectivo | no hallado | [tu personal][u-radio] | TENEMOS | `Entrega.tsx:147-174` | – |
 | 47 | Repartidor de la plataforma como respaldo | [red Dashers][d-precio] | [cambiar pedido][u-staff] | A MEDIAS | `acciones-drive.ts:28`, `Entrega.tsx:187-215` | DoorDash Drive apagado, con pendientes 9dd en LAUNCH |
 | 48 | Seguimiento y prueba de entrega | [sí][d-pedidos] | no hallado | TENEMOS | `acciones-pedidos.ts:163`, `Pedidos.tsx:458-464` | – |
-| 49 | Nadie abre: reloj, llamadas, foto | no hallado | [reloj][u-pedidos] | EN PLAN | comida-completa C-3 (BLOQUEA abrir) | Espera guiada y soltar el pedido |
+| 49 | Nadie abre: reloj, llamadas, foto | no hallado | [reloj][u-pedidos] | A MEDIAS | `lib/nadie-abre.ts` (reloj, 2 llamadas, foto, cierre) | Encender las llamadas (Telnyx; BLOQUEA abrir) |
 
 ## 5. Problemas y dinero
 
