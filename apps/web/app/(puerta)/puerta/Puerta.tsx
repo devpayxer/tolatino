@@ -5,6 +5,7 @@
    /api/puerta/vivo; si se cae, se pregunta cada 5 s). Ninguna pantalla muestra montos, teléfonos ni correos. 6h: la puerta baja su paquete
    firmado y cifrado al abrir y sigue escaneando y buscando sin señal (sin-conexion/); arriba dice EN LÍNEA / SIN CONEXIÓN · N POR SUBIR ·
    lista de las …; cerrar la puerta sube todo y borra lo guardado. */
+import { volverA } from "@/lib/volver-atras";
 import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ export function PuertaCerrada({ es, sesion, cuenta }: { es: boolean; sesion?: st
   // 6h · Sin acceso a esta puerta: lo que quedó sin subir se intenta subir y nada de ella queda en el teléfono.
   // S-67 · Y se mira cada puerta guardada, no solo esta: el servidor dice cuál se borra y de cuál se guarda lo escaneado.
   useEffect(() => { void (async () => { if (sesion) await soltarSesion(sesion, (x, tz) => setNo((y) => ({ x: [...y.x, ...x], tz }))); await revisarGuardadas(); })(); }, [sesion]);
-  return <><SinAcceso es={es} volver={() => router.push("/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} entrar={cuenta ? () => router.push(`/entrar?volver=${encodeURIComponent("/puerta")}`) : undefined} />{no.x.length ? <div className="mx-auto w-full max-w-[640px] px-4 pb-8"><PanelBloques bloques={filasNoContaron(no.x, es, no.tz)} /></div> : null}</>;
+  return <><SinAcceso es={es} volver={() => volverA(router, "/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} entrar={cuenta ? () => router.push(`/entrar?volver=${encodeURIComponent("/puerta")}`) : undefined} />{no.x.length ? <div className="mx-auto w-full max-w-[640px] px-4 pb-8"><PanelBloques bloques={filasNoContaron(no.x, es, no.tz)} /></div> : null}</>;
 }
 
 export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, incid, equipo, cierre, mia, noche, ultimos }: {

@@ -5,6 +5,7 @@
    «Así lo ven los vecinos» y, enviado, «Tu evento está en revisión» con sus 3 pasos → el panel. Decisiones del grupo (§6 #1–#2, #5):
    el precio que pones es el que paga el vecino (cargos incluidos, la comisión sale de lo tuyo); la venta es en la app (nunca en la puerta); Eventos es Pro.
    El borrador vive en este teléfono hasta enviarlo. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { CampoCantidad, CampoDinero } from "@tolatino/ui";
@@ -109,7 +110,7 @@ export function Publicar({ v, Vista }: { v: VistaPub; Vista?: ComponentType<CtxP
     const r = await subirFoto(fotoDe("event", file)).catch(() => null); setSubiendo(false);
     if (r?.ok && r.id && r.url) up({ foto: { id: r.id, url: r.url } }); else if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
-  const atras = () => router.push("/eventos");
+  const atras = () => volverA(router, "/eventos");
   const precioC = numeroDe(f.precio, (t) => leerDinero(t, LIM_NUM.boletoVenta), 0) || 0, money = usd;
   const entL = f.entrada === "free" ? E2("Entrada libre", "Free entry") : f.entrada === "rsvp" ? E2("Gratis con RSVP", "Free with RSVP") : f.entrada === "tickets" ? `${precioC ? money(precioC) : "$—"}${E2(" · boletos en la app", " · tickets in the app")}` : "—";
   const whenL = `${diaCorto(dia, es)} · ${hora(f.h0)} – ${hora(f.h1)}`, whereL = f.donde === "other" ? (f.lugar.trim() || E2("Otro lugar", "Another venue")) : O ? O.name : E2("Tu negocio", "Your business");
@@ -130,7 +131,7 @@ export function Publicar({ v, Vista }: { v: VistaPub; Vista?: ComponentType<CtxP
   return (
     <div data-screen-label={`APP-EVT-EDITAR${sent ? " · en revisión" : ""}${D ? " · desktop" : " · móvil"}`} style={{ minHeight: "100%", background: "var(--tl-paper)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif" }}>
       {!D ? (
-        <div style={{ position: "sticky", top: 0, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: "1px solid rgba(11,14,18,.07)", display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ position: "sticky", top: "var(--cab, 0px)", zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: "1px solid rgba(11,14,18,.07)", display: "flex", alignItems: "center", gap: 12 }}>
           <button type="button" aria-label={E2("Volver a Eventos", "Back to Events")} onClick={atras} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", border: 0, display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 15px/1.2 Sora,sans-serif", letterSpacing: "-.02em" }}>{E2("Publica tu evento", "Publish your event")}</div><div style={{ marginTop: 3, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{cityK}</div></div>
         </div>

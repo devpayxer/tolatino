@@ -1,5 +1,6 @@
 "use client";
 /* DO-4 · Doctores · «Voy para allá»: apartar un lugar en una clínica sin cita y ver cómo va. Siempre dice que no es una cita ni una hora. Se pone al día sola cada 15 s con la pantalla a la vista. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,7 @@ function FilaSaludDeSiempre(p: PropsFilaSalud) {
     </div>);
   return (
     <div data-screen-label="Fila de hoy" className="min-h-[100dvh] bg-paper pb-16">
-      <div className="sticky top-[57px] z-20 grid lg:static"><StepHeader title={E2("Sin cita · hoy", "Walk-in · today")} step={1} total={1} backLabel={E2("Volver", "Back")} onBack={() => router.push(`/n/${negocio.id}`)} /></div>
+      <div className="sticky top-[57px] z-20 grid lg:static"><StepHeader title={E2("Sin cita · hoy", "Walk-in · today")} step={1} total={1} backLabel={E2("Volver", "Back")} onBack={() => volverA(router, `/n/${negocio.id}`)} /></div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
         <div><h1 className="m-0 font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em]">{negocio.nombre}</h1>
           <div className="mt-2 font-mono text-[10.5px] font-semibold tracking-[0.06em] text-ink/60">{[vivo ? "" : n === 0 ? E2("NADIE EN LA FILA", "NO ONE IN LINE") : n === 1 ? E2("1 LUGAR EN LA FILA", "1 SPOT IN LINE") : E2(`${n} LUGARES EN LA FILA`, `${n} SPOTS IN LINE`), espera ? E2(`ESPERA ~${espera.min} MIN · HACE ${espera.hace} MIN`, `~${espera.min} MIN WAIT · ${espera.hace} MIN AGO`) : ""].filter(Boolean).join(" · ")}</div></div>

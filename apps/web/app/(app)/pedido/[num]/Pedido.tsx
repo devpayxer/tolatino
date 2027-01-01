@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-PEDIDO · móvil y desktop (prototipo ordVals): el estado del pedido (OrderTracker 2k), cuándo está listo, cómo
    se paga, dónde se recoge y lo que pediste. Mientras espera respuesta, la pantalla se actualiza sola. */
+import { volverA } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import { cancelaPedido } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
@@ -163,7 +164,7 @@ export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, e
     partially_refunded: E2(`PAGADO ${g.monto} · DEVUELTOS ${g.devuelto}`, `PAID ${g.monto} · ${g.devuelto} REFUNDED`),
   } as Record<string, string>)[g.estado] ?? E2(`PAGO CON TARJETA${tj}`, `CARD PAYMENT${tj}`)
     : cerrado ? E2("SIN COBRO", "NOT CHARGED") : fin && !p.noEntregado ? (dl ? E2(`EFECTIVO AL RECIBIR · ${p.total}`, `CASH ON DELIVERY · ${p.total}`) : E2(`EN EL LOCAL · ${p.total}`, `AT THE STORE · ${p.total}`)) /* ya no manda pagar */ : dl ? E2(`PAGAS ${p.total} EN EFECTIVO AL RECIBIR`, `PAY ${p.total} IN CASH ON DELIVERY`) : E2(`PAGAS ${p.total} EN EL LOCAL AL RECOGER`, `PAY ${p.total} AT THE STORE AT PICKUP`);
-  const volver = () => router.push(`/n/${p.negocio.id}`);
+  const volver = () => volverA(router, `/n/${p.negocio.id}`);
   const llamar = p.negocio.telefono ? () => { location.href = `tel:${p.negocio.telefono}`; } : null;
 
   const puedeCancelar = cancelaPedido(p);

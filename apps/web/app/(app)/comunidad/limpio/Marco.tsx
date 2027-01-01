@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MF) · El marco de Comunidad en la app nueva (cliente.limpio): menú a la izquierda, lo que se lee en el centro y, a la derecha, tu rango, la tabla del mes y las reglas. En el
    teléfono: título con mensajes y rango, o la barra de volver. Solo pinta: la hoja, los avisos y las acciones son los mismos de ../Marco.tsx (ComUi). */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-comunidad.css";
 import { fotoFondo } from "@tolatino/ui";
 import { Hoja, Ic, enFrase, type TrazoLc } from "@tolatino/ui/limpio-cliente";
@@ -50,7 +51,7 @@ export function Marco({ es, yo, ui, titulo, back, der, children, aside, code, ca
           {MENU.map(([h, ic, l, on, n]) => <button key={h} type="button" className={on ? "lc-si" : undefined} aria-current={on ? "page" : undefined} aria-label={n ? E2(`${l}, ${n} sin leer`, `${l}, ${n} unread`) : undefined} onClick={() => router.push(h)}><Ic n={ic} s={21} />{l}{n > 0 ? <i className="lc-pto lc-vi" aria-hidden="true" /> : null}</button>)}
           {code !== "APP-COM-NUEVO" ? <button type="button" className="lc-gde" onClick={() => router.push("/comunidad/nuevo")}>{E2("Publicar", "Post")}</button> : null}
         </nav>
-        <div className="lc-cmc">{cabeza ?? <BarraAtras t={titulo} volver={E2("Volver", "Back")} al={() => router.push(back ?? "/comunidad")}>{der}</BarraAtras>}{children}</div>
+        <div className="lc-cmc">{cabeza ?? <BarraAtras t={titulo} volver={E2("Volver", "Back")} al={() => volverA(router, back ?? "/comunidad")}>{der}</BarraAtras>}{children}</div>
         {aside === false ? null : <aside className="lc-cml lc-solo-c">{aside ?? <>{antes}<MiRango es={es} yo={yo} />{yo.tabla5 ? <TablaCorta es={es} t={yo.tabla5} /> : null}<div className="lc-caja" data-screen-label="Publicación · reglas"><h2>{E2("Reglas del barrio", "Neighborhood rules")}</h2><Reglas es={es} ciudad={yo.ciudad} /></div></>}</aside>}
       </div></div>
       {ui.hoja ? <HojaCom ui={ui} es={es} /> : null}

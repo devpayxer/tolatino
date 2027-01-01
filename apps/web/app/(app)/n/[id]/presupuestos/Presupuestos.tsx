@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-PRESUPUESTOS (diseño neg-hogar-mas.js › pqForm): «Presupuesto a hasta 3». Tu casa, qué quieres hacer (lo
    mismo para todos, para poder comparar), dónde, medidas, lo que pide el perfil del servicio (preguntas, fotos, seguro) y a quién se lo mandas (hasta sol_hg_n; el de la ficha primero, luego
    los más cerca; quien no puede tomarlo dice por qué y no se elige). Con un solo negocio, la pantalla lo dice y no promete comparar. Gratis, no te compromete. Compuesto con el sistema de diseño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -74,7 +75,7 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
     : solo ? E2("Por ahora solo un negocio de tu zona hace este trabajo. Le mandas la solicitud a él; no hay otros para comparar.", "Only one business in your area does this job right now. Your request goes to them; there are no others to compare.") : null;
   const dice = (c: CandPq, full: boolean, y = " · ") => !c.ok ? (c.motivo === "sin_punto" ? E2("No pudimos ubicar tu casa", "We could not locate your home") : c.motivo === "duenos" ? E2("Solo trabaja con dueños de casa", "Only works with homeowners") : E2("No llega hasta tu casa", "Does not reach your home")) : full ? E2(`Ya elegiste ${tope}`, `You already picked ${tope}`)
                 : `${c.visita ? `${E2("Visita ", "Visit ")}${dinero(c.visita)}` : visitaCero({}, es).corto}${c.millas != null ? `${y}${c.millas} mi` : ""}${c.dias ? E2(`${y}${c.dias[0]}–${c.dias[1]} días`, `${y}${c.dias[0]}–${c.dias[1]} days`) : ""}`;
-  const boton = `${E2("Pedir ", "Ask ")}${n || ""}${n === 1 ? E2(" presupuesto", " for an estimate") : E2(" presupuestos", " for estimates")}`, volver = () => router.push(`/n/${op.negocio.id}?tab=svc`);
+  const boton = `${E2("Pedir ", "Ask ")}${n || ""}${n === 1 ? E2(" presupuesto", " for an estimate") : E2(" presupuestos", " for estimates")}`, volver = () => volverA(router, `/n/${op.negocio.id}?tab=svc`);
   const rangos = E2("Son rangos para comparar; el presupuesto por línea sale en la visita. Apruebas cada parte.", "These are ranges to compare; the line-by-line estimate comes at the visit. You approve each part.");
   const poner = (id: string, on: boolean) => setSel(on ? sel.filter((x) => x !== id) : [...sel, id]), quitarFoto = (id: string) => setFotos((L) => L.filter((z) => z.id !== id));
   if (limpio) {

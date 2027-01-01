@@ -3,6 +3,7 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
+import { volverAntes } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Tarjeta } from "@/lib/tarjeta";
@@ -209,7 +210,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
       {/* ── Caja de búsqueda (teléfono) ── */}
       <div className="sticky top-0 z-[15] border-b border-ink/[.07] bg-white lg:static lg:border-none lg:bg-transparent">
         <div className="flex items-center gap-1 py-2.5 pl-2 pr-4 lg:mx-auto lg:max-w-[880px] lg:px-[30px] lg:pt-6">
-          <button type="button" aria-label="Volver" onClick={() => router.back()} className="grid size-11 flex-none place-items-center lg:hidden"><Icon name="chevronLeft" size={22} strokeWidth={2} /></button>
+          <button type="button" aria-label="Volver" onClick={() => volverAntes(router, "/")} className="grid size-11 flex-none place-items-center lg:hidden"><Icon name="chevronLeft" size={22} strokeWidth={2} /></button>
           {caja(false)}
         </div>
         {v.cat && (

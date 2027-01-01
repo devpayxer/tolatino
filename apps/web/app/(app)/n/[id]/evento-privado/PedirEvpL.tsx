@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Pedir un evento privado con el diseño nuevo: qué celebran y cuántos, cuándo, y el menú con su presupuesto. Como Peerspace y OpenTable (private dining). Todo sale de usePedirEvp. */
+import { volverA } from "@/lib/volver-atras";
 import { Foto } from "@tolatino/ui";
 import { AvisoLf, CampoLf, CantidadLf, DiasLf, HorasLf, Ico, OpcionLf, PildoraLf } from "@tolatino/ui/limpio-formas";
 import { AREAS_EVP, OCASIONES, PRESUPUESTOS, dinero, horaL } from "@/lib/evento-privado-comun";
@@ -25,6 +26,6 @@ export function PedirEvpL(pr: PropsPedirEvp) {
     <NotaL l={E2("Nota", "Note")} es={es} value={v.nota} onCambio={v.setNota} tope={300} ph={E2("El bizcocho llega a las 5", "The cake arrives at 5")} /></>;
   const lado = <TotalL t={E2("Resumen", "Summary")} filas={[!!v.occ && [E2("Celebran", "Celebrating"), v.resumen[0]![1]], [E2("Van", "Going"), E2(`${p} personas`, `${p} guests`)], [E2("Dónde", "Where"), area(v.area)], [E2("Cuándo", "When"), `${diaCorto(v.dia, es)}${v.h != null ? `, ${horaL(v.h)}` : ""}`], [E2("Dura", "Length"), E2(`${v.dur} horas`, `${v.dur} hours`)], !!menu && [E2("Menú", "Menu"), es ? menu.es : menu.en || menu.es], [E2("Presupuesto por persona", "Budget per person"), PRESUPUESTOS(es).find((z) => z[0] === v.bud)?.[1] ?? ""]]} total={[E2("Hoy", "Today"), "$0"]}>
     <p className="lf-leg">{v.respL} {v.nadaT}</p>{x.yo ? <p className="lf-leg">{E2(`Va a nombre de ${x.yo.nombre || "tu cuenta"}, teléfono que termina en ${x.yo.tel4}. Te avisamos cuando contesten.`, `It goes under ${x.yo.nombre || "your account"}, phone ending in ${x.yo.tel4}. We let you know when they reply.`)}</p> : <p className="lf-leg">{E2("Al enviar te mandamos un código por SMS. Lo que llenaste se queda igual.", "When you send it we text you a code. What you filled in stays the same.")}</p>}</TotalL>;
-  return <Flujo es={es} pantalla="APP-NEG-EVENTO-PRIVADO" etiqueta="APP-NEG-EVENTO-PRIVADO" titulo={E2("Pide tu evento privado", "Request your private event")} volver={() => v.router.push(`/n/${x.negocio.id}?tab=rsv`)} error={v.error} izq={izq} lado={lado}
+  return <Flujo es={es} pantalla="APP-NEG-EVENTO-PRIVADO" etiqueta="APP-NEG-EVENTO-PRIVADO" titulo={E2("Pide tu evento privado", "Request your private event")} volver={() => volverA(v.router, `/n/${x.negocio.id}?tab=rsv`)} error={v.error} izq={izq} lado={lado}
     barra={{ v: "$0", cta: v.ocupado ? E2("Enviando", "Sending") : v.sendL, al: () => void v.enviar(), off: !!v.falta || v.ocupado || v.lleno, falta: v.falta.replace(/\.$/, "") || null }} capas={v.llave.hoja} />;
 }

@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-LISTING (prototipo «APP-NEG-LISTING · móvil» y «· desktop»): ficha base de la Fase 1, compuesta con el
    sistema de diseño. Pro: pestañas cuando hay más de una (Resumen, Relacionados…); Free: una sola página. */
+import { alVolverCon, volverDelNegocio } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import { TarjetaConfianza } from "./Confianza";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
@@ -78,8 +79,9 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const h2 = "font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]";
 
 export type SillaFicha = { k: string; name: string; meta: string; logo: string | null; href: string; miembro: string };
-export function Ficha({ fogon = null, camion = null, fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, silla }: { camion?: React.ReactNode; fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */; fila?: FilaPublica | null; puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
+export function Ficha({ fogon = null, camion = null, fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial: tabPedida, platoInicial, productoInicial, rsvInicial, silla }: { camion?: React.ReactNode; fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */; fila?: FilaPublica | null; puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
   const router = useRouter();
+  const [tabInicial] = useState(() => alVolverCon("tab") ?? tabPedida); // al volver de una pantalla de dentro, su pestaña (lib/volver-atras.ts)
   const [tab, setTabS] = useState(tabInicial === "menu" || (tabInicial === "svc" && (svc || ofi || salud || prof || merc || fiesta || trans || noche || insc || fe || inm || dl) && (f.pro || !!merc?.ord || !!merc?.lleno)) || (tabInicial === "rsv" && rsv) || (tabInicial === "rev" && f.pro && resenas) || (tabInicial === "nov" && novedades) || (tabInicial === "jobs" && jobs.length) || (tabInicial === "evt" && eventos.length && f.pro) || (tabInicial === "shop" && tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro) ? tabInicial : "res");
   // Sin sesión: «Entra» y vuelve al pago con el carrito igual (vive en el teléfono).
   // 9m · «Ir a pagar» sin cuenta abre la hoja «Entra para pedir» (AuthSheet bilingüe, L240) sobre la ficha: el pedido se queda igual.
@@ -394,7 +396,7 @@ export function Ficha({ fogon = null, camion = null, fila, puestos, f, t, menu, 
       {anillo && hoyAnillo ? <VisorHoy h={hoyAnillo} es={es} onClose={() => setAnillo(false)} /> : null}
       {/* ── Escritorio: volver, fotos y encabezado ── */}
       <div className="hidden lg:block">
-        <button type="button" onClick={() => router.back()} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action">
+        <button type="button" onClick={() => volverDelNegocio(router, f.id, f.lista)} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action">
           <Icon name="chevronLeft" size={16} strokeWidth={2} />{t.back}
         </button>
         {f.pro ? (
@@ -446,7 +448,7 @@ export function Ficha({ fogon = null, camion = null, fila, puestos, f, t, menu, 
         <div className={`relative overflow-hidden bg-photo-bg-2 ${f.pro ? "h-[272px]" : "h-[210px]"}`} style={fondo(f.hero, 540)}>
           {f.video ? <div className="absolute inset-0" data-portada-video=""><VideoPortada src={f.video.src} poster={f.video.poster} es={es} abajo={26} /></div> : null}
           <div className="absolute inset-x-0 top-0 h-[120px] bg-[linear-gradient(180deg,rgba(11,14,18,.55),transparent)]" />
-          <button type="button" aria-label={t.back} onClick={() => router.back()} className="absolute left-4 top-3.5 grid size-[38px] place-items-center rounded-[13px] bg-white/95">
+          <button type="button" aria-label={t.back} onClick={() => volverDelNegocio(router, f.id, f.lista)} className="absolute left-4 top-3.5 grid size-[38px] place-items-center rounded-[13px] bg-white/95">
             <Icon name="chevronLeft" size={18} strokeWidth={2} />
           </button>
           {f.nFotos > 0 && (

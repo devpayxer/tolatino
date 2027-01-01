@@ -4,6 +4,7 @@
    (pregunta), las opciones y cuánto dura (encuesta), hasta 4 fotos, a quién le sale y las reglas. El error del filtro sale en la
    misma caja; si parece una emergencia, la línea del 911. En escritorio, la vista previa a la derecha. Editar: solo el texto, el tema,
    «para…» y las fotos, en sus primeros minutos (Configuración · com_editar_min). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -68,7 +69,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc, Vist
         <div data-screen-label="Publicar · ya no se edita" role="alert" style={{ margin: D ? 0 : "14px 16px", maxWidth: 720, borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 18 }}>
           <div style={{ font: "800 18px/1.25 Sora,sans-serif", letterSpacing: "-.02em" }}>{t}</div>
           <div style={{ marginTop: 6, font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{s}</div>
-          <div style={{ marginTop: 14, display: "flex" }}><Button variant="secondary" size="md" icon="chevronLeft" onClick={() => router.push(ed ? `/comunidad/p/${editar.id}` : "/comunidad")}>{E2("Volver", "Back")}</Button></div>
+          <div style={{ marginTop: 14, display: "flex" }}><Button variant="secondary" size="md" icon="chevronLeft" onClick={() => volverA(router, ed ? `/comunidad/p/${editar.id}` : "/comunidad")}>{E2("Volver", "Back")}</Button></div>
         </div>
       </Marco>);
   }

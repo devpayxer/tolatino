@@ -3,6 +3,7 @@
    zona y «en {ciudad} desde», fundador, publicaciones · seguidores · siguiendo (ocultables), y Seguir · Mensaje (solo si te sigue o ya
    te escribió) · menú (silenciar, bloquear). Mi perfil: editar presentación, cómo me dicen, desde cuándo y ocultar mis cuentas; Siguiendo,
    Seguidores, Bloqueados y silenciados y Mensajes. Abajo, lo que publicó (20 por página con cursor). El servidor decide todo. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -56,7 +57,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado, Vista }: PropsVecino & { 
           </div>
           <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
             {bloqueado && <Button variant="primary" size="md" onClick={vec.deshacer(bloqueado.id, "block")}>{E2("Desbloquear", "Unblock")}</Button>}
-            <Button variant="secondary" size="md" icon="chevronLeft" onClick={() => router.push("/comunidad")}>{E2("Volver a la Comunidad", "Back to the Community")}</Button>
+            <Button variant="secondary" size="md" icon="chevronLeft" onClick={() => volverA(router, "/comunidad")}>{E2("Volver a la Comunidad", "Back to the Community")}</Button>
           </div>
         </div>
       </Marco>

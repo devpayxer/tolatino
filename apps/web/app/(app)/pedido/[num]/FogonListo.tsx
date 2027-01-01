@@ -1,5 +1,6 @@
 "use client";
 /* F-3 (dibujo fogon-listo) · El pedido confirmado de una venta con fecha, para recoger: cuándo, dónde, el código, lo pedido, cambiar la hora y cancelar. */
+import { volverA } from "@/lib/volver-atras";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -43,7 +44,7 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
     return <PedidoConFecha pantalla="FOGON-LISTO" p={p} es={es} dib={limpio} franja={franja} arriba={tx(f.titulo, es)} t={dia1 ? E2(`Hoy recoges a las ${horaL}`, `Pick up today at ${horaL}`) : E2("Pedido confirmado", "Order confirmed")} s={dia1 ? E2("Da tu código cuando te lo entreguen.", "Give your code when they hand it to you.") : cuandoL}
       codigo={f.codigo ? { v: f.codigo, nota: null } : null} pasos={null} ya={0} guarda={guarda ? tx(guarda, es) : null} lugar={{ t: dirL, d: n.nombre, punto: llegar ? [n.lat!, n.lng!] : null, llegar }}
       cambio={null} decide={false} cancela={cancelaPedido(p) ? { l: E2("Cancelar", "Cancel"), d: p.encargo?.cancela.hasta ? E2(`Gratis hasta el ${p.encargo.cancela.hasta}`, `Free until ${p.encargo.cancela.hasta}`) : null } : null}
-      hora={f.cambia ? { horas, sel: f.hora, ocupado, abierta: hoja, abrir: (x) => { setAviso(null); setHoja(x); }, guardar: (id) => void guardar(id) } : null} otras={null} fin={false} aviso={aviso} volver={() => router.push("/cuenta/pedidos")} ve={(x) => router.push(x)} />;
+      hora={f.cambia ? { horas, sel: f.hora, ocupado, abierta: hoja, abrir: (x) => { setAviso(null); setHoja(x); }, guardar: (id) => void guardar(id) } : null} otras={null} fin={false} aviso={aviso} volver={() => volverA(router, "/cuenta/pedidos")} ve={(x) => router.push(x)} />;
   }
   const barra = dia1 && llegar ? <Button variant="action" icon="pin" block onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button> : null;
   const izq = dia1 ? (
@@ -94,7 +95,7 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
       {!desk ? (
         <div data-pantalla="FOGON-LISTO" className={`min-h-dvh bg-paper ${barra ? "pb-[120px]" : "pb-10"}`}>
           <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3">
-            <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push("/cuenta/pedidos")} className="grid size-11 flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={18} strokeWidth={2} /></button>
+            <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, "/cuenta/pedidos")} className="grid size-11 flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={18} strokeWidth={2} /></button>
             <div className="min-w-0 flex-1">
               <div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{titulo}</div>
               <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{sub}</div>
@@ -106,7 +107,7 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
       ) : (
         <div data-pantalla="FOGON-LISTO" className="min-h-dvh bg-paper px-[30px] pb-[60px] pt-[22px]">
           <div className="mx-auto max-w-[1180px]">
-            <button type="button" onClick={() => router.push(`/n/${n.id}`)} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} />{n.nombre}</button>
+            <button type="button" onClick={() => volverA(router, `/n/${n.id}`)} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} />{n.nombre}</button>
             <h1 className="m-0 mt-2 font-display text-[32px] font-extrabold leading-none tracking-[-0.045em]">{titulo}</h1>
             <div className="mt-[9px] font-mono text-[11px] font-semibold tracking-[0.06em] text-ink/60">{sub}</div>
             <div className="mt-6 grid grid-cols-[minmax(0,1fr)_372px] items-start gap-x-12">

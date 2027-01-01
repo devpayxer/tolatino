@@ -3,6 +3,7 @@
    está el carro, luego qué pasa en opciones grandes, el vehículo, el destino solo si es remolque, cuántos pueden ir y el precio de salida ANTES de pedir; como
    AAA, los tipos de auxilio (remolque, ponchadura, sin gasolina, paso de corriente, abrir el carro). La línea del 911 va siempre arriba y nunca se suaviza.
    Una urgencia de Auto es ahora (sin «para cuándo» ni «cómo entrar»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -90,7 +91,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   const como = [E2("Se manda a los negocios Pro 24/7 que llegan a donde está tu carro.", "It goes to the Pro 24/7 businesses that can reach your car."),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
     E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves antes de pedir.", "Nothing is charged now. You pay the business when the job is done, at the call-out price you see before requesting.")];
-  const volver = () => router.push(desde ? `/n/${desde}?tab=svc` : "/"), noCambio = () => { setCambio(null); setVez((x) => x + 1); }, sinNadie = E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.");
+  const volver = () => volverA(router, desde ? `/n/${desde}?tab=svc` : "/"), noCambio = () => { setCambio(null); setVez((x) => x + 1); }, sinNadie = E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.");
   const ayudaLugar = { es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." };
   if (dibujos) return <UrgenciaLimpia es={es} auto pantalla="APP-NEG-AUTO-EMERGENCIA" volver={volver} linea911={es ? linea911.es : linea911.en} dibujos={dibujos} tipos={tipos.map((x) => ({ ek: x.ek, t: es ? x.t.es : x.t.en }))} ek={ek} onEk={(k) => setEk(ek === k ? null : k)}
     rango={rango} n={o?.n ?? 0} buscando={!!lugar && !errLugar && (buscando || !o)} errLugar={lugar ? errLugar : null} nadie={nadie} sinNadie={sinNadie} llamarNegocio={llamar.length ? null : telefono}

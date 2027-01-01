@@ -1,5 +1,5 @@
 /* 30 dic (MF) · Recuperar un negocio, pasarlo, recibirlo y recomendar uno, del dibujo aprobado (clases p8… de allá = lc-tr-… aquí). Todo cuelga de [data-lc], como cliente.css. */
-[data-lc].lc-tr{min-height:100dvh;background:var(--b)}
+[data-lc].lc-tr{min-height:calc(100dvh - var(--cab,0px));background:var(--b)}
 [data-lc] .lc-tras{max-width:640px;padding-bottom:116px}[data-lc] .lc-tras.lc-tr-cta{max-width:808px}
 [data-lc] .lc-tras p{line-height:1.45}[data-lc] .lc-tras>h2{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:28px 0 4px}[data-lc] .lc-tras>h2+.lc-opps{margin-top:12px}
 [data-lc] .lc-tras .lc-opps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[data-lc] .lc-tras .lc-gde.lc-mt{margin-top:22px}[data-lc] .lc-tras .lc-listo>:first-child svg{height:120px;display:block}[data-lc] .lc-tras .lc-listo h2{font-size:25px}
@@ -36,7 +36,7 @@
 [data-lc] .lc-tr-num{counter-reset:p;display:grid;gap:10px;font-size:15px;line-height:1.4}[data-lc] .lc-tr-num li{counter-increment:p;display:flex;gap:11px;color:var(--g)}[data-lc] .lc-tr-num li::before{content:counter(p);width:24px;height:24px;border-radius:12px;background:var(--s);color:var(--t);font-weight:700;font-size:13.5px;display:grid;place-items:center;flex:none}
 [data-lc] .lc-tr-sms{background:var(--s);border-radius:18px 18px 18px 5px;padding:12px 15px;margin:8px 0;font-size:15.5px;overflow-wrap:anywhere}[data-lc] .lc-tr-dos{display:grid;gap:10px;margin-top:16px}[data-lc] .lc-tr-dos .lc-b2{min-height:52px;border-radius:26px}
 [data-lc] .lc-tr-falta{background:var(--s);border-radius:18px;padding:14px 16px;margin-top:22px}[data-lc] .lc-tr-falta li{margin-top:4px}
-@media(max-width:1023px){body:has([data-lc].lc-tr) :is([data-cabecera-nueva],.lc-nav){display:none}[data-lc].lc-tr .lc-tras.lc-tr-rmd{padding-bottom:130px}}
+@media(max-width:1023px){body:has([data-lc].lc-tr) .lc-nav{display:none}[data-lc].lc-tr .lc-tras.lc-tr-rmd{padding-bottom:130px}}
 @media(min-width:1024px){
   [data-lc] .lc-tras{padding-bottom:80px}[data-lc] .lc-tras.lc-tr-rmd{max-width:1088px}[data-lc] .lc-tr-rmdg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px;align-items:start}[data-lc] .lc-tr-rmdg>aside{position:sticky;top:90px}
   [data-lc] .lc-tras .lc-solo-c.lc-tr-sola{flex-direction:column}[data-lc] .lc-tr-dos{grid-template-columns:1fr 1fr}

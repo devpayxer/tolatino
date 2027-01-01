@@ -2,6 +2,7 @@
 /* APP-EVT-ORDEN · móvil y desktop (prototipo odVals L1399 · «Orden · estado · recibo»). «¡Listo, vas!», los boletos con su QR REAL
    (TicketQR con la matriz del texto firmado por el servidor) y «MUÉSTRALO EN LA PUERTA · SUBE EL BRILLO», la mesa, los pasos Boletos
    listos · Día del evento · En la puerta · Después, y Calendario · Cómo llegar · Recibo («Cargos de servicio · Incluidos»). */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
@@ -209,7 +210,7 @@ export function Orden({ o, es, cambio = null, franja = null, Vista, hojasN }: Pr
           <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center self-start text-[13px] font-bold text-action">{E2("Mis boletos", "My tickets")}</button></div>
       </div>
       <div data-screen-label="APP-EVT-ORDEN · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
-        <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{E2("Mis boletos", "My tickets")}</button>
+        <button type="button" onClick={() => volverA(router, "/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{E2("Mis boletos", "My tickets")}</button>
         <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
           <div className="flex min-w-0 flex-col gap-5">{cab(true)}{franja}{boletos(true)}</div>
           <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && !noVas && <OrderTracker steps={pasos} />}{acciones}{!sinBoletos && plazos}{reciboB}</aside>

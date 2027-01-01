@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Rentar una herramienta o un vehículo con el diseño nuevo. Como Home Depot Rental y Turo: cuántos días, cuándo, y el total de recoger a la vista. Todo sale de useRentar. */
+import { volverA } from "@/lib/volver-atras";
 import { AvisoLf, DiasLf, FilaLf } from "@tolatino/ui/limpio-formas";
 import { Foto } from "@tolatino/ui";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -22,7 +23,7 @@ export function RentarL(pr: PropsRentar) {
       : <AvisoLf tono="av" t={E2("Este negocio todavía no renta en la app. Llámalo para apartarla.", "This business does not take rentals in the app yet. Call them to hold it.")} />}</section></>;
   const lado = <TotalL t={E2("Al recogerla", "At pickup")} filas={[[`${pag} ${pag === 1 ? E2("día", "day") : E2("días", "days")} ${E2("a", "at")} ${usd(a.precio)}`, usd(cost)]]} total={[E2("Se cobra", "Charged"), usd(cost)]} tras={o.tarjeta ? [E2("Depósito, vuelve a ti", "Deposit, returns to you"), sinDep ? E2("No pide", "None") : usd(a.dep)] : null}>
     <p className="lf-leg">{E2("Hoy no se cobra nada.", "Nothing is charged today.")} {v.how[3]}</p><p className="lf-leg">{v.how[2]}</p></TotalL>;
-  return <Flujo es={es} pantalla="APP-NEG-RENTAR" etiqueta="APP-NEG-RENTAR" barraEtiqueta="Rentar · barra" titulo={E2("Rentar", "Rent")} volver={() => v.router.push(`/n/${o.negocio.id}?tab=shop`)} error={v.error} izq={izq} lado={lado}
+  return <Flujo es={es} pantalla="APP-NEG-RENTAR" etiqueta="APP-NEG-RENTAR" barraEtiqueta="Rentar · barra" titulo={E2("Rentar", "Rent")} volver={() => volverA(v.router, `/n/${o.negocio.id}?tab=shop`)} error={v.error} izq={izq} lado={lado}
     barra={{ v: usd(cost), cta: v.ocupado ? E2("Apartando", "Holding") : st ? v.tarjetaL2 : E2("Apartar gratis", "Hold for free"), al: () => (st ? v.setHoja(true) : void v.enviar()), off: (miss.length > 0 && !st) || v.ocupado || !o.tarjeta, falta: miss.length && !st ? miss[0] : null }}
     capas={<>{v.llave.hoja}{v.hoja && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={v.declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("Se cobra al recoger la herramienta. Hoy no se cobra nada.", "Charged when you pick up the tool. Nothing today.")}
       onClose={() => v.setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) v.setTarjetas((L) => [nueva, ...L]); v.setTarjeta(t); v.setHoja(false); if (t.pm !== tarjeta?.pm) v.setError(null); }} /> : null}</>} />;

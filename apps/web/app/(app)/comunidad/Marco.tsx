@@ -6,6 +6,7 @@
    del teléfono y en la navegación. 5e: las pestañas del módulo (Tabs «title»: Conversación · Hoy en el barrio) debajo del encabezado del
    teléfono y Hoy en el barrio en la navegación de escritorio. 5f: la pastilla del rango abre «Tu rango» (APP-GAM-RANGO); la Tabla del Barrio
    es la tercera pestaña y está en la navegación; la columna de escritorio lleva tu rango con cuánto falta y la Tabla del mes. */
+import { volverA } from "@/lib/volver-atras";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -81,7 +82,7 @@ export function Marco({ es, yo, ui, titulo, sub, back, children, aside, code }: 
     <div data-screen-label={`${code} · ${D ? "desktop" : "móvil"}`} style={{ minHeight: "calc(100dvh - 57px)", background: D ? "var(--tl-paper)" : "var(--tl-white)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif", paddingBottom: D || !back ? 0 : 140, boxSizing: "border-box" }}>
       {!D && (back ? (
         <div data-screen-label="Comunidad · encabezado" style={{ position: "sticky", top: 57, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: LINE, display: "flex", alignItems: "center", gap: 12 }}>
-          <span role="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(back)} {...tec(() => router.push(back))} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></span>
+          <span role="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, back)} {...tec(() => volverA(router, back))} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></span>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 15px/1.2 Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{titulo}</div><div style={{ marginTop: 3, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div></div>
         </div>
       ) : (
@@ -129,7 +130,7 @@ export function Marco({ es, yo, ui, titulo, sub, back, children, aside, code }: 
         <div style={{ minWidth: 0, padding: D ? (c1 ? "22px 24px 40px" : "26px 30px 40px") : 0 }}>
           {D && (
             <div data-screen-label="Comunidad · título" style={{ marginBottom: 18, maxWidth: 720 }}>
-              {back && <div role="link" onClick={() => router.push(back)} {...tec(() => router.push(back))} style={{ marginBottom: 12, display: "inline-flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}><Icon name="chevronLeft" size={15} strokeWidth={2} color="var(--tl-action)" />{E2("Volver", "Back")}</div>}
+              {back && <div role="link" onClick={() => volverA(router, back)} {...tec(() => volverA(router, back))} style={{ marginBottom: 12, display: "inline-flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}><Icon name="chevronLeft" size={15} strokeWidth={2} color="var(--tl-action)" />{E2("Volver", "Back")}</div>}
               <h1 style={{ margin: 0, font: "800 30px/1.1 Sora,sans-serif", letterSpacing: "-.04em" }}>{titulo}</h1>
               <div style={{ marginTop: 8, font: `600 10.5px ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{sub}</div>
             </div>

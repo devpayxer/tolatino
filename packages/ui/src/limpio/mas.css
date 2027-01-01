@@ -2,12 +2,12 @@
 [data-lc] .lc-b2.lc-anc{width:100%;margin-top:16px}
 [data-lc] .lc-solo-c{display:none!important}
 [data-lc] .lc-baj{margin:10px 0 14px}
-[data-lc] .lc-ata{display:flex;align-items:center;gap:4px;margin:0 -16px;padding:calc(6px + var(--ar)) 8px 6px;position:sticky;top:0;background:var(--b);z-index:15}
+[data-lc] .lc-ata{display:flex;align-items:center;gap:4px;margin:0 -16px;padding:calc(6px + var(--ar)) 8px 6px;position:sticky;top:var(--cab,0px);background:var(--b);z-index:15}
 [data-lc] .lc-ata h1{font-size:19px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-lc] .lc-nada{text-align:center;padding:56px 12px;max-width:440px;margin:0 auto;display:grid;justify-items:center;gap:10px}
 [data-lc] .lc-nada img{height:130px;max-width:220px;object-fit:contain;margin-bottom:8px}
 [data-lc] .lc-nada p{color:var(--g);margin-bottom:8px}
-[data-lc] .lc-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 10px;position:sticky;top:calc(56px + var(--ar));background:var(--b);z-index:14}
+[data-lc] .lc-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 10px;position:sticky;top:calc(var(--cab,0px) + 56px + var(--ar));background:var(--b);z-index:14}
 [data-lc] .lc-chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--s);font-size:15px;font-weight:600;color:var(--t)}
 [data-lc] .lc-chip.lc-si{background:var(--t);color:var(--b)}
 [data-lc] .lc-fsw{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:62px;border-bottom:1px solid var(--l);font-weight:600;font-size:16.5px}
@@ -126,7 +126,7 @@
   [data-lc] .lc-solo,[data-lc] .lc-red.lc-solo{display:none!important}
   [data-lc] .lc-ata{margin:0 0 0 -8px;padding:22px 0 8px;position:static}
   [data-lc] .lc-ata h1{font-size:30px;font-weight:800}
-  [data-lc] .lc-chips{margin:0;padding:8px 0 12px;top:69px;flex-wrap:wrap}
+  [data-lc] .lc-chips{margin:0;padding:8px 0 12px;top:75px;flex-wrap:wrap}
   [data-lc] .lc-b2.lc-anc{width:auto}
   [data-lc] .lc-barra{position:sticky;bottom:0;border:0;padding:16px 0;max-width:760px}
   [data-lc] .lc-b2.lc-anc{width:auto;min-width:220px}

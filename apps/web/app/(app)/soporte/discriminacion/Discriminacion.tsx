@@ -2,6 +2,7 @@
 /* 23 dic (Br-2) · «Creo que me discriminaron»: qué es, cómo quejarse ante el gobierno (HUD) y cómo contárselo a To'Latino sin que el negocio sepa quién fue.
    Comparado (regla 4): Zillow y Redfin lo dejan en un pie con el enlace a HUD; Airbnb tiene su propio camino para reportar discriminación, con una persona que contesta. Se toma lo de los
    dos: el gobierno primero y a la vista, y aquí mismo el reporte. Diseño: los bloques de «Reportar un problema». Todo lo decide el servidor. */
+import { volverA } from "@/lib/volver-atras";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
@@ -25,7 +26,7 @@ export function Discriminacion({ es, conSesion, lugar, horario, Vista, dib }: { 
   const cajon = lugar ? `tl-discr-${lugar.negocio}` : "";
   useEffect(() => { if (cajon) try { const t = sessionStorage.getItem(cajon); if (t) setTxt(t.slice(0, 800)); } catch { /* sin guardado: nada */ } }, [cajon]);
   const aqui = `/soporte/discriminacion${lugar ? `?negocio=${encodeURIComponent(lugar.negocio)}${lugar.item ? `&item=${lugar.item}` : ""}` : ""}`;
-  const atras = () => router.push(lugar ? `/n/${lugar.negocio}${lugar.item ? `?item=${lugar.item}` : ""}` : "/soporte");
+  const atras = () => volverA(router, lugar ? `/n/${lugar.negocio}${lugar.item ? `?item=${lugar.item}` : ""}` : "/soporte");
   function enviar() {
     if (!lugar) return;
     if (txt.replace(/\s+/g, "").length < 10) { setErr(E2("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).")); return; }

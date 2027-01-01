@@ -2,7 +2,9 @@
 /* APP-NEG-LICENCIA · «¿Puede hacerlo por ley?» (To'Latino Licencia.dc.html, plantilla L18-60, lógica L62-100), portada
    1:1 con tokens. Pública: lo que la licencia permite, lo que no, quién la emitió, el estado real y el enlace al
    registro oficial (del catálogo, nunca del dueño). */
+import { alTocar, volverA } from "@/lib/volver-atras";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
+import { useRouter } from "next/navigation";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -35,6 +37,7 @@ export function Licencia({ limpio, ...p }: PropsLicencia & { limpio?: boolean })
 
 function LicenciaDeSiempre({ l, tz, lang }: PropsLicencia) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), fecha = (iso: string | null, x: boolean) => fechaTz(iso, x, tz);
+  const router = useRouter();
   const desk = useAnchoComun() >= 1024; // 9c · sin salto al cargar
   const lay = desk ? { max: "760px", pad: "28px 32px 70px", h1: 32 } : { max: "100%", pad: "16px 16px 0", h1: 26 };
   const bizK = l.nombre.toUpperCase(), L = (x: { es: string; en: string } | null) => (x ? x[lang] || x.es : "");
@@ -42,8 +45,8 @@ function LicenciaDeSiempre({ l, tz, lang }: PropsLicencia) {
   return (
     <div data-screen-label={`APP-NEG-LICENCIA · ${l.id} · ${desk ? "desktop" : "móvil"}`} style={{ background: "var(--tl-paper)", color: "var(--tl-ink)", font: "500 14px Manrope,sans-serif", minHeight: "100dvh" }}>
       {!desk ? (
-        <div style={{ position: "sticky", top: 0, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: "1px solid rgba(11,14,18,.07)", display: "flex", alignItems: "center", gap: 12 }}>
-          <Link href={`/n/${l.id}`} role="button" aria-label={E2("Volver", "Back")} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none", color: "var(--tl-ink)" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></Link>
+        <div style={{ position: "sticky", top: "var(--cab, 0px)", zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: "1px solid rgba(11,14,18,.07)", display: "flex", alignItems: "center", gap: 12 }}>
+          <Link href={`/n/${l.id}`} onClick={(e) => alTocar(e, () => volverA(router, `/n/${l.id}`))} role="button" aria-label={E2("Volver", "Back")} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none", color: "var(--tl-ink)" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></Link>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ font: "800 15px/1.2 Sora,sans-serif", letterSpacing: "-.02em" }}>{E2("Licencia", "License")}</div>
             <div style={{ marginTop: 3, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "var(--tl-text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{bizK}</div>
@@ -51,7 +54,7 @@ function LicenciaDeSiempre({ l, tz, lang }: PropsLicencia) {
         </div>
       ) : null}
       <div style={{ maxWidth: lay.max, margin: "0 auto", padding: lay.pad, display: "flex", flexDirection: "column", gap: 14 }}>
-        {desk ? <Link href={`/n/${l.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)" }}><Icon name="chevronLeft" size={15} strokeWidth={2} />{E2("Volver a la ficha", "Back to the page")}</Link> : null}
+        {desk ? <Link href={`/n/${l.id}`} onClick={(e) => alTocar(e, () => volverA(router, `/n/${l.id}`))} style={{ display: "inline-flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)" }}><Icon name="chevronLeft" size={15} strokeWidth={2} />{E2("Volver a la ficha", "Back to the page")}</Link> : null}
         <div>
           <div style={{ font: `700 10px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{bizK}</div>
           <h1 style={{ margin: "6px 0 0", font: `800 ${lay.h1}px/1.08 Sora,sans-serif`, letterSpacing: "-.04em", textWrap: "balance" }}>{E2("¿Puede hacerlo por ley?", "Are they allowed by law?")}</h1>

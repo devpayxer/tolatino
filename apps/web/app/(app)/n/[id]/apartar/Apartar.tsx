@@ -5,6 +5,7 @@
    resumen al lado. Compuesto con el sistema de diseño.
    P-2 · Si lleva algo por encargo, «Cuándo» son los días y horas del encargo (lleno se ve lleno), solo con tarjeta y solo para recoger, y antes de enviar se ven
    el total con impuesto, cuándo se cobra, hasta cuándo contesta la tienda y hasta cuándo se cancela gratis (como el pago de Comida; todo lo decide el servidor). */
+import { volverA } from "@/lib/volver-atras";
 import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -62,7 +63,7 @@ export function useApartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opci
   const llave = useLlave("apartado", o.negocio.id, es, !!yo, (ver) => { olvidarIntento("apartado", o.negocio.id); mandado.current = false; if (ver) guardarCarrito(o.negocio.id, []); }), clave = llave.clave;
   useEffect(() => { setCarro(leerCarrito(o.negocio.id).filter((l) => lineaValida(o.arts, l))); }, [o]);
   const H = String(o.horas);
-  const volver = () => router.push(`/n/${o.negocio.id}?tab=shop`);
+  const volver = () => volverA(router, `/n/${o.negocio.id}?tab=shop`);
   // TD · Todas las líneas; L · las que todavía hay: de ellas salen los totales. Lo agotado se ve y se quita aquí, antes de enviar.
   const TD = (carro ?? []).map((l) => { const a = o.arts.find((x) => x.id === l.item)!; return { ...l, a, k: llaveLinea(l), t: a?.tallas.find((z) => z.id === l.v) ?? null, hay: quedanDe(o.arts, l) }; }).filter((l) => l.a), L = TD.filter((l) => l.hay > 0);
   const mal = TD.find((l) => l.hay < l.qty);

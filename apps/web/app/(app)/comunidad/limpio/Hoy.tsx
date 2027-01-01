@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MF) · «Hoy en el barrio» en la app nueva, con cuenta (dentro de Comunidad) y sin ella (público). La lista y «Ver más» son los de ../hoy/Hoy.tsx. */
+import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-comunidad.css";
 import "@tolatino/ui/limpio-vecino.css";
 import "@tolatino/ui/limpio-lista.css";
@@ -58,7 +59,7 @@ export function HoyPublicoVista({ es, ciudad, cat, d, nuevos, conSesion, tx, ven
   const entrar = () => router.push(conSesion ? "/comunidad" : `/entrar?volver=${encodeURIComponent("/comunidad")}`);
   return (
     <div data-lc="" data-comunidad-nueva="" data-screen-label={`APP-COM-HOY · ${D ? "desktop" : "móvil"} · público`}><div className="lc-pag lc-cmp">
-      <BarraAtras t={E2("Hoy en el barrio", "Today nearby")} volver={E2("Volver", "Back")} al={() => router.push("/comunidad")} />
+      <BarraAtras t={E2("Hoy en el barrio", "Today nearby")} volver={E2("Volver", "Back")} al={() => volverA(router, "/comunidad")} />
       <CuerpoHoy vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={0} tx={tx} Vista={Cuerpo} />
       <section className="lc-publi lc-sec" data-screen-label="Hoy en el barrio · la conversación"><span aria-hidden="true">{dib?.gente}</span><div><h2>{E2("La conversación es para vecinos", "The conversation is for neighbors")}</h2>
         <p>{E2("Entra para leer las respuestas y recomendar.", "Sign in to read the answers and recommend.")}</p>

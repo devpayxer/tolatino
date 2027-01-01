@@ -1,6 +1,7 @@
 "use client";
 /* USR-BOLETOS (diseño «To'Latino Mi cuenta» USR-BOLETOS · Eventos msVals): Próximos · Pasados, una fila por orden con la fecha en caja,
    cuántos boletos, «CON QR» / «USADO» / «DEVUELTO»; tocar abre la orden con los QR. Sin boletos: ir a Eventos. */
+import { volverA } from "@/lib/volver-atras";
 import { useRouter } from "next/navigation";
 import type { GrupoMis, MisBoletos as MB } from "@/lib/boletos";
 import { diaCorto, hora, mesCorto } from "@/lib/evt-comun";
@@ -47,7 +48,7 @@ export function MisBoletos({ d, f, es, yo, Vista }: PropsMisBoletos) {
     chev: true, on: () => router.push(g.recibido ? `/cuenta/boletos/${g.codigos[0]}` : `/eventos/orden/${g.numero}`),
   });
   const L = f === "proximos" ? d.proximos : d.pasados;
-  if (Vista) return <div data-pantalla="USR-BOLETOS"><Vista {...{ d, f, es, qr }} filas={L.map((g) => { const z = fila(g, f === "pasados"); return { g, x: String(z.x ?? ""), tag: String(z.tag?.[0] ?? ""), abrir: () => z.on?.() }; })} ver={(k) => router.push(k === "pasados" ? "/cuenta/boletos?f=pasados" : "/cuenta/boletos")} volver={() => router.push("/cuenta")} verEventos={() => router.push("/eventos")} alDia={() => { setVez((n) => n + 1); refrescar(router); }} /></div>;
+  if (Vista) return <div data-pantalla="USR-BOLETOS"><Vista {...{ d, f, es, qr }} filas={L.map((g) => { const z = fila(g, f === "pasados"); return { g, x: String(z.x ?? ""), tag: String(z.tag?.[0] ?? ""), abrir: () => z.on?.() }; })} ver={(k) => router.push(k === "pasados" ? "/cuenta/boletos?f=pasados" : "/cuenta/boletos")} volver={() => volverA(router, "/cuenta")} verEventos={() => router.push("/eventos")} alDia={() => { setVez((n) => n + 1); refrescar(router); }} /></div>;
   const B: Bloque[] = [
     { type: "chips", items: [{ l: `${E2("Próximos", "Upcoming")} · ${d.proximos.length}`, on: f === "proximos", onClick: () => router.push("/cuenta/boletos") }, { l: `${E2("Pasados", "Past")} · ${d.pasados.length}`, on: f === "pasados", onClick: () => router.push("/cuenta/boletos?f=pasados") }] },
     L.length ? { type: "rows", rows: L.map((g) => fila(g, f === "pasados")) }

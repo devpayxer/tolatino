@@ -4,6 +4,7 @@
    estado (RECIBIDO · LO ESTÁN VIENDO · TE RESPONDIERON · RESUELTO), la operación ligada, el hilo (las notas internas del equipo nunca llegan
    aquí: las filtra el servidor), «Ya se resolvió», el composer con foto privada y, resuelto, «¿Se resolvió?» Sí / No (hueco #4) y «Abrir
    otro caso» enlazado. Todo lo decide el servidor; aquí solo se muestra. */
+import { volverA } from "@/lib/volver-atras";
 import { conRed } from "@/lib/con-red";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
@@ -88,7 +89,7 @@ export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horar
   const corto = (t: Tema) => L(TEMAS[t].corto).toUpperCase();
   const eye = negocio ? `${negocio.name.toUpperCase()} · ${E2("TU NEGOCIO", "YOUR BUSINESS")}` : E2("TO'LATINO · EN ESPAÑOL", "TO'LATINO · IN SPANISH");
   const titulo = negocio ? E2("Ayuda y Soporte", "Help and Support") : E2("Soporte", "Support");
-  const atras = () => router.push(negocio ? `/panel/${negocio.id}/mas` : "/cuenta");
+  const atras = () => volverA(router, negocio ? `/panel/${negocio.id}/mas` : "/cuenta");
   const k10 = "font-[800] text-[10.5px] tracking-[.12em]";
 
   // ── La lista ──

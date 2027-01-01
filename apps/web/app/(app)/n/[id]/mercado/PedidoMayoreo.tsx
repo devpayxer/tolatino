@@ -2,6 +2,7 @@
 /* P-3 (plan docs/diseno/plan/productos-p3.md) · Pedir al por mayor: las cajas, el día (hoy a 5) y la hora, recoger o entrega del negocio, cómo pagas (tarjeta; en
    el local solo al recoger), los datos del negocio comprador y «Antes de enviar». Compuesto con las piezas del pago de encargos (DateStrip, TimeSlots, Modos,
    MetodoPago). El servidor vuelve a calcular todo al enviar: si algo cambió, no envía y aquí se dice qué. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -208,7 +209,7 @@ function PedidoMayoreoDeSiempre(p: PropsPedidoMayoreo) {
     <div data-pantalla="APP-NEG-MAY-PEDIDO" className="min-h-dvh bg-paper pb-[130px] lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">
       <div className="mx-auto lg:max-w-[1080px]">
         <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-0">
-          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${biz}?tab=svc`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
+          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${biz}?tab=svc`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
           <div className="min-w-0 flex-1"><div className="truncate font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] lg:text-[26px]">{E2("Tu pedido al por mayor", "Your wholesale order")}</div><div className="mt-[3px] truncate font-mono text-[9px] font-semibold tracking-[0.06em] text-ink/60">{cat.negocio.nombre.toUpperCase()}</div></div>
         </div>
         {lines && !C.n ? <div className="flex flex-col items-start gap-3 px-4 pt-6 lg:px-0"><div className="text-[14px] font-semibold">{E2("Tu pedido está vacío.", "Your order is empty.")}</div><Button onClick={() => router.push(`/n/${biz}?tab=svc`)}>{E2("Ver productos", "See products")}</Button></div> : lines && (

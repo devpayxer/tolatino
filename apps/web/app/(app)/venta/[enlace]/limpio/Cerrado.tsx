@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (LV, MG) · La venta que ya cerró, que el negocio canceló o que ahora no recibe, con el dibujo aprobado. Solo pinta lo que le da Cerrado.tsx. */
+import { volverA } from "@/lib/volver-atras";
 import { Foto } from "@tolatino/ui";
 import { SinFoto } from "@tolatino/ui/limpio-cliente";
 import { BarraLf, EstadoLf } from "@tolatino/ui/limpio-formas";
@@ -13,7 +14,7 @@ export function CerradoLimpio({ v, es, sigue, ocupado, msg, onSeguir, cara }: { 
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), k = v.estado === "cancelada" ? "canc" : v.estado === "cerrada" ? "cerr" : "paus";
   return (
     <div data-lc="" data-pantalla="FOGON-CERRADO" data-venta-cerrada={k === "paus" ? "" : undefined} className="lf-raiz"><div className="lf-pag lf-media">
-      <BarraLf t="Fogón" atrasL={E2("Volver", "Back")} onAtras={() => router.push(`/n/${v.negocio.id}`)} />
+      <BarraLf t="Fogón" atrasL={E2("Volver", "Back")} onAtras={() => volverA(router, `/n/${v.negocio.id}`)} />
       <div className="es-fcab">
         <div className="es-port">{v.foto ? <Foto src={v.foto} alt="" ancho={800} /> : <SinFoto n="img" />}</div>
         <div className="es-fdat">

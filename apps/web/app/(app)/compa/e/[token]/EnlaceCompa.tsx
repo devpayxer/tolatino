@@ -3,6 +3,7 @@
    guiados 2at) con lo que El Compa preparó por mensaje — SOBRE ESTA OPERACIÓN, «Así queda» y la barra «EL COMPA LO PREPARÓ · CONFÍRMALO TÚ»
    (cancelar) o «Abrir» (una pantalla) —, siempre con el aviso de IA y «Con una persona». Usado, vencido o de otra cuenta: una línea, sin datos.
    Aquí solo se MUESTRA: lo decide el servidor (acciones.ts → lib/compa/enlace.ts → confirmar()). */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -75,7 +76,7 @@ export function EnlaceCompa({ es, tz, token, nombre, e, Marco, Piezas }: PropsEn
   return (
     <div data-pantalla="APP-COMPA-ENLACE" data-enlace={e.k} data-screen-label={`El Compa · enlace de ${canal ?? "mensaje"} · ${desk ? "desktop" : "móvil"}`} className="bg-paper">
       <C.CompaFrame lang={es ? "ES" : "EN"} mode="page" desktop={desk} top={0} title="El Compa" sub={canal ? E2(`TE ESCRIBIÓ POR ${canal.toUpperCase()} · IA`, `WROTE TO YOU BY ${canal.toUpperCase()} · AI`) : E2("ASISTENTE DE IA", "AI ASSISTANT")}
-        onBack={() => router.push("/soporte")} personLabel={E2("Con una persona", "Talk to a person")} person2Label={E2("Hablar con una persona", "Talk to a person")}
+        onBack={() => volverA(router, "/soporte")} personLabel={E2("Con una persona", "Talk to a person")} person2Label={E2("Hablar con una persona", "Talk to a person")}
         onPerson={() => router.push("/soporte/compa")} disclaimer={disc}
         confirm={ok && ok.tipo === "cancel_request" && vivo ? { note: E2("EL COMPA LO PREPARÓ · CONFÍRMALO TÚ", "EL COMPA PREPARED IT · YOU CONFIRM"), okLabel: E2("Sí, cancelar la solicitud", "Yes, cancel the request"),
           noLabel: E2("No, dejarla", "No, keep it"), onOk: () => usar("si"), onNo: () => usar("no") } : null}

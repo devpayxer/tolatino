@@ -5,6 +5,7 @@
    C-2b · Con el perfil del servicio en «traslado» (39): como uShip y Montway, dos lugares (recoger y entregar, «dónde está tu carro» de C-1), la fecha
    deseada, si enciende y si rueda; la lista es de transportistas que cubren el origen, con las millas desde él; la dirección no va en la nota.
    Con «flota» (30): como YourMechanic Fleet y Fleetio, cuántos vehículos, de qué tipos y cada cuánto; la lista es de quien atiende TODOS los tipos. */
+import { volverA } from "@/lib/volver-atras";
 import { enFrase } from "@tolatino/ui/limpio-frase";
 import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
@@ -117,7 +118,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
     ayuda: { es: "Dónde está el carro hoy. Solo lo ve quien elijas, y la dirección exacta solo cuando confirmes.", en: "Where the car is today. Only the carrier you pick sees it, and the exact address only once you confirm." },
     zona: { negocio: op.negocio.nombre, comprobar: (x: EntradaLugar) => zonaCarro(op.negocio.id, x), onZona: setZonaO } };
   const lugD = { es, destino: true, dirs, valor: destino, onValor: setDestino, onEntrar: yo ? undefined : entrar, titulo: { es: "Entregar", en: "Deliver" }, ayuda: { es: "A dónde se lleva. Puede ser de otro estado: sirve su código postal.", en: "Where it goes. It can be in another state: its ZIP code works." } };
-  const volver = () => router.push(`/n/${op.negocio.id}?tab=svc`), quitarFoto = (id: string) => setFotos((L) => L.filter((z) => z.id !== id)), poner = (id: string, on: boolean) => setSel(on ? sel.filter((x) => x !== id) : [...sel, id]);
+  const volver = () => volverA(router, `/n/${op.negocio.id}?tab=svc`), quitarFoto = (id: string) => setFotos((L) => L.filter((z) => z.id !== id)), poner = (id: string, on: boolean) => setSel(on ? sel.filter((x) => x !== id) : [...sel, id]);
   const ponTipo = (t: string) => setFTipos((L) => (L.includes(t) ? L.filter((x) => x !== t) : [...L, t])), falta1 = (tr && !origen) || (fl && !fTipos.length);
   if (limpio) {
     const tel = TEL_NOTA.test(nota), falta = tel ? E2("Quita el teléfono del texto", "Remove the phone number") : vehM === "req" && !vehU ? E2("Agrega tu carro", "Add your car") : vehU && cp && !cp.ok ? cp.t : pideTam && zSel == null ? E2("Di de qué tamaño es", "Say what size it is")

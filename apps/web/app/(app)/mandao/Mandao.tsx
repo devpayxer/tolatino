@@ -3,6 +3,7 @@
    sistema (Icon, Button, Chip, Tag, OrderTracker). La pantalla NUNCA calcula el precio ni el total: enseña la cotización que dice el servidor
    (guardián mandaoPrecioDelServidor); El Compa solo prellena el asistente (guardián compaSoloPrellena): quien paga es la persona, en el último paso.
    Una pieza del tablero sin equivalente en el sistema (el mapa dibujado del seguimiento, el chat con el repartidor) no se inventa: queda en LAUNCH. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { abrirTelefono, refrescar, sinRed } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -487,7 +488,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
 
   /* ───────── Marco ───────── */
   const modo = w ? "asistente" : seguir ? "seguir" : "inicio";
-  const atras = w ? () => (w.paso > 0 ? al({ paso: (w.paso - 1) as W["paso"] }) : setW(null)) : seguir ? () => router.push("/mandao") : undefined;
+  const atras = w ? () => (w.paso > 0 ? al({ paso: (w.paso - 1) as W["paso"] }) : setW(null)) : seguir ? () => volverA(router, "/mandao") : undefined;
   const sig = () => { if (!w) return; if (w.paso === 1 && w.nuevoOn) { agregarNuevo(); return; } if (w.paso < 4) al({ paso: (w.paso + 1) as W["paso"] }); else pedir(); };
   return (
     <div data-pantalla={`mandao-${modo}${w ? `-${w.paso + 1}` : ""}`} style={{ background: "var(--tl-paper)", color: "var(--tl-ink)", minHeight: "100%", fontFamily: "Manrope,sans-serif", display: "flex", flexDirection: "column" }}>

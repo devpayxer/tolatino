@@ -3,6 +3,7 @@
    lo propio de tu categoría, lo que vendes, dónde y cuándo, tu foto y tu página) y «publicada». Teléfono: barra arriba y
    botón fijo abajo. Escritorio: pasos a la izquierda, tu página en vivo a la derecha. El borrador se guarda solo, en el
    servidor (para seguir desde otro teléfono) y en este equipo. */
+import { volverA } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -123,7 +124,7 @@ export function Publica({ v, Vista }: { v: VistaPublica; Vista?: ComponentType<C
     setUi({ q: "", allCats: false, moreSubs: false, askNew: false });
     router.push(`${ruta}?paso=${s}`, { scroll: true });
   }, [publicado, up, setUi, router, ruta]);
-  const salir = () => router.push("/");
+  const salir = () => volverA(router, "/");
   const atras = () => {
     if (st === "A1") { if (ui.needName || ui.codeSent) return setUi({ codeSent: false, cd: "", needName: false, err: null }); return salir(); }
     if (st === "H1" || idx <= 0) return salir();

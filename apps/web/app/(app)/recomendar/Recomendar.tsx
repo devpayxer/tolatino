@@ -2,6 +2,7 @@
 /* APP-NEG-RECOMENDAR (diseño «To'Latino Recomendar»): el negocio (nombre, categoría, dónde o sin local), su contacto
    (opcional), tú (cómo lo conoces, por qué, si decirle que fuiste tú) y la recomendación enviada. El borrador se guarda
    en este teléfono hasta enviarla; enviarla pide entrar. */
+import { volverA, volverAntes } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
@@ -91,7 +92,7 @@ export function Recomendar({ v, Vista }: { v: VistaRec; Vista?: ComponentType<Ct
       : r.error === "muchas" ? E2("Ya mandaste muchas recomendaciones hoy. Prueba mañana.", "You sent many recommendations today. Try tomorrow.")
       : E2("No se pudo enviar. Prueba otra vez.", "Couldn’t send. Try again."));
   };
-  const atras = () => { if (window.history.length > 1) router.back(); else router.push("/"); };
+  const atras = () => volverAntes(router, "/");
 
   const nm = f.name.trim() || E2("tu negocio", "your business");
   const quien = f.show && v.yo ? v.yo.nombre : E2("un vecino", "a neighbor");

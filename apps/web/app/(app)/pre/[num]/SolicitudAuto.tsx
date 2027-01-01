@@ -5,6 +5,7 @@
    claro arriba: precio (o «hay que verlo»), qué incluye, cuánto tarda, millas y «el más bajo»; con «Reservar con este» al Booking de Auto
    (?pre=) o «Apartar con este» a la pantalla de recoger la pieza. Todo lo decide el servidor (el precio, si todavía se puede apartar); aquí solo
    se muestra. Se actualiza solo mientras espera. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { usd } from "@/lib/dinero-comun";
 import { rangoCot } from "@/lib/oficios-texto";
@@ -161,7 +162,7 @@ export function SolicitudAuto({ s, es, dibs = null, apartados, abrir = null }: {
   };
   const vuelta = s.destinos[0]?.negocio.id;
   const notaFin = pz ? E2("Apartar no cobra nada: la recoges en el negocio y pagas en caja.", "Holding charges nothing: you pick it up at the business and pay at the counter.") : fl ? E2("Son precios con lo que contaste de tu flota. El precio final se confirma por escrito antes de empezar y nada se hace sin tu OK.", "These prices are based on what you told them about your fleet. The final price is confirmed in writing before starting and nothing is done without your OK.") : E2("Son precios con tu descripción. El estimado final sale al ver el vehículo y nada se hace sin tu OK.", "These are prices from your description. The final estimate comes once they see the vehicle and nothing is done without your OK.");
-  const volver = () => router.push(vuelta ? `/n/${vuelta}?tab=svc` : "/"), cancelarYa = () => { setSeguro(false); void hacer("cancelar"); };
+  const volver = () => volverA(router, vuelta ? `/n/${vuelta}?tab=svc` : "/"), cancelarYa = () => { setSeguro(false); void hacer("cancelar"); };
   if (dibs) {
     // Pedir a otros sale por el mismo servicio, solo cuando esta ya no cuenta como abierta (el servidor deja una abierta por servicio).
     const de = s.destinos.find((x) => x.item && !x.fue) ?? null, sinNada = cerrada === "all" && !got.length, k = cerrada, aOtros = sinNada || k === "exp" || k === "fue" ? () => router.push(k !== "fue" && de ? `/n/${de.negocio.id}/${pz ? "pieza" : "presupuestos"}?s=${de.item}` : `/c/${s.categoria}`) : null;

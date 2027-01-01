@@ -5,6 +5,7 @@
    Cancelar (con la regla de 24 h) · Aceptar esta salida / No me sirve.
    4y-2: la caja (CONFIRMADO → CAJA RECOGIDA → CAJA EN CAMINO con rastreo → ENTREGADA; el destinatario solo aquí y en el panel) y la
    mudanza (PENDIENTE «Te mandan el precio cerrado con tus fotos» → PRECIO CERRADO «Aceptar $X» con tu tarjeta / «No, gracias»). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaViaje } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
@@ -142,7 +143,7 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
   const noLl = x.ayuda === "abierta" || (x.ayuda === "decidida" && !x.salida.pregunta) ? null : x.salida.noLlego;
   const abierto = ["pending", "change_proposed", "confirmed"].includes(x.status);
   const llegar = () => abrirComoLlegar({ dir: x.from ? nm(x.from) : x.negocio.direccion ?? B });
-  const volver = () => router.push(`/n/${x.negocio.id}`), llamar = () => { location.href = `tel:${x.negocio.telefono}`; }, faltaTarjeta = !!pago && !tarjeta;
+  const volver = () => volverA(router, `/n/${x.negocio.id}`), llamar = () => { location.href = `tel:${x.negocio.telefono}`; }, faltaTarjeta = !!pago && !tarjeta;
   // Lo que se dice y lo que hace cada decisión, una sola vez para las dos vistas.
   const T = {
     alt: x.alt ? E2(`Pediste ${cuando}. Te proponen ${dL(x.alt.ymd)} a las ${horaL(x.alt.m)}.`, `You asked for ${cuando}. They propose ${dL(x.alt.ymd)} at ${horaL(x.alt.m)}.`) : "",

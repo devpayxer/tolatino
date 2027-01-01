@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Empezar un plan de visitas a la casa con el diseño nuevo. Como Angi y Lawn Love: la casa, el día fijo y la primera visita, con el cobro del mes a la vista. Todo sale de usePlan. */
+import { volverA } from "@/lib/volver-atras";
 import { AvisoLf, FilaLf, OpcionLf, PildoraLf } from "@tolatino/ui/limpio-formas";
 import { usd } from "@/lib/dinero-comun";
 import { SE_COBRA, fechaCobro } from "@/lib/plan-cobro-texto";
@@ -27,7 +28,7 @@ export function PlanL(pr: PropsPlan) {
   const cobro = !mesesL && fecha ? <p data-pieza="plan-cobro" className="lf-leg">{`${nm(SE_COBRA)}. ${E2("Próximo cobro", "Next charge")}: ${nm(fechaCobro(fecha))}.`}</p> : null;
   const lado = <TotalL t="Total" filas={[[E2("Cada mes", "Each month"), usd(precio)]]} total={[E2("Hoy pagas", "Today you pay"), "$0"]}>{tar}{cobro}<p className="lf-leg">{p.como.filter((_, i) => !(cobro && i === 1)).join(" ")}{cobro ? E2(" Cancelas cuando quieras.", " Cancel any time.") : ""}</p></TotalL>;
   const b = { v: "$0", cta: p.ocupado ? E2("Empezando…", "Starting…") : E2("Empezar el plan", "Start the plan"), al: () => void p.enviar(), off: miss.length > 0 || p.ocupado, falta: miss.length ? corto(miss[0]) : null };
-  return <Flujo es={es} pantalla="APP-NEG-HOGAR-PLAN" etiqueta="APP-NEG-HOGAR-PLAN" barraEtiqueta="Plan · barra" titulo={E2("Empezar un plan", "Start a plan")} volver={() => p.router.push(`/n/${op.negocio.id}?tab=svc`)} error={p.error} izq={<>{que}{casa}{dias}{primera}{datos}</>} lado={lado} barra={b}
+  return <Flujo es={es} pantalla="APP-NEG-HOGAR-PLAN" etiqueta="APP-NEG-HOGAR-PLAN" barraEtiqueta="Plan · barra" titulo={E2("Empezar un plan", "Start a plan")} volver={() => volverA(p.router, `/n/${op.negocio.id}?tab=svc`)} error={p.error} izq={<>{que}{casa}{dias}{primera}{datos}</>} lado={lado} barra={b}
     capas={<><HojaCasaL v={v} />{p.llave.hoja}{p.hoja && pago ? <MetodoPago Vista={TarjetasLimpias} es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={p.declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={mesesL ? E2("Se cobra cada mes el mismo día. Cancelas cuando quieras.", "Charged each month on the same day. Cancel any time.") : E2("Se cobra el día de cada visita. Cancelas cuando quieras.", "Charged on the day of each visit. Cancel any time.")}
       onClose={() => p.setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) p.setTarjetas((L) => [nueva, ...L]); p.setTarjeta(t); p.setHoja(false); if (t.pm !== tarjeta?.pm) p.setError(null); }} /> : null}</>} />;
 }

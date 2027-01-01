@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · «Preguntar por una pieza» en el diseño nuevo: tu vehículo arriba, la pieza, fotos y a quién (como RockAuto y eBay Motors). La lógica es la de Pieza.tsx (usePieza). */
+import { volverA } from "@/lib/volver-atras";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { CampoLf, FilaLf, OpcionLf, PildoraLf, AvisoLf } from "@tolatino/ui/limpio-formas";
 import { LL_PREF, LL_PREF_ETIQ, LL_TOPE, PZ_FOTOS_MAX, PZ_LADOS, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA } from "@/lib/solicitudes-comun";
@@ -47,7 +48,7 @@ export function PiezaL(props: PropsPieza) {
           t={c.nombre} d={full ? E2(`Ya escogiste ${num(maxN)}`, `You already picked ${num(maxN)}`) : c.millas != null ? E2(`A ${c.millas} mi`, `${c.millas} mi away`) : E2("Misma ciudad", "Same city")} />); })}</div>
     </Tramo>
   </>;
-  return <Flujo es={es} pantalla="APP-NEG-AUTO-PIEZA" etiqueta="APP-NEG-AUTO-PIEZA" barraEtiqueta="Pieza · barra" titulo={titulo} volver={() => router.push(`/n/${op.negocio.id}?tab=svc`)} error={error}
+  return <Flujo es={es} pantalla="APP-NEG-AUTO-PIEZA" etiqueta="APP-NEG-AUTO-PIEZA" barraEtiqueta="Pieza · barra" titulo={titulo} volver={() => volverA(router, `/n/${op.negocio.id}?tab=svc`)} error={error}
     izq={cuerpo}
     lado={<GratisL es={es} pasos={[E2(`Contestan en ${horasTxt(plazoH, true)}`, `They reply within ${horasTxt(plazoH, false)}`), E2("Comparas precio y garantía", "You compare price and warranty"), ll ? E2("Apartas unas y las pagas allá", "You hold a set and pay there") : E2("Apartas una y la pagas allá", "You hold one and pay there")]} leg={`${ll ? E2("El precio es por llanta, ya instalada, y", "The price is per tire, installed, and") : E2("El precio", "The price")} ${E2(`vale ${horasTxt(valeH, true)}.`, `is good for ${horasTxt(valeH, false)}.`)} ${ll ? "" : E2("Tu VIN solo lo ven los negocios que escojas.", "Only the businesses you pick see your VIN.")}`} />}
     barra={{ cta: ocupado ? E2("Enviando…", "Sending…") : n > 1 ? E2(`Mandar a los ${num(n)}`, `Send to all ${num(n)}`) : E2("Mandar", "Send"), al: enviar, off: miss.length > 0 || ocupado || apagado, falta: corto(miss[0]) }}

@@ -2,6 +2,7 @@
 /* 24 dic · Reservar la visita «que vuelva sin cargo» que el negocio aceptó (/n/{negocio}/visita?warr=H-…), con las piezas de «Cambiar la hora» (el paso «Día y hora» del Booking). Un solo paso:
    qué cubre (lo de tu cita, sin nada que elegir), cuándo y, en casa, cómo entran. Lo que no cubre se dice aparte: va en otra cita y se paga. Si el negocio ya no puede recibirla, dice por qué y
    deja escribirle o pedir que To'Latino lo revise. Las horas, lo que cubre y si se puede los decide el servidor (lib/visita-garantia.ts). */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -43,7 +44,7 @@ export function useVisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: stri
   const cuando = (m: number) => (franja ? `${hL(m)}–${hL(m + 120)}` : horaL(m));
   const dia = G?.dias[i], nueva = hSel != null && dia ? `${cap(diaDe(dia.ymd, i))} · ${cuando(hSel)}` : null, listo = hSel != null && !ocupado && (!g?.inq || landlord);
   const slots = (G?.sl ?? []).map((h) => ({ t: cuando(h.m), taken: !h.free, m: h.m })), hayLibres = slots.some((x) => !x.taken);
-  const volver = () => router.push(g ? `/cita/${g.de}/ayuda` : `/n/${neg.id}?tab=svc`);
+  const volver = () => volverA(router, g ? `/cita/${g.de}/ayuda` : `/n/${neg.id}?tab=svc`);
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const sinRed = () => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } });
   const enviar = async () => {

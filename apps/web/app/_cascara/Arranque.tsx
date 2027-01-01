@@ -12,6 +12,7 @@ import { vigilarErrores } from "@/lib/nativo/errores";
 import { anotarPantalla, botonAtras, quitarSplash } from "@/lib/nativo/inicio";
 import { esApp } from "@/lib/nativo/puente";
 import { agitar, anotar } from "@/lib/nativo/reporte";
+import "@/lib/volver-atras"; // cuenta las entradas del historial desde la primera pantalla: la flecha de volver
 import { alCambiarRed } from "@/lib/nativo/senal";
 import { agitarActivo } from "./acciones";
 import { iniciarBandeja } from "@/lib/contar-toque";

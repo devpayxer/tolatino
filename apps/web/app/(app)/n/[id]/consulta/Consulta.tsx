@@ -3,6 +3,7 @@
    ¿Para quién es? + ¿Para qué es la cita? (opcional, solo lo ve el consultorio) → 2 Día y hora (con quién: solo con licencia
    verificada) → 3 Revisa y envía (911, resumen, precio con o sin seguro, cómo se paga: hoy $0, intérprete, avisos). En el
    teléfono un paso a la vez; en escritorio todo en una página con la columna. El servidor decide horas, seguro y precio. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -83,7 +84,7 @@ export function useConsulta({ van = {}, sa, svcId, con0, seg0, why0 = null, nota
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const falta = !segRef ? E2("Agrega tu seguro o elige «No tengo seguro»", "Add your insurance or choose “No insurance”") : cp && !cp.puede ? E2("Elige un seguro que acepten u otro lugar", "Choose an insurance they take or another place") : !segOk ? E2("Elige cómo quieres seguir", "Choose how to continue") : !para ? E2("Elige para quién es", "Choose who it is for") : !edadOk ? E2(`Es solo para mayores de ${edadMin}`, `Only for people ${edadMin} or older`) : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-  const volver = () => router.push(`/n/${sa.negocio.id}?tab=svc`);
+  const volver = () => volverA(router, `/n/${sa.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado || hSel == null || !segSel) return;
     if (!yo) return entrar();

@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (LV, MF) · Buscar nuevo del cliente, del dibujo aprobado: la barra con volver, explorar, las sugerencias, los resultados y la voz. La lógica es la de Buscar.tsx (../buscar/usar-buscar.ts). */
+import { volverAntes } from "@/lib/volver-atras";
 import { fotoFondo } from "@tolatino/ui";
 import "@tolatino/ui/limpio-lista.css";
 import "@tolatino/ui/limpio-buscar.css";
@@ -46,7 +47,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
   return (
     <div data-lc="" data-pantalla="APP-BUSCAR" className="lc-pag lc-bq">
       <div className="lc-bq-cab">
-        <button type="button" className="lc-red" aria-label={E2("Volver", "Back")} onClick={() => router.back()}><Ic n="atras" /></button>
+        <button type="button" className="lc-red" aria-label={E2("Volver", "Back")} onClick={() => volverAntes(router, "/")}><Ic n="atras" /></button>
         <form className="lc-bq-caja" role="search" onSubmit={(e) => { e.preventDefault(); buscar(q); }}>
           <Ic n="lupa" s={20} />
           <input data-foco="caja" ref={inRef} value={q} onChange={(e) => setQ(e.target.value.slice(0, 120))} onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => { if (document.activeElement !== inRef.current) setFoco(false); }, 150)}
