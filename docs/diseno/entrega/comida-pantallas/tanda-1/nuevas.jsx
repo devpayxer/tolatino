@@ -18,7 +18,7 @@ export const dicDir = (n, d) => (!n.tramos ? '' : fueraDe(n, d) ? `A ${miDe(d)} 
 export function FilaEnvio({ a, n, dir }) {
   const mi = miDe(dir), sub = subt(a.s.carro), e0 = envioDe(n, dir, sub), e = { ...e0, fee: e0.fee + (a.s.subio === 2 ? 100 : 0) }, f = faltaDe(a.s);
   if (fueraDe(n, dir)) return <div className="caja"><p className="err">{`Tu dirección queda a ${mi} mi y ${n.n} lleva hasta ${hasta(n)} mi. Pide para recoger.`}</p><button className="b2" onClick={() => a.p({ modo: 'recoger' })}>Cambiar a recoger</button></div>;
-  return <Fp i="moto" t={e.fee ? `Envío ${$$(e.fee)}` : 'Envío gratis'} d={f ? <span className="err">{`Delivery desde ${$$(e.min)}: te faltan ${$$(f)}.`}</span> : `Estás a ${mi} mi. Pedido mínimo ${$$(e.min)}`} al={() => a.abre('tramosh', {})} />;
+  return <Fp i="moto" t={e.fee ? `Envío ${$$(e.fee)}` : 'Envío gratis'} d={f ? <span className="err">{`Delivery desde ${$$(e.min)}: te faltan ${$$(f)}.`}</span> : `${a.s.otra ? 'Está' : 'Estás'} a ${mi} mi. Pedido mínimo ${$$(e.min)}`} al={() => a.abre('tramosh', {})} />;
 }
 export function TramosH({ a, cerrar }) {
   const n = neg(a.s.neg), mia = a.s.modo === 'casa' && !fueraDe(n, a.s.dirs[a.s.dir]) ? tramoDe(n, miDe(a.s.dirs[a.s.dir])) : null;
@@ -32,7 +32,7 @@ export const propinaDe = (s) => { const v = (s.tip || {})[s.modo] || propNada, s
 export const Porciento = ({ sub, v, pon, otra, nada = 1, min = 0 }) => <div className="props" role="group" aria-label="Propina">{[nada ? 0 : null, ...PCT].filter((x) => x === 0 || (x && Math.round((sub * x) / 100) >= min)).map((x) => <button key={x} className={v.k === x ? 'si' : ''} aria-pressed={v.k === x} onClick={() => pon({ k: x, c: 0 })}>{x ? `${x}%` : 'Nada'}<small>{$$(Math.round((sub * x) / 100))}</small></button>)}<button className={v.k === 'otro' ? 'si' : ''} aria-pressed={v.k === 'otro'} onClick={otra}>Otra{v.k === 'otro' && <small>{$$(v.c)}</small>}</button></div>;
 export function PropinaPagar({ a, n, casa }) {
   const s = a.s, v = s.tip[s.modo] || propNada, pon = (x) => a.p((y) => ({ tip: { ...y.tip, [y.modo]: x } }));
-  return <section id="q-prop"><h2>Propina<small className="ln">{casa ? '' : ' si quieres'}</small></h2><p className="gris">{casa && n.dd ? 'Toda es para quien te lo lleva. Después de la entrega ya no se puede dar.' : casa ? 'Es para quien te lo lleva: el negocio se la paga.' : `Es para ${n.n}, entera.`}</p><Porciento sub={subt(s.carro)} v={v} pon={pon} otra={() => a.abre('propina', { luego: (c) => pon({ k: 'otro', c }), nota: casa ? 'Es para quien te lo lleva: el negocio se la paga.' : `Es para ${n.n}, entera.` })} /></section>;
+  return <section id="q-prop"><h2>Propina<small className="ln">{casa ? '' : ' si quieres'}</small></h2><p className="gris">{casa && n.dd ? 'Toda es para quien te lo lleva. Después de la entrega ya no se puede dar.' : casa ? `Es para quien ${s.otra ? 'lo' : 'te lo'} lleva: el negocio se la paga.` : `Es para ${n.n}, entera.`}</p><Porciento sub={subt(s.carro)} v={v} pon={pon} otra={() => a.abre('propina', { luego: (c) => pon({ k: 'otro', c }), nota: casa ? `Es para quien ${s.otra ? 'lo' : 'te lo'} lleva: el negocio se la paga.` : `Es para ${n.n}, entera.` })} /></section>;
 }
 export function OtraP({ d, cerrar }) {
   const [v, sv] = useState(''), n = Math.round(parseFloat(v || '0') * 100), min = d.min || 1, mal = v && (n > 10000 || (n > 0 && n < min)) ? (d.min ? 'La propina va de $1 a $100.' : 'La propina va hasta $100.') : '';
@@ -42,7 +42,7 @@ export function OtraP({ d, cerrar }) {
 /* ---------- Propina después (P2 a P5) ---------- */
 export function PropinaDespues({ a, o }) {
   const [v, sv] = useState(propNada), [mal, sm] = useState(''), [va, sva] = useState(false);
-  const n = neg(o.neg), s = a.s, ya = s.pd[o.num] || o.pd, sub = o.k.sub, t = s.tars[s.tar], rep = o.modo === 'casa' ? 'Juan' : null, tuya = rep ? `Es para ${rep}, que te lo llevó: el negocio se la paga.` : `Es para ${n.n}, entera.`;
+  const n = neg(o.neg), s = a.s, ya = s.pd[o.num] || o.pd, sub = o.k.sub, t = s.tars[s.tar], rep = o.modo === 'casa' ? 'Juan' : null, tuya = rep ? `Es para ${rep}, que ${paraQ(o) ? 'lo' : 'te lo'} llevó: el negocio se la paga.` : `Es para ${n.n}, entera.`;
   const c = v.k === 'otro' ? v.c : v.k ? Math.round((sub * v.k) / 100) : 0;
   if (ya) return <section className="propd"><h2>{ya.dev ? 'Te devolvimos la propina' : 'Gracias por la propina'}</h2><p className="gris">{ya.dev ? 'Volvió con el pedido, a la misma tarjeta.' : rep ? `Para ${rep}, entera.` : `Para ${n.n}, entera.`}</p><div className="caja"><div className="kv"><span>{ya.tar}</span><b>{$$(ya.c)}</b></div></div></section>;
   if (o.viejo || o.pago === 'efec' || o.dd) return null;
@@ -70,6 +70,10 @@ export function OtraH({ a, cerrar }) {
     <label className="campo"><b>Nota<em className="ln"> si quieres</em></b><input value={f.x} maxLength="120" onChange={(e) => sf({ ...f, x: e.target.value })} placeholder="Feliz cumpleaños, mami" /></label>{!!ve && mx && <p className="err">{mx}</p>}
     <p className="gris baj">El recibo y los avisos te llegan a ti. Los datos de esa persona se borran 30 días después del pedido.</p></Hoja>;
 }
+export const paraQ = (o) => (o && o.otra && o.otra.n ? primero(o.otra.n) : '');
+export const pasoOtra = (o, x) => { const q = paraQ(o); if (!q || o.propone || o.paso === 0) return x; const [t, d, i] = x, rep = o.dd ? 'Kelly' : 'Juan';
+  if (o.modo !== 'casa') return [['', ''], ['Están preparando la comida', d], ['El pedido está listo', `${q} pasa a recogerlo y dice el código.`], ['El pedido está listo', `${q} pasa a recogerlo y dice el código.`], [`${q} ya lo recogió`, '']][o.paso].concat(i);
+  return [['', ''], ['Están preparando la comida', d], [t, d], o.puerta ? [`${rep} lo dejó en la puerta de ${q}`, d] : [`${rep} llegó donde ${q}`, `${q} le da el código y recibe la comida.`], [`Entregado a ${q}`, '']][o.paso].concat(i); };
 export const CodigoOtra = ({ a, o }) => (o.otra && o.otra.n ? <p className="gris leg">{o.modo === 'casa' ? `Pásaselo a ${primero(o.otra.n)}: se lo piden al entregar. No le escribimos.` : `Pásaselo a ${primero(o.otra.n)} para que lo recoja. No le escribimos.`} <button className="lnk" onClick={() => a.avisa('Código copiado')}>Copiar</button></p> : null);
 export const LineaOtra = ({ o }) => (!o.otra ? null : <div className="caja otr"><div className="fcon"><span className="cir"><Ic n="yo" /></span><span>{o.otra.n ? <><b>{`Lo recibe ${o.otra.n}`}</b>{o.otra.t && <small>{fmt(o.otra.t)}</small>}{o.otra.x && <small>{`«${o.otra.x}»`}</small>}</> : <><b>Fue para otra persona</b><small>Sus datos ya se borraron.</small></>}</span></div></div>);
 

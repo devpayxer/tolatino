@@ -6,7 +6,7 @@ const COMBO = () => suelto('combo', 'Combo familiar', 'picapollo', 2800, { u: 30
 const libra = () => { const x = suelto('lechon', 'Lechón asado', 'v-cerdo', 2100, { lb: 1.5 }); x.p.pl = 1400; return x; };
 const uno = () => [P('bandera', { q: 2, u: 1200, ex: ['Pollo guisado'] })], k = (sub, env, prop, tj = 1) => { const serv = tj ? Math.max(99, Math.min(499, Math.round(sub * 0.08))) : 0, chico = tj && sub < 1200 ? 200 : 0, imp = Math.round(sub * 0.06); return { sub, env, serv, chico, imp, prop, cup: 0, total: sub + env + serv + chico + imp + prop }; };
 const OTRA = { n: 'Marisol Peña', t: '5705550147', x: 'Feliz cumpleaños, mami' };
-const ped = (o) => ({ neg: 'sabor', c: uno(), e: 'listo', modo: 'casa', f: 'Hoy, 1:14 PM', tar: 'Visa 4242', ...o, k: k(o.sub || 2400, o.modo === 'recoger' ? 0 : 199, o.prop || 0, o.pago === 'efec' ? 0 : 1) });
+const ped = (o) => ({ neg: 'sabor', c: uno(), e: 'listo', modo: 'casa', f: 'Hoy, 1:14 PM', tar: 'Visa 4242', ...o, k: k(o.sub || 2400, o.modo === 'recoger' ? 0 : o.env || 199, o.prop || 0, o.pago === 'efec' ? 0 : 1) });
 const pagar = (o) => ({ s: () => ({ neg: 'sabor', carro: uno(), modo: 'casa', ...(typeof o === 'function' ? o() : o) }), v: 'pagar' });
 const uso = (x) => ({ s: () => { const o = ped(x()); return { hist: [o] }; }, v: 'ped', num: x().num });
 const r = (num, c, rep, o = {}) => () => { const C = c(), sub = C.reduce((x, y) => x + y.u * y.q, 0); return { hist: [{ num, neg: 'sabor', c: C, e: 'listo', ya: 1, viejo: 1, modo: 'casa', f: 'Viernes 11, 7:20 PM', tar: 'Visa 4242', k: k(sub, 199, 0), rep: rep && rep(), ...o }] }; };
@@ -20,7 +20,7 @@ export const CASOS = () => [
   { t: 'Es para otra persona', i: 'yo', l: [
     { id: 'otra-llenar', t: 'Poner quién lo recibe', d: 'Nombre, teléfono y una nota', ...pagar({}), h: ['otrah'] },
     { id: 'otra-pagar', t: 'Pagar, ya con sus datos', d: 'Marisol lo recibe en su casa', ...pagar({ otra: OTRA, dir: 1 }) },
-    { id: 'otra-vivo', t: 'El pedido en la puerta', d: 'Le pasas tú el código', s: () => ({ pedido: { ...ped({ num: '#1065', otra: OTRA, prop: 432 }), e: undefined, dir: { c: '220 E Diamond Ave', ap: '', z: '18201' }, paso: 3, av: 0 } }), v: 'vivo' },
+    { id: 'otra-vivo', t: 'El pedido en la puerta', d: 'Le pasas tú el código', s: () => ({ pedido: { ...ped({ num: '#1065', otra: OTRA, prop: 432, env: 399 }), e: undefined, dir: { c: '220 E Diamond Ave', ap: '', z: '18201' }, paso: 3, av: 0 } }), v: 'vivo' },
     { id: 'otra-alcohol', t: 'Con alcohol no se puede', d: 'Lo dice antes de pagar', ...pagar(() => ({ otra: OTRA, carro: [...uno(), P('cerveza')] })) },
     { id: 'otra-doordash', t: 'Si lo lleva DoorDash', d: 'Toca «Es para otra persona»', ...pagar(() => ({ neg: 'lucho', carro: [{ p: neg('lucho').menu[0], q: 1, u: neg('lucho').menu[0].p, ex: [], nota: '' }] })) },
     { id: 'otra-borrado', t: 'Un mes después', d: 'Sus datos ya no están', ...uso(() => ({ num: '#0987', otra: { n: '' }, viejo: 1, ya: 1, f: '18 de noviembre' })) }] },
