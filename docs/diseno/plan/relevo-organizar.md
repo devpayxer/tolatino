@@ -71,6 +71,7 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
 - Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
+- Ayuda de Comida (`claude/carril-comida-ayuda`, plan 2976c3b): dicho SÍ el 1 ene a sus seis piezas y a lo propuesto en «Por confirmar». Debe entregar primero un arreglo suelto (sube antes que el resto) y, al final, el ejemplo de cuánto cuesta a To'Latino pasar a recoger algo ya cobrado. Queda fuera quien ya nació con DoorDash fijado.
 - Mesa con QR: se paga al final · una cuenta sin pagar no deja pedir de nuevo en ese negocio hasta que se cierre · un resto de menos de $0.50 se perdona.
 - Pedir para otra persona: no se le escribe, y sus datos se borran a los 30 días de cerrado el pedido.
 - Cash App: hecha y apagada; no se enciende sin probarla con la cuenta real de Stripe y si sirve con el reparto al negocio.
