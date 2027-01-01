@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 018f9face (el encendido de `cliente.limpio`, MQ, servido hacia las 17:54 UTC), 937 migraciones. Completa 52996020727, verde. El fundador lo está probando.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - `cliente.limpio` apagado. Se enciende en el sandbox después de la 21 y de que él lo pruebe navegando.
-- Siguiente libre: fila **MT**, migración **1477** (la 1476 es de Velocidad; 1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **MT**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -26,7 +26,7 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 | Panel del negocio nuevo | `claude/carril-panel` | CERRADO: cdd93ebb6 para la 21, prueba verde en Safari (52936634850); Integración ya lo tiene. Quieta |
 | Integración | `claude/integracion` | la 21 (e193e5538), SERVIDA 15:51 con `cliente.limpio` apagado. Ahora el encendido (MQ), solo: 018f9face, su completa 52996020727 verde, SERVIDO; nada más entra a `main` hasta entonces. Al servirse, el fundador abre Inicio y dice si ve el diseño nuevo y las calles del mapa. Después, la 22 (Comida 3 y 4 y Autos), con el turno ya dado. Las cuatro pruebas del interruptor y las fechas de los avisos van en una sesión nueva, con los ajustes que pida el fundador |
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
-| Velocidad de la app nueva | `claude/carril-velocidad` | ABIERTA el 1 ene, 00:30 UTC (session_01CAVQofFLSzgCYTt7wwurZ6; Sonnet, medio), con el sí del fundador («Empieza ya con la velocidad»). Cambio de pantalla, consultas lentas, fotos de Formas y la demostración de boletos. Tiene la migración 1476. Entrega para la 23 |
+| Velocidad de la app nueva | `claude/carril-velocidad` | ENTREGADA en 5369c3cf8 (1 ene, 04:28 UTC; leída entera por quien organiza). Sin migración. Para la 23. Al servirse: medir en el sandbox Transporte y Negocios, que en su copia no salían lentos, y ver que el adelanto de código viaja de verdad. Quieta |
 | Productos | — | vigila la corrida de `main` |
 | Comida 3 y 4 | `claude/carril-comida-3` | motores unidos en 7d17dc39a, apagados y sin pantallas (sus dibujos no están aprobados); van en la 22 |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
@@ -36,8 +36,9 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 - **20:** servida.
 - **21:** ef77d4558 (1), 268b54324 (4 y 7), las finales de 2 y 5 y de 3, el panel, S-155, y de esta rama las filas MN, MO y MP con las líneas de `CLAUDE.md` y `VELOCIDAD.md`. Integración ya tiene la 1 y las 4 y 7. Al unir: conservar e77f9df70 entero, regenerar `pruebas/reparto.json`, `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`; el título de S-154 en la rama de Cliente C no pasa a `main`; `ayuda2i` depende de la hora (LAUNCH). Una verificación completa común (MG).
 - **Hecho el 31 dic (sandbox = 249f6475a, 23:40 UTC):** el 500 de `/negocios` y Buscar, las fotos de Inicio a su medida (de 15 a 0,9 MB) y el logo del sitio (MS). Sigue la 22 (montada encima por Integración; sale con main en verde: 53055988955). Lo demás de velocidad y de fotos, en LAUNCH (→ 23). `hoy-sin-datos` es la quinta prueba que no pasa con el interruptor encendido (→ 23).
-- **22:** Comida 3 y 4 (4 hasta bb5490ed8) y «No ha llegado nadie» (al unir, repetir `9tdinero` y `LoQueSobra`). Turno dado; espera al arreglo de Negocios.
-- **23:** S-156 y S-157 (5f9d4ed56, los dos SÍ; al servirse, contar `business_owner_dudas` por motivo), y de una sesión nueva: los ajustes del fundador a las pantallas del cliente, las cuatro pruebas del interruptor y las fechas de los avisos.
+- **22:** Comida 3 y 4 y «No ha llegado nadie». Su primera completa (53070446383) salió roja por 5 pruebas: 2 fallos de la app, ya arreglados (un aviso que abría un 404; un pago de mesa sin enlace), y 3 de las pruebas. Repaso a las 05:30 UTC del 1 ene.
+- **23:** Velocidad (5369c3cf8) y S-156 y S-157 (5f9d4ed56, los dos SÍ; al servirse, contar `business_owner_dudas` por motivo). Sale en cuanto la 22 esté servida.
+- **24 (sesión nueva):** los ajustes del fundador a las pantallas del cliente, las cinco pruebas del interruptor, las fechas de los avisos y las dos demos que no cargan (LAUNCH).
 - Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
 
 ## Comparaciones modelo | construido
