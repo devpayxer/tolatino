@@ -50,6 +50,7 @@ Modelos: cliente https://claude.ai/artifact/WBcdy1j41qLNk48giLP5wi · panel http
 ## Lo que sigue
 1. La 24: el carril la prepara, Integración la verifica y la sube.
 2. Pantallas de Comida, partes 4 y 3 (MU): carril `claude/carril-comida-pantallas`, primero los dibujos por tandas con el OK del fundador; conectarlas, en sesión nueva (tanda 1 aprobada, MV: se conecta cuando entregue `carril-volver-cabecera`, que toca las mismas pantallas; tanda 2, el negocio, aprobada, MY: al conectarla cambia el permiso de Clientes, Opus con revisión de otro modelo; tanda 1b, el pedido en camino, recoger y entregado, y 1c, la ayuda, MW y MZ, por dibujar; devolución al instante aprobada, NA: motor en sesión propia, Opus con plan antes, tras el OK al dibujo). Después, recorrido final de Comida.
+   Ideas de las grandes apps ya escritas (NC): `docs/diseno/referencia/ideas-grandes-apps-comida.md` y `-belleza.md`. Por decidir, de una en una: tarjeta guardada en la mesa (Q3, Q6); monto propio al dividir (Q4); subir personas pasado el plazo (C11, C12); en Belleza, apartar unos minutos la hora al avisar en la lista de espera, y plazo para marcar «No llegó».
 3. Belleza (KY, dos partes) y paquetes 2 a 4 del panel (con los ajustes de MO en una tanda). Cada uno en sesión nueva.
 
 ## Lo que espera al fundador (de uno en uno, sin prisa)
