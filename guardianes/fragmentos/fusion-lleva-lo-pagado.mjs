@@ -24,7 +24,7 @@ const SE_QUEDA = {
     cols: ["coin_entries.user_id", "points_entries.user_id", "user_badges.user_id", "monthly_boards.user_id", "referral_codes.user_id", "referrals.promoter_user_id", "referrals.referred_user_id",
       "promo_codes.promoter_user_id", "business_referrals.promoter_user_id"] },
   usado: { t: { es: "Ya pasó: es la historia de lo que se compró, se usó o se pidió.", en: "It already happened: the history of what was bought, used or requested." },
-    cols: ["ticket_choices.user_id", "follower_coupon_uses.user_id", "discount_attempts.user_id", "private_event_asks.user_id", "private_event_acceptances.user_id", "catering_cambios.user_id", "catering_aceptaciones.user_id", "review_requests.user_id", "operation_delays.proposed_by", "delivery_handoffs.requested_by"] },
+    cols: ["ticket_choices.user_id", "follower_coupon_uses.user_id", "discount_attempts.user_id", "private_event_asks.user_id", "private_event_acceptances.user_id", "review_requests.user_id", "operation_delays.proposed_by", "delivery_handoffs.requested_by"] },
   venta: { t: { es: "Un carrito de una venta con fecha dura minutos y se vence solo; lo que ya se pagó es un pedido y ese sí pasa.", en: "A cart in a dated sale lasts minutes and expires on its own; what was already paid is an order, and that does move." },
     cols: ["fogon_apartados.user_id"] },
   hoy: { t: { es: "El lugar en la fila de hoy de un local dura horas y no cambia de persona (lo guarda la base): el local lo sigue viendo y llama a su nombre.", en: "A place in today’s line lasts hours and never changes person (the database keeps it so): the business still sees it and calls their name." },

@@ -1,7 +1,7 @@
 /* 24 dic · Lo que el equipo puede devolver desde Transacciones, Colas › Ayuda y Soporte: los mismos cobros y la misma cuenta que pone el tope al anotar la
    devolución (cobros › devolverOperacion y anotarDevolucionOperacion). Aquí solo se lee: el dinero sale siempre por esas dos. Guardián devolverDiceLoQueQueda. */
 /* Los cobros que «Devolver» alcanza según el tipo de operación. */
-export const COBROS_TX: Record<string, string[]> = { order: ["full"], hold: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit", "balance", "tip"] /* C-8a · el resto y la propina de un evento con comida; el del local solo tiene depósito */, plan: ["plan"], rental: ["rental"], dine_in: ["full"] /* C-11b · lo que alguien pagó en su mesa */, table: ["full"] /* C-11a · la garantía de una mesa */ };
+export const COBROS_TX: Record<string, string[]> = { order: ["full"], hold: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"], table: ["full"] /* C-11a · la garantía de una mesa */ };
 /* Lo que una persona del equipo puede devolver de UN cobro (alias p), con la cuenta de la base (lib/cobro-queda): el que está en disputa, nada. */
 export const QUEDA_COBRO = `case when p.status in ('captured', 'partially_refunded') and not cobro_en_disputa(p.id) then cobro_tope_equipo(p.id) else 0 end`;
 /* De una cita (alias o): la suma de todos sus cobros, los de COBROS_TX.appointment (los compara el guardián). */

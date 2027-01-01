@@ -19,7 +19,6 @@ import type { EstadoMedida, MotivoMedida, OpcionMedida } from "./medida-comun";
 import { notaLinea } from "./nota-linea";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, entregaPlan, sinEntregaEncargo, type Base, type DirEntrega, type DropPref } from "./pedir";
-import { envioPara } from "./tramos-envio";
 import { topePersona } from "./tope-persona";
 
 /* C-7c (LK; plan docs/diseno/plan/comida-parte-2.md, M1 a M16; base 1431) · El pastel a la medida, del lado de la persona. Comparado con Etsy (el pedido a la medida se contesta con un precio que solo
@@ -291,8 +290,7 @@ async function cuentaDe(c: Q, b: Base, pastel: string, cents: number, modo: "pic
     if (!dir) return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to.");
     if (dir.mi == null) return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones.", "We couldn't find your address on the map. Check the street and number in My addresses.");
     if (!dir.dentro) return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${b.zone_mi} mi.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${b.zone_mi} mi.`);
-    const W = envioPara({ fee: b.fee_cents, min: b.min_order_cents, tramos: b.tramos }, dir.mi); // C-7a · según la distancia
-    envio = b.free_over_cents && cents >= b.free_over_cents ? 0 : W.fee;
+    envio = b.free_over_cents && cents >= b.free_over_cents ? 0 : b.fee_cents;
     if (b.ask_tip && x.propina && typeof x.propina === "object") {
       const k = String(x.propina.k), otra = k === "otro" && String(x.propina.texto ?? "").trim() ? leerDinero(x.propina.texto, LIM_NUM.propina) : null;
       if (otra && !otra.ok) return no(`Propina: ${otra.msg.es}`, `Tip: ${otra.msg.en}`);

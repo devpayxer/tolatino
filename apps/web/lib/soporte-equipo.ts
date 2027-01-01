@@ -183,7 +183,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
       `select p.id::text, p.status, p.amount_cents as amount, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco, cobro_tope_equipo(p.id) as queda,
               cobro_devuelto(p.id) as devuelto, p.card_brand as brand, p.card_last4 as l4
          from support_cases c join payments p on p.operation_id = c.operation_id and p.user_id = c.user_id
-        where c.id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and ($2::text[] is null and p.kind <> 'tip' or p.kind = any($2::text[])) order by (p.status <> 'refunded') desc, p.id desc limit case when $2::text[] is null then 1 else 200 end`, [c.id, c.opk === "appointment" ? COBROS_TX.appointment : null]),
+        where c.id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and ($2::text[] is null or p.kind = any($2::text[])) order by (p.status <> 'refunded') desc, p.id desc limit case when $2::text[] is null then 1 else 200 end`, [c.id, c.opk === "appointment" ? COBROS_TX.appointment : null]),
     db().query<{ monto: number; quien: string | null; rol: string | null; status: string; at: string }>(
       `select r.amount_cents as monto, u.first_name as quien, r.staff_role as rol, r.status, ${ISO("r.created_at")} as at from support_refunds r left join users u on u.id = r.staff_id where r.case_id = $1 order by r.id`, [c.id]),
     db().query<{ quien: string | null; action: string; before: unknown; after: unknown; reason: string | null; at: string }>(
@@ -475,7 +475,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
         if (plan && !plan.ok) return E2(plan.msg.es, plan.msg.en);
         if (!plan && !(cents > 0)) return E2("Escribe el monto en dólares.", "Enter the amount in dollars.");
         const p = plan ? { id: plan.plan.pago } : (await c.query<{ id: string }>(
-          `select p.id::text from payments p where p.operation_id = $1::bigint and p.user_id = $2::uuid and p.kind <> 'tip' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [k.operation_id, k.user_id])).rows[0];
+          `select p.id::text from payments p where p.operation_id = $1::bigint and p.user_id = $2::uuid and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [k.operation_id, k.user_id])).rows[0];
         if (!k.operation_id || !p) return E2("Ahí no hay nada pagado con tarjeta en la app para devolver. Liga el caso a la operación primero.", "There is nothing paid by card in the app there to refund. Link the case to the transaction first.");
         try {
           await c.query("savepoint dev");

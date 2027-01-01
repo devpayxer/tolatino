@@ -1,7 +1,5 @@
 # Autos: cierre
 
-> **Cerrada el 25 dic (KV) sobre 4c290b3e8.** Los cuatro arreglos de la 10 se sirvieron el 26 dic (e15e5b9d8, 916 migraciones): 303631117, 12a8e80fd, 4cdaddc44 y 61dc771df, comprobado por el código servido, no en pantalla. Quedan, fuera de la lista: que el fundador pruebe «Llamar» en su iPhone (servido en la 9, 7b4031770) y, antes de abrir, repetir el recorrido con Stripe de verdad. Lo nuevo va a `docs/LAUNCH-CHECKLIST.md`, salvo un fallo de verdad.
-
 Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88), los 39 que se notan (AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86) y AUT-90. Son 54 puntos: **54 hechos** (AUT-19, el último, en A2). Revisado contra el código en 2ab4f91b5. «Hecho» quiere decir que el código ya no tiene el fallo; no se corrió ninguna prueba para esta tabla. Subida: servida = en main (598ddd5fa); citas + Belleza = c59521840, sin servir; A1 = 2ab4f91b5, sin servir; A2 = la siguiente.
 
 **A1 y A2, servidas el 25 dic** (22915a42b, 753 migraciones; 390e25d42, 761 migraciones). En las tablas, «sin servir» quiere decir cómo estaba cada subida cuando se escribió la fila.
@@ -9,20 +7,6 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 **Recorrido en pantalla, 24 dic, en una copia limpia de 3f1b7aabc** (cliente, negocio y Super Admin; español e inglés; cobros simulados, comprobados en la base): 48 vistos bien, 4 con fallo (AUT-50, 74, 77 y 83) y 2 que faltan (AUT-19 y 53). AUT-50 se arregló después en A1 (681ee972d) y lo vio Auto; los otros tres van en A2 y se repasan entonces. También se vio lo que el informe dejó en «No se probó»: revisión antes de comprar, inspección y emisiones con cobro y cancelación; «Hay que verlo» y «Preguntar algo»; negocio solo a domicilio recién dado de alta y su «No puedo»; pieza cerrada desde Super Admin; flotas y traslado en inglés; sin señal; fotos de un carro; tope del cargo por documentos; dos devoluciones a la vez. Sigue sin probarse: Stripe de verdad, la disputa del banco y «No llegó» en la revisión antes de comprar y la inspección. La columna dice el número, el aparato y el idioma con que se vio cada punto.
 
 **Repaso sobre A2, 24 y 25 dic, en pantalla** (d3aff0849; los tres últimos restos, de AUT-16, 19 y 50, en af5b56dbe): los 54 puntos quedan vistos bien. También el depósito al guardar «Citas», en Auto y en Hogar. Seguridad · S-133, vista en pantalla el 25 dic sobre A2 (af5b56dbe + b8bfb02f2), en Auto y en Hogar: bien. **Autos pasa**, con cobros simulados; con Stripe de verdad se repite antes de abrir (LAUNCH).
-
-**Recorrido sobre el paquete 7, 25 dic, en una copia limpia de 4770ceb8e** (base recién sembrada, 872 migraciones; cobros simulados, comprobados en la base; entonces sin servir): 53 de los 54 puntos vistos bien en pantalla. AUT-18 no se pudo provocar a esa hora de la mañana: se vio editando las horas de una cita propia, y su prueba (urgencia-otra) pasa. Lo que se escribe antes de que la página despierte llega a la solicitud de una pieza y a una reserva. Pruebas: 58 de 59 pasan (autos-segunda, con su arreglo e2519ece2: escogía un taller sin servicios); la que queda es de Mercados (alta-respuestas) y no toca Autos.
-
-Lo que salió, sin que ninguno cobre mal (en LAUNCH): antes del estimado, la cita y el panel de un taller que cobra con tarjeta dicen que el resto se paga en el local (no es AUT-38, que era la pantalla del estimado y está bien); y un trabajo empezado puede quedar sin nadie que lo tome si sale del equipo la única persona marcada en ese servicio.
-
-**El 7, servido el 25 dic a las 19:40 UTC** (4c290b3e8, 872 migraciones). Frente a befd7012e, donde pasó todo Autos, solo cambian tres archivos de prueba: la app es la misma.
-
-**Repaso sobre el 7 definitivo, 25 dic, en copia limpia de befd7012e** (cobros simulados; entonces sin servir): se repitió lo que cambió desde 4770ceb8e. El trabajo empezado que se queda sin nadie se vio en pantalla, terminado y cancelado, con su dinero comprobado en la base. AUT-18 se vio en pantalla con la ciudad puesta en las 11 PM: la persona y la grúa leen «11:29 PM – 12:59 AM», en teléfono y computadora, en español. Corrieron 65 pruebas y cayeron dos, las dos por la propia prueba: cotizado-vale (cae solo por la mañana de Hazleton) y auto-e3-textos (tomaba a una persona ya quitada del equipo; corregida, pasa).
-
-**Pendiente conocido al cerrar el 7:** en Safari, en el panel de una cita a domicilio, «No pude entrar» › «Llamar» recarga la página y se pierde lo escrito; la llamada queda registrada. Venía de antes. Arreglado en la 9, verde en el Safari del CI (iPhone SE y iPad); se cierra al servirse.
-
-**Autos sobre la 9, 25 dic, en copia limpia de c5cea9eba** (sin servir): 80 pruebas, 79 verdes. La roja, equipo-avisos, no es de Autos y ya está corregida en 5bd1f3b5b. Dinero y candados, igual que en el 7. Lo que cambió después (82fd89290 y 5bd1f3b5b) se construyó y se probó aparte: bien.
-
-**La fecha de «Presupuestos» en WebKit** (traslado, página dormida, 25 dic): tecleada y como la deja un selector, la página la reconoce al despertar. Se probó con WebKitGTK, que no es un iPhone. **Falta verla en un iPhone de verdad**, puesta con su selector.
 
 ## Frenan abrir (14 de 14)
 

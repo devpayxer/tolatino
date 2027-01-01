@@ -38,15 +38,8 @@ import { ajustesApertura, apartarApertura, errorApertura, fechasApertura, reserv
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaBoton, diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
-import { errorFranja, franjaPara, franjasHoy, guardarFranja, LLENA_HORA, LLENA_HOY } from "./tope-franja";
-import { envioPara, zonaDe, type Tramo } from "./tramos-envio";
-import { APRUEBA_CASHAPP, carteraVale, type Cartera } from "./pagos/carteras";
-import { errorRecibe, guardarRecibe, leerRecibe, RECIBE_ALCOHOL, RECIBE_APAGADO, RECIBE_DOORDASH } from "./recibe-otra";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
-import { leerCombos } from "./combos";
-import { lineaDePedido, lineasConPartes, ponerCombos, sinOpciones, SIN_COMPLETO, type CobroCompleto, type OpGuardada } from "./linea-pedido";
-import type { Mal } from "./linea-menu";
 import { llegoSql, cargosAppSql, totalPagaSql } from "./reparto-comun";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
@@ -82,12 +75,10 @@ export type PItem = {
   ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; sinCobro: boolean; hrsOff: boolean; hrsL: string | null; hrsC: string | null /* fuera de su hora: cuándo se sirve */; hasta: number | null;
   pick: boolean; dlv: boolean; // se pide para pickup / para delivery (Panel · Menú › Se piden)
   was: number | null; // C-008 · el precio del menú cuando una oferta en vivo (Novedades) lo baja: sale tachado. Nunca un número escrito a mano.
-  lb: 1 | 0.5 | 0.25 | null; // C-6 · va por libra y de a cuánto (con comida.cobro_completo); null = por unidades
   encargo: ReglaItem | null; // P-2 · se hace por encargo (días antes, paquete, mínimo y lo que se personaliza): se pide con fecha (PedidoIn.encargo)
   edad: number; // 9al-5 · 21 = de 21+ (la pantalla pinta «21+»); si se puede pedir lo dice nosell (lo que es alcohol, solo si la base lo vende: alcoholOkSql)
 };
-/* C-6 · min, y el max y lo que abre cada opción, solo con comida.cobro_completo: los lee lib/linea-menu.ts. Un hueco de combo es un grupo con clave «c» + id. */
-export type PGrp = { id: string; name: string; req: boolean; min?: number; max: number; o: { l: string; k: string; cents: number; off: boolean; max?: number; abre?: readonly string[] }[] };
+export type PGrp = { id: string; name: string; req: boolean; max: number; o: { l: string; k: string; cents: number; off: boolean }[] };
 export type PSec = { id: string; name: string; note: string; items: string[] };
 export type PSlot = { v: string; l: string };
 export type PEstado = {
@@ -95,15 +86,12 @@ export type PEstado = {
   sched: boolean; slots: PSlot[]; free: boolean; freeLeft: number | null; low: number; dia: string;
   encargos: { on: boolean; efectivo: boolean; entrega: boolean }; // P-2 · toma encargos (aunque esté cerrado, en pausa o pasado el último pedido), si se pagan en efectivo al recoger y si los entrega (P-2b)
   camion: { solo: boolean /* todo lo que vende sale en sus paradas */; paradas: ParadaVista[] } | null; // C-9 · un camión con paradas (lib/camion.ts)
-  demora: number | null; // C-4b · minutos que se corre «lo antes posible» porque la cocina está llena (ya sumados); null = ahora no hay sitio: solo con hora
-  otraPersona: boolean; // C-7a · se puede pedir para otra persona
-  propinaRecoger: boolean; // C-7a · se puede dejar propina al recoger, con tarjeta
   otroDia: { fecha: string; dia: Bi; corto: Bi; modos: ("delivery" | "pickup")[] } | null; // F-1 · recibe pedidos para otro día (el primero con sitio), con las formas de ese día
   auto: boolean; // acepta pedidos al instante ahora (abierto y sin pausa): con tarjeta, se cobra al enviar
   autoTope: TopeAuto; // C-4a · desde cuánto un pedido es grande y lo decide una persona
   // Delivery (Panel · Entrega): las formas de entrega de ahora, en el orden del diseño (delivery primero), y sus reglas.
   modes: ("delivery" | "pickup")[]; slotsD: PSlot[];
-  dlv: { tramos: Tramo[] | null /* C-7a · el envío según la distancia; fee y min son los de su dirección (sin ella, los del primer tramo) */; zone: number; fee: number; free: number; min: number; travel: number; tip: boolean; ext: string | null; hasta: number | null; d1: number; d2: number } | null;
+  dlv: { zone: number; fee: number; free: number; min: number; travel: number; tip: boolean; ext: string | null; hasta: number | null; d1: number; d2: number } | null;
 };
 export type DirEntrega = { id: string; label: string; street: string; apt: string | null; zip: string; mi: number | null; dentro: boolean; drop: DropPref | null };
 export type DropPref = { drop: "mano" | "puerta"; at: string[]; note: string };
@@ -122,7 +110,7 @@ export type Base = {
   tz: string; dow: number; hm: string; hoy: string; mes: string; open: boolean; cerrado: boolean; off: Record<string, { reason?: string }>; mods: string[];
   last_min: number; pause_until: string | null; busy_min: number; low_alert: number;
   pickup: boolean; pay_cash_pickup: boolean; pay_card: boolean; prep_min: number; scheduled_orders: boolean; auto_accept: boolean; auto_max_cents: number; grande_platos: number; pickup_note: Bi | null; casa: boolean;
-  delivery: boolean; sin_punto: boolean /* tiene delivery pero su local no está en el mapa */; pay_cash_delivery: boolean; ask_tip: boolean; tramos: Tramo[] | null; otra: boolean; tip_pick: boolean /* C-7a · también al recoger, con tarjeta */; zone_mi: number; fee_cents: number; free_over_cents: number; min_order_cents: number;
+  delivery: boolean; sin_punto: boolean /* tiene delivery pero su local no está en el mapa */; pay_cash_delivery: boolean; ask_tip: boolean; zone_mi: number; fee_cents: number; free_over_cents: number; min_order_cents: number;
   travel_min: number; last_delivery_min: number; who: string; external_app: string | null;
 };
 
@@ -139,8 +127,7 @@ export async function base(c: Q, negocio: string) {
             coalesce(ds.pickup, true) as pickup, coalesce(ds.pay_cash_pickup, true) as pay_cash_pickup, coalesce(ds.pay_card, false) as pay_card,
             coalesce(ds.prep_min, 20) as prep_min, coalesce(ds.scheduled_orders, true) as scheduled_orders, coalesce(ds.auto_accept, false) as auto_accept,
             coalesce(ds.auto_max_cents, 15000) as auto_max_cents, ${cfgSql("pedido_grande_platos")} as grande_platos,
-            ds.pickup_note, coalesce(ds.delivery, false) and b.geo_publico is not null as delivery, /* sin punto en el mapa no hay desde dónde medir: no se ofrece (el panel le dice al dueño que ponga el pin) */ coalesce(ds.delivery, false) and b.geo_publico is null as sin_punto, coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery, coalesce(ds.ask_tip, true) as ask_tip, coalesce(ds.ask_tip, true) and flag_en_ciudad('comida.propina_recoger', b.city_id) as tip_pick, flag_en_ciudad('comida.otra_persona', b.city_id) as otra,
-            case when b.category_id = 'NEG-FOOD' and flag_en_ciudad('comida.tramos_envio', b.city_id) then ds.tramos end as tramos,
+            ds.pickup_note, coalesce(ds.delivery, false) and b.geo_publico is not null as delivery, /* sin punto en el mapa no hay desde dónde medir: no se ofrece (el panel le dice al dueño que ponga el pin) */ coalesce(ds.delivery, false) and b.geo_publico is null as sin_punto, coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery, coalesce(ds.ask_tip, true) as ask_tip,
             coalesce(ds.zone_mi, 3) as zone_mi, coalesce(ds.fee_cents, 300) as fee_cents, coalesce(ds.free_over_cents, 0) as free_over_cents,
             coalesce(ds.min_order_cents, 0) as min_order_cents, coalesce(ds.travel_min, 15) as travel_min, coalesce(ds.last_delivery_min, 0) as last_delivery_min,
             coalesce(ds.who, 'team') as who, ds.external_app
@@ -149,8 +136,7 @@ export async function base(c: Q, negocio: string) {
       where b.id = $1 and b.status = 'active'`,
     [negocio],
   );
-  const b = r.rows[0];
-  return b ? { ...b, zone_mi: zonaDe(b.zone_mi, b.tramos) } : null;
+  return r.rows[0] ?? null;
 }
 
 /* Rangos de hoy en minutos (el que pasa de medianoche termina después de 1440) y el de ayer que sigue abierto. */
@@ -243,10 +229,10 @@ function calcEstado(b: Base, R: [number, number][], usados: number, cap: number,
   // Delivery programado: hasta 10 min antes del último delivery del rango.
   const slotsD = slots.filter((x) => { const m = hm2m(x.v), r = R.find(([a, z]) => a <= m && m < z); return r ? m <= r[1] - Math.max(b.last_min, b.last_delivery_min) - 10 : false; });
   const modes = [...(dlvOk && (dlvAhora || (later && slotsD.length > 0)) ? ["delivery" as const] : []), ...(pickOk ? ["pickup" as const] : [])];
-  const dlv = dlvOk ? { tramos: b.tramos, zone: b.zone_mi, free: b.free_over_cents, ...envioPara({ fee: b.fee_cents, min: b.min_order_cents, tramos: b.tramos }, null), travel: b.travel_min, tip: b.ask_tip, ext: b.who === "external" ? b.external_app : null,
+  const dlv = dlvOk ? { zone: b.zone_mi, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, travel: b.travel_min, tip: b.ask_tip, ext: b.who === "external" ? b.external_app : null,
     hasta: dlvTo, d1: readyMin + b.travel_min, d2: readyMin + 2 * b.travel_min } : null;
   return { canOrd: canOrd && (!later || slots.length > 0) && modes.length > 0, later, closed: !!closedT, closedT, closedS, readyMin, now, openAt: sig?.[0] ?? null, sched: b.scheduled_orders, slots,
-    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, otroDia: null, camion: null, demora: 0, propinaRecoger: b.tip_pick, otraPersona: b.otra, auto: enciendeAuto(b), autoTope: topeAuto(b) };
+    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, otroDia: null, camion: null, auto: enciendeAuto(b), autoTope: topeAuto(b) };
 }
 
 /* ¿El negocio cobra de esta forma ahora? null = sí. Efectivo al recoger (pay_cash_pickup), efectivo al entregar (pay_cash_delivery, solo con su equipo: una app
@@ -272,36 +258,10 @@ type FilaItem = {
      pide nada que sea solo en la tienda, y lo que es alcohol (es_alc: el predicado de la base, lib/alcohol-venta.ts › esAlcoholSql) solo si la base lo
      deja vender (alc_ok: alcohol_negocio_venta una vez por consulta y alcohol_articulo_ok por fila, 0442). alc = su clase (o null). */
   edad: number; tienda: boolean; alc: string | null; es_alc: boolean; alc_ok: boolean;
-  /* C-6 · FRENO: sin comida.cobro_completo en la ciudad, un combo o una opción que abre otro grupo no se pide (sus partes y extras no viajarían). Apagar menu_completo no quita los
-     combos ya creados: también frena. */
-  sin_cobro: boolean; unit: string; lb_step: number;
+  /* C-6 · FRENO hasta la pieza 9: el pedido aún no sabe cobrar un combo ni una opción que abre otro grupo (sus partes y extras no viajarían). No mira menu_completo: apagarlo no
+     quita los combos ya creados. */
+  sin_cobro: boolean;
 };
-/* C-6 · ¿Se cobran combos, dos pasos y medias libras aquí? (los dos interruptores de la ciudad) y, si sí, los combos del negocio como están ahora. */
-async function cobroCompleto(c: Q, negocio: string): Promise<CobroCompleto> {
-  const on = (await c.query<{ on: boolean }>(`select flag_en_ciudad('comida.cobro_completo', b.city_id) and flag_en_ciudad('menu_completo', b.city_id) as on from businesses b where b.id = $1`, [negocio])).rows[0]?.on === true;
-  return on ? { on, combos: await leerCombos(c as Parameters<typeof leerCombos>[0], negocio) } : SIN_COMPLETO;
-}
-type Filas = Awaited<ReturnType<typeof filas>>;
-/* El grupo y la opción (o la parte del combo) en los dos idiomas, como están en la base. */
-function nombresDe(F: Filas, gid: string, ix: number): { g: Bi; o: Bi } | null {
-  const dos = (x: { es: string; en?: string | null }): Bi => ({ es: x.es, en: x.en || x.es });
-  if (!gid.startsWith("c")) { const g = F.g.find((x) => x.id === gid), o = g?.options[ix]; return g && o ? { g: g.name, o: dos(o) } : null; }
-  for (const k of Object.values(F.cobro.combos)) for (const h of k.huecos) if (`c${h.id}` === gid) { const p = h.partes.filter((x) => x.viva)[ix]; return p ? { g: dos(h.name), o: dos(p.name) } : null; }
-  return null;
-}
-/* Por qué una línea no se cobra, dicho a la persona. */
-function noDeLinea(F: Filas, mal: Mal, grps: Record<string, PGrp>, plato: Bi): PedidoOut {
-  const es = plato.es, en = plato.en || es;
-  if (mal.por === "cambio") return no("El menú cambió. Revisa tu pedido.", "The menu changed. Check your order.", { menu: true });
-  if (mal.por === "cantidad") return no(`Revisa la cantidad de «${es}».`, `Check the quantity of “${en}”.`);
-  const g = grps[mal.gid]!, G = nombresDe(F, mal.gid, 0)?.g ?? { es: g.name, en: g.name };
-  if (mal.por === "agotada" || mal.por === "tope") {
-    const o = nombresDe(F, mal.gid, mal.ix)?.o ?? { es: "", en: "" };
-    return mal.por === "agotada" ? no(`«${o.es}» se agotó. Cambia la opción de «${es}».`, `“${o.en}” sold out. Change the option for “${en}”.`, { menu: true }) : no(`«${o.es}» va hasta ${mal.n} en «${es}».`, `“${o.en}” goes up to ${mal.n} in “${en}”.`, { menu: true });
-  }
-  const n = mal.n > 1 && mal.por === "falta" ? mal.n : g.max, hasta = !g.req;
-  return no(`Elige ${hasta ? "hasta " : ""}${n === 1 ? "una opción" : `${n} opciones`} en «${G.es}» de «${es}».`, `Choose ${hasta ? "up to " : ""}${n === 1 ? "one option" : `${n} options`} in “${G.en}” for “${en}”.`);
-}
 /* Precio: el de la oferta en vivo (Novedades) si la hay para esta persona; si no, el del menú. Lo mismo al mostrar y al cobrar. */
 async function filas(c: Q, negocio: string, tz: string, lock = false, userId: string | null = null) {
   const tzq = `(select c.timezone from cities c join businesses b on b.city_id = c.id where b.id = $1)`;
@@ -311,13 +271,13 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as cents, i.price_cents as base, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tzq)} as agotado, i.stock_mode as stk, ${QUEDAN_SQL("i", tzq)} as quedan, i.max_qty as "maxQ", i.tags, i.extra_min as extra,
               i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av,
-              i.unit, i.lb_step::float as lb_step, i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok,
+              i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok,
               (exists (select 1 from combo_slots cs where cs.item_id = i.id and cs.removed_at is null)
                or exists (select 1 from option_groups og where og.id = any(i.group_ids) and og.business_id = i.business_id and og.removed_at is null and jsonb_path_exists(og.options, '$[*].sub'))) as sin_cobro
          from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible ${VENTA_NEGOCIO_SQL("$1")}
         where i.business_id = $1 and ${PLATO_VIVO("i")}
         order by s.sort, s.id, i.sort, i.id${lock ? " for update of i" : ""}`, [negocio, userId]);
-  const qG = () => c.query<{ id: string; name: Bi; required: boolean; max_pick: number; options: { es: string; en: string; cents: number; on: boolean; max?: number; sub?: string }[] }>(
+  const qG = () => c.query<{ id: string; name: Bi; required: boolean; max_pick: number; options: { es: string; en: string; cents: number; on: boolean }[] }>(
       `select id::text, name, required, max_pick, options from option_groups where business_id = $1 and removed_at is null`, [negocio]);
   // Con un cliente de transacción (lock) van en fila: nunca dos consultas a la vez sobre el mismo cliente.
   const [s, i, g] = lock ? [await qS(), await qI(), await qG()] : await Promise.all([qS(), qI(), qG()]);
@@ -326,18 +286,15 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
   if (!lock) for (const r of (await c.query<{ id: string; pedidos: number; uds: number; cents: number }>(VENTAS_SQL, [negocio])).rows) ventas[r.id] = { pedidos: r.pedidos, uds: r.uds, cents: r.cents };
   // 9n · Cuántos platos ve y pide un Free: el límite del plan (Configuración · free_items), leído con el mismo cliente.
   const itemsFree = (await c.query<{ n: number }>(`select ${cfgSql("free_items")} as n`)).rows[0]!.n;
-  // C-6 · Los combos se leen con los platos ya tomados (lock) y con el mismo cliente.
-  const cobro = await cobroCompleto(c, negocio);
-  if (cobro.on) for (const x of i.rows) x.sin_cobro = false; // lo que aun así no se pueda vender lo dice ponerCombos
-  return { s: s.rows, i: i.rows, g: g.rows, tz, ventas, itemsFree, cobro };
+  return { s: s.rows, i: i.rows, g: g.rows, tz, ventas, itemsFree };
 }
 
 /* Arma el menú público. `ref` = minuto de referencia para los horarios propios (ahora, o la hora en que abre). */
-function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: boolean, x: { modo?: "pick" | "dlv"; otroDia?: boolean } = {}) {
+function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: boolean) {
   const ref = est.later && est.openAt != null ? est.openAt : est.now;
   const grps: Record<string, PGrp> = {};
   for (const g of F.g) {
-    const o = (Array.isArray(g.options) ? g.options : []).map((x) => ({ l: tx(x, es), k: x.es, cents: Math.max(0, Math.round(+x.cents || 0)), off: !x.on, ...(F.cobro.on ? { max: x.max ?? 1, abre: x.sub ? [String(x.sub)] : [] } : {}) }));
+    const o = (Array.isArray(g.options) ? g.options : []).map((x) => ({ l: tx(x, es), k: x.es, cents: Math.max(0, Math.round(+x.cents || 0)), off: !x.on }));
     if (o.length) grps[g.id] = { id: g.id, name: tx(g.name, es), req: g.required, max: Math.max(1, g.max_pick), o };
   }
   const secsAll = F.s.map((s) => {
@@ -351,16 +308,15 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     if (!sec) continue;
     const own = i.avail === "own" ? ventana(i.av, b.dow, ref, es) : i.avail === "siempre" ? null : i.sec_avail === "own" ? ventana(i.sec_av, b.dow, ref, es) : null;
     const grp = i.grp.filter((k) => grps[k]);
-    const reqAgotado = sinOpciones(grp, grps);
+    const reqAgotado = grp.some((k) => grps[k]!.req && grps[k]!.o.every((o) => o.off));
     items[i.id] = {
       id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, alc: i.es_alc, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
       nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null, sinCobro: i.sin_cobro, edad: i.edad, hrsOff: !!own?.off, hrsC: own?.off ? own.cuando : null, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
-      was: i.base > i.cents ? i.base : null, lb: F.cobro.on && i.unit === "lb" ? (i.lb_step as 1 | 0.5 | 0.25) : null,
+      was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
   }
-  ponerCombos({ items, grps }, F.cobro, { es, ...x });
   let secs = secsAll.filter((s) => s.items.length);
   // Free: se ven los primeros platos del menú, en su orden (9n · cuántos: el límite del plan free_items de Configuración, que llega en F).
   if (b.plan !== "pro") {
@@ -385,21 +341,13 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
   const [R, tope, F, guardados] = await Promise.all([rangosHoy(db(), negocio, b.dow, b.hoy), topeFree(db(), negocio, b.mes), filas(db(), negocio, b.tz, false, userId ?? null), platosGuardadosDe(userId ?? null, negocio)]);
   const est = calcEstado(b, R, tope.usados, tope.cap, es);
   const m = armar(b, F, est, es);
-  // C-4b · Con tope por franja: las horas llenas no se ofrecen y «lo antes posible» dice la primera con sitio.
-  const cierre = R.find(([a, z]) => a <= est.now && est.now < z)?.[1] ?? null, FH = est.canOrd ? await franjasHoy(db(), { negocio, hoy: b.hoy, tz: b.tz, listo: est.now + est.readyMin, hasta: cierre, horas: [...est.slots, ...est.slotsD].map((s) => hm2m(s.v)), camino: b.travel_min }) : null;
-  if (FH) {
-    est.slots = est.slots.filter((s) => !FH.llenas.has(hm2m(s.v))); est.slotsD = est.slotsD.filter((s) => !FH.llenasD.has(hm2m(s.v))); est.demora = FH.demora;
-    if (FH.demora) { est.readyMin += FH.demora; if (est.dlv) est.dlv = { ...est.dlv, d1: est.dlv.d1 + FH.demora, d2: est.dlv.d2 + FH.demora }; }
-  }
   est.encargos = await ponerEncargos(b, F, m, tope);
   const forma = formasDePedido(b); if (!forma.ordOff) await ponerOtroDia(b, F, m, est, es);
   await ponerCamion(b, F, m, est, es, !forma.ordOff && forma.pickOk);
   const rec = forma.pickOk && b.pay_cash_pickup, ent = forma.dlvOk && b.pay_cash_delivery && b.who !== "external";
-  const dir = userId && est.dlv ? await dirEntrega(db(), userId, b.id, est.dlv.zone, null) : null;
-  if (est.dlv && dir) est.dlv = { ...est.dlv, ...envioPara(est.dlv, dir.mi) };
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address, telefono: b.phone, pickupNote: tx(b.pickup_note, es), lat: b.lat, lng: b.lng, pro: b.plan === "pro" },
-    ...m, estado: est, dir, guardados,
+    ...m, estado: est, dir: userId && est.dlv ? await dirEntrega(db(), userId, b.id, est.dlv.zone, null) : null, guardados,
     cargos: await reglaCargos(db(), b.city).then(({ comisionBp: _c, ...r }) => r),
     tarjeta: b.pay_card,
     efectivo: rec && (ent || !forma.dlvOk) || ent && !forma.pickOk ? "siempre" : rec ? "recoger" : ent ? "entrega" : null,
@@ -425,17 +373,16 @@ async function ponerOtroDia(b: Base, F: Awaited<ReturnType<typeof filas>>, m: Re
     est.closedT = E2(`Abre ${que} a las ${horaPared(prox.hora)}`, `Opens ${que} at ${horaPared(prox.hora)}`);
   } else if (!est.closedT) est.closedT = E2("Hoy ya no toma pedidos", "No more orders today");
   est.closedS = prox?.dia === d.fecha ? E2("Pide desde ahora y elige la hora.", "Order now and pick the time.") : E2(`Pide desde ahora para el ${dia.es}.`, `Order now for ${dia.en}.`);
-  await deOtroDia(F, m, es);
+  await deOtroDia(F, m);
 }
 /* Los platos como se piden para otro día: lo «agotado hoy», lo que queda hoy y el horario de ahora no cuentan. */
-async function deOtroDia(F: Awaited<ReturnType<typeof filas>>, m: ReturnType<typeof armar>, es: boolean): Promise<void> {
-  ponerCombos(m, F.cobro, { es, otroDia: true });
+async function deOtroDia(F: Awaited<ReturnType<typeof filas>>, m: ReturnType<typeof armar>): Promise<void> {
   const ago = F.i.filter((i) => m.items[i.id]?.ago || m.items[i.id]?.hrsOff || m.items[i.id]?.left != null);
   const nunca = !ago.length ? new Set<string>() : new Set((await db().query<{ id: string }>(`select i.id::text from items i where i.id = any($1::bigint[]) and ${CONTROL_OK("i")} and i.sold_out and (i.sold_out_until = 'manual' or i.sold_out_at is null)`, [ago.map((i) => i.id)])).rows.map((x) => x.id));
   for (const i of ago) {
     const it = m.items[i.id]!; if (it.encargo) continue;
     it.hrsOff = false; it.hrsC = null; it.hasta = null; if (i.stk === "day") it.left = null;
-    it.ago = nunca.has(i.id) || (i.stk === "qty" && i.quedan <= 0) || sinOpciones(it.grp, m.grps);
+    it.ago = nunca.has(i.id) || (i.stk === "qty" && i.quedan <= 0) || it.grp.some((k) => m.grps[k]!.req && m.grps[k]!.o.every((o) => o.off));
   }
 }
 
@@ -452,7 +399,7 @@ async function ponerCamion(b: Base, F: Awaited<ReturnType<typeof filas>>, m: Ret
   est.canOrd = false; est.otroDia = null; est.closed = false; // dónde está y cuándo lo dice su pieza (Paradas.tsx)
   est.closedT = paradas.length ? "" : L.length ? E2("Esta parada ya no recibe pedidos", "This stop no longer takes orders") : E2("Todavía no hay paradas esta semana", "No stops yet this week");
   est.closedS = "";
-  if (!paradas.some((x) => x.hoy)) await deOtroDia(F, m, es);
+  if (!paradas.some((x) => x.hoy)) await deOtroDia(F, m);
 }
 
 /* P-2 · Los productos por encargo en el menú: su regla para la hoja. Hoy no los limita (ni el horario de ahora ni «agotado por hoy»); sin encargos en esta
@@ -469,7 +416,7 @@ async function ponerEncargos(b: Base, F: Awaited<ReturnType<typeof filas>>, m: R
     const it = m.items[id];
     if (!it) continue;
     it.encargo = r; it.left = null; it.hrsOff = false; it.hrsC = null; it.hasta = null;
-    it.ago = nunca || sinOpciones(it.grp, m.grps);
+    it.ago = nunca || it.grp.some((k) => m.grps[k]!.req && m.grps[k]!.o.every((o) => o.off));
     if (!(on && it.pick) && !(entrega && it.dlv)) it.nosell = true;
   }
   return { on: on || entrega, efectivo: !!n?.efectivo, entrega };
@@ -488,14 +435,13 @@ function sinApertura(b: Base, tope: { cap: number; usados: number }, modo: ModoE
 }
 /* F-1 · Los días y las horas de ESTE carrito para otro día (vacío: los del negocio, para la ficha). Se vuelve a decidir al enviar, con candado. */
 export type FechasOtroDia = { ok: true; modos: ModoEncargo[]; modo: ModoEncargo; efectivo: boolean; tarjeta: boolean; dias: (DiaApertura & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string; paraHoy?: true };
-export async function fechasOtroDia(negocio: string, pide: { item: string; q: number; ch?: unknown; lb?: unknown }[], modo: ModoEncargo = "pickup"): Promise<FechasOtroDia> {
+export async function fechasOtroDia(negocio: string, lineas: { item: string; q: number }[], modo: ModoEncargo = "pickup"): Promise<FechasOtroDia> {
   const c = db(), crudo = /^[a-z0-9-]{1,80}$/.test(negocio) ? await base(c, negocio) : null;
   if (!crudo || crudo.cat !== "NEG-FOOD" || !crudo.mods.includes("menu") || crudo.off.menu) return { ok: false, msg: { es: "Este negocio no toma pedidos en línea.", en: "This business does not take online orders." } };
   const b = { ...crudo, pay_card: (await tarjetaDe(negocio)).on }, tope = await topeFree(c, b.id, b.mes);
   const rec = !sinApertura(b, tope, "pickup") && formasDePedido(b).pickOk, lleva = !sinApertura(b, tope, "delivery") && !(await sinEntregaEncargo(c, b, "otroDia"));
   const modos: ModoEncargo[] = [...(lleva ? ["delivery" as const] : []), ...(rec ? ["pickup" as const] : [])], m = modos.includes(modo) ? modo : modos[0];
   if (!m) return { ok: false, msg: sinApertura(b, tope, modo) ?? { es: "Este negocio no toma pedidos en línea.", en: "This business does not take online orders." } };
-  const lineas = pide.length ? lineasConPartes(await cobroCompleto(c, b.id), pide) : [];
   const est = calcEstado(b, await rangosHoy(c, b.id, b.dow, b.hoy), tope.usados, tope.cap, true), ids = lineas.map((l) => String(l?.item ?? "")).filter((x) => /^\d{1,18}$/.test(x));
   const ex = ids.length ? (await c.query<{ n: number }>(`select coalesce(max(i.extra_min), 0)::int as n from items i where i.business_id = $1 and i.id = any($2::bigint[]) and ${CONTROL_OK("i")}`, [b.id, ids])).rows[0]!.n : 0;
   const r = await fechasApertura(c, { negocio: b.id, lineas, prep: b.prep_min + ex, entrega: m === "delivery" ? entregaPlan(b) : null, hoyPuede: est.canOrd });
@@ -541,8 +487,7 @@ export async function fechasEncargo(negocio: string, lineas: LineaEncargo[], x: 
   if (!r.ok) return { ok: false, msg: r.msg, ...("item" in r && r.item ? { item: String(r.item) } : {}) };
   const n = await negocioEncargo(db(), b.id), T = await tarjetaDe(b.id);
   const dir = !porque && x.userId ? await dirEntrega(db(), x.userId, b.id, b.zone_mi, typeof x.direccion === "string" && UUID.test(x.direccion) ? x.direccion : null) : null;
-  const W = envioPara({ fee: b.fee_cents, min: b.min_order_cents, tramos: b.tramos }, dir?.mi);
-  const entrega: EntregaEncargo = { ofrece: !porque, porque, envio: W.fee, gratisDesde: b.free_over_cents, minimo: W.min, propina: b.ask_tip, zona: b.zone_mi, viaje: b.travel_min, franjaMin: FRANJA_MIN,
+  const entrega: EntregaEncargo = { ofrece: !porque, porque, envio: b.fee_cents, gratisDesde: b.free_over_cents, minimo: b.min_order_cents, propina: b.ask_tip, zona: b.zone_mi, viaje: b.travel_min, franjaMin: FRANJA_MIN,
     dir, dirNo: !porque && x.userId ? direccionNo(dir, b.name, b.zone_mi) : null };
   return { ok: true, lead: r.lead, diasMax: r.diasMax, responderH: n?.responderH ?? 24, contesta: r.contesta, efectivo: modo === "pickup" && !!n?.efectivo, tarjeta: T.on, modo, recoge: b.pickup, entrega, dias: r.dias.map((d) => ({ ...d, dia: diaTexto(d.fecha) })) };
 }
@@ -562,7 +507,6 @@ export async function dirEntrega(c: Q, userId: string, negocio: string, zona: nu
 /* ── Enviar el pedido ── */
 
 export type LineaIn = { item: string; ch: Record<string, number[]>; k?: Record<string, string[]>; q: number; nota?: string;
-  lb?: number;                                             // C-6 · las libras de lo que va por libra (entonces q = 1)
   campos?: Record<string, string> };                        // P-2 · lo personalizado de un producto por encargo, por nombre de campo (el texto, o el id de la foto que subió con destino privado)
 export type PedidoIn = {
   alergia?: { alergenos: string[]; nota: string };         // C-6 · la petición de alergia (lib/alergia-pedido.ts): un dato de salud, solo viaja aquí y nunca se copia a la nota del pedido
@@ -570,10 +514,8 @@ export type PedidoIn = {
   apertura?: { fecha: string; hora: string };               // F-1 · un pedido normal para otro día, con el local cerrado (lib/apertura.ts). Si algo va por encargo, manda el encargo
   parada?: { id: string; hora: string; lugar: string };                    // C-9 · para recoger en una parada de un camión (lib/camion.ts)
   negocio: string; lineas: LineaIn[]; cuando: string; nota?: string; clave: string;
-  listo?: number;                                          // C-4b · los minutos del día en que la pantalla dijo que estaría listo; solo se mira si la cocina está llena y se corre (lib/tope-franja.ts)
-  recibe?: unknown;                                         // C-7a · «Es para otra persona»: nombre, teléfono y nota (lib/recibe-otra.ts); sin esto, lo recibe quien pide
   modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref & { guardar?: boolean };
-  pago?: { tipo: "tarjeta" | "efectivo"; pm?: string; cartera?: string /* C-7b · apple, google o cashapp */ };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
+  pago?: { tipo: "tarjeta" | "efectivo"; pm?: string };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
   cupon?: string;                                           // 9n-21 · el código que escribió; el servidor decide si vale y cuánto
   regla: string | null;                                     // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto. Con tarjeta es
                                                             // obligatoria: si falta o ya no rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
@@ -588,8 +530,6 @@ export type PedidoIn = {
 export type PedidoOut = { ok: true; numero: string; sinAlergia?: true } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
   edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown };
   apertura?: { fecha?: boolean; item?: string };             // F-1 · qué corregir de un pedido para otro día
-  listo?: number;                                            // C-4b · la cocina está llena: estaría listo a esta hora (minutos del día); la pantalla la enseña y vuelve a enviar con ella
-  recibe?: true;                                             // C-7a · los datos de quien recibe: hay que corregirlos
   parada?: true;                                             // C-9 · esa parada o esa hora ya no: hay que elegir otra
   encargo?: { fecha?: boolean; item?: string; campo?: string } };   // P-2 · qué corregir de un encargo: la fecha, o el campo de un producto
 
@@ -665,7 +605,6 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (!b || b.cat !== "NEG-FOOD" || !b.mods.includes("menu") || b.off.menu) { await c.query("rollback"); return no("Este negocio no toma pedidos en línea.", "This business does not take online orders."); }
     // Una conexión en transacción: las consultas van una tras otra (nunca en paralelo sobre el mismo cliente).
     const R = await rangosHoy(c, b.id, b.dow, b.hoy), tope = await topeFree(c, b.id, b.mes), F = await filas(c, b.id, b.tz, true, userId);
-    const planas = lineasConPartes(F.cobro, lineas); // C-6 · con las partes de cada combo como platos: lo que revisan otro día y las paradas
     const est = calcEstado(b, R, tope.usados, tope.cap, true);
     const modo = p.modo === "delivery" ? "delivery" : "pickup";
     // P-2 · El encargo: el motor decide la fecha, el mínimo, lo personalizado y el cupo, con el candado de ese día hasta el commit, ANTES de retener.
@@ -697,7 +636,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (modo === "delivery" && !conTarjeta) { await c.query("rollback"); return no("A domicilio para otro día se paga con tarjeta. Elige con qué tarjeta pagas, o recógelo en el negocio.", "Delivery for another day is paid by card. Choose the card you pay with, or pick it up at the business.", { tarjeta: true }); }
       if (modo === "delivery" && p.entrega && typeof p.entrega === "object" && p.entrega.drop === "puerta") { await c.query("rollback"); return no("Un pedido para otro día se entrega en la mano: no se deja en la puerta.", "An order for another day is handed to you: it is not left at the door."); }
       const nEx = new Map(F.i.map((i) => [i.id, i.extra])), r = await reservarApertura(c, { negocio: b.id, modo, entrega: modo === "delivery" ? entregaPlan(b) : null, hoyPuede: est.canOrd, fecha: p.apertura!.fecha, hora: p.apertura!.hora, nLineas: lineas.length,
-        prep: b.prep_min + Math.max(0, ...planas.map((l) => nEx.get(l.item) ?? 0)), lineas: planas });
+        prep: b.prep_min + Math.max(0, ...ids.map((i) => nEx.get(i) ?? 0)), lineas: lineas.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })) });
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, { apertura: { ...(r.fecha ? { fecha: true } : {}), ...(r.item ? { item: r.item } : {}) }, ...(r.item ? { menu: true as const } : {}) }); }
       E = AP = r.plan;
     }
@@ -705,7 +644,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (enParada) {
       const cierra = sinApertura(b, tope, "pickup");
       if (cierra) { await c.query("rollback"); return no(cierra.es, cierra.en, { menu: true }); }
-      const nEx = new Map(F.i.map((i) => [i.id, i.extra])), r = await reservarParada(c, { negocio: b.id, parada: p.parada?.id, hora: p.parada?.hora, lugar: p.parada?.lugar, prep: b.prep_min + Math.max(0, ...planas.map((l) => nEx.get(l.item) ?? 0)), peticion: !!pa.peticion, lineas: planas });
+      const nEx = new Map(F.i.map((i) => [i.id, i.extra])), r = await reservarParada(c, { negocio: b.id, parada: p.parada?.id, hora: p.parada?.hora, lugar: p.parada?.lugar, prep: b.prep_min + Math.max(0, ...ids.map((i) => nEx.get(i) ?? 0)), peticion: !!pa.peticion, lineas: lineas.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })) });
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, r.item ? { menu: true } : { parada: true }); }
       E = PCM = r.plan;
     }
@@ -718,14 +657,10 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!s) { await c.query("rollback"); return no("Esa hora ya no está disponible. Elige otra.", "That time is no longer available. Pick another."); }
       programado = hm2m(cuando); refMin = programado;
     }
-    // C-7a · Para otra persona: se revisa antes de retener (la base lo vuelve a exigir al guardar).
-    const RB = leerRecibe(p.recibe, modo);
-    if (!RB.ok) { await c.query("rollback"); return no(RB.msg.es, RB.msg.en, { recibe: true }); }
-    if (RB.v && !est.otraPersona) { await c.query("rollback"); return no(RECIBE_APAGADO.es, RECIBE_APAGADO.en, { recibe: true }); }
-    const m = armar(b, F, { ...est, later: false, now: refMin }, true, { modo: modo === "pickup" ? "pick" : "dlv", otroDia: !deHoy });
+    const m = armar(b, F, { ...est, later: false, now: refMin }, true);
     const filasPorId = new Map(F.i.map((i) => [i.id, i]));
     const cuenta = new Map<string, number>(), pocos: { id: string; antes: number; despues: number; nombre: string }[] = [];
-    const L: { it: FilaItem; name: Bi; q: number; unit: number; total: number; lb: number | null; gasta: string[]; tax: number /* nunca nula: sin tasa ya se rechazó */; ops: OpGuardada[]; nota: string }[] = [];
+    const L: { it: FilaItem; name: Bi; q: number; unit: number; tax: number /* nunca nula: sin tasa ya se rechazó */; ops: { g: Bi; o: Bi; cents: number; gid: string; ix: number }[]; nota: string }[] = [];
     let extra = 0;
     for (const l of lineas) {
       const id = String(l?.item ?? "");
@@ -740,35 +675,42 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (it.sinCobro) { await c.query("rollback"); return no(`«${nom}» no se puede pedir ahora. Quítalo de tu pedido.`, `“${fila.name.en || nom}” can’t be ordered right now. Remove it from your order.`, { menu: true }); }
       // P-2 · En un encargo, lo agotado y los horarios se miran para SU día (reglasCarrito y reservarEncargo), no para hoy.
       if ((deHoy && (it.ago || it.hrsOff)) || it.nosell) { await c.query("rollback"); return no(`«${nom}» no está disponible ${programado != null ? "a esa hora" : "ahora"}. Quítalo de tu pedido.`, `“${fila.name.en || nom}” is not available ${programado != null ? "at that time" : "now"}. Remove it from your order.`, { menu: true }); }
-      // C-6 (piezas 9 y 10) · Las opciones, las partes de un combo y las libras las revisa y las suma una sola función (lib/linea-menu.ts, por lib/linea-pedido.ts).
-      const R1 = lineaDePedido(F.cobro, { id, cents: fila.cents, grp: it.grp, lb: it.lb }, m.grps, { es: nom, en: fila.name.en || nom }, { ch: l.ch, k: l.k, q, lb: l.lb }, (gid, ix) => nombresDe(F, gid, ix));
-      if (!R1.ok) { await c.query("rollback"); return noDeLinea(F, R1.mal, m.grps, fila.name); }
-      const X = R1.l;
-      if (E && !AP && !PCM && X.gasta.length > 1) { await c.query("rollback"); return no(`«${nom}» es un combo: pídelo aparte de lo que va por encargo.`, `“${fila.name.en || nom}” is a combo: order it separately from the made-to-order items.`, { menu: true }); }
-      for (const g of X.gasta) {
-        const suyo = m.items[g.id], fG = filasPorId.get(g.id);
-        if (!suyo || !fG) { await c.query("rollback"); return no("El menú cambió. Revisa tu pedido.", "The menu changed. Check your order.", { menu: true }); }
-        const nE = fG.name.es, nI = fG.name.en || nE, total = (cuenta.get(g.id) ?? 0) + g.n;
-        const cap = Math.min(!deHoy ? MAX_POR_PLATO : suyo.left ?? MAX_POR_PLATO, suyo.maxQ || MAX_POR_PLATO);
-        if (total > cap && cap === MAX_POR_PLATO) { await c.query("rollback"); return no(`«${nE}»: hasta ${cap} por pedido. Para más, llama al negocio.`, `“${nI}”: up to ${cap} per order. For more, call the business.`, { menu: true }); }
-        if (total > cap) { await c.query("rollback"); return no(suyo.maxQ && suyo.maxQ === cap ? `«${nE}»: máximo ${cap} por pedido.` : `«${nE}»: solo quedan ${cap}.`, suyo.maxQ && suyo.maxQ === cap ? `“${nI}”: up to ${cap} per order.` : `“${nI}”: only ${cap} left.`, { menu: true }); }
-        cuenta.set(g.id, total);
-        extra = Math.max(extra, suyo.extra);
+      const ch = l.ch && typeof l.ch === "object" ? l.ch : {};
+      const ops: { g: Bi; o: Bi; cents: number; gid: string; ix: number }[] = [];
+      for (const gk of Object.keys(ch)) if (!it.grp.includes(gk)) { await c.query("rollback"); return no("El menú cambió. Revisa tu pedido.", "The menu changed. Check your order.", { menu: true }); }
+      for (const gk of it.grp) {
+        const g = m.grps[gk]!, sel = Array.isArray(ch[gk]) ? [...new Set(ch[gk]!.map(Number))] : [];
+        const gF = F.g.find((x) => x.id === gk)!;
+        if (sel.length > g.max || (g.req && !sel.length)) { await c.query("rollback"); return no(`Elige ${g.req ? "" : "hasta "}${g.max === 1 ? "una opción" : `${g.max} opciones`} en «${gF.name.es}» de «${nom}».`, `Choose ${g.req ? "" : "up to "}${g.max === 1 ? "one option" : `${g.max} options`} in “${gF.name.en || gF.name.es}” for “${fila.name.en || nom}”.`); }
+        const claves = l.k && Array.isArray(l.k[gk]) ? l.k[gk]! : null;
+        for (const [n, ix] of sel.entries()) {
+          const o = g.o[ix];
+          if (!Number.isInteger(ix) || !o || (claves && claves[n] !== o.k)) { await c.query("rollback"); return no("El menú cambió. Revisa tu pedido.", "The menu changed. Check your order.", { menu: true }); }
+          if (o.off) { await c.query("rollback"); return no(`«${o.k}» se agotó. Cambia la opción de «${nom}».`, `“${o.k}” sold out. Change the option for “${fila.name.en || nom}”.`, { menu: true }); }
+          const oF = gF.options[ix]!;
+          ops.push({ g: gF.name, o: { es: oF.es, en: oF.en || oF.es }, cents: o.cents, gid: gk, ix });
+        }
       }
+      const total = (cuenta.get(id) ?? 0) + q;
+      const cap = Math.min(!deHoy ? MAX_POR_PLATO : it.left ?? MAX_POR_PLATO, it.maxQ || MAX_POR_PLATO);
+      if (total > cap && cap === MAX_POR_PLATO) { await c.query("rollback"); return no(`«${nom}»: hasta ${cap} por pedido. Para más, llama al negocio.`, `“${fila.name.en || nom}”: up to ${cap} per order. For more, call the business.`, { menu: true }); }
+      if (total > cap) { await c.query("rollback"); return no(it.maxQ && it.maxQ === cap ? `«${nom}»: máximo ${cap} por pedido.` : `«${nom}»: solo quedan ${cap}.`, it.maxQ && it.maxQ === cap ? `“${fila.name.en || nom}”: up to ${cap} per order.` : `“${fila.name.en || nom}”: only ${cap} left.`, { menu: true }); }
+      cuenta.set(id, total);
+      extra = Math.max(extra, it.extra);
       // P-1/P-2 · La nota por línea, con la regla común (lib/nota-linea.ts): sin teléfonos, correos ni enlaces.
       const nt = notaLinea(l.nota);
       if (!nt.ok) { await c.query("rollback"); return no(nt.msg.es, nt.msg.en); }
-      L.push({ it: fila, name: X.nombre, q, unit: X.unit, total: X.total, lb: X.lb, gasta: X.gasta.map((g) => g.id), tax: fila.tax, ops: X.ops, nota: nt.nota ?? "" });
+      L.push({ it: fila, name: { es: nom, en: fila.name.en || nom }, q, unit: fila.cents + ops.reduce((a, o) => a + o.cents, 0), tax: fila.tax, ops, nota: nt.nota ?? "" });
     }
     // Un plato con horario que termina antes de la hora programada no puede ir programado después.
-    if (deHoy && programado != null) for (const x of L) for (const suyo of x.gasta) { const h = m.items[suyo]!.hasta; if (h != null && programado > h - 30) { await c.query("rollback"); return no(`«${x.name.es}» se sirve hasta las ${hora(h)}: programa hasta las ${hora(h - 30)}.`, `“${x.name.en}” is served until ${hora(h)}: schedule up to ${hora(h - 30)}.`); } }
+    if (deHoy && programado != null) for (const x of L) { const h = m.items[x.it.id]!.hasta; if (h != null && programado > h - 30) { await c.query("rollback"); return no(`«${x.name.es}» se sirve hasta las ${hora(h)}: programa hasta las ${hora(h - 30)}.`, `“${x.name.en}” is served until ${hora(h)}: schedule up to ${hora(h - 30)}.`); } }
 
-    const sub = L.reduce((a, x) => a + x.total, 0);
+    const sub = L.reduce((a, x) => a + x.unit * x.q, 0);
     // 9n-21 · Cupón para seguidores: lo decide el servidor (lib/cupon-seguidores.ts) con el candado del negocio puesto; el descuento lo pone el
     // negocio y el impuesto va sobre lo que queda.
     // 9al-5 (plan alcohol §4.5) · El cupón nunca toca el alcohol: su base (y su compra mínima) es solo lo que no es alcohol (es_alc, el predicado de la base),
     // y el descuento no rebaja el impuesto del alcohol.
-    const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.total, 0);
+    const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.unit * x.q, 0);
     let desc = 0, cup: Extract<Awaited<ReturnType<typeof cuponDe>>, { ok: true }> | null = null;
     if (typeof p.cupon === "string" && p.cupon.trim()) {
       const r = await cuponDe(c, b.id, p.cupon, userId, baseCupon);
@@ -776,8 +718,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       cup = r; desc = r.off;
     }
     // Porción C (regla 13) · La cuenta entera: se suma sin redondear y se redondea una vez por grupo (sin alcohol y alcohol). La misma que enseña la pantalla (calc).
-    const impNoAlcohol = impuestoDeGrupo(L.filter((x) => !x.it.es_alc).map((x) => ({ c: x.total, pct: x.tax })));
-    const impAlcohol = impuestoDeGrupo(L.filter((x) => x.it.es_alc).map((x) => ({ c: x.total, pct: x.tax })));
+    const impNoAlcohol = impuestoDeGrupo(L.filter((x) => !x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));
+    const impAlcohol = impuestoDeGrupo(L.filter((x) => x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));
     if (impNoAlcohol === null || impAlcohol === null) throw new Error("pedir: una línea sin tasa llegó a la cuenta"); // no pasa: se rechazó arriba
     const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;
     // Delivery: la dirección de la persona dentro de la zona, el mínimo, el envío (gratis desde) y la propina.
@@ -792,24 +734,19 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!dir) { await c.query("rollback"); return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to."); }
       if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones, o pide para recoger.", "We couldn't find your address on the map. Check the street and number in My addresses, or order pickup."); }
       if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide para recoger.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
-      const W = envioPara(D, dir.mi); // C-7a · según la distancia, si el negocio tiene tramos
-      if (W.min && sub < W.min) { await c.query("rollback"); return no(`Delivery desde ${money(W.min)}: te faltan ${money(W.min - sub)}.`, `Delivery from ${money(W.min)}: you need ${money(W.min - sub)} more.`, { menu: true }); }
-      envio = D.free && sub >= D.free ? 0 : W.fee;
+      if (D.min && sub < D.min) { await c.query("rollback"); return no(`Delivery desde ${money(D.min)}: te faltan ${money(D.min - sub)}.`, `Delivery from ${money(D.min)}: you need ${money(D.min - sub)} more.`, { menu: true }); }
+      envio = D.free && sub >= D.free ? 0 : D.fee;
       let R0 = E ? null : await reglaDriveDe(c, b.id, b.city); // P-2b · un encargo lo lleva el equipo del negocio: nunca la regla de DoorDash
       // 9dd-4 (§5) · driveSePuede con el carrito: lo que DoorDash no lleva (artículo marcado o de 21+, valor, distancia, categoría) nunca toma la regla de
       // Drive; y si el negocio no tiene equipo propio, nadie lo llevaría: solo pickup, con el motivo («Este pedido lleva …: solo para recoger»).
       if (R0 && conTarjeta) {
-        const DD = await import("./drive-despacho"), car = { negocio: b.id, sub, millas: dir.mi, articulos: [...new Set(L.flatMap((x) => x.gasta))] };
+        const DD = await import("./drive-despacho"), car = { negocio: b.id, sub, millas: dir.mi, articulos: L.map((x) => x.it.id) };
         const pd = await DD.driveSePuede(c, car), sp = await DD.soloPickupDrive(c, car, pd);
         if (sp) { await c.query("rollback"); return no(sp.es, sp.en); }
         if (!pd.ok) R0 = null;
       }
       if (pedidoParaDrive(R0, sub, dir.mi, conTarjeta && !!T?.cuenta && !!pm)) { RD = R0; envio = cargoDrive(RD, sub); }
-      if (RD && RB.v) { await c.query("rollback"); return no(RECIBE_DOORDASH.es, RECIBE_DOORDASH.en, { recibe: true }); }
-    }
-    // C-7a · La propina: al entregar, como siempre; al recoger, con tarjeta y donde esté encendida (comida.propina_recoger). Al recoger es del negocio.
-    {
-      if ((modo === "delivery" ? D?.tip : b.tip_pick && conTarjeta) && p.propina && typeof p.propina === "object") {
+      if (D.tip && p.propina && typeof p.propina === "object") {
         const k = String(p.propina.k);
         // «Otro»: lo que la persona escribió, con el mismo lector y tope de su pantalla. Lo que no se lee o pasa de $100 se dice; nunca se recorta ni se cambia.
         // Una pantalla abierta antes del cambio manda `monto` y no `texto`: se dice; nunca se queda en $0 callado.
@@ -825,7 +762,6 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       direccion: dir?.id ?? null, cuando: programado != null ? { fecha: E?.fecha ?? b.hoy, min: programado, tz: b.tz } : null });
     if (!AL.ok) { await c.query("rollback"); return no(AL.msg.es, AL.msg.en, { alcohol: { motivo: AL.motivo, items: AL.items, dato: datoPublico(AL.dato) }, ...(AL.motivo === "edad" ? { edad: true as const } : {}) }); }
     const conAlcohol = AL.alcohol;
-    if (conAlcohol && RB.v) { await c.query("rollback"); return no(RECIBE_ALCOHOL.es, RECIBE_ALCOHOL.en, { recibe: true }); }
     // Con alcohol no se deja en la puerta: se entrega en la mano, con la identificación (plan §4.3).
     if (conAlcohol && modo === "delivery" && p.entrega && typeof p.entrega === "object" && p.entrega.drop === "puerta") { await c.query("rollback"); return no(EN_LA_MANO.es, EN_LA_MANO.en); }
     // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que rige en la ciudad, sobre lo que paga por la comida (subtotal − cupón).
@@ -843,19 +779,12 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // enviar otra vez (cargos: true). Nunca se cobra un monto que la persona no vio. Guardián precioVistoEnElPedido.
     const precio: PrecioVisto = { envio, propina, total };
     if (!precioVistoVale(p.visto, precio)) { await c.query("rollback"); return no(`El precio cambió: ahora son ${money(total)}. Revisa el total antes de enviar.`, `The price changed: it is now ${money(total)}. Check the total before you place the order.`, { cargos: true, precio }); }
-    // C-4b · El tope por franja, con el candado del negocio y ANTES de retener. Una hora elegida no se mueve; «lo antes posible» pasa a la primera con sitio, y si es más tarde de lo que la persona vio, se le enseña.
-    const listoPide = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra, nPlatos = Math.max(1, L.reduce((a, x) => a + x.q, 0));
-    const FR = E ? null : await franjaPara(c, { negocio: b.id, hoy: b.hoy, tz: b.tz, listo: listoPide, platos: nPlatos, fijo: programado != null, hasta: R.find(([a, z]) => a <= est.now && est.now < z)?.[1] ?? null });
-    if (FR && !FR.ok) { await c.query("rollback"); const x = programado != null ? LLENA_HORA : LLENA_HOY; return no(x.es, x.en); }
-    const listoMin = FR?.listo ?? listoPide;
-    if (listoMin > listoPide && !(Number(p.listo) >= listoMin)) { await c.query("rollback"); return no(`La cocina está llena: estaría listo a las ${hora(listoMin)}. Confírmalo o elige otra hora.`, `The kitchen is full: it would be ready at ${hora(listoMin)}. Confirm or pick another time.`, { listo: listoMin }); }
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
     // Tarjeta: se retiene el total antes de guardar el pedido (si el banco la rechaza, no hay pedido).
-    let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null, cartera: Cartera | null = null;
+    let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null;
     if (conTarjeta && T?.cuenta && pm) {
-      if (p.pago?.cartera != null) { const w = await carteraVale(b.id, p.pago.cartera, pm, { hoy: !E && !AP && !PCM, alcohol: conAlcohol }); if (!w.ok) { await c.query("rollback"); return no(w.msg.es, w.msg.en, { tarjeta: true }); } cartera = w.cartera; }
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
-      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, cartera, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
+      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
       const retenido: Retenida = { pi: ret.pi, que: { es: "Un pedido de comida que no se guardó", en: "A food order that was not saved" }, monto: total, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {
@@ -863,7 +792,6 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         // retención verificada se reusa: nada se cobra dos veces). Sin verificación a su nombre, como antes: se suelta y se pide otra tarjeta.
         await c.query("rollback");
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v && cartera === "cashapp") return no(APRUEBA_CASHAPP.es, APRUEBA_CASHAPP.en, { tarjeta: true, ...v });
         if (v) { return no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...v }); }
         await soltarSuelta(ret.pi, retenido); return no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el local.", "Your bank asks for an extra verification. Try another card or pay at the store.", { tarjeta: true });
       }
@@ -872,6 +800,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const drop: DropPref | null = modo === "delivery" && p.entrega && typeof p.entrega === "object" ? {
       drop: p.entrega.drop === "puerta" ? "puerta" : "mano", at: Array.isArray(p.entrega.at) ? p.entrega.at.filter((x) => ["timbre", "noTimbre", "llamar", "texto"].includes(x)).slice(0, 4) : [],
       note: String(p.entrega.note ?? "").trim().slice(0, 200) } : E && modo === "delivery" ? { drop: "mano", at: [], note: "" } : null;
+    const listoMin = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra;
     // C-4a (K1, regla 10) · Lo decide lib/aceptar-solo.ts y nadie más; un pedido grande espera a una persona y queda marcado para el panel.
     const solo = decideAceptarSolo({ enciende: enciendeAuto(b), encargo: !!E, programado: programado != null, cantidades: cuenta.values(), sub, tope: topeAuto(b) }), grande = solo.grande;
     // C-6 · Con petición de alergia tampoco: la contesta una persona.
@@ -894,7 +823,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
           // Lo que necesitan el negocio y su repartidor, guardado como era al pedir.
           to: { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id }, drop, ext: D.ext,
           ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}),
-          eta: { d1: (programado ?? est.now + extra + listoMin - listoPide) + (programado != null ? 0 : D.d1), d2: E ? ((programado ?? 0) + FRANJA_MIN) % 1440 : (programado ?? est.now + extra + listoMin - listoPide) + (programado != null ? 10 : D.d2) }, // P-2b · un encargo promete su franja de una hora
+          eta: { d1: (programado ?? est.now + extra) + (programado != null ? 0 : D.d1), d2: E ? ((programado ?? 0) + FRANJA_MIN) % 1440 : (programado ?? est.now + extra) + (programado != null ? 10 : D.d2) }, // P-2b · un encargo promete su franja de una hora
         } : { pickupNote: b.pickup_note ?? null }) }),
         modo, ret?.ok ? "app" : modo === "delivery" ? "entrega" : "local", envio, propina, desc, cup?.post ?? null,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null,
@@ -906,20 +835,18 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     );
     const opId = op.rows[0]!.id;
     if (pa.peticion) { const g = await guardarPeticion(c, { opId, userId, negocio: b.id, peticion: pa.peticion }); if (!g.ok) { await dinero.deshacer(); return g; } }
-    if (FR?.ok) await guardarFranja(c, { opId, negocio: b.id, hoy: b.hoy, tz: b.tz, franja: FR.franja, platos: nPlatos }); // C-4b
-    if (RB.v) await guardarRecibe(c, { opId, userId, negocio: b.id, v: RB.v }); // C-7a
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
     if (cup) await c.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`,
       [cup.post, b.id, b.city, userId, opId, cup.code, desc]);
-    if (ret?.ok) await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined, cartera });
+    if (ret?.ok) await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     // 9dd-2 · El reparto de DoorDash queda congelado con el pedido (la regla que rigió, lo que pagó el cliente, la propina entera y el tope del negocio).
     if (RD && ret?.ok) await congelarDrive(c, opId, RD);
     const lineasId: string[] = [];
     for (const x of L) {
       const ln = await c.query<{ id: string }>(
-        `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, tax_pct_exact, options, instructions, lb)
-         values ($1, $2, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::jsonb, nullif($9, ''), $10::numeric) returning id::text`,
-        [opId, x.it.id, JSON.stringify(x.name), x.q, x.unit, x.total, x.tax, JSON.stringify(x.ops), x.nota, x.lb]);
+        `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, tax_pct_exact, options, instructions)
+         values ($1, $2, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::jsonb, nullif($9, '')) returning id::text`,
+        [opId, x.it.id, JSON.stringify(x.name), x.q, x.unit, x.unit * x.q, x.tax, JSON.stringify(x.ops), x.nota]);
       lineasId.push(ln.rows[0]!.id);
     }
     if (E) await guardarEncargo(c, { opId, userId, plan: E, lineas: lineasId });
@@ -931,7 +858,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       const f = filasPorId.get(id)!;
       if (f.stk === "none") continue;
       // 9l · «Quedan pocos» (L226): lo que este pedido deja en el umbral o por debajo (y no en 0: ahí ya sale agotado) se avisa al negocio después del commit.
-      if (f.quedan != null) pocos.push({ id, antes: f.quedan, despues: Math.max(0, f.quedan - q), nombre: f.name.es });
+      if (f.quedan != null) pocos.push({ id, antes: f.quedan, despues: Math.max(0, f.quedan - q), nombre: L.find((x) => x.it.id === id)?.name.es ?? "" });
       await c.query(
         `update items set stock_left = greatest(0, $2::int - $3::int), stock_day = case when stock_mode = 'day' then (now() at time zone $4 - interval '6 hours')::date else stock_day end, updated_at = now()
           where id = $1::bigint`, [id, f.quedan, q, b.tz]);
@@ -956,10 +883,6 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const X = errorEncargo(e);
     if (X) return no(X.es, X.en, { encargo: { fecha: (e as { hint?: string }).hint === "encargo_lleno" } });
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
-    const FE = errorFranja(e);
-    if (FE) return no(FE.es, FE.en);
-    const RE = errorRecibe(e);
-    if (RE) return no(RE.es, RE.en, { recibe: true });
     const G = errorAlergia(e);
     if (G) return no(G.es, G.en);
     const A = errorAlcohol(e);

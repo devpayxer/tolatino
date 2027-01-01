@@ -99,7 +99,7 @@ const casos = [
   [P, "const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;", "const tax = impuestoConDescuento(impNoAlcohol + impAlcohol, sub, desc);", "el descuento rebaja el impuesto del alcohol", "el cupón toma solo lo que no es alcohol"],
   // La app: comida.
   [P, "    if (!AL.ok) { await c.query(\"rollback\"); return no(AL.msg.es,", "    if (AL.ok === null) { await c.query(\"rollback\"); return no(AL.msg.es,", "seguir aunque diga que no", "crearPedido: si la decisión dice que no"],
-  [P, "numero: num, alcohol: conAlcohol, cartera, regla:", "numero: num, cartera, regla:", "retener sin el vendedor", "crearPedido pasa alcohol a retenerPedido"],
+  [P, "numero: num, alcohol: conAlcohol, regla:", "numero: num, regla:", "retener sin el vendedor", "crearPedido pasa alcohol a retenerPedido"],
   [P, "insert into operations (alcohol, alcohol_license_id,", "insert into operations (alcohol_license_id,", "el alcohol fuera del INSERT", "crearPedido pone alcohol en el INSERT"],
   [P, "    if (conAlcohol && modo === \"delivery\"", "    if (false && modo === \"delivery\"", "alcohol en la puerta", "no se deja en la puerta"],
   [P, "    const A = errorAlcohol(e);\n    if (A) return no(A.es, A.en, { alcohol: { motivo: A.motivo, items: [] } });\n", "", "lo que la base rechaza al confirmar es un 500", "crearPedido: lo que la base rechaza al confirmar"],

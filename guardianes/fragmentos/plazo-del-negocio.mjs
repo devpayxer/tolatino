@@ -26,7 +26,6 @@ const POR_RELOJ = {
   "viajes-cambios.ts › proponerCambio": [1, CLIENTE],           // el negocio pide otra hora o baja el precio de lo confirmado
   "visitas-inm.ts › abrirOtraHora": [2, CLIENTE],                // otra hora que propone el negocio: en la solicitud (responderVisita) y en la confirmada (proponerVisita)
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
-  "catering-panel.ts › proponerCatering": [1, CLIENTE],         // C-8a: hasta cuándo vale la propuesta
   "mayoreo.ts › proponerMenos": [1, CLIENTE],                  // hay menos cajas: el cliente dice si las quiere
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
   "apartados.ts › apartarPieza": [1, "apartado para recoger: la primera hora que se ofrece es una después de abrir"],

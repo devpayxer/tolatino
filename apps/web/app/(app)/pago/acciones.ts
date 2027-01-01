@@ -20,10 +20,6 @@ export async function guardarTarjeta(pm: string, vence: string): Promise<{ ok: t
   if (await (await import("@/lib/tiendas/revision")).esCuentaRevision(u.id)) return no("Esta es una cuenta de revisión: no guarda tarjetas ni paga con tarjeta.", "This is a review account: it does not save cards or pay by card.");
   const n = (await qAcceso<{ n: number }>({ usuario: u.id }, `select count(*)::int as n from payment_methods where user_id = $1 and status = 'active'`, [u.id])).rows[0]!.n;
   if (n >= 10) return no("Tienes 10 tarjetas guardadas. Quita una en Mi cuenta.", "You have 10 saved cards. Remove one in My account.");
-  // C-7b · Una cartera (Apple Pay, Google Pay, Cash App) sirve para un solo pago: no se guarda. Lo dice la pasarela, no la pantalla, y antes de adjuntar nada.
-  const cartera = await pasarela.carteraDe(String(pm ?? ""));
-  if (cartera === "sin_respuesta") return no("No pudimos comprobar la tarjeta. Prueba otra vez.", "We couldn’t check the card. Try again.");
-  if (cartera) return no("Ese pago no se puede guardar. Guarda una tarjeta.", "That payment can’t be saved. Save a card instead.");
   let t: { pm: string; marca: string; l4: string; vence: string; sim: boolean; huella: string | null };
   // 9 dic (modo por cuenta) · El modo es el de la tarjeta que llega: la hoja de un negocio con cuenta simulada manda pm_sim_ aunque haya clave de Stripe
   // (va al simulador); la de Stripe.js, una real (va a Stripe). Nunca una simulada hacia Stripe ni una real al simulador.

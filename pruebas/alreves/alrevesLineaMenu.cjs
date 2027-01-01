@@ -13,7 +13,7 @@ const casos = [
   [CG, 'const entero = ', 'export const s3 = (g: GrpLinea, u: number) => { let t = 0; t += g.o[u]!.cents; return t; };\nconst entero = ', 'suma centavos de opciones o de partes por su cuenta'],
   [CE, 'const cuantos = ', 'export const s4 = (o: { cents: number }, base: number) => base + o.cents;\nconst cuantos = ', 'suma centavos de opciones o de partes por su cuenta'],
   [CB, 'x.extra_cents as extra', 'sum(x.extra_cents) as extra', 'suma centavos de opciones o de partes por su cuenta'],
-  [PE, 'unit: X.unit,', 'unit: fila.cents + X.ops.reduce((a, o) => a + o.cents, 0),', 'suma centavos de opciones o de partes por su cuenta'],
+  [PE, 'fila.cents + ops.reduce((a, o) => a + o.cents, 0)', 'cuentaLinea(fila)', 'quítalo de DEUDA'],
   [MC, 'it.grp.reduce((a, gk) => a + (ch[gk] || []).reduce((x, i) => x + (m.grps[gk]?.o[i]?.cents ?? 0), 0), 0)', '0', 'quítalo de DEUDA'],
   // (b) Un redondeo, una suma.
   [LM, 'unit += o.cents * veces', 'unit += Math.round(o.cents * veces)', 'se redondea una sola vez'],

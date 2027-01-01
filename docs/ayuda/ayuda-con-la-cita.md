@@ -45,7 +45,6 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Es una visita de un plan del Hogar que ya se dio | No hay depósito: lo que puede volver es lo cobrado en la app por el mes de esa visita, menos lo ya devuelto. El negocio lo ve antes de aceptar, y el equipo, en Colas. Los casos están en «Planes del hogar». |
 | Responde alguien del equipo sin permiso de Cobros y hay que devolver | «Solo el dueño puede devolver dinero.» |
 | El negocio está cerrado cuando pides ayuda | Su plazo son 24 horas y, si en ese tiempo no abrió al menos 4, sigue hasta que las tenga abiertas, con un máximo de 7 días. La solicitud dice hasta cuándo. Si cambia su horario después, el plazo no se mueve. |
-| La solicitud cambia mientras el negocio la contesta | No se manda nada: el negocio ve lo nuevo, conserva lo que escribió y vuelve a escoger su respuesta. |
 | Pasa el plazo del negocio sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas) y la persona lo ve. |
 | Stripe no puede devolver nada | La respuesta no se guarda; se puede intentar de nuevo (lo que ya se devolvió de esa solicitud no sale otra vez). |
 | Stripe devuelve una parte y otra no (el depósito y el estimado van en cobros distintos) | La respuesta se queda (no se vuelve a abrir: ya salió dinero). La persona ve lo que de verdad le devolvimos (lo que salió y lo que va en camino); el negocio lee cuánto salió y cuánto no, y lo que falta lo arregla en el local. |
@@ -116,7 +115,6 @@ con la cita.
 | It is a visit of a home plan that already happened | There is no deposit: what can go back is what was charged in the app for the month of that visit, minus what was already refunded. The business sees it before accepting, and the team sees it in Queues. The cases are in “Home plans”. |
 | Someone on the team without Charges permission replies and a refund is needed | «Only the owner can refund money.» |
 | The business is closed when you ask for help | It has 24 hours and, if it was not open for at least 4 of them, the time runs until it has been, up to 7 days. The request says until when. If it changes its hours later, the deadline does not move. |
-| The request changes while the business is replying | Nothing is sent: the business sees what is new, keeps what it typed and picks its answer again. |
 | The business's deadline passes with no reply | It goes to To'Latino (Order and appointment help queue) and the client sees it. |
 | Stripe cannot refund anything | The reply is not saved; you can try again (what was already refunded for that request does not go out again). |
 | Stripe refunds one part and not another (the deposit and the estimate are separate charges) | The reply stays (it is not reopened: money already went out). The client sees what was really refunded (what went out and what is on its way); the business reads how much went out and how much did not, and settles the rest at the shop. |

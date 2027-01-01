@@ -21,7 +21,6 @@ const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_V
 const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
 // archivo → [lecturas de items sin el control, por qué]
 export const SIN_CONTROL = {
-  "cocina-estaciones.ts": [2, `C-4b: ${PANEL}: cuántos platos tiene cada estación de su cocina, y en qué estación se prepara cada uno`],
   "camion.ts": [1, "C-9: los minutos de más que tarda lo que ya eligió, para decir las horas de la parada; el pedido lo revisa pedir.ts"],
   "vivienda-reporte.ts": [2, "Br-2: de qué propiedad habla un reporte de discriminación (vale aunque ya no se vea) y la lista del equipo"], "vivienda-textos.ts": [1, `Br-2: ${EQUIPO}: el repaso de vivienda justa lee el texto de lo publicado, no lo enseña`],
   "derechos.ts": [2, `${EQUIPO}: el nombre de lo que señala un aviso de derechos de autor, y la lista para señalarlo`], "derechos-vuelta.ts": [1, `${EQUIPO}: comprueba que lo oculto por un aviso ya no se ve`],
@@ -32,7 +31,6 @@ export const SIN_CONTROL = {
   "citas-salud.ts": [1, "cuántos días puede atender cada persona cada servicio (S-58): no enseña el artículo; la ficha y el motor ya lo leen con su control"], "citas.ts": [2, "precios por persona y el margen de un servicio ya filtrado"], "crecimiento/campanas.ts": [1, `${EQUIPO}: cuántos artículos tiene`], "datos/exportar.ts": [1, "la copia de los datos del dueño"],
   "fogon-panel-lee.ts": [2, `${PANEL}: qué platos de su menú puede poner y lo guardado de una venta; al publicar lo decide productosDe, que sí lo lleva`],
   "fogon-panel.ts": [1, `${PANEL}: armar una venta con fecha; lo que se vende (fogon.ts › productosDe) sí lo lleva`],
-  "catering-panel.ts": [1, `${PANEL}: qué platos de su menú ofrece; lo que ve la persona (catering.ts) sí lo lleva`],
   "combos.ts": [7, `${PANEL}: armar un combo; leerCombos, que alimenta la ficha, sí lo lleva`], "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "encargos.ts": [1, `las existencias que vuelven ${OP}`], "mayoreo.ts": [1, PANEL], "estimados.ts": [1, OP], "fiestas.ts": [1, PANEL], "fiestas-reservas.ts": [1, `${OP}: si el paquete de una fecha pedida sigue publicado, antes de aceptarla`], "fotos-catalogo.ts": [1, PANEL],
   "frenar-negocio.ts": [5, `${EQUIPO}: lo pagado de un artículo que el equipo ocultó por seguridad, para devolverlo`], "hoy.ts": [3, "la foto del artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK"], "inmuebles.ts": [9, PANEL], "inscripciones.ts": [3, "el panel del dueño y, al confirmar o aceptar, si el equipo tiene oculto el servicio (S-46): no se enseña nada"], "menu.ts": [1, PANEL], "mercado.ts": [2, OP],
   "noche-reservas.ts": [1, OP], "noche.ts": [1, PANEL], "novedades.ts": [2, "el artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK, y la lista del dueño"], "oficios.ts": [3, PANEL],
