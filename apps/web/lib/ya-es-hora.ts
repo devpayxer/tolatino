@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import type { Q } from "./citas";
 import { horaL } from "./evento-privado-comun";
+import { diaBi } from "./dos-idiomas";
 
 /* Seguridad · S-70 (23 dic, 0607) · ¿Ya se puede marcar? Nada que cobre, retenga, quite una cancelación o abra una reseña se marca antes de su momento. Una sola regla para citas, rentas,
    mesas de la noche, clases, consultas y taller:
@@ -37,8 +38,8 @@ async function mirar(c: Q, x: Marca): Promise<Fila> {
   return f;
 }
 const desdeBi = (f: Fila): Bi => {
-  const h = horaL(f.desde_m), [, m, d] = f.ymd.split("-").map(Number);
-  return f.dias <= 0 ? { es: `las ${h}`, en: h } : f.dias === 1 ? { es: `mañana a las ${h}`, en: `tomorrow at ${h}` } : { es: `el ${d}/${m} a las ${h}`, en: `${m}/${d} at ${h}` };
+  const h = horaL(f.desde_m), d = diaBi(f.ymd);
+  return f.dias <= 0 ? { es: `las ${h}`, en: h } : f.dias === 1 ? { es: `mañana a las ${h}`, en: `tomorrow at ${h}` } : { es: `el ${d.es} a las ${h}`, en: `${d.en} at ${h}` };
 };
 
 export async function yaEsHora(c: Q, x: Marca): Promise<YaEsHora> {

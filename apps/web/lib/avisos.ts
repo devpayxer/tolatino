@@ -1,4 +1,5 @@
 import { SILENCIO } from "./silencio";
+import { diaBi } from "./dos-idiomas";
 import "server-only";
 import { DE_EQUIPO, sinMontos, type VarsNegocio } from "./aviso-dinero";
 import { neutroDe } from "./aviso-neutro";
@@ -350,8 +351,8 @@ export async function avisarEntregado(opId: string) {
   await avisar(o.uid, o.merc ? "merc_entregado" : "ord_entregado", { negocio: o.negocio, num: o.num }, { href: o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`, ref: ["order", o.num] });
 }
 export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy" | "rsv_noshow" | "rsv_noshow_fix" | "rsv_biz_cx" | "rsv_prop" | "rsv_otra" | "rsv_prop_ret", alt?: string, motivo?: { es: string; en: string }, mas: Vars = {}) {
-  const o = (await db().query<{ uid: string; negocio: string; dia: string; dia_en: string; hora: string; sms: boolean; st: string; vieja: boolean }>(
-    `select o.user_id::text as uid, o.status as st, o.scheduled_at < now() - interval '7 days' as vieja, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
+  const o = (await db().query<{ uid: string; negocio: string; ymd: string; hora: string; sms: boolean; st: string; vieja: boolean }>(
+    `select o.user_id::text as uid, o.status as st, o.scheduled_at < now() - interval '7 days' as vieja, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as ymd, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce((o.details->>'sms')::boolean, true) as sms
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'table'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
   // C-11a · «Hoy tienes mesa» no sale si se canceló mientras corría el barrido; «No llegaste», tampoco por una mesa de hace más de 7 días que nadie había marcado.
@@ -365,19 +366,19 @@ export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rs
          from change_proposals p join operations o on o.id = p.operation_id join cities c on c.id = o.city_id
          cross join lateral (select coalesce(p.respond_by, p.created_at + interval '15 minutes') at time zone c.timezone as fin) z where o.number = $1 and p.side = 'business' and p.status = 'open' order by p.created_at desc limit 1`, [numero]).catch(() => ({ rows: [] }))).rows[0];
     if (!p?.at) return; // ya no hay nada que contestar (se retiró o se contestó entretanto)
-    const [h, m] = p.at.split(":").map(Number), l = `${(h! % 12) || 12}:${String(m ?? 0).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`, D = Number(p.ymd.slice(8)), M = Number(p.ymd.slice(5, 7));
-    a = tpl === "rsv_alt" ? l : { es: `${D}/${M} a ${laHora(l)}`, en: `${M}/${D} at ${l}` }; hasta = { hasta: limiteAviso({ h: p.h, dias: p.dias, ymd: p.hasta }) };
+    const [h, m] = p.at.split(":").map(Number), l = `${(h! % 12) || 12}:${String(m ?? 0).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`, dia = diaBi(p.ymd);
+    a = tpl === "rsv_alt" ? l : { es: `${dia.es} a ${laHora(l)}`, en: `${dia.en} at ${l}` }; hasta = { hasta: limiteAviso({ h: p.h, dias: p.dias, ymd: p.hasta }) };
   }
   // 9l · «Avísame por SMS cuando confirmen y el día de la reservación» (Detalles): sin esa marca, el aviso llega a la app y por push, sin SMS.
-  if (o) await avisar(o.uid, tpl, { negocio: o.negocio, dia: { es: o.dia, en: o.dia_en }, hora: o.hora, alt: a, ...hasta, ...(motivo ? { motivo } : {}), ...mas }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms });
+  if (o) await avisar(o.uid, tpl, { negocio: o.negocio, dia: diaBi(o.ymd), hora: o.hora, alt: a, ...hasta, ...(motivo ? { motivo } : {}), ...mas }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms });
 }
 
 /* C-11a · El cliente dijo «Sí fuimos»: el restaurante recibe su aviso y abre la reservación para corregirla. */
 export async function avisarSiFuimos(numero: string) {
-  const o = (await db().query<{ biz: string; cliente: string | null; dia: string; dia_en: string }>(
-    `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en
+  const o = (await db().query<{ biz: string; cliente: string | null; ymd: string }>(
+    `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as ymd
        from operations o join cities c on c.id = o.city_id join users u on u.id = o.user_id where o.number = $1 and o.kind = 'table'`, [numero])).rows[0];
-  if (o) await avisarNegocio(o.biz, "biz_rsv_si_fuimos", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: { es: o.dia, en: o.dia_en } }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
+  if (o) await avisarNegocio(o.biz, "biz_rsv_si_fuimos", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: diaBi(o.ymd) }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
 }
 
 /* 5c · Bloquear es mutuo e invisible también en la bandeja: un aviso que provocó alguien con quien hay un bloqueo (en cualquier

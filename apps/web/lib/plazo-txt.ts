@@ -1,7 +1,8 @@
 /* 9n-5 · Un plazo de Sistema › Configuración dicho en palabras, con su plural en los dos idiomas: «1 hora» / «24 horas»,
    «1 hour» / «24 hours», «1 día» / «30 días». Sin servidor: el número llega de lib/config.ts (valor, valores o cfgSql) y la
    pantalla solo lo dice. Nunca un número fijo en el texto. */
-import { dosIdiomas } from "@/lib/dos-idiomas";
+import { diaMes, dosIdiomas } from "@/lib/dos-idiomas";
+export { diaBi } from "@/lib/dos-idiomas";
 export const horasTxt = (n: number, es: boolean) => `${n} ${es ? (n === 1 ? "hora" : "horas") : n === 1 ? "hour" : "hours"}`;
 export const diasTxt = (n: number, es: boolean) => `${n} ${es ? (n === 1 ? "día" : "días") : n === 1 ? "day" : "days"}`;
 export const minTxt = (n: number, es: boolean) => `${n} ${es ? (n === 1 ? "minuto" : "minutos") : n === 1 ? "minute" : "minutes"}`;
@@ -16,9 +17,6 @@ export type Limite = { h: string; dias: number; ymd: string };
 /* Una hora del día, en minutos (0 a 1439; lo que se pasa da la vuelta): «2:00 PM». */
 export const horaL = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 export const laHora = (h: string) => `${/^1:/.test(h) ? "la" : "las"} ${h}`;
-/* El mes en letras, «3 ene» / «Jan 3»: con números, 3/1 y 1/3 se confunden. Las mismas cadenas de los meses que ya usa el resto (evt-comun, fiestas-comun). */
-const MES_C = (E2: (a: string, b: string) => string) => [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")];
-const diaMes = (ymd: string, es: boolean) => { const d = Number(ymd.slice(8, 10)), m = MES_C((a, b) => dosIdiomas(es, a, b))[Number(ymd.slice(5, 7)) - 1]!; return es ? `${d} ${m}` : `${m} ${d}`; };
 export const antesDe = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `antes de ${laHora(x.h)}` : x.dias === 1 ? `antes de mañana a ${laHora(x.h)}` : `antes del ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
   : x.dias <= 0 ? `before ${x.h}` : x.dias === 1 ? `before tomorrow at ${x.h}` : `before ${diaMes(x.ymd, false)} at ${x.h}`;
 export const hastaEl = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `hasta ${laHora(x.h)}` : x.dias === 1 ? `hasta mañana a ${laHora(x.h)}` : `hasta el ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
