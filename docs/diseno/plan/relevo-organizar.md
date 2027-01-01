@@ -36,8 +36,8 @@ Al empezar: este relevo, las filas LP a MR de DECISIONES y las notificaciones pe
 - **20:** servida.
 - **21:** ef77d4558 (1), 268b54324 (4 y 7), las finales de 2 y 5 y de 3, el panel, S-155, y de esta rama las filas MN, MO y MP con las líneas de `CLAUDE.md` y `VELOCIDAD.md`. Integración ya tiene la 1 y las 4 y 7. Al unir: conservar e77f9df70 entero, regenerar `pruebas/reparto.json`, `node scripts/cms/extraer.mjs` si choca `cms-cadenas-e2.json`; el título de S-154 en la rama de Cliente C no pasa a `main`; `ayuda2i` depende de la hora (LAUNCH). Una verificación completa común (MG).
 - **Hecho el 31 dic (sandbox = 249f6475a, 23:40 UTC):** el 500 de `/negocios` y Buscar, las fotos de Inicio a su medida (de 15 a 0,9 MB) y el logo del sitio (MS). Sigue la 22 (montada encima por Integración; sale con main en verde: 53055988955). Lo demás de velocidad y de fotos, en LAUNCH (→ 23). `hoy-sin-datos` es la quinta prueba que no pasa con el interruptor encendido (→ 23).
-- **22:** Comida 3 y 4 y «No ha llegado nadie». Su primera completa (53070446383) salió roja por 5 pruebas: 2 fallos de la app, ya arreglados (un aviso que abría un 404; un pago de mesa sin enlace), y 3 de las pruebas. Repaso a las 05:30 UTC del 1 ene.
-- **23:** Velocidad (5369c3cf8) y S-156 y S-157 (5f9d4ed56, los dos SÍ; al servirse, contar `business_owner_dudas` por motivo). Sale en cuanto la 22 esté servida.
+- **22:** SERVIDA el 1 ene a las 07:25 UTC (d1ef521d7, 957 migraciones): Comida 3 y 4, apagadas, y «No ha llegado nadie».
+- **23:** Velocidad (5369c3cf8) y S-156 y S-157 (5f9d4ed56, los dos SÍ; al servirse, contar `business_owner_dudas` por motivo). Sale en cuanto la 22 esté servida. Montada en 358ff566e (959 migraciones); se lanza con la corrida de main 53105789770 en verde.
 - **24 (sesión nueva):** los ajustes del fundador a las pantallas del cliente, las cinco pruebas del interruptor, las fechas de los avisos y las dos demos que no cargan (LAUNCH).
 - Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
 
