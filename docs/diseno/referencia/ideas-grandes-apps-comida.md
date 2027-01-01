@@ -126,3 +126,29 @@ Solo se halló prensa de 2014 sobre pagar desde su app, sin escanear ([Fast Comp
 1. Tarjeta guardada al abrir la cuenta de mesa y «cobrar a su tarjeta» si se fue (Q3, Q6).
 2. «Un monto que yo escriba», o que otro asuma un plato marcado «no es mío» (Q4).
 3. Subir personas después del plazo, con el OK del negocio y pagando la diferencia (C11, C12).
+
+## D. Visto en pantalla (Mobbin, 1 ene 2027)
+Esto sí se vio en capturas reales, aunque solo en algunas pantallas de cada recorrido. Las imágenes no se guardan en el repo (es público): se abre el enlace.
+
+### En camino (tanda 1b)
+- Careem: los minutos en grande, «A tiempo» al lado, y al tocar sale cada paso **con su hora** y la hora prometida ([ver](https://mobbin.com/flows/369d5423-0c39-47f2-b20d-3776f25f07e7)). Talabat: pasos con dibujo y «A tiempo» ([ver](https://mobbin.com/screens/4418e499-c89b-49ff-8205-9d37c0c6af8a)).
+- Uber Eats: mientras se prepara deja añadir indicaciones de entrega y «Compartir esta entrega» para que otra persona la siga ([ver](https://mobbin.com/flows/8f45d90e-f439-428b-a35a-d8b04e18df53)).
+- **Tomar:** «A tiempo» o «Va con retraso» junto a la hora, sin esconder el retraso; los pasos con su hora; añadir indicaciones durante el pedido.
+- **Con cuidado:** compartir la entrega enseña la ubicación del repartidor y la casa a un tercero: es dato personal y necesita su plan. No entra en el dibujo 1b.
+- **No tomar:** anuncios dentro del pedido, que casi todas ponen.
+
+### Recoger (1b)
+- DoorDash: «Enseñar el pedido al personal» y debajo «Ya lo recogí» ([ver](https://mobbin.com/screens/53ba8999-ede5-4a3d-aed4-a4fa0984aa4d)).
+- Erewhon: hora desde y hasta, mapa, e **instrucciones del local** («avisa en la caja de enfrente») ([ver](https://mobbin.com/screens/7febebeb-5e32-435b-ac83-9a44b34a953b)).
+- **Tomar:** una línea escrita por el negocio de dónde se recoge. Espejo: la escribe en su panel.
+
+### Entregado y detalle (1b)
+- Uber Eats: «Calificar y dar propina» arriba; abajo foto de la entrega, recibo, ayuda y «Qué ve el repartidor de ti» ([ver](https://mobbin.com/flows/1906a8be-096d-49be-8060-f4b0a729efa1)).
+- **Tomar:** la línea «Qué ve el repartidor», con lo que de verdad ve.
+
+### Ayuda (tanda 1c)
+- Postmates: entra ya con el pedido puesto; motivos cortos: falta o está mal, calidad, faltan cubiertos o salsas, entrega o seguridad, más opciones ([ver](https://mobbin.com/flows/12ce7da9-5889-4de1-8470-8ce05326e09b)).
+- Talabat: lista larga de motivos (frío, derramado, porción chica, no siguieron las indicaciones, intoxicación, alergia, objeto en la comida); foto con aviso de que no salgan documentos, y un final que solo dice «te contactaremos pronto» ([ver](https://mobbin.com/flows/4029072c-24f8-4362-a395-a0774e68b203)).
+- **Tomar:** entrar con el pedido puesto; pocos motivos; aviso junto a la foto («que no salgan documentos ni tarjetas»); alergia, intoxicación u objeto en la comida van directo a una persona, nunca a la devolución al instante.
+- **No tomar:** la lista de once motivos, ni el final sin plazo: el nuestro dice cuánto y cuándo (NA, o respuesta en 24 h).
+- **No hallado:** el recorrido de ayuda de Uber Eats con devolución, ni Instacart (no se buscó todavía).
