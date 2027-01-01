@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803: ROJA, solo en los anchos 375, 834 y 1024 (nueve pruebas); la arregla la sesión «Nocturna roja» en `claude/carril-nocturna-anchos`, para el paquete 25. La anterior, 53113886390, en verde. Mientras no vuelva el verde, nada se deja para la noche (CE).
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
-- Siguiente libre: fila **NW**, migración **1520** (1513 a 1519 son de la ayuda de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **NW**, migración **1524** (1513 a 1519, ayuda de Comida; 1520 a 1523, conectar 1 y 1b), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -31,7 +31,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 | Ayuda de Comida, motor (NA, NG, NN) | `claude/carril-comida-ayuda` | sesión nueva del 1 ene; migraciones 1513 a 1519; primero su plan de una página, revisado antes de construir; nace apagado |
 | Comida 3 y 4 | `claude/carril-comida-3`, `claude/carril-comida-4` | SERVIDAS en la 22 y la 23, apagadas y sin pantallas (sus dibujos no están aprobados). CERRADAS |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
-| Comida: conectar 1 y 1b | `claude/carril-comida-conectar` | sesión nueva del 1 ene (Sonnet; lo sensible, Opus con revisión); primero su plan de una página, que espera el sí de la que organiza. Después: la 2 (panel) en otra sesión, al cerrar «Nocturna roja» |
+| Comida: conectar 1 y 1b | `claude/carril-comida-conectar` | sesión nueva del 1 ene (Sonnet; lo sensible, Opus con revisión); plan 6845069 con mi sí: entrega A (pantallas) y luego B (cuatro motores); migraciones 1520 a 1523. Después: la 2 (panel) en otra sesión, al cerrar «Nocturna roja» |
 | Nocturna roja | `claude/carril-nocturna-anchos` | nueve pruebas en los anchos 375, 834 y 1024; va en la 25 |
 
 ## Paquetes, uno a la vez
