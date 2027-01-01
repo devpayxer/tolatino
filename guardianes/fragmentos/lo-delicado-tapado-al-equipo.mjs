@@ -159,7 +159,10 @@ const TABLAS = /\b(?:from|join)\s+(?:operations|appointments|payments|support_[a
 const NADIE = "no lo lee el equipo: es del cliente, del negocio o de un trabajo del servidor", CIFRAS = "solo cifras o reglas, sin persona", ACTUA = "actúa sobre algo ya abierto y no devuelve a la pantalla una lista de personas", PEDIDO = "solo pedidos, productos o envíos por su número, sin la persona";
 export const FUERA = {
   "fogon-cerrar.ts": "cierra UN pedido de comida por su número, tras operacionCerrada; no devuelve nada de la persona", "pedido-tarde.ts": "los pedidos y encargos que van tarde: el equipo solo cierra uno por su número (fogon-cerrar.ts pasó por operacionCerrada); no enseña ninguno",
+  "admin-comida.ts": "los ajustes, cifras y propinas de un negocio de Comida; de un pedido, con qué se pagó y si es para otra persona, nunca quién",
+  "recibe-otra.ts": "pedidos de Comida: al equipo solo le dice si es para otra persona y cuántos (guardián recibePrivado)",
   "camion-equipo.ts": "las paradas de un camión: el lugar que publicó, las horas y cuántos pedidos; nunca quién (guardián camionSinPerderPedidos)",
+  "catering-equipo.ts": "los eventos con comida para el equipo: clase, fecha, personas, ciudad, estado y montos; nunca quién, la calle, las notas ni las alergias (guardián cateringSinSorpresas)",
   "medida-equipo.ts": "los pedidos de precio de un pastel: el pastel, la fecha, el precio y el número de pedido; nunca quién, la idea ni las alergias (guardián pastelSoloConSuPrecio)",
   "semana-cobro.ts": "el barrido y el cobro de la comida por semana: sus números y estados; no le enseña nada a nadie (guardián semanaUnSoloCobro)", "semana-equipo.ts": "un plan de comida para el equipo: tamaño, estado, fechas y montos; nunca quién, los platos ni las alergias (guardián semanaUnSoloCobro)",
   "fogon-panel.ts": "el motor de una venta de comida con fecha: cancela sus pedidos por número (el equipo pasó por fogon-equipo.ts); no enseña ninguno",

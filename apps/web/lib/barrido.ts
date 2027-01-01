@@ -141,6 +141,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // C-10 · Comida por semana: el menú que falta, el aviso de un día antes, el corte (un solo cobro por persona y semana), la segunda vez y lo que se devuelve.
         ["camiones", async () => (await import("./camion")).barrerCamiones()], // C-9 · paradas: si no ha llegado, si cambió de lugar, lo que se devuelve y las que se repiten
         ["semanas", async () => (await import("./semana-cobro")).barrerSemanas()],
+        // C-8a y C-8b · Catering, chef, barra y camión para un evento: lo que vence, el aviso y el cobro del resto, la segunda vez, el recordatorio y el final.
+        ["catering", async () => (await import("./catering-cobro")).barrerCatering()], ["chefSemanas", async () => (await import("./chef-semana")).barrerChefSemanas()], ["cateringVaciar", async () => (await import("./catering-cobro")).vaciarCatering()], ["mesasQr", async () => (await import("./mesa-qr-cobro")).barrerMesas()], // C-11b · rondas sin contestar y cuentas olvidadas (sin cobrar nada)
         // F-2 · El Fogón: los carritos vencidos vuelven a su venta y su autorización sin pedido se suelta; lo que quedó a medias al cancelar una venta se termina.
         ["fogonApartados", async () => (await import("./fogon")).vencerFogon()], ["fogonEspera", async () => (await import("./fogon-espera")).barrerEsperaFogon()], ["fogonAbre", async () => (await import("./fogon-cliente")).avisarFogonAbierto()], ["fogonEnlaces", async () => (await import("./fogon-enlace")).purgarEnlaces()], ["fogonAvisos", async () => (await import("./fogon-avisar")).barrerAvisosFogon()], ["fogonCancelar", async () => (await import("./fogon-panel")).terminarVentasCanceladas()], ["fogonLiquidar", async () => (await import("./fogon-liquidacion")).barrerLiquidacionesFogon()],
         // Después de comprar (6d): lo que nadie recibió a tiempo vuelve a quien lo mandó (QR nuevo); las ofertas de la lista de espera
@@ -150,6 +152,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // (el proceso murió antes de la pasarela o entre su «sí» y el cierre, o Stripe no contestó) se pregunta otra vez con la MISMA llave (una sola
         // devolución), se cierra o queda fallida con su saldo libre; pasadas 23 h, alerta al equipo de dinero.
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
+        // C-7a · La propina de después: la que quedó retenida se cobra, y la de un pedido devuelto entero vuelve.
+        ["propinas", async () => (await import("./propina-despues")).barrerPropinas()],
         // 24 dic · El depósito de una cita confirmada que no se cobró al momento: cuando el reintento lo cobra, o ya no se puede, se le dice una vez a cada quien.
         ["citasDeposito", async () => (await import("./cita-deposito")).barrerDepositos()],
         // 25 dic · Un pedido aceptado cuya tarjeta no se dejó cobrar: a quien pidió y al negocio, una vez, si no se les pudo decir al momento.

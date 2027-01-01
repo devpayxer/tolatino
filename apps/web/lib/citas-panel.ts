@@ -2,14 +2,14 @@ import "server-only";
 import { ES_UNA_SQL, llevaGob } from "./pro-camino";
 import { respuestasPro } from "./citas-pro";
 import { pagoDicho } from "./deposito-comun";
-import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
+import { CIERRE_SQL, FALTO_SQL, type Falto, NADIE_FRENA, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
 import { pasoDelCobro } from "./sin-cobros";
 import { cuentaCita } from "./cita-cuenta-db";
 import type { Pregunta } from "./silencio-texto";
 import { ESPERA_EST_SQL } from "./estimado-silencio";
 import { ausenciaDe, type CitaVista } from "./citas";
 import { avisoAusente } from "./no-pude-entrar-texto";
-import type { Limite } from "./plazo-txt";
+import type { Cierre, Limite } from "./plazo-txt";
 import { PUEDE_MARCAR } from "./salud-proxima";
 import type { ProximaPanel } from "./salud-proxima-comun";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -110,7 +110,7 @@ const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired'
 const LO_QUE_SALE = new Set(["sent", "accepted", "declined", "expired", "cancelled", "change_proposed", "change_withdrawn", "change_requested", "change_accepted", "change_declined", "changed", "alt_accepted", "alt_declined", "alt_expired", "late", "arrived", "done"]);
 /* El detalle de una cita para el negocio. */
 export type CitaPanel = FilaCita & {
-  esperaEst: import("./silencio-texto").EsperaEstimado | null; ausencia: CitaVista["ausencia"]; ausente: boolean; parar: boolean; // 24 dic · lo que espera al cliente, «No pude entrar», si avisó que no estaría y si el negocio ya pidió parar
+  esperaEst: import("./silencio-texto").EsperaEstimado | null; cierreAvisado: Cierre; /* 31 dic · tras «No ha llegado nadie», se cierra con aviso previo y no a mano (citas-salidas › NADIE_FRENA) */ ausencia: CitaVista["ausencia"]; ausente: boolean; parar: boolean; // 24 dic · lo que espera al cliente, «No pude entrar», si avisó que no estaría y si el negocio ya pidió parar
   pregunta: Pregunta | null; // KC (24 dic) · ya pasó y nadie la marcó: qué pasa y cuándo si nadie contesta (silencio-texto.ts)
   falto: Falto | null; // S-104 · marcada «No llegó»: hasta cuándo puede contestar, si el depósito está detenido y si todavía se puede deshacer
   corrige: Limite | null; // hasta cuándo se corrige el precio final (null = ya no, o no lo puso el negocio)
@@ -147,9 +147,9 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
-    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null } & FilaPregunta>({ negocio },
+    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null; nadie_frena: boolean; cierre: Cierre } & FilaPregunta>({ negocio },
     `select o.id::text, o.user_id::text as uid, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, case when not $3::boolean then o.customer_note end as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
-            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, p.failure_code as pfallo, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${ESPERA_EST_SQL("c.timezone")} as ee,
+            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, p.failure_code as pfallo, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${NADIE_FRENA} as nadie_frena, ${CIERRE_SQL}, ${ESPERA_EST_SQL("c.timezone")} as ee,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as responde,
@@ -197,7 +197,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const telF = (await db().query<{ tel: string | null; fue: boolean }>(`select case when ${soloLectura() ? "false" : VE_TELEFONO("o")} then u.phone end as tel, o.status in ('done', 'cancelled') and o.confirmed_at is not null as fue from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0], tel = telF?.tel ?? null;
   return {
     pregunta: preguntaVista({ ...r, sm_plan: r.sm_plan == null ? null : 0 }), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
-    esperaEst: r.ee, ausencia: soloLectura() ? null : ausenciaDe(r.det), ausente: avisoAusente(r.det), parar: r.sm_eq && !!(r.det as { sm?: { pide?: string } })?.sm?.pide,
+    esperaEst: r.ee, cierreAvisado: r.nadie_frena && r.st === "ready" ? r.cierre ?? { k: "ayuda" } : null, ausencia: soloLectura() ? null : ausenciaDe(r.det), ausente: avisoAusente(r.det), parar: r.sm_eq && !!(r.det as { sm?: { pide?: string } })?.sm?.pide,
     telYa: !tel && !!telF?.fue && !soloLectura(),
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, porAsignar: r.porAsignar, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", tapada: r.tapada, dom: d.dom === true,
     casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id, mira: actorId }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar

@@ -127,6 +127,8 @@ function cargar(rel, stubs = {}) {
     // 24 dic (MER-0a) · Pesar una línea (lib/pesar.ts: solo la conexión que le pasan y la foto nueva), lo que la persona vio (lib/monto-visto.ts) y las unidades y
     // alérgenos (lib/unidad-venta.ts), sin importaciones: se cargan las reales, sin stub.
     if (/(^|\/)pesar$/.test(m)) return cargar('apps/web/lib/pesar.ts');
+    // 30 dic (C-6 y C-7a) · La línea de un pedido (lib/linea-pedido.ts) y la cuenta de la propina (lib/propina-comun.ts): puras, se cargan las reales.
+    if (/(^|\/)(linea-pedido|combo-grupos|linea-menu|propina-comun|tramos-envio)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`);
     if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
     if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.

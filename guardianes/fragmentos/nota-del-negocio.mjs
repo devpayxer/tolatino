@@ -6,7 +6,7 @@
 const G = "notaDelNegocio";
 export const NOMBRE = G;
 const W = "apps/web/", L = `${W}lib/nota-negocio.ts`, P = `${W}app/panel/[id]/[[...r]]/page.tsx`, C = `${W}app/panel/NotaDelEquipo.tsx`, A = `${W}app/admin/acciones-sistema.ts`;
-const CONOCIDOS = new Set(["apartados", "apartados-encargo", "ayuda", "citas", "citas-panel", "citas-pro", "citas-quien", "citas-salud", "datos/exportar", "encargos-panel", "evento-privado", "fogon" /* F-2: solo la escribe */, "fogon-panel-lee" /* F-3: «Qué cocinar», con VE_LA_NOTA y nada en la vista del equipo */, "fiestas-reservas", "inscripciones", "lugar-pedido", "mayoreo", "mercado",
+const CONOCIDOS = new Set(["apartados", "apartados-encargo", "ayuda", "citas", "citas-panel", "citas-pro", "citas-quien", "citas-salud", "cocina-estaciones" /* C-4b: la pantalla de la cocina y el ticket, con VE_LA_NOTA y nada en la vista del equipo */, "datos/exportar", "encargos-panel", "evento-privado", "fogon" /* F-2: solo la escribe */, "fogon-panel-lee" /* F-3: «Qué cocinar», con VE_LA_NOTA y nada en la vista del equipo */, "fiestas-reservas", "inscripciones", "lugar-pedido", "mayoreo", "mercado",
   "ninos-privado", "noche-reservas", "nota-negocio", "pedidos", "pedir", "planes", "reservas", "solicitudes", "viajes", "viaje-purga", "visita-garantia", "visitas", "visitas-inm"].map((x) => `${W}lib/${x}.ts`));
 const u = (t) => t.replace(/\s+/g, " ");
 
