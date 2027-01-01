@@ -1,0 +1,14 @@
+/* Tanda 1d: lo que faltaba al pedir. Solo acomoda piezas que ya existen. */
+.mdav{color:#8A5300!important;font-weight:600}.camh .mdav,.fcon .mdav,.opc .mdav{display:block}
+.mdj{margin-top:18px}.mdj h3{margin:0 0 10px}.mdj .camh{width:250px;text-align:left}.mdj .camh>span:nth-child(2){flex:1;min-width:0}.mdj .camh b{display:block;line-height:1.25}.mdj .camh img{width:64px;height:60px}.mdj .red{background:var(--vs);color:#3F28B8;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:22px}
+.mdh{margin:20px 0 10px}.mdf{border-color:#F3C4CB;background:#FDECEE;padding:14px 16px;margin-top:12px}.mdf .err{margin:0 0 6px}.mdf .opps{margin-top:4px;gap:16px}.campo>small{display:block;margin-top:6px;line-height:1.35}
+.mdg{margin-top:14px}.mdv{margin:16px 0 4px}
+.mdq .cand b{font-size:38px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.mdq+.caja{margin-top:6px}
+.mdl{display:flex;align-items:center;gap:12px;margin-top:4px}.mdl b{min-width:0;overflow-wrap:anywhere}.mdu{list-style:none;margin:16px 0 6px;padding:0;display:grid;gap:12px}.mdu li{display:flex;gap:12px;line-height:1.35}.mdu svg{flex:none;margin-top:1px;color:var(--g)}.mdu+.opps{gap:22px}
+.mdp{max-width:640px;margin-inline:auto;padding-top:22px}.mdp h1{font-size:29px;font-weight:800;letter-spacing:-.03em;line-height:1.14;margin-top:6px}.mdhh{font-size:18px;font-weight:700;margin-top:8px}.mdp .caja{padding:18px 8px 12px;margin-top:20px}.mdp .b2{margin-top:16px}
+.mdo h2{font-size:20px;margin:22px 0 2px}.mdo .b2{margin-top:10px}
+.mdr{padding:0 0 10px;margin:0}.mdr .chip{flex:none;white-space:nowrap}.cht .glo .lnk{min-height:30px;font-size:15px;text-align:left}
+.mdc{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;text-align:center;margin:8px 0 12px}.mdc img{width:84px;height:76px;border-radius:14px;object-fit:cover;margin:0 auto 8px;display:block}.mdc b,.mdc small{display:block}.mdc s{color:var(--g);font-weight:500}.mdc svg{color:var(--g);margin-top:27px}.mdc+.gris{margin-bottom:14px}
+.opc.no{opacity:1}.opc.no b{color:var(--g)}.opc.no input{opacity:.4}
+.ent .lnk{display:flex;margin:10px auto 0}
+.ent{grid-template-columns:minmax(0,1fr)}.ent .err{color:#A3182D}

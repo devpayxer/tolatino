@@ -246,3 +246,52 @@ Lo que el motor todavía no da:
 3. En Flags la app enseña la clave; aquí va un nombre claro con la clave debajo. Son solo textos.
 
 Las filas de los interruptores y de Configuración van solas para verlas; en la app entran en sus secciones de siempre, con las demás.
+
+## Tanda 1d, cliente: lo que faltaba para pedir
+Filas C-5, 9, 11, 21, 48, 55, 63, 64, 66, 95, 96, 97, 112 y 115 del inventario. 58 casos, en teléfono y computadora, en español e inglés. Se
+dibuja sobre la 1c; lo aprobado queda igual y cada cosa entra donde ya se pide, sin menú nuevo salvo «Mis cupones» en la cuenta.
+Construir: `node construye.mjs 1d/cliente <carpeta> <salida>`.
+
+Dónde vive cada una: «Pide otra vez» y el aviso de cupones, en la lista de Comida · «Mis cupones», en la cuenta y en la hoja de cupón · «Se piden
+juntos» y «Si algo se acaba», en Pagar · tipo de lugar, apartamento y código, en la dirección · «Cómo contactarme», en el perfil · los diez
+segundos, al tocar «Hacer pedido» · dirección, tarjeta, compartir, cambio de plato y otros negocios, en el pedido · traducir, en el chat de quien
+lo lleva · recuperar con el correo, en la hoja de entrar.
+
+Se comparó con (BU), por `referencia/` y Mobbin iOS:
+- **Uber Eats**: segundos para volver al enviar, cambiar la tarjeta y la dirección en curso, compartir el seguimiento, «se piden juntos», preferencia
+  de contacto, recuperar la cuenta. **DoorDash**: cupones con su vencimiento, repetir desde la portada, código de la entrada, traducir el chat.
+- **Amazon** y **Bolt Food**: tipo de lugar, y el código en su propia casilla. **foodpanda**: el cupón que no sirve dice por qué.
+- Copiado: lo de arriba. No copiado: el mapa en el enlace compartido, cobrar la diferencia si el plato nuevo cuesta más, llenar la portada de
+  ofertas, sugerir platos de otros negocios. «Ofrecer otros si no contestan» no se vio en ninguna de las dos: sale de la lista que ya tenemos. Los
+  segundos para volver solo se vieron en Uber Eats.
+
+Reglas que se ven en el dibujo (donde faltaba decidir, va lo más seguro):
+- Al enviar hay 10 segundos para volver. En ellos no se envía, no se aparta y no se cobra. Con Apple Pay, Google Pay y Cash App no sale: ya confirman.
+- La dirección se cambia hasta que sale, y solo si el envío cuesta igual o menos; si cuesta menos, vuelve la diferencia. Con DoorDash, no.
+- La tarjeta se cambia antes de que acepten: se aparta en la nueva y luego se suelta la otra. Si la nueva no pasa, el pedido sigue igual.
+- Un plato que se acaba: el cliente nunca paga más. Tiene 10 minutos; si no contesta, se quita y se le devuelve. Si era lo único, se cancela todo.
+- El enlace compartido enseña pasos, hora y negocio. No enseña dirección, mapa, código ni platos, y se cierra al entregar.
+- El código de la entrada solo lo ve quien lo lleva, mientras lo lleva. Con «Solo por mensaje» no sale «Llámame».
+- Recuperar la cuenta: código al correo, número nuevo, 24 horas de espera con aviso al número de antes y «No fui yo».
+
+Ya existía y no se dibuja como nuevo: vencer a los 10 minutos sin cobro; traducir el chat con el negocio; las frases rápidas de quien lo lleva;
+cambiar la tarjeta cuando aceptaron y el banco no deja cobrar; cupones de seguidores y por monedas.
+
+Lo que el motor todavía no da:
+1. Tipo de lugar, edificio y código de la entrada en la dirección (hoy, apartamento sin aviso y nota libre).
+2. Cambiar dirección o indicaciones de un pedido enviado, y devolver la diferencia del envío.
+3. Los segundos para volver: hoy se envía de una.
+4. «Pide otra vez»: el motor está hecho y apagado (`comida.repetir`); falta la fila.
+5. Una lista de «mis cupones» que junte los de seguidores, y decir en Pagar por qué uno no sirve.
+6. El enlace público del seguimiento, con su cierre, cuando reparte el negocio.
+7. Los negocios parecidos, abiertos y que lleguen a la dirección, al vencer un pedido.
+8. Traducir lo que escribe quien lo lleva (hoy solo las frases rápidas).
+9. Cambiar la tarjeta mientras el pedido espera respuesta.
+10. Recuperar la cuenta con el correo, entera.
+11. Qué platos se piden juntos.
+12. «Cómo contactarme» y «no oigo», y que lo lean el negocio y quien lo lleva.
+13. «Si algo se acaba» y el cambio de plato con el pedido aceptado (Mercados sí lo tiene), con su devolución por plato y su impuesto.
+
+Preguntas abiertas, con recomendación: (1) si la app se cierra en los 10 segundos, ¿se envía? No. (2) Si la dirección nueva cuesta más, ¿se cobra la
+diferencia? Por ahora no. (3) ¿Mapa en el enlace compartido? No. (4) Si se acaba un plato, ¿puede cancelar todo sin costo? Sí; falta ese botón.
+(5) ¿24 horas para recuperar? Sí. (6) ¿Traducir solo el chat de quien lo lleva? Sí, con «Ver original»; dibujado a petición, como el del negocio.
