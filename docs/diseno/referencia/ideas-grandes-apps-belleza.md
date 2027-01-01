@@ -142,3 +142,26 @@
 - Botón «voy tarde» en Booksy o theCut; confirmar respondiendo el recordatorio en Fresha; cómo avisa la lista de espera de Vagaro.
 - Reservar dos personas en una sola cita como clienta en Vagaro o GlossGenius; cambiar o cancelar paso a paso en Treatwell; fotos en reseñas de Booksy.
 - Filas para quien llega sin cita: no se buscó aquí (B-3 la sigue debiendo).
+
+# Visto en pantalla (Mobbin, 1 ene 2027)
+Esto sí se vio en capturas reales de Booksy y Fresha (lado cliente), aunque solo en algunas pantallas de cada recorrido. Las imágenes no se guardan en el repo (es público).
+
+## Reservar
+- Booksy: **persona (con foto), calendario y horas en una sola pantalla**, con precio y duración fijos abajo; una hora floja lleva «-10 %» ([ver](https://mobbin.com/flows/eda17f47-0e6c-4281-bc64-9e014c1af13e)). Fresha: pasos separados, días en tira y horas en lista ([ver](https://mobbin.com/flows/7121fd1b-35ef-48da-87d5-aacbd1ba81a8)).
+- **Tomar:** la pantalla única de Booksy: cambiar de persona cambia las horas sin volver atrás. Descuento en horas flojas: idea aparte, es dinero.
+- **No tomar:** preguntar «¿cómo nos conociste?» a mitad de la reserva (Booksy).
+
+## La regla de cancelar, antes de confirmar
+- Booksy: la **fecha y hora exactas** hasta donde es gratis, y el cargo exacto. Fresha: gratis hasta 48 h antes, y los dos montos (tarde y no llegó) en dólares (mismos enlaces).
+- **Tomar:** «Cancela gratis hasta el jueves 20, 1:30 PM. Después: $8.35». Fecha y dólares, no «24 h antes» ni «50 %».
+
+## Mi cita
+- Booksy: «Cambiar» abre la misma pantalla de reservar con lo suyo marcado ([ver](https://mobbin.com/flows/7f8dadcc-b532-4d8e-afd2-541ce4c67c58)); al cancelar, la pregunta dice si se cobra o no ([ver](https://mobbin.com/flows/93ec43fb-9130-44b9-8b4d-fbfc615c1b38)).
+- Fresha: calendario, cómo llegar y mensaje arriba; formularios que faltan; dónde estacionar y por qué puerta entrar ([ver](https://mobbin.com/flows/a52b9e8d-f553-4b15-b2af-c16f6bf7d08b)).
+- **Tomar:** las dos cosas de Booksy, y «Dónde estacionar y por dónde entrar», escrito por el negocio en su panel.
+
+## Volver y para otra persona
+- Booksy: la última visita sale en el inicio con quién atendió y «Reservar otra vez» ([ver](https://mobbin.com/flows/eda17f47-0e6c-4281-bc64-9e014c1af13e)); las citas de familia van en su propia pestaña ([ver](https://mobbin.com/flows/a4188e00-e3f2-4c2f-8974-d20407374725)).
+- **Tomar:** «Reservar otra vez» con la misma persona y servicio ya puestos.
+
+**No hallado:** lista de espera de un salón (una búsqueda, ningún resultado útil). El lado del negocio de Booksy y Fresha no se ha buscado.
