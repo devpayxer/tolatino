@@ -649,6 +649,38 @@ const guardianes = {
             falla("rutasVivas", f, i + 1, `enlace a «${m[1]}» y no existe esa pantalla`);
         }
       });
+      // 1 ene · La flecha: el destino de volverA, el «siNada» de volverAntes y volverDelNegocio y el de volverDeCuenta (lib/volver-atras.ts). Se lee el
+      // argumento entero (varias líneas, ternarios, «??»): cada ruta escrita ahí debe existir. Un ${…} vale por cualquier texto dentro de su segmento.
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/\b(volverA|volverAntes|volverDelNegocio|volverDeCuenta)\(/g)) {
+        const cual = m[1] === "volverDelNegocio" ? 2 : 1, rutas = [];
+        // salta: desde la comilla que abre en i, devuelve [texto con cada ${…} como \0, dónde sigue].
+        const cadena = (i) => {
+          const q = t[i]; let s = "";
+          for (i++; i < t.length && t[i] !== q; i++) {
+            if (t[i] === "\\") { s += t[++i]; continue; }
+            if (q === "`" && t[i] === "$" && t[i + 1] === "{") {
+              let n = 1; for (i += 2; i < t.length && n; i++) { if (/["'`]/.test(t[i])) i = cadena(i)[1] - 1; else if (t[i] === "{") n++; else if (t[i] === "}") n--; }
+              i--; s += "\0"; continue;
+            }
+            s += t[i];
+          }
+          return [s, i + 1];
+        };
+        for (let i = m.index + m[0].length, n = 1, arg = 0; i < t.length && n;) {
+          const c = t[i];
+          if (/["'`]/.test(c)) { const [s, sigue] = cadena(i); if (arg === cual && s.startsWith("/")) rutas.push(s); i = sigue; continue; }
+          if (/[([{]/.test(c)) n++; else if (/[)\]}]/.test(c)) n--; else if (c === "," && n === 1) arg++;
+          i++;
+        }
+        for (const s of rutas) {
+          const r = s.split(/[?#]/)[0].replace(/(.)\/$/, "$1");
+          // «/lista${q}»: lo que se pega al final puede ser la consulta (?…), así que vale también sin ello.
+          const formas = [r, r.replace(/([^/])\0+$/, "$1")].map((x) => x.replace(/\0+/g, "x"));
+          if (!formas.some((x) => x === "/" || paginas.some((re) => re.test(x))))
+            falla("rutasVivas", f, t.slice(0, m.index).split("\n").length, `${m[1]} lleva a «${s.replace(/\0/g, "${…}")}» y no existe esa pantalla`);
+        }
+      }
     }
   },
 
