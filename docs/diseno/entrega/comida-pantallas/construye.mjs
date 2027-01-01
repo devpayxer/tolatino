@@ -7,9 +7,10 @@ const { build } = createRequire(path.join(H, 'x.js'))('esbuild');
 const { CAMBIOS, TITULO, BUSCA, BASE } = await import(pathToFileURL(path.join(T, 'cambios.mjs')));
 const src = path.join(H, 'src-' + tanda); fs.rmSync(src, { recursive: true, force: true }); fs.mkdirSync(src, { recursive: true });
 for (const d of [path.join(aqui, '../cliente-limpio'), T]) for (const f of fs.readdirSync(d)) if (!/\.(md|mjs)$/.test(f)) fs.copyFileSync(path.join(d, f), path.join(src, f));
-/* BASE: la tanda ya aprobada sobre la que se dibuja esta. Entra entera, con sus cambios; su inglés queda en en1.js y sus casos no salen. */
-if (BASE) for (const f of fs.readdirSync(path.join(aqui, 'tanda-' + BASE))) if (f === 'en.js' || !/^(casos\.js|.*\.mjs)$/.test(f)) fs.copyFileSync(path.join(aqui, 'tanda-' + BASE, f), path.join(src, f === 'en.js' ? 'en1.js' : f));
-const PASOS = [...(BASE ? [(await import(pathToFileURL(path.join(aqui, 'tanda-' + BASE, 'cambios.mjs')))).CAMBIOS] : []), CAMBIOS];
+/* BASE: la tanda sobre la que se dibuja esta (y esa, sobre la suya). Entran enteras, con sus cambios; su inglés queda en en1.js, en2.js… y sus casos no salen. */
+const CAD = []; for (let b = BASE; b;) { const m = await import(pathToFileURL(path.join(aqui, 'tanda-' + b, 'cambios.mjs'))); CAD.unshift([path.join(aqui, 'tanda-' + b), m.CAMBIOS]); b = m.BASE; }
+CAD.forEach(([B], i) => { for (const f of fs.readdirSync(B)) if (!/^(casos\.js|.*\.mjs)$/.test(f)) fs.copyFileSync(path.join(B, f), path.join(src, f === 'en.js' ? `en${i + 1}.js` : f)); });
+const PASOS = [...CAD.map((x) => x[1]), CAMBIOS];
 fs.copyFileSync(path.join(aqui, 'comun.js'), path.join(src, 'idioma.js'));
 fs.writeFileSync(path.join(src, 'img.gen.js'), "export default globalThis.IMGS;\n");
 for (const [f, L] of PASOS.flatMap((C) => Object.entries(C))) {
@@ -20,7 +21,7 @@ for (const [f, L] of PASOS.flatMap((C) => Object.entries(C))) {
 fs.mkdirSync(S, { recursive: true });
 await build({ entryPoints: [path.join(src, 'app.jsx')], bundle: true, outfile: path.join(S, 'app.js'), format: 'iife', target: 'es2020', jsx: 'transform', jsxFactory: 'hh', jsxFragment: 'React_.Fragment', inject: [path.join(src, 'idioma.js')], alias: { en: path.join(src, 'en.js') }, nodePaths: [path.join(H, 'node_modules')], define: { 'process.env.NODE_ENV': '"production"' }, charset: 'utf8', logLevel: 'warning' });
 fs.writeFileSync(path.join(S, 'img.js'), fs.readFileSync(path.join(H, 'imgs.js'), 'utf8').replace('export default', 'globalThis.IMGS ='));
-const css = fs.readFileSync(path.join(src, 'estilo.css'), 'utf8') + '\n' + fs.readFileSync(path.join(aqui, 'cabecera.css'), 'utf8') + fs.readdirSync(T).filter((f) => f.endsWith('.css')).map((f) => '\n' + fs.readFileSync(path.join(T, f), 'utf8')).join('');
+const css = fs.readFileSync(path.join(src, 'estilo.css'), 'utf8') + '\n' + fs.readFileSync(path.join(aqui, 'cabecera.css'), 'utf8') + [...CAD.map((x) => x[0]), T].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.css')).map((f) => '\n' + fs.readFileSync(path.join(d, f), 'utf8'))).join('');
 fs.writeFileSync(path.join(S, 'index.html'), `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>${TITULO}</title>
 <meta name="claude:search" content="${BUSCA}">

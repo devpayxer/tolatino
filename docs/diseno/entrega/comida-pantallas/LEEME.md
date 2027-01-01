@@ -84,6 +84,39 @@ Lo que el motor todavía no da:
 9. La hoja para el personal. La línea de dónde se recoge ya existe (`pickup_note`); falta en el panel aprobado y que no acepte teléfonos.
 10. Los motivos fijos de la calificación, y que salga una sola vez.
 
+## Tanda 1c: ayuda con el pedido, devolución al momento y pasar a recoger (MY, NA, NG)
+Cambia dos pantallas ya aprobadas: la ayuda del pedido y la hoja de cancelar. 54 casos: 35 del cliente, 13 del negocio y 6 del Super Admin, en
+teléfono y computadora, en español e inglés. Un solo enlace, con el panel y el Super Admin dentro.
+
+Construir: `node construye.mjs 1c/cliente <carpeta> <salida>`, `node construye-panel.mjs 1c/negocio <carpeta del panel> <salida>/negocio` y
+`node tanda-1c/admin/construye.mjs <carpeta> <salida>/admin`. Las tandas ya se apilan de más de una en una (1c sobre 1b sobre 1). El Super Admin usa
+sus piezas de verdad (`packages/ui`: `AdminBar`, `AdminNav`, `PanelBloques`), sin copiarlas.
+
+Se comparó con (BU), por `referencia/recorridos-comida.md` 4, 4b y 5: **DoorDash** (resultado con monto, destino y fecha; el «no» con su motivo),
+**7-Eleven** y **Walmart** (artículos con cuántos y qué pasó; el monto antes de enviar), **Instacart** (plato en $0 con el precio tachado; ofrecer
+otra salida antes de cancelar) y **Grubhub** («¿se resolvió?»).
+- Copiado: escoger artículos o todo el pedido, una hoja por artículo, foto, repaso con el monto, resultado, renglón en $0.
+- No copiado: 24 horas de límite, crédito en vez de dinero, texto obligatorio, chat como único camino.
+
+Reglas que se ven en el dibujo:
+- Al momento: con tarjeta, con foto, platos enteros y hasta $15 con el impuesto. Lo demás lo contesta el negocio. Al cliente nunca se le dice por
+  qué fue por un camino o por el otro. «No llegó» pide foto solo si se quiere el dinero al momento; sin foto, contesta el negocio.
+- Alergia, malestar o algo en la comida: siempre a una persona.
+- Un ingrediente que falta o un tamaño equivocado no tiene precio propio: decide el negocio.
+- Pasar a recoger: vuelven el envío y la propina de quien lo lleva. Si alguien lo tomó justo antes, no cambia nada.
+
+Lo que el motor todavía no da:
+1. Qué pasó y cuántos por plato: hoy hay un solo motivo para toda la solicitud. Falta también «tamaño» y «le falta algo», con cuál.
+2. Foto en la ayuda de un pedido normal: hoy solo en los encargos.
+3. El monto calculado por plato, con su parte del cupón y del impuesto: hoy el negocio lo escribe a mano.
+4. La devolución al momento entera: tope, límite por persona, interruptor y que no se cruce con otra devolución del mismo pedido.
+5. Reclamar una devolución, decidirla y que la ponga To'Latino. Hay una devolución que no toca lo del negocio, pero solo para Drive.
+6. El motivo de salud, directo a una persona y sin pasar por el negocio.
+7. El recibo con el plato en $0 y lo que quedó pagando.
+8. «¿Se resolvió?» en la ayuda del pedido: Soporte ya guarda sí o no; las estrellas son nuevas.
+9. Pasar de entrega a recoger con el pedido hecho: comprobar otra vez que nadie lo tomó, devolver envío y propina, y avisar al negocio.
+10. «Devuelto al momento» aparte en el cierre del día: hoy es una sola línea, «Devuelto».
+
 ## Tanda 3: comida, parte 3, la mesa con código QR (cliente 12 a 17, negocio 25 a 27)
 Cliente: la carta de la mesa · tu ronda · la cuenta de la mesa · pagar (todo, lo mío, partes iguales) · pagado · no se puede. Negocio: mesas y
 códigos · mesas ahora · la cuenta de una mesa. 49 casos (30 y 19), en teléfono y computadora, en español e inglés.

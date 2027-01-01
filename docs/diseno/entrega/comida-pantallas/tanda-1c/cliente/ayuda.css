@@ -1,0 +1,9 @@
+/* Tanda 1c: la ayuda del pedido */
+.ayo{margin:4px 0 14px}.ayo img{width:52px;height:52px;border-radius:12px;object-fit:cover}.ayc{display:flex;margin:18px auto 0}
+.ayl{display:flex;gap:12px;align-items:center;margin-bottom:12px;padding:14px;background:#FFF3D6;border-color:transparent}.ayl svg{flex:none}.ayl b,.ayl small{display:block}.ayl small{line-height:1.35;color:#4A3B12}
+.ayf{border-bottom:1px solid var(--l);padding:12px 0}.ayb{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:52px}.ayb>span{flex:1;min-width:0}.ayb b,.ayb small{display:block}.ayb small{color:var(--g)}
+.aym{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;margin-top:10px;background:var(--vs);border-radius:14px;padding:10px 14px;min-height:46px;font-weight:600}.aym>span:first-child{min-width:0}.aymas{margin:8px 0 0 2px;min-height:36px}
+.ayr{display:flex;gap:14px;align-items:flex-start;padding:14px;margin-top:10px}.ayr .mini{width:64px;height:64px}.ayr>span{flex:1;min-width:0}.ayr b,.ayr small{display:block}.ayr small{color:var(--g);line-height:1.35;margin-top:1px}.ayq{display:flex;gap:20px;margin-top:8px}.ayfo{align-items:center;margin-top:14px}
+.ayn{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}.ayok{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin-top:14px}.ayok span{display:flex;gap:8px}.ayok .b2{min-width:62px;justify-content:center}.ayg{text-align:center}.ayv{margin-top:10px}
+.kv.tt b,.kv.tt span{font-weight:700;color:var(--t)}.ayp .caja+.caja{margin-top:12px}.ayp>h3{margin-top:22px}.ayp .hola{margin-bottom:6px}
+.ayp .quien .cir{flex:none;width:44px}.ayok .ests{margin:0;gap:2px}.ayok .ests button{width:36px;height:44px}.ayp .caja+.gde{margin-top:14px}.kv s{font-weight:400;color:var(--g);margin-right:4px}
