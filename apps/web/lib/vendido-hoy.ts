@@ -16,7 +16,7 @@ const ALCOHOL_NO_COBRADO = `(select coalesce(sum(l.line_total_cents) + case when
               from operation_lines l where l.operation_id = o.id and l.returned_at is not null)`;
 const SIN_VENTA = "(o.status_detail in ('noshow', 'nollegaron', 'noid', 'sinterminar') or o.status_detail = 'nohire' and o.details->>'rubro' is distinct from 'pro')"; // Profesionales: «no contrató» llega después de la consulta, y la consulta sí se dio
 /* 31 dic (Panel nuevo) · $2 = cuántos días atrás. 0 es hoy, como siempre. 7 es el mismo día de la semana pasada hasta esta misma hora de la ciudad («El lunes pasado a esta hora llevabas…»), con lo que
-   se haya devuelto después. Los dos días, solo lo del dueño de hoy (SUYO, la misma regla de Cobros y del cierre). */
+   se haya devuelto después; de ese día, lo que vendió un dueño anterior no se le dice al de hoy. */
 const HASTA = "((now() at time zone c.timezone - make_interval(days => $2::int)) at time zone c.timezone)";
 const SUYO = "(not (select negocio_tuvo_otro_dueno($1)) or not coalesce(operacion_de_dueno_anterior($1, o.id), true))";
 /* S-104 y S-134 · Un depósito detenido todavía no es una venta (la regla entera, en ayuda-etapa › DETENIDO_SQL). */
@@ -31,7 +31,7 @@ export const VENDIDO_SQL = `
              and not (o.kind = 'appointment' and coalesce(o.details->>'cuenta', (select 'silla' from business_members m where m.id = o.member_id and m.kind = 'renter'), '') = 'silla')
              and (o.status = 'done' and o.done_at > now() - make_interval(days => $2::int) - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date - $2::int
                or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and not o.mayoreo and p.pagado > 0 and o.cancelled_at > now() - make_interval(days => $2::int) - interval '26 hours' and (o.cancelled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date - $2::int)
-             and ($2::int = 0 or case when o.status = 'done' then o.done_at else o.cancelled_at end <= ${HASTA}) and ${SUYO}) x`;
+             and ($2::int = 0 or case when o.status = 'done' then o.done_at else o.cancelled_at end <= ${HASTA} and ${SUYO})) x`;
 export async function vendidoHoy(negocio: string): Promise<{ cents: number; n: number }> {
   return (await qAcceso<{ cents: number; n: number }>({ negocio }, VENDIDO_SQL, [negocio, 0])).rows[0] ?? { cents: 0, n: 0 };
 }

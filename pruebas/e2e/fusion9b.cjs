@@ -304,7 +304,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
 
     // ── 1 · Las cuentas y lo de cada tabla ──
     console.log('1 · Dos cuentas (D se va, H queda) y lo de D en cada tabla del mapa');
-    const cuenta = async (n) => { for (let i = 0; i < 60; i++) { const f = await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Fusion', $2, 'hzl', true) on conflict (phone) do nothing returning id::text`, [tel(), `${n} ${RUN}`]); if (f) return f.id; } throw new Error('sin teléfonos libres'); }; // el número lo pudo tomar otra prueba que corre a la vez
+    const cuenta = async (n) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Fusion', $2, 'hzl', true) returning id::text`, [tel(), `${n} ${RUN}`])).id;
     const x = { q, q1, D: await cuenta('D'), H: await cuenta('H'), X: await cuenta('X'), B: await cuenta('B'), W: await cuenta('W'), E: await cuenta('E') };
     // 29 nov · En cadena: E (otra cuenta de la misma persona) ya se había fusionado en D. E seguía a D (se queda en E: era con la cuenta que quedó) y
     // tiene una advertencia en su historial (no impide fusionar); D, una sanción ya vencida.

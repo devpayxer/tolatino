@@ -1,7 +1,7 @@
 import "server-only";
 import { TIENE_SUB_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { db } from "./db";
-import { CTE, DESDE_CONTAR, unaVez, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, filtroExtra, mosaicos, type Filtro, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
+import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, filtroExtra, mosaicos, type Filtro, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
 import type { Punto } from "./punto";
 import { FILTROS_DIETA } from "./dieta";
 import { CON_ENVIO, CON_PLATO_DECLARADO, ENVIO, PREFIJO_DIETA, claveDieta, declarado } from "./dieta-sql";
@@ -134,7 +134,7 @@ async function contar(punto: Punto, cat: string, P: Pagina, e: EstadoComida, sin
     return `count(*) filter (where ${sql})::int as c${i}`;
   });
   // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() y las columnas solo ponen $n; CTE validado; ninguna columna lleva texto de la persona
-  const r = await db().query<Record<string, number>>(`${CTE(punto)} select count(*)::int as total, ${unaVez(sel.join(", "))} ${DESDE_CONTAR} and b.category_id = $2${unaVez(extra)}`, params);
+  const r = await db().query<Record<string, number>>(`${CTE(punto)} select count(*)::int as total, ${sel.join(", ")} ${DESDE} and b.category_id = $2${extra}`, params);
   const f = r.rows[0] ?? {};
   return { total: Number(f.total ?? 0), n: cols.map((_, i) => Number(f[`c${i}`] ?? 0)) };
 }

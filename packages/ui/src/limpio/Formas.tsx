@@ -5,7 +5,6 @@ import "./cliente.css";
 import "./formas.css";
 import { useId, type InputHTMLAttributes, type MouseEventHandler, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { Ic, type TrazoLc } from "./Cliente";
-import { Foto } from "../core/Foto";
 
 const MAS = {
   efec: "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z", cup: "M4 12V4h8l8.5 8.5-7.5 7.5zM8.5 8.5v.01", lap: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z", reci: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5",
@@ -25,7 +24,7 @@ export function BarraLf({ t, atrasL, onAtras, children, fija = true }: { t: stri
 }
 /* Una fila: icono redondo (o foto), texto, y a la derecha una flecha o lo que se le dé. Sin onClick ni href, solo informa. */
 export function FilaLf({ i, foto, t, d, der, onClick, href, fuera, tono, simple, rojo, etiqueta, off, ...p }: { i?: TrazoLf; foto?: string | null; t: ReactNode; d?: ReactNode; der?: ReactNode; onClick?: MouseEventHandler; href?: string; fuera?: boolean; tono?: "neo"; simple?: boolean; rojo?: boolean; etiqueta?: string; off?: boolean } & Datos) {
-  const dentro = <>{foto ? <span className="lf-cir" data-foto=""><Foto src={foto} alt="" ancho={46} /></span> : i && !simple ? <span className="lf-cir"><Ico n={i} /></span> : null}
+  const dentro = <>{foto ? <span className="lf-cir" data-foto=""><img src={foto} alt="" loading="lazy" /></span> : i && !simple ? <span className="lf-cir"><Ico n={i} /></span> : null}
     <span className="lf-ft"><b>{t}</b>{d ? <small>{d}</small> : null}</span>{der !== undefined ? der : onClick || href ? <Ico n="sig" s={20} /> : null}</>;
   const c = { className: "lf-fila", "data-tono": tono, "data-rojo": rojo ? "" : undefined, "aria-label": etiqueta, ...p };
   return href ? <a {...c} href={href} onClick={onClick} {...(fuera ? { target: "_blank", rel: "noopener" } : {})}>{dentro}</a> : onClick ? <button type="button" {...c} disabled={off} onClick={onClick}>{dentro}</button> : <div {...c}>{dentro}</div>;
@@ -37,7 +36,7 @@ export function Kv({ k, v, total, verde, ...p }: { k: ReactNode; v: ReactNode; t
   return <div className="lf-kv" data-total={total ? "" : undefined} {...p}><span>{k}</span><b className={verde ? "lc-abi" : undefined}>{v}</b></div>;
 }
 export function OpcionLf({ tipo, nombre, on, onCambio, t, d, icono, foto, off, caja, children, ...p }: { tipo: "radio" | "checkbox"; nombre?: string; on: boolean; onCambio: () => void; t: ReactNode; d?: ReactNode; icono?: TrazoLf; foto?: string | null; off?: boolean; caja?: boolean; children?: ReactNode } & Datos) {
-  return <label className="lf-opc" data-caja={caja ? "" : undefined} data-off={off ? "" : undefined} {...p}><input type={tipo} name={nombre} checked={on} disabled={off} onChange={onCambio} />{icono ? <Ico n={icono} /> : null}{foto ? <Foto src={foto} alt="" ancho={52} /> : null}<span><b>{t}</b>{d ? <small>{d}</small> : null}</span>{children}</label>;
+  return <label className="lf-opc" data-caja={caja ? "" : undefined} data-off={off ? "" : undefined} {...p}><input type={tipo} name={nombre} checked={on} disabled={off} onChange={onCambio} />{icono ? <Ico n={icono} /> : null}{foto ? <img src={foto} alt="" loading="lazy" /> : null}<span><b>{t}</b>{d ? <small>{d}</small> : null}</span>{children}</label>;
 }
 export function PildoraLf({ on, onClick, off, children, ...p }: { on: boolean; onClick: () => void; off?: boolean; children: ReactNode } & Datos) {
   return <button type="button" className="lf-pil" aria-pressed={on} disabled={off} onClick={onClick} {...p}>{children}</button>;

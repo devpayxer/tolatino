@@ -12,7 +12,6 @@ import { negociosMenu } from "@/lib/panel";
 import { panelLimpio } from "@/lib/panel-limpio";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { textosNuevos } from "@/lib/textos-nuevo";
-import { archivosAdelanto } from "@/lib/adelanto";
 import { CompuertaApp } from "@/app/_cascara/Compuerta";
 import { landingEncendida } from "@/app/acceso/datos";
 
@@ -44,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const c = (s: string) => s.replace("{c}", loc.c.name);
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <AppShell lang={lang} t={{ searchIn: c(limpio ? textosNuevos(t, lang).busca : t.searchIn), searchDesk: c(limpio ? textosNuevos(t, lang).buscaC : t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios, ...(limpio ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" ") } : {}) } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta} limpio={limpio} adelanto={limpio ? archivosAdelanto(!!u) : undefined}>
+    <AppShell lang={lang} t={{ searchIn: c(limpio ? textosNuevos(t, lang).busca : t.searchIn), searchDesk: c(limpio ? textosNuevos(t, lang).buscaC : t.searchDesk), nav: t.nav, tabs: t.tabs, login: t.login, publish: t.publish }} yo={u ? { iniciales, avisos: nAvisos, negocios, ...(limpio ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" ") } : {}) } : null} ciudad={ciudad} landing={landing} letra={!!u?.letra} vuelta={vuelta} limpio={limpio}>
       {aviso}{children}
     </AppShell>
     </AnchoInicial>

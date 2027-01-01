@@ -6,7 +6,7 @@ const bien = require('../lib/alreves-casos.cjs')('propinaUnaVez', [
   [PD, '    if (!vio.vale)', '    if (false)', 'el monto que vio'],
   [PD, '    if (!f.puede) return await sale(NO_TOCA);\n', '', 'si se puede'],
   [PD, "await c.query(`select pg_advisory_xact_lock(hashtextextended('propina:' || $1::text, 0))`, [x.numero]);", '', 'el candado del pedido'],
-  [PD, ' and not operacion_de_banco_anterior(o.business_id, o.id)', '', 'cambió de dueño'],
+  [PD, ' and not operacion_de_dueno_anterior(o.business_id, o.id)', '', 'cambió de dueño'],
   [PD, 'comision: 0,', 'comision: Math.round(centavos / 10),', 'sin comisión'],
   [PD, 'pasarela.cobrar(p.pi, p.n, 0)', 'pasarela.cobrar(p.pi, p.n, Math.round(p.n / 10))', 'sin comisión'],
   [PD, 'idem: `prop-${x.clave}-', 'idem: `prop-${Date.now()}-', 'repetirlo cobra dos veces'],

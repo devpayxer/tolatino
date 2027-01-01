@@ -21,9 +21,6 @@ const casos = [
   // los bloques del panel
   [G, 'packages/ui/src/panel/Bloques.tsx', "backgroundImage: fotoCss(b.ph, 46),", "backgroundImage: b.ph,"],
   [G, 'packages/ui/src/panel/Bloques.tsx', "background: `${fotoFondo(m.img, 180)} center/cover`", "background: `url(\"${m.img}\") center/cover`"],
-  // las piezas de la app nueva (31 dic)
-  [G, 'packages/ui/src/limpio/Formas.tsx', '<Foto src={foto} alt="" ancho={46} />', '<img src={foto} alt="" loading="lazy" />'],
-  [G, 'packages/ui/src/limpio/Formas.tsx', '<Foto src={foto} alt="" ancho={52} />', '<img src={foto} alt="" loading="lazy" />'],
   // las pantallas
   [G, 'apps/web/app/(app)/n/[id]/Kit4i.tsx', "backgroundImage: fotoFondo(u, w),", "backgroundImage: `url(${u})`,"],
   [G, 'apps/web/app/(app)/c/[slug]/Patrocinados.tsx', "style={b.photo ? { backgroundImage: fotoFondo(b.photo, 168) } : undefined}", "style={b.photo ? { backgroundImage: `url(${b.photo})` } : undefined}"],
