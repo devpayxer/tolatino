@@ -1,0 +1,9 @@
+/* La mesa: solo cómo se acomodan las piezas de siempre. */
+.mqpan{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:60;background:#fff}
+.mqm{margin-top:14px}.mqm .chips{margin-top:12px}.mqh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:4px}.mqh h3{margin:0}.mqh h3 small{display:block;font-size:14.5px;font-weight:400;color:var(--g)}
+.mqr .gris{margin:6px 0 2px}.mqx span,.mqx b,.mqx small{color:var(--g);text-decoration:line-through}.mqn{padding:12px 0;font-weight:600}.pgui .mqg{font-size:26px;margin-top:34px}
+.kv small{display:block}.mqrec{display:block}.solo-t .b2.anc{width:100%}
+@media(max-width:959px){.mqrec{border:1px solid var(--l);border-radius:20px;padding:16px 18px;margin-top:22px}}
+@media(min-width:960px){.solo-t,.mqt{display:none}}
+.segu p b{color:var(--t);font-size:17px}.solo-t{margin-top:24px}.solo-t h2{margin:0 0 4px!important}.solo-t>.gde{margin-top:20px}.mqpie{display:block!important}.mqpie .err{margin-bottom:10px}
+@media(max-width:959px){.mqpie{display:none!important}}

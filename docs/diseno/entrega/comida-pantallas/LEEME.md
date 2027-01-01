@@ -48,3 +48,28 @@ Lo que el motor todavía no da o hace distinto:
 4. Los nombres en Clientes van como los da el motor («María G.»); el panel aprobado los ponía enteros.
 5. Volver a un solo precio de envío borra los tramos: al prenderlo otra vez se empieza de nuevo.
 6. «Gratis desde» existe en la app y no está en el panel aprobado; aquí tampoco se dibuja.
+
+## Tanda 3: comida, parte 3, la mesa con código QR (cliente 12 a 17, negocio 25 a 27)
+Cliente: la carta de la mesa · tu ronda · la cuenta de la mesa · pagar (todo, lo mío, partes iguales) · pagado · no se puede. Negocio: mesas y
+códigos · mesas ahora · la cuenta de una mesa. 49 casos (30 y 19), en teléfono y computadora, en español e inglés.
+
+Va en dos dibujos dentro de un solo enlace: `tanda-3/cliente` sobre la tanda 1 y `tanda-3/negocio` sobre la tanda 2 (`BASE` en su `cambios.mjs`).
+El del cliente lleva la lista y abre el panel dentro. Construir, con la misma carpeta de siempre:
+`node construye.mjs 3/cliente <carpeta> <salida>` y `node construye-panel.mjs 3/negocio <carpeta del panel> <salida>/negocio`.
+
+Dónde vive en el panel, sin menú nuevo: las mesas y sus códigos, en Menú › Mesas; las mesas abiertas y su cuenta, en Pedidos › Mesas.
+El código QR del dibujo no abre nada.
+
+Se comparó con (BU): **Toast** (un código por mesa, se pide y se vuelve a pedir en la misma cuenta, partes iguales, recibo propio y opinión al
+terminar), **Square** (cada código atado a su mesa, cuenta abierta que se paga antes de irse) y **sunday** (pagar lo tuyo o una parte, con propina
+y recibo al momento; cobra un cargo al cliente, que aquí no existe).
+
+Lo que el motor todavía no da:
+1. Con un código viejo no dice de qué negocio era: por eso el botón es «Buscar el negocio» y no «Ver la carta».
+2. La opinión al pagar en la mesa: hoy una cuenta de mesa no cuenta como visita verificada.
+3. El recibo de la mesa por correo.
+4. Qué platos no se piden desde la mesa (alcohol, combos, encargos): hoy se sabe al mandar; la carta necesita la marca antes.
+5. Los avisos llevan a la página del negocio y a «Hoy», porque estas pantallas no existían: hay que apuntarlos aquí.
+6. La hoja para imprimir el código.
+7. Apple Pay, Google Pay y Cash App en la mesa: hoy solo tarjeta guardada.
+8. La comisión de cada pago en la cuenta que ve el negocio.

@@ -1,0 +1,28 @@
+/* Cada caso, listo para mirar. Se abre con #id. */
+const CASOS = (() => {
+  const M = (x = {}) => ({ v: { sec: 'menu', det: null }, mTab: 'mesas', ...x }), A = (x = {}) => ({ v: { sec: 'pedidos', det: null }, ma: true, ...x }), q7 = (b, o) => b.mq.map((q) => (q.id === 'q2' ? { ...q, ...o } : q)), L = { r: MESA.siete('servida', 'servida') };
+  return [
+    { t: '25. Mesas y códigos', l: [
+      { id: 'mesas', t: 'Tus mesas', s: 'Nombre, código y si está activa', pon: () => M() },
+      { id: 'mesas-codigo', t: 'El código de una mesa', s: 'Imprimir, cambiarlo o apagar la mesa', pon: () => M({ h: { k: 'qqr', id: 'm6' } }) },
+      { id: 'mesas-cambiar', t: 'Cambiar el código', s: 'El viejo deja de servir al momento', pon: () => M({ h: { k: 'qcam', id: 'm6' } }) },
+      { id: 'mesas-nueva', t: 'Una mesa nueva', s: 'Un nombre repetido', pon: () => M({ h: { k: 'qnom' }, frm: { n: '7' }, xe: 'Ya tienes una mesa con ese nombre.' }) },
+      { id: 'mesas-vacio', t: 'Sin mesas todavía', s: 'Vacío', pon: () => M({ mss: [], mq: [] }) },
+      { id: 'mesas-apagado', t: 'Apagado', s: 'Se enciende con un botón', pon: () => M({ mq: [], ms: { on: false, cobro: true, pausa: '' } }) },
+      { id: 'mesas-cobros', t: 'Sin cuenta de cobro', s: 'No se puede encender', pon: () => M({ mq: [], ms: { on: false, cobro: false, pausa: '' }, msE: 'Primero conecta tu cuenta de cobro en Cobros.' }) },
+      { id: 'mesas-pausa', t: 'To’Latino lo puso en pausa', s: 'Con el motivo', pon: () => M({ ms: { on: true, cobro: true, pausa: 'estamos revisando tus últimos cobros.' } }) },
+      { id: 'mesas-free', t: 'Sin Pro', s: '', pon: () => M({ pro: false }) }] },
+    { t: '26. Mesas ahora', l: [
+      { id: 'ahora', t: 'Una noche llena', s: 'Lo que espera, lo que falta y lo que quedó sin pagar', pon: () => A() },
+      { id: 'ahora-vacio', t: 'Sin mesas abiertas', s: 'Vacío', pon: () => A({ mq: [] }) }] },
+    { t: '27. La cuenta de una mesa', l: [
+      { id: 'mesa-nueva', t: 'Una ronda por aceptar', s: 'Con alergia y nota', pon: () => A({ mqA: 'q1' }) },
+      { id: 'mesa', t: 'Con rondas y un pago', s: 'La que más dinero enseña', pon: (b) => A({ mqA: 'q2', mq: q7(b, { p: [MESA.PAGO], r: MESA.siete('servida', 'preparando') }) }) },
+      { id: 'mesa-rechazar', t: 'No aceptar una ronda', s: 'Escribe por qué', pon: () => A({ mqA: 'q1', h: { k: 'qrec', id: 'q1', r: 1 }, frm: { n: '' } }) },
+      { id: 'mesa-quitar', t: 'Quitar un plato', s: 'Escribe por qué', pon: () => A({ mqA: 'q2', h: { k: 'qqui', id: 'q2', r: 3, i: 0 }, frm: { n: '' } }) },
+      { id: 'mesa-quitar-pagado', t: 'Quitar algo ya pagado', s: 'No se puede: se devuelve', pon: (b) => A({ mqA: 'q2', mq: q7(b, { ...L, p: [MESA.PAGO, { ...MESA.P2, c: 4000 }] }), mqE: 'Eso ya está pagado: no se quita de la cuenta. Si no se hizo, devuelve ese pago.' }) },
+      { id: 'mesa-cerrar', t: 'No pagaron en la app', s: 'En persona, sin pagar o perdonada', pon: () => A({ mqA: 'q3', h: { k: 'qcer', id: 'q3' }, frm: { n: '', como: 'en_persona' } }) },
+      { id: 'mesa-sin-pagar', t: 'Quedó sin pagar', s: 'Se cerró sola a las 6 horas', pon: () => A({ mqA: 'q4' }) },
+      { id: 'mesa-pagada', t: 'Pagada, y devolver', s: 'Todo o una parte', pon: (b) => A({ mqA: 'q2', mq: q7(b, { ...L, est: 'pagada', p: [MESA.PAGO, MESA.P2] }) }) }] },
+  ];
+})();
