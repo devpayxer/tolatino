@@ -1,0 +1,13 @@
+
+/* Lo nuevo usa las piezas del panel; aquí solo va cómo se acomodan. */
+.top .ver{margin-left:auto;background:#15171A;color:#fff}.top .ver+.b2{margin-left:0}
+.pro.q{margin-top:8px}.pro.q u{transition:none}.pro.q u::after{display:none}
+.gd.coc{align-items:start;margin-top:4px}.coc .qui .gp{padding:14px 0 0}.coc .li{align-items:flex-start;padding:10px 0}.coc .li p+p{font-size:14.5px;font-weight:600;color:var(--g)}.coc .li .nx{display:block;font-size:15px;font-weight:600;color:var(--g);line-height:1.4}.coc .li .nx.no{color:#15171A}.coc .b1,.coc .b2{margin-top:14px;width:100%}.coc .qui.ok{background:#F7F8F9}.coc .qui.ok .li{color:var(--g)}
+.coc .fl b{font-size:20px;letter-spacing:-.015em}.coc .pro{margin-top:10px}
+.tk{padding:18px 18px 20px;margin-top:10px}.tk h2{font-size:21px;font-weight:800;letter-spacing:-.02em}.tk .gp{padding:16px 0 0}.tk .li{align-items:flex-start;padding:9px 0}.tk .li .nx{display:block;font-size:15px;font-weight:600;color:var(--g);line-height:1.4}
+.cu2 .sal2{color:var(--g)}.inf .li{display:block;padding:10px 0}.inf .li .fl b{font-size:16px}.inf .li .fl p{font-size:15px;font-weight:500;color:var(--g)}
+.pdi .b2,.pdi .b1{margin:8px 8px 0 0}.ncu{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:14.5px;color:var(--g)}
+.gui{max-width:860px;margin:0 auto;background:#fff;border-radius:22px;padding:28px 32px 40px}.gui .es{min-height:64px}.gui .es svg{flex:none;color:var(--g)}.gui .es .tx{flex:1}
+.bus{margin-top:12px}.ppa{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:820px){.top .tp{flex:1}.top .ver{display:block;margin:0;min-height:44px;background:#fff;color:#15171A}.lz.enl{background:#fff;overflow-y:auto;display:block}.lz.enl .top{position:sticky;top:0;background:#15171A;z-index:3}.gui{border-radius:0;padding:20px 18px 40px}}
+.oc{display:none!important}
