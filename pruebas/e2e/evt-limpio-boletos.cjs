@@ -147,6 +147,11 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     // Que la cáscara esté guardada no basta: el service worker la deja antes de activarse (como en evt6h, se espera a que esté activo y lleve la página).
     ok(await espera(() => p1.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active) && !!navigator.serviceWorker.controller)), 20000), 'el service worker de Mis boletos está activo y lleva la página');
     let alRecargar = ''; await p1.context().setOffline(true); /* se vuelve a abrir la misma dirección, como en evt6h: page.reload sin señal revienta el WebKit de Playwright («internal error») */ await p1.goto(p1.url()).catch((e) => { alRecargar = e.message.split('\n')[0]; });
+    { const u = p1.url(), c = p1.context(), dice = async (que, pg, f) => { let e = ''; await f().catch((x) => { e = x.message.split('\n')[0]; }); const v = await espera(async () => await pg.locator(SS).count() === 1, 15000); console.log('SONDA evt', que, v ? 'SALE' : 'no sale', pg.url(), e); };
+      await dice('misma pagina', p1, async () => {});
+      const n1 = await c.newPage(); await dice('pagina nueva', n1, () => n1.goto(u));
+      const n2 = await c.newPage(); await dice('cascara directa', n2, () => n2.goto(B + '/cuenta/boletos/sin-conexion?c=' + COD[2]));
+      console.log('SONDA evt sw', JSON.stringify(await p1.evaluate(async () => ({ ctl: navigator.serviceWorker.controller?.state, n: (await (await caches.open('tl-boletos-v1')).keys()).length })).catch((x) => x.message.split('\n')[0]))); }
     const sale = await espera(async () => await p1.locator(SS).count() === 1, 20000) && await espera(async () => !!(await leerQR(p1, SS)));
     if (!sale) console.log(`  · sin señal se quedó en ${p1.url()} · ${alRecargar} · pantallas: ${await p1.locator(SS).count()} · «${(await texto(p1).catch(() => '')).slice(0, 200)}»`);
     ok(sale, 'sin señal, al recargar: el boleto con el diseño nuevo');
