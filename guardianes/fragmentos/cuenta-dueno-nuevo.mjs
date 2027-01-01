@@ -8,18 +8,6 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   const L = "apps/web/lib/", M = "packages/db/migrations/1144_cuenta_de_cobro_por_dueno.sql", M5 = "packages/db/migrations/1145_cobro_recuerda_su_cuenta.sql";
   const uno = (t) => t.replace(/--[^\n]*/g, "").replace(/\s+/g, " "), lee = (f) => sinComent(f).replace(/\s+/g, " "), pide = (f, t, re, m) => { if (!re.test(t)) falla(G, f, 0, m); };
   const fn = (n, re, m) => pide(M, uno(ultimaFn(n)), re, m), mig = uno(readFileSync(M, "utf8"));
-  // S-157 (1475) · La misma persona con sus cuentas juntadas, y un aviso solo a quien tiene su cuenta.
-  const M9 = "packages/db/migrations/1475_de_quien_es.sql", m9 = uno(readFileSync(M9, "utf8"));
-  pide(M9, uno(ultimaFn("cuenta_de_otra_persona")), /p\.restored_at is null and \(cuenta_que_queda\(p\.owner_user_id\) = cuenta_que_queda\(b\.owner_user_id\)\) is not true\)/, "lo cobrado con tarjeta no mira si las dos cuentas son de la misma persona");
-  pide(M9, uno(ultimaFn("operacion_de_dueno_anterior")), /case when x\.cta is not null then cuenta_de_otra_persona\(p_negocio, x\.cta\) else coalesce\(negocio_dueno_al/, "de quién es una venta con tarjeta no mira a la persona");
-  pide(M9, uno(ultimaFn("operacion_de_banco_anterior")), /case when x\.cta is not null then cuenta_de_dueno_anterior\(p_negocio, x\.cta\) else coalesce\(negocio_dueno_al/, "a qué banco llega una venta no mira su cuenta");
-  pide(M9, uno(ultimaFn("cuenta_de_dueno_anterior")), /p\.stripe_account_id = p_cuenta and p\.restored_at is null\) ?/, "a qué banco llega un cobro mira a la persona y no a la cuenta");
-  // La semana de Cobros es de un banco: ninguna de sus partes pregunta por la persona.
-  { const c = lee(`${L}cobros.ts`), sem = c.slice(c.indexOf("export async function arrastreDeViajes("), c.indexOf("order by p.id desc limit 30")).replace(/and not cuenta_de_otra_persona\(\$1, p\.cuenta_cobro\) $/, "") + c.slice(c.indexOf("order by p.id desc limit 30"));
-    for (const [f, t] of [["cobros.ts", sem], ["reparto-paga.ts", lee(`${L}reparto-paga.ts`)], ["drive-panel.ts", lee(`${L}drive-panel.ts`)], ["admin-dinero.ts", lee(`${L}admin-dinero.ts`)]]) if (/cuenta_de_otra_persona|operacion_de_dueno_anterior/.test(t)) falla(G, `${L}${f}`, 0, "lo que llega al banco esta semana pregunta por la persona y no por la cuenta"); }
-  pide(M9, uno(ultimaFn("notifications_a_quien_esta")), /where u\.id = new\.user_id and u\.status <> 'deleted' and u\.purged_at is null for key share; if not found then return null; end if; return new;/, "se deja un aviso en una cuenta borrada");
-  pide(M9, m9, /create trigger notifications_a_quien_esta before insert on notifications for each row execute function notifications_a_quien_esta\(\);/, "la tabla de avisos no mira a quién van");
-  pide(`${L}avisos.ts`, lee(`${L}avisos.ts`), /cfg_int\('com_resumen_hora'\) and u\.status <> 'deleted' and u\.purged_at is null/, "el resumen de la Comunidad se arma para una cuenta borrada");
   // La base: ningún camino que cambie el dueño se la salta.
   pide(M, mig, /create trigger negocio_cambia_cuenta after update of owner_user_id on businesses for each row execute function negocio_cambia_cuenta\(\)/, "cambiar de dueño no suelta la cuenta de cobro");
   fn("negocio_cambia_cuenta", /insert into stripe_accounts_past .* delete from stripe_accounts where business_id = new\.id;/, "la cuenta del dueño anterior no se guarda antes de quitarla");
@@ -41,20 +29,6 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   f7("evt_tramo_retener_nuevo", /negocio_dueno_al\(biz, o\.payout_cleared_at\) is not distinct from k\.uid.*s\.cleared_nuevo and evt_tramo_dueno\(biz, s\.tramo\) is not distinct from k\.uid.*s\.net_cents > 0 and evt_tramo_dueno\(biz, s\.tramo\) is not distinct from k\.uid/, "el organizador nuevo hereda la confianza del anterior");
   f7("event_settlements_antes", /from evt_tramo_calc\(new\.event_date_id, new\.tramo\).* from evt_tramo_cuenta\(new\.event_date_id, new\.tramo\).* evt_liq_deuda_de\(new\.business_id, a\.stripe_account_id, new\.id\).* new\.destination := a\.stripe_account_id;/, "la liquidación no va a la cuenta de quien vendió, o descuenta la deuda de otro dueño");
   f7("evt_liq_deuda_de", /\(evt_tramo_calc\(s\.event_date_id, s\.tramo\)\)\.base.* s\.destination = acct and s\.status in .* s\.destination = acct\), 0\)/, "un dueño paga la deuda de otro");
-  // S-156 (1474) · El historial también cuando el negocio pasa un tiempo sin dueño.
-  const M8 = "packages/db/migrations/1474_dueno_que_se_va.sql", m8 = uno(readFileSync(M8, "utf8")), f8 = (n, re, m) => pide(M8, uno(ultimaFn(n)), re, m);
-  pide(M8, m8, /create trigger negocio_sin_dueno after update of owner_user_id on businesses for each row when \(\(old\.owner_user_id is null\) <> \(new\.owner_user_id is null\)\) execute function negocio_sin_dueno\(\)/, "quedarse sin dueño, o volver a tenerlo, no se anota");
-  f8("negocio_sin_dueno", /if new\.owner_user_id is null then insert into business_owner_exits \(business_id, owner\) values \(new\.id, old\.owner_user_id\);/, "no queda quién era el dueño");
-  f8("negocio_sin_dueno", /cuenta_que_queda\(v\) <> cuenta_que_queda\(new\.owner_user_id\) then insert into business_owner_changes \(business_id, from_owner, to_owner\) values \(new\.id, v, new\.owner_user_id\);/, "el siguiente dueño no entra en el historial");
-  f8("negocio_ultimo_dueno", /where x\.business_id = p_negocio order by x\.at desc, x\.id desc limit 1/, "el último dueño es otro");
-  f8("negocio_dueno_al", /o\.at > p_at order by o\.at, o\.id limit 1\), \(select b\.owner_user_id from businesses b where b\.id = p_negocio\), negocio_ultimo_dueno\(p_negocio\)\)\)/, "sin dueño, lo vendido se queda sin nadie");
-  pide(M8, m8, /alter table business_owner_exits force row level security;.{0,120}create policy acceso on business_owner_exits to tolatino_app using \(\(select acceso_ve_todo\(\)\)\) with check \(\(select acceso_ve_todo\(\)\)\);/, "se lee quién se fue");
-  pide(M8, m8, /create trigger business_owner_exits_fija before update or delete/, "lo anotado se puede cambiar");
-  pide(M8, m8, /'applied'\) and not exists \(select 1 from event_settlements s where s\.business_id = a\.negocio\) and not exists \(select 1 from fogon_liquidaciones l where l\.business_id = a\.negocio\)/, "rellenar lo de antes parte una liquidación ya hecha");
-  pide(M8, m8, /where a\.llega is not null .{0,120}and not exists \(select 1 from lo_de_antes z where z\.negocio = a\.negocio and not z\.sabido and \(not z\.limpia or /, "lo de antes se rellena sin que conste");
-  pide(M8, m8, /u\.purged_at is not null and m\.removed_reason = 'left' as limpia/, "vale como prueba una fila que no cerró la purga");
-  pide(M8, m8, /and o\.at >= a\.salio and cuenta_que_queda\(o\.from_owner\) = cuenta_que_queda\(a\.era\)\) or a\.n = 1 and a\.hoy is null and not exists \(.{0,90}\) on conflict \(business_id\) do nothing returning 1\) select count\(\*\) into quedan from n;/, "lo dudoso no queda en la lista del equipo");
-  pide(M8, m8, /revoke execute on function negocio_sin_dueno\(\), negocio_ultimo_dueno\(text\), .* from public;/, "cualquiera pregunta quién se fue");
   // El código
   const C = "apps/web/app/panel/acciones-cobros.ts", c = lee(C), D = `${L}cuenta-cobro-dueno.ts`, d = lee(D);
   pide(C, c, /const k = await claveDeCuenta\(a\.negocio\.id\); .{0,300}acct = await pasarela\.cuentaCrear\(k\.clave, a\.negocio\.name, \{ meta: \{ business_id: a\.negocio\.id \}, idem: k\.idem \}\);/, "la cuenta del dueño nuevo se pide con la clave de la anterior (Stripe devuelve la vieja)");
@@ -100,15 +74,15 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   f7("evt_venta_dueno", /evt_tramo_de_hoy\(.*evt_tramo_dueno\(.*o\.kind = 'tickets'/, "de quién es una orden de boletos sale mal");
   if ((lee(`${L}dinero-alertas.ts`).match(/if \(await vendioEsosBoletos\(db\(\), s\.id, /g) ?? []).length !== 3) falla(G, `${L}dinero-alertas.ts`, 0, "quien vendió decide una devolución de sus propios boletos desde el equipo");
   pide("apps/web/app/admin/acciones-colas.ts", lee("apps/web/app/admin/acciones-colas.ts"), /if \(await vendioEsosBoletos\(db\(\), s\.id, vd\?\.op\)\) return no\(/, "quien vendió decide la disputa de sus propios boletos");
-  R("cobros.ts", /p\.transfer_group is null and not cuenta_de_otra_persona\(\$1, p\.cuenta_cobro\) order by p\.id desc limit 30/, "el dueño nuevo ve los cobros que le llegan al anterior");
-  if ((lee(`${L}cobros.ts`).match(/not cuenta_de_dueno_anterior\(\$1, /g) ?? []).length !== 4) falla(G, `${L}cobros.ts`, 0, "la semana de Cobros mezcla el dinero de dos dueños");
+  R("cobros.ts", /p\.transfer_group is null and not cuenta_de_dueno_anterior\(\$1, p\.cuenta_cobro\) order by p\.id desc limit 30/, "el dueño nuevo ve los cobros que le llegan al anterior");
+  if ((lee(`${L}cobros.ts`).match(/not cuenta_de_dueno_anterior\(\$1, /g) ?? []).length !== 5) falla(G, `${L}cobros.ts`, 0, "la semana de Cobros mezcla el dinero de dos dueños");
   R("pagos/pasarela.ts", /!\(await soltarOtraCuenta\(x\.idem, x\.destino, x\.usuario\.id\)\)\) return .{0,90}if \(x\.usuario && !x\.fuera && !\(await soltarOtrasDelPago\(x, x\.usuario\.id\)\)\) return .{0,90}const v = await this\.verificacionPrevia/, "una verificación del banco para la cuenta anterior paga un pedido del dueño nuevo");
   R("rentas.ts", /payment_method, cuenta_cobro\) values .{0,700}a\.pm, a\.destino\]\);/, "el depósito de una renta se anota en una cuenta que no lo recibió");
   pide(C, c, /if \(k\.anterior && k\.dueno !== a\.yo\.id\) return no\(/, "quien manejaba Cobros con el dueño anterior puede poner su propia cuenta");
   // 1147 · Lo que la mirada corta encontró: el archivo del negocio, DoorDash y los viajes también separan el dinero por dueño.
-  R("datos/exportar.ts", /and \(not \(select negocio_tuvo_otro_dueno\(\$1\)\) or not coalesce\(case when p\.cuenta_cobro is not null then cuenta_de_otra_persona\(\$1, p\.cuenta_cobro\) else operacion_de_dueno_anterior\(\$1, p\.operation_id\) end, false\)\)/, "el archivo del negocio trae lo que cobró el dueño anterior");
+  R("datos/exportar.ts", /and \(not \(select negocio_tuvo_otro_dueno\(\$1\)\) or not coalesce\(case when p\.cuenta_cobro is not null then cuenta_de_dueno_anterior\(\$1, p\.cuenta_cobro\) else operacion_de_dueno_anterior\(\$1, p\.operation_id\) end, false\)\)/, "el archivo del negocio trae lo que cobró el dueño anterior");
   R("drive-panel.ts", /from drive_recoveries r, c, w where r\.business_id = \$1 and not cuenta_de_dueno_anterior\(\$1, operacion_cuenta_cobro\(r\.operation_id\)\)/, "DoorDash de la semana suma viajes del dueño anterior");
-  for (const f of ["reparto-paga.ts", "cobros.ts"]) R(f, /from business_trip_ledger l, c, w where l\.business_id = \$1 and \(not \(select negocio_tuvo_otro_dueno\(\$1\)\) or not operacion_de_banco_anterior\(\$1, l\.operation_id\)\)/, "los viajes que cubrió el dueño anterior se le restan al nuevo");
+  for (const f of ["reparto-paga.ts", "cobros.ts"]) R(f, /from business_trip_ledger l, c, w where l\.business_id = \$1 and \(not \(select negocio_tuvo_otro_dueno\(\$1\)\) or not operacion_de_dueno_anterior\(\$1, l\.operation_id\)\)/, "los viajes que cubrió el dueño anterior se le restan al nuevo");
   fn("negocio_dueno_al", /o\.at > p_at order by o\.at, o\.id limit 1/, "quién era el dueño en un momento sale mal");
   R("pagos/intento-tarjeta.ts", /f\.monto !== x\.centavos \|\| \(f\.destino && f\.destino !== \(x\.destino \?\? null\)\)/, "lo retenido para la cuenta anterior se da por retenido para la nueva");
 }

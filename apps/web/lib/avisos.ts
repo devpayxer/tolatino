@@ -459,7 +459,7 @@ export async function resumenComunidad(): Promise<number> {
     `select u.id::text as uid, (now() at time zone z.tz)::date::text as dia
        from (select distinct user_id from notifications where held_digest and digest_id is null) h
        join users u on u.id = h.user_id left join cities ci on ci.id = u.home_city_id cross join lateral (select coalesce(ci.timezone, 'America/New_York') as tz) z
-      where extract(hour from now() at time zone z.tz) >= cfg_int('com_resumen_hora') and u.status <> 'deleted' and u.purged_at is null
+      where extract(hour from now() at time zone z.tz) >= cfg_int('com_resumen_hora')
         and not exists (select 1 from notif_digests d where d.user_id = u.id and d.local_day = (now() at time zone z.tz)::date)
       limit 500`)).rows;
   let n = 0;
@@ -482,10 +482,10 @@ export async function resumenComunidad(): Promise<number> {
           `insert into notifications (user_id, city_id, tpl, title, body, href, ref_kind, ref_id, sms_status, push_status)
            select $1, $2, 'com_resumen', $3, $4, '/comunidad', 'resumen', $5, 'no', ${estadoPushSql("u", "tp", "coalesce(ci.timezone, 'America/New_York')", "$6::text[]")}
              from users u join notif_templates tp on tp.key = 'com_resumen' left join cities ci on ci.id = u.home_city_id where u.id = $1 returning id::text`,
-          [p.uid, u.city, es ? u.title.es : u.title.en, textoResumen(cuenta, es), p.dia, await canales()])).rows[0]?.id ?? null; // null: su cuenta se borró entre tanto (1475)
+          [p.uid, u.city, es ? u.title.es : u.title.en, textoResumen(cuenta, es), p.dia, await canales()])).rows[0]!.id;
         await c.query(`update notifications set digest_id = $2::bigint where id = any($1::bigint[])`, [H.map((h) => h.id), nid]);
       }
-      await c.query(`insert into notif_digests (user_id, local_day, notification_id, n) values ($1, $2::date, $3::bigint, $4)`, [p.uid, p.dia, nid, nid ? H.length : 0]);
+      await c.query(`insert into notif_digests (user_id, local_day, notification_id, n) values ($1, $2::date, $3::bigint, $4)`, [p.uid, p.dia, nid, H.length]);
       await c.query("commit");
       if (nid) { n++; await encolar([nid]); }
     } catch { await c.query("rollback").catch(() => {}); } finally { c.release(); }

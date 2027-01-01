@@ -296,11 +296,3 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
   con las pruebas de lo tocado corridas antes aquí. Punto de partida para comparar: el paquete 1 del panel, solo, costó ~8 h de sesión; una completa tarda ~75 min y 9 de las
   últimas 20 dirigidas (26–28 dic) salieron rojas. Falta medir el resultado al cerrar las secciones 1 a 4.
 - **31 dic · Pedir el repaso:** es `subir.mjs --repaso <corrida>` sin `--dirigida` (con las dos gana `--dirigida` y sale una completa), y cancelar una completa posterior a la roja cierra la puerta al repaso: toca la completa entera.
-
-## App del cliente: lo medido el 1 ene (paquete 23, cambio de sección y servidor)
-
-Teléfono emulado, 4G de 150 ms por viaje, procesador 4×, build de producción, mediana de 3. **Primera vez** que se toca una sección: 0,74–0,83 s → **0,28–0,37 s**
-(con la pantalla quieta se adelantan el código y las hojas de las secciones de la barra, ~140 KB más; ningún dato; nada con ahorro de datos o red lenta). Inicio, sin
-cambio (335 KB de código al abrir). **Servidor** (copia local con los negocios de demostración): fiestas 0,29 → 0,11 s, buscar «pizza» 0,43 → 0,19 s, «plomero»
-0,30 → 0,09 s, doctores 0,21 → 0,09 s. Dos trampas: una función de base en la lista de columnas se llama una vez **por cada** contador que la usa (se calcula una vez con
-un `lateral … offset 0`), y en Buscar el tiempo se iba en código de la app, no en la base (se vio perfilando el servidor).
