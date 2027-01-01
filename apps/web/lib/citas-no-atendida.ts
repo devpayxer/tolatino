@@ -10,6 +10,7 @@ import { llaveCita, type Razon } from "./cita-razones";
 import type { Reposicion } from "./planes";
 import { AYUDA_VENCIDA } from "./plazo-negocio";
 import { LIMITE_SQL } from "./citas-salidas";
+import { diaBi } from "./dos-idiomas";
 import { limiteAviso, type Limite } from "./plazo-txt";
 
 /* 22 dic (Citas · salidas, S3/S4) · «No me atendieron»: el cliente llegó al local a su hora y nadie empezó su cita. Se pide por la Ayuda (lib/ayuda-cita.ts) y no se devuelve solo:
@@ -91,18 +92,18 @@ export async function yaLlegaron(opId: string, negocio: string, userId: string):
   return true;
 }
 
-type Fila = { id: string; num: string; uid: string; biz: string; negocio: string; cliente: string | null; rubro: string | null; razon: Razon; dia: string; dia_en: string; hora: string; hid: string };
+type Fila = { id: string; num: string; uid: string; biz: string; negocio: string; cliente: string | null; rubro: string | null; razon: Razon; ymd: string; hora: string; hid: string };
 /* Después de la transacción que la canceló: el dinero y los avisos con lo que de verdad pasó. Contesta lo mismo, dicho al negocio (vacío: no había dinero). */
 export async function devolverNoAtendida(opId: string, hecha: Cancelada | null = null): Promise<Bi> {
   const o = (await qAcceso<Fila>({ sistema: "citas-no-atendida" },
     `select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, o.details->>'rubro' as rubro, o.cancel_reason as razon, h.id::text as hid,
-            to_char(o.scheduled_at at time zone ci.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone ci.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as hora
+            to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD') as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as hora
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id join help_requests h on h.operation_id = o.id and h.reason = 'noatendio'
       where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason in ('no_atendio', 'nadie_vino') order by h.id desc limit 1`, [opId])).rows[0];
   if (!o) return { es: "", en: "" };
   const deuda = llaveCita(o.razon, o.num, o.hid), L = await saldar(deuda);
   const { avisar, avisarNegocio } = await import("./avisos");
-  const sal = o.rubro === "salud", casa = o.razon === "nadie_vino", con = L.length > 0, dia = { es: o.dia, en: o.dia_en }, t = dineroCliente(L), alNegocio = dineroNegocio(L);
+  const sal = o.rubro === "salud", casa = o.razon === "nadie_vino", con = L.length > 0, dia = diaBi(o.ymd), t = dineroCliente(L), alNegocio = dineroNegocio(L);
   await avisar(o.uid, sal ? "sal_cita_noatendio" : casa ? "cita_nadie_vino" : "cita_noatendio", { negocio: o.negocio, dia, hora: o.hora, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${o.num}`, ref: ["appointment", o.num] });
   await avisarNegocio(o.biz, sal ? "biz_sal_noatendio" : casa ? "biz_cita_nadie_vino" : "biz_cita_noatendio", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, dia, hora: o.hora, dinero: soloCobros(con ? alNegocio : "") }, { href: `/panel/${o.biz}/hoy?det=cita:${o.num}`, ref: ["appointment", o.num] });
   await dicho(deuda);

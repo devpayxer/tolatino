@@ -124,7 +124,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(g.pm === 'none' && g.t === 0 && g.dep === 0 && g.pagos === 0 && g.lineas === 1 && g.cupo === null, 'de $0, sin pago, con su línea en $0 y sin gastar el tope del mes', g);
       const det = (await p.visitas())[0].d; ok(/^H-/.test(g.d.warr) && g.d.garantiaDe === p.v.num && !['plan', 'mes', 'repone', 'reponeDe', 'reponePor', 'fija'].some((k) => k in g.d) && JSON.stringify(g.d.casa) === JSON.stringify(det.casa) && g.d.svcId === det.svcId && g.d.acceso === det.acceso, 'dice de cuál viene, con su casa, acceso y servicio, y no es del plan', g.d);
       ok(await foto(p) === antes, 'el mes, la próxima visita, las visitas y los cobros quedan igual');
-      const A = avisados.filter((z) => z.u === yo); ok(A.some((z) => z.tpl === 'cita_ok' && z.v.dia.es === '18/1') && A.filter((z) => z.tpl === 'cita_ok').length === 1, 'la persona recibe la fecha una vez', avisados.map((z) => [z.tpl, z.v?.dia]));
+      const A = avisados.filter((z) => z.u === yo); ok(A.some((z) => z.tpl === 'cita_ok' && z.v.dia.es === '18 ene') && A.filter((z) => z.tpl === 'cita_ok').length === 1, 'la persona recibe la fecha una vez', avisados.map((z) => [z.tpl, z.v?.dia]));
       for (const t of ['2027-01-19 00:05', '2027-02-08 00:05', '2027-02-08 09:00', '2027-02-09 00:05']) { await pon(t); await PL.barrerPlanes({ numero: p.num }); }
       const F = await p.pagos(), G2 = await gars(p); ok(F.length === 2 && F.filter((z) => z.mes === '2027-01').length === 1 && F.filter((z) => z.mes === '2027-02').length === 1, 'enero no se cobra otra vez y febrero se cobra una', F);
       ok(G2.length === 1 && G2[0].st === 'confirmed' && G2[0].dia === '2027-01-18', 'el barrido de los planes no la toca', G2); }

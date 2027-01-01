@@ -13,6 +13,8 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from
 const texto = async (p) => (await p.innerText('body')).replace(/\u00ad/g, '').replace(/\s+/g, ' ');
 const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const contiene = (p, t) => espera(async () => (await texto(p)).toLowerCase().includes(t.toLowerCase()));
+// 1 ene · Los dos diseños del cliente (interruptor cliente.limpio): `[data-lc]` en la página = el nuevo. Se comprueba lo mismo en los dos.
+const esNuevo = async (p) => (await p.locator('[data-lc]').count()) > 0;
 
 (async () => {
   const br = await chromium.launch(), err = [];
@@ -32,14 +34,18 @@ const contiene = (p, t) => espera(async () => (await texto(p)).toLowerCase().inc
       await p.waitForURL(/destino=washington-heights-ny.*dia=|dia=.*destino=/); await p.locator(`a[href^="/n/${VAN}"]`).filter({ visible: true }).first().waitFor(); ok(await contiene(p, E('Con un lugar libre ese día.', 'With a seat open that day.')), `${n}: con destino y mañana sale quien va`);
       ok((await p.locator(`a[href^="/n/"]`).evaluateAll((L) => [...new Set(L.map((x) => x.getAttribute('href').split(/[?#]/)[0]))])).length === 1, `${n}: y solo quien va`);
       await cabe(p, `búsqueda ${n}`); await foto(p, `viaje-${n}-2-resultado`);
-      await p.goto(B + `/n/${VAN}`); ok(await contiene(p, E('verificada por To’Latino', 'verified by To’Latino')), `${n}: la ficha dice el permiso verificado`);
-      const lic = await p.getByText(E('LICENCIA', 'LICENSE'), { exact: true }).filter({ visible: true }).count(); ok(lic > 0, `${n}: una línea por permiso`); await foto(p, `viaje-${n}-3-permiso`, p.getByText(E('LICENCIA', 'LICENSE'), { exact: true }).filter({ visible: true }));
-      await entrar(p, '5705550122'); await p.goto(B + `/n/${VAN}/viaje?s=${ruta}`);
-      if (d === 'tel') { // en el teléfono son tres pasos; «Te avisamos» está en el último
+      // En el nuevo los permisos van juntos en una línea del Resumen, cada uno con su nombre y su fecha.
+      await p.goto(B + `/n/${VAN}`); await p.locator('h1').filter({ visible: true }).first().waitFor(); const nuevo = await esNuevo(p);
+      ok(await contiene(p, nuevo ? E('verificadas por To’Latino', 'verified by To’Latino') : E('verificada por To’Latino', 'verified by To’Latino')), `${n}: la ficha dice el permiso verificado`);
+      const permisos = Number(sql(`select count(*) from licenses where business_id = '${VAN}' and status = 'valid' and expires_on is not null`));
+      const ancla = nuevo ? p.locator('[data-screen-label="Resumen · licencia"]').filter({ visible: true }) : p.getByText(E('LICENCIA', 'LICENSE'), { exact: true }).filter({ visible: true });
+      const lic = nuevo ? ((await ancla.first().innerText()).match(E(/, vence el /g, /, expires /g)) || []).length : await ancla.count(); ok(lic > 0 && (!nuevo || lic === permisos), `${n}: cada permiso con su línea o su fecha (${lic})`); await foto(p, `viaje-${n}-3-permiso`, ancla);
+      await entrar(p, '5705550122'); await p.goto(B + `/n/${VAN}/viaje?s=${ruta}`); await p.locator('h1').or(p.getByRole('button', { name: E('Continuar', 'Continue') })).filter({ visible: true }).first().waitFor(); await p.waitForLoadState('networkidle').catch(() => {});
+      if (d === 'tel' && !(await esNuevo(p))) { // en el viejo, en el teléfono son tres pasos y «Te avisamos» está en el último; el nuevo es una sola hoja
         const sig = p.getByRole('button', { name: E('Continuar', 'Continue') }).filter({ visible: true }), radio = p.getByRole('radio').filter({ visible: true });
         await sig.click(); await radio.first().waitFor(); await radio.nth(1).click(); await p.locator('[role=radio]:not([aria-disabled="true"])').filter({ visible: true }).last().click(); await sig.click(); await p.locator('[data-avisos-viaje]').filter({ visible: true }).waitFor();
       }
-      ok(await contiene(p, E('Te avisamos', 'We keep you posted')) && !(await p.getByRole('switch', { name: E('Recordatorio', 'Reminder') }).count()), `${n}: al reservar, «Te avisamos» sin un interruptor que no hacía nada`);
+      ok(await contiene(p, E('Te avisamos', (await esNuevo(p)) ? 'We let you know' : 'We keep you posted')) && !(await p.getByRole('switch', { name: E('Recordatorio', 'Reminder') }).count()), `${n}: al reservar, «Te avisamos» sin un interruptor que no hacía nada`);
       await cabe(p, `reserva ${n}`); await foto(p, `viaje-${n}-4-reservar`, p.locator('[data-avisos-viaje]').filter({ visible: true })); await p.context().close();
     }
     sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{sal}', '[]') where id = ${ruta}`);
@@ -53,13 +59,16 @@ const contiene = (p, t) => espera(async () => (await texto(p)).toLowerCase().inc
     require('../lib/negocio-nuevo.cjs').direccion('5705550122');
     for (const [d, o] of [['tel', TEL], ['esc', ESC]]) for (const lang of ['es', 'en']) {
       const E = (a, b) => (lang === 'es' ? a : b), n = `${d}-${lang}`, p = await nueva(o, lang);
-      await p.goto(B + '/n/taxi-latino-hzl'); ok(await contiene(p, E('Le pagas directo al negocio', 'You pay the business directly')) && !/Se retiene en tu tarjeta|Con tarjeta al confirmar|Held on your card|By card on confirmation/.test(await texto(p)), `${n}: sin cobro en la app, la ficha no promete una retención`);
-      await cabe(p, `taxi ${n}`); await foto(p, `viaje-${n}-6-paga-al-negocio`, p.getByText(E('PAGO', 'PAYMENT'), { exact: true }).filter({ visible: true }));
-      await p.goto(B + `/n/${CJ}`); ok(await contiene(p, E('El precio del envío es cerrado', 'The shipping price is fixed')) && !/maletas incluidas|bags included/.test(await texto(p)), `${n}: un negocio de cajas habla de envíos y no de maletas`);
+      // En el nuevo, cómo se paga y lo del envío van en la pestaña «Viajes» de la página; en el viejo, en el Resumen.
+      await p.goto(B + '/n/taxi-latino-hzl'); await p.locator('h1').filter({ visible: true }).first().waitFor(); const tab = (await esNuevo(p)) ? '?tab=svc' : ''; if (tab) await p.goto(B + `/n/taxi-latino-hzl${tab}`);
+      const pago = p.getByText(/^pago$|^payment$/i).filter({ visible: true });
+      ok(await contiene(p, E('Le pagas directo al negocio', 'You pay the business directly')) && !/Se retiene en tu tarjeta|Con tarjeta al confirmar|Held on your card|By card on confirmation/.test(await texto(p)), `${n}: sin cobro en la app, la ficha no promete una retención`);
+      await cabe(p, `taxi ${n}`); await foto(p, `viaje-${n}-6-paga-al-negocio`, pago);
+      await p.goto(B + `/n/${CJ}${tab}`); ok(await contiene(p, E('El precio del envío es cerrado', 'The shipping price is fixed')) && !/maletas incluidas|bags included/.test(await texto(p)), `${n}: un negocio de cajas habla de envíos y no de maletas`);
       await entrar(p, '5705550122'); if (lang === 'en') await p.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
       await p.goto(B + `/n/${CJ}/viaje?s=${caja}`); const quien = p.locator('input[maxlength="80"]').filter({ visible: true }).first(); await quien.fill('Rosa Peralta');
       await p.getByRole('button', { name: E('otra dirección', 'another address') }).filter({ visible: true }).first().click(); await p.waitForURL(/cuenta\/direcciones\?volver=/);
-      await p.getByRole(d === 'tel' ? 'button' : 'link', { name: E('Volver', 'Back'), exact: true }).filter({ visible: true }).first().click(); await p.waitForURL(new RegExp(`/n/${CJ}/viaje\\?s=${caja}`));
+      await p.getByRole('button', { name: E('Volver', 'Back'), exact: true }).or(p.getByRole('link', { name: E('Volver', 'Back'), exact: true })).filter({ visible: true }).first().click(); await p.waitForURL(new RegExp(`/n/${CJ}/viaje\\?s=${caja}`));
       ok(await espera(async () => (await quien.inputValue().catch(() => '')) === 'Rosa Peralta'), `${n}: ir a guardar una dirección y volver no borra lo escrito`); ok(await p.evaluate(() => !Object.keys(sessionStorage).some((k) => k.startsWith('viaje-borrador'))), `${n}: y el destinatario no queda guardado en el teléfono`); await foto(p, `viaje-${n}-7-borrador`); await p.context().close();
     }
     const num = `V-8${String(Date.now()).slice(-7)}`, op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, respond_by, client_key, is_test)

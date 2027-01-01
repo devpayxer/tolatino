@@ -38,6 +38,12 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
 ## 28 dic · Panel nuevo del negocio, paquete 1 (sin servir todavía, detrás de `panel.limpio`, apagado)
 - **Apagar una función con algo sin terminar (aprobado por el fundador, MN):** no se apaga de golpe. Ofrece «Dejar de recibir nuevos»: no entra nada más, lo que ya hay se termina, y la función sale sola del menú cuando no queda nada. Se eligió así porque un negocio con citas a tres semanas no podría apagar nunca.
+## 27 dic · Del panel a tu página y a To'Latino, y de vuelta (servido)
+- **En el panel, arriba y en todas las secciones:** To'Latino a la izquierda (sale al Inicio) y «Ver mi página» a la derecha (abre la pestaña de lo que estás cambiando).
+- **En tu página:** «Volver al panel» te regresa a la misma sección. Solo lo ven el dueño y su equipo.
+- **Al guardar:** el aviso «Guardado · ya se ve en tu página» trae «Ver». Con algo sin guardar no se sale: lo dice.
+- Mira en: teléfono y computadora, como Pedro (Sabor Dominicano), en Menú y en Horario.
+- Comparado con (BU): Shopify («Ver tu tienda» siempre a la vista en su panel) y WordPress (la barra que el dueño ve sobre su propia página para volver).
 
 ## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
 - **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.

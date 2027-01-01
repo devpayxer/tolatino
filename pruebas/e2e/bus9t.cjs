@@ -227,15 +227,28 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     const m = await c4.newPage(); mirar(m, 'marisol');
     await entrarComo(m, MARISOL);
     await m.goto(B + '/cuenta/pedidos'); await m.waitForLoadState('networkidle').catch(() => {});
+    await m.getByText('Apartados').first().waitFor();
     let tm = await texto(m);
-    ok(tm.includes('Apartados') && tm.includes('LO RECOGES Y PAGAS EN EL LOCAL'), 'Pedidos › Todos: la sección «Apartados»');
-    ok(tm.includes('LISTO') && /VENCE/.test(tm) && tm.includes('AL RECOGER'), 'el apartado vivo: LISTO, VENCE … y AL RECOGER');
-    ok(tm.includes('Cómo llegar') && tm.includes('Ver el negocio'), '«Cómo llegar» y «Ver el negocio»');
-    await shot(m, '390-apartados-es');
-    await m.getByText('Ver el negocio').first().click();
-    ok(await espera(async () => new URL(m.url()).pathname === '/n/boutique-yaritza'), '«Ver el negocio» abre su página');
+    // En el nuevo la sección no lleva subtítulo y lo dice cada fila («…, pagas al recoger», cuenta.jsx › Pedidos); la fila abre el apartado, y ahí
+    // están «Cómo llegar» y la vuelta al negocio.
+    const apNuevo = await esNuevo(m), LINEA = apNuevo ? 'pagas al recoger' : 'LO RECOGES Y PAGAS EN EL LOCAL';
+    ok(tm.includes('Apartados') && tm.includes(LINEA), 'Pedidos › Todos: la sección «Apartados»');
+    if (apNuevo) {
+      ok(/Apartado hasta (hoy|mañana|el )?/.test(tm) && tm.includes('Boutique Yaritza, pagas al recoger'), 'el apartado vivo: hasta cuándo y que se paga al recoger');
+      await shot(m, '390-apartados-es');
+      await m.getByText('Boutique Yaritza, pagas al recoger').filter({ visible: true }).first().click();
+      ok(await espera(async () => new URL(m.url()).pathname === `/apartado/${APT}`) && await espera(async () => /Cómo llegar/.test(await texto(m))), 'la fila abre el apartado, con «Cómo llegar»');
+      await m.getByRole('button', { name: 'Volver a la tienda' }).first().click();
+      ok(await espera(async () => new URL(m.url()).pathname === '/n/boutique-yaritza'), 'y desde ahí, a la página del negocio');
+    } else {
+      ok(tm.includes('LISTO') && /VENCE/.test(tm) && tm.includes('AL RECOGER'), 'el apartado vivo: LISTO, VENCE … y AL RECOGER');
+      ok(tm.includes('Cómo llegar') && tm.includes('Ver el negocio'), '«Cómo llegar» y «Ver el negocio»');
+      await shot(m, '390-apartados-es');
+      await m.getByText('Ver el negocio').first().click();
+      ok(await espera(async () => new URL(m.url()).pathname === '/n/boutique-yaritza'), '«Ver el negocio» abre su página');
+    }
     // Marisol puede tener otros apartados vivos de otras pruebas (apt4f/apt4q en la misma base): se cuenta, no se pide que no haya ninguno.
-    const vivos = (t) => t.split('LO RECOGES Y PAGAS EN EL LOCAL').length - 1;
+    const vivos = (t) => t.split(LINEA).length - 1;
     // 19 nov (barajada 44602354318: «antes 1, después 1»): con muchos apartados de otras pruebas, cancelar el suyo dejaba entrar otro a la lista.
     // Precondición propia: los apartados de PRUEBA que dejaron otras pruebas (ya terminadas) se cierran; queda vivo solo el suyo.
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where kind = 'hold' and is_test and number <> '${APT}' and user_id = (select id from users where phone = '+1${MARISOL}') and status in ('pending', 'change_proposed', 'confirmed', 'ready')`);
@@ -246,14 +259,16 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     const n2 = vivos(await texto(m));
     ok(n1 === 1 && n2 === 0, `un apartado cancelado no sale (antes ${n1}, después ${n2})`);
     await m.goto(B + '/cuenta/pedidos?f=curso'); await m.waitForLoadState('networkidle').catch(() => {});
-    ok(!(await texto(m)).includes('LO RECOGES Y PAGAS EN EL LOCAL'), 'en «En curso» no se repiten los apartados (solo en Todos)');
+    ok(!(await texto(m)).includes(LINEA), 'en «En curso» no se repiten los apartados (solo en Todos)');
 
     // ── 5 · Letra más grande ──
     const c5 = await tel390(b); abiertas.push(c5);
     const v = await c5.newPage(); mirar(v, 'letra');
     await entrarComo(v, V1, { nombre: 'Letra', apellido: 'Grande' });
     await v.goto(B + '/cuenta/ajustes'); await v.waitForLoadState('networkidle').catch(() => {});
-    ok((await texto(v)).includes('Idioma y pantalla') && (await texto(v)).includes('SOLO EN LA APP, NO EN TU PANEL'), 'Ajustes: «Idioma y pantalla» con «Letra más grande»');
+    // En el nuevo la sección es «Pantalla» y el interruptor va sin nota debajo (cuenta.jsx › Ajustes).
+    const ajNuevo = await esNuevo(v);
+    ok(ajNuevo ? /Pantalla Idioma Español Letra más grande/.test(await texto(v)) : (await texto(v)).includes('Idioma y pantalla') && (await texto(v)).includes('SOLO EN LA APP, NO EN TU PANEL'), 'Ajustes: «Idioma y pantalla» con «Letra más grande»');
     ok(!(await v.locator('[data-letra="grande"]').count()), 'empieza con la letra normal');
     await v.locator('[role="switch"][aria-label="Letra más grande"]').click();
     ok(await espera(async () => (await texto(v)).includes('Letra más grande activada.')), 'el aviso «Letra más grande activada.»');
@@ -277,7 +292,7 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
       const noCaben = await botonesQueNoCaben(w); if (noCaben.length) malas.push(`${u}: botones que no caben: ${noCaben.slice(0, 4).join(' ; ')}`);
       // 23 nov · La ficha ya no tiene la fila de tres botones: con letra grande se mira «Contactar» y, abierta, su hoja (los tres renglones).
       if (u === `/n/${BIZ}`) {
-        const cb = w.locator('[data-pieza="contactar-ficha"] [role="button"]');
+        const cb = w.locator('[data-pieza="contactar-ficha"] [role="button"], button[data-pieza="contactar-ficha"]'); // el nuevo: el botón lleva la marca
         if (await cb.count() !== 1) malas.push(`${u}: sin el botón «Contactar»`);
         else { await cb.click(); const hj = w.locator('[data-screen-label="Ficha · contactar"]'); await hj.waitFor();
           if (await hj.locator('button, [role=button]').filter({ hasText: /Llamar|Escribir|Cómo llegar/ }).count() !== 3) malas.push(`${u}: la hoja «Contactar» no tiene sus tres renglones`);
@@ -290,7 +305,7 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     await w.goto(B + '/buscar?q=mofongo'); await shot(w, '390-letra-buscar');
     await c5.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     await v.goto(B + '/cuenta/ajustes'); await v.waitForLoadState('networkidle').catch(() => {});
-    ok((await texto(v)).includes('Language and display') && (await texto(v)).includes('ONLY IN THE APP, NOT IN YOUR PANEL'), 'EN: «Language and display» · «Larger text»');
+    ok(ajNuevo ? /Display Language English Larger text/.test(await texto(v)) : (await texto(v)).includes('Language and display') && (await texto(v)).includes('ONLY IN THE APP, NOT IN YOUR PANEL'), 'EN: «Language and display» · «Larger text»');
     await v.locator('[role="switch"][aria-label="Larger text"]').click();
     ok(await espera(async () => (await texto(v)).includes('Normal text.')), 'EN: apagarla dice «Normal text.»');
     ok(await espera(async () => !(await v.locator('[data-letra="grande"]').count())), 'apagada, la app vuelve a la letra normal');
@@ -358,7 +373,7 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
     if (nuevo) {
       await d.goto(B + '/buscar'); await d.waitForLoadState('networkidle').catch(() => {});
       await d.locator('input[data-foco="caja"]').click(); await d.keyboard.type('mofongo');
-      await d.locator('[data-screen-label="APP-BUSCAR · sugerencias"] section', { has: d.getByRole('heading', { name: 'Platos y servicios' }) }).locator('button.lc-bq-fp', { hasText: 'Mofongo de chicharrón' }).first().click();
+      await d.locator('[data-screen-label="APP-BUSCAR · sugerencias"] section[aria-label="Platos y servicios"] button.lc-bq-fp', { hasText: 'Mofongo de chicharrón' }).first().click();
     } else {
       await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
       await d.getByText('Buscar negocios', { exact: false }).first().click();

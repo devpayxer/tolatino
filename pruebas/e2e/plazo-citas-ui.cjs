@@ -80,7 +80,7 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
 
     console.log('5 · El aviso al abrir y lo que dicen los avisos al negocio');
     const cuerpo = (tpl, ref) => sql(`select body from notifications where tpl = '${tpl}' and ref_id = '${ref}' order by id desc limit 1`);
-    ok(/Contesta antes de las? \d{1,2}:\d{2} [AP]M del \d{1,2}\/\d{1,2}\./.test(cuerpo('biz_cita', c2)), `el aviso de la solicitud dice hasta cuándo, con su día («${cuerpo('biz_cita', c2)}»)`);
+    ok(/Contesta antes de las? \d{1,2}:\d{2} [AP]M del \d{1,2} (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\./.test(cuerpo('biz_cita', c2)), `el aviso de la solicitud dice hasta cuándo, con su día («${cuerpo('biz_cita', c2)}»)`);
     abre(bell, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); const c3 = await pide(Ana, 3, 660);
     const abrir = () => Number(sql(`select count(*) from notifications where tpl = 'biz_cita_abrir' and user_id = '${Dora.id}'`));
     await barrido('citasAlAbrir'); ok(abrir() === 0, 'antes de abrir no hay aviso');

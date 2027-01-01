@@ -36,6 +36,16 @@ Con la misma cuenta con la que publicó (teléfono y código). No hace falta nin
 Para **cambiar de negocio** o volver a usar To'Latino como vecino: toca el nombre del negocio arriba en el panel.
 Quien es del equipo entra igual, a las partes que el dueño le abrió; sin ninguna parte abierta, llega a Mi cuenta.
 
+## Ver tu página y volver a To'Latino
+Con el menú nuevo ([El panel nuevo del negocio](panel-nuevo.md)):
+- **Ver mi página:** está en **Mi página** (en el teléfono, **Más › Mi página**) y en varias secciones. Abre tu página como la ve un cliente, en la pestaña de
+  esa sección.
+- **Volver al panel:** en tu página, te regresa a la sección donde estabas. En el teléfono está en la barra negra de arriba; en la computadora, en el botón de
+  la cabecera. Lo ven solo quienes entran a ese panel; tus clientes no.
+- **Volver a To'Latino:** te lleva a To'Latino como vecino. En la computadora está en el menú; en el teléfono, en **Más**. En la app Negocios no sale.
+
+Al guardar un cambio, el aviso «Guardado · ya se ve en tu página» trae **Ver**. Si tienes algo sin guardar, primero te pide guardarlo o descartarlo.
+
 ## La fuerza del perfil
 Empieza en 30 y sube hasta 100 con 11 cosas: 3 o más productos o servicios (+12), 5 fotos (+10), quiénes son (+8),
 logo (+4), sello Verificado (+6), correo verificado (+4), preguntas frecuentes (+4, solo Pro), responder reseñas
@@ -113,6 +123,16 @@ With the same account they published with (phone and code). No link needed:
 
 To **switch business** or go back to using To'Latino as a neighbor: tap the business name at the top of the dashboard.
 Someone on the team gets in the same way, to the parts the owner opened for them; with no parts open, they land on My account.
+
+### See your page and go back to To'Latino
+With the new menu ([The new business dashboard](panel-nuevo.md)):
+- **View my page:** it is in **My page** (on a phone, **More › My page**) and in several sections. It opens your page as a customer sees it, on the tab of that
+  section.
+- **Back to dashboard:** on your page, it returns you to the section you were in. On a phone it is in the black bar at the top; on a computer, the button in
+  the header. Only people who can open that dashboard see it; your customers do not.
+- **Back to To'Latino:** takes you to To'Latino, as a neighbor. On a computer it is in the menu; on a phone, in **More**. It does not show in the Negocios app.
+
+When you save a change, the notice «Saved · it shows on your page now» comes with **View**. If something is not saved, it first asks you to save or discard it.
 
 ### Profile strength
 It starts at 30 and goes up to 100 with 11 things: 3 or more products or services (+12), 5 photos (+10), who they are (+8), logo (+4), Verified badge (+6),
