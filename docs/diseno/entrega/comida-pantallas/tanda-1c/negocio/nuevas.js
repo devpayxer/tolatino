@@ -2,7 +2,7 @@
 const AYUDA = (() => {
   const ya = (x) => { EN[x] = x; return x; }, B = (es, en) => (globalThis.IDI === 'en' ? ya(en) : es), $ = (c) => (c < 0 ? '−' : '') + '$' + (Math.abs(c) / 100).toFixed(2);
   const ini = () => ({ ayu: null, camb0: false, cieI: false });
-  const QN = 'Luis Tavárez', PLAZO = ['el lunes 4 de enero', 'Monday, January 4'];
+  const QN = 'Luis Tavárez', PLAZO = ['el lunes 11 de enero', 'Monday, January 11'];
   function vista(c, o, dev) {
     const s = c.state, S = (x) => c.setState(x), sec = s[dev].sec, y = s.ayu, pon = (x) => () => S({ ayu: { ...y, err: '', ...x } });
     if (sec === 'pedidos' && o.grupos) {
@@ -34,7 +34,7 @@ const AYUDA = (() => {
     if (y.e === 'rev') { r.ayS = "To'Latino lo está revisando. Te contestamos aquí en 24 horas."; cu(m); dijo(y.txt); }
     if (y.e === 'si') { r.ayT = 'Tenías razón'; r.ayS = "Esta la pone To'Latino. Te la sumamos en tu próximo depósito."; cu([['Devuelto', -1272], ['Comisión que vuelve', 120], ["Lo pone To'Latino", 1152], ['Te cuesta', 0, 'b']]); dijo('El repartidor la entregó de lado: tu cocina la empacó bien.'); }
     if (y.e === 'nope') { r.ayT = 'La devolución se queda como está'; r.ayS = "Lo revisó una persona de To'Latino."; cu(m); dijo('En la foto se ve la tapa mal puesta desde la cocina.'); }
-    if (y.e === 'venc') { r.ayS = 'Fue al momento, porque mandó foto.'; cu(m); pie(B('El plazo para reclamar terminó el lunes 21 de diciembre.', 'The deadline to dispute was Monday, December 21.')); }
+    if (y.e === 'venc') { r.ayM = 'Llegó derramado. Domingo 13 de diciembre.'; r.ayS = 'Fue al momento, porque mandó foto.'; cu(m); pie(B('El plazo para reclamar terminó el domingo 27 de diciembre.', 'The deadline to dispute was Sunday, December 27.')); }
     return r;
   }
   return { ini, vista };

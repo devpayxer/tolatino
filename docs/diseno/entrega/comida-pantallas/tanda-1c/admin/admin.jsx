@@ -11,7 +11,7 @@ const AJ = [
   { k: 'tope', es: 'Tope por pedido', en: 'Cap per order', hes: 'Con el impuesto. Lo que pasa de aquí lo contesta el negocio.', hen: 'Tax included. Anything above this goes to the business.', v: 1500, min: 100, max: 5000, t: 'din' },
   { k: 'veces', es: 'Veces por persona', en: 'Times per person', hes: 'En el plazo de abajo. Después, lo contesta el negocio.', hen: 'Within the window below. After that, the business answers.', v: 2, min: 1, max: 10 },
   { k: 'dias', es: 'Plazo para contar esas veces', en: 'Window for counting those times', hes: 'Días seguidos.', hen: 'Consecutive days.', v: 30, min: 7, max: 90, t: 'dias' },
-  { k: 'recl', es: 'Plazo del negocio para reclamar', en: 'Time the business has to dispute', hes: 'Desde que se devolvió.', hen: 'Counted from the refund.', v: 7, min: 1, max: 30, t: 'dias' }];
+  { k: 'recl', es: 'Plazo del negocio para reclamar', en: 'Time the business has to dispute', hes: 'Desde que se devolvió.', hen: 'Counted from the refund.', v: 14, min: 1, max: 30, t: 'dias' }];
 
 function App() {
   const [idi, si] = useState('es'), [v, sv] = useState('recl'), [w, sw] = useState(innerWidth), [av, sav] = useState(''), [cfg, sc] = useState(Object.fromEntries(AJ.map((x) => [x.k, x.v]))), [ed, se] = useState(null), [val, sval] = useState(''), [mal, sm] = useState(''), [dec, sd] = useState(null), [msj, sj] = useState(''), [hechos, sh] = useState({}), [pausa, spa] = useState(false);

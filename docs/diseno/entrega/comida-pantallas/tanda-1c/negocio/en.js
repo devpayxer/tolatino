@@ -34,6 +34,7 @@ Se le devolvió un plato|One item was refunded
 Fue al momento, porque mandó foto. Sale de tu próximo depósito.|It was instant because they sent a photo. It comes out of your next payout.
 Fue al momento, porque mandó foto.|It was instant because they sent a photo.
 Llegó derramado. Hoy, 6:32 PM.|It arrived spilled. Today, 6:32 PM.
+Llegó derramado. Domingo 13 de diciembre.|It arrived spilled. Sunday, December 13.
 Cuéntanos qué pasó. Lo revisa una persona de To'Latino.|Tell us what happened. Someone at To'Latino reviews it.
 Cuéntanos qué pasó, aunque sea corto.|Tell us what happened, even if it's short.
 ¿Por qué no estás de acuerdo?|Why don't you agree?

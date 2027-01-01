@@ -14,8 +14,6 @@ export const CAMBIOS = {
     ["<N.Lineas c={o.c} largo /><div className=\"kvl\" /><Totales k={o.k} casa={o.modo === 'casa'} /><N.TrasPropina a={a} o={o} />", "{o.dv ? <LineasY o={o} /> : <N.Lineas c={o.c} largo />}<div className=\"kvl\" /><Totales k={o.k} casa={o.modo === 'casa'} /><N.TrasPropina a={a} o={o} />{o.dv && <DevueltoY o={o} />}"],
     ["import * as N from './nuevas.jsx';", "import * as N from './nuevas.jsx';\nimport { LineasY, DevueltoY } from './ayuda.jsx';"],
     ['export function AyudaP({ a }) {', "export { AyudaN as AyudaP } from './ayuda.jsx';\nfunction AyudaVieja({ a }) {"]],
-  'compa.jsx': [
-    ["if (a.s.ayudas[num] || o.priv || a.s.cmpE === 'apa') return o.form();", "if (a.s.ayudas[num] || o.priv || a.s.cmpE === 'apa' || (o.g === 'pedido' && !o.viva)) return o.form();"]],
   'camino.jsx': [
     ['<h1>Tu pedido, en camino y al recoger</h1><p className="gris">Toca una para verla. Dentro todo se puede tocar: sube la hoja, prueba y vuelve.</p>', '<h1>Ayuda con el pedido</h1><p className="gris">Toca una para verla. Dentro todo se puede tocar.</p>'],
     ['{!!o.cae && <Cayo o={o} a={a} />}', '{!!o.cae && <Cayo o={o} a={a} />}{!!o.paso_ && !fin && o.paso < 4 && <Pasado o={o} />}'],

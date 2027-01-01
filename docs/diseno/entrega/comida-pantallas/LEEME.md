@@ -84,6 +84,10 @@ Lo que el motor todavía no da:
 9. La hoja para el personal. La línea de dónde se recoge ya existe (`pickup_note`); falta en el panel aprobado y que no acepte teléfonos.
 10. Los motivos fijos de la calificación, y que salga una sola vez.
 
+Aprobada el 1 de enero (NM), con cuatro reglas: la propina mientras viene se apunta y se cobra al entregar; la de después es +$1, +$2, +$5 u otra, en
+vez de los porcentajes de la tanda 1; escribir o llamar a quien lo llevó, hasta 1 hora después; la ubicación de quien recoge, como está arriba.
+Retoque al aprobar: el mapa de quien viene a recoger ya no deja una calle blanca pegada al borde.
+
 ## Tanda 1c: ayuda con el pedido, devolución al momento y pasar a recoger (MY, NA, NG)
 Cambia dos pantallas ya aprobadas: la ayuda del pedido y la hoja de cancelar. 54 casos: 35 del cliente, 13 del negocio y 6 del Super Admin, en
 teléfono y computadora, en español e inglés. Un solo enlace, con el panel y el Super Admin dentro.
@@ -103,6 +107,8 @@ Reglas que se ven en el dibujo:
   qué fue por un camino o por el otro. «No llegó» pide foto solo si se quiere el dinero al momento; sin foto, contesta el negocio.
 - Alergia, malestar o algo en la comida: siempre a una persona.
 - Un ingrediente que falta o un tamaño equivocado no tiene precio propio: decide el negocio.
+- El negocio tiene 14 días para reclamar (EA, que NA no cambió; el tope sí: de $20 a $15). Si fue culpa de DoorDash, no la paga el negocio.
+- «Ayuda» en el pedido sigue abriendo El Compa (MD); «Algo no está bien» lleva a estas pantallas.
 - Pasar a recoger: vuelven el envío y la propina de quien lo lleva. Si alguien lo tomó justo antes, no cambia nada.
 
 Lo que el motor todavía no da:

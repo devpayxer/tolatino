@@ -19,7 +19,7 @@ const min = (o) => Math.max(1, Math.round((o.tardeR ? 16 : 9) * (1 - o.av)));
 function Mapa({ o, a, tapa }) {
   const r = useRef(), [z, sz] = useState([390, 600]), [m, sm] = useState([0, 0]), ini = useRef(null);
   useLayoutEffect(() => { const f = () => r.current && sz([r.current.clientWidth, r.current.clientHeight]); f(); const t = new ResizeObserver(f); t.observe(r.current); return () => t.disconnect(); }, []);
-  const casa = casaDe(o), va = !casa && o.ubic === 'va', k = z[0] > 560 ? 11 : 5.8, libre = Math.max(160, z[1] - tapa), c = casa ? [60, 55] : va ? [67, 56] : [LOCAL[0], LOCAL[1] + 1];
+  const casa = casaDe(o), va = !casa && o.ubic === 'va', k = z[0] > 560 ? 11 : 5.8, libre = Math.max(160, z[1] - tapa), c = casa ? [60, 55] : va ? [69, 56] : [LOCAL[0], LOCAL[1] + 1];
   const x0 = c[0] - z[0] / k / 2 + m[0], y0 = c[1] - libre / k / 2 + m[1], P = ([x, y]) => ({ left: (x - x0) * k, top: (y - y0) * k });
   const carro = casa && o.paso === 2 ? enRuta(RUTA, o.av) : casa && o.paso === 3 ? [72, 69] : null, yo = va ? enRuta(VENGO, o.avy || 0) : null, falta = casa && o.sinAp && o.paso < 4 && !o.otra;
   const baja = (e) => { if (e.target.closest('button')) return; ini.current = [e.clientX, e.clientY, ...m]; e.currentTarget.setPointerCapture(e.pointerId); }, mueve = (e) => { const i = ini.current; i && sm([i[2] - (e.clientX - i[0]) / k, i[3] - (e.clientY - i[1]) / k]); }, fin = () => { ini.current = null; };
