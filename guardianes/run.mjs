@@ -17294,7 +17294,9 @@ const guardianes = {
       // Seguridad · S-12 · lib/vigia.ts lee /srv/estado, el montaje de solo lectura de /var/www/estado (docker-compose del sandbox): no es de la imagen.
       "apps/web/lib/vigia.ts": 1,
       // Seguridad · S-47 · un video conservado se cifra, se abre y se entrega desde la carpeta temporal de la subida: no es de la imagen.
-      "apps/web/lib/cifrado.ts": 2, "apps/web/lib/entrega-privada.ts": 1 };
+      "apps/web/lib/cifrado.ts": 2, "apps/web/lib/entrega-privada.ts": 1,
+      // 1 ene (velocidad) · lib/adelanto.ts lee los manifiestos que deja el propio build en .next (van dentro del standalone que copia el Dockerfile): no es del repo.
+      "apps/web/lib/adelanto.ts": 1 };
     const RE_LEE = /\b(readFile|readFileSync|createReadStream|existsSync|readdir|readdirSync|statSync|lstatSync|opendir|opendirSync|accessSync|readlinkSync)\s*\(/g;
     const vistos = new Set();
     for (const f of fuentes.filter((x) => RAICES.some((r) => en(x, r)) && /\.(tsx?|jsx?|mjs|cjs)$/.test(x))) {
@@ -26887,19 +26889,22 @@ const guardianes = {
       ["apps/web/app/(app)/mandao/Mandao.tsx", /s\.foto/],         // la foto al recoger de TU Mandao: privada, por /api/mandao/foto, sin variantes
       ["apps/web/app/envio/[token]/EnvioLink.tsx", /\/envio\/\$\{token\}\/foto/],   // 9w-12l1 · la foto al recoger en el link de la otra persona: privada, por /envio/<token>/foto, sin variantes
       ["packages/ui/src/ds/compa/CompaFrame.js", /logo/],                     // el logo estático de El Compa (assets/)
+      ["packages/ui/src/limpio/Tesela.tsx", /<img\b/],                        // una pieza del mosaico de un mapa quieto, no una foto de datos
     ];
     const permitido = (f, l) => PERMITIDO.some(([a, re]) => a === f && re.test(l));
     const url = /url\(\s*["'`]?\s*(\$\{|['"`]\s*\+)|'url\('\s*\+|`url\(\$\{/;   // url(${…}) · url(" + … · 'url(' + …
     const pasa = /\bfoto(Fondo|Css|Src|SrcSet)\(|__fondo(Css)?\(|<Foto\b/;
     for (const f of codigo) {
       const web = /^apps\/web\/app\/.*\.tsx?$/.test(f) && !/^apps\/web\/app\/api\//.test(f), ds = /^packages\/ui\/src\/ds\/.*\.js$/.test(f) && !/\/scope\.js$/.test(f), blq = f === "packages/ui/src/panel/Bloques.tsx";
-      if (!(web || ds || blq)) continue;
+      // 31 dic · Las piezas de la app nueva (packages/ui/src/limpio) quedaban fuera: FilaLf y OpcionLf bajaban el JPEG completo para un círculo de 46 px.
+      const lim = /^packages\/ui\/src\/limpio\/.*\.tsx$/.test(f);
+      if (!(web || ds || blq || lim)) continue;
       sinComent(f).split("\n").forEach((l, i) => {
         if (permitido(f, l)) return;
         // el panel y el admin arman `bg:` / `img:` / `ph:` con url(…) para Bloques.tsx, que los pasa por fotoCss; el resto no
         if (web && /\b(bg|img|ph):\s*[^,]*\burl\(/.test(l) && !/\b(backgroundImage|background)\s*:/.test(l)) return;
         if (url.test(l) && !pasa.test(l)) falla(G, f, i + 1, "una foto de datos se pinta con url(${…}) suelto: usar fotoFondo(url, ancho de la caja) o el __fondo del sistema (packages/ui/src/foto.ts)");
-        if ((web || blq) && /<img\b/.test(l) && !/<Foto\b/.test(l) && !/\bsrc="\/?assets\//.test(l)) falla(G, f, i + 1, "<img> de una foto de datos: usar <Foto src alt ancho /> (packages/ui/src/core/Foto.tsx)");
+        if ((web || blq || lim) && /<img\b/.test(l) && !/<Foto\b/.test(l) && !/\bsrc="\/?assets\//.test(l)) falla(G, f, i + 1, "<img> de una foto de datos: usar <Foto src alt ancho /> (packages/ui/src/core/Foto.tsx)");
         if ((web || blq) && /\bbackgroundImage:\s*[a-z.]+\.(ph|img|bg)\b/.test(l)) falla(G, f, i + 1, "el bloque o el avatar pinta su foto tal cual: pasarla por fotoCss(valor, ancho de la caja)");
       });
       // el <img> del sistema portado: solo logos y teselas (src con assets/, assetBase, base + o t.src)
