@@ -414,3 +414,26 @@ Se cumple todo esto, y tú das el OK:
   6. las fotos siguen la regla de P-2;
   7. la lista completa de permisos;
   8. la cita y la lavandería por libra, que no tenían mandato.
+
+## Ideas del fundador para Tiendas y productos (1 ene 2027)
+
+El fundador mandó tres capturas de una tienda de ropa dentro de DoorDash «para cuando estemos trabajando productos, tiendas, y esas cosas». Son ideas, no pantallas aprobadas: se dibujan antes con el estilo «Limpio», sin su marca ni sus anuncios (MJ, BU), y con la cabecera fija (MX).
+
+**La tienda**
+- Arriba, portada, logo y nombre; debajo, si te llega o no («Muy lejos», con «Cambiar» la dirección), los minutos y lo que cuesta el envío.
+- Un buscador solo de esa tienda, que al bajar se queda pegado arriba, junto a la flecha.
+- Las secciones como dibujos que se deslizan (blusas, vestidos, hombre).
+- Cada sección, una fila que se desliza, con su flecha para verla entera.
+
+**La tarjeta del producto**
+- Foto sobre fondo gris claro, con «+» encima para agregarlo sin entrar.
+- Precio grande; si cambia según la opción, de cuánto a cuánto («$33 a $48»).
+- Si quedan muchos, y los colores como puntos, con «+1 color», o cuántas tallas hay.
+
+**La hoja del producto**
+- Varias fotos que se pasan con el dedo; guardar y compartir.
+- El color como muestra de la tela, con el nombre del que escogiste; lo mismo la talla y otras opciones (el cuello).
+- Lo que no hay con ese color se ve apagado, con el borde a rayas, sin esconderlo.
+- Abajo, siempre a la vista, la cantidad y «Agregar».
+
+**Contra lo que hay en este plan:** el buscador, las secciones y la galería son TIE-3; la talla por color, TIE-4. Nuevo: muchos o pocos a la vista en la tarjeta, colores como puntos, precio de cuánto a cuánto, opciones además de talla y color, y «no te llega» en la propia tienda. Una tienda puede no llevar la cuenta de lo que tiene: entonces no se dice cuántos quedan.
