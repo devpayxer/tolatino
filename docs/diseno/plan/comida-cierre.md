@@ -36,7 +36,7 @@ Cada motor de dinero o permisos lleva antes su página de plan, su guardián y s
 
 **Después de abrir (aprobado, NU):** C-15, 32, 53, 54, 88, 92, 103, 104, 111; N-64, 65, 68, 69, 80, 83.
 **No se hace (aprobado, NU):** C-30, 81, 106, 107, 109, 110.
-**Falta decir al fundador (no salieron en las dos listas; propuesta entre paréntesis):** enseñar qué ve de mí el repartidor (C-114, después), gustos (C-105, después), 2 pasos del cliente (C-108, después), reseñas con código (N-62, después), adorno de regalo (C-34, no), voz del teléfono (C-89, no), programas de socios (C-118, no), verificar identidad fuera del alcohol (C-116, no), zonas dibujadas (N-45, no).
+**Las nueve menores (aprobado, NV):** después de abrir, C-105, 108, 114 y N-62; no se hace, C-34, 89, 116, 118 y N-45.
 **Ya se decidió que no o después, y NI pide mirarlo otra vez:** pedido en grupo (C-35), dos tiendas en un viaje (C-36), cambiar platos antes de cocinar (C-65), membresía (C-50), carritos entre aparatos (C-25), crédito o tarjetas de regalo (C-49), entrar con Apple o Google (C-3), PayPal y Venmo (C-42), anuncios en el pedido (C-93). Recomendado: no cambiar ninguna antes de abrir.
 
 ## 4. Lo que espera a otros (se deja listo y apagado)
