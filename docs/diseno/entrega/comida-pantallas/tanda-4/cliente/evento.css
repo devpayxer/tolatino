@@ -1,0 +1,9 @@
+/* Comida para un evento: solo cómo se acomodan las piezas de siempre. */
+.evt{margin-top:16px}.evt button.si{background:#111317;color:#fff}.evls{margin-top:18px}.evd2{margin:14px 0 0}.evf{max-width:260px}.evcu{margin-top:14px}.evba .err{margin:0 0 10px}.lado .solo-c .err{margin-bottom:10px}
+.evli .kv small{display:block;font-size:14px}.evli .kv b{white-space:nowrap}.evin h3{margin:16px 0 0;font-size:16px}.evin .hech{padding-top:8px}.evno li{color:var(--g)}
+.evdo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.evdo .b2{width:100%}.evan b{text-align:right}.evan s{color:var(--g);font-weight:400;margin-right:10px}
+.evva{display:flex;align-items:center;gap:14px;margin-top:20px}.evva img{width:68px;height:68px;border-radius:34px;object-fit:cover}.evva small{display:block;color:var(--g);font-size:14.5px}.evva b{font-size:18px}.evda{margin-top:16px}
+.evpro .pagos{margin:0}.opp:not(.si) small{color:var(--g)}.opp small{display:block;font-weight:400;font-size:13.5px}
+@media(max-width:959px){#e-cu .dias{margin-inline:-16px;padding-inline:16px}}
+
+.lkv dd,.lkv b,.evda b{text-wrap:balance}

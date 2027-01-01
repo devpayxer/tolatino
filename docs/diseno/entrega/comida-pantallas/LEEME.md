@@ -165,3 +165,29 @@ Lo que el motor todavía no da:
 10. Lo que debe cada persona si otra pagó de más o en partes iguales. En el dibujo se reparte lo que falta en proporción, nunca más de lo que falta.
 11. Reclamar el cobro de una mesa por la Ayuda.
 12. «Algo de aquí no es mío», el tope de cuenta y sumarse a la mesa antes de pedir.
+
+## Tanda 4: comida, parte 3, catering, chef, barra y camión (cliente 1 a 11)
+Por dónde se entra («Para un evento» en Comida y en la página del negocio) · la lista de precios · pedir la propuesta · tu solicitud · la
+propuesta · apartar la fecha · tu evento · el resto no pasó · cambiar · cancelar · propina · el chef de cada semana. 52 casos, en teléfono y
+computadora, en español e inglés. `tanda-4/cliente` sobre la tanda 1. Construir: `node construye.mjs 4/cliente <carpeta> <salida>`.
+
+Se comparó con (BU): **ezCater** y **CaterCow** (primero cuántas personas; cuántas bandejas hacen falta), **DoorDash** y **Uber Eats** (puerta
+aparte y tamaños de grupo), **Take a Chef** y **Thumbtack** (propuesta escrita, preguntar antes de aceptar, quién va) y **Roaming Hunger**
+(camión por horas).
+- Copiado: personas antes que platos, «Para 40: 4 bandejas», qué incluye y qué no, preguntar antes de aceptar, antes y después al cambiar,
+  ofrecer cambiar la fecha al cancelar, y otros negocios con tus datos ya puestos cuando uno no puede.
+- No copiado: carrito directo para eventos (aquí siempre hay propuesta), pedir a varios a la vez, cambiar personas pasado el plazo, sumar extras
+  al final y cobrar por mover la fecha. El motor no lo permite o no está decidido.
+
+Reglas que se ven, tal como las hace el motor: contestan en 24 horas; la propuesta vale 5 días o hasta que empieza el evento; hasta 3 solicitudes
+abiertas; depósito al aceptar y el resto solo en el plazo, con aviso un día antes; si falta poco se paga todo; si la tarjeta no pasa hay 24 horas;
+con todo pagado ya no se cambia; propina de $1 a $1,000, una por evento, hasta 7 días; en el plan semanal no hay depósito. «Ayuda» abre El Compa.
+
+Lo que el motor todavía no da:
+1. «No incluye» aparte en la propuesta: hoy solo hay «Incluye».
+2. «Van en camino» y su aviso.
+3. «No me siento seguro», con una persona del equipo que lo ve primero (C19).
+4. «No han llegado»: hoy el evento solo lo cancela el equipo a mano; falta la razón en la Ayuda y su plazo.
+5. «Otros que pueden ese día», con fecha, personas y alergias ya puestas.
+6. La puerta «Para un evento», con filtro por clase y por número de personas.
+7. Cuántas bandejas hacen falta: es una cuenta de la pantalla con el dato «alcanza para» de cada plato.
