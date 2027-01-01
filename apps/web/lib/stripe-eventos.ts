@@ -239,10 +239,10 @@ export async function aplicar(ev: Ev) {
         if (vivo.rowCount) return null;
         if ((await c.query(RENTA_POR_COBRAR_SQL, [String(o.id)])).rowCount) return null; // la termina barrerRentas: con lo aprobado sin descontar, su caso le llega al equipo
         // Un pedido de comida ya entregado que quedó sin cobrar: queda dicho con su código (deposito-comun › pagoDicho) y se le avisa a cada quien (pedido-sin-cobro). El que volvió a la tienda no.
-        const p = (await c.query<{ op: string | null }>(`update payments p set status = 'released', released_at = coalesce(p.released_at, now()), updated_at = now(),
+        const p = (await c.query<{ op: string }>(`update payments p set status = 'released', released_at = coalesce(p.released_at, now()), updated_at = now(),
               failure_code = case when exists (select 1 from operations o where o.id = p.operation_id and ${HECHO_SIN_BARRIDO_SQL}) then 'canceled' else p.failure_code end
-            where p.stripe_payment_intent = $1 and p.status = 'held' returning case when p.kind <> 'tip' then p.operation_id::text end as op`, [String(o.id)])).rows[0];
-        if (p?.op) await c.query(`update operations o set pay_status = 'released', details = case when ${HECHO_SIN_BARRIDO_SQL} and (o.kind <> 'order' or ${ENCARGO_SQL}) then coalesce(o.details, '{}'::jsonb) || '{"cobroPorDecir":"espera"}'::jsonb else o.details end from payments p where o.id = $1::bigint and p.stripe_payment_intent = $2`, [p.op, String(o.id)]);
+            where p.stripe_payment_intent = $1 and p.status = 'held' returning p.operation_id::text as op`, [String(o.id)])).rows[0];
+        if (p) await c.query(`update operations o set pay_status = 'released', details = case when ${HECHO_SIN_BARRIDO_SQL} and (o.kind <> 'order' or ${ENCARGO_SQL}) then coalesce(o.details, '{}'::jsonb) || '{"cobroPorDecir":"espera"}'::jsonb else o.details end from payments p where o.id = $1::bigint and p.stripe_payment_intent = $2`, [p.op, String(o.id)]);
         return p?.op ?? null;
       });
       if (op) await (await import("@/lib/pedido-sin-cobro")).decirSinCobro(op); // lo que no quede lo manda el barrido
@@ -274,8 +274,8 @@ export async function aplicar(ev: Ev) {
       }
       {
         const op = await txAcceso({ sistema: "stripe" }, async (c) => {
-          const p = (await c.query<{ op: string | null }>(`update payments set status = 'captured', captured_at = coalesce(captured_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning case when kind <> 'tip' then operation_id::text end as op`, [String(o.id)])).rows[0];
-          if (p?.op) await c.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [p.op]);
+          const p = (await c.query<{ op: string }>(`update payments set status = 'captured', captured_at = coalesce(captured_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
+          if (p) await c.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [p.op]);
           return p?.op ?? null;
         });
         if (op) await (await import("@/lib/correo/recibos")).reciboPedido(op); // 25 dic · un pedido ya entregado que se cobra por aquí: su recibo sale ahora (uno por pedido)
@@ -288,7 +288,7 @@ export async function aplicar(ev: Ev) {
         const p = (await c.query<{ op: string; st: string; id: string; kind: string }>(
           `update payments set refunded_cents = greatest(refunded_cents, $2), status = case when greatest(refunded_cents, $2) >= amount_cents then 'refunded' else 'partially_refunded' end, updated_at = now()
             where stripe_payment_intent = $1 and status in ('captured', 'partially_refunded') returning operation_id::text as op, status as st, id::text, kind`, [pi, dev])).rows[0];
-        if (p && p.kind !== "tip") await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [p.op, p.st]);
+        if (p) await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [p.op, p.st]);
         if (p?.kind === "plan") await (await import("@/lib/plan-meses")).mesSegunPago(c, p.id); // KG + JP · el mes del plan que ese cobro pagaba
       });
       return;

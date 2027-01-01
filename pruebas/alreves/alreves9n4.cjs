@@ -296,7 +296,7 @@ const casos = [
   // reponerSinCosto: la reposición se paga en la app
   ['reponerSinCosto', AY, "$7, 0, 0, 0, 'none', now()", "$7, 0, 0, 0, 'app', now()"],
   // … los platos repuestos con su precio
-  ['reponerSinCosto', AY, 'values ($1::bigint, $2, $3::jsonb, $4, 0, 0, 0, $5::jsonb, $6, $7::numeric)', 'values ($1::bigint, $2, $3::jsonb, $4, 450, 450, 0, $5::jsonb, $6, $7::numeric)'],
+  ['reponerSinCosto', AY, 'values ($1::bigint, $2, $3::jsonb, $4, 0, 0, 0, $5::jsonb, $6)', 'values ($1::bigint, $2, $3::jsonb, $4, 450, 450, 0, $5::jsonb, $6)'],
   // … reponer toca un cobro
   ['reponerSinCosto', AY, "  const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')", "  await c.query(`select 1 from payments where operation_id = $1::bigint`, [h.op]);\n  const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')"],
   // … la base deja reponer dos veces la misma solicitud

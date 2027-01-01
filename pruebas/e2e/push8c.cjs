@@ -206,8 +206,7 @@ const PUENTE = (token) => `if (window === window.top) {
     await pa.getByText('Listo: los avisos te llegan a este teléfono.').first().waitFor();
     const subA = await pa.evaluate(() => window.__sub); sim.suscribir(subA.id, subA.priv, subA.auth);
     // «Probar en mi teléfono» de Notificaciones (pasa por avisar(), con su plantilla) para una plantilla de Salud.
-    // Dos plantillas pueden llevar el mismo título (la del cliente y la del negocio): con `texto`, la tarjeta es la que además dice ese texto.
-    const tarjeta = (t, texto) => { const L = pa.locator('div', { has: pa.getByText(t, { exact: true }) }).filter({ has: pa.getByText('Probar en mi teléfono', { exact: true }) }); return (texto ? L.filter({ hasText: texto }) : L).last(); };
+    const tarjeta = (t) => pa.locator('div', { has: pa.getByText(t, { exact: true }) }).filter({ has: pa.getByText('Probar en mi teléfono', { exact: true }) }).last();
     await pa.goto(B + '/admin/notificaciones'); await pa.getByText('PEDIDOS, RESERVACIONES Y SOLICITUDES').first().waitFor();
     const tSal = sql(`select title->>'es' from notif_templates where key = 'sal_cita_ok'`);
     const k0 = reg('webpush').length;
@@ -231,8 +230,8 @@ const PUENTE = (token) => `if (window === window.top) {
       await pa.reload(); await tarjeta(tOrd).getByText('Probar en mi teléfono', { exact: true }).first().click();
       ok(await espera(() => aviso(ADM, 'ord_ok').split('|')[1] === 'silencio'), 'un aviso que no es crítico a las 11 PM: push «silencio» (no sale)');
       await dormir(800); ok(reg('webpush').length === k1, 'y no llegó nada al teléfono');
-      const tCx = sql(`select title->>'es' from notif_templates where key = 'evt_cancelado'`), bCx = sql(`select body->>'es' from notif_templates where key = 'evt_cancelado'`);
-      await tarjeta(tCx, bCx).getByText('Probar en mi teléfono', { exact: true }).first().click();
+      const tCx = sql(`select title->>'es' from notif_templates where key = 'evt_cancelado'`);
+      await tarjeta(tCx).getByText('Probar en mi teléfono', { exact: true }).first().click();
       ok(await espera(() => aviso(ADM, 'evt_cancelado').split('|')[1] === 'enviado'), 'lo crítico (evento cancelado) sí sale a las 11 PM');
       ok(JSON.parse(reg('webpush').filter((x) => x.id === subA.id).pop().texto).t === tCx && reg('webpush').filter((x) => x.id === subA.id).pop().urgency === 'high', 'con su texto y urgencia alta');
     } finally { sql(`update cities set timezone = '${tz0}' where id = '${ciudad}'`); sql(`update users set home_city_id = ${casa0 ? `'${casa0}'` : 'null'} where id = ${U(ADM)}`); sql(`update users set notif_prefs = notif_prefs || '{"quiet": false}'::jsonb where id = ${U(ADM)}`); }

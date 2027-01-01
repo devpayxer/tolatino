@@ -2,7 +2,6 @@ import "server-only";
 import { soloCobros } from "./aviso-dinero";
 import { txAcceso } from "./acceso-db";
 import { DISPUTA_ABIERTA, DOM_SQL, EQ_NUEVO, EQUIPO_RESOLVIO, FIN_SQL, LA_TIENE_EL_EQUIPO, LIMITE_SQL, PREGUNTA_MIN, REVISA_EQUIPO, SIN_OTRO_DUENO, SM_NUEVO, type Avisos } from "./citas-salidas";
-import { LLEGO_SIN_MAS } from "./ayuda-etapa";
 import { cfgSql } from "./config";
 import { PLAN_PARADO_SQL } from "./plan-parada";
 import { tx } from "./db";
@@ -61,17 +60,15 @@ export async function preguntar(a: Avisos, numero: string | null): Promise<void>
 /* El estimado o «Algo más» que espera al cliente tiene su plazo propio (lib/estimado-silencio.ts); pasada una semana sin que se cumpla, sí la toma el equipo. */
 const ESPERA_AL_CLIENTE = `(exists (select 1 from estimates e where e.operation_id = o.id and e.status = 'sent' and o.status_detail = 'est' and e.created_at > now() - interval '7 days')
          or exists (select 1 from estimate_lines l where l.operation_id = o.id and l.is_extra and l.decision is null and o.status_detail = 'xtra' and l.created_at > now() - interval '7 days') or coalesce((o.details #>> '{ee,hasta}')::timestamptz > now() - interval '1 day', false))`;
-/* «No ha llegado nadie» sin contestar, o ya con el equipo: su solicitud decide y no se abre otro caso. Contestada («Sí estuve») y sin moverse, sí pasa. */
-const NADIE_POR_DECIDIR = `(${LLEGO_SIN_MAS} and exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.status in ('open', 'escalated')))`;
 export async function pasarAlEquipo(a: Avisos, numero: string | null): Promise<void> {
   const H = cfgSql("cita_sinmarcar_h");
   await txAcceso({ sistema: "barrido-citas" }, (c) => c.query(
     `update operations o set details = jsonb_set(o.details, '{sm}', coalesce(o.details->'sm', '{}'::jsonb) || ${EQ_NUEVO})
-      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra') and ${DOM_SQL} and ($1::text is null or o.number = $1) and not ${LA_TIENE_EL_EQUIPO} and not ${ESPERA_AL_CLIENTE} and not ${NADIE_POR_DECIDIR}
+      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra') and ${DOM_SQL} and ($1::text is null or o.number = $1) and not ${LA_TIENE_EL_EQUIPO} and not ${ESPERA_AL_CLIENTE}
         and o.scheduled_at < now() - make_interval(hours => 2 * ${H}) and o.scheduled_at > now() - make_interval(hours => 2 * ${H} + 240)
         and not exists (select 1 from operation_events e where e.operation_id = o.id and e.actor = 'member' and e.at > now() - make_interval(hours => 2 * ${H}))`, [numero]));
-  const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; city: string; queda: number; ep: string; no: boolean; si: boolean; pide: string | null; eq: string; disputa: boolean; nadie: boolean }>(
-    `select o.id::text, o.number, o.business_id as biz, o.city_id as city, coalesce(o.details #>> '{sm,ep}', '') as ep, o.details #>> '{sm,no}' is not null as no, o.details #>> '{sm,si}' is not null as si, ${DISPUTA_ABIERTA} as disputa, (${LLEGO_SIN_MAS} and exists (select 1 from help_requests hn where hn.operation_id = o.id and hn.reason = 'noatendio' and hn.decision = 'no')) as nadie, o.details #>> '{sm,pide}' as pide, extract(epoch from (o.details #>> '{sm,eq}')::timestamptz)::bigint::text as eq,
+  const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; city: string; queda: number; ep: string; no: boolean; si: boolean; pide: string | null; eq: string; disputa: boolean }>(
+    `select o.id::text, o.number, o.business_id as biz, o.city_id as city, coalesce(o.details #>> '{sm,ep}', '') as ep, o.details #>> '{sm,no}' is not null as no, o.details #>> '{sm,si}' is not null as si, ${DISPUTA_ABIERTA} as disputa, o.details #>> '{sm,pide}' as pide, extract(epoch from (o.details #>> '{sm,eq}')::timestamptz)::bigint::text as eq,
             coalesce((select sum(p.amount_cents - coalesce(p.refunded_cents, 0)) from payments p where p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')), 0)::int as queda
        from operations o where o.kind = 'appointment' and o.status = 'confirmed' and ${LA_TIENE_EL_EQUIPO} and ($1::text is null or o.number = $1) and ((o.scheduled_at > now() - interval '60 days' and o.scheduled_at < now()) or o.details #>> '{sm,pide}' is not null)
         and not exists (select 1 from money_alerts m left join lateral (select n.action, n.at from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1) u on true
@@ -88,7 +85,6 @@ export async function pasarAlEquipo(a: Avisos, numero: string | null): Promise<v
     }
     const que = x.no && !x.pide ? { es: `el negocio dice que no se hizo${x.si ? " y el cliente, que sí" : ""}`, en: `the business says it did not happen${x.si ? " and the customer says it did" : ""}` }
       : x.pide ? { es: `el negocio pide parar el trabajo. Dice: «${x.pide}»`, en: `the business asks to stop the work. It says: “${x.pide}”` }
-      : x.nadie ? { es: "el cliente dijo que no llegó nadie y el negocio, que sí estuvo; nadie ha dicho cómo terminó. Si no fue nadie, que el negocio la cancele: vuelve todo", en: "the customer said nobody came and the business says they were there; nobody has said how it ended. If nobody came, have the business cancel it: everything goes back" }
       : { es: "nadie ha dicho cómo terminó y tiene trabajo aprobado o empezado, una Ayuda o una disputa", en: "nobody has said how it ended and it has approved or started work, a Help request or a dispute" };
     const y = { monto: x.queda, negocio: x.biz, ciudad: x.city, detalle: {
       es: `${x.number}: ${que.es}. No se devuelve sola: habla con los dos y decide. ${x.queda ? `Pagado o retenido en la app: ${usd(x.queda)}.` : "No hay dinero en la app."} Si se hizo, que el negocio la marque y esta alerta se cierra sola. Al resolverla, la cita se cierra ${x.disputa ? "cuando el banco conteste la disputa" : "en menos de una hora"}: lo cobrado se queda como está y lo retenido se suelta.`,

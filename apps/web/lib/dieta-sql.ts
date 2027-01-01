@@ -23,4 +23,4 @@ export const CON_PLATO_DECLARADO = (par: string) => `('menu' = any(b.modules_on)
 /* Envío y tiempo: solo de quien lleva a domicilio hoy (su interruptor y la etiqueta de la categoría). Tiempo = lo que tarda en prepararlo más el camino, lo mismo que dice su página. */
 export const ENVIO = ["envio0", "llega30", "llega45"] as const;
 export const CON_ENVIO = (k: (typeof ENVIO)[number]) => `(b.filter_values @> array['delivery']::text[] and exists (select 1 from delivery_settings ds where ds.business_id = b.id and ds.delivery
-    and ${k === "envio0" ? "ds.fee_cents = 0 and coalesce((ds.tramos->0->>'fee')::int, 0) = 0" : `ds.prep_min + ds.travel_min <= ${k === "llega30" ? 30 : 45}`}))`;
+    and ${k === "envio0" ? "ds.fee_cents = 0" : `ds.prep_min + ds.travel_min <= ${k === "llega30" ? 30 : 45}`}))`;

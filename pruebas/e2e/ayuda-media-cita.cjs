@@ -88,7 +88,7 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     const bien = (r, m) => { if (r?.ok !== true) throw new Error(`${m}: ${JSON.stringify(r)}`); return r; }, malo = (r, re, m) => ok(r?.ok === false && re.test((r.msg ?? r.mensaje)?.es ?? r.mensaje ?? ''), `${m} («${(r?.msg ?? r?.mensaje)?.es ?? r?.mensaje ?? JSON.stringify(r)}»)`);
     const paso = (n, num, p) => accion(n.p, PASO, [n.id, num, p, null, null]);
     const pide = (num, reason, o = {}, p = c) => accion(p, PEDIR, [num, { reason, wants: 'rev', body: CUENTO, amount: null, fotos: [], ...o }]);
-    const contesta = (n, num, dec, monto = null, p = n.p) => accion(p, NEG, [n.id, num, dec, 'Tienes razón, disculpa.', monto, uuid(), ay(num, 'extract(epoch from updated_at)::text')]);
+    const contesta = (n, num, dec, monto = null, p = n.p) => accion(p, NEG, [n.id, num, dec, 'Tienes razón, disculpa.', monto, uuid()]);
     const dice = (num, que, p = c) => accion(p, RESPONDE, [num, que, uuid()]);
     const vis = servicio(H.id, 'visita', 8900), dia = servicio(A.id, 'diag', 8900), fijo = servicio(A.id, 'fijo', 10000);
     // Auto con depósito de $20 y $201 aprobados: $181 retenidos, trabajando.
@@ -163,7 +163,7 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     const Z = { id: BAR, p: await (await br.newContext(TEL)).newPage() }; await entrar(Z.p, '5705550166'); await Z.p.goto(B + `/panel/${BAR}/hoy`);
     const estado = (n) => op(n, `status || '|' || coalesce(status_detail, '-') || '|' || coalesce(cancel_reason, '-')`), vence = (n) => sql(`update help_requests set created_at = now() - interval '80 hours', respond_by = now() - interval '1 minute' where operation_id = ${deOp(n)}`);
     const pronto = cita(BAR, '', null, 4000, { dep: 1000, paso: null, hace: 20 }), casa = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1000, paso: null, dom: true });
-    malo(await pide(pronto, 'noatendio'), /30 minutos/, 'a los 20 minutos todavía no'); malo(await pide(casa, 'noatendio'), /No ha llegado nadie» se puede decir/, 'a domicilio, y sin «Llegué», no va por aquí');
+    malo(await pide(pronto, 'noatendio'), /30 minutos/, 'a los 20 minutos todavía no'); malo(await pide(casa, 'noatendio'), /30 minutos/, 'a domicilio no va por aquí');
     const b1 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); malo(await pide(b1, 'noatendio', {}, Eva.p), /no existe/, 'otra persona no'); malo(await pide(b1, 'quien'), /sigue abierta/, 'solo ese motivo'); bien(await pide(b1, 'noatendio'), 'pedir');
     ok(estado(b1) === 'confirmed|-|-' && salio(b1) === '0|0', 'no se devuelve solo'); malo(await contesta(Z, b1, 'alt', '5'), /puedes aceptar/, 'aquí no se propone un monto');
     dos = await Promise.all([contesta(Z, b1, 'ok'), contesta(Z, b1, 'ok')]); ok(dos.filter((y) => y?.ok).length === 1 && estado(b1) === 'cancelled|-|no_atendio' && salio(b1) === '1|1000' && op(b1, 'cancelled_by') === 'business', 'el negocio lo acepta (dos toques): cancelada y vuelven los $10, una vez');

@@ -12,12 +12,10 @@ import type { Bi } from "./confianza-comun";
 import { abrirCaso } from "./soporte";
 
 export type SeguridadCita = { puede: boolean; caso: string | null };
-const NUM = /^C-\d{1,10}$/, NUM_EVENTO = /^EP-\d{1,10}$/;
+const NUM = /^C-\d{1,10}$/;
 type Op = { id: string; ciudad: string; lado: "client" | "member"; abierta: boolean; caso: string | null };
 
 async function laCita(yo: string, numero: string): Promise<Op | null> {
-  // C-8b · La visita de un chef o de una barra sin alcohol (EP-…): quién puede y cuándo lo dice la base (catering_seguridad, 1485).
-  if (NUM_EVENTO.test(numero)) return (await qAcceso<Op>({ usuario: yo }, `select z.id::text, z.ciudad, z.lado, z.abierta, (select s.number from safety_reports r join support_cases s on s.id = r.support_case_id where r.operation_id = z.id and r.user_id = $1::uuid) as caso from catering_seguridad($1::uuid, $2) z`, [yo, numero])).rows[0] ?? null;
   if (!NUM.test(numero)) return null;
   return (await qAcceso<Op>({ usuario: yo },
     `select o.id::text, o.city_id as ciudad, case when o.user_id = $2::uuid then 'client' else 'member' end as lado,

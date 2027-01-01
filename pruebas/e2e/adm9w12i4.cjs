@@ -213,7 +213,7 @@ async function parteA() {
     ok((await LIB.terminosDe(S, fijoU, "1'; drop")).filas.length === 20 && (await LIB.terminosDe({ ...S, puede: (a) => a === 'dlv' }, fijoU, null)) === null, 'un cursor raro se ignora; sin «Transacciones › ver», nada');
 
     console.log('\n7. «VIAJES · N» de Ganancias cuenta el total, no los que caben');
-    const G = cargar('apps/web/lib/repartidor-ganancias.ts', { './propina-despues': { propinasDelRepartidor: async () => [] }, './db': B, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './repartidor-dinero': { miSaldo: RD.miSaldo, movimientos: RD.movimientos }, './repartidor-terminos': { terminosDeInvitacion: async () => null } });
+    const G = cargar('apps/web/lib/repartidor-ganancias.ts', { './db': B, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './repartidor-dinero': { miSaldo: RD.miSaldo, movimientos: RD.movimientos }, './repartidor-terminos': { terminosDeInvitacion: async () => null } });
     const dos = await G.viajesContados(uIndep);
     ok(dos === 2 && (await G.viajesContados(otroUsuario)) === 0 && (await G.viajesContados('no-es-uuid')) === 0, `con dos viajes entregados (la ida de la sección 3 y el de la 5): 2; de otra persona o un id raro: 0 (${dos})`);
     const t0 = Date.now();

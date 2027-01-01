@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "../admin";
 import { caso as casoCola } from "../admin-colas";
-import { motivoAyuda, quiereAyuda, rubroMotivo } from "../ayuda-motivos";
+import { motivoAyuda, quiereAyuda } from "../ayuda-motivos";
 import { AYUDA_DE } from "../colas";
 import { db } from "../db";
 const ES = (es: string, _en: string) => es; // el contexto del copiloto va en español: los rótulos por E2 salen con su texto en español
@@ -146,7 +146,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   const lang: Lang = u?.lang === "en" ? "en" : "es", nombre = paraModelo(String(h.quien ?? "").split(" ")[0] ?? "", 40);
   const negocio = k.negocio?.name ? paraModelo(k.negocio.name, 80) : "";
   const tipo = KIND[h.k] ?? { es: "operación", en: "transaction" }, numero = `${/^\d/.test(h.num) ? "#" : ""}${h.num}`;
-  const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : rubroMotivo(h.reason, h.casa, h.rub));
+  const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub);
   const quiere = h.k === "order" && h.wants === "devolver" && !h.items.length ? "Que le devuelvan el dinero del pedido" : h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
   // P-2b · Un encargo se hizo para una fecha: no se repone. El borrador lo sabe y no promete otro.
   const encargo = h.k === "order" && !!h.encargo;

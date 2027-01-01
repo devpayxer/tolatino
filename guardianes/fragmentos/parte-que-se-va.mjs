@@ -109,7 +109,7 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   // (5b) Todo motor traduce el «no» de la base: cada función que hace nacer una operación o la acepta. Lo retenido se suelta antes de contestar.
   const TRADUCE = /textoParteFuera\(|sinParte\(/, NACE = /insert into operations \(/, ACEPTA = /update operations\b[^`]*\bconfirmed_at = (?:now\(\)|coalesce\(confirmed_at|case when \$2(?:::text)? = '(?:confirmed|accepted)')/;
   // Estas las traduce quien las llama: la función que lo hace, por su nombre.
-  const POR = { "planes.ts:crearVisita": "visitaSiDeja", "semana-cobro.ts:guardarPedido": "terminar" /* C-10 · ya cobrado y sin pedido: terminar lo devuelve entero */, "mesa-qr-cobro.ts:anotar": "terminar" /* C-11b · igual: ya cobrado, vuelve entero */ }, CON = { "boletos-despues.ts:darCortesia": "atrapa(", "reparto-envios.ts:crearEnvio": "atrapa(" };
+  const POR = { "planes.ts:crearVisita": "visitaSiDeja", "semana-cobro.ts:guardarPedido": "terminar" /* C-10 · ya cobrado y sin pedido: terminar lo devuelve entero */ }, CON = { "boletos-despues.ts:darCortesia": "atrapa(", "reparto-envios.ts:crearEnvio": "atrapa(" };
   for (const f of archivos.filter((x) => x.startsWith(`${L}/`) && x.endsWith(".ts"))) {
     const t0 = sinComent(f), corto = f.slice(L.length + 1);
     if (!NACE.test(t0) && !ACEPTA.test(t0)) continue;

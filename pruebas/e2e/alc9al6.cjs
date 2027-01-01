@@ -72,7 +72,7 @@ const ID = cargar('apps/web/lib/alcohol-id.ts', { './acceso-db': AC, './alcohol-
 let AE = null, RP = null, caer = false;
 const aeNom = { __esModule: true, motivoEntrega: (...a) => AE.motivoEntrega(...a), volverConAlcohol: (...a) => AE.volverConAlcohol(...a) };
 const config = { valor: async (k) => ({ entrega_codigo_intentos: 5, oferta_seg: 60, rep_mensajes_max: 20 })[k] ?? 30, valores: async () => ({}), cfgSql: (k) => `cfg_int('${k}')` };
-RP = cargar('apps/web/lib/repartidor.ts', { './recibe-otra': { recibeDelReparto: async () => new Map() }, './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(DA, P, AC), './repartidor-pase': require('../lib/pase-real.cjs')(DA), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
+RP = cargar('apps/web/lib/repartidor.ts', { './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(DA, P, AC), './repartidor-pase': require('../lib/pase-real.cjs')(DA), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
   './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
   './alcohol-entrega': aeNom });
 const rpNom = { __esModule: true, liquidarVueltaMercado: async (id) => { if (caer) { caer = false; throw new Error('el proceso cayó'); } return RP.liquidarVueltaMercado(id); } };

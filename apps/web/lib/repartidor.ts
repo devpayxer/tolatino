@@ -222,7 +222,6 @@ export type EntregaRep = {
   delCliente: { kind: string; body: string | null }[]; // 9w-con · lo que el cliente le escribió (llave de frase o texto), lo más nuevo primero
   /* 9al-6 · Lleva alcohol: se revisa la identificación en la puerta (nunca se deja en la puerta: entrega.drop siempre «mano»); revisionOk = hay una
      revisión «ok» de ESTE repartidor sin un «no» después (la base decide al «Entregado»); vuelta = ya avisó que vuelve con él a la tienda. */
-  recibe: { nombre: string; telefono: string | null; nota: string | null } | null; // C-7a · es para otra persona
   alcohol: boolean; revisionOk: boolean; vuelta: boolean;
   cobroPorAclarar: boolean; // 0829 · otra persona ya marcó el cobro y el negocio lo aclara: no se le pide cobrar (efectivo: null, sin estar pagado)
 };
@@ -255,8 +254,6 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
         and (o.status = 'confirmed' and ${encargoEnSuDiaSql("o")} or (o.status = 'done' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date))
       order by (o.status = 'confirmed') desc, o.ready_at nulls last, o.id desc limit 50`, [userId, numero ?? null]);
   const h = (v: string | null) => { if (!v) return null; const [a = 0, m = 0] = v.split(":").map(Number); return `${a % 12 || 12}:${String(m).padStart(2, "0")} ${a < 12 ? "AM" : "PM"}`; };
-  // C-7a · Para otra persona: a quién buscar y su teléfono, solo mientras lo lleva.
-  const otra = r.rows.some((x) => x.status === "confirmed" && !x.mercado) ? await (await import("./recibe-otra")).recibeDelReparto(userId) : new Map<string, { nombre: string; telefono: string | null; nota: string | null }>();
   const espera = r.rows.some((x) => x.status === "confirmed" && x.pay_mode === "app") ? await (await import("./pedido-sin-cobro")).esperanPago(userId) : new Set<string>();
   return r.rows.map((x) => {
     const to = x.det?.to ?? {}, eta = x.det?.eta, win = x.mercado && x.franja && typeof x.det?.window_end === "string" ? `${h(x.franja)}–${h(x.det.window_end)}` : null; // 9n · la franja que eligió el cliente del mercado
@@ -266,7 +263,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
       calle: to.street ?? null, apto: to.apt ?? null, zip: to.zip ?? null, mi: to.mi ?? null,
       entrega: x.det?.drop ? (x.alcohol ? { ...x.det.drop, drop: "mano" } : x.det.drop) : null,
       lineas: x.lineas.map((l) => ({ q: l.q, name: l.name, lb: l.lb == null ? null : Number(l.lb) })), total: x.total_cents, propina: x.tip_cents, efectivo: x.pay_mode === "entrega" && !x.aclarar ? x.total_cents : null, cobroPorAclarar: x.aclarar, pagado: x.pay_mode === "app", sinCobrar: x.pay_mode === "app" && !x.mercado && ["held", "released"].includes(x.pay_status ?? ""),
-      espera: espera.has(x.number), recibe: otra.get(x.number) ?? null,
+      espera: espera.has(x.number),
       stage: x.stage ?? "accepted", status: x.status, listo: h(x.listo), llega: win ?? (eta ? `${h(`${Math.floor(eta.d1 / 60)}:${eta.d1 % 60}`)}–${h(`${Math.floor(eta.d2 / 60)}:${eta.d2 % 60}`)}` : null),
       llegue: x.llegue, at: x.at, empezo: x.empezo,
       pideRecogida: x.pide_rec, recogido: x.recogido, pidePrueba: x.pide_prueba || x.pide_ubic, pruebaUbicacion: x.pide_ubic, ...(x.enc ? { pidePrueba: true } : {}), /* P-2b · un encargo, siempre */ codigoAgotado: x.agotado, mensajes: x.mensajes, foto: x.foto,

@@ -12,7 +12,6 @@ const SIN_MIRAR = {
   "fogon.ts": "F-2: el carrito de una venta con fecha se bloquea y se convierte en pedido una vez (fogon_vender)",
   "medida.ts": "C-7c · el pedido de precio se bloquea y pasa a pagado una vez (medida_pagar); el segundo recibe ese pedido",
   "semana-cobro.ts": "C-10 · la semana de cada quien se bloquea y pasa a cobrada una vez (semana_cobrada, operation_id único); el segundo recibe esa",
-  "mesa-qr-cobro.ts": "C-11b · el pago de la mesa se bloquea y pasa a pagado una vez (mesa_pagos, operation_id único); el segundo recibe ese número",
   "boletos-despues.ts": "una cortesía la da el equipo del evento, sin dinero y con su tope bajo candado; no trae clave de envío",
   "solicitudes.ts": "la respuesta aceptada se bloquea y se usa una vez",
 };

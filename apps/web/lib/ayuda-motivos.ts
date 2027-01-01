@@ -38,7 +38,7 @@ const BASE = (E2: EF): Record<string, string> => ({
   monto: E2("El cobro no es el que vio", "The charge is not what they saw"), sinbol: E2("Pagó y no tiene sus boletos", "Paid and has no tickets")
 });
 const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
-  hogar: { nollego: E2("Sí estaba en casa", "They were home"), noatendio: E2("No ha llegado nadie", "Nobody has come") }, // noatendio en Auto a domicilio se dice igual: quien lo muestra pasa «hogar» (rubroMotivo)
+  hogar: { nollego: E2("Sí estaba en casa", "They were home") },
   salud: { cobro: E2("Le cobraron algo que no dijeron", "Charged something not mentioned"), espera: E2("Esperó mucho más de lo que dijeron", "Waited much longer than stated") },
   pro: { cobro: E2("Cobró más de lo acordado", "Charged more than agreed") },
   merc: { tarde: E2("Llegó tarde", "Arrived late"), caja: E2("No cobraron el precio del estante", "Did not charge the shelf price"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue") },
@@ -55,8 +55,6 @@ const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
   trans: { cobro: E2("Cobró más del precio cerrado", "Charged more than the fixed price"), tarde: E2("Salió o llegó muy tarde", "Left or arrived very late"), nollego: E2("No pasó a recogerlo", "Did not pick them up") }
 });
 /* E2 es el de quien lo muestra (el de la pantalla; en el servidor, (es) => es): el texto sale por E2 y entra al catálogo del CMS. Lo que se guarda es la clave (k), nunca el texto. */
-/* «No me atendieron» en una visita a domicilio es «No ha llegado nadie», también en Auto. */
-export const rubroMotivo = (k: string, casa: boolean, rubro?: string | null): string | null => (k === "noatendio" && casa ? "hogar" : rubro ?? null);
 export const motivoAyuda = (E2: EF, k: string, rubro?: string | null): string => POR_RUBRO(E2)[rubro ?? ""]?.[k] ?? BASE(E2)[k] ?? BASE(E2).otro!;
 /* Lo que pide (corr/rev/avis/seg/fin, o como se guarda: reponer/devolver/avisar/seguro/terminar). */
 const QUIERE = (E2: EF): Record<string, string> => ({

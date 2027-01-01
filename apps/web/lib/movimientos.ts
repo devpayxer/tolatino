@@ -22,7 +22,6 @@ const RUTA: Record<string, (n: string) => string> = {
 /* Los tipos sin enlace, cada uno con su razón. Los patrocinios los paga un negocio (sponsorship_payments): no son movimientos de la persona. */
 export const SIN_PANTALLA: Record<string, string> = {
   shipment: "el envío lo pide un negocio y se sigue en su panel: la persona no tiene pantalla de esa orden",
-  dine_in: "lo pagado desde el QR de la mesa (C-11b): la cuenta de la mesa todavía no tiene pantalla para la persona; al conectarla, pasa a RUTA",
   quote: "ningún camino de la app crea hoy operaciones de este tipo",
 };
 

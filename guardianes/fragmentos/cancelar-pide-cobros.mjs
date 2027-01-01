@@ -39,7 +39,6 @@ const MOTORES = [
   [I, "cancelarInscNegocio", "acciones-insc.ts", "cancelarInscNegocio"], [I, "cancelarGrupo", "acciones-insc.ts", "cancelarGrupo"],
   [W + "lib/viajes.ts", "cancelarSalida", "acciones-viajes.ts", "cancelarSalida"], [W + "lib/viajes.ts", "negocioCancela", "acciones-viajes.ts", "negocioCancela"], [W + "lib/fiestas-reservas.ts", "cancelarFechaNegocio", "acciones-fiesta.ts", "cancelarFechaNegocio"],
   [W + "lib/noche-reservas.ts", "cancelarNocheNegocio", "acciones-noche.ts", "cancelarNocheNegocio"], [W + "lib/evento-privado.ts", "cancelarEvpNegocio", "acciones-evento-privado.ts", "cancelarEvpNegocio"],
-  [W + "lib/catering-panel.ts", "cancelarCateringNegocio", "acciones-catering.ts", "cancelarCateringNegocio"], // C-8a
   [W + "lib/envios-cancelar.ts", "cancelarEnvioConDevolucion", "acciones-envios.ts", "cancelarEnvioConDevolucion"],
 ];
 const cuerpo = (t, n) => { const i = t.indexOf(`function ${n}(`); if (i < 0) return ""; const j = t.slice(i + 10).search(/\n(export |async function |function )/); return t.slice(i, j < 0 ? t.length : i + 10 + j); };

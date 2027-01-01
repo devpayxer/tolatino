@@ -86,7 +86,7 @@ export async function ponerPrecio(negocio: string, por: string, id: string, x: {
     const m = await tomar(c, negocio, id);
     if (!m) return NO_ES;
     if (m.version !== x.version || (m.estado !== "pidiendo" && m.estado !== "precio")) return CAMBIO;
-    const min = m.modo !== "delivery" ? 0 : pv.b.tramos?.length ? Math.min(...pv.b.tramos.map((y) => y.min)) : pv.b.min_order_cents; // C-7a · con envío por distancia, el más bajo: el precio lo pone el negocio, y la distancia solo cambia el envío
+    const min = m.modo === "delivery" ? pv.b.min_order_cents : 0;
     if (min && x.cents < min) return no(`Tú llevas a domicilio desde ${usd(min)}. Pon ese precio o más, o cambia tu mínimo en Entrega.`, `You deliver from ${usd(min)}. Set that price or more, or change your minimum in Delivery.`);
     // El mismo precio que ya está puesto (dos toques): no se repite ni se avisa otra vez.
     const ya = (await c.query<{ id: string }>(`select v.id::text from medida_precio_vigente($1::uuid) v join medida_datos d on d.medida_id = $1::uuid where v.cents = $2 and coalesce(d.incluye, '') = $3`, [id, x.cents, t.nota ?? ""])).rows[0];

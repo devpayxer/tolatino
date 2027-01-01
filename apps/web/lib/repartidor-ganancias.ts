@@ -1,6 +1,5 @@
 import "server-only";
 import { db } from "./db";
-import { propinasDelRepartidor } from "./propina-despues";
 import { KIND_REPARTO, propinaRealSql, propinaSinEntregar } from "./reparto-comun";
 import { EN_REVISION, miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
@@ -92,8 +91,6 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
     `select d.business_id as id, to_char((o.cancelled_at at time zone c.timezone), 'YYYY-MM-DD') as dia, 0 as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas, 0 as acordado, 0 as sin
        from operations o join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
       where d.user_id = $1::uuid and d.kind = 'fixed' and o.kind in ${KIND_REPARTO} and ${propinaSinEntregar} and o.cancelled_at >= now() - interval '9 days' group by 1, 2`, [userId])).rows);
-  // C-7a · La propina que alguien dejó después, el día en que se cobró: entera suya; no cuenta como entrega (lib/propina-despues.ts).
-  fijoOps.rows.push(...(await propinasDelRepartidor(userId)).map((x) => ({ ...x, entregas: 0, acordado: 0, sin: 0 })));
   const dias = new Map(porDia.rows.map((r) => [r.dia, r]));
   const suma = (desde: string): Resumen => porDia.rows.filter((r) => r.dia >= desde && r.dia <= H.hoy).reduce((a, r) => ({ pago: a.pago + r.pago, propinas: a.propinas + r.propinas, total: a.total + r.pago + r.propinas, viajes: a.viajes + r.viajes }), { ...CERO });
   // Los últimos 7 días, de más viejo a hoy (un día sin nada vale 0).

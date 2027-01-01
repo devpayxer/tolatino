@@ -144,12 +144,6 @@ const suelto = async (uid, n, efectivo) => R.pasoRepartidor(uid, n, 'entregado',
       ok(x[0].sigue === 2300 && x[1].sigue === null && (await corte(A)).debe === 2300, 'el de antes sigue: $23', x); ok(/\$20(\.00)? que dijiste después no cuentan; sigue lo ya decidido, \$23/.test(b) && !/no lo cobraste/.test(b), 'y el aviso lo dice con su cifra', b); }
     { const A = await reparte('Quino'); n = await nuevo(A.d); await paga(n, 2300); await suelto(A.u, n, 1500); await decide((await ult(n)).id, 'no_cobro'); x = (await CT.misCobrosTarde(A.u))[0]; ok(x.sigue === 2300, 'también si lo de antes es el cobro de siempre', x); }
     { const A = await reparte('Rita'); n = await nuevo(A.d); await quita(n); await suelto(A.u, n, 2300); await decide((await ult(n)).id, 'no_cobro'); x = (await CT.misCobrosTarde(A.u))[0]; const b = JSON.stringify(await aviso(A.u)); ok(x.sigue === null && /no lo cobraste/.test(b), 'sin nada decidido antes: que no lo cobró, como siempre', [x, b]); }
-
-    console.log('11 · El cierre del día: solo lo decidido de los pedidos del dueño de hoy');
-    { const S11 = async (u) => (await CT.efectivoDecidido(B, null, u)).length, t = await S11(false); ok(t > 0 && await S11(true) === t, 'sin cambio de dueño, todo', t);
-      const U2 = await q(`select u.id::text from users u where u.purged_at is null order by u.created_at desc, u.id limit 2`); await mueve((c) => c.query(`update businesses set owner_user_id = $2::uuid where id = $1`, [B, U2[1].id]));
-      await q(`insert into business_owner_changes (business_id, from_owner, to_owner) values ($1, $2::uuid, $3::uuid)`, [B, U2[0].id, U2[1].id]);
-      ok(await S11(true) === 0 && await S11(false) === t, 'tras el cambio, lo de los pedidos de antes no; el corte sigue igual', [await S11(true), await S11(false)]); }
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack?.slice(0, 1500)); }
   finally { await mueve((c) => c.query(`update operations set status = 'cancelled', cancelled_at = now() where business_id = $1 and status = 'confirmed'`, [B])).catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(`\n${checks - fallas}/${checks} comprobaciones${fallas ? ` · ${fallas} fallas` : ''}`);

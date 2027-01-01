@@ -11,8 +11,6 @@ const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas
 const GARANTIA = "visita-garantia.ts";
 // C-10 · Los pedidos de la comida por semana nacen de un plan: el tope se pregunta al apuntarse (semana.ts), una vez; cada semana, un solo pedido por persona (guardián semanaUnSoloCobro).
 const SEMANA = "semana-cobro.ts";
-// C-11b · Lo que se paga en una mesa no es una solicitud: nace ya cobrado. Lo que se pide lo frena la base: una ronda sin contestar por persona y 60 por cuenta (1490).
-const MESA = "mesa-qr-cobro.ts";
 const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1,
   "noche-reservas.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
@@ -25,14 +23,10 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
   for (const f of archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x))) {
     const t = sinComent(f), n = (t.match(INSERTA) ?? []).length, k = f.startsWith(L) ? f.slice(L.length) : f;
     if (!n || Object.hasOwn(CITAS, k)) continue;
-    if (k === GARANTIA || k === SEMANA || k === MESA) continue;
+    if (k === GARANTIA || k === SEMANA) continue;
     const van = sinTope(t), dice = TODAVIA_SIN_CONECTAR[k] ?? 0;
     if (van > dice) falla(G, f, 0, `guarda ${van} operación(es) sin pasar por el tope y la lista declara ${dice}: llama antes a topePersona (lib/tope-persona.ts); la lista no crece`);
     if (van < dice) falla(G, f, 0, `ya pasa por el tope: baja su número en TODAVIA_SIN_CONECTAR de ${dice} a ${van} (con 0, sácalo)`);
-  }
-  if (existsSync(L + MESA)) {
-    const mq = sinComent(L + MESA), ro = ultimaFn("mesa_rondas_antes") ?? "";
-    if ((mq.match(INSERTA) ?? []).length !== 1 || !/'dine_in', [^`]*'done', [^`]*'captured', /.test(mq) || !ro.includes("r.estado = 'nueva') >= 1 then raise") || !ro.includes("if new.n > 60 then raise")) falla(G, L + MESA, 0, "el pago de una mesa nace ya cobrado y en un solo lugar, y las rondas tienen su tope en la base");
   }
   if (existsSync(L + SEMANA)) {
     const sc = sinComent(L + SEMANA), se = sinComent(`${L}semana.ts`), a = se.slice(se.indexOf("export async function apuntarse(")), i = a.indexOf('const t = await topePersona(c, uid, { id: v.b.id, name: v.b.name }, "order");\n    if (t) return { ok: false, msg: t };'), j = a.indexOf("insert into semana_clientes");

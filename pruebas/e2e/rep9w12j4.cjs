@@ -43,7 +43,7 @@ async function parteA() {
     const envioNegocio = async () => { const x = await nuevo({ userId: pide, negocio: NEG }, { tipo: 'deliver', paga: 'business' }); if (!x.ok) throw new Error(`envío: ${x.msg.es}`); const [l] = await tramos(x.id); return { ...x, leg: l.id }; };
 
     console.log('\n1. «Ver todos»: los viajes por cursor');
-    const G = cargar('apps/web/lib/repartidor-ganancias.ts', { './propina-despues': { propinasDelRepartidor: async () => [] }, './db': B, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './repartidor-dinero': { miSaldo: RD.miSaldo, movimientos: RD.movimientos }, './repartidor-terminos': { terminosDeInvitacion: async () => null } });
+    const G = cargar('apps/web/lib/repartidor-ganancias.ts', { './db': B, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './repartidor-dinero': { miSaldo: RD.miSaldo, movimientos: RD.movimientos }, './repartidor-terminos': { terminosDeInvitacion: async () => null } });
     const t0 = Date.now();
     for (let i = 0; i < 13; i++) { const m = await mandao(); const c = await abrir(m.id, m.leg); if (!c.ok) throw new Error(c.msg.es); await recorrer(m.leg, indep, uIndep, 'door'); }
     const todos = await G.viajesDe(uIndep, 50), ids = todos.map((v) => v.id);

@@ -203,9 +203,9 @@ export function alcoholVentaDecidida({ readFileSync, readdirSync, existsSync, fa
   if (!p.includes('${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok') || !p.includes('s.visible ${VENTA_NEGOCIO_SQL("$1")}') || !p.includes("nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null,"))
     falla(G, P, 0, "(venta) el menú (menuPublico y crearPedido) no deja pedir lo de solo en la tienda ni el alcohol que la base no vende");
   // El cupón: su base es lo que no es alcohol; el impuesto del alcohol no se rebaja.
-  if (!p.includes("const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.total, 0);") || !p.includes("const r = await cuponDe(c, b.id, p.cupon, userId, baseCupon);")
-    || (p.match(/cuponDe\(/g) ?? []).length !== 1 || !p.includes("const impNoAlcohol = impuestoDeGrupo(L.filter((x) => !x.it.es_alc).map((x) => ({ c: x.total, pct: x.tax })));")
-    || !p.includes("const impAlcohol = impuestoDeGrupo(L.filter((x) => x.it.es_alc).map((x) => ({ c: x.total, pct: x.tax })));") || !p.includes("const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;"))
+  if (!p.includes("const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.unit * x.q, 0);") || !p.includes("const r = await cuponDe(c, b.id, p.cupon, userId, baseCupon);")
+    || (p.match(/cuponDe\(/g) ?? []).length !== 1 || !p.includes("const impNoAlcohol = impuestoDeGrupo(L.filter((x) => !x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));")
+    || !p.includes("const impAlcohol = impuestoDeGrupo(L.filter((x) => x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));") || !p.includes("const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;"))
     falla(G, P, 0, "(venta) el cupón toma solo lo que no es alcohol (su base, su compra mínima y el impuesto que rebaja)");
   if (!/if \(conAlcohol && modo === "delivery" && p\.entrega && typeof p\.entrega === "object" && p\.entrega\.drop === "puerta"\)/.test(cuerpo(p, "crearPedido")))
     falla(G, P, 0, "(venta) un pedido con alcohol no se deja en la puerta (en la mano, con la identificación)");

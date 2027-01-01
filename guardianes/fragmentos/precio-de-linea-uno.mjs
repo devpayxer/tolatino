@@ -10,6 +10,7 @@ import { readdirSync } from "node:fs";
 export const NOMBRE = "precioDeLineaUno";
 const W = "apps/web", LM = `${W}/lib/linea-menu.ts`, CB = `${W}/lib/combos.ts`, CG = `${W}/lib/combo-grupos.ts`, AC = `${W}/app/panel/acciones-combo.ts`, MIG = "packages/db/migrations";
 const DEUDA = {
+  [`${W}/lib/pedir.ts`]: "el pedido (pieza 9)",
   [`${W}/app/(app)/n/[id]/MenuCliente.tsx`]: "la hoja del plato y el carrito (pieza 9)",
   [`${W}/app/panel/Menu.tsx`]: "«con sus opciones obligatorias va de… a…» del editor del plato",
 };
