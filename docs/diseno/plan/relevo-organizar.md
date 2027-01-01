@@ -67,7 +67,7 @@ Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer despu�
 
 ## Lo que el diseño nuevo no dibuja (hallado en el paquete 24, 1 ene; LV: quitar algo necesita el OK del fundador)
 Hoy en el barrio: la etiqueta del tipo, «1/3» y la pestaña «Conversación» (teléfono). Novedades de la ficha: «quedan N h». Muro: «Fijada». Ajustes: la nota «SOLO EN LA APP». Apartados: «Cómo llegar» y «Ver el negocio» ya no salen en la lista (sí al abrir el apartado). Recomendado: volver a ponerlas, con las piezas aprobadas. Sin comprobar en pantalla por esta sesión.
-Para el paquete 25: los demás avisos con fecha en números (`reservas`, `mesa-garantia`, `mesa-espera`, `total-escrito`, `ayuda-compra`, `canales/barrido`, `chofer`, `evt-liquidacion`, `evt-admin`, `comision-aviso`, y el historial de la cita); un negocio de cajas dice «incluye lo que dice cada viaje».
+Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos con fecha en números (`reservas`, `mesa-garantia`, `mesa-espera`, `total-escrito`, `ayuda-compra`, `canales/barrido`, `chofer`, `evt-liquidacion`, `evt-admin`, `comision-aviso`, y el historial de la cita); un negocio de cajas dice «incluye lo que dice cada viaje».
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
 - Catering y chef: en el plan gratis un evento cuenta al pedirse y se descuenta si no se acepta · cancelar tarde una visita ya cobrada pierde solo el % de depósito acordado · 24 h para pagar con otra tarjeta si el resto no pasa · con el resto pagado no hay cambios · se pide a un negocio a la vez, hasta 3 abiertas · la propuesta vale 5 días · propina después, hasta 7 días.
