@@ -215,10 +215,10 @@ const casos = [
   // (revisión de 8d7d0c1) · El primer aviso de la cita y sus hermanos en el idioma de quien los recibe; la regla del dinero con su signo y su cero.
   ["avisoNegUnIdioma", "cita nueva: el servicio solo en español", 'apps/web/lib/citas.ts', "coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as svc_en,", "'' as svc_en,"],
   ["avisoNegUnIdioma", "cita nueva: « con Ana» solo en español", 'apps/web/lib/citas.ts', "{ es: ` con ${o.con.split(\" \")[0]}`, en: ` with ${o.con.split(\" \")[0]}` }", "` con ${o.con.split(\" \")[0]}`"],
-  ["avisoNegUnIdioma", "cita nueva: el día sin su MM/DD", 'apps/web/lib/citas.ts', "to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char", "to_char"],
-  ["avisoNegUnIdioma", "cita de salud: el día sin su MM/DD", 'apps/web/lib/citas-salud.ts', "'FMMM/FMDD') as dia_en, ", "'FMDD/FMMM') as dia_en, "],
+  ["avisoNegUnIdioma", "cita nueva: el día solo en español", 'apps/web/lib/citas.ts', 'o.dom), dia, hora: o.hora, con, min', 'o.dom), dia: dia.es, hora: o.hora, con, min'],
+  ["avisoNegUnIdioma", "cita de salud: el día solo en español", 'apps/web/lib/citas-salud.ts', '"biz_sal_cita", { dia: diaBi(o.ymd),', '"biz_sal_cita", { dia: diaBi(o.ymd).es,'],
   ["avisoNegUnIdioma", "cita de oficina: « con Ana» en español", 'apps/web/lib/citas-pro.ts', "{ es: ` con ${primerNombre(o.con)}`, en: ` with ${primerNombre(o.con)}` }", "` con ${primerNombre(o.con)}`"],
-  ["avisoNegUnIdioma", "mesa: el día sin su MM/DD", 'apps/web/lib/avisos.ts', "'FMMM/FMDD') as dia_en, ", "'FMDD/FMMM') as dia_en, "],
+  ["avisoNegUnIdioma", "mesa: el día solo en español", 'apps/web/lib/avisos.ts', 'dia: diaBi(o.ymd), hora: o.hora, alt: a', 'dia: diaBi(o.ymd).es, hora: o.hora, alt: a'],
   ["avisoNegUnIdioma", "chofer: el día solo DD/MM", 'apps/web/lib/chofer.ts', "'MM/DD') as dia_en,", "'DD/MM') as dia_en,"],
   ["avisoNegUnIdioma", "solicitudes: el servicio de la pregunta solo en español", 'apps/web/lib/solicitudes.ts', "coalesce(nullif(form#>>'{svc,en}', ''), form#>>'{svc,es}', '') as e", "form#>>'{svc,es}' as e"],
   ["avisoNegUnIdioma", "solicitudes: reenviar lee el servicio solo en español", 'apps/web/lib/solicitudes.ts', "coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en,", ""],

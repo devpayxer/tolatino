@@ -198,7 +198,7 @@ const limpiar = () => {
   if (comNuevo) { await pv.goto(B + '/comunidad'); await clic(pv.getByRole('button', { name: 'Hoy en el barrio' }).or(pv.getByRole('link', { name: 'Hoy en el barrio' }))); await pv.waitForURL(/\/comunidad\/hoy/); ok(true, 'de la Conversación a Hoy en el barrio'); }
   else ok(await contiene(pv, 'Conversación'), 'pestañas del módulo: Conversación · Hoy en el barrio');
   const pvd = await esc(); await entrar(pvd, VA); await pvd.goto(B + '/comunidad'); await pvd.getByText('arreglan zapatos').first().waitFor();
-  ok(comNuevo ? await contiene(pvd, 'Conversación Hoy Tabla') : await contiene(pvd, 'Hoy en el barrio'), 'escritorio: Hoy en el barrio en la navegación del módulo'); await shot(pvd, 'c5e-muro-oficial-d.png');
+  ok(comNuevo ? await espera(async () => /conversación\s+hoy\s+tabla/i.test(await texto(pvd))) : await contiene(pvd, 'Hoy en el barrio'), 'escritorio: Hoy en el barrio en la navegación del módulo'); await shot(pvd, 'c5e-muro-oficial-d.png');
 
   // ── 6 · Inicio y Negocios con datos reales ──
   await g.goto(B + '/'); await g.locator(`[data-hoy="${CAFE}"]`).first().waitFor();
