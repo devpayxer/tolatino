@@ -5,7 +5,7 @@ Hecho el 1 ene 2027 (decisión NI). Mobbin iOS y el buscador sobre la ayuda ofic
 **Cómo leer.** «[v]» = pantallas vistas en Mobbin; «[b]» = por resumen del buscador, no visto; «no visto» = no apareció en lo buscado (no quiere decir que no exista).
 Estados: **TENEMOS** · **A MEDIAS** · **PLAN** (dibujado o en plan; incluye motor hecho, apagado y sin pantalla) · **FALTA** (no lo encontré en código ni en planes) · **NO** (decidido no, o para después).
 
-**Totales (118 procesos):** TENEMOS 54 · A MEDIAS 16 · PLAN 13 · FALTA 24 · NO 11.
+**Totales (118 procesos):** TENEMOS 54 · A MEDIAS 16 · PLAN 14 · FALTA 23 · NO 11.
 Varias pantallas de TENEMOS son las del dibujo nuevo (interruptor `cliente.limpio`, encendido en el sandbox y apagado en producción). Lo que depende de un interruptor no se probó encendido: aquí se miró el código, no el navegador.
 Rutas: `A/` = `apps/web/app/(app)/`, `L/` = `apps/web/lib/`, `E/` = `apps/web/app/entrar/`. Planes: `c3` = `comida-parte-3.md`, `c4` = `comida-parte-4.md`.
 
