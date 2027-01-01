@@ -1,0 +1,74 @@
+/* Urgencias: pedir ayuda ahora, en la casa o en la carretera, y seguir a quien viene */
+import React, { useState, useEffect } from 'react';
+import { Ic, Est, Img, $$, neg, Ata, CALLES } from './app.jsx';
+import { Fp } from './pago.jsx';
+import { Marco, Vac } from './cuenta.jsx';
+import { URG, VAUTO, DIREC } from './cot.js';
+import { NEG } from './datos.js';
+import { Fotos, MiCarro, MiCasa, M$, Momento, ponC } from './cot.jsx';
+
+const Avi911 = ({ a, auto }) => <div className="peli"><p><Ic n="rayo" s={20} ll /><b>{auto ? 'Si hay heridos o el carro estorba, llama primero al 911.' : 'Si huele a gas, hay chispas o humo, sal de la casa y llama al 911.'}</b></p><div><button className="b1" onClick={() => a.avisa('Llamando al 911')}>Llamar al 911</button></div></div>;
+const Directo = ({ a, t, nota }) => { const l = [...(t === 'cerr' ? [] : NEG).filter((n) => n.em && (t === 'auto') === (n.cat === 'autos')).map((n) => [n.n, n.mi, n.f, n.r]), ...DIREC[t].map((x) => [...x, '', 0])].sort((x, y) => x[1] - y[1]).slice(0, 5); return <section className="blq"><div className="st"><h2>Llama directo</h2></div><p className="gris baj">{nota || 'Atienden a toda hora. El precio y cuánto tardan te lo dicen por teléfono.'}</p>{l.map(([n, mi, f, r]) => <button key={n} className="fcon" onClick={() => a.avisa('Llamando a ' + n)}>{f ? <Img n={f} className="cir fo" /> : <span className="cir"><Ic n="tienda" /></span>}<span><b>{n}</b><small>{r ? `${r}, a` : 'A'} {mi} mi</small></span><span className="b2">Llamar</span></button>)}</section>; };
+
+export function Urgencia({ a }) {
+  const [t, st] = useState(a.r.t || 'casa'), auto = t === 'auto', { s } = a, [q, sq] = useState(''), [r, sr] = useState(''), [x, sx] = useState(''), [en, sen] = useState(''), [de, sd] = useState(''), [fo, sfo] = useState([]), [car, sc] = useState(s.carroMio || 'Toyota Camry 2018'), [va, sv] = useState(false), u = q && URG[t][q], tel = /\d{3}\D?\d{3}\D?\d{4}/.test(x);
+  const ab = s.cots.find((o) => o.ty === 'em' && ['busc', 'acep', 'cam'].includes(o.e)), nadie = u && !u[2];
+  const falta = !q ? 'Escoge qué pasa' : tel ? 'Quita el teléfono del texto' : '';
+  const manda = () => a.conCuenta(() => { sv(true); setTimeout(() => a.cota({ num: `U-0${212 + s.cots.length}`, ty: 'em', sub: q, t, n: u[0], a: [VAUTO[q]], van: u[2], e: 'busc', dat: [['Dónde', s.dirs[s.dir].c + (s.dirs[s.dir].ap ? ', ' + s.dirs[s.dir].ap : '')], auto && ['Vehículo', car], r && [u[5].replace(/[¿?]/g, ''), r], x && ['Qué pasa', x], de && ['Lo llevan a', de]].filter(Boolean), fot: fo, cu: 'Ahora', salida: u[3], tope: u[4], sig: ['acep', 'cam', 'lleg'] }), 600); }, 'Entra para que sepan a quién van a ayudar.');
+  const bot = nadie ? <button className="gde" onClick={() => document.getElementById('dire5').scrollIntoView({ behavior: 'smooth', block: 'center' })}>Ver a quién llamar</button> : <button className="gde rojo" disabled={!!falta || va} onClick={manda}>{va ? 'Buscando' : falta || 'Pedir ayuda ahora'}</button>;
+  return <div className="pag pagr pid"><Ata a={a} t={auto ? 'Auxilio en carretera' : 'Emergencia en casa'} /><div className="dosc"><div className="izq"><Avi911 a={a} auto={auto} />
+    {ab && <button className="mia" onClick={() => a.ve('urgs', { num: ab.num })}><Ic n="rayo" ll /><span><b>Ya tienes una en camino</b><small>{ab.n}</small></span><Ic n="sig" s={20} /></button>}
+    <div className="dosb urgt" role="group"><button className={!auto ? 'si' : ''} onClick={() => { st('casa'); sq(''); }}>En casa</button><button className={auto ? 'si' : ''} onClick={() => { st('auto'); sq(''); }}>En la carretera</button></div>
+    <h2>¿Qué pasa?</h2><div className="urgq">{Object.entries(URG[t]).map(([k, v]) => <button key={k} className={q === k ? 'si' : ''} aria-pressed={q === k} onClick={() => { sq(k); sr(''); }}><Img n={v[1]} />{v[0]}</button>)}</div>
+    {u && !!u[2] && <div className="urgp" key={q}><span><b>{u[3] === u[4] ? M$(u[3]) : `${M$(u[3])} a ${M$(u[4])}`}</b><small>La salida, ya con el recargo de urgencia</small></span><span><b>{u[2]}</b><small>{u[2] === 1 ? 'puede ir ahora' : 'pueden ir ahora'}</small></span></div>}
+    {nadie && <><p className="nota av1">Ahora no hay nadie en la app para esto cerca de ti. Estos atienden a toda hora.</p><div id="dire5"><Directo a={a} t="cerr" /></div></>}
+    {!nadie && <>{u && u[5] && <div className="sino"><b>{u[5]}<em className="ln"> si quieres</em></b><div className="opps">{(q === 'gas' ? ['Regular', 'Diésel'] : ['Sí', 'No']).map((y) => <button key={y} className={'opp' + (r === y ? ' si' : '')} onClick={() => sr(r === y ? '' : y)}>{y}</button>)}</div></div>}
+      {auto ? <><h2>¿Dónde está el carro?</h2><div className="gru"><Fp i="pin" t={s.dirs[s.dir].c} d={`${s.dirs[s.dir].t}, PA ${s.dirs[s.dir].z}`} der={<span className="b2">Cambiar</span>} al={() => a.abre('direc', {})} /></div><MiCarro a={a} v={car} al={sc} op /></> : <MiCasa a={a} />}
+      {q === 'grua' && <label className="campo"><b>¿A dónde lo llevan?<em className="ln"> si quieres</em></b><input value={de} onChange={(e) => sd(e.target.value)} placeholder="Taller Hermanos Peña" /></label>}
+      <label className="campo"><b>Cuéntales<em className="ln"> si quieres</em></b><textarea className="tex" rows="2" maxLength="300" value={x} onChange={(e) => sx(e.target.value)} placeholder={auto ? 'Estoy en la esquina con las luces puestas' : 'Se reventó un tubo en el sótano'} /></label>{tel && <p className="err">Sin teléfonos. El que vaya ve el tuyo.</p>}
+      {!auto && <label className="campo"><b>Cómo entrar<em className="ln"> si quieres</em></b><input value={en} onChange={(e) => sen(e.target.value)} placeholder="Puerta del lado" /></label>}
+      <h2>Fotos<em className="ln"> si quieres</em></h2><Fotos v={fo} al={sfo} max={3} muestra={auto ? ['p-auxilio', 'p-bateria', 'v-llanta'] : ['plomero', 'v-bano', 'p-obra']} x="Ayuda a que traigan lo que hace falta." /></>}
+  </div><aside className="lado sal"><h2>Hoy no se cobra nada</h2><p className="gris">El primero que acepta, va. Ves su nombre, su precio y cuándo llega.</p>{u && !!u[2] && <div className="caja"><div className="kv"><span>La salida</span><b>{u[3] === u[4] ? M$(u[3]) : `Hasta ${M$(u[4])}`}</b></div><div className="kv"><span>Se paga</span><b>Al terminar</b></div></div>}<p className="gris leg">Si hace falta más trabajo, te dan el precio antes.</p><div className="solo-c">{bot}</div></aside></div><div className="barra solo">{bot}</div></div>;
+}
+
+/* ---------- La urgencia, momento a momento ---------- */
+const N = (o) => neg(o.a[0]).n;
+export const EMM = {
+  busc: (o) => ({ t: 'Buscando quién vaya', d: `Le avisamos a ${o.van || 2} ${o.van === 1 ? 'negocio' : 'negocios'}. Tienen 15 minutos.`, p: 'Buscando', c: 'av', n: 0 }),
+  acep: (o) => ({ t: 'Ya va alguien', d: 'Llega en unos 25 minutos.', p: 'Llega en 25 min', c: 'ok', n: 1 }),
+  cam: () => ({ t: 'Viene en camino', d: 'Llega en unos 12 minutos.', p: 'En camino', c: 'ok', n: 2 }),
+  lleg: (o) => ({ t: 'Ya llegó', d: `${N(o)} dice que está ahí.`, p: 'Llegó', c: 'ok', n: 3 }),
+  tarda: () => ({ t: '¿Ya llegó?', d: 'Debía llegar a las 11:20 AM.', p: 'No ha llegado', c: 'ro', n: 2 }),
+  solto: () => ({ t: 'Ese negocio canceló', d: 'Ya se la mandamos a los demás. No tienes que hacer nada.', p: 'Buscando otro', c: 'av', n: 0 }),
+  caro: () => ({ t: 'Quedan otros, más caros', d: 'Viste hasta $140. El que puede ir cobra $165.', p: 'Decide', c: 'av', n: 0 }),
+  nohab: (o) => ({ t: 'Dicen que no había nadie', d: `${N(o)} fue y no te encontró.`, p: 'Decide', c: 'ro', n: 3 }),
+  dirm: (o) => ({ t: '¿Está bien tu dirección?', d: `${N(o)} no la encuentra.`, p: 'Revisa la dirección', c: 'ro', n: 2 }),
+  nadie: () => ({ t: 'Nadie pudo ir', d: 'Pasaron los 15 minutos. No se cobró nada.', p: 'Nadie disponible', c: 'ro', n: 0 }),
+  hecha: (o) => ({ t: 'Terminado', d: `Pagaste ${M$(o.salida)} por la salida.`, p: 'Terminada', f: 1, n: 4 }),
+  canc: () => ({ t: 'La cancelaste', d: 'No se cobró nada.', p: 'Cancelada', f: 1, n: 0 }),
+  adm: () => ({ t: 'La cerró To’Latino', d: 'No se cobró nada. Si todavía necesitas ayuda, pide otra.', p: 'Cerrada', f: 1, n: 0 })
+};
+const NOM = { busc: 'Buscando', acep: 'Alguien aceptó', cam: 'Viene en camino', lleg: 'Llegó', tarda: 'Pasó la hora y no llega', solto: 'El que iba canceló', caro: 'Solo quedan más caros', nohab: 'Dicen que no había nadie', dirm: 'No encuentran la dirección', nadie: 'Nadie pudo ir', hecha: 'Terminada', canc: 'La cancelaste', adm: 'La cerró el equipo' };
+/* El mapa: quien viene se acerca a la casa */
+function Ruta({ e, f }) {
+  const k = { busc: -1, solto: -1, acep: 0.12, cam: 0.6, tarda: 0.7, dirm: 0.86, lleg: 1 }[e], P = [[16, 34], [46, 34], [46, 57], [74, 57]], L = [30, 23, 28];
+  if (k === undefined) return null; let d = Math.max(k, 0) * 81, i = 0; while (i < 2 && d > L[i]) { d -= L[i]; i++; } const z = d / L[i], x = P[i][0] + (P[i + 1][0] - P[i][0]) * z, y = P[i][1] + (P[i + 1][1] - P[i][1]) * z;
+  return <div className="mapa mruta"><svg viewBox="0 20 100 52" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Mapa de quien viene">{CALLES}{k >= 0 && <path d="M16 34H46V57H74" fill="none" stroke="#5F43EE" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />}<circle cx="74" cy="57" r="2.4" fill="#15171A" stroke="#fff" strokeWidth=".8" />{k < 0 && <><circle cx="74" cy="57" r="6" className="onda" /><circle cx="74" cy="57" r="6" className="onda o2" /></>}</svg>{k >= 0 && k < 1 && <span className="vien" style={{ left: x + '%', top: ((y - 20) / 52) * 100 + '%' }}><Img n={f} /></span>}</div>;
+}
+export function UrgS({ a }) {
+  const o = a.s.cots.find((x) => x.num === a.r.num), [, re] = useState(0); if (!o) return <Marco a={a} p="cotiza" t="Urgencia"><Vac i="i-ac-urgencia" t="Esta urgencia ya no está" /></Marco>;
+  const x = (EMM[o.e] || EMM.busc)(o), n = neg(o.a[0]), auto = n.cat === 'autos', con = ['acep', 'cam', 'lleg', 'tarda', 'dirm', 'nohab', 'hecha'].includes(o.e), pon = (e, c, t) => { ponC(a, o.num, { e, sig: [], ...c }); t && a.avisa(t); scrollTo({ top: 0, behavior: 'smooth' }); };
+  const busca = (sinel) => { ponC(a, o.num, { e: 'busc', nu: 1, van: 1, sig: ['acep', 'cam', 'lleg'] }); a.avisa(sinel || 'Mandada otra vez'); scrollTo({ top: 0, behavior: 'smooth' }); }, otra = () => a.cambia('urg', { t: auto ? 'auto' : 'casa' });
+  const quita = () => a.abre('dice', { t: '¿Ya no la necesitas?', x: con ? `Le avisamos a ${n.n}. No se cobra nada.` : 'Dejamos de buscar. No se cobra nada.', si: 'Sí, cancelar', no: 'No, volver', al: () => pon('canc', {}, 'Cancelada') });
+  const CAJA = { tarda: <div className="opd"><button className="gde" onClick={() => pon('lleg', {}, 'Qué bueno')}>Sí, ya está aquí</button><button className="b2 gr2" onClick={() => busca('Buscamos a otro')}>No, busca a otro</button></div>, nohab: <div className="opd"><button className="gde" onClick={() => busca('Buscamos a otro')}>Yo estaba, busca a otro</button><button className="b2 gr2" onClick={() => pon('canc')}>Ya no hace falta</button></div>, dirm: <><div className="caja"><div className="kv"><span>Diste</span><b>{o.dat[0][1]}</b></div></div><div className="opd"><button className="gde" onClick={() => pon('cam', {}, 'Se lo dijimos')}>La dirección está bien</button><button className="b2 gr2" onClick={() => a.abre('dice', { t: 'Pídela otra vez', x: 'Esta se cancela sin costo y la pides con la dirección correcta.', si: 'Pedirla otra vez', al: () => { ponC(a, o.num, { e: 'canc', sig: [] }); otra(); } })}>Está mal</button></div></>, caro: <div className="opd"><button className="gde" onClick={() => { ponC(a, o.num, { salida: 16500, tope: 16500 }); busca('Mandada con ese precio'); }}>Mandarla, hasta $165</button><button className="b2 gr2" onClick={() => pon('nadie')}>Ahora no</button></div>, nadie: <button className="gde" onClick={() => busca()}>Mandarla otra vez</button>, lleg: <div className="caja"><div className="kv"><span>La salida</span><b>{M$(o.salida)}</b></div><p className="gris leg">Pagas al terminar. Si hace falta más, primero te mandan el precio.</p></div> }[o.e];
+  return <div className="pag vivp opv cotp urgv"><Ata a={a} t={`Urgencia ${o.num}`} /><div className="dosc"><div className="izq"><Ruta e={o.e} f={n.f} /><div className="tit" key={o.e}><h1>{x.t}</h1><p>{x.d}</p></div>
+    {!x.f && x.n > 0 && <div className="pas">{['Aceptó', 'En camino', 'Llegó'].map((l, i) => <div key={l} className={i < x.n ? 'si' : ''}><u><i style={{ width: i < x.n - 1 || o.e === 'lleg' ? '100%' : i === x.n - 1 ? '55%' : 0 }} /></u>{l}</div>)}</div>}
+    {CAJA && <div className="deci" key={'c' + o.e}>{CAJA}</div>}
+    {con && <div className="quien"><Img n={n.f} /><span><b>{n.n}</b><small><Est s={14} /> {n.r}. Salida {M$(o.salida)}</small></span><button className="b2" onClick={() => a.avisa('Llamando a ' + n.n)}>Llamar</button></div>}
+    {!con && !x.f && <Avi911 a={a} auto={auto} />}
+    {o.e === 'nadie' && <Directo a={a} t={auto ? 'auto' : 'casa'} nota="Tú los llamas. No les mandamos nada tuyo." />}
+    {x.f && <div className="deci"><button className="gde" onClick={otra}>Pedir otra urgencia</button></div>}
+    <div className="gru acc2">{con && !x.f && <Fp i="msj" t="Escribir" al={() => a.ve('chat', { id: n.id, q: o.num })} />}{o.e === 'hecha' && !a.s.resen[o.num] && <Fp i="estr" t="Escribir una reseña" al={() => a.abre('resena', { neg: n.id, k: o.num })} />}{o.e === 'hecha' && <Fp i="reci" t="Ver recibo" al={() => a.abre('dice', { t: `Recibo ${o.num}`, l: [['Salida de urgencia', $$(o.salida)], ['Pagado', 'En persona']], y: `${n.n}, ${o.cu}` })} />}{o.e === 'lleg' && <Fp i="ale" t="No hay nadie aquí" d="Buscamos a otro sin costo" al={() => busca('Buscamos a otro')} />}<Fp i="ayu" t="Ayuda" al={() => a.abre('llena', { t: '¿Qué pasó?', c: [{ k: 'r', t: 'Escoge', o: ['Me cobró más de lo que vi', 'No llegó', 'No me sentí seguro', 'Otra cosa'] }, { k: 't', t: 'Cuéntanos', p: 'Con pocas palabras', op: 1 }], si: 'Enviar', y: 'Si estás en peligro, llama al 911.', al: () => a.avisa('Recibido. Te contestamos en 24 horas') })} />{!x.f && <Fp i="x" t="Ya no la necesito" d="Es gratis" al={quita} />}</div>
+    <Momento o={o} l={Object.entries(NOM)} al={(e) => pon(e)} />
+  </div><aside className="lado sal"><h2>Lo que mandaste</h2>{o.fot.length > 0 && <div className="fots1">{o.fot.map((y, i) => <button key={i} onClick={() => a.abre('dice', { t: 'Tu foto', img: y, foto: 1 })} aria-label="Ver la foto"><Img n={y} /></button>)}</div>}<div className="lkv"><div className="kv"><span>Qué pasa</span><b>{o.n}</b></div>{o.dat.map(([k, v]) => <div className="kv" key={k}><span>{k}</span><b>{v}</b></div>)}{!!o.salida && <div className="kv"><span>La salida</span><b>{x.n > 0 ? M$(o.salida) : `Hasta ${M$(o.tope || o.salida)}`}</b></div>}<div className="kv"><span>Enviada</span><b>{o.cu}</b></div></div><p className="gris leg">Tu dirección la ve solo el que va.</p></aside></div></div>;
+}
