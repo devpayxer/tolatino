@@ -324,7 +324,7 @@ Reglas que se ven en el dibujo (donde faltaba decidir, va lo más seguro):
 - Descuentos: los paga el negocio y son de Pro. El tope en dólares es obligatorio ($10 a $2,000); al llegar se apagan solos. Un solo descuento por
   pedido. La comisión va sobre lo que queda, como hoy. Porcentaje de 5 a 50, con lo más que baja en un pedido.
 - Pedido de prueba: no se cobra, no cuenta en ventas ni en el cierre, y se quita al terminar.
-- Combos: hasta cuatro por parte; no entran platos por libra, otros combos ni alcohol. Si se acaba todo lo de una parte, hoy no se vende.
+- Combos: cada parte lleva su nombre en los dos idiomas, al menos y hasta cuántos, cuánto suma cada plato y cuántas veces; se ordenan. No entran platos por libra, otros combos ni alcohol. Si se acaba todo lo de una parte, hoy no se vende.
 - Por libra: pasos de 1, ½ o ¼, con lo menos y lo más. Se cobra lo que se pide; no se pesa.
 - Estado de cuenta: tarjeta y efectivo aparte, y los martes que llegó dinero. El 1099-K lo hace Stripe: aquí se dice dónde está y nada más.
 

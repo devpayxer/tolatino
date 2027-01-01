@@ -46,7 +46,7 @@ const CASOS = (() => {
       { id: 'combos', t: 'Tus combos', s: 'En Menú', pon: M('combos') },
       { id: 'combos-vacio', t: 'Sin combos', s: 'Vacío', pon: M('combos', { C: [] }) },
       { id: 'combo', t: 'Un combo y sus partes', s: '', pon: (b) => ({ ...M('combos')(b), ...H('zcom', { n: 'Combo familiar', p: '32.00', par }, { id: 'c1' }) }) },
-      { id: 'combo-parte', t: 'Una parte', s: 'Cuántos escoge y cuánto suma', pon: (b) => ({ ...M('combos')(b), ...H('zpar', par[1], { id: 'c1', i: 1, com: { n: 'Combo familiar', p: '32.00', par } }) }) },
+      { id: 'combo-parte', t: 'Una parte', s: 'Cuántos escoge y cuánto suma', pon: (b) => ({ ...M('combos')(b), ...H('zpar', par[2], { id: 'c1', i: 2, com: { n: 'Combo familiar', p: '32.00', par } }) }) },
       { id: 'combo-falta', t: 'Falta una parte', s: 'Error', pon: (b) => ({ ...M('combos')(b), ...H('zcom', { n: 'Combo de dos', p: '22.00', par: [] }), xe: 'Agrega al menos una parte.' }) },
       { id: 'combo-agotado', t: 'Hoy no se vende', s: 'Se acabó una parte', pon: (b) => M('combos', { C: b.z.C.map((q) => ({ ...q, ago: true })) })(b) },
       { id: 'combo-pro', t: 'Sin Pro', s: '', pon: M('combos', {}, { pro: false }) },

@@ -117,7 +117,7 @@ Revisar|Review
 Poner|Add
 Escoger|Choose
 Marcar|Mark
-Subir|Upload
+Subir papel|Upload
 Conectar|Connect
 Ver|View
 Prender|Turn on
@@ -213,6 +213,14 @@ Sin esto no puede pedir el combo|Without it they can’t order the combo
 De qué platos|From which dishes
 No van en un combo: lo que se vende por libra, otro combo ni nada con alcohol.|Can’t go in a combo: anything sold by the pound, another combo or anything with alcohol.
 Quitar esta parte|Remove this part
+Subir|Move up
+Bajar|Move down
+En inglés|In English
+Escoge al menos|Pick at least
+Escoge hasta|Pick up to
+El mismo plato dos veces cuenta como dos.|The same dish twice counts as two.
+Lo menos no puede pasar de lo más. Hasta 20.|The minimum can’t be over the maximum. Up to 20.
+No hay platos para llegar a lo menos. Agrega otro o deja repetir.|Not enough dishes to reach the minimum. Add another or allow repeats.
 Nuevo combo|New combo
 Nueva parte|New part
 Parte|Part
@@ -330,7 +338,7 @@ En Stripe, toca «Documentos» y después «Impuestos».|In Stripe, tap “Docum
 Aquí se abre Stripe|Stripe opens here
 Ese código no es. Revisa el último mensaje.|That code isn’t right. Check the latest message.`.split('\n')) { const i = l.indexOf('|'); EN[l.slice(0, i)] = l.slice(i + 1); }
 /* iguales en los dos idiomas */
-for (const x of ['Laura P.', 'Laura', '412 N Wyoming St', 'tolatino.com/pedir/sabor-dominicano', '½ lb', '¼ lb', '1 lb']) EN[x] = x;
+for (const x of ['Sides', 'Laura P.', 'Laura', '412 N Wyoming St', 'tolatino.com/pedir/sabor-dominicano', '½ lb', '¼ lb', '1 lb']) EN[x] = x;
 /* «Mi página» no tenía inglés en los dibujos de antes */
 for (const l of `Abierto. Recibes hasta las 9:00 PM.|Open. Taking orders until 9:00 PM.
 Así te ven. Lo que prendes en tu panel sale aquí solo.|This is how people see you. What you turn on in your dashboard shows here.
