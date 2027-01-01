@@ -58,7 +58,9 @@ export const soloNombre = (q: string) => q.replace(/([a-z0-9]+)(:\*)?/g, (_m, w:
 
 /* CA-7a, porción H (H5) · Los alias de los servicios sugeridos («abonar césped» encuentra «Fertilización de césped»): los de la plantilla de la que salió el
    servicio (service_templates.alias_doc, 0528, con su GIN), nunca copiados a la fila. Van SIEMPRE en su propia rama, unida por items.template_id (items_template_idx):
-   un «or» junto a items.search_doc dejaría sin usar items_search_gin. Las mismas puertas y la misma REGLA que la rama del nombre, y solo con la experiencia de la
+   un «or» junto a items.search_doc dejaría sin usar items_search_gin.
+   31 dic (paquete 23) · Los artículos se buscan plantilla por plantilla (lateral con «offset 0»): con el join suelto Postgres recorría los 32.000 artículos con plantilla (105 ms)
+   para quedarse con los de 3. Las mismas puertas y la misma REGLA que la rama del nombre, y solo con la experiencia de la
    categoría encendida (catalog_on): apagada, Buscar es el de antes. Medido el 22 dic con 120,000 servicios (hallazgo de la revisión): dos cosas que esta rama rompía en la
    del nombre y no se quitan · (1) `n` se lee dos veces, así que va «not materialized»: si no, se arma la ciudad entera antes de buscar; (2) en porQue() cada rama dice
    «removed_at is null» (y el módulo): los índices de items son parciales y sin eso se lee la tabla entera. Prueba hogar-catalogo (planes de las tres consultas). Guardián catalogoApagadoInvisible; prueba hogar-catalogo. */
@@ -73,7 +75,8 @@ export const NEGOCIOS_POR_PLATO = (q: string) =>
      left join item_sections sec on sec.id = i.section_id
     where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}
    union
-   select i.business_id as id from service_templates al join items i on i.template_id = al.id
+   select i.business_id as id from service_templates al
+     cross join lateral (select x.* from items x where x.template_id = al.id offset 0) i
      join businesses nb on nb.id = i.business_id and nb.city_id = $1 and nb.status = 'active' and nb.category_id = any(${CATS_SQL})
      join categories ak on ak.id = nb.category_id and ak.catalog_on
      join business_stats_cache nst on nst.business_id = nb.id

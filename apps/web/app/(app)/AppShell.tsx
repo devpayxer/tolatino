@@ -24,6 +24,8 @@ const MenuCuenta = dynamic(() => import("./MenuCuenta").then((m) => m.MenuCuenta
 const CiudadSelector = dynamic(() => import("./CiudadSelector").then((m) => m.CiudadSelector));
 // 30 dic (MF) · La cabecera y la barra nuevas (interruptor cliente.limpio), con su letra y su hoja: solo se bajan con él encendido.
 const CabeceraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Cabecera)), BarraNueva = dynamic(() => import("./limpio/Marco").then((m) => m.Barra)), EsqueletoNuevo = dynamic(() => import("./limpio/Marco").then((m) => m.EsqueletoNuevo)), Pasos = dynamic(() => import("./limpio/Pasos").then((m) => m.Pasos));
+// 31 dic · El código de las otras secciones, guardado de antemano (limpio/Adelanto.tsx); solo con la app nueva.
+const Adelanto = dynamic(() => import("./limpio/Adelanto").then((m) => m.Adelanto));
 const IdiomaNuevo = dynamic(() => import("./limpio/Menu").then((m) => m.IdiomaNuevo)), MenuNuevo = dynamic(() => import("./limpio/Menu").then((m) => m.MenuNuevo));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,12 +45,12 @@ function useDesk() {
 const RUTAS: Record<string, string> = { home: "/", neg: "/negocios", com: "/comunidad", evt: "/eventos", me: "/cuenta" };
 const ICONOS = ["home", "store", "users", "ticket", "wallet"]; // prototipo navIcons
 
-export function AppShell(p: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; limpio?: boolean }) {
+export function AppShell(p: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; limpio?: boolean; adelanto?: string[] }) {
   // C-002 · Una página puede poner su propio buscador en el header (la categoría: «Buscar en Comida y Bebidas»).
   return <ProveedorBuscador>{(bp) => <Marco {...p} bp={bp} />}</ProveedorBuscador>;
 }
 
-function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, vuelta = false, limpio = false, bp }: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; limpio?: boolean; bp: BuscadorPagina }) {
+function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, vuelta = false, limpio = false, adelanto, bp }: { lang: "es" | "en"; t: TextosShell; yo: YoShell | null; ciudad: CiudadShell; children: ReactNode; landing?: boolean; letra?: boolean; vuelta?: boolean; limpio?: boolean; adelanto?: string[]; bp: BuscadorPagina }) {
   const desk = useDesk();
   const router = useRouter();
   const ruta = usePathname();
@@ -154,6 +156,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
       {sel ? (limpio ? <CiudadNueva lang={lang} modo={desk ? "pop" : "sheet"} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> :
         <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} />) : null}
       {limpio ? <Pasos /> : null}
+      {limpio && adelanto?.length ? <Adelanto archivos={adelanto} /> : null}
       {limpio && idi ? <IdiomaNuevo es={lang === "es"} onCambia={cambiaIdioma} onClose={() => setIdi(false)} /> : null}
       {limpio && menu && yo ? <MenuNuevo es={lang === "es"} nombre={yo.nombre ?? ""} negocios={negocios} onIdioma={() => { setMenu(false); setIdi(true); }} onClose={cerrarMenu} /> : null}
       {!limpio && menu && negocios.length ? <MenuCuenta es={lang === "es"} desk={desk} negocios={negocios} onClose={cerrarMenu} /> : null}

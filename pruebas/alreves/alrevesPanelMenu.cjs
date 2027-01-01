@@ -29,6 +29,7 @@ const casos = [
   ['packages/ui/src/panel/Limpio.tsx', 'fila !== undefined ? <BotonDeFila key={i} a={a} fila={fila} /> : ', '', 'no descarta el toque que cae en la fila de otra persona'],
   ['apps/web/app/panel/limpio/Pedidos.tsx', '? x.va : null });', '? x.va : null, a: reqRow(c, x).acts?.[0] });', 'trae un botón suelto'],
   ['apps/web/lib/vendido-hoy.ts', ' and ${SUYO})', ')', 'no mira de quién era'],
+  ['apps/web/lib/vendido-hoy.ts', '<= ${HASTA}) and ${SUYO})', '<= ${HASTA} and ${SUYO}))', 'no mira de quién era'],
   ['apps/web/lib/vendido-hoy.ts', 'operacion_de_dueno_anterior($1, o.id), true)', 'operacion_de_dueno_anterior($1, o.id), false)', 'cuenta lo de un dueño anterior'],
   ['apps/web/lib/cobros.ts', 'return soloLectura() ? null : (await import("./vendido-hoy")).semanaPasadaHoy(negocio);', 'return (await import("./vendido-hoy")).semanaPasadaHoy(negocio);', 'sale en la vista del equipo'],
   ['apps/web/app/panel/[id]/[[...r]]/page.tsx', '!ruta.sub && ord && vendido != null ? await import', '!ruta.sub ? await import', 'se lee sin «Hoy y pedidos»'],
