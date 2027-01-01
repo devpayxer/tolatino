@@ -1,4 +1,4 @@
-# Comida: conectar las tandas 1 y 1b, lado del cliente (1 ene 2027). Espera el sí
+# Comida: conectar las tandas 1 y 1b, lado del cliente (1 ene 2027). Aprobado por la que organiza
 
 Dibujos: `claude/carril-comida-pantallas`, `docs/diseno/entrega/comida-pantallas/` (33 + 46 casos del cliente). Todo va en la vista `cliente.limpio`, ES/EN, teléfono y computadora; la vista de hoy no cambia. Comparación (BU): la de los dibujos (DoorDash, Uber Eats, Toast, Careem, Talabat).
 
@@ -28,14 +28,14 @@ También se arregla: «Volver a pedir» pierde hoy las libras (`app/pedido/[num]
 3. **Escribir o llamar a quien lo llevó hasta 1 h después** (NM 3).
 4. **Calificar a quien lo llevó** (calificar, -doordash, repartidor-nuevo): estrellas, motivos fijos, sale una vez, promedio desde 5.
 
-## C. Dibujado, sin motor: propongo que NO salga en este mandato
-foto-bolsa (permisos y retención) · apartamento e indicaciones con el pedido hecho (va con NS 4, tanda 1d) · «Ya lo tengo» y «Ya lo recogí» (que el cliente cierre el pedido cobra dinero; plan aparte) · hora de apertura al repetir · envío en el correo distinto del dibujo.
+## C. Aprobado, falta motor: no sale en este mandato (sin hueco ni botón apagado)
+foto-bolsa (permisos y retención) · apartamento e indicaciones con el pedido hecho (van con la 1d) · «Ya lo tengo» y «Ya lo recogí» (que el cliente cierre el pedido cobra dinero; plan aparte) · hora de apertura al repetir · envío en el correo distinto del dibujo.
 
 ## Fuera (queda el sitio)
 Ayuda y pasar a recoger (1c) · mesa · eventos · 1d (10 s para volver, plato agotado, compartir, cambiar dirección, chat traducido) · los 10 casos del negocio (sesión del panel).
 
 ## Orden (en serie: comparten `pedir.ts`, `Pagar.tsx` y `Pedido.tsx`)
-1 pagar (envío, horas, recibo) → 2 dinero y datos al pagar (propina al recoger, otra persona, carteras) → 3 Pedidos y volver a pedir → 4 el pedido (camino, fallos, recoger sin ubicación) → 5 después de entregar (propina) → 6 motores B1 a B4. Una verificación al final y una ronda de revisión de dos miradas.
+1 pagar (envío, horas, recibo) → 2 dinero y datos al pagar (propina al recoger, otra persona, carteras) → 3 Pedidos y volver a pedir → 4 el pedido (camino, fallos, recoger sin ubicación) → 5 después de entregar (propina) → 6 motores B1 a B4. **Dos entregas, cada una con su sha, su verificación y su revisión de dos miradas:** A = piezas 1 a 5; después B = pieza 6.
 
 ## Piezas
 Tres salen dibujadas y aprobadas en 1b y no existen: hoja que sube y baja, pasos con icono y hora, etiquetas del mapa. Van a `packages/ui`, copiadas del dibujo. Nada más nuevo.
