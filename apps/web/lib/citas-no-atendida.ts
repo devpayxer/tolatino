@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { LLEGO_SIN_MAS, NADIE_ATENDIO } from "./ayuda-etapa";
 import { db, tx } from "./db";
+import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { cfgSql } from "./config";
 import { dicho, dineroCliente, dineroNegocio, saldar } from "./devolucion-sola";
 import { llaveCita, type Razon } from "./cita-razones";
@@ -91,11 +92,11 @@ export async function yaLlegaron(opId: string, negocio: string, userId: string):
   return true;
 }
 
-type Fila = { id: string; num: string; uid: string; biz: string; negocio: string; cliente: string | null; rubro: string | null; razon: Razon; dia: string; dia_en: string; hora: string; hid: string };
+type Fila = { id: string; num: string; uid: string; biz: string; negocio: string; cliente: string | null; rubro: string | null; razon: Razon; deHoy: boolean; dia: string; dia_en: string; hora: string; hid: string };
 /* Después de la transacción que la canceló: el dinero y los avisos con lo que de verdad pasó. Contesta lo mismo, dicho al negocio (vacío: no había dinero). */
 export async function devolverNoAtendida(opId: string, hecha: Cancelada | null = null): Promise<Bi> {
   const o = (await qAcceso<Fila>({ sistema: "citas-no-atendida" },
-    `select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, o.details->>'rubro' as rubro, o.cancel_reason as razon, h.id::text as hid,
+    `select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, ${AYUDA_DE_HOY()} as "deHoy", o.details->>'rubro' as rubro, o.cancel_reason as razon, h.id::text as hid,
             to_char(o.scheduled_at at time zone ci.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone ci.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as hora
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id join help_requests h on h.operation_id = o.id and h.reason = 'noatendio'
       where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason in ('no_atendio', 'nadie_vino') order by h.id desc limit 1`, [opId])).rows[0];
@@ -104,7 +105,7 @@ export async function devolverNoAtendida(opId: string, hecha: Cancelada | null =
   const { avisar, avisarNegocio } = await import("./avisos");
   const sal = o.rubro === "salud", casa = o.razon === "nadie_vino", con = L.length > 0, dia = { es: o.dia, en: o.dia_en }, t = dineroCliente(L), alNegocio = dineroNegocio(L);
   await avisar(o.uid, sal ? "sal_cita_noatendio" : casa ? "cita_nadie_vino" : "cita_noatendio", { negocio: o.negocio, dia, hora: o.hora, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${o.num}`, ref: ["appointment", o.num] });
-  await avisarNegocio(o.biz, sal ? "biz_sal_noatendio" : casa ? "biz_cita_nadie_vino" : "biz_cita_noatendio", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, dia, hora: o.hora, dinero: soloCobros(con ? alNegocio : "") }, { href: `/panel/${o.biz}/hoy?det=cita:${o.num}`, ref: ["appointment", o.num] });
+  if (o.deHoy) await avisarNegocio(o.biz, sal ? "biz_sal_noatendio" : casa ? "biz_cita_nadie_vino" : "biz_cita_noatendio", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, dia, hora: o.hora, dinero: soloCobros(con ? alNegocio : "") }, { href: `/panel/${o.biz}/hoy?det=cita:${o.num}`, ref: ["appointment", o.num] });
   await dicho(deuda);
   if (hecha?.rep) await (await import("./planes")).avisarReposicion(o.num, hecha.rep, "otro");
   return alNegocio;

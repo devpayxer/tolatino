@@ -4,6 +4,7 @@ import { txAcceso } from "./acceso-db";
 import { usd } from "./dinero-comun";
 import type { MesVisita, PorQueNo } from "./ayuda-plan-txt";
 import { soloCobros } from "./aviso-dinero";
+import { AYUDA_DE_HOY } from "./de-quien-sql";
 
 /* 24 dic (S-111; dinero) · La ayuda de una visita de plan que SÍ se dio: lo devolvible es lo cobrado en la app por el mes de esa visita, menos lo ya devuelto. No es DE_PLAN_SQL (la que no se
    dio: esa se repone). Con registro por mes manda la fila de su mes (la repuesta es del mes de la original) y su pago; sin filas o en meses fijos, el cobro que pagó esa visita
@@ -73,7 +74,7 @@ export async function avisarDevueltoAlNegocio(idem: string, monto: number): Prom
   if (!id) return;
   const { db } = await import("./db");
   const h = (await db().query<{ biz: string; sol: string; num: string; cliente: string | null }>(`select h.business_id as biz, h.number as sol, o.number as num, nullif(u.first_name, '') as cliente
-      from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [id])).rows[0];
+      from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint and ${AYUDA_DE_HOY()}`, [id])).rows[0];
   if (h) await (await import("./avisos")).avisarNegocio(h.biz, "biz_ayuda_devuelto", { monto: soloCobros({ es: usd(monto), en: usd(monto) }, { es: "fondos", en: "Funds" }), cliente: h.cliente ?? { es: "un cliente", en: "a customer" }, num: h.num, sol: h.sol },
     { href: `/panel/${h.biz}/hoy?det=cita:${h.num}`, ref: ["help", h.sol], unaVez: `ayuda_devuelto:${idem}` });
 }

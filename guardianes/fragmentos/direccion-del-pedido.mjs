@@ -15,7 +15,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   if (!existsSync(L)) return falla(G, L, 0, "falta el lugar único de la regla");
   const l = sinComent(L), DIA = "${o}.status = 'done' and ${o}.done_at > now() - interval '24 hours'";
   if (!l.includes("const UN_DIA_MAS = (o: string) => `" + DIA + "`;")) falla(G, L, 0, "entregado se ve un día más, no más (24 horas desde done_at)");
-  if (!l.includes("`coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`"))
+  if (!l.includes("`coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and ${AYUDA_DE_HOY(\"hr\")} and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`"))
     falla(G, L, 0, "VE_AL_CLIENTE: aceptado, un día más, o con una ayuda sin contestar (un día más tras contestarla); un nulo es «no»");
   if (!l.includes("export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;")) falla(G, L, 0, "VE_LA_CASA: aceptado y un día más; un nulo es «no»");
   if (!l.includes("`case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`"))

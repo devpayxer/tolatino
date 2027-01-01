@@ -129,6 +129,9 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)pesar$/.test(m)) return cargar('apps/web/lib/pesar.ts');
     // 30 dic (C-6 y C-7a) · La línea de un pedido (lib/linea-pedido.ts) y la cuenta de la propina (lib/propina-comun.ts): puras, se cargan las reales.
     if (/(^|\/)(linea-pedido|combo-grupos|linea-menu|propina-comun|tramos-envio)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`);
+    // 1 ene · De quién es una ayuda (lib/de-quien-sql.ts): puro texto, la real. Lo que pasa al equipo lo de antes (lib/ayuda-de-quien.ts): aquí no hay nada de antes; lo prueba ayuda-de-su-dueno con la real.
+    if (/(^|\/)de-quien-sql$/.test(m)) return cargar('apps/web/lib/de-quien-sql.ts');
+    if (/(^|\/)ayuda-de-quien$/.test(m)) return { pasarLoDeAntes: async () => 0 };
     if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
     if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.

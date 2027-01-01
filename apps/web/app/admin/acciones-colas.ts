@@ -33,6 +33,7 @@ import { cancelarNoAtendida, devolverNoAtendida, type Cancelada } from "@/lib/ci
 import { EN_DISPUTA, TOPE_COBRO_SQL } from "@/lib/cobro-queda";
 import { DE_PLAN_SQL } from "@/lib/ayuda-cita";
 import { DADA_DE_PLAN_SQL, tomarPagoDeVisita } from "@/lib/ayuda-plan";
+import { AYUDA_DE_HOY } from "@/lib/de-quien-sql";
 import { hayDelMes, porQueNo } from "@/lib/ayuda-plan-txt";
 import { nombreOTel } from "@/lib/nombre-equipo";
 
@@ -916,8 +917,8 @@ const enPanel = (biz: string, k: string, num: string) => k === "tickets" ? `/pan
   : `/panel/${biz}/hoy?det=${({ order: "ped", market_order: "merc", hold: "apt", party: "fiesta", trip: "viaje", night: "noche", enrollment: "insc", private_event: "evp" } as Record<string, string>)[k] ?? (num.startsWith("D-") ? "vis" : "cita")}:${num}`;
 async function avisarDecisionAlNegocio(caso: string, ayuda: string, { decision }: { decision: { es: string; en: string } }) {
   const h = (await db().query<{ biz: string; hnum: string; num: string; k: string }>(
-    `select h.business_id as biz, h.number as hnum, o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [ayuda])).rows[0];
-  if (!h) return;
+    `select h.business_id as biz, h.number as hnum, o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and ${AYUDA_DE_HOY()}`, [ayuda])).rows[0];
+  if (!h) return; // tampoco si la ayuda es de quien tenía antes el negocio
   const [es, en] = SOBRE[h.k] ?? ["la compra", "purchase"], n = h.k === "order" ? `#${h.num}` : h.num;
   await avisarNegocio(h.biz, "biz_ayuda_decidida", { num: h.hnum, sobre: { es: `${es} ${n}`, en: `${en} ${n}` }, decision },
     { href: enPanel(h.biz, h.k, h.num), ref: ["help", h.hnum], unaVez: `sop_decidido:${caso}` });

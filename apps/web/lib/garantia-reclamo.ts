@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { horasAyudaAhora } from "./plazo-negocio";
 import type { Bi } from "./confianza-comun";
@@ -84,7 +85,7 @@ export type NotaGarantia = { meses: number; millas: number | null; cubre: string
 export async function notaGarantia(numero: string, negocio: string | null): Promise<NotaGarantia | null> {
   const h = (await db().query<{ op: string; porPlazo: boolean; otraVez: boolean }>(
     `select o.id::text as op, coalesce(h.first_version->>'garantia' = 'true', false) as "otraVez", coalesce(coalesce(h.widened_at, h.created_at) > o.done_at + interval '7 days', false) as "porPlazo"
-       from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and ($2::text is null or h.business_id = $2)`, [numero, negocio])).rows[0];
+       from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and ($2::text is null or h.business_id = $2 and ${AYUDA_DE_HOY()})`, [numero, negocio])).rows[0];
   if (!h || (!h.porPlazo && !h.otraVez)) return null;
   const g = (await db().query<Garantia>(GARANTIA, [h.op])).rows[0];
   return g ? { meses: g.meses, millas: g.millas, cubre: g.cubre, noCubre: g.noCubre, hasta: g.hasta, otraVez: h.otraVez } : null;

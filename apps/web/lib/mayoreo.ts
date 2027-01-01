@@ -8,6 +8,7 @@ import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S
 import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
 import { guardia } from "./guardia-retencion";
 import { cfgSql } from "./config";
+import { VENTA_DE_HOY } from "./de-quien-sql";
 import { CONTROL_OK } from "./visible-publico";
 import { db, tx, type AlGuardar } from "./db";
 import { dineroAlCancelar, type DevCancelar } from "./devolucion-cancelar";
@@ -492,6 +493,8 @@ export async function faltoMayoreo(negocio: string, numero: string, lineaId: str
     if (!o) return NO_ES;
     const viejo = o.hecho && Date.now() - o.hecho.getTime() > 7 * 86400_000;
     if (o.status !== "confirmed" && (o.status !== "done" || o.pago !== "app" || viejo)) return CAMBIO;
+    // 1 ene · Ya entregado y vendido por quien tenía antes el negocio: ese dinero es suyo. En marcha sí: lo prepara y lo cuenta quien está hoy.
+    if (o.status === "done" && !(await c.query<{ deHoy: boolean }>(`select ${VENTA_DE_HOY("v")} as "deHoy" from operations o cross join lateral (select o.business_id, o.id as operation_id) v where o.id = $1::bigint`, [o.id])).rows[0]?.deHoy) return no("Este pedido lo vendió el dueño anterior y el dinero es suyo: si el cliente pide ayuda, lo decide To'Latino.", "The previous owner sold this order and the money is theirs: if the customer asks for help, To'Latino decides.");
     const L = await lineasDe(c, o.id), l = L.find((x) => x.id === lineaId && x.st === "ok");
     if (!l) return no("Esa línea no existe.", "That line does not exist.");
     if (l.falta) return no("Lo que faltó de esa línea ya se anotó.", "What was missing on that line is already recorded.");

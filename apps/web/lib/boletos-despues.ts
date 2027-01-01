@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
 import { db, tx, type AlGuardar } from "./db";
+import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
@@ -798,7 +799,7 @@ export async function despuesPanel(negocio: string, eventoId: string, cobra: boo
     db().query<{ num: string; orden: string; quien: string; motivo: string; estado: string; at: string }>(
       `select /* pantalla */ h.number as num, o.number as orden, ${QUIEN("u")} as quien, h.reason as motivo, h.status as estado, ${ISO("h.created_at")} as at
          from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id
-        where o.kind = 'tickets' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint order by h.id desc limit 30`, [eventoId, negocio]),
+        where o.kind = 'tickets' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint and ${AYUDA_DE_HOY()} order by h.id desc limit 30`, [eventoId, negocio]),
     db().query<{ n: number }>(`select coalesce(sum(t.admits), 0)::int as n from tickets t join event_dates d on d.id = t.event_date_id where t.event_id = $1::bigint and t.kind = 'comp' and t.status in ('valid', 'used') and d.ends_at > now()`, [eventoId]),
   ]);
   return {
