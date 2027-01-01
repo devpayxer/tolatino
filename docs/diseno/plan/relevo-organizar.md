@@ -28,7 +28,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 | C-2b (es Autos y Hogar) | `claude/keen-mccarthy-tnz3yq` | S-155 lista en 930c820fb (solo ese commit, los dos SÍ), dada a Integración para la 21 (08:50). CERRADA. Relevo del carril: `relevo-autos-citas.md`. «No ha llegado nadie» listo en f75836673 (1472, solo servidor) para la 22. Con eso cierra |
 | Velocidad de la app nueva | `claude/carril-velocidad` | CERRADA: servida en la 23 |
 | Productos | — | vigila la corrida de `main` |
-| Ayuda de Comida, motor (NA, NG, NN) | `claude/carril-comida-ayuda` | sesión nueva del 1 ene; migraciones 1520 a 1529; primero su plan de una página, revisado antes de construir; nace apagado |
+| Ayuda de Comida, motor (NA, NG, NN) | `claude/carril-comida-ayuda` | sesión nueva del 1 ene; migraciones 1513 a 1519; primero su plan de una página, revisado antes de construir; nace apagado |
 | Comida 3 y 4 | `claude/carril-comida-3`, `claude/carril-comida-4` | SERVIDAS en la 22 y la 23, apagadas y sin pantallas (sus dibujos no están aprobados). CERRADAS |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 
