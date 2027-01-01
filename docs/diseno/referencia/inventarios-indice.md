@@ -9,8 +9,8 @@ con su comparación, manda lo de ahí. El orden después de Belleza es propuesta
 
 | Orden | Categoría | Cliente | En Mobbin | Panel del negocio | Estado |
 |---|---|---|---|---|---|
-| 1 | Comida y Bebidas | DoorDash, Uber Eats | sí | DoorDash Merchant, Uber Eats Manager | en curso |
-| 2 | Belleza y Salud | Fresha, Booksy | sí | Fresha (sí, en web), Booksy Biz | negocio en curso; cliente, en cola |
+| 1 | Comida y Bebidas | DoorDash, Uber Eats | sí | DoorDash Merchant, Uber Eats Manager (no están; por su ayuda) | negocio hecho: 86 procesos; cliente en curso |
+| 2 | Belleza y Salud | Fresha, Booksy | sí | Fresha (sí, en web), Booksy Biz | en curso los dos |
 | 3 | Tiendas | Instacart, Walmart, SHEIN | sí | Shopify (sí), Square | recorridos hechos; inventario pendiente |
 | 4 | Mercados y Bodegas | Instacart, Uber Eats (súper) | sí | Shopify, Instacart para tiendas (?) | pendiente |
 | 5 | Servicios del Hogar | Thumbtack, Angi o TaskRabbit | Thumbtack sí | Housecall Pro, Jobber (?) | pendiente |
