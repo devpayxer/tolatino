@@ -141,5 +141,5 @@ Enlaces: [Chick-fil-A](https://mobbin.com/flows/72726d2f-bbe5-40ef-8661-ce0bd45c
 Enlaces: 7-Eleven [reportar](https://mobbin.com/flows/4d23bdc2-dde5-4f4b-bfb7-e76c70049093), [artículos](https://mobbin.com/screens/082a231c-1468-480a-8d09-cb8d959cffbe), [cancelar](https://mobbin.com/flows/bb07080b-3fcc-455a-af25-918e5ffced92) · Walmart [pedir devolución](https://mobbin.com/flows/de9e4f96-1ace-4ba9-94cd-39383fe3a125).
 **Copiar:** 1, 2, 4 y 5 en ese orden; se ve el monto **antes** de enviar. **No copiar:** ofrecer primero crédito por ser más rápido (NA).
 
-## 2b. El pedido en la pantalla bloqueada (**nuevo**, sin decidir)
-- Gojek: con el teléfono bloqueado se ven la hora, el local, «casi llega» y la barra ([ver](https://mobbin.com/screens/9dfe946f-6d0d-42eb-ac25-398e9651e66c)). Necesita código propio de iPhone y Android: pedir OK y costo; no entra en la 1b.
+## 2b. El pedido en la pantalla bloqueada (decidido: **NH**, después de las pantallas de Comida)
+- Gojek: con el teléfono bloqueado se ven la hora, el local, «casi llega» y la barra ([ver](https://mobbin.com/screens/9dfe946f-6d0d-42eb-ac25-398e9651e66c)). Necesita código propio de iPhone y Android: falta su plan con costo; no entra en la 1b.
