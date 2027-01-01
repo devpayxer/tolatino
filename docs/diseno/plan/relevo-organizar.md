@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803: ROJA, solo en los anchos 375, 834 y 1024 (nueve pruebas); la arregla la sesión «Nocturna roja» en `claude/carril-nocturna-anchos`, para el paquete 25. La anterior, 53113886390, en verde. Mientras no vuelva el verde, nada se deja para la noche (CE).
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
-- Siguiente libre: fila **NX**, migración **1524** (1513 a 1519, ayuda de Comida; 1520 a 1523, conectar 1 y 1b), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **NY**, migración **1524** (1513 a 1519, ayuda de Comida; 1520 a 1523, conectar 1 y 1b), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -67,7 +67,7 @@ Curso a 3 pagos: es un pago cada 30 días, así que el último puede caer despu�
 - **Evento de Comida cuyo resto nunca se pudo intentar cobrar** (el negocio perdió su cuenta de cobro; se le pregunta con las pantallas de Comida 3, apagado): hoy se cancela solo a su hora y vuelve todo, depósito incluido, aunque el negocio ya haya cocinado. Recomendado: avisar al negocio y al equipo unas horas antes y cancelar solo como último paso. Comida 3 va en la 22 con 7d17dc39a.
 
 ## Lo que el diseño nuevo no dibuja (hallado en el paquete 24, 1 ene; LV: quitar algo necesita el OK del fundador)
-Hoy en el barrio: la etiqueta del tipo, «1/3» y la pestaña «Conversación» (teléfono). Novedades de la ficha: «quedan N h». Muro: «Fijada». Ajustes: la nota «SOLO EN LA APP». Apartados: «Cómo llegar» y «Ver el negocio» ya no salen en la lista (sí al abrir el apartado). Recomendado: volver a ponerlas, con las piezas aprobadas. Sin comprobar en pantalla por esta sesión.
+Hoy en el barrio: la etiqueta del tipo, «1/3» y la pestaña «Conversación» (teléfono). Novedades de la ficha: «quedan N h». Muro: «Fijada». Ajustes: la nota «SOLO EN LA APP». Apartados: «Cómo llegar» y «Ver el negocio» ya no salen en la lista (sí al abrir el apartado). El fundador dijo que vuelvan (NX): los pone la sesión «Detalles del cliente» (`claude/carril-detalles-25`), con lo de la línea siguiente, para el paquete 25.
 Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos con fecha en números (`reservas`, `mesa-garantia`, `mesa-espera`, `total-escrito`, `ayuda-compra`, `canales/barrido`, `chofer`, `evt-liquidacion`, `evt-admin`, `comision-aviso`, y el historial de la cita); un negocio de cajas dice «incluye lo que dice cada viaje».
 
 ## Decidido con la opción segura en Comida 3 y 4: se le cuenta con las pantallas
