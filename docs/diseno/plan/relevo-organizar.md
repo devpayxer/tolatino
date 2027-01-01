@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803 en marcha desde las 16:41 UTC; la anterior, 53113886390, en verde.
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
-- Siguiente libre: fila **MT**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **MU**, migración **1476** (1480 a 1519 son de Comida), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -40,6 +40,8 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - **23:** SERVIDA el 1 ene a las 12:22 UTC (8a1231b5d): velocidad, S-156 y S-157. Medido en el sandbox a las 12:30, ya sin la carga del despliegue, dos o más tomas: Fiestas 0,22–0,36 s, Transporte 0,19–0,25, Negocios 0,17–0,24, Doctores 0,16–0,19, Buscar 0,16–0,24 (ayer, 0,5–1,8). Justo tras publicar sale más lento: medir pasados unos minutos. Falta contar `business_owner_dudas` por motivo: desde fuera no se puede; va con su lista en el Super Admin (LAUNCH).
 - **24:** carril «Paquete 24», rama `claude/carril-paquete-24` (sale de la rama de la que organiza, así que lleva también estos documentos). Lleva los ajustes del fundador a las pantallas del cliente, las cinco pruebas del interruptor, las fechas de los avisos y las dos demos que no cargan (LAUNCH).
 - Una completa tarda unos 75 min y no cruza 04:40–05:30 UTC. Un cambio del CI va solo. No se afloja, quita ni salta ninguna prueba ni guardián.
+
+- **Ajustes del 1 ene (MT):** la flecha de volver y la cabecera siempre visible; carril `claude/carril-volver-cabecera`, va en la 24.
 
 ## Comparaciones modelo | construido
 Panel https://claude.ai/artifact/EhLuNkm6PrN1YQJo2qoJWr · 1 https://claude.ai/artifact/5g8hkLrvy2t2Wqi6hQQz7J · 2 y 5 https://claude.ai/artifact/GQqbGwkSBHCKs3YQGGGxTC · 3 https://claude.ai/artifact/5LPqKQ9mUfnQK1HQkzQ7gc · 4 y 7 https://claude.ai/artifact/Vb3nNN3g14ncNMqMsAb3Z1
