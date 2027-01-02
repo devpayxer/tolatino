@@ -207,7 +207,7 @@ export function puertaDetalle(c: Ctx): Sec {
 }
 
 /* La cámara del modo puerta del panel (la misma pieza de To'Latino Puerta) a pantalla completa. */
-export function PuertaCamaraPanel({ sesion, es, reentrada, libre, onCerrar }: { sesion: string; es: boolean; reentrada: boolean; libre: boolean; onCerrar: () => void }) {
+export function PuertaCamaraPanel({ tz, sesion, es, reentrada, libre, onCerrar }: { tz: string; sesion: string; es: boolean; reentrada: boolean; libre: boolean; onCerrar: () => void }) {
   const router = useRouter();
   return (
     <div role="dialog" aria-modal="true" aria-label={es ? "Modo puerta" : "Door mode"} style={{ position: "fixed", inset: 0, zIndex: 95, background: "var(--tl-dark-1)", overflowY: "auto" }}>
@@ -217,7 +217,7 @@ export function PuertaCamaraPanel({ sesion, es, reentrada, libre, onCerrar }: { 
           <span role="button" tabIndex={0} onClick={() => { onCerrar(); refrescar(router); }} onKeyDown={(e) => { if (e.key === "Enter") { onCerrar(); refrescar(router); } }}
             style={{ height: 44, padding: "0 16px", borderRadius: 13, border: "1px solid var(--tl-dark-line)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "700 13px Manrope,sans-serif", cursor: "pointer" }}>{es ? "Listo" : "Done"}</span>
         </div>
-        <Escanear tz={null} sesion={sesion} es={es} reentrada={reentrada} libre={libre} onCerrada={() => { onCerrar(); refrescar(router); }} />
+        <Escanear tz={tz} sesion={sesion} es={es} reentrada={reentrada} libre={libre} onCerrada={() => { onCerrar(); refrescar(router); }} />
       </div>
     </div>);
 }
