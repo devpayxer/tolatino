@@ -2,6 +2,7 @@
 /* APP-NEG-CITA · móvil (prototipo citaVals): «Cita · estado» (Solicitud enviada / Cita confirmada / Te propone otra hora
    / No pudo tomarla / Sin respuesta / Cita cancelada / Cita terminada), el camino (OrderTracker), los detalles, el dinero
    y Llamar · Mensaje. Se actualiza solo mientras espera respuesta. Compuesto con el sistema de diseño. */
+import { sigla, type Zonas } from "@/lib/zona";
 import { cubierta } from "@/lib/cita-cubierta";
 import { dicePago, quedoCobro } from "@/lib/como-se-pago";
 import { cancelaCitaOk } from "@/lib/puede-cancelar";
@@ -60,7 +61,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
 const diaCorto = (es: boolean, ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = null, seguridad = null, urg = null, presu = null, pagada = false, vp = null, limpio = false, yoM = null, cara = null }: { limpio?: boolean; yoM?: Yo | null; cara?: string | null; pagada?: boolean; vp?: VisitaPlan | null; presu?: { numero: string; hay: boolean } | null; urg?: UrgenciaVista | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; cuenta: CuentaCita | null; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = null, seguridad = null, urg = null, presu = null, pagada = false, vp = null, limpio = false, yoM = null, cara = null, z }: { z: Zonas; limpio?: boolean; yoM?: Yo | null; cara?: string | null; pagada?: boolean; vp?: VisitaPlan | null; presu?: { numero: string; hay: boolean } | null; urg?: UrgenciaVista | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; cuenta: CuentaCita | null; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -87,6 +88,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   const enTaller = c.st === "ok" && (c.i <= 0 /* AUT-78 · el día de la cita, aunque todavía no la hayan recibido */ || ["in", "est", "work", "xtra", "ready"].includes(c.paso ?? ""));
   useEffect(() => { if (c.st !== "pend" && c.st !== "alt" && !(c.st === "ok" && c.alt) && !enTaller) return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [c.st, c.alt, enTaller, router]);
   const d = new Date(`${c.ymd}T12:00:00Z`);
+  const sg = sigla(d, z.tz, z.yo), enTz = sg ? ` ${sg}` : ""; // OA · la hora es la del negocio: quien vive con otro reloj lee de cuál es
   const diaL = es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`;
   const diaS = c.i === 0 ? E2("Hoy", "Today") : c.i === 1 ? E2("Mañana", "Tomorrow") : `${DS(es)[d.getUTCDay()]} ${d.getUTCDate()}`;
   const silla = c.model === "chair";
@@ -287,7 +289,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // HGR-40 (24 dic) · La visita a $0: «Gratis» solo si el negocio la marcó; si no, «Sin cargo de visita», con su depósito si lo lleva.
   const conEst = !!c.est && (!!c.est.estimado || c.est.extras.length > 0), enPlan = !!c.plan && c.total === 0 && !conEst;
   const cero = !enPlan && !conEst && !siNo && !c.desde && q?.visita ? visitaCero(q.visita, es) : c.gratis && c.total === 0 && !c.dep && !conEst && !c.desde ? visitaCero({ gratis: true }, es) : null;
-  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(urg && c.win != null ? c.win : c.m + c.dur) /* AUT-74 · una urgencia, su ventana de llegada: la misma del panel */}`],
+  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(urg && c.win != null ? c.win : c.m + c.dur) /* AUT-74 · una urgencia, su ventana de llegada: la misma del panel */}${enTz}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
@@ -296,13 +298,13 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   if (c.st === "done" && c.noshow && c.rubro) rows.pop();
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
-    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${optL ? ` · ${optL}` : ""}`], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
+    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${optL ? ` · ${optL}` : ""}`], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}${enTz}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
       [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")], [E2("DÓNDE", "WHERE"), prof.modo === "oficina" ? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre) : E2("A distancia", "Remote")], [E2("PRECIO", "PRICE"), nm(prof.precio)]);
   }
   if (sal) {
     const PA: Record<string, string> = { yo: E2("Para mí", "For me"), hijo: E2("Para mi hijo o hija", "For my child"), otro: E2("Para otra persona", "For someone else"), mascota: E2("Tu mascota", "Your pet") };
     const mas = sal.para === "mascota"; // DO-2 · en el veterinario no hay seguro
-    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], ...(sal.ses ? [[E2("SESIÓN", "SESSION"), E2(`${sal.ses.n} de ${sal.ses.de} de tu paquete`, `${sal.ses.n} of ${sal.ses.de} in your package`)] as [string, string]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
+    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], ...(sal.ses ? [[E2("SESIÓN", "SESSION"), E2(`${sal.ses.n} de ${sal.ses.de} de tu paquete`, `${sal.ses.n} of ${sal.ses.de} in your package`)] as [string, string]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}${enTz}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
       ...(!mas && nm(sal.seguro) ? [[E2("SEGURO", "INSURANCE"), nm(sal.seguro)] as [string, string]] : []), ...(sal.para ? [[mas ? E2("PARA", "FOR") : E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""]] : []), [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   // HGR-14 · Lo que se paga en persona sale de la cuenta del servidor (lib/cita-cuenta.ts), la misma del panel del negocio.

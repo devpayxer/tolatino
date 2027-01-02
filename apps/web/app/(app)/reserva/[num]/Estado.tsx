@@ -4,6 +4,7 @@
    lo que conviene recordar, Calendario · Compartir · Cómo llegar · Llamar, cambiar la solicitud y cancelar.
    9t · «No pudo» y «sin respuesta» (prototipo rvs.lost): horas con mesa ese día, «Otros restaurantes con mesa» (rvs.others) y «Avísame si se
    libera a esa hora» (rvs.wAsk / rvs.wOn); cuando se libera, «Se liberó una mesa» (rvs.hasOffer) con «Tomar la mesa» o «No, gracias». */
+import { sigla, type Zonas } from "@/lib/zona";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaReserva } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
@@ -41,7 +42,7 @@ const NEED: Record<string, [string, string]> = { bebe: ["Silla para bebé", "Hig
 const WHY = [["planes", "Cambié de planes", "Plans changed"], ["otro", "Encontré otro lugar", "Found another place"], ["hora", "Me equivoqué de hora", "Wrong time"], ["grupo", "Cambió el grupo", "Group changed"]] as const;
 const tel = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
 
-export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, es, franja = null, limpio = false, yoM = null, cara = null }: { limpio?: boolean; yoM?: Yo | null; cara?: string | null; franja?: ReactNode; r: RsvVista; otras: number[]; espera?: EsperaVista; otros?: OtroConMesa[]; telefono: string; es: boolean }) {
+export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, es, franja = null, limpio = false, yoM = null, cara = null, z }: { z: Zonas; limpio?: boolean; yoM?: Yo | null; cara?: string | null; franja?: ReactNode; r: RsvVista; otras: number[]; espera?: EsperaVista; otros?: OtroConMesa[]; telefono: string; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const L = (x: [string, string] | undefined, d = "") => (x ? (es ? x[0] : x[1]) : d);
   const router = useRouter();
@@ -55,7 +56,9 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { if (!vivo) return; const t = setInterval(() => refrescar(router), 20000); return () => clearInterval(t); }, [vivo, router]);
 
-  const n = r.negocio.nombre, T = hora(r.h), aT = aLas(r.h), holdM = r.h + r.hold;
+  // OA · La hora es la del negocio: quien vive con otro reloj lee de cuál es.
+  const sg = sigla(new Date(`${r.ymd}T12:00:00Z`), z.tz, z.yo), enTz = sg ? ` ${sg}` : "";
+  const n = r.negocio.nombre, T = `${hora(r.h)}${enTz}`, aT = `${aLas(r.h)}${enTz}`, holdM = r.h + r.hold;
   const P = (k: number) => `${k} ${k > 1 ? E2("personas", "guests") : E2("persona", "guest")}`;
   const areaL = (k: string) => L(AREA[k], k);
   const dL = diaL(r.ymd, r.dia, es, true);

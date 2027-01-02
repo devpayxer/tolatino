@@ -80,7 +80,7 @@ function noche(c, local, cli, enviada) {
     const N = {};
     for (const c of CIUDADES) {
       const bell = X.negocio('NEG-BELL', `${c.id}b`, Dora), club = X.negocio('NEG-NOCHE', `${c.id}n`, Dora);
-      for (const x of [bell, club]) sql(`update businesses set city_id = '${c.id}', geo = st_geogfromtext('POINT(${c.punto})') where id = '${x.id}'`);
+      for (const x of [bell, club]) sql(`update businesses set city_id = '${c.id}', geo = st_geogfromtext('POINT(${c.punto})') where id = '${x.id}'; insert into business_stats_cache (business_id) values ('${x.id}') on conflict (business_id) do nothing`);
       const svc = X.servicio(bell.id, null, 2500); X.hace(svc, bell.dueno);
       N[c.id] = { bell, club, svc };
     }
@@ -145,19 +145,16 @@ function noche(c, local, cli, enviada) {
     }
 
     console.log('3 · La cita del cliente y el panel del negocio');
-    let sinSigla = 0;
     for (const { c, v, num, biz } of citas) {
       const p = await tab(Ana, v); await ir(p, `/cita/${num}`);
       await hay(p, new RegExp(v.hora, 'i'), `${c.nombre} ${v.k}: el cliente ve ${v.hora}`);
-      if (!SIGLAS.test(await texto(p))) sinSigla++;
+      ok(SIGLAS.test(await texto(p)), `${c.nombre} ${v.k}: quien vive en Hazleton ve de qué zona es la hora`);
       await foto(p, `3-cita-${c.id}-${v.k}`);
       const d = await tab(Dora, v); await ir(d, `/panel/${biz}/hoy?det=cita:${num}`);
       await hay(d, new RegExp(`${v.hora} – `, 'i'), `${c.nombre} ${v.k}: el panel dice ${v.hora}`);
       ok(!SIGLAS.test(await texto(d)), `${c.nombre} ${v.k}: el panel habla en su hora, sin sigla`);
       await foto(d, `3-panel-${c.id}-${v.k}`);
     }
-    // El plan pide sigla en las pantallas del cliente cuando su reloj difiere; se informa aquí sin darlo por probado (la sigla se comprueba en el paso 4).
-    if (sinSigla) console.log(`  AVISO: ${sinSigla} de ${citas.length} pantallas «Tu cita» no llevan sigla, aunque la persona vive en otra zona.`);
 
     console.log('4 · El estado de una noche: sigla según la ciudad de la persona');
     const enviada = new Date(Math.floor(Date.now() / 60000) * 60000 - 3600000);

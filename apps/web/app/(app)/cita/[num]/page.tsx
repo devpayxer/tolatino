@@ -7,6 +7,7 @@ import { cuentaCita } from "@/lib/cita-cuenta-db";
 import { presupuestoDeCita } from "@/lib/solicitudes";
 import { vencerCitas } from "@/lib/citas-flujo";
 import { Estado } from "./Estado";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
@@ -49,5 +50,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cuenta = await cuentaCita({ usuario: u.id }, num); // HGR-14 · la misma cuenta que ve el negocio
   // El dibujo nuevo: el marco de Mi cuenta y la foto pública del negocio (su logo o, si no tiene, la primera).
   const [yoM, cara] = limpio ? await Promise.all([yoMarco(u, lang === "es"), c.negocio.foto ? null : db().query<{ f: string | null }>(`select ${CARA_NEG("b")} as f from businesses b where b.id = $1`, [c.negocio.id]).then((r) => r.rows[0]?.f ?? null)]) : [null, null];
-  return <><Estado limpio={limpio} yoM={yoM} cara={cara} pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro limpio={limpio} numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} limpio={limpio} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} presu={presu} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado z={await zonasDeOperacion(num, u.id)} limpio={limpio} yoM={yoM} cara={cara} pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro limpio={limpio} numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} limpio={limpio} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} presu={presu} /><MomentoAvisos es={lang === "es"} /></>;
 }
