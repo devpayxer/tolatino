@@ -80,24 +80,8 @@ const t0 = Date.now();
     await config(suelta, 'link_confirmar_dia', 5);
     ok(/fuera de los límites \(5 a 200\)/.test((await falla(`insert into platform_config (key, value) values ('link_confirmar_dia', to_jsonb(4)) on conflict (key) do update set value = excluded.value`)) ?? '')
       && /fuera de los límites \(5 a 200\)/.test((await falla(`insert into platform_config (key, value) values ('link_confirmar_dia', to_jsonb(201)) on conflict (key) do update set value = excluded.value`)) ?? ''), 'Configuración con límites: 4 o 201 no entran (5 a 200)');
-    // OA (1528) · El día es el de la ciudad del ENVÍO. La ciudad pasa a Los Ángeles y el reloj de hoy_en_ciudad se fija (todo en esta transacción, y se
-    // repone): 23:30 en Los Ángeles ya es el día siguiente en el Este, y allá el tope gastado sigue gastado hasta SU medianoche.
+    // OA (1528) · El día es el de la ciudad del envío (las 23:30 de Los Ángeles: hora-plazos.cjs), así que esa ciudad no se cambia en un link ya creado.
     ok(/el link no se edita/.test((await falla(`update shipment_links set city_id = (select id from cities where id <> shipment_links.city_id limit 1) where token_hash = $1`, [sha(k1.token)])) ?? ''), 'la ciudad de un link ya creado no se puede cambiar');
-    const ciudadLink = (await v1(`select city_id as c from shipment_links where token_hash = $1`, [sha(k1.token)])).c;
-    const zonaAntes = (await v1(`select timezone as z from cities where id = $1`, [ciudadLink])).z, fnAntes = (await v1(`select pg_get_functiondef('hoy_en_ciudad(text)'::regprocedure) as d`)).d;
-    await suelta(`update cities set timezone = 'America/Los_Angeles' where id = $1`, [ciudadLink]);
-    const reloj = async (t) => suelta(`create or replace function hoy_en_ciudad(p_city text) returns date language sql stable as $f$
-      select (timestamptz '${t}' at time zone coalesce((select c.timezone from cities c where c.id = p_city), 'America/New_York'))::date $f$`);
-    await suelta(`update shipment_links set confirm_day = null, confirm_n = 0 where token_hash = $1`, [sha(k1.token)]);
-    const pasa = async () => (await v1(`select link_confirmar_pasa($1) as p`, [sha(k1.token)])).p;
-    await reloj('2027-01-10 07:00:00Z');   // 23:00 del 9 en Los Ángeles, 02:00 del 10 en el Este
-    const gasto = []; for (let i = 0; i < 5; i++) gasto.push(await pasa());
-    await reloj('2027-01-10 07:30:00Z');   // 23:30 en Los Ángeles
-    ok(gasto.every(Boolean) && (await pasa()) === false && (await cuenta(k1.token)).d === '2027-01-09', 'a las 23:30 de Los Ángeles el tope gastado sigue gastado (allá todavía es el 9)');
-    await reloj('2027-01-10 08:01:00Z');   // 00:01 del 10 en Los Ángeles
-    ok((await pasa()) === true && (await cuenta(k1.token)).n === 1 && (await cuenta(k1.token)).d === '2027-01-10', 'a su medianoche vuelve a 1');
-    await suelta(fnAntes);
-    await suelta(`update cities set timezone = $2 where id = $1`, [ciudadLink, zonaAntes]);
     // Lo que no cuenta ni escribe.
     const k2 = await E.nuevoLink(negocio, c.numero, 'counterpart');   // reemplaza (revoca) al anterior
     const antes = await cuenta(k1.token);

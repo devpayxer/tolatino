@@ -4,6 +4,7 @@
 // 1 · Los textos con fecha (aviso del día 25 de Pro, cuota de un plan de pagos, «puedes pedir otro archivo»). Sin base.
 // 2 · En la base: la semana y el lunes del repartidor, el martes del banco, la revisión de licencias, cuándo empieza un impuesto.
 // 3 · La 1529: una ciudad dice su zona y la zona existe.
+// 4 · La 1528: el tope diario de «Confirmar» de un link se cuenta con el día de la ciudad del envío (23:30 en Los Ángeles).
 // Uso: node pruebas/e2e/hora-plazos.cjs   (--sin-base: solo la parte 1, y lo dice)
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -83,4 +84,31 @@ for (const k of Object.keys(PARES)) {
 ok(r.malas === '-----', `una ciudad sin zona, con la zona vacía, inventada («Hazleton5», «Marte/Olimpo») o de las copias del sistema no entra (${r.malas})`);
 ok(r.tz === LA, 'una zona que existe entra (cambiarla en una ciudad que ya está lo mira ciu9i)');
 ok(r.queda === '0', 'las ciudades de ejemplo no quedan guardadas');
-console.log(`LISTO ${n} ✓`);
+// ── 4 · La 1528: «Confirmar» de un link cuenta el día de la ciudad del ENVÍO ──
+async function linkDeLosAngeles() {
+  const { Client } = require(path.join(ENT.RAIZ, 'apps/web/node_modules/pg')), C = new Client({ connectionString: ENT.DBURL });
+  await C.connect();
+  try {
+    await C.query('begin');
+    await C.query(`insert into cities (id, name, state, status, center, tax_rate, timezone) values ('zz-la', 'Prueba Pacífico', 'CA', 'off', st_geogfromtext('POINT(-118.24 34.05)'), 0, '${LA}')`);
+    // Solo la fila del link (sin el envío que la lleva): con los disparadores apagados (también al actualizarla) y dentro de esta transacción, que se deshace.
+    await C.query('set local session_replication_role = replica');
+    const h = 'a'.repeat(64);
+    await C.query(`insert into shipment_links (operation_id, city_id, role, party_id, token_hash, expires_at, confirm_n) values (-1, 'zz-la', 'counterpart', -1, $1, now() + interval '1 day', 0)`, [h]);
+    await C.query(`insert into platform_config (key, value) values ('link_confirmar_dia', to_jsonb(5)) on conflict (key) do update set value = excluded.value`);
+    const reloj = (t) => C.query(`create or replace function hoy_en_ciudad(p_city text) returns date language sql stable as $f$
+      select (timestamptz '${t}' at time zone coalesce((select c.timezone from cities c where c.id = p_city), 'America/New_York'))::date $f$`);
+    const pasa = async () => (await C.query('select link_confirmar_pasa($1) as p', [h])).rows[0].p;
+    const cuenta = async () => (await C.query('select confirm_n as n, confirm_day::text as d from shipment_links where token_hash = $1', [h])).rows[0];
+    await reloj('2027-01-10 07:00:00Z');   // 23:00 del 9 en Los Ángeles, 02:00 del 10 en el Este
+    const gasto = []; for (let i = 0; i < 5; i++) gasto.push(await pasa());
+    await reloj('2027-01-10 07:30:00Z');   // 23:30 en Los Ángeles
+    ok(gasto.every(Boolean) && (await pasa()) === false && (await cuenta()).d === '2027-01-09', 'a las 23:30 de Los Ángeles el tope gastado sigue gastado (allá todavía es el 9)');
+    await reloj('2027-01-10 08:01:00Z');   // 00:01 del 10 en Los Ángeles
+    ok((await pasa()) === true && (await cuenta()).n === 1 && (await cuenta()).d === '2027-01-10', 'a su medianoche vuelve a 1');
+  } finally {
+    await C.query('rollback');
+    await C.end();
+  }
+}
+linkDeLosAngeles().then(() => console.log(`LISTO ${n} ✓`), (e) => { console.error(e.message); process.exit(1); });
