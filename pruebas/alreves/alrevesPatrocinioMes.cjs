@@ -29,7 +29,7 @@ const casos = [
   ['la excepción de Inmuebles no tapa otra suma', 'apps/web/lib/inmuebles.ts', "+ interval '2 months')::date::text] as fechas", "+ interval '3 months')::date::text] as fechas"],
   ['la excepción de puestosLibres no tapa otra suma', PT, "x.t + case when $6 = 'week' then interval '7 days' else interval '1 month' end, null) < $5) as libre`", "x.t + case when $6 = 'week' then interval '7 days' else interval '2 months' end, null) < $5) as libre`"],
   // 26 nov · Las acciones (apps/web/app) también, y nadie llama a LA regla sin su ancla.
-  ['una acción suma un mes en SQL', 'apps/web/app/admin/acciones-planes.ts', "+ interval '1 year') at time zone 'America/New_York'\";", "+ interval '1 year') at time zone 'America/New_York'\";\n  const QZ = \"select now() + interval '1 month'\";"],
+  ['una acción suma un mes en SQL', 'apps/web/app/admin/acciones-planes.ts', "  const p = bp / 100;\n", "  const p = bp / 100;\n  const QZ = \"select now() + interval '1 month'\";\n"],
   ['la excepción de licencias no tapa un mes', 'apps/web/app/admin/acciones-colas.ts', "least((now() + interval '3 months')::date, coalesce(", "least((now() + interval '1 month')::date, coalesce("],
   ['el cobro de Pro llama a la regla sin ancla', 'apps/web/lib/suscripcion.ts', 'r?.tz || "America/New_York", r?.ancla ?? null))', 'r?.tz || "America/New_York"))'],
   ['el patrocinio llama a la regla sin ancla', PT, 'finDePeriodo(Number(r.m0), "month", r.tz, ancla)', 'finDePeriodo(Number(r.m0), "month", r.tz)'],

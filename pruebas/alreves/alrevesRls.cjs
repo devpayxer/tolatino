@@ -121,7 +121,7 @@ const casos = [
   [CA, 'qAcceso<Falta>({ sistema: "comision-aviso" },', 'db().query<Falta>('],
   // 1247 · dentro de la transacción del martes la cuenta ya se lee por una función que corre como su dueño: el caso va sobre la lectura directa del mismo archivo
   [EL, 'qAcceso<{ biz: string; dest: string }>({ sistema: "liquidacion" },', 'db().query<{ biz: string; dest: string }>('],
-  [PB, 'qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string | null }>('],
+  [PB, 'qAcceso<{ acct: string; biz: string; city: string; hoy: string }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string; hoy: string }>('],
   [PE, 'qAcceso<FilaAjustesPed>({ negocio },', 'db().query<FilaAjustesPed>('],
   [ADI, 'qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },', 'db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>('],
   [SIM, '    await ponerAcceso(c, { negocio: a.negocio.id });\n', ''],

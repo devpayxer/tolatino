@@ -107,9 +107,9 @@ export async function barrerLicencias() {
   }
   const r = await db().query(
     `insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority)
-     select 'lic', 'license', l.id::text, l.business_id, l.city_id, case when l.next_review < (now() at time zone 'America/New_York')::date or (l.expires_on is null and l.sin_fecha_hasta < fecha_en_ciudad(l.city_id, now())) then 'alta' else 'normal' end
-       from licenses l join businesses b on b.id = l.business_id join license_kinds k on k.key = l.kind
-      where l.status = 'valid' and b.status = 'active' and (l.next_review <= (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")} or (l.sin_fecha_hasta is not null and ${FALTA_FECHA_SQL("l", "k")}))
+     select 'lic', 'license', l.id::text, l.business_id, l.city_id, case when l.next_review < (now() at time zone ci.timezone)::date or (l.expires_on is null and l.sin_fecha_hasta < fecha_en_ciudad(l.city_id, now())) then 'alta' else 'normal' end
+       from licenses l join businesses b on b.id = l.business_id join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id
+      where l.status = 'valid' and b.status = 'active' and (l.next_review <= (now() at time zone ci.timezone)::date + ${cfgSql("lic_aviso_dias")} or (l.sin_fecha_hasta is not null and ${FALTA_FECHA_SQL("l", "k")}))
      on conflict do nothing`);
   F.fin(); // al final: una marca que no se pudo rehacer no deja de abrir los casos
   return { abiertas: r.rowCount ?? 0, vencidas: V.length };

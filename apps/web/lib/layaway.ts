@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { usd as money } from "./dinero-comun";
+import { fechaEn } from "./zona";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { dicho, dineroCliente, dineroNegocio, llaveSalida, saldar } from "./devolucion-sola";
@@ -93,17 +94,18 @@ async function recalcular(c: Q, planId: string): Promise<{ listo: boolean }> {
   const u = await c.query(`update layaway_plans set status = $2, next_due_at = $3, updated_at = now() where id = $1::bigint and status in ('active', 'late') returning id`, [planId, st, r.prox]);
   return { listo: st === "paid" && !!u.rowCount };
 }
-type OpPlan = { op: string; numero: string; biz: string; bname: string; uid: string; cliente: string | null; plan: string; st: string; sms: boolean };
+type OpPlan = { op: string; numero: string; biz: string; bname: string; uid: string; cliente: string | null; plan: string; st: string; sms: boolean; tz: string };
 async function opDe(where: string, args: unknown[], c: Q = db()): Promise<OpPlan | null> {
   return (await c.query<OpPlan>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — opDe() es privada y cada llamada pasa una condición fija con $1/$2
     `select o.id::text as op, o.number as numero, o.business_id as biz, b.name as bname, o.user_id::text as uid, nullif(u.first_name, '') as cliente, lp.id::text as plan, lp.status as st,
-            coalesce((o.details->>'sms')::boolean, true) as sms
+            coalesce((o.details->>'sms')::boolean, true) as sms, zona_negocio(b.id) as tz
        from operations o join layaway_plans lp on lp.operation_id = o.id join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.kind = 'hold' and ${where}`, args)).rows[0] ?? null;
 }
 const hrefC = (x: OpPlan) => ({ href: `/apartado/${x.numero}`, ref: ["apartado", x.numero] as [string, string], sinSms: !x.sms });
 const hrefN = (x: OpPlan) => ({ href: `/panel/${x.biz}/hoy?det=apt:${x.numero}`, ref: ["apartado", x.numero] as [string, string] });
-const fechaL = (iso: string | null): { es: string; en: string } => { const f = (l: string) => (iso ? new Date(iso).toLocaleDateString(l, { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }) : ""); return { es: f("es-US"), en: f("en-US") }; };
+/* El día de una cuota, en la zona de la tienda. */
+const fechaL = (iso: string | null, tz: string): { es: string; en: string } => { const f = (es: boolean) => (iso ? fechaEn(iso, es, tz, { weekday: "short", day: "numeric", month: "short" }) : ""); return { es: f(true), en: f(false) }; };
 
 /* La tienda confirmó que lo tiene: se cobra el abono y empieza el calendario. Idempotente (también lo usa la reparación). */
 export async function activarPlan(opId: string, quien: Acceso): Promise<void> {
@@ -130,7 +132,7 @@ export async function activarPlan(opId: string, quien: Acceso): Promise<void> {
   if (!r) { await reembolsarPlan(opId, quien); return; }
   await db().query(`update operations set details = details - 'cobroPorDecir' where id = $1::bigint and details ? 'cobroPorDecir'`, [opId]); // lo dice lay_abono
   const x = await opDe("o.id = $1::bigint", [opId]), v = await planDe(opId, quien);
-  if (x && v) await (await import("./avisos")).avisar(x.uid, "lay_abono", { negocio: x.bname, monto: money(v.abono), pago: money(v.siguiente?.monto ?? 0), fecha: fechaL(v.siguiente?.vence ?? null) }, hrefC(x));
+  if (x && v) await (await import("./avisos")).avisar(x.uid, "lay_abono", { negocio: x.bname, monto: money(v.abono), pago: money(v.siguiente?.monto ?? 0), fecha: fechaL(v.siguiente?.vence ?? null, x.tz) }, hrefC(x));
 }
 /* Un apartado en plan que no siguió antes de empezar (no lo tenían, canceló, venció): el plan queda cerrado; el abono se libera aparte. */
 export async function cerrarPlanPendiente(c: Q, opId: string, st: "declined" | "cancelled") {
@@ -451,7 +453,7 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
       if (u) { await av.avisar(x.uid, "lay_atrasado", { negocio: x.bname, monto: money(y.monto) }, hrefC(x)); await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `se atrasó en su plan (${money(y.monto)})`, en: `fell behind on their plan (${money(y.monto)})`, sin: { es: "se atrasó en su plan", en: "fell behind on their plan" } } }, hrefN(x)); }
     } else {
       const k = await db().query(`update layaway_payments set reminded_at = now() where plan_id = $1::bigint and seq = $2 and reminded_at is null`, [y.plan, y.seq]);
-      if (k.rowCount) await av.avisar(x.uid, "lay_pronto", { negocio: x.bname, monto: money(y.monto), fecha: fechaL(y.vence) }, hrefC(x));
+      if (k.rowCount) await av.avisar(x.uid, "lay_pronto", { negocio: x.bname, monto: money(y.monto), fecha: fechaL(y.vence, x.tz) }, hrefC(x));
     }
   });
 }

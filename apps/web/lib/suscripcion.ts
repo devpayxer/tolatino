@@ -620,8 +620,10 @@ export async function procesar(negocio?: string) {
     if (!s) return;
     if (s.status === "trial" && Date.parse(s.trial_ends_at!) > Date.now()) {
       // Día 25 (quedan 5 o menos): un solo aviso.
-      if (await evento(s.business_id, "notice_d25", { idem: `d25-${s.business_id}-${s.trial_ends_at}` }))
-        await avisarDueño(s.business_id, "pro_d25", { negocio: await nombre(s.business_id), dia: { es: new Date(s.trial_ends_at!).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(/\./g, ""), en: new Date(s.trial_ends_at!).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "America/New_York" }) } });
+      if (await evento(s.business_id, "notice_d25", { idem: `d25-${s.business_id}-${s.trial_ends_at}` })) {
+        const tz = await (await import("./zona-servidor")).zonaDeNegocio(s.business_id);
+        await avisarDueño(s.business_id, "pro_d25", { negocio: await nombre(s.business_id), dia: { es: new Date(s.trial_ends_at!).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: tz }).replace(/\./g, ""), en: new Date(s.trial_ends_at!).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: tz }) } });
+      }
       return;
     }
     if (s.status === "trial") {
@@ -962,7 +964,7 @@ export async function anularSuscripcion(negocio: string, actor: string, motivo: 
       // La pasarela primero (sin la transacción): una verificación del banco que ya pasó completa el período (completarRenovacion, sin candado:
       // ya es nuestro); una pendiente se suelta en Stripe (nunca cobra después).
       if (await soltarVerificaciones(negocio)) {
-        const f = (await c.query<{ st: string; fin: string | null }>(`select status as st, to_char(current_period_end at time zone 'America/New_York', 'YYYY-MM-DD') as fin from subscriptions where business_id = $1`, [negocio])).rows[0];
+        const f = (await c.query<{ st: string; fin: string | null }>(`select status as st, to_char(current_period_end at time zone zona_negocio(business_id), 'YYYY-MM-DD') as fin from subscriptions where business_id = $1`, [negocio])).rows[0];
         const hasta = f?.st === "active" && f.fin ? { es: `: sigue en Pro hasta el ${f.fin}`, en: `: it stays on Pro until ${f.fin}` } : { es: "", en: "" };
         return no(`El banco ya había cobrado este período (el dueño lo confirmó en su banco)${hasta.es}. No se anuló nada; si todavía quieres anularla, toca «Anular» otra vez (pasará a Free al final del período).`,
           `The bank had already charged this period (the owner confirmed it with their bank)${hasta.en}. Nothing was cancelled; if you still want to, tap «Cancel» again (it switches to Free at the end of the period).`);

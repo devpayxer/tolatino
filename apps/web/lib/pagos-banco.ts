@@ -10,27 +10,28 @@ import { pasarela } from "./pagos/pasarela";
    que no está pausada y el libro se escribe igual que con el webhook. La conciliación compara los dos lados cada día. */
 type Bi = { es: string; en: string };
 
-/* Barrido: el martes (hora del Este), una vez por cuenta y fecha. Con Stripe no hace nada (paga Stripe con su calendario). */
+/* Barrido: el martes de la ciudad del negocio que cobra, una vez por cuenta y fecha. Con Stripe no hace nada (paga Stripe con su calendario). */
 export async function pagarAlBanco(): Promise<number> {
   if (!pasarela.haySimulador()) return 0; // 9 dic (modo por cuenta) · las cuentas simuladas cobran su martes aunque haya clave
-  const h = (await db().query<{ hoy: string; dow: number; dia: number }>(
-    `select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as hoy, extract(dow from now() at time zone 'America/New_York')::int as dow, cfg_int('pagos_banco_dia') as dia`)).rows[0]!;
-  if (h.dow !== h.dia) return 0;
-  const C = (await qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },
-    `select a.stripe_account_id as acct, a.business_id as biz, b.city_id as city from (select stripe_account_id, business_id, simulated, payouts_enabled, payouts_paused from stripe_accounts union all select stripe_account_id, business_id, simulated, payouts_enabled, payouts_paused from stripe_accounts_past where restored_at is null) a join businesses b on b.id = a.business_id
-      where a.simulated and a.payouts_enabled and not a.payouts_paused order by a.business_id, a.stripe_account_id limit 20000`)).rows;
+  if (!(await db().query<{ si: boolean }>(`select exists (select 1 from cities ci where extract(dow from now() at time zone ci.timezone)::int = cfg_int('pagos_banco_dia')) as si`)).rows[0]!.si) return 0;
+  const C = (await qAcceso<{ acct: string; biz: string; city: string; hoy: string }>({ sistema: "pagos-banco" },
+    `select a.stripe_account_id as acct, a.business_id as biz, b.city_id as city, to_char((now() at time zone ci.timezone)::date, 'YYYY-MM-DD') as hoy from (select stripe_account_id, business_id, simulated, payouts_enabled, payouts_paused from stripe_accounts union all select stripe_account_id, business_id, simulated, payouts_enabled, payouts_paused from stripe_accounts_past where restored_at is null) a join businesses b on b.id = a.business_id join cities ci on ci.id = b.city_id
+      where a.simulated and a.payouts_enabled and not a.payouts_paused and extract(dow from now() at time zone ci.timezone)::int = cfg_int('pagos_banco_dia') order by a.business_id, a.stripe_account_id limit 20000`)).rows;
   if (!C.length) return 0;
   const por = new Map(C.map((x) => [x.acct, x]));
   let n = 0;
   // 9t9 · Cada pago por su cuenta (lib/barrido-uno.ts): uno que no se anota no deja a los demás fuera del libro; la tarea sale fallida diciendo cuál.
-  await (await import("./barrido-uno")).cadaUno("pagosAlBanco", await pasarela.simPagarAlBanco(C.map((x) => x.acct), h.hoy), (p) => p.id, async (p) => {
+  // Cada fecha local (con las ciudades de hoy, una sola) se paga aparte: la fecha va en el pago.
+  const B = new (await import("./barrido-uno")).Fallos("pagosAlBanco");
+  await B.cada([...new Set(C.map((x) => x.hoy))], (hoy) => hoy, async (hoy) => B.cada(await pasarela.simPagarAlBanco(C.filter((x) => x.hoy === hoy).map((x) => x.acct), hoy), (p) => p.id, async (p) => {
     const c = por.get(p.destino);
     const r = await db().query(
       `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, simulated)
        values ($1::text, $2::text, $3::text, $4::text, $5::int, 'paid', $6::date + 2, true) on conflict (stripe_payout_id) do nothing`,
-      [p.id, p.destino, c?.biz ?? null, c?.city ?? null, p.centavos, h.hoy]);
+      [p.id, p.destino, c?.biz ?? null, c?.city ?? null, p.centavos, hoy]);
     n += r.rowCount ?? 0;
-  });
+  }));
+  B.fin();
   return n;
 }
 
