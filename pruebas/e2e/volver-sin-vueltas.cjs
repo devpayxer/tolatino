@@ -2,16 +2,19 @@
 // Por familia (comida, tienda, auto con urgencia, hogar, belleza, renta, evento, empleo), en los dos diseños (cliente.limpio encendido y apagado), teléfono y computadora:
 //   A · Inicio → lista → negocio → pantalla de dentro; flecha y flecha: se sale a la lista, y el historial no crece ni una entrada.   B · por enlace directo a la de dentro.
 //   C · recargando en la de dentro.   D · el «atrás» del navegador después de la flecha no regresa a la pantalla que se dejó.
+//   H · el teléfono lento: con la CPU frenada, y con un retroceso que tarda más (o casi lo mismo) que la espera, se vuelve igual y a la pestaña pedida.
 //   E · la pestaña del negocio que pide la pantalla de dentro (?tab=) sigue.   F · la solicitud enviada (/pre) y una dos niveles adentro.   G · el panel: cerrar un detalle no suma entradas.
-// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo, siempre o panel, una parte).
+// Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo, siempre o panel, una parte; FRENO=10 frena la CPU en toda la prueba).
 const ENT = require('../lib/entorno.cjs');
 const PW = require('playwright'); const { execSync } = require('child_process');
 const NN = require('../lib/negocio-nuevo.cjs'); const { hidratado } = require('../lib/hidratado.cjs');
 const B = ENT.B, TEL = NN.telLibre(), FL = 'cliente.limpio';
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1 -q`, { input: q }).toString().trim();
 let n = 0; const mal = [], ok = (c, m) => { if (c) { n++; console.log('  ✓', m); } else { mal.push(m); console.log('  ✗', m); } };
+// La CPU del navegador, tantas veces más lenta (solo Chromium). FRENO=10 corre TODA la prueba así.
+const FRENO = Number(process.env.FRENO) || 1, frena = async (p, rate) => { if (!process.env.MOTOR || process.env.MOTOR === 'chromium') await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate }); };
 const ruta = (p) => new URL(p.url()).pathname, largo = (p) => p.evaluate(() => history.length);
-const llega = (p, f, ms = 12000) => p.waitForURL((u) => f(u.pathname, u), { timeout: ms, waitUntil: 'commit' }).then(() => true, () => false);
+const llega = (p, f, ms = FRENO > 1 ? 60000 : 12000) => p.waitForURL((u) => f(u.pathname, u), { timeout: ms, waitUntil: 'commit' }).then(() => true, () => false);
 // Ir como lo hace un toque: por el enrutador de la app, sin recargar.
 const ir = async (p, h) => { const q = new URL(h, B).pathname; await p.evaluate((x) => window.next.router.push(x), h); if (!(await llega(p, (r) => r === q))) throw new Error(`no abrió ${h}: sigue en ${p.url()}`); await flecha(p); };
 // En la computadora de siempre, la flecha lleva el nombre de a dónde va: el negocio (apartar, la vacante) o «EVENTOS EN HAZLETON».
@@ -19,8 +22,9 @@ const FLECHA = `[aria-label^="Volver"]:not([data-pieza="volver-arriba"]):visible
 const flecha = async (p) => { const l = p.locator(FLECHA).first(); await hidratado(l); await p.waitForTimeout(150); return l; };
 // La dirección cambia antes que el dibujo: se da por vuelta cuando la flecha que se tocó ya no está (la pantalla de antes se fue).
 const vuelve = async (p) => { const antes = ruta(p), f = await (await flecha(p)).elementHandle(); await f.click(); await llega(p, (r) => r !== antes); await p.waitForFunction((e) => !e.isConnected, f, { timeout: 8000 }).catch(() => null); await p.waitForTimeout(350); return ruta(p); };
-// Un toque antes de que la página esté viva se pierde: se espera a que algo suyo ya responda.
-const viva = async (p) => { await p.waitForFunction(() => window.next?.router); await hidratado(p.locator('button:visible').first()); await p.waitForTimeout(150); };
+// Un toque antes de que la página esté viva se pierde: se espera a que algo suyo ya responda y a que el enrutador esté montado (2 ene: React marca los botones
+// mientras hidrata, antes de terminar; un router.push en ese hueco se pierde, con la CPU lenta. Al montarse, Next escribe su entrada en el historial: __NA).
+const viva = async (p) => { await p.waitForFunction(() => window.next?.router && history.state?.__NA); await hidratado(p.locator('button:visible').first()); await p.waitForTimeout(150); };
 const renta = sql(`select min(id) from items where business_id = 'renta-camionetas-hzl' and module = 'renta' and sell and status = 'live' and removed_at is null`);
 
 const evento = sql(`select e.slug from events e join event_dates d on d.event_id = e.id where e.status = 'live' and d.starts_at > now() + interval '1 day' order by d.starts_at, e.slug limit 1`);
@@ -50,7 +54,7 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
     FAM.push(['solicitud enviada', '/c/autos', 'gruas-el-primo', `/pre/${num}`]);
     for (const limpio of process.env.SOLO === 'panel' ? [] : process.env.SOLO === 'siempre' ? [false] : process.env.SOLO === 'nuevo' ? [true] : [true, false]) { sql(`update feature_flags set enabled = ${limpio}, scope = 'all', cities = '{}' where key = '${FL}'`); await Promise.all([390, 1440].map(async (w) => {
       const D = `${limpio ? 'nuevo' : 'de siempre'} ${w}`;
-      const tab = async () => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: 'es-US', storageState: estado, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) }); return c.newPage(); };
+      const tab = async () => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, locale: 'es-US', storageState: estado, ...(w < 700 ? { isMobile: true, hasTouch: true } : {}) }), p = await c.newPage(); if (FRENO > 1) await frena(p, FRENO); return p; };
       // Las familias, a la vez de dos en dos.
       const cola = [...FAM], obra = async () => { for (let f; (f = cola.shift());) await familia(f).catch((e) => ok(false, `${D} · ${f[0]}: ${e.message.split('\n')[0]}`)); };
       const familia = async ([nom, , neg, dentro]) => {
@@ -86,7 +90,18 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         const h = await largo(p); const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'] && (await largo(p)) === h, `${D} · sin nada antes, el negocio sale a la lista de su categoría (${r2})`);
         await p.context().close();
       };
+      // H · 2 ene (main en rojo, 53236567822) · El teléfono lento. El retroceso de la flecha tarda lo que se pide; la CPU, frenada 6 veces.
+      const lento = async (tarda) => {
+        const p = await tab(); await p.addInitScript((ms) => { const g = History.prototype.go; History.prototype.go = function (k) { setTimeout(() => g.call(this, k), ms); }; }, tarda);
+        await frena(p, Math.max(6, FRENO));
+        await p.goto(B + '/n/gruas-el-primo'); await viva(p); await p.evaluate(() => window.next.router.push('/emergencia?r=auto&b=gruas-el-primo')); ok(await llega(p, (r) => r === '/emergencia', 40000), `${D} · lento ${tarda}: el toque abre la urgencia`);
+        const h = await largo(p); await (await flecha(p)).click(); await p.waitForTimeout(tarda + 1500);
+        ok(await llega(p, (r, u) => r === '/n/gruas-el-primo' && u.searchParams.get('tab') === 'svc', 40000), `${D} · lento ${tarda}: vuelve a Servicios (${p.url().replace(B, '')})`);
+        const on = p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible'); await p.waitForTimeout(1500); const L = await on.allInnerTexts(); ok(p.url().includes('tab=svc') && !L.some((t) => /resumen/i.test(t)), `${D} · lento ${tarda}: y se queda ahí, no en el resumen (${L.join(' / ')})`);
+        ok((await largo(p)) === h, `${D} · lento ${tarda}: sin sumar entradas`); await p.context().close();
+      };
       await Promise.all([obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
+      for (const ms of [2500, 3950, 6000]) await lento(ms).catch((e) => ok(false, `${D} · lento ${ms}: ${e.message.split('\n')[0]}`));
     })); }
     // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
     const telD = sql(`select u.phone from business_members m join users u on u.id = m.user_id where m.business_id = 'gruas-el-primo' and m.kind = 'owner' and m.status = 'active' limit 1`).replace('+1', '');

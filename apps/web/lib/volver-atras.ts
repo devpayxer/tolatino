@@ -43,7 +43,7 @@ function instala() {
     const p = actual(), i = p.i + 1;
     empuja.call(history, { ...(d as object | null), tlI: i }, t, url);
     guarda({ i, u: [...p.u.slice(0, i), aqui()], corte: p.corte });
-    vuelta = null;
+    vuelta = null; deja?.(); // se fue a otra pantalla: lo que llegue después ya no es la vuelta
   };
   history.replaceState = function (d: unknown, t: string, url?: string | URL | null) {
     const i = actual().i;
@@ -63,11 +63,20 @@ function detras(vale: (u: URL) => boolean): { n: number; u: URL } | null {
 }
 function enLugar(r: Ruteador, a: string, o?: { scroll?: boolean }) { reemplaza = true; r.replace(a, o); }
 
-/* Retrocede hasta esa entrada. Si el navegador no la tenía (su lista es corta), cae en `a` en lugar de esta. */
+/* Retrocede hasta esa entrada. Si el navegador no la tenía (una pestaña abierta desde otra hereda la lista, no el historial), cae en `a` en lugar de esta.
+   2 ene · En un teléfono cargado el retroceso puede tardar más que la espera: entonces se pone `a`, pero se sigue escuchando, y si el retroceso llega después y
+   la pisa, se hace lo que tocaba al llegar (antes se quedaba sin la pestaña pedida, en «Resumen»). */
+const ESPERA = 4000;
+let deja: (() => void) | null = null;
 function retrocede(r: Ruteador, n: number, ruta: string, a: string, alLlegar?: () => void) {
+  deja?.();
+  if (history.length <= -n) { enLugar(r, a); return; }
   yendo = true;
-  const fin = (ok: boolean) => { window.removeEventListener("popstate", llega); clearTimeout(reloj); yendo = false; if (ok) alLlegar?.(); else enLugar(r, a); };
-  const llega = () => { setTimeout(() => fin(location.pathname === ruta), 0); }, reloj = setTimeout(() => fin(location.pathname === ruta), 1500);
+  let tarde = false;
+  const llega = () => { setTimeout(() => { if (deja !== suelta) return; suelta(); if (location.pathname === ruta) alLlegar?.(); else if (!tarde) enLugar(r, a); }, 0); };
+  const reloj = setTimeout(() => { tarde = true; yendo = false; enLugar(r, a); }, ESPERA);
+  const suelta = () => { window.removeEventListener("popstate", llega); clearTimeout(reloj); yendo = false; deja = null; };
+  deja = suelta;
   window.addEventListener("popstate", llega);
   history.go(n);
 }
