@@ -111,4 +111,28 @@ async function linkDeLosAngeles() {
     await C.end();
   }
 }
+// ── 5 · Los filtros de un día del Este (licencias y «cada semana») alcanzan para cualquier ciudad ──
+// El filtro escrito en el archivo y la cuenta exacta en la hora de la ciudad se comparan en los 48 medios días de un día de invierno y de uno de verano, con Honolulu (detrás) y San Juan
+// (una hora delante del Este en invierno): toda fecha que la cuenta de la ciudad aceptaría tiene que pasar el filtro.
+function margenes() {
+  const LB = 'apps/web/lib/licencias.ts', MB = 'apps/web/lib/mandao-barrido.ts', src = lee(LB);
+  const F = [...src.matchAll(/\.expires_on (between \(now\(\) at time zone 'America\/New_York'\)::date - \d+ and \(now\(\) at time zone 'America\/New_York'\)::date(?: \+ \d+)?)/g)].map((m) => m[1]);
+  const S = saca(MB, /r\.next_on <= (\(now\(\) at time zone 'America\/New_York'\)::date \+ \d+) order by/);
+  ok(F.length === 3, 'las tres cuentas de licencias traen su filtro');
+  // lo exacto, en días desde hoy EN LA CIUDAD: el aviso (−7 a 30), la de licor por vencer (0 a 30), la vencida (60 días atrás hasta ayer)
+  const EXACTO = [[-7, 30], [0, 30], [-60, -1]];
+  const base = `with z(z) as (values ('Pacific/Honolulu'), ('America/Puerto_Rico'), ('America/New_York'), ('America/Los_Angeles'), ('Pacific/Guam')),
+    t(t) as (select b + make_interval(mins => 30 * k) from (values (timestamptz '2027-01-15 00:00-05'), (timestamptz '2027-07-15 00:00-04')) x(b), generate_series(0, 47) k)
+    `;
+  const uno = (sql) => execFileSync('docker', ['exec', '-i', ENT.DB, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: sql }).toString().trim();
+  EXACTO.forEach(([a, b], i) => {
+    const r = uno(`${base}select count(*) filter (where not (d ${en(F[i])})) from z, t, lateral (select (t.t at time zone z.z)::date + g as d from generate_series(${a}, ${b}) g) x`);
+    ok(r === '0', `licencias, filtro ${i + 1}: ninguna fecha de Honolulu, San Juan o Guam se queda fuera (${r})`);
+  });
+  // «cada semana»: toca si su ventana empieza en 24 horas o menos en la hora de la ciudad; la fecha más tardía que puede tocar es la de allá dentro de 24 horas
+  const r = uno(`${base}select count(*) filter (where not (((t.t + interval '24 hours') at time zone z.z)::date <= ${en(S)})) from z, t`);
+  ok(r === '0', `«cada semana»: el filtro alcanza la fecha de cualquier ciudad (${r})`);
+}
+margenes();
+
 linkDeLosAngeles().then(() => console.log(`LISTO ${n} ✓`), (e) => { console.error(e.message); process.exit(1); });

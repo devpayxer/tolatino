@@ -1,114 +1,27 @@
 {
  "zona": {
-  "apps/web/app/(app)/apartado/[num]/ApartadoEstado.tsx": 3,
-  "apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx": 2,
-  "apps/web/app/(app)/cuenta/Inicio.tsx": 1,
-  "apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx": 1,
-  "apps/web/app/(app)/insc/[num]/InscEstado.tsx": 1,
-  "apps/web/app/(app)/mandao/Mandao.tsx": 4,
-  "apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx": 1,
-  "apps/web/app/(app)/n/[id]/presupuestos/page.tsx": 1,
-  "apps/web/app/(app)/noche/[num]/NocheEstado.tsx": 1,
-  "apps/web/app/(app)/pedido/[num]/AyudaEstado.tsx": 1,
-  "apps/web/app/(app)/renta/[num]/RentaEstado.tsx": 1,
-  "apps/web/app/(app)/viaje/[num]/ViajeEstado.tsx": 2,
-  "apps/web/app/(puerta)/puerta/Escanear.tsx": 1,
-  "apps/web/app/(puerta)/puerta/sin-conexion/usePuertaLocal.ts": 1,
-  "apps/web/app/admin/Analitica.tsx": 1,
-  "apps/web/app/admin/Colas.tsx": 5,
-  "apps/web/app/admin/acciones-negocios.ts": 1,
-  "apps/web/app/admin/acciones-permisos.ts": 3,
-  "apps/web/app/admin/acciones-planes.ts": 3,
-  "apps/web/app/envio/[token]/EnvioLink.tsx": 4,
-  "apps/web/app/panel/AlcoholPanel.tsx": 1,
-  "apps/web/app/panel/Apartados.tsx": 4,
-  "apps/web/app/panel/Citas.tsx": 1,
-  "apps/web/app/panel/Cobros.tsx": 1,
-  "apps/web/app/panel/CuponesPanel.tsx": 1,
-  "apps/web/app/panel/FiestasReservas.tsx": 1,
-  "apps/web/app/panel/Inscripciones.tsx": 2,
-  "apps/web/app/panel/JobsPanel.tsx": 1,
-  "apps/web/app/panel/MensajesPanel.tsx": 1,
-  "apps/web/app/panel/MercadoPanel.tsx": 2,
-  "apps/web/app/panel/NocheReservas.tsx": 1,
-  "apps/web/app/panel/Plan.tsx": 1,
-  "apps/web/app/panel/ViajesPanel.tsx": 1,
-  "apps/web/app/panel/Visitas.tsx": 2,
-  "apps/web/app/panel/acciones.ts": 1,
-  "apps/web/app/repartidor/Repartidor.tsx": 2,
-  "apps/web/app/repartidor/cuenta-bloques.ts": 1,
-  "apps/web/lib/admin-analitica.ts": 20,
-  "apps/web/lib/admin-catalogo.ts": 1,
+  "apps/web/app/admin/Colas.tsx": 2,
   "apps/web/lib/admin-colas.ts": 4,
-  "apps/web/lib/admin-negocios.ts": 1,
-  "apps/web/lib/admin-planes.ts": 4,
-  "apps/web/lib/admin-reparto-9w.ts": 2,
-  "apps/web/lib/categoria.ts": 2,
-  "apps/web/lib/ciudades/admin.ts": 1,
   "apps/web/lib/comision-aviso.ts": 1,
-  "apps/web/lib/compa/canales.ts": 1,
-  "apps/web/lib/conciliacion.ts": 2,
-  "apps/web/lib/correo/entrante.ts": 1,
-  "apps/web/lib/datos/exportar.ts": 1,
   "apps/web/lib/dinero-alertas.ts": 1,
-  "apps/web/lib/drive-conciliacion.ts": 18,
-  "apps/web/lib/drive-despacho.ts": 1,
-  "apps/web/lib/drive-proveedor.ts": 2,
-  "apps/web/lib/eventos.ts": 1,
-  "apps/web/lib/fotos-resumen.ts": 3,
-  "apps/web/lib/layaway.ts": 1,
-  "apps/web/lib/licencias.ts": 5,
-  "apps/web/lib/llamada.ts": 1,
-  "apps/web/lib/mandao-barrido.ts": 1,
-  "apps/web/lib/mandao-vista.ts": 3,
-  "apps/web/lib/mapa-ruta.ts": 1,
-  "apps/web/lib/noche-vigilar.ts": 1,
-  "apps/web/lib/pagos-banco.ts": 1,
-  "apps/web/lib/pagos/pasarela.ts": 2,
-  "apps/web/lib/panel.ts": 1,
-  "apps/web/lib/pases/certificado.ts": 2,
-  "apps/web/lib/patrocinio.ts": 1,
-  "apps/web/lib/planes.ts": 1,
-  "apps/web/lib/puerta-veredicto.ts": 1,
-  "apps/web/lib/push/admin.ts": 2,
-  "apps/web/lib/repartidor-dinero.ts": 2,
-  "apps/web/lib/reporte-diario.ts": 15,
-  "apps/web/lib/reportes.ts": 4,
-  "apps/web/lib/resenas.ts": 3,
-  "apps/web/lib/saldo-conectadas.ts": 1,
-  "apps/web/lib/sistema/despliegues.ts": 2,
-  "apps/web/lib/sistema/salud.ts": 7,
-  "apps/web/lib/solicitudes.ts": 1,
-  "apps/web/lib/soporte-equipo.ts": 1,
-  "apps/web/lib/suscripcion.ts": 2,
-  "apps/web/lib/vehiculos.ts": 1,
-  "apps/web/lib/vitales.ts": 2
+  "apps/web/lib/llamada.ts": 1
  },
  "formato": {
   "apps/web/app/(app)/pago/MetodoPago.tsx": 1,
-  "apps/web/app/admin/EventosAdmin.tsx": 1,
-  "apps/web/app/admin/N360.tsx": 3,
-  "apps/web/app/panel/NovedadesPanel.tsx": 1,
-  "apps/web/app/panel/Pedidos.tsx": 1,
   "apps/web/app/panel/Plan.tsx": 1,
-  "apps/web/app/repartidor/sin-conexion/SinSenalRep.tsx": 1,
   "apps/web/lib/pedir.ts": 1,
   "apps/web/lib/solicitudes.ts": 1
  },
  "estado": {
-  "apps/web/app/(app)/CiudadSelector.tsx": 2,
+  "apps/web/app/(app)/CiudadSelector.tsx": 1,
   "apps/web/app/(app)/_legal/PaginaLegal.tsx": 2,
   "apps/web/app/(app)/_legal/PieWeb.tsx": 1,
   "apps/web/app/(app)/cita/[num]/Estado.tsx": 1,
   "apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx": 2,
-  "apps/web/app/(app)/cuenta/Inicio.tsx": 2,
-  "apps/web/app/(app)/cuenta/ajustes/Ajustes.tsx": 1,
-  "apps/web/app/(app)/cuenta/ajustes/ciudad/Ciudad.tsx": 3,
+  "apps/web/app/(app)/cuenta/Inicio.tsx": 1,
   "apps/web/app/(app)/cuenta/direcciones/[id]/Editor.tsx": 1,
-  "apps/web/app/(app)/cuenta/perfil/Perfil.tsx": 1,
-  "apps/web/app/(app)/n/[id]/page.tsx": 2,
+  "apps/web/app/(app)/n/[id]/page.tsx": 1,
   "apps/web/app/acceso/Landing.tsx": 1,
-  "apps/web/app/admin/Catalogo.tsx": 1,
   "apps/web/app/entrar/Entrar.tsx": 1,
   "apps/web/app/panel/AlcoholPanel.tsx": 1,
   "apps/web/app/panel/JobsPanel.tsx": 2,
@@ -116,27 +29,442 @@
   "apps/web/lib/admin-catalogo.ts": 1,
   "apps/web/lib/alcohol-comun.ts": 1,
   "apps/web/lib/alcohol-reglas.ts": 4,
-  "apps/web/lib/citas-salud.ts": 1,
   "apps/web/lib/colas.ts": 1,
   "apps/web/lib/compa/contexto-negocio.ts": 2,
   "apps/web/lib/conciliacion.ts": 3,
   "apps/web/lib/estados.ts": 1,
   "apps/web/lib/ficha.ts": 1,
-  "apps/web/lib/inmuebles-publico.ts": 2,
   "apps/web/lib/jobs.ts": 1,
   "apps/web/lib/legal.ts": 1,
-  "apps/web/lib/mis-seguros.ts": 1,
   "apps/web/lib/noticias-comun.ts": 1,
   "apps/web/lib/onb/cadenas.ts": 2,
-  "apps/web/lib/onb/datos.ts": 3,
+  "apps/web/lib/onb/datos.ts": 2,
   "apps/web/lib/panel-alcohol.ts": 1,
-  "apps/web/lib/salud-pro.ts": 1,
   "apps/web/lib/tiendas/paquete.ts": 1
  },
  "sinzona": {
-  "apps/web/lib/admin-negocios.ts": 1,
-  "apps/web/lib/boletos-sin-conexion.ts": 1,
-  "apps/web/lib/evt-liquidacion.ts": 1,
-  "apps/web/lib/ninos-sigue.ts": 1
+  "apps/web/lib/boletos-sin-conexion.ts": 1
+ },
+ "casa": {
+  "apps/web/app/admin/acciones-negocios.ts": [
+   [
+    "return { ok: true, mensaje: E2(`Exportadas ${hecho.n} ${hecho.n === 1 ? \"fila\" : \"filas\"}. Quedó en la auditoría.`, `Exported ${hecho.n} ${hecho.n === 1 ? \"row\" : \"rows\"}. It's in the audit log.`), nombre: `negocios-${hoyEn()}.csv`, csv: hecho.csv };",
+    "nombre del CSV que baja el equipo"
+   ]
+  ],
+  "apps/web/app/admin/acciones-permisos.ts": [
+   [
+    "const p = (await c.query<{ control: string; need: string | null; gracia: string | null; razon: { es?: string; en?: string } | null }>(`select control, license_need as need, reason as razon, (control_grace_until at time zone 'America/New_York')::date::text as gracia from subcategory_controls where subcategory_id = $1 for update`, [sub])).rows[0] ?? { control: \"normal\", need: null, gracia: null, razon: null };",
+    "el plazo de gracia que escribe el equipo; se guarda como instante (timestamptz), igual para todos"
+   ],
+   [
+    "const f = (await c.query<{ ok: boolean }>(`select $1::date between (now() at time zone 'America/New_York')::date and (now() at time zone 'America/New_York')::date + 730 as ok`, [gIso])).rows[0]?.ok;",
+    "el plazo de gracia que escribe el equipo; se guarda como instante (timestamptz), igual para todos"
+   ],
+   [
+    "else await c.query(`insert into subcategory_controls (subcategory_id, control, license_need, reason, control_grace_until) values ($1, $2, $3, $5::jsonb, ($4::date + 1)::timestamp at time zone 'America/New_York' - interval '1 second')",
+    "el plazo de gracia que escribe el equipo; se guarda como instante (timestamptz), igual para todos"
+   ]
+  ],
+  "apps/web/app/admin/acciones-planes.ts": [
+   [
+    "return { ok: true, mensaje: E2(\"Descargado. Quedó en la auditoría.\", \"Downloaded. It's in the audit log.\"), archivo: csv([\"Periodo\", \"Comisiones (USD)\", \"Pro (USD)\", \"Cobros con tarjeta\"], filas), nombre: `tolatino-ingresos-${hoyEn()}.csv` };",
+    "nombre del CSV que baja el equipo"
+   ]
+  ],
+  "apps/web/lib/admin-analitica.ts": [
+   [
+    "count(*) filter (where exists (select 1 from user_days d where d.user_id = u.id and d.day > (now() at time zone 'America/New_York')::date - least($2, 30)))::int as activos",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "`with c as (select u.id, (u.created_at at time zone 'America/New_York')::date as d0 from users u",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "select k, count(*) filter (where c.d0 + k <= (now() at time zone 'America/New_York')::date)::int as base,",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "count(*) filter (where c.d0 + k <= (now() at time zone 'America/New_York')::date and exists (select 1 from user_days x where x.user_id = c.id and x.day = c.d0 + k))::int as vuelven",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "from night_posts p where p.field = 'cover' and p.night > (now() at time zone 'America/New_York')::date - $2::int and ${scope(\"p.city_id\")}) x",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "const DESDE = `(now() at time zone 'America/New_York')::date - ($2::int - 1)`;",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "`select a.rango::int as rango, a.activos, r.name->>'es' as nombre from com_activos_por_rango($1::text[], (${DESDE})::timestamp at time zone 'America/New_York') a",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "const DESDE = `(now() at time zone 'America/New_York')::date - ($2::int - 1)`;",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "const DESDE = `(now() at time zone 'America/New_York')::date - ($2::int - 1)`;",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "const DESDE_DIA = `(now() at time zone 'America/New_York')::date - ($2::int - 1)`;",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "from generate_series(date_trunc('week', (now() at time zone 'America/New_York')::date) - interval '49 days', date_trunc('week', (now() at time zone 'America/New_York')::date), interval '7 days') w(semana)",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "from metricas_retencion x where x.cohorte >= date_trunc('week', (now() at time zone 'America/New_York')::date)::date - 77 and ${scope(\"x.city_id\")}",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "`with u as (select u.id, (u.created_at at time zone 'America/New_York')::date as d0 from users u",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ],
+   [
+    "(select count(distinct d.user_id) from user_days d where d.city_id = ci.id and d.day > (now() at time zone 'America/New_York')::date - 7)::int as activos7",
+    "cifra del Super Admin que suma ciudades; solo el equipo"
+   ]
+  ],
+  "apps/web/lib/admin-catalogo.ts": [
+   [
+    "db().query<{ control: Exclude<Control, \"normal\">; permiso: string | null; motivo: Bi | null; desde: string | null; gracia: string | null }>(`select control, license_need as permiso, reason as motivo, control_at as desde, to_char(control_grace_until at time zone 'America/New_York', 'YYYY-MM-DD') as gracia from subcategory_controls where subcategory_id = $1`, [id]),",
+    "el plazo de gracia de un control, visto por el equipo; se guarda como instante"
+   ]
+  ],
+  "apps/web/lib/admin-planes.ts": [
+   [
+    "`with s as (select generate_series(date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks', date_trunc('week', now() at time zone 'America/New_York'), interval '1 week') as ini)",
+    "ingresos por semana de varias ciudades; solo el equipo"
+   ],
+   [
+    "on p.status in ('captured', 'partially_refunded', 'refunded') and date_trunc('week', p.captured_at at time zone 'America/New_York') = s.ini",
+    "ingresos por semana de varias ciudades; solo el equipo"
+   ],
+   [
+    "`with s as (select generate_series(date_trunc('week', now() at time zone 'America/New_York') - interval '7 weeks', date_trunc('week', now() at time zone 'America/New_York'), interval '1 week') as ini)",
+    "ingresos por semana de varias ciudades; solo el equipo"
+   ],
+   [
+    "on e.kind = 'charged' and date_trunc('week', e.at at time zone 'America/New_York') = s.ini",
+    "ingresos por semana de varias ciudades; solo el equipo"
+   ]
+  ],
+  "apps/web/lib/admin-reparto-9w.ts": [
+   [
+    "select (p.created_at at time zone 'America/New_York')::date as d, count(*)::int as cobros, coalesce(sum(p.amount_cents), 0)::int as \"montoCents\",",
+    "«Cobrar ahora» por día en el Super Admin (índice y guardián exigen el literal)"
+   ],
+   [
+    "and ($2::date is null or (p.created_at at time zone 'America/New_York')::date < $2::date)",
+    "«Cobrar ahora» por día en el Super Admin (índice y guardián exigen el literal)"
+   ]
+  ],
+  "apps/web/lib/ciudades/admin.ts": [
+   [
+    "`select min(city_name) as n, count(*)::int as veces, to_char(max(created_at) at time zone 'America/New_York', 'YYYY-MM-DD') as ultima",
+    "ciudades pedidas que todavía no existen: no hay lugar"
+   ]
+  ],
+  "apps/web/lib/compa/canales.ts": [
+   [
+    "(select coalesce(sum(n), 0)::int from compa_canal_rechazos where day >= ((now() at time zone 'America/New_York')::date - 1)) as \"rechazadas24\",",
+    "rechazos de proveedores, cifra técnica del equipo"
+   ]
+  ],
+  "apps/web/lib/conciliacion.ts": [
+   [
+    "`select extract(hour from now() at time zone 'America/New_York')::int as hora, to_char((now() at time zone 'UTC')::date - 1, 'YYYY-MM-DD') as ayer, cfg_int('conciliacion_hora') as cfg`)).rows[0]!;",
+    "a qué hora corre la conciliación (el corte es el día UTC de Stripe)"
+   ],
+   [
+    "`select extract(hour from now() at time zone 'America/New_York')::int >= cfg_int('conciliacion_hora') + 2 as tarde, to_char((now() at time zone 'UTC')::date - 1, 'YYYY-MM-DD') as ayer`)).rows[0]!;",
+    "a qué hora corre la conciliación (el corte es el día UTC de Stripe)"
+   ]
+  ],
+  "apps/web/lib/correo/entrante.ts": [
+   [
+    "const dia = (await db().query<{ d: string }>(`select (now() at time zone 'America/New_York')::date::text as d`)).rows[0]?.d ?? \"\";",
+    "un acuse al día a un remitente sin cuenta ni ciudad; el texto no dice hora"
+   ]
+  ],
+  "apps/web/lib/drive-conciliacion.ts": [
+   [
+    "const DIA_DESDE = (p: string) => `(${p}::date)::timestamp at time zone 'America/New_York'`;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "const DIA_HASTA = (p: string) => `(${p}::date + 1)::timestamp at time zone 'America/New_York'`;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "const DIA_DE_FILA = `coalesce((d.accepted_at at time zone 'America/New_York')::date, r.report_day)`;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "select (d.accepted_at at time zone 'America/New_York')::date as dia, d.city_id as ciudad from drive_deliveries d",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "const hoy = (await db().query<{ d: string }>(`select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as d`)).rows[0]!.d;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "`select extract(hour from now() at time zone 'America/New_York')::int as hora, cfg_int('conciliacion_hora') as cfg,",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as hoy,",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "to_char((now() at time zone 'America/New_York')::date - ${DIAS_BARRIDO}, 'YYYY-MM-DD') as desde,",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "to_char((now() at time zone 'America/New_York')::date - 1, 'YYYY-MM-DD') as hasta`)).rows[0]!;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "`select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as hoy,",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "to_char((now() at time zone 'America/New_York')::date - ${DIAS_BARRIDO}, 'YYYY-MM-DD') as desde,",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "to_char((now() at time zone 'America/New_York')::date - 1, 'YYYY-MM-DD') as hasta`)).rows[0]!;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "const dia = (await db().query<{ d: string }>(`select to_char((now() at time zone 'America/New_York')::date - $1::int, 'YYYY-MM-DD') as d`, [i])).rows[0]!.d;",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "select (d.accepted_at at time zone 'America/New_York')::date as dia, d.city_id as ciudad, null::timestamptz as t from drive_deliveries d",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "select (d.accepted_at at time zone 'America/New_York')::date, d.city_id, l.created_at from drive_ledger l join drive_deliveries d on d.id = l.delivery_id",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "where r.day between (now() at time zone 'America/New_York')::date - ${DIAS_BARRIDO} and (now() at time zone 'America/New_York')::date - ${DIAS_SIN_REPORTE}",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "where r.day >= (now() at time zone 'America/New_York')::date - 60 and ($1::text[] = '{}' or r.city_id = any($1::text[]))",
+    "conciliación global con DoorDash; solo el equipo"
+   ],
+   [
+    "const hoy = (await db().query<{ d: string }>(`select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as d`)).rows[0]!.d;",
+    "conciliación global con DoorDash; solo el equipo"
+   ]
+  ],
+  "apps/web/lib/drive-proveedor.ts": [
+   [
+    "`select id, fee, tax, tip, to_char((updated_at at time zone 'America/New_York')::date, 'YYYY-MM-DD') as dia from sim_drive",
+    "simulador de DoorDash (pruebas), el día de la conciliación"
+   ],
+   [
+    "where status in ('delivered', 'returned') and (updated_at at time zone 'America/New_York')::date between $1::date and $2::date order by id limit 50000`, [desde, hasta])).rows;",
+    "simulador de DoorDash (pruebas), el día de la conciliación"
+   ]
+  ],
+  "apps/web/lib/eventos.ts": [
+   [
+    "const hoy = `(now() at time zone 'America/New_York')::date`;",
+    "particiones y resumen del registro propio"
+   ]
+  ],
+  "apps/web/lib/fotos-resumen.ts": [
+   [
+    "`select ((now() at time zone 'America/New_York')::date - $1::int)::timestamp at time zone 'America/New_York' as d,",
+    "cifras de moderación para el equipo"
+   ],
+   [
+    "((now() at time zone 'America/New_York')::date - $2::int)::timestamp at time zone 'America/New_York' as h`, [desde, hasta])).rows[0]!;",
+    "cifras de moderación para el equipo"
+   ],
+   [
+    "(select count(*)::int from photo_reviews p where p.capa = 'c2' and p.modelo is not null and p.created_at >= date_trunc('month', now() at time zone 'America/New_York') at time zone 'America/New_York') as llamadas",
+    "cifras de moderación para el equipo"
+   ]
+  ],
+  "apps/web/lib/pases/certificado.ts": [
+   [
+    "const vence = hoyEn(undefined, d.vence);   // 9b-1 · el día en Hazleton (antes UTC: de noche «vence en 11 días» por uno de 10)",
+    "certificado de Apple de To'Latino"
+   ],
+   [
+    "`select meta->>'pass_type_id' as tipo, meta->>'equipo' as equipo, to_char(expires_on, 'YYYY-MM-DD') as vence, (expires_on - (now() at time zone 'America/New_York')::date)::int as dias, version",
+    "certificado de Apple de To'Latino"
+   ]
+  ],
+  "apps/web/lib/patrocinio.ts": [
+   [
+    "await db().query(`delete from sponsorship_views where day < (now() at time zone 'America/New_York')::date - 2`);",
+    "purga de una tabla técnica cuyo día es de la casa"
+   ]
+  ],
+  "apps/web/lib/push/admin.ts": [
+   [
+    "`with d as (select tpl, sum(entregados)::int as entregados, sum(invalidos)::int as invalidos, sum(fallidos)::int as fallidos from push_cifras_dia where tpl not in ('turno_hora', 'turno_cambio') and dia > (now() at time zone 'America/New_York')::date - 7 and ${CIUD} group by 1),",
+    "cifras de entrega de avisos para el equipo"
+   ],
+   [
+    "`select app, platform, sum(entregados)::int as entregados, sum(invalidos)::int as invalidos from push_cifras_dia where tpl not in ('turno_hora', 'turno_cambio') and dia > (now() at time zone 'America/New_York')::date - 7 and ${CIUD} group by 1, 2 order by 3 desc`, [cities]),",
+    "cifras de entrega de avisos para el equipo"
+   ]
+  ],
+  "apps/web/lib/repartidor-dinero.ts": [
+   [
+    "to_char(now() at time zone 'America/New_York', 'YYYY-MM') as mes from connect_costo_mes() c`)).rows[0]!;",
+    "mes de la llave de la alerta de costo del proveedor"
+   ]
+  ],
+  "apps/web/lib/reporte-diario.ts": [
+   [
+    "const AYER = `((now() at time zone 'America/New_York')::date - 1)`;",
+    "reporte diario del fundador"
+   ],
+   [
+    "dbAnalisis().query<{ dia: string; ayer: string }>(`select (now() at time zone 'America/New_York')::date::text as dia, ${AYER}::text as ayer`),",
+    "reporte diario del fundador"
+   ],
+   [
+    "where (b.created_at at time zone 'America/New_York')::date = ${AYER} and b.status = 'active'`),",
+    "reporte diario del fundador"
+   ],
+   [
+    "`select count(*) filter (where (o.sent_at at time zone 'America/New_York')::date = ${AYER})::int as enviadas,",
+    "reporte diario del fundador"
+   ],
+   [
+    "count(*) filter (where (o.confirmed_at at time zone 'America/New_York')::date = ${AYER})::int as aceptadas,",
+    "reporte diario del fundador"
+   ],
+   [
+    "count(*) filter (where (o.done_at at time zone 'America/New_York')::date = ${AYER})::int as hechas,",
+    "reporte diario del fundador"
+   ],
+   [
+    "count(*) filter (where (o.cancelled_at at time zone 'America/New_York')::date = ${AYER})::int as canceladas",
+    "reporte diario del fundador"
+   ],
+   [
+    "`select (select count(*) from app_error_groups g where (g.first_seen at time zone 'America/New_York')::date = ${AYER})::int as grupos,",
+    "reporte diario del fundador"
+   ],
+   [
+    "(select count(*) from app_error_events v where (v.at at time zone 'America/New_York')::date = ${AYER} and not v.is_test)::int as eventos,",
+    "reporte diario del fundador"
+   ],
+   [
+    "returning id::text, to_char(created_at at time zone 'America/New_York', 'HH24:MI') as created_at`,",
+    "reporte diario del fundador"
+   ],
+   [
+    "(extract(hour from now() at time zone 'America/New_York') * 60 + extract(minute from now() at time zone 'America/New_York'))::int as min,",
+    "reporte diario del fundador"
+   ],
+   [
+    "(now() at time zone 'America/New_York')::date::text as dia,",
+    "reporte diario del fundador"
+   ],
+   [
+    "(select to_char(created_at at time zone 'America/New_York', 'HH24:MI') from founder_reports where kind = 'diario' and dia = (now() at time zone 'America/New_York')::date) as hecho`)).rows[0]!;",
+    "reporte diario del fundador"
+   ],
+   [
+    "`select dia::text, kind, to_char(created_at at time zone 'America/New_York', 'HH24:MI') as hora, cifras, destinos from founder_reports",
+    "reporte diario del fundador"
+   ],
+   [
+    "where founder_reports.dia > (now() at time zone 'America/New_York')::date - 14 order by founder_reports.dia desc, founder_reports.kind desc`)).rows;",
+    "reporte diario del fundador"
+   ]
+  ],
+  "apps/web/lib/reportes.ts": [
+   [
+    "when 'dia' then date_trunc('day', (now() at time zone 'America/New_York') - interval '8 hours') + interval '8 hours'",
+    "reportes programados del equipo"
+   ],
+   [
+    "when 'semana' then date_trunc('week', (now() at time zone 'America/New_York') - interval '8 hours') + interval '8 hours'",
+    "reportes programados del equipo"
+   ],
+   [
+    "else date_trunc('month', (now() at time zone 'America/New_York') - interval '8 hours') + interval '8 hours' end`;",
+    "reportes programados del equipo"
+   ],
+   [
+    "and coalesce(r.last_sent_at, r.created_at) < (${TURNO}) at time zone 'America/New_York' and not (r.id = any($1::bigint[]))",
+    "reportes programados del equipo"
+   ]
+  ],
+  "apps/web/lib/saldo-conectadas.ts": [
+   [
+    "const dia = (await db().query<{ d: string }>(`select to_char((now() at time zone 'America/New_York')::date, 'YYYYMMDD') as d`)).rows[0]!.d;",
+    "el día dentro de la llave de una alerta interna; no elige qué dinero entra"
+   ]
+  ],
+  "apps/web/lib/sistema/despliegues.ts": [
+   [
+    "const hoy = (await db().query<{ d: string }>(`select ((now() at time zone 'America/New_York')::date)::text as d`)).rows[0]!.d, equipo = await admins();",
+    "aviso al equipo de llaves que vencen"
+   ]
+  ],
+  "apps/web/lib/sistema/salud.ts": [
+   [
+    "select kind, version, to_char(expires_on, 'YYYY-MM-DD') as vence, (expires_on - (now() at time zone 'America/New_York')::date)::int as dias, false as servidor from store_secrets",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ],
+   [
+    "select key_name || ' · ' || machine, 1, to_char(expires_on, 'YYYY-MM-DD'), (expires_on - (now() at time zone 'America/New_York')::date)::int, true from server_keys",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ],
+   [
+    "const parte = (z: number) => { const p = new Intl.DateTimeFormat(\"en-US\", { timeZone: \"America/New_York\", hour12: false, year: \"numeric\", month: \"2-digit\", day: \"2-digit\", hour: \"2-digit\", minute: \"2-digit\" }).formatToParts(new Date(z));",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ],
+   [
+    "`select id::text, kind, version, to_char(expires_on, 'YYYY-MM-DD') as vence, (expires_on - (now() at time zone 'America/New_York')::date)::int as dias from store_secrets",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ],
+   [
+    "where retired_at is null and expires_on is not null and kind <> 'pass_type_cert' and expires_on <= (now() at time zone 'America/New_York')::date + $1::int`, [AVISO_LLAVE_DIAS]);",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ],
+   [
+    "`select 's' || id::text as id, key_name || ':' || machine as kind, 1 as version, to_char(expires_on, 'YYYY-MM-DD') as vence, (expires_on - (now() at time zone 'America/New_York')::date)::int as dias from server_keys",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ],
+   [
+    "where retired_at is null and expires_on is not null and expires_on <= (now() at time zone 'America/New_York')::date + $1::int`, [AVISO_LLAVE_DIAS]);",
+    "llaves, certificados y formulario de mantenimiento del equipo"
+   ]
+  ],
+  "apps/web/lib/soporte-equipo.ts": [
+   [
+    "from soporte_analitica_dia_cache where dia >= (now() at time zone 'America/New_York')::date - 29 and (cardinality($1::text[]) = 0 or city_id = any($1::text[]))`, [s.cities])).rows[0]!;",
+    "analítica de soporte, solo el equipo"
+   ]
+  ],
+  "apps/web/lib/vitales.ts": [
+   [
+    "select (now() at time zone 'America/New_York')::date, $1, $2, x.m, 1, (x.c = 0)::int, (x.c = 1)::int, (x.c = 2)::int",
+    "velocidad de la web, solo el equipo"
+   ],
+   [
+    "where dia > (now() at time zone 'America/New_York')::date - $1::int group by 1, 2, 3`, [dias]);",
+    "velocidad de la web, solo el equipo"
+   ]
+  ]
  }
 }

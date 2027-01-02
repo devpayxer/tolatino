@@ -7,7 +7,16 @@ const ZONA = 'una zona horaria escrita a mano', FORMATO = 'una fecha sin decir e
 const uno = (k) => { const e = Object.entries(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8'))[k])[0]; return e; };
 const [fz, nz] = uno('zona'), fila = `"${fz}": ${nz}`;
 // [archivo, texto (una vez; una función cambia el archivo entero), defecto, mensaje que tiene que salir]
+// De la casa: una línea excusada vale UNA vez; otra igual, o una nueva en el mismo archivo, cuenta; y la que ya no existe se quita de la lista.
+const [fc, [[lc]]] = Object.entries(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8')).casa).find(([f]) => f.endsWith('lib/reporte-diario.ts'));
+const LI = 'apps/web/lib/licencias.ts', HOY = "(now() at time zone 'America/New_York')::date";
 const casos = [
+  [fc, (t) => t + "\nexport const zzCasa = `select (now() at time zone 'America/New_York')::date`;\n", null, ZONA],
+  [fc, (t) => t.replace(lc, () => `${lc}\n${lc}`), null, ZONA],
+  [fc, (t) => t.replace(lc, () => '// quitada'), null, 'que ya no existe'],
+  [LI, `al.expires_on between ${HOY} - 61 and ${HOY} + 1`, `al.expires_on between ${HOY} - 61 and ${HOY}`, ZONA],
+  [LI, `l.expires_on between ${HOY} - 8 and ${HOY} + 31`, `l.expires_on between ${HOY} - 7 and ${HOY} + 30`, ZONA],
+  ['apps/web/lib/mandao-barrido.ts', `r.next_on <= ${HOY} + 2 order by`, `r.next_on <= ${HOY} + 1 order by`, ZONA],
   [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, "America/New_York", ', ZONA],
   [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, "America/Chicago", ', ZONA],
   [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, ZONA_CASA, ', ZONA],

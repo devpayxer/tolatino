@@ -201,8 +201,8 @@ export async function barrerLicenciasAlcohol(): Promise<{ avisos: number; vencid
        select l.id, l.business_id, l.city_id, 'vencida', 'sistema', al.expires_on, jsonb_build_object('renovacion', al.renew_expires_on is not null)
          from alcohol_licenses al join licenses l on l.id = al.license_id join license_kinds k on k.key = l.kind and k.alcohol
         where al.verified_at is not null and l.status = 'valid' and l.member_id is null
-          and al.expires_on between (now() at time zone 'America/New_York')::date - 60 and (now() at time zone 'America/New_York')::date
-          and al.expires_on < fecha_en_ciudad(al.city_id, now())
+          and al.expires_on between (now() at time zone 'America/New_York')::date - 61 and (now() at time zone 'America/New_York')::date + 1
+          and al.expires_on >= fecha_en_ciudad(al.city_id, now()) - 60 and al.expires_on < fecha_en_ciudad(al.city_id, now())
        on conflict do nothing
        returning license_id)
      select i.license_id::text as lic from i`)).rows;
