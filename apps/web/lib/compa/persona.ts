@@ -14,7 +14,7 @@ const TEMA: Record<Motivo, Tema> = { money: "pago", account: "cuenta", safety: "
    seguridad va como «cuenta» con prioridad alta. */
 const TEMA_NEGOCIO: Record<Motivo, Tema> = { money: "pago", account: "cuenta", safety: "cuenta", asked_person: "tecnico", unknown: "tecnico" };
 
-export type ResPersona = { ok: true; caso: string; promesa: { es: string; en: string }; /* ya tenía uno abierto de lo mismo */ ya: boolean } | { ok: false; msg: { es: string; en: string } };
+export type ResPersona = { ok: true; caso: string; promesa: { es: string; en: string }; /* ya tenía uno abierto de lo mismo */ ya: boolean; /* y el equipo ya contestó ahí */ contestado: boolean } | { ok: false; msg: { es: string; en: string } };
 export async function pasarAPersona(x: { userId: string; conversacionId: number; motivo: Motivo; textos: string[]; operacion?: string | null; lang: Lang; tema?: Tema; negocio?: string | null }): Promise<ResPersona> {
   // El resumen: lo último que dijo la persona (≤ 4 frases, tapado). Así nadie le vuelve a preguntar.
   const resumen = tapar(x.textos.slice(-4).join(" ").replace(/\s+/g, " ").trim()).texto.slice(0, 440);
@@ -30,5 +30,5 @@ export async function pasarAPersona(x: { userId: string; conversacionId: number;
   const promesa = r.ya && Date.parse(k.due) < Date.now() ? { es: "en cuanto pueda", en: "as soon as possible" } : { es: prometido(k.due, k.tz, true), en: prometido(k.due, k.tz, false) };
   await db().query(`insert into compa_handoffs (conversation_id, "to", reason, support_case_id, summary, promised_reply) values ($1, 'support', $2, $3::bigint, $4, $5)`,
     [x.conversacionId, x.motivo, k.id, resumen.slice(0, 500), promesa.es.slice(0, 120)]);
-  return { ok: true, caso: r.numero, promesa, ya: !!r.ya };
+  return { ok: true, caso: r.numero, promesa, ya: !!r.ya, contestado: !!r.contestado };
 }

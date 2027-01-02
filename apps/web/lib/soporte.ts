@@ -18,7 +18,7 @@ import { cargosQuitadosSql } from "./reparto-comun";
    Las notas internas del equipo NUNCA salen de aquí: el hilo de la persona se lee solo con HILO_VECINO_SQL (`not m.internal`; guardián
    notaInternaNoSale). Lo del equipo vive en lib/soporte-equipo.ts. */
 type Bi = { es: string; en: string };
-export type ResS = { ok: true; numero?: string; mensaje?: Bi; /* ya había uno abierto de lo mismo: es ese */ ya?: true } | { ok: false; msg: Bi; /* el caso abierto donde seguir, si llegó a su tope */ abierto?: string };
+export type ResS = { ok: true; numero?: string; mensaje?: Bi; /* ya había uno abierto de lo mismo: es ese */ ya?: true; /* y el equipo ya contestó: espera a la persona */ contestado?: true } | { ok: false; msg: Bi; /* el caso abierto donde seguir, si llegó a su tope */ abierto?: string };
 const no = (es: string, en: string): ResS => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -233,19 +233,21 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
               and status not in ('resolved', 'merged') and (not $4::boolean or priority = 'alta') order by created_at desc limit 1 for update`, [q.userId, op, tema, alta])).rows[0];
         if (k) {
           const dicho = (await c.query<{ body: string }>(`select body from support_messages where case_id = $1::bigint and sender = 'user' and body is not null`, [k.id])).rows.map((m) => m.body);
-          const nuevo = [...new Set((o.trozos ?? [crudo]).map((z) => tapar(limpio(z, 800)).texto).filter((z) => z && !dicho.some((d) => d.includes(z))))].join(" ").slice(0, 800);
-          if (nuevo || foto) {
+          const nuevo = [...new Set((o.trozos ?? [crudo]).map((z) => tapar(limpio(z, 800)).texto).filter((z) => z && !dicho.some((d) => d.includes(z))))].join(" ").slice(-1900); // si no cabe todo (2000 en la base), se conserva lo último que escribió
+          // Un reenvío (se cortó la red) trae la foto que este caso ya tiene: no falta ni se repite.
+          const fotoNueva = foto && !(await c.query(`select 1 from support_messages where case_id = $1::bigint and sender = 'user' and not internal and photo_media_id = $2::uuid limit 1`, [k.id, foto])).rowCount ? foto : null;
+          if (nuevo || fotoNueva) {
             const h = (await c.query<{ n: number }>(`select count(*)::int as n from support_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 hour'`, [q.userId])).rows[0]!.n;
             if (h >= 30) return no("Escribiste muchos mensajes seguidos. Espera un rato: el equipo ya los tiene.", "You wrote many messages in a row. Wait a bit: the team has them.");
-            if (foto) {
-              const u = await c.query(`update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible' and private and url like 'privado/a/%'`, [k.id, foto, q.userId]);
+            if (fotoNueva) {
+              const u = await c.query(`update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible' and private and url like 'privado/a/%'`, [k.id, fotoNueva, q.userId]);
               if (!u.rowCount) throw new FotoPerdida();
             }
-            await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city, q.userId, tapar(nuevo).texto || null, foto]);
+            await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city, q.userId, tapar(nuevo).texto.slice(0, 2000) || null, fotoNueva]);
             if (k.status === "waiting") await c.query(`update support_cases set status = 'in_progress' where id = $1`, [k.id]);
             else await c.query(`update support_cases set updated_at = now() where id = $1`, [k.id]);
           }
-          return { ok: true, numero: k.number, ya: true, mensaje: t.tapado ? { es: "Tapamos un dato que no se comparte aquí. Nunca te lo pedimos.", en: "We covered a detail that is not shared here. We never ask for it." } : undefined };
+          return { ok: true, numero: k.number, ya: true, ...(k.status === "waiting" && !nuevo && !fotoNueva ? { contestado: true as const } : {}), mensaje: t.tapado ? { es: "Tapamos un dato que no se comparte aquí. Nunca te lo pedimos.", en: "We covered a detail that is not shared here. We never ask for it." } : undefined };
         }
       }
       // Br-2 · Un reporte de vivienda abierto por persona y negocio (lo demás se escribe ahí), y el mismo tope diario que los otros casos.
@@ -295,7 +297,7 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
   // 7d · Si lo pasó El Compa, el aviso dice «Tu caso pasó a Soporte» (compa_caso); si no, el de siempre.
   // 7e · Desde El Compa del panel (caso del negocio): compa_caso_negocio («Lo ves en tu panel › Más › Ayuda y Soporte»).
   if (r.ok && r.id) await avisarCaso(r.numero!, origen === "compa" ? (n ? "compa_caso_negocio" : "compa_caso") : "sop_recibido");
-  return r.ok ? { ok: true, numero: r.numero, mensaje: r.mensaje, ...(r.ya ? { ya: true as const } : {}) } : r;
+  return r.ok ? { ok: true, numero: r.numero, mensaje: r.mensaje, ...(r.ya ? { ya: true as const } : {}), ...(r.contestado ? { contestado: true as const } : {}) } : r;
 }
 class FotoPerdida extends Error {}
 
