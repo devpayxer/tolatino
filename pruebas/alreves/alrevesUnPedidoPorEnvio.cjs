@@ -12,6 +12,12 @@ const casos = [
   [M, ' ...(anteriores.length ? { anteriores } : {}),', '', 'no manda las claves'],
   [M, '.then((x) => { sinRespuesta.current = []; if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("mercado", o.negocio.id); return x; })', '.finally(() => { sinRespuesta.current = []; })', 'olvida una clave'],
   [`${L}cobros.ts`, 'where user_id = $1::uuid and client_key = any($2::uuid[])', 'where $1::uuid is not null and client_key = any($2::uuid[])', 'no se limita a los pedidos'],
+  [`${L}pedir.ts`, 'numero: ya.rows[0].number, ya: new Date(ya.rows[0].cuando).toISOString() }', 'numero: ya.rows[0].number }', 'vuelve como si fuera nuevo'],
+  [`${L}pedir.ts`, 'numero: antes, ya: new Date(f.rows[0]!.cuando).toISOString() }', 'numero: antes }', 'no mira, con el candado puesto'],
+  [P, 'if (r.ok && r.ya && !(antes.length && antes.every((x) => x === lleva)))', 'if (r.ok && r.ya && !antes.length)', 'sin comparar lo que llevaba'],
+  [P, 'enviados.current = [...antes, lleva];', 'enviados.current = [lleva];', 'sin comparar lo que llevaba'],
+  [`${L}llave-pantalla.ts`, 'yaEstaba: (h: Hecho) => { hecho = h; alHecho(h); },', 'yaEstaba: (h: Hecho) => { alHecho(h); },', 'no se queda enseñado'],
+  [`${L}intento-guardado.ts`, 'edad: _d, ...lo } = p;', 'edad: _d, recibe: _q, ...lo } = p;', 'deja fuera algo que la persona decide'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

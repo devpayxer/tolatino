@@ -71,7 +71,7 @@ export function PropinaDespues(d: Datos) {
 export function BotonPropina({ califica, ...d }: Datos & { califica: (e: number) => void }) {
   const { x, es, negocio, alPedir } = d, E2 = (a: string, b: string) => dosIdiomas(es, a, b), q = x.repartidor!, [abierta, setAbierta] = useState(false), [hecha, setHecha] = useState<number | null>(null), ya = x.dejada ?? hecha;
   const nota = E2(`Toda es para ${q}: el negocio se la paga.`, `It all goes to ${q}: the business pays it out.`), T = usePropina(d, nota, setHecha), cierra = () => setAbierta(false), cerrarL = E2("Cerrar", "Close");
-  if (ya == null && !x.puede) return null;
+  if (x.devuelta || (ya == null && !x.puede)) return null; // devuelta: lo dice PropinaDespues
   return <><button type="button" className="lc-b2" data-propina-pedido={ya != null ? "dejada" : "puede"} disabled={ya != null} onClick={() => setAbierta(true)}>{ya != null ? E2(`Sumaste ${usd(ya)}`, `Added ${usd(ya)}`) : <><Ico n="efec" s={19} />{E2("Propina", "Tip")}</>}</button>
     {abierta || T.banco ? createPortal(<>{abierta && hecha != null ? <Hoja t={negocio} cerrarL={cerrarL} onCerrar={cierra}><p className="lv-ok"><Ico n="ok" s={19} />{E2(`${plata(hecha)} de propina`, `${plata(hecha)} tip`)}</p><Califica es={es} manda={califica} /></Hoja>
       : abierta && !T.hojas && ya == null ? <Hoja t={E2("Tu entrega", "Your delivery")} cerrarL={cerrarL} onCerrar={cierra} pie={<><button type="button" className="lc-b2" onClick={cierra}>{E2("Ahora no", "Not now")}</button><button type="button" className="lc-gde" disabled={!T.listo} onClick={T.manda}>{T.va ? E2("Enviando", "Sending") : T.c ? E2(`Enviar, con ${plata(T.c)}`, `Send, with ${plata(T.c)}`) : E2("Enviar", "Send")}</button></>}>

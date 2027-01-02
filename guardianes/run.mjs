@@ -7048,7 +7048,7 @@ const guardianes = {
     if (!/const total = sub - desc \+ tax \+ envio \+ propina \+ K\.servicio \+ K\.pequeno;/.test(c)) falla(G, P, 0, "el total resta el descuento del cupón");
     if (!/subtotal: sub - desc,/.test(c)) falla(G, P, 0, "la comisión se calcula sobre lo que paga el cliente (subtotal menos el cupón)");
     if (!/if \(cup\) await c\.query\(`insert into follower_coupon_uses/.test(c)) falla(G, P, 0, "el uso del cupón queda en follower_coupon_uses en la misma transacción");
-    { const t = existsSync(C) ? sinComent(C) : "", i = t.indexOf("await enviarPedido({"), blk = i < 0 ? "" : t.slice(i, t.indexOf("});", i));
+    { const t = existsSync(C) ? sinComent(C) : "", i = t.indexOf("const envio: PedidoIn = {"), blk = i < 0 || !t.includes("const r = await enviarPedido(envio);") || (t.match(/enviarPedido\(/g) ?? []).length !== 1 ? "" : t.slice(i, t.indexOf("\n      };", i));
       if (!/cupon: cup\.code/.test(blk) || /\b(descuento|discount|desc|off|cupOff)\b/.test(blk)) falla(G, C, 0, "la pantalla manda solo el código del cupón, nunca el descuento"); }
     const m = readFileSync(M, "utf8");
     if (!/create unique index if not exists follower_coupon_uses_una_vez on follower_coupon_uses \(post_id, user_id\) where status = 'usado'/.test(m)) falla(G, M, 0, "una vez por persona (índice único)");
@@ -35342,7 +35342,7 @@ const guardianes = {
     if (/const clave = useMemo\(/.test(t) || !/if \(intento\.current\.total !== null && intento\.current\.total !== total\) \{ anterior = intento\.current\.clave; const sinOtra = await llave\.otra\(\); if \(sinOtra\) \{ setError\(\{[^}]*\}\);[^}]*return; \} intento\.current = \{ clave: llave\.clave\.current, total \}; \}\s*else intento\.current\.total = total;\s*const clave = intento\.current\.clave;/.test(t)
         || !/clave, modo, \.\.\.\(anterior \? \{ anterior \} : \{\}\)/.test(t))
       falla(G, T, 0, "(1) la clave va con el monto mandado: otro total = clave nueva y la anterior al servidor; el mismo (la hoja del banco) = la misma clave");
-    const cp = cuerpoFn(sinComent(P), "crearPedido"), iL = cp.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), iY = cp.indexOf("if (ya.rows[0]) { await c.query(\"rollback\"); return { ok: true, numero: ya.rows[0].number }; }"),
+    const cp = cuerpoFn(sinComent(P), "crearPedido"), iL = cp.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), iY = cp.indexOf("if (ya.rows[0]) { await c.query(\"rollback\"); return { ok: true, numero: ya.rows[0].number, ya: new Date(ya.rows[0].cuando).toISOString() }; }"),
       iS = cp.indexOf("if (typeof p.anterior === \"string\" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);");
     if (iL < 0 || iY < iL || iS < iY) falla(G, P, 0, "(2) el pedido suelta la verificación del intento anterior con el candado del negocio puesto, después de ver que la clave nueva no es ya un pedido");
     const c = sinComent(C), sv = cuerpoFn(c, "soltarVerificacion"), vv = cuerpoFn(c, "soltarVerificacionVieja"), rp = cuerpoFn(c, "retenerPedido");

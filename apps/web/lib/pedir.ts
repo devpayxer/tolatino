@@ -595,7 +595,7 @@ export type PedidoIn = {
   edad?: string;                                            // 9al-5 · la fecha de nacimiento, SOLO «AAAA-MM-DD», cuando la respuesta pidió la edad (edad: true). No se guarda (F3)
 };
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol de este pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
-export type PedidoOut = { ok: true; numero: string; sinAlergia?: true } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
+export type PedidoOut = { ok: true; numero: string; ya?: string /* este envío no lo creó: ya existía, desde cuándo */; sinAlergia?: true } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
   edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown };
   apertura?: { fecha?: boolean; item?: string };             // F-1 · qué corregir de un pedido para otro día
   hora?: true;                                               // C-4b · la hora (o «lo antes posible») se quedó sin sitio en la cocina
@@ -642,11 +642,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // Un pedido a la vez por negocio: el techo Free y el inventario no se pasan aunque lleguen dos al mismo tiempo.
 
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
-    const ya = await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave]);
-    if (ya.rows[0]) { await c.query("rollback"); return { ok: true, numero: ya.rows[0].number }; }
+    const ya = await c.query<{ number: string; cuando: Date }>(`select number, sent_at as cuando from operations where user_id = $1 and client_key = $2`, [userId, p.clave]);
+    if (ya.rows[0]) { await c.query("rollback"); return { ok: true, numero: ya.rows[0].number, ya: new Date(ya.rows[0].cuando).toISOString() }; }
     // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
     const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
-    if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
+    if (antes) { const f = await c.query<{ cuando: Date }>(`select sent_at as cuando from operations where user_id = $1 and number = $2`, [userId, antes]); await c.query("rollback"); return { ok: true, numero: antes, ya: new Date(f.rows[0]!.cuando).toISOString() }; }
     { const cb = await llaveCambiada(c, userId, p.clave, "comida", p.negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
     // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba

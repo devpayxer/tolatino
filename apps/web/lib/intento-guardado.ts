@@ -1,4 +1,5 @@
 "use client";
+import type { PedidoIn } from "./pedir";
 /* Seguridad · S-65 */
 export type IntentoGuardado = { clave: string; total: number | null; sin: string[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, VIVE_MS = 2 * 3_600_000;
@@ -15,4 +16,10 @@ export function leerIntento(que: "comida" | "mercado" | "apartado", negocio: str
 }
 export function olvidarIntento(que: "comida" | "mercado" | "apartado", negocio: string): void {
   try { sessionStorage.removeItem(llave(que, negocio)); } catch { /* nada guardado */ }
+}
+/* Lo que la persona decidió en un envío de comida, para saber si otro lleva lo mismo. Fuera queda solo lo que no es del pedido o cambia solo: las llaves, la hora en que estaría listo, las reglas
+   que se vieron, la edad y «guardar para la próxima». De una cartera va cuál es: su referencia es nueva en cada pago. Vive en la pantalla, nunca en el teléfono: lleva nombres y notas. */
+export function huellaEnvio(p: PedidoIn, calle: unknown): string {
+  const { clave: _c, anterior: _a, anteriores: _s, listo: _l, regla: _r, reglaEntrega: _e, avisosDrive: _v, edad: _d, ...lo } = p;
+  return JSON.stringify({ ...lo, calle, entrega: p.entrega ? { ...p.entrega, guardar: undefined } : null, pago: p.pago?.cartera ? p.pago.cartera : p.pago });
 }
