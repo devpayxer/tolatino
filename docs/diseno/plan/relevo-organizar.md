@@ -14,7 +14,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 - Sandbox = `main` = `pruebas` = 8a1231b5d (la 23), 959 migraciones, servido a las 12:22 UTC del 1 ene. Su corrida de main, 53135316762, en verde. Integración libre, esperando la 24. Nocturna 53167650803: ROJA, solo en los anchos 375, 834 y 1024 (nueve pruebas); la arregla la sesión «Nocturna roja» en `claude/carril-nocturna-anchos`, para el paquete 25. La anterior, 53113886390, en verde. Mientras no vuelva el verde, nada se deja para la noche (CE).
 - **Panel nuevo encendido solo en el sandbox** (`panel.limpio`, MM). El fundador lo vio y lo ve bien; sus ajustes, al final y en una tanda (MO): no preguntárselos antes. Es el paquete 1 de 4 (menú, Inicio y Pedidos); las demás pantallas tienen el estilo nuevo con el orden de antes, y él lo sabe.
 - **`cliente.limpio` ENCENDIDO solo en el sandbox (MQ).** El fundador lo está mirando. Ya pidió y tiene: velocidad («Ha mejorado» tras las fotos; la 23 lo acelera más) y el logo de siempre (MS). Lo que no le guste lo manda con captura: va a la 24.
-- Siguiente libre: fila **OA**, migración **1528** (1524 a 1527, conectar el panel; 1513 a 1519, ayuda de Comida; 1520 a 1523, conectar 1 y 1b), número **S-158**. Los da esta sesión.
+- Siguiente libre: fila **OB**, migración **1532** (1528 a 1531, la hora de cada ciudad; 1524 a 1527, conectar el panel; 1513 a 1519, ayuda de Comida; 1520 a 1523, conectar 1 y 1b), número **S-158**. Los da esta sesión.
 
 ## Quién lleva qué
 | Carril (título en la lista) | Rama | Estado y qué se espera |
@@ -33,6 +33,7 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 | Comida: conectar 1 y 1b | `claude/carril-comida-conectar` | sesión nueva del 1 ene (Sonnet; lo sensible, Opus con revisión); plan 6845069 con mi sí: entrega A (pantallas) y luego B (cuatro motores); migraciones 1520 a 1523. Después: la 2 (panel) en otra sesión, al cerrar «Nocturna roja» |
 | Comida: conectar el panel (2 y 1b negocio) | `claude/carril-comida-panel` | sesión nueva del 2 ene, a la vez que la del cliente; primero su plan, que espera mi sí; migraciones 1524 a 1527 |
+| La hora de cada ciudad (OA) | `claude/carril-hora-ciudad` | sesión nueva del 2 ene: primero su plan, que espera mi sí; al final, los archivos que hoy tocan los demás carriles |
 | Nocturna roja | `claude/carril-nocturna-anchos` | nueve pruebas en los anchos 375, 834 y 1024; va en la 25 |
 
 ## Paquetes, uno a la vez
