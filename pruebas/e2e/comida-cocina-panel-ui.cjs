@@ -30,7 +30,7 @@ const hasta = async (f, m) => { for (let k = 0; k < 75; k++) { const x = await f
     br = await chromium.launch();
     const abre = async (movil, lang) => { const c = await br.newContext(movil ? devices['iPhone 13'] : { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 }); await c.addCookies([{ name: 'tl_lang', value: lang, url: U }]);
       const pg = await c.newPage(); pg.on('pageerror', (e) => err.push(e.message)); await pg.goto(`${U}/entrar`); await q('delete from otp_codes where phone = $1', [dueno.tel]);
-      const t = dueno.tel.replace(/^\+1/, ''), a = await api(pg, '/api/cuenta/codigo', { telefono: t }); await api(pg, '/api/cuenta/verificar', { telefono: t, codigo: a.codigo }); return pg; };
+      const t = dueno.tel.replace(/^\+1/, ''), a = await api(pg, '/api/cuenta/codigo', { telefono: t }); await api(pg, '/api/cuenta/verificar', { telefono: t, codigo: a.codigoPrueba }); return pg; };
     const foto = async (pg, n) => { await pg.waitForTimeout(400); await pg.screenshot({ path: `${CAP}${n}.png` }); };
     const tel1 = await abre(true, 'es'), comp = await abre(false, 'en'), P = `${U}/panel/${B}`;
 

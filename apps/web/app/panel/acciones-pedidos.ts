@@ -12,7 +12,7 @@ import { responderAyuda } from "@/lib/ayuda";
 import { pedirMinutos } from "@/lib/pedido-minutos";
 import type { Res } from "./acciones";
 import { conTelefono } from "@/lib/mensajes";
-import { URL as ENLACE } from "@/lib/compa/verificar";
+import { ENLACE } from "@/lib/enlaces";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 import { leerMotivoCxNeg } from "@/lib/pedido-cancelar-comun";

@@ -17,7 +17,7 @@ import { alcoholEntrega } from "./AlcoholPanel";
 import { cobrosPorDecidir } from "./CobroTardePanel";
 import { notaSinEnvio } from "./Pedidos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
+import { cajaDinero, leerDinero, textoDeCentavos, usd } from "@/lib/dinero-comun";
 import { numVisible } from "@/lib/reparto-comun";
 
 // Comida, panel nuevo · el envío según la distancia y la línea de recoger (limpio/Envio.tsx, que se baja solo aquí).
@@ -34,7 +34,7 @@ export const extL = (ext: string | null, es: boolean) => (ext === "doordash" ? "
 
 /* Con tramos, lo que ve el cliente va de su precio más bajo al más alto. */
 function porTramos(E2: Ctx["E2"], T: { mi: number; fee: number }[]): string {
-  const f = T.map((z) => z.fee), a = Math.min(...f), b = Math.max(...f), u = T[T.length - 1]!.mi, m = `${u} ${u === 1 ? E2("milla", "mile") : E2("millas", "miles")}`, $ = (x: number) => `$${(x / 100).toFixed(2)}`;
+  const f = T.map((z) => z.fee), a = Math.min(...f), b = Math.max(...f), u = T[T.length - 1]!.mi, m = `${u} ${u === 1 ? E2("milla", "mile") : E2("millas", "miles")}`, $ = usd;
   return a === b ? E2(`Tu cliente ve: hasta ${m}, ${a ? `${$(a)} de delivery` : "delivery gratis"}.`, `Your customer sees: up to ${m}, ${a ? `${$(a)} delivery` : "free delivery"}.`)
     : E2(`Tu cliente ve: hasta ${m}, de ${a ? $(a) : "gratis"} a ${$(b)} de delivery según la distancia.`, `Your customer sees: up to ${m}, ${a ? $(a) : "free"} to ${$(b)} delivery depending on distance.`);
 }

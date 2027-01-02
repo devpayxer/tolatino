@@ -1,6 +1,7 @@
 import "server-only";
 import { ACCIONES, MOTIVOS, PANTALLAS, TIPOS } from "./modelo";
 import { tapar, TAPADO } from "./tapar";
+import { ENLACE as URL } from "@/lib/enlaces";
 
 /* 7c · El verificador de salida (fase7-compa.md §3 «Inyección de instrucciones» punto 4; guardián compaSalidaLimpia). Determinista: corre
    en TODA respuesta del modelo (y en las de las reglas) antes de que alguien la lea o se guarde. Lo que falla no se muestra: contestan las
@@ -33,7 +34,6 @@ export type Contexto = {
 export type Veredicto = { ok: true; r: Respuesta } | { ok: false; motivo: string };
 
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
-export const URL = /\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.(com|net|org|io|app|co|me|ly|info|biz|us|link)\b/i;
 const TEL = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
 const CORREO = /\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g;
 const MONTO = /\$\s?\d[\d,]*(?:\.\d{1,2})?/g;
