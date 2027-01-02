@@ -1,6 +1,6 @@
 // 1 ene (MT) · La cabecera de To'Latino (logo, idioma, campana, cuenta) se ve SIEMPRE en la app nueva del cliente, arriba y al bajar; lo que se pega arriba va debajo de ella
 // (--cab, packages/ui/src/limpio/cliente.css). Recorre una pantalla de cada clase en el teléfono, sin muesca y con ella (59 px), y en la computadora. En cada una:
-//   1 · la cabecera está entera y nada la tapa, arriba y al bajar.   2 · ninguna barra se pega detrás de ella.   3 · la página no se ensancha.
+//   1 · la cabecera está entera y nada la tapa, arriba y al bajar.   2 · ninguna barra se pega detrás de ella, ni deja hueco: lo primero pegado a todo lo ancho empieza donde ella acaba.   3 · la página no se ensancha.
 // Además: una hoja sí va encima, el visor de fotos la cubre, el campo enfocado no queda debajo; y con cliente.limpio apagado, nada de esto (Buscar sigue sin cabecera).
 // Uso: node pruebas/e2e/cabecera-siempre.cjs   (MOTOR=webkit: el motor del iPhone, sin la pasada de la muesca; FOTOS=carpeta guarda capturas; SOLO=/n/,/pedido: solo las que empiezan así).
 const ENT = require('../lib/entorno.cjs');
@@ -33,7 +33,10 @@ const mira = () => {
   const capa = (e) => e.closest('[role=dialog],.lc-velo,.lc-visor,.lcf-visor,.lcr-visor,[data-cabecera-nueva],[data-encabezado-app]');
   const detras = [...document.querySelectorAll('body *')].filter((e) => { const s = getComputedStyle(e); if (s.position !== 'sticky' && s.position !== 'fixed') return false; if (s.visibility === 'hidden' || s.opacity === '0' || s.pointerEvents === 'none' || capa(e)) return false;
     const b = e.getBoundingClientRect(), t = parseFloat(s.top); return b.height > 0 && b.width > 1 && !Number.isNaN(t) && (s.position === 'fixed' ? b.top < pie - 1 && b.bottom > 0 : t < pie - 1 && s.bottom !== '0px'); }).map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}@${Math.round(e.getBoundingClientRect().top)}`);
-  return { top: Math.round(r.top), alto: Math.round(r.height), pie, tapan, detras: [...new Set(detras)], ancho: document.documentElement.scrollWidth - W, y: Math.round(scrollY) };
+  /* Lo pegado a todo lo ancho que está quieto en su sitio justo ahora: el de más arriba tiene que empezar donde la cabecera acaba (la ficha medía la cabecera una sola vez y dejaba 64 px de hueco). */
+  const pegados = [...document.querySelectorAll('body *')].filter((e) => { const s = getComputedStyle(e); if ((s.position !== 'sticky' && s.position !== 'fixed') || s.visibility === 'hidden' || s.opacity === '0' || capa(e)) return false;
+    const b = e.getBoundingClientRect(), t = parseFloat(s.top); return b.height > 0 && b.height < innerHeight / 2 && b.width >= W * 0.9 && !Number.isNaN(t) && t >= pie - 1 && t <= pie + 140 && Math.abs(b.top - t) <= 1; }).map((e) => Math.round(e.getBoundingClientRect().top));
+  return { hueco: pegados.length ? Math.min(...pegados) - pie : 0, top: Math.round(r.top), alto: Math.round(r.height), pie, tapan, detras: [...new Set(detras)], ancho: document.documentElement.scrollWidth - W, y: Math.round(scrollY) };
 };
 (async () => {
   const antes = sql(`select enabled || '|' || scope || '|' || cities::text from feature_flags where key = '${FL}'`).split('|'), pon = (v) => sql(`update feature_flags set enabled = ${v}, scope = 'all', cities = '{}' where key = '${FL}'`);
@@ -54,9 +57,9 @@ const mira = () => {
     const obra = async (modo, cola) => { const p = await tab(modo); for (let r; (r = cola.shift());) { const T = `${modo} ${r}`; try {
       await p.goto(B + r, { waitUntil: 'load' }); await p.locator('[data-encabezado-app]').waitFor({ state: 'attached', timeout: 15000 }); await p.waitForTimeout(500);
       if (new URL(p.url()).pathname !== new URL(r, B).pathname) console.log(`  · ${T} → ${p.url().replace(B, '')}`);
-      for (const baja of [0, 420]) { await p.evaluate((y) => scrollTo(0, y), baja); await p.waitForTimeout(250); const x = await p.evaluate(mira), C = `${T}${baja ? ' (abajo)' : ''}`;
+      for (const baja of r.startsWith("/n/") ? [0, 420, 900] : [0, 420]) { await p.evaluate((y) => scrollTo(0, y), baja); await p.waitForTimeout(250); const x = await p.evaluate(mira), C = `${T}${baja ? ' (abajo)' : ''}`;
         ok(!x.sin && x.top === 0 && x.alto >= 52, `${C}: la cabecera está arriba y entera (${JSON.stringify(x.sin ? 'no está' : [x.top, x.alto])})`); if (x.sin) continue;
-        ok(!x.tapan.length, `${C}: nada tapa la cabecera (${x.tapan.join(' ')})`); ok(!x.detras.length, `${C}: nada se pega detrás de la cabecera, que acaba en ${x.pie} (${x.detras.join(' ')})`); ok(x.ancho <= 0, `${C}: la página no se ensancha (${x.ancho})`);
+        ok(!x.tapan.length, `${C}: nada tapa la cabecera (${x.tapan.join(' ')})`); ok(!x.detras.length, `${C}: nada se pega detrás de la cabecera, que acaba en ${x.pie} (${x.detras.join(' ')})`); ok(x.ancho <= 0, `${C}: la página no se ensancha (${x.ancho})`); ok(x.hueco <= 1, `${C}: lo pegado empieza donde la cabecera acaba (${x.pie}), sin hueco (${x.hueco} px)`);
         if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/${modo}-${r.replace(/[^a-z0-9]+/gi, '_')}${baja ? '-abajo' : ''}.png` }); }
     } catch (e) { ok(false, `${T}: ${e.message.split('\n')[0]}`); } } await p.context().close(); };
     const modos = MOTOR === 'chromium' ? ['tel', 'muesca', 'pc'] : ['tel', 'pc'];
