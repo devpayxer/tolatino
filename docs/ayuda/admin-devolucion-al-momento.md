@@ -3,7 +3,7 @@
 _Pantallas: Colas, Personas y Sistema › Configuración e Interruptores. Computadora y teléfono. Versión: 1 ene 2027. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cuatro interruptores por ciudad, apagados de fábrica:** ayuda por plato, devolución al momento, salud con un pedido y pasar a recoger.
+- **Tres interruptores por ciudad, apagados de fábrica:** ayuda por plato (trae también «Salud con un pedido»), devolución al momento y pasar a recoger.
 - **Configuración › Negocios:** hasta cuánto se devuelve al momento ($15.00), cuántas veces (2), en cuántos días (30) y los días para reclamar (14). Solo un Admin los cambia, con motivo, y queda en la auditoría.
 - **Cola «Reclamos de negocios»** (24 h): el negocio no está de acuerdo con una devolución al momento. Ves los platos con su foto, lo que le costó y el historial de la persona, del negocio y de quien llevó el pedido.
 - **Cola «Salud con un pedido»** (2 h): una alergia, a alguien le cayó mal o había algo en la comida. Va primero.
@@ -29,7 +29,7 @@ _Pantallas: Colas, Personas y Sistema › Configuración e Interruptores. Comput
 ## English
 
 ### What it does
-- **Four per-city switches, off by default:** help by item, instant refund, health with an order and change to pickup.
+- **Three per-city switches, off by default:** help by item (it also brings "Health with an order"), instant refund and change to pickup.
 - **Settings › Businesses:** how much can be refunded right away ($15.00), how many times (2), within how many days (30) and the days to dispute it (14). Only an Admin changes them, with a reason, and it is logged.
 - **"Business disputes" queue** (24 h): the business disagrees with an instant refund. You see the items with their photo, what it cost the business and the history of the person, the business and whoever delivered.
 - **"Health with an order" queue** (2 h): an allergy, someone got sick or there was something in the food. It goes first.
