@@ -32,8 +32,8 @@ Al empezar: este relevo, las filas LP a MS de DECISIONES y las notificaciones pe
 | Comida 3 y 4 | `claude/carril-comida-3`, `claude/carril-comida-4` | SERVIDAS en la 22 y la 23, apagadas y sin pantallas (sus dibujos no están aprobados). CERRADAS |
 | Revisión, Servicios, Fogón | sus ramas | sin encargo; Revisión lee lo sensible |
 | Comida: conectar 1 y 1b | `claude/carril-comida-conectar` | sesión nueva del 1 ene (Sonnet; lo sensible, Opus con revisión); plan 6845069 con mi sí: entrega A (pantallas) y luego B (cuatro motores); migraciones 1520 a 1523. Después: la 2 (panel) en otra sesión, al cerrar «Nocturna roja» |
-| Comida: conectar el panel (2 y 1b negocio) | `claude/carril-comida-panel` | sesión nueva del 2 ene, a la vez que la del cliente; primero su plan, que espera mi sí; migraciones 1524 a 1527 |
-| La hora de cada ciudad (OA) | `claude/carril-hora-ciudad` | sesión nueva del 2 ene: primero su plan, que espera mi sí; al final, los archivos que hoy tocan los demás carriles |
+| Comida: conectar el panel (2 y 1b negocio) | `claude/carril-comida-panel` | sesión nueva del 2 ene, a la vez que la del cliente; plan aprobado (5669f09), ~2,6 días y ~27 %; migraciones 1524 a 1527 |
+| La hora de cada ciudad (OA) | `claude/carril-hora-ciudad` | sesión nueva del 2 ene: plan aprobado (d287631), 8 tandas, ~2 días; al final, los archivos que hoy tocan los demás carriles |
 | Nocturna roja | `claude/carril-nocturna-anchos` | nueve pruebas en los anchos 375, 834 y 1024; va en la 25 |
 
 ## Paquetes, uno a la vez
