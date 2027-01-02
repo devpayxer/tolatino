@@ -5,7 +5,8 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'todoElPais', A = 'apps/web/app/(app)/', M = 'packages/db/migrations/0780_de_quien_es_la_hora.sql', J = 'guardianes/todo-el-pais.json', PM = 'apps/web/lib/repartidor-papeles.ts';
 const ZONA = 'una zona horaria escrita a mano', FORMATO = 'una fecha sin decir en qué zona sale', ESTADO = 'nombra un estado', SINZ = 'sale en la zona de la base o en el día de UTC';
 const uno = (k) => { const e = Object.entries(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8'))[k])[0]; return e; };
-const [fz, nz] = uno('zona'), fila = `"${fz}": ${nz}`;
+// La lista de «zona» quedó vacía (tope 0): «no crece» se prueba metiendo una en ella; «lo que no está permitido falla», con la de «formato».
+const [fz, nz] = uno('formato'), fila = `"${fz}": ${nz}`;
 // [archivo, texto (una vez; una función cambia el archivo entero), defecto, mensaje que tiene que salir]
 // De la casa: una línea excusada vale UNA vez; otra igual, o una nueva en el mismo archivo, cuenta; y la que ya no existe se quita de la lista.
 const [fc, [[lc]]] = Object.entries(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8')).casa).find(([f]) => f.endsWith('lib/reporte-diario.ts'));
@@ -42,7 +43,8 @@ const casos = [
   [M, 'commit;', "create or replace function zz_dia() returns text language sql stable as $$ select to_char(now(), 'YYYY-MM-DD') $$;\ncommit;", SINZ],
   ['apps/web/lib/compa/admin-compa.ts', 'to_char(priced_at', 'to_char(created_at', SINZ],
   [J, fila, `"${fz}": ${nz + 1}`, 'solo baja'],
-  [J, fila, `"${fz}": ${nz - 1}`, ZONA],
+  [J, fila, `"${fz}": ${nz - 1}`, FORMATO],
+  [J, '"zona": {}', '"zona": {"apps/web/lib/jobs.ts": 1}', 'solo baja'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -1,9 +1,5 @@
 {
- "zona": {
-  "apps/web/app/admin/Colas.tsx": 2,
-  "apps/web/lib/admin-colas.ts": 4,
-  "apps/web/lib/dinero-alertas.ts": 1
- },
+ "zona": {},
  "formato": {
   "apps/web/app/(app)/pago/MetodoPago.tsx": 1,
   "apps/web/app/panel/Plan.tsx": 1,

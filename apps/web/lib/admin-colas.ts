@@ -1,9 +1,9 @@
 import "server-only";
+import { horaAdmin } from "./hora-admin";
 import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { cargosQuitadosSql } from "./reparto-comun";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
-import { hoyEn } from "./fecha-local";
 import { DADA_DE_PLAN_SQL, mesParaVer, mirarPagoDeVisita } from "./ayuda-plan";
 import type { MesVisita } from "./ayuda-plan-txt";
 import { ACUERDO_SQL, ANTES_SQL, DE_PLAN_SQL, FOTOS_AHORA_SQL, type AyudaAntes, type AyudaCita } from "./ayuda-cita";
@@ -91,7 +91,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     id: string; queue: Cola; opened_at: string; priority: string; assigned_to: string | null; assignee: string | null;
     bname: string | null; cover: string | null; rname: string | null; rcat: string | null; rcat_en: string | null; ltitle_en: string | null; evt_en: string | null; dinc_en: string | null; mnote: string | null; mreason: string | null; nrep: number; ltitle: string | null;
     subject_kind: string; revnum: string | null; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
-    lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: { es: string; en?: string } | null;
+    lhoy: string | null; lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: { es: string; en?: string } | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
     tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: { es: string; en?: string } | null; nrs: boolean; dmn: string | null; trp: string | null; plmes: string | null; resv: boolean; dpref: string | null;
   };
@@ -122,6 +122,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpdue,
             (select l.status from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lst,
             (select l.next_review::text from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lnext,
+            (select hoy_en_ciudad(l.city_id)::text from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lhoy,
             (select count(*)::int from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id and a.at > now() - interval '30 days') as vjn,
             (select a.after->>'frase' from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id order by a.at desc limit 1) as vjf,
             (select count(*)::int from fair_housing_texts f where q.queue = 'vivienda' and q.subject_kind = 'business' and f.business_id = q.subject_id and f.result in ('sure', 'doubt') and f.checked_at is not null) as vjp,
@@ -178,7 +179,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     const x: FilaLista = x0.resv ? { ...x0, bname: rot, cover: null, sopr: null, chreason: null, chbiz: false, cflag: null, dpnum: null, dinc: x0.dinc ? `${x0.dinc.split("|")[0]}||` : null, fsig: x0.fsig ? `|${x0.fsig.split("|").slice(1).join("|")}` : null, dinc_en: null } : x0;
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
-    const diaDp = (l: string) => new Date(x.dpdue!).toLocaleDateString(l, { timeZone: "America/New_York", day: "numeric", month: "short" });
+    const diaDp = (l: string) => horaAdmin(x.dpdue!, l.startsWith("en"), { day: "numeric", month: "short", hour: undefined, minute: undefined });
     const tk = (x.tk ?? "|").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia", ubicacion: "Ubicación que no cuadra" };
     const fs = (x.fsig ?? "|").split("|"), pm = x.plmes?.split("|"), pl = pm ? { numero: pm[0]!, mes: pm[1]!, motivo: pm[2]!, cents: Number(pm[3]) } : null; // KG + JP · el mes del plan
@@ -196,7 +197,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Las tres comprobaciones, antes de darlo", en: { title: `Badge · ${b}`, sub: "The three checks, before giving it" } }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera", en: { title: b, sub: "Posted from the app · light review" } }
       : x.queue === "lic" && x.subject_kind === "business" ? { title: `Inspección sin etiqueta · ${b}`, sub: "Ofrece la inspección del estado y no la ha declarado · no sale", en: { title: `Inspection without a label · ${b}`, sub: "Offers the state inspection and has not declared it · not shown" } }
-      : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}`, en: { title: `License · ${b}`, sub: `${x.ltitle_en ?? "License"} · ${licEstado(x.lst, x.lnext, undefined, true)}` } }
+      : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext, x.lhoy!)}`, en: { title: `License · ${b}`, sub: `${x.ltitle_en ?? "License"} · ${licEstado(x.lst, x.lnext, x.lhoy!, true)}` } }
       : x.queue === "reclamo" ? { title: `Reclamo de una devolución · ${b}`, sub: "El negocio no está de acuerdo con una devolución al momento", en: { title: `Refund dispute · ${b}`, sub: "The business disagrees with an instant refund" } }
       : x.queue === "salud" ? { title: "Salud con un pedido", sub: "Una persona espera respuesta", en: { title: "Health with an order", sub: "Someone is waiting for an answer" } }
       : x.queue === "mano" ? { title: `Escrito a mano · ${b}`, sub: `«${x.vji?.es ?? "Artículo"}» · ${x.priority === "alta" ? "oculto hasta que se decida" : "publicado, para mirarlo"}`, en: { title: `Typed by hand · ${b}`, sub: `“${(x.vji?.en || x.vji?.es) ?? "Item"}” · ${x.priority === "alta" ? "hidden until decided" : "published, to look at"}` } }
@@ -280,7 +281,7 @@ function subCom(n: number, reason: string | null, flag: string | null) {
   return [rep, flag ? `Regla: ${REGLA_L[r!] ?? r} · ${d.join("|").slice(0, 80)}` : ""].filter(Boolean).join(" · ") || "Reporte";
 }
 /* 4ig · Licencias: por verificar (nueva o cambiada) o, si ya estaba verificada, su revisión por vencer (14 días) o vencida (el barrido las abre). */
-export function licEstado(st: string | null, next: string | null, hoy = hoyEn(), en = false) {
+export function licEstado(st: string | null, next: string | null, hoy: string, en = false) { // OA · hoy: el día en la ciudad de la licencia
   if (st !== "valid" || !next) return en ? "to verify" : "por verificar";
   const d = new Date(`${next}T12:00:00Z`).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", timeZone: "UTC" });
   if (en) return next < hoy ? `review overdue since ${d}` : `review due soon · ${d}`;
@@ -474,7 +475,7 @@ export async function caso(s: Staff, id: string) {
     return { ...base, negocio, inspSin: { servicios: L.map((x) => x.n) } };
   }
   if (q.queue === "lic") {
-    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; dicha: string | null; tramite: string | null; plazo: string | null; noVence: boolean; recomprobar: boolean; tope: string; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
+    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; hoy: string; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; dicha: string | null; tramite: string | null; plazo: string | null; noVence: boolean; recomprobar: boolean; tope: string; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
       `select l.id::text, case when ${SIN_FECHA_SQL("l", "k")} then 'sin_fecha' else l.status end as status, l.kind, ${VISTO_LIC_SQL("l")} as visto, k.local_issuer as local, l.issued_by as dio, l.expires_on::text as vence, l.recomprobar, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope,
               ((k.local_issuer or not k.no_vence) and coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), true)) as "pideFecha",
               l.fecha_dicha::text as dicha, l.renovacion_num as tramite, ${PLAZO_SQL("l", "k")} as plazo, k.no_vence as "noVence",
@@ -485,7 +486,7 @@ export async function caso(s: Staff, id: string) {
                  from license_guides g left join cities gc on gc.id = g.city_id where g.state = coalesce(l.state, ci.state) and (g.city_id is null or g.city_id = l.city_id)
                   and g.license_class in (select r.license_class from license_rules r where r.kind = l.kind)), '[]'::jsonb) as guia, coalesce(l.state, ci.state) as estado,
               array(select distinct r.license_class from license_rules r where r.kind = l.kind order by 1) as permiso, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as title, k.can->>'es' as can, l.number, k.number_label as label,
-              l.checked_at as checked, k.registry_url as url, k.registry_site as site, l.next_review::text as next
+              l.checked_at as checked, k.registry_url as url, k.registry_site as site, l.next_review::text as next, hoy_en_ciudad(l.city_id)::text as hoy
          from licenses l join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id where l.id = $1::bigint`, [q.subject_id])).rows[0];
     // 9al-7 · Una licencia de LICOR se verifica con dos personas contra el registro del PLCB (app/admin/ColasAlcohol.tsx): su detalle propio.
     const alcLic = l ? await (await import("./admin-alcohol")).licAlcDeLicencia(s, l.id) : null;
@@ -750,7 +751,7 @@ export async function caso(s: Staff, id: string) {
               p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien,
               o.details->>'motivoNeg' as motivo, (select h.reason from help_requests h where h.operation_id = o.id) as ayuda
          from operations o join users u on u.id = o.user_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
-        where o.business_id = $1 and o.kind = 'night' and o.night_date > (now() at time zone 'America/New_York')::date - 30 and ${INCIDENTE_SQL[q.queue]}
+        where o.business_id = $1 and o.kind = 'night' and o.night_date > hoy_en_ciudad(o.city_id) - 30 and ${INCIDENTE_SQL[q.queue]}
         order by o.night_date desc, o.id desc limit 50`, [q.business_id])).rows;
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'rsv', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
     return { ...base, negocio, noche: { L: await sinPersona(q.business_id, L), pausado: off } };
@@ -806,7 +807,7 @@ export async function ajustesColas(): Promise<AjustesColas> {
   const [r, v, f, c] = await Promise.all([
     db().query<{ key: string; nombre: string }>(`select key, name->>'es' as nombre from staff_roles order by sort`),
     db().query<{ queue: string; roles: string[] | null }>(`select queue, array_agg(role order by role) filter (where allowed) as roles from queue_roles group by queue`),
-    db().query<{ id: string; dia: string; ciudad: string | null; nombre: string }>(`select h.id::text, h.day::text as dia, ci.name as ciudad, h.name->>'es' as nombre from staff_holidays h left join cities ci on ci.id = h.city_id where h.status = 'active' and h.day >= (now() at time zone 'America/New_York')::date - 7 order by h.day limit 60`),
+    db().query<{ id: string; dia: string; ciudad: string | null; nombre: string }>(`select h.id::text, h.day::text as dia, ci.name as ciudad, h.name->>'es' as nombre from staff_holidays h left join cities ci on ci.id = h.city_id where h.status = 'active' and h.day >= hoy_en_ciudad(h.city_id) - 7 order by h.day limit 60`),
     db().query<{ id: string; nombre: string }>(`select id, name as nombre from cities order by name`),
   ]);
   return { roles: r.rows, vis: Object.fromEntries(v.rows.map((x) => [x.queue, x.roles ?? []])), feriados: f.rows, ciudades: c.rows };

@@ -249,7 +249,7 @@ export async function barrerAlertasDinero(): Promise<number> {
   const D = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; due: string; num: string | null; ref: string | null }>(
     `update disputes d set due_alert_at = now() where d.status = 'needs_response' and d.due_alert_at is null and d.evidence_due_by is not null
         and d.evidence_due_by < now() + make_interval(days => cfg_int('disputa_alerta_dias'))
-     returning d.id::text, d.amount_cents as amt, d.business_id as biz, d.city_id as city, to_char(d.evidence_due_by at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as due,
+     returning d.id::text, d.amount_cents as amt, d.business_id as biz, d.city_id as city, to_char(d.evidence_due_by at time zone zona_ciudad(d.city_id), 'YYYY-MM-DD HH24:MI') as due,
                (select case when not ${OPERACION_DELICADA("o")} then o.number end from operations o where o.id = d.operation_id) as num, d.payment_id::text as ref`)).rows;
   await B.cada(D, (d) => `disputa ${d.id}`, async (d) => { if (await alertar("dispute_due", d.id, { monto: d.amt, negocio: d.biz, ciudad: d.city, detalle: { es: `Disputa ${d.num ? `del pedido ${d.num}` : d.ref ? `del cobro ${d.ref}` : d.id} (${money(d.amt)}) sin responder: el banco cierra el ${d.due}`, en: `Dispute ${d.num ? `for order ${d.num}` : d.ref ? `for payment ${d.ref}` : d.id} (${money(d.amt)}) unanswered: the bank closes on ${d.due}` } })) n++; });
   // E2 (0380) · La disputa que sigue sin su cobro (una vez por disputa; se cierra sola al unirse) y la que la base unió tarde: el aviso al negocio que no

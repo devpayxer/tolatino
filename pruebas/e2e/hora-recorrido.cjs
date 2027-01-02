@@ -6,6 +6,7 @@
 //   4 · El estado de una noche: la hora del lugar, con sigla para quien vive en otra zona y sin ella para quien vive allá.
 //   5 · Antes de cancelar: la mesa con garantía dice hasta qué hora es gratis con su sigla; la hoja de cancelar la cita, la hora de la cita con la suya.
 //   6 · El aviso del cambio de comisión: el mismo instante, otro día en Los Ángeles que en el Este.
+//   7 · La ayuda de un pedido: el plazo del negocio con la hora y la sigla del lugar, y sin culparlo cuando la lleva el equipo desde el principio (ES y EN).
 // Las tres ciudades de ejemplo las crea y las QUITA esta prueba (aunque falle). Enciende «cliente.limpio» y lo deja como estaba.
 // Uso: node pruebas/e2e/hora-recorrido.cjs [carpeta de capturas]   (base y app arriba)
 const { chromium } = require('playwright');
@@ -226,6 +227,31 @@ function noche(c, local, cli, enviada) {
         const de = (tz) => { const q = partes(new Date(F.effective_from), tz, { day: 'numeric', month: 'numeric', year: 'numeric' }); return `${q.day} ${'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[q.month - 1]} ${q.year}`; };
         ok(dia(HZ) === de('America/New_York') && dia(LA) === de('America/Los_Angeles') && dia(HZ) !== dia(LA), `el aviso dice «${dia(HZ)}» en el Este y «${dia(LA)}» en Los Ángeles`);
       } finally { await C.query('rollback'); await C.end(); }
+    }
+    console.log('7 · La ayuda de un pedido: la hora del lugar, y a quién se le dice que no respondió');
+    {
+      const c = CIUDADES[2], rest = X.negocio('NEG-FOOD', 'zhla', Dora), num = `9${String(Date.now()).slice(-9)}`;
+      sql(`update businesses set city_id = '${c.id}', geo = st_geogfromtext('POINT(${c.punto})') where id = '${rest.id}'; insert into business_stats_cache (business_id) values ('${rest.id}') on conflict (business_id) do nothing`);
+      const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, pay_mode, sent_at, answered_at, confirmed_at, done_at, client_key, is_test)
+        values ('${num}', 'order', '${c.id}', '${rest.id}', '${Ana.id}', 'done', 'none', now() - interval '3 hours', now() - interval '3 hours', now() - interval '3 hours', now() - interval '2 hours', gen_random_uuid(), true) returning id`).split('\n')[0];
+      const hid = sql(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, status) values ('H-9${String(Date.now()).slice(-7)}', ${op}, '${rest.id}', '${c.id}', '${Ana.id}', 'falta', 'avisar', 'open') returning id`).split('\n')[0];
+      const p = await tab(Ana, VISTAS[0]), q = partes(new Date(), c.tz, { timeZoneName: 'short' }).timeZoneName;
+      await ir(p, `/pedido/${num}`);
+      await hay(p, new RegExp(`responde antes del [^.]{0,30}\\d:\\d\\d [AP]M ${q}`, 'i'), `ayuda abierta: el plazo del negocio, con ${q}`);
+      await foto(p, '7-ayuda-plazo');
+      // El equipo la tomó antes de que venciera el plazo del negocio: no se le culpa.
+      sql(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'system' where id = ${hid}`);
+      await ir(p, `/pedido/${num}`);
+      await hay(p, /La atiende el equipo de To.Latino/i, 'del equipo desde el principio: lo dice');
+      ok(!/no respondió/i.test(await texto(p)), 'y no dice que el negocio no respondió');
+      await foto(p, '7-ayuda-equipo');
+      await p.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await ir(p, `/pedido/${num}`);
+      await hay(p, /The To.Latino team is handling it/i, 'en inglés, lo mismo');
+      await p.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
+      // El plazo venció de verdad sin respuesta: ahí sí.
+      sql(`update help_requests set created_at = now() - interval '30 hours', respond_by = now() - interval '1 hour' where id = ${hid}`);
+      await ir(p, `/pedido/${num}`);
+      await hay(p, /no respondió en/i, 'vencido el plazo sin respuesta, se dice que no respondió');
     }
     ok(errores.length === 0, `sin errores de página ${errores.slice(0, 3).join(' · ')}`);
     console.log(`LISTO ${n} ✓ · capturas en ${FOTOS}`);
