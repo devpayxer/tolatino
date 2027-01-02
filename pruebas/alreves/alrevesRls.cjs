@@ -60,7 +60,7 @@ const casos = [
   [M70, "d.id = o.driver_id and d.status = 'active' and ", "d.id = o.driver_id and "],
   ["apps/web/app/panel/[id]/[[...r]]/page.tsx", "qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`", "db().query<{ n: number }>(`select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`"],
   [MJ, 'qAcceso<{ n: number }>({ usuario: userId }, `select coalesce(sum(user_unread), 0)::int', 'db().query<{ n: number }>(`select coalesce(sum(user_unread), 0)::int'],
-  [MJ, '    qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", ""), [t.id]),', '    db().query<FilaMsj>(MSJS.replace("__filtro__", ""), [t.id]),'],
+  [MJ, '    qAcceso<FilaMsj>({ negocio }, MSJS.replace(', '    db().query<FilaMsj>(MSJS.replace('],
   [SMS, 'qAcceso({ sistema: "sms" }, `update phone_messages set sms_status = \'sin_promo\'', 'db().query(`update phone_messages set sms_status = \'sin_promo\''],
   [CO, '    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "devolucion" });\n', ''],
   // La foto de un mensaje: chat_foto_negocio responde solo el negocio del hilo y solo a la persona declarada; la ruta lee el hilo declarando a quien pide.

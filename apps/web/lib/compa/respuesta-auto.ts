@@ -4,6 +4,7 @@ import { db, tx } from "../db";
 import { valor } from "../config";
 import type { PoolClient } from "pg";
 import { casoAjustesSql, COMPA_SOLO_BORRADOR, disponible, estadoInterruptores, frenoMensajes, pausaAuto, SIN_COMPA_EN_MENSAJES, TXT_FRENO, type CasoMensajes, type Donde } from "./interruptores";
+import { MSJ_DE_ANTES } from "../de-quien-sql";
 import { TEMAS, type Tema } from "./contexto-negocio";
 import { alTope } from "./tope";
 
@@ -94,11 +95,11 @@ export async function ajustesAuto(negocio: string, partes: string[]): Promise<Au
     // Lo que contestó El Compa en ESTE negocio (solo quien lleva Mensajes lo ve; son sus conversaciones): la pregunta del cliente y la respuesta.
     conTexto ? qAcceso<AutoPanel["registro"][number]>({ negocio }, 
       `select m.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1) || '.'), '.'), 'Cliente') as quien,
-              coalesce((select left(q.body, 140) from chat_messages q where q.thread_id = m.thread_id and q.sender = 'user' and q.id < m.id and q.hidden_at is null order by q.id desc limit 1), '') as q,
+              coalesce((select left(q.body, 140) from chat_messages q where q.thread_id = m.thread_id and q.sender = 'user' and q.id < m.id and q.hidden_at is null and not ${MSJ_DE_ANTES("q", "$1", "t.id")} order by q.id desc limit 1), '') as q,
               left(m.body, 220) as a, exists (select 1 from compa_handoffs h where h.chat_message_id = m.id) as paso,
               to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from chat_messages m join chat_threads t on t.id = m.thread_id join users u on u.id = t.user_id
-        where t.business_id = $1 and m.compa and m.hidden_at is null and m.created_at > now() - interval '30 days' order by m.id desc limit 8`, [negocio]) : null,
+        where t.business_id = $1 and m.compa and m.hidden_at is null and not ${MSJ_DE_ANTES("m", "$1", "t.id")} and m.created_at > now() - interval '30 days' order by m.id desc limit 8`, [negocio]) : null,
     // 7h · Lo que contestó por WhatsApp o SMS (al número del negocio): lo lee el motor (conversacion.ts), sin el teléfono del cliente.
     conTexto ? import("./conversacion").then((m) => m.registroCanalNegocio(negocio)) : null,
     db().query<{ channel: string }>(`select distinct channel from compa_channel_numbers where business_id = $1 and status = 'active'`, [negocio]),

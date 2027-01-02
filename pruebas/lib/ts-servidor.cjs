@@ -133,7 +133,7 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)de-quien-sql$/.test(m)) return cargar('apps/web/lib/de-quien-sql.ts');
     if (/(^|\/)ayuda-de-quien$/.test(m)) return { pasarLoDeAntes: async () => 0 };
     // 2 ene · De quién es lo terminado (lib/de-quien.ts): aquí ningún negocio cambió de dueño; lo prueba panel-de-su-dueno con la real.
-    if (/(^|\/)de-quien$/.test(m)) return { yaEraDeOtro: async () => false, hiloDeAntes: async () => false };
+    if (/(^|\/)de-quien$/.test(m)) return { yaEraDeOtro: async () => false, mensajeDeAntes: async () => false };
     // 1 ene 2027 · Pasar a recoger (lib/pasar-a-recoger.ts): estas pruebas no tienen ningún pedido que haya cambiado; lo prueba pasar-a-recoger con la real.
     if (/(^|\/)pasar-a-recoger$/.test(m)) return { devolverLoDeRecoger: async () => false, loExplicaRecoger: async () => false, barrerRecoger: async () => 0 };
     if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');

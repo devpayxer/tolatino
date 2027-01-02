@@ -93,6 +93,7 @@ export function mensajeDetalle(c: Ctx): Sec {
   const tr = traducirCon(es, (c.ui.tr ?? {}) as Record<string, EstTr>, (k, e) => c.setUi((z) => ({ tr: { ...(z.tr ?? {}), [k]: e } })));
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("CONVERSACIÓN · ", "CONVERSATION · ")}${ctxL(c, x)}`.toUpperCase(), t: x.quien, s: x.lleva ? E2(`La lleva ${x.lleva}`, `Handled by ${x.lleva}`) : undefined, onBack: c.closeDet },
+    x.deAntes ? { type: "note", tone: "info", icon: "lock", t: E2("Hay mensajes de antes. Se quedan con el dueño anterior.", "There are earlier messages. They stay with the previous owner.") } : null,
     { type: "thread", items: x.msjs.map((m) => {
       const y = m.oculto || m.de !== "user" ? { body: m.t, translate: undefined } : tr("chat_message", m.id, m.lang, m.t, false);
       return {

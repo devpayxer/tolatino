@@ -3,6 +3,7 @@ import { qAcceso, txAcceso } from "../acceso-db";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "../admin";
 import { db, tx } from "../db";
+import { MSJ_DE_ANTES } from "../de-quien-sql";
 import { ENTORNO } from "../entorno";
 import type { Canal, Uso } from "./modelo";
 import { esSuNegocio } from "../su-persona";
@@ -48,7 +49,8 @@ export const casoAjustesSql = (b: string, sin: string, solo: string) => casoDe(b
 export const casoHiloSql = (b: string, sin: string, solo: string, hilo: string) => casoDe(b, sin, solo, `when negocio_compa_principal(${b}.id) is not true then 'reservado' when hilo_compa_lee(${hilo}::bigint, ${b}.id) is not true then 'chat'`);
 /* Lo escrito antes de que el negocio cambiara a qué se dedica no se le manda al modelo: pudo escribirse con la protección de arriba (1225). Tampoco lo de antes de saberse de qué servicio
    nace la conversación (compa_origen_at, 1261). `m` es el alias de los mensajes y `neg`, el parámetro con el negocio. */
-export const DESDE_COMPA_SQL = (m: string, neg: string) => `${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b where b.id = ${neg}), '-infinity') and ${m}.created_at >= compa_hilo_desde(${m}.thread_id)`;
+/* La conversación es siempre $1 (las dos lecturas de lib/compa/conversacion.ts). */
+export const DESDE_COMPA_SQL = (m: string, neg: string) => `not ${MSJ_DE_ANTES(m, neg, "$1")} and ${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b where b.id = ${neg}), '-infinity') and ${m}.created_at >= compa_hilo_desde(${m}.thread_id)`;
 /* ¿Qué frena a El Compa en los mensajes de este negocio? null = nada. `borrador`: lo que se pide es un borrador que manda una persona. `donde`: la conversación, o los ajustes (Donde).
    `c`: la transacción de quien pregunta. */
 export async function frenoMensajes(negocio: string, borrador = false, donde: Donde = null, c?: PoolClient): Promise<CasoMensajes | null> {

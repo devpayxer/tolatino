@@ -1,5 +1,5 @@
 import "server-only";
-import { HILO_DE_ANTES, YA_ERA_DE_OTRO } from "./de-quien-sql";
+import { DE_ANTES, HILO_DE_ANTES, MSJ_DE_ANTES, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql } from "./config";
@@ -242,20 +242,25 @@ export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre
 }
 
 /* ── Negocio ──
+   2 ene (OC) · Si el negocio cambió de dueño, quien llega lee los mensajes desde el cambio y lo último que nadie contestó; lo demás se queda con quien la atendió (MSJ_DE_ANTES, lib/de-quien-sql). El corte
+   va en cada lectura: la lista, la conversación, lo nuevo, la foto, «Ver traducción» y lo que lee El Compa. El cliente ve su conversación entera. Guardián mensajesDelDueno.
    23 dic (S-73) · En la vista del equipo (soloLectura) salen cuántos mensajes hay, con quién y la fecha; el texto no se lee de la base. El equipo lee una
    conversación solo desde su caso abierto (Colas › Mensajes reportados). Guardián panelEquipoSoloLectura. */
+// Lo que dice la lista cuando lo último que se escribió es de antes (en los dos idiomas, como los avisos del sistema).
+const DEL_ANTERIOR = "Lo de antes se queda con el dueño anterior. · What came before stays with the previous owner.";
 export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean; sinCompa: boolean; pregunta?: string | null /* en Hoy: lo último que escribió el cliente, aunque ya haya contestado El Compa */ };
 export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null, conPregunta = false /* solo el Inicio del panel nuevo */): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
   const [L, k] = await Promise.all([
     qAcceso<HiloNeg & { cur: string }>({ negocio }, 
-      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, case when $4::boolean then null else t.last_text end as last,
-              t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
-              t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
+      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, case when t.operation_id is not null and ${YA_ERA_DE_OTRO("t.operation_id", "$1")} then null else t.context end as ctx, case when $4::boolean then null when ua.si is true then '${DEL_ANTERIOR}' else t.last_text end as last,
+              case when ua.si is true then 'system' else t.last_from end as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
+              ua.si is not true and t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
               hilo_compa_lee(t.id, t.business_id) is not true as "sinCompa",
-              case when $4::boolean or not $5::boolean then null else (select left(m.body, 160) from chat_messages m where m.thread_id = t.id and m.sender = 'user' and m.hidden_at is null order by m.id desc limit 1) end as pregunta,
+              case when $4::boolean or not $5::boolean then null else (select left(m.body, 160) from chat_messages m where m.thread_id = t.id and m.sender = 'user' and m.hidden_at is null and not ${MSJ_DE_ANTES("m", "$1", "t.id")} order by m.id desc limit 1) end as pregunta,
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
               ${ISO("t.last_at")} || '|' || t.id as cur
          from chat_threads t join users u on u.id = t.user_id
+         left join lateral (select ${MSJ_DE_ANTES("mu", "$1", "t.id")} as si from chat_messages mu where mu.thread_id = t.id order by mu.id desc limit 1) ua on true -- lo último que se escribió, ¿es de antes?
         where t.business_id = $1 and t.last_text is not null and not ${HILO_DE_ANTES("t")} and ($2 = 'todas' or t.biz_unread > 0)
           and ($3::text is null or (t.last_at, t.id) < (split_part($3, '|', 1)::timestamptz, split_part($3, '|', 2)::bigint))
         order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura(), conPregunta]),
@@ -264,21 +269,22 @@ export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "t
   const mas = L.rows.length > 40 ? L.rows[39]!.cur : null;
   return { hilos: L.rows.slice(0, 40).map(({ cur: _c, ...h }) => { void _c; return h; }), mas, sinLeer: k.rows[0]?.n ?? 0, auto: !!k.rows[0]?.auto };
 }
-export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; sinCompa: boolean; borra: string | null; equipo: { id: string; nombre: string }[];
+export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; sinCompa: boolean; borra: string | null; deAntes: boolean /* hay mensajes que se quedan con el dueño anterior */; equipo: { id: string; nombre: string }[];
   tapada?: { n: number; desde: string | null; hasta: string | null } };
 export async function conversacionNegocio(negocio: string, threadId: string, yo?: string | null, opNum?: string | null): Promise<ConvNeg | null> {
-  const t = (await qAcceso<{ id: string; quien: string; uid: string; ctx: Bi | null; unread: number; lleva: string | null; llevaId: string | null; bloqueado: boolean; tel: boolean; sinCompa: boolean; borra: string | null }>({ negocio }, 
-    `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.user_id::text as uid, t.context as ctx, t.biz_unread as unread,
+  const t = (await qAcceso<{ id: string; quien: string; uid: string; ctx: Bi | null; unread: number; lleva: string | null; llevaId: string | null; bloqueado: boolean; tel: boolean; sinCompa: boolean; borra: string | null; deAntes: boolean }>({ negocio }, 
+    `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.user_id::text as uid, case when t.operation_id is not null and ${YA_ERA_DE_OTRO("t.operation_id", "$2")} then null else t.context end as ctx, t.biz_unread as unread,
             t.assigned_user_id::text as "llevaId", (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
-            t.blocked_at is not null as bloqueado, t.phone_shared_at is not null as tel, hilo_compa_lee(t.id, t.business_id) is not true as "sinCompa", ${ISO(SE_BORRA)} as borra
+            t.blocked_at is not null as bloqueado, t.phone_shared_at is not null and not ${DE_ANTES("t.phone_shared_at", "$2")} as tel, hilo_compa_lee(t.id, t.business_id) is not true as "sinCompa", ${ISO(SE_BORRA)} as borra,
+            exists (select 1 from chat_messages m where m.thread_id = t.id and m.hidden_reason is distinct from '${BORRADO_POR_PLAZO}' and ${MSJ_DE_ANTES("m", "$2", "t.id")}) as "deAntes"
        from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return null;
   if (soloLectura()) {
     const k = (await qAcceso<{ n: number; desde: string | null; hasta: string | null }>({ negocio }, `select count(*)::int as n, ${ISO("min(m.created_at)")} as desde, ${ISO("max(m.created_at)")} as hasta from chat_messages m where m.thread_id = $1`, [t.id])).rows[0];
-    return { id: t.id, quien: t.quien, ctx: t.ctx, msjs: [], lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, sinCompa: t.sinCompa, equipo: [], tapada: k ?? { n: 0, desde: null, hasta: null }, borra: t.borra };
+    return { id: t.id, quien: t.quien, ctx: t.ctx, msjs: [], lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, sinCompa: t.sinCompa, equipo: [], tapada: k ?? { n: 0, desde: null, hasta: null }, borra: t.borra, deAntes: t.deAntes };
   }
   const [M, E] = await Promise.all([
-    qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", ""), [t.id]),
+    qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", `and not ${MSJ_DE_ANTES("m", "$2", "$1")}`), [t.id, negocio]),
     db().query<{ id: string; nombre: string }>(
       `select m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '')), ''), m.display_name, 'Equipo') as nombre from equipo_hoy e join business_members m on m.id = e.member_id join users u on u.id = e.user_id
         where e.business_id = $1 and e.partes && array['all', 'msg']::text[] order by (m.kind = 'owner') desc, m.id`, [negocio]),
@@ -286,12 +292,12 @@ export async function conversacionNegocio(negocio: string, threadId: string, yo?
   // 9n-23 · En la vista del equipo (solo lectura) abrir la conversación no la marca leída: sigue «sin leer» para el dueño.
   if (t.unread && !soloLectura()) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0, biz_read_at = now() where id = $1`, [t.id]);
   const ctx = opNum ? (await contextoDe(t.uid, negocio, opNum))?.ctx ?? t.ctx : t.ctx; // C-11a · de qué mesa o pedido se le escribe
-  return { id: t.id, quien: t.quien, ctx, msjs: conFoto(M.rows.reverse(), yo ?? null), lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, sinCompa: t.sinCompa, borra: t.borra, equipo: E.rows };
+  return { id: t.id, quien: t.quien, ctx, msjs: conFoto(M.rows.reverse(), yo ?? null), lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, sinCompa: t.sinCompa, borra: t.borra, deAntes: t.deAntes, equipo: E.rows };
 }
 export async function nuevosNegocio(negocio: string, threadId: string, desde: string, yo?: string | null): Promise<Msj[]> {
   const t = (await qAcceso<{ id: string }>({ negocio }, `select t.id::text from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return [];
-  const L = conFoto((await qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", "and m.id > $2"), [t.id, Number(desde) || 0])).rows.reverse(), yo ?? null);
+  const L = conFoto((await qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", `and m.id > $2 and not ${MSJ_DE_ANTES("m", "$3", "$1")}`), [t.id, Number(desde) || 0, negocio])).rows.reverse(), yo ?? null);
   if (L.length) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0, biz_read_at = now() where id = $1`, [t.id]);
   return L;
 }
@@ -383,7 +389,7 @@ export async function compartirTelefono(negocio: string, userId: string, threadI
   if (!b?.phone) return no("Tu página no tiene teléfono. Agrégalo en Tu página.", "Your page has no phone. Add it in Your page.");
   const d = b.phone.replace(/\D/g, "").slice(-10), bonito = d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : b.phone;
   return txAcceso({ negocio }, async (c) => {
-    const t = (await c.query<{ id: string; ya: boolean }>(`select id::text, phone_shared_at is not null as ya from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")} for update of t`, [Number(threadId) || 0, negocio])).rows[0];
+    const t = (await c.query<{ id: string; ya: boolean }>(`select id::text, phone_shared_at is not null and not ${DE_ANTES("t.phone_shared_at", "$2")} as ya from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")} for update of t`, [Number(threadId) || 0, negocio])).rows[0];
     if (!t) return no("No encontramos esa conversación.", "We could not find that conversation.");
     if (t.ya) return { ok: true } as ResM;
     const txt = `${b.name} compartió su teléfono: ${bonito} · ${b.name} shared their phone: ${bonito}`;
@@ -422,7 +428,7 @@ export async function reportarChat(userId: string, threadId: string, lado: "user
   type T = { id: string; biz: string; city: string | null };
   const t = (lado === "user"
     ? await qAcceso<T>({ usuario: userId }, `select id::text, business_id as biz, city_id as city from chat_threads where id = $1 and user_id = $2`, [Number(threadId) || 0, userId])
-    : await qAcceso<T>({ negocio: String(negocio) }, `select id::text, business_id as biz, city_id as city from chat_threads where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
+    : await qAcceso<T>({ negocio: String(negocio) }, `select id::text, business_id as biz, city_id as city from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return no("No encontramos esa conversación.", "We could not find that conversation.");
   const ya = (await db().query(`select 1 from content_reports where target_kind = 'chat' and target_id = $1 and reporter_user_id = $2 and status = 'open'`, [t.id, userId])).rowCount;
   if (ya) return { ok: true };

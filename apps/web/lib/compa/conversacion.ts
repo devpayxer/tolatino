@@ -18,6 +18,7 @@ import { borradorCopilotoConReglas, ordenConReferencia, responderAutoConReglas, 
 import { pasarAPersona, type Motivo } from "./persona";
 import { detectar, detectarAuto, detectarPanel, LINEAS, LINEAS_AUTO } from "./reglas";
 import { AVISO_TAPADO, tapar } from "./tapar";
+import { DE_ANTES, HILO_DE_ANTES } from "../de-quien-sql";
 import { alTope, anotarUso, gastar, modeloDe } from "./tope";
 import { verificar, verificarAuto, verificarCopiloto, type Contexto, type CtxCopiloto, type Respuesta, type SalidaCopiloto } from "./verificar";
 
@@ -936,7 +937,7 @@ export async function registroCanalNegocio(negocio: string): Promise<{ id: strin
             left(m.text, 220) as a, exists (select 1 from compa_handoffs h where h.conversation_id = m.conversation_id and h."to" = 'owner' and h.at between m.at - interval '5 seconds' and m.at + interval '5 seconds') as paso,
             to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
        from compa_messages m join compa_conversations c on c.id = m.conversation_id
-      where c.business_id = $1 and c.use = 'auto_reply' and c.channel in ('whatsapp', 'sms') and m.sender = 'compa' and m.text is not null and m.at > now() - interval '30 days' order by m.at desc, m.id desc limit 8`, [String(negocio ?? "")])).rows;
+      where c.business_id = $1 and c.use = 'auto_reply' and c.channel in ('whatsapp', 'sms') and m.sender = 'compa' and m.text is not null and not ${DE_ANTES("m.at")} and m.at > now() - interval '30 days' order by m.at desc, m.id desc limit 8`, [String(negocio ?? "")])).rows;
 }
 
 /* «Pruébalo como cliente» (Panel › El Compa): la misma respuesta con los ajustes de AHORA, sin escribir en Mensajes ni en el registro del
@@ -998,7 +999,7 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   const negocio = String(x.negocio ?? "");
   const b = (await qAcceso<{ nombre: string; ciudad: string; pro: boolean; hilo: string | null; lang: string | null }>({ negocio },
     `select b.name as nombre, b.city_id as ciudad, compa_negocio_pro(b.id) as pro, t.id::text as hilo, u.lang
-       from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
+       from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id and not ${HILO_DE_ANTES("t")} left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
   const freno = await frenoMensajes(negocio, true, b.hilo);
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
