@@ -46,7 +46,7 @@ export function CitaNueva(p: DatosCita) {
   // Una sola línea «en el local, efectivo o tarjeta»: va en la caja, con el precio. Con depósito o cualquier otra cosa, «Tu dinero» sale entero.
   const solo = !c.dep && p.plata.length === 1 && !p.verDinero && p.plata[0]![4] === E2("Efectivo o tarjeta.", "Cash or card.") ? p.plata[0]! : null, dondePaga = solo ? solo[1].slice(solo[1].lastIndexOf(", ") + 2) : "";
   const verPlata = !solo && (p.plata.length > 0 || p.verDinero), dir = c.casa ?? c.lugar?.texto ?? null;
-  const filas = caja(p.rows, { es, negocio: c.negocio.nombre, lugar: "", yo: c.para === "me", dia: dia12(c.ymd, c.i, es), hora: llega ? franja12(c.m, c.win ?? c.m + 120, es) : hora12(c.m), sinPrecio: enTaller && !!c.est, lejos: false });
+  const filas = caja(p.rows, { es, negocio: c.negocio.nombre, lugar: "", yo: c.para === "me", dia: dia12(c.ymd, c.i, es), hora: `${llega ? franja12(c.m, c.win ?? c.m + 120, es) : hora12(c.m)}${p.enTz}`, sinPrecio: enTaller && !!c.est, lejos: false });
   const ayudaD = c.ayuda ? { open: E2("Esperando respuesta", "Waiting for a reply"), answered: E2("Ya te respondieron", "They replied"), escalated: E2("To’Latino lo está revisando", "To’Latino is reviewing it"), resolved: E2("Terminada", "Finished") }[c.ayuda.st] : undefined;
   return (
     <MarcoCita es={es} yo={p.yo} aviso={p.flash}><div data-screen-label="APP-NEG-CITA · móvil" className="ci-pag" data-est={enTaller ? "" : undefined}>
@@ -87,7 +87,7 @@ export function CitaNueva(p: DatosCita) {
         {p.ok && !!c.late && <AvisoLf tono="av" t={partir(T.tardeT)[0]} d={partir(T.tardeT)[1]} />}
         {c.chg && (p.ok || p.pend) && <AvisoLf tono="vi" t={partir(T.chgT.replace(/ · /g, ", "))[0]} d={partir(T.chgT.replace(/ · /g, ", "))[1]} />}
         {(p.alt || p.ok) && c.alt && <div data-screen-label="Cita · otra hora propuesta" className="lf-caja ci-prop">
-          <Kv k={p.ok ? E2("Tu cita", "Your booking") : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}`} />
+          <Kv k={p.ok ? E2("Tu cita", "Your booking") : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}${p.enTz}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}`} />
           {boton(E2("Me sirve", "Works for me"), () => hacer("aceptar", p.ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Cita confirmada", "Booking confirmed")), { off: p.ocupado })}
           {p.alt && <button type="button" className="lc-b2 ci-anc" disabled={p.ocupado} onClick={() => hacer("nogracias", "", undefined, () => p.ir(p.otra))}>{E2("Pedir otra hora", "Ask for another time")}</button>}
           {p.ok && <button type="button" className="lc-b2 ci-anc" disabled={p.ocupado} onClick={() => hacer("nogracias", E2("Listo: tu cita sigue como estaba", "Done: your booking stays as it was"))}>{E2("No, gracias", "No, thanks")}</button>}

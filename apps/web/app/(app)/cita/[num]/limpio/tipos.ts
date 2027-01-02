@@ -7,6 +7,8 @@ import type { PagoEst } from "../EstimadoCliente";
 
 /* Lo que Estado.tsx le da a la vista nueva: textos ya calculados, permisos ya decididos y lo que hace cada botón. La vista solo pinta. */
 export type DatosCita = {
+  /* OA · « CST» detrás de la hora del negocio, o nada si los dos relojes marcan lo mismo. */
+  enTz: string;
   es: boolean; c: CitaVista; cuenta: CuentaCita | null; pago: PagoEst; urg: UrgenciaVista | null;
   yo: Yo; dice: { pend: string; ok: string; done: string; alt: string; cancela: string }; calendario: () => void; /* lo que dice de dinero y plazos, aparte del título */
   franja: ReactNode; seguridad: ReactNode; flash: string | null; error: string | null; cambio: boolean; ocupado: boolean;
