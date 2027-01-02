@@ -38129,7 +38129,7 @@ const guardianes = {
     if (!/cfg_int\('mandao_programar_ventana_max_min'\)/.test(cuerpoFn(sinComent(M), "ventanaProgramarMin")) || !/Math\.min\(120, m\)/.test(cuerpoFn(sinComent(M), "ventanaProgramarMin")))
       falla(G, M, 0, "ventanaProgramarMin: el tope de Configuración, nunca más de 2 horas");
     if (!/ventanaMin: await ventanaProgramarMin\(\)/.test(cuerpoFn(sinComent(M), "seguimientoMandao"))) falla(G, M, 0, "seguimientoMandao: el largo de la ventana va a la pantalla");
-    if (!/ventanaISO\(String\(dia \?\? ""\), Math\.trunc\(Number\(hora\)\), await ventanaProgramarMin\(\)\)/.test(cuerpoFn(sinComent(A), "mProgramar"))) falla(G, A, 0, "mProgramar: la ventana se arma con el largo del servidor");
+    if (!/ventanaISO\(String\(dia \?\? ""\), Math\.trunc\(Number\(hora\)\), await ventanaProgramarMin\(\), await zonaDelMandao\(numero, u\.id\)\)/.test(cuerpoFn(sinComent(A), "mProgramar"))) falla(G, A, 0, "mProgramar: la ventana se arma con el largo del servidor y en la hora de la ciudad del viaje");
     if (!/hasta: aUtc\(hora \+ Math\.floor\(minutos \/ 60\), minutos % 60\)/.test(cuerpoFn(sinComent(V), "ventanaISO")) || !/ventanaMin: s\.sinRepartidor\.ventanaMin/.test(sinComent(V))) falla(G, V, 0, "ventanaISO con su largo, y la vista lo pasa");
     if (!/\{ventana\(h, ov\.ventanaMin\)\}/.test(sinComent(P))) falla(G, P, 0, "la hoja de «Programarlo» enseña la ventana con el largo del servidor");
   },

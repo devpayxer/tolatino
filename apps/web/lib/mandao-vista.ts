@@ -110,10 +110,10 @@ function porQueGratis(c: SeguimientoMandao["cancelar"], z: Zonas): Bi | null {
 }
 
 /* La hora de la ciudad del viaje (`tz`, del servidor): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día allí, en UTC. Sirve a la app y al link.
-   Sin `tz` vale la de la casa (hoy solo «Programarlo»: su llamada la fija un guardián). */
+   Sin `tz` (un número que no es suyo, que después no programa nada) vale la de la casa. */
 /* Revisión de 9w-12j1 · `minutos`: el largo de la ventana (de fábrica 2 horas). «Programarlo» lo pasa con su tope de Configuración
    (mandao_programar_ventana_max_min): con el tope por debajo de 120 la hoja mandaba siempre 2 horas y la base las rechazaba todas (no se podía programar). */
-export function ventanaISO(dia: string, hora: number, minutos = 120, tz?: string): { desde: string; hasta: string } | null {
+export function ventanaISO(dia: string, hora: number, minutos = 120, tz: string | undefined = undefined): { desde: string; hasta: string } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || hora < 6 || hora > 20 || !Number.isInteger(minutos) || minutos < 15 || minutos > 120) return null;
   const aUtc = (h: number, mi = 0) => instanteEn(dia, h * 60 + mi, zonaBuena(tz)).toISOString();
   return { desde: aUtc(hora), hasta: aUtc(hora + Math.floor(minutos / 60), minutos % 60) };

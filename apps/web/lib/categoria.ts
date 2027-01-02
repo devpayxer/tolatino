@@ -251,7 +251,7 @@ async function fechasFiestas(ciudad: string) {
 /* Transporte (4w): «Disponible hoy» vence a medianoche; la primera vista del día en la ciudad lo recalcula. */
 const TRANS_HOY = new Map<string, string>();
 async function hoyTrans(ciudad: string) {
-  const hoy = hoyEn();
+  const hoy = hoyEn(await zonaDeCiudad(ciudad));
   if (TRANS_HOY.get(ciudad) === hoy) return;
   TRANS_HOY.set(ciudad, hoy);
   await (await import("./transporte")).refrescarTransCiudad(ciudad).catch(() => TRANS_HOY.delete(ciudad));

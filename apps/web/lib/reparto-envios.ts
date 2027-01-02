@@ -491,6 +491,10 @@ export async function fotoRecogidaDelLink(token: string, dispositivo: string, se
 export async function zonaDelLink(token: string): Promise<string | undefined> {
   return (await db().query<{ tz: string }>(`select c.timezone as tz from shipment_links k join shipments s on s.operation_id = k.operation_id join cities c on c.id = s.city_id where k.token_hash = $1`, [sha(token)])).rows[0]?.tz;
 }
+/* OA · La zona del viaje de un Mandao (la de su ciudad): «Programarlo» arma la ventana en esa hora. */
+export async function zonaDelMandao(numero: string, userId: string): Promise<string | undefined> {
+  return (await db().query<{ tz: string }>(`select c.timezone as tz from operations o join cities c on c.id = o.city_id where o.number = $1 and o.user_id = $2::uuid`, [numero, userId])).rows[0]?.tz;
+}
 export async function actuarLink(token: string, dispositivo: string, d: { lugar?: Lugar | null; ventana?: { desde: string; hasta: string } | null }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return no("Este link ya no sirve.", "This link no longer works.");
   if (d.lugar && lugarOk(d.lugar) !== null) return no("Revisa tu dirección.", "Check your address.");

@@ -11,7 +11,7 @@ const casos = [
   // etiquetasSeEnvuelven: la fila de etiquetas de PostCard sin envolver
   ['etiquetasSeEnvuelven', 'packages/ui/src/ds/community/PostCard.js', "      flexWrap: 'wrap',\n      alignItems: 'center',\n      gap: 5,\n      rowGap: 6,", "      alignItems: 'center',\n      gap: 5,"],
   // hoyEnLaCiudad: «hoy» o un vencimiento en UTC
-  ['hoyEnLaCiudad', 'apps/web/lib/categoria.ts', '  const hoy = hoyEn();\n  if (TRANS_HOY', '  const hoy = new Date().toISOString().slice(0, 10);\n  if (TRANS_HOY'],
+  ['hoyEnLaCiudad', 'apps/web/lib/categoria.ts', '  const hoy = hoyEn(await zonaDeCiudad(ciudad));\n  if (TRANS_HOY', '  const hoy = new Date().toISOString().slice(0, 10);\n  if (TRANS_HOY'],
   ['hoyEnLaCiudad', 'apps/web/lib/pases/certificado.ts', '  const vence = hoyEn(undefined, d.vence);', '  const vence = d.vence.toISOString().slice(0, 10);'],
   // borrarCuentaEnCadaApp: el Repartidor sin equipo (sin barra ni Perfil) vuelve a quedarse sin camino a Borrar mi cuenta; o Perfil lo pierde
   ['borrarCuentaEnCadaApp', 'apps/web/app/repartidor/Repartidor.tsx', 'the business invited.`) });\n    B.push({ type: "rows", items: filasCuenta });\n  } else if (det) {', 'the business invited.`) });\n  } else if (det) {'],
