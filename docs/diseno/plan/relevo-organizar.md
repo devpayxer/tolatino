@@ -111,3 +111,5 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 **2 ene, 06:25 UTC.** Panel de Comida final: 4e24262 (26). Encima irá el cambio de mensajes de la sesión de la ayuda; su sha trae los dos.
 
 **2 ene, 06:46 UTC.** 53254439117 terminó: «al revés» 12/12 en verde; cuatro rojas, todas de pruebas y ya arregladas (1 píxel, dos de planes que dependían del día del mes, y volver-sin-vueltas). Completa única en marcha: **53261884689**, 64cf92b65. Después: espacio de la ficha por vía rápida y completa del 25 (ayuda ya junta). La flecha (claude/carril-volver-cabecera, sin sha final) va en el 26.
+
+**2 ene, 07:45 UTC.** Enlaces de verdad: d87e2c050, aprobado (26). Mi cuenta y las pantallas sueltas quedan para después (LAUNCH). Hora: b09b035 no es final; faltan siglas en los plazos y «Tu reserva» en las mesas, en marcha. Completa 53261884689: 33 partes en verde, 8 corriendo, ninguna roja.
