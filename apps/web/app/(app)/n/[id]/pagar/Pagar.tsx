@@ -13,7 +13,7 @@ import * as UI from "@tolatino/ui";
 import { CampoDinero } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import type { DropPref } from "@/lib/pedir";
+import type { DropPref, PedidoIn } from "@/lib/pedir";
 import type { MenuFicha } from "@/lib/unidades-menu";
 import { nombreUnidad } from "@/lib/unidad-venta";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, lbDe, limpiar, masMenos, modoDe, modoGuardado, Modos, precioLinea, resumenCampos, SoloRecoger, unidades, type Linea, type Modo } from "../MenuCliente";
@@ -33,7 +33,7 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
 import { estadoFecha, fechaParaEnviar, salidaDeMotivo, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
 import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
-import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
+import { guardarIntento, huellaEnvio, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import dynamic from "next/dynamic";
@@ -176,8 +176,9 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   // idempotency_error y lo retenido queda hasta caducar. Guardián claveNuevaConOtroMonto.
   const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
   const sinRespuesta = useRef<string[]>([]); // las claves enviadas que nadie contestó (sin señal): el servidor mira si alguna ya es un pedido
+  const enviados = useRef<string[]>([]); // lo que llevaba cada envío que nadie contestó: si el servidor dice que el pedido ya existía, se compara con lo de ahora (guardián unPedidoPorEnvio)
   const contestado = useRef(false); // Seguridad · S-65 · el último envío tuvo un «no»: va la llave que diga el servidor
-  const llave = useLlave("comida", biz, es, true, (ver) => { olvidarIntento("comida", biz); intento.current = { clave: "", total: null }; sinRespuesta.current.length = 0; if (ver) guardarCarrito(biz, []); });
+  const llave = useLlave("comida", biz, es, true, (ver) => { olvidarIntento("comida", biz); intento.current = { clave: "", total: null }; sinRespuesta.current.length = 0; enviados.current = []; if (ver) guardarCarrito(biz, []); });
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
   const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${(cart ?? []).map((l) => l.id).join(",")}|${vueltaDD}`;
@@ -365,7 +366,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     sinRespuesta.current = [...anteriores, clave];
     guardarIntento("comida", biz, contenido, { clave, total, sin: sinRespuesta.current });
     try {
-      const r = await enviarPedido({
+      const envio: PedidoIn = {
         negocio: biz, cuando: conF ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), ...(paraOtro && diaOk && horaOk ? { apertura: { fecha: diaOk.fecha, hora: horaOk } } : {}), ...(par && horaOk ? { parada: { id: par.id, hora: horaOk, lugar: par.lugar } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, ...(l.lb ? { lb: l.lb } : {}), nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
         pago: cartera && pmC.current ? { tipo: "tarjeta", pm: pmC.current.pm, cartera: cartera.k } : conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(cuando === "asap" && !conF && listo0 ? { listo: listo0 } : {}),
@@ -375,9 +376,15 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
         ...(recibe ? { recibe: { nombre: recibe.nombre, telefono: recibe.telefono, nota: recibe.nota } } : {}),
         ...(conAlergia ? { alergia } : {}),
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
-      });
+      };
+      const lleva = huellaEnvio(envio, dl && dirV ? [dirV.street, dirV.apt, dirV.zip] : null), antes = enviados.current;
+      enviados.current = [...antes, lleva];
+      const r = await enviarPedido(envio);
+      enviados.current = [];
       if (r.ok || !r.verificar) pmC.current = null;
       sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento("comida", biz);
+      // El pedido ya existía y no lleva lo que se ve ahora (o lo mandó otra pantalla): se enseña «Ya lo pediste», con el carrito como está. El mismo envío otra vez sigue a su pedido.
+      if (r.ok && r.ya && !(antes.length && antes.every((x) => x === lleva))) { llave.yaEstaba({ numero: r.numero, cuando: r.ya, ver: `/pedido/${r.numero}${r.sinAlergia ? "?alergia=no" : ""}` }); setEnviando(false); return; }
       if (!(await llave.contesto(r, r.ok ? `/pedido/${r.numero}` : null))) { setEnviando(false); return; }
       contestado.current = !r.ok && !r.verificar;
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); guardarParadaElegida(biz, null); router.push(`/pedido/${r.numero}${r.sinAlergia ? "?alergia=no" : ""}`); return; }

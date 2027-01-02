@@ -40,6 +40,8 @@ export function llaveDe(clase: ClaseLlave, sobre: string, alHecho: (h: Hecho) =>
     otra: (): Promise<Bi | null> => { const no = clave.current || ultima; ultima = ""; return no ? pedir(() => ({ no })) : l.lista(); },
     /** La persona vio lo que hizo y quiere hacer otro. */
     hacerOtro: (): Promise<Bi | null> => { hecho = null; return pedir(() => ({ otro: true })); },
+    /** El servidor dijo que lo de esta llave ya estaba hecho, y no es lo que la persona mandaba ahora: se enseña, y no se manda nada hasta que decida. */
+    yaEstaba: (h: Hecho) => { hecho = h; alHecho(h); },
     /** Llegó una respuesta. Un «no» (o sin señal): el próximo envío le vuelve a preguntar al servidor qué llave va. false: era un «hecho» que otra pantalla ya había enseñado (se enseña aquí también, no se sigue como si fuera nuevo). */
     contesto: async (r: { ok: boolean; numero?: unknown; verificar?: unknown }, ver: string | null = null): Promise<boolean> => {
       if (!clave.current || (!r.ok && r.verificar)) return true;

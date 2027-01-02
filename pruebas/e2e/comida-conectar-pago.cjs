@@ -117,6 +117,41 @@ const MIOS = ['comida.propina_recoger', 'comida.otra_persona', 'pagos.apple_pay'
     }
     await flag('comida.cobro_completo', []); await alPago(p, 'pickup', [[LECHON, 1, 1.5]]); ok(/\$8\.99/.test(await p.locator(`[data-linea="${LECHON}"]`).innerText()) && !/½/.test(await p.locator(`[data-linea="${LECHON}"]`).innerText()), 'donde no se cobran libras: por unidades, como el servidor');
 
+    console.log('5b · La respuesta se perdió y se cambia algo con el mismo total');
+    { // El envío llega al servidor y su respuesta no vuelve al teléfono: el pedido queda hecho y la pantalla no lo sabe.
+      const manda = (s) => s.getByRole('button', { name: /^(Enviar pedido|Hacer pedido|Pagar con [A-Za-z ]+)[\s·]*\$/ }).filter({ visible: true }).first(), dice = (s) => s.getByRole('dialog', { name: 'Ya lo pediste' });
+      const pierde = async (s, toca = () => manda(s).click()) => {
+        const n0 = await cuantos(); let cortadas = 0;
+        const corta = async (r) => { const q0 = r.request(); if (q0.method() !== 'POST' || !(q0.postData() ?? '').startsWith('[{"negocio"')) return r.fallback(); await r.fetch().catch(() => null); cortadas++; await r.abort('connectionreset').catch(() => null); };
+        await s.route('**/*', corta); await toca(); await hasta(() => cortadas > 0, 'el envío cortado'); await s.getByText('No se pudo enviar. Revisa tu conexión y prueba de nuevo.').first().waitFor(); await s.unroute('**/*', corta);
+        const n1 = await cuantos(); ok(n1 === n0 + 1 && /\/pagar/.test(s.url()), 'el pedido nació y la pantalla no lo supo', { n0, n1, cortadas, url: s.url() }); return ultimo();
+      };
+      const carrito = (s) => s.evaluate((b) => (JSON.parse(localStorage.getItem('tl-carrito-v1') || '{}')[b]?.lines ?? []).length, biz), total = (s) => manda(s).innerText().then((x) => /\$[\d.,]+/.exec(x)[0]);
+      const avisa = async (s, m, u, cambia, sigue) => { // cambia algo, reintenta: se dice, y nada nace ni se vacía
+        const n0 = await cuantos(), t0 = await total(s); await cambia(); ok((await total(s)) === t0, `${m}: el total es el mismo`, [t0, await total(s)]); await manda(s).click(); await sigue?.();
+        const sale = await Promise.race([dice(s).waitFor({ timeout: 20000 }).then(() => true, () => false), s.waitForURL(/\/pedido\/\d+/, { timeout: 20000 }).then(() => false, () => false)]);
+        ok(sale && (await dice(s).innerText()).includes(`Tu último envío sí quedó hecho: ${u.number}`) && /\/pagar/.test(s.url()) && (await carrito(s)) === 1 && (await cuantos()) === n0, `${m}: dice «Ya lo pediste», con el carrito como estaba y sin otro pedido`, s.url()); return sale;
+      };
+      const otro = async (s, m, mira) => { const n0 = await cuantos(); await dice(s).getByRole('button', { name: 'Hacer otro' }).click(); await dice(s).waitFor({ state: 'detached' }); ok((await cuantos()) === n0, `${m}: «Hacer otro» todavía no manda nada`); await manda(s).click(); const u = await llega(s); ok((await cuantos()) === n0 + 1 && mira(u), `${m}: el otro sale con lo de ahora`, u); };
+      const ponRosa = async (s) => { await s.locator('[data-otra] button').first().click(); await hoja(s).getByLabel(/^Nombre/).fill('Rosa Martínez'); await hoja(s).locator('.lc-gde').click(); await s.locator('[data-otra=si]').waitFor(); };
+      const quitaRosa = async (s) => { await s.locator('[data-otra] button').first().click(); await hoja(s).getByRole('button', { name: 'Lo recibo yo' }).click(); await s.locator('[data-otra=no]').waitFor(); };
+      const suelta = async (s, u) => { NN.sinTopeDePedidos(tel); await K.mueve(u.id, `update operations set respond_by = now() - interval '1 minute' where id = $1::bigint`); await s.goto(`${B}/n/${biz}`); await s.evaluate(() => sessionStorage.clear()); };
+      for (const s of [p, d]) {
+        await alPago(s, 'pickup'); let u = await pierde(s); if (await avisa(s, 'para otra persona', u, () => ponRosa(s))) await otro(s, 'para otra persona', (x) => x.recibe?.nombre === 'Rosa Martínez'); await suelta(s, u);
+        await alPago(s, 'pickup'); await ponRosa(s); u = await pierde(s); if (await avisa(s, 'ya no es para otra persona', u, () => quitaRosa(s))) { await dice(s).getByRole('button', { name: 'Ver lo que pediste' }).click(); await s.waitForURL(new RegExp(`/pedido/${u.number}`)); await hasta(async () => (await carrito(s)) === 0, 'al ir a verlo se vacía el carrito'); } await suelta(s, u);
+        await alPago(s, 'pickup'); u = await pierde(s); if (await avisa(s, 'con una cartera', u, () => conPago(s, 'google'), () => hoja(s).getByRole('button', { name: 'Confirmar' }).click())) await cierra(s); await suelta(s, u);
+      }
+      // Sin cambiar nada, el reintento sigue a su pedido: con tarjeta y tras aprobar en Cash App (misma llave y método).
+      for (const s of [p, d]) {
+        await alPago(s, 'pickup'); let u = await pierde(s), n0 = await cuantos(); await manda(s).click(); await s.waitForURL(new RegExp(`/pedido/${u.number}`)); ok((await cuantos()) === n0 && !(await dice(s).count()), 'el mismo envío otra vez lleva a su pedido, sin otro', s.url()); await suelta(s, u);
+        await alPago(s, 'pickup'); await conPago(s, 'cashapp'); await manda(s).click(); const ya = hoja(s).getByRole('button', { name: 'Ya lo aprobé' }); await ya.waitFor(); u = await pierde(s, () => ya.click()); n0 = await cuantos(); await manda(s).click(); await s.waitForURL(new RegExp(`/pedido/${u.number}`)); ok((await cuantos()) === n0 && u.cartera === 'cashapp', 'aprobado en Cash App y sin respuesta: el reintento lleva a ese pedido', u); await suelta(s, u);
+      }
+      // Dos pestañas con la misma llave: la que no lo mandó dice que ya está.
+      await alPago(p, 'pickup'); await alPago(d, 'pickup'); { const u = await pierde(p); await avisa(d, 'en otra pestaña', u, async () => undefined); await suelta(p, u); await suelta(d, u); }
+      // La vista de antes: la nota para el repartidor.
+      await nuevo(false); for (const s of [p, d]) { await alPago(s, 'delivery'); const u = await pierde(s); if (await avisa(s, 'vista anterior, la nota', u, () => s.getByLabel('Instrucciones para el repartidor').filter({ visible: true }).fill(s === p ? 'El timbre no sirve' : 'Es la puerta de atrás'))) await otro(s, 'vista anterior, la nota', (x) => x.id !== u.id); await suelta(s, u); } await nuevo(true);
+    }
+
     console.log('6 · En otro estado y otra zona horaria');
     const CIU = `z${K.crypto.randomBytes(3).toString('hex')}`, TODOS = ['comida.propina_recoger', 'comida.otra_persona', 'pagos.apple_pay', 'pagos.google_pay'], abre = async (s) => { await alPago(s, 'pickup'); return plano(await texto(s)); };
     await q(`insert into cities (id, name, state, status, timezone, center, tax_rate) select $1, 'Zona Pago', 'AZ', 'off', 'America/Phoenix', center, 0 from cities where id = 'hzl'`, [CIU]); await q(`update businesses set city_id = $2 where id = $1`, [biz, CIU]); await q(`update apertura_settings set city_id = $2 where business_id = $1`, [biz, CIU]);
