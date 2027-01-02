@@ -1,3 +1,5 @@
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
+import { yaEraDeOtro } from "./de-quien";
 import { notaLinea } from "./nota-linea";
 import { formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
@@ -555,6 +557,7 @@ async function codigoDelCliente(op: string, userId: string): Promise<{ codigo: s
 export async function apartadoPanel(negocio: string, numero: string, soloVer = false): Promise<ApartadoPanelVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio], soloVer);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
@@ -580,7 +583,7 @@ export async function apartadosNegocio(negocio: string): Promise<ApartadoFila[]>
     `select /* pantalla */ o.number as numero, o.status as st, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
             (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id and l.status = 'ok') as n, o.details->>'dia' as dia, (o.details->>'hora')::int as hora, o.ready_at as hasta, o.respond_by as responde, o.mode = 'delivery' as ship, o.stage as etapa, (select lp.status from layaway_plans lp where lp.operation_id = o.id) as plan, (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado, (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true as caja, e.fecha::text as encargo, ${COBRO_SQL} as cobro
        from operations o join users u on u.id = o.user_id left join operation_encargos e on e.operation_id = o.id
-      where o.business_id = $1 and o.kind = 'hold' and (o.status in ('pending', 'change_proposed', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '1 day'))
+      where o.business_id = $1 and o.kind = 'hold' and (o.status in ('pending', 'change_proposed', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '1 day' and not ${YA_ERA_DE_OTRO()}))
         and (e.operation_id is null or o.status = 'done' or o.status = 'confirmed' and o.stage is distinct from 'accepted')
       order by case o.status when 'pending' then 0 when 'change_proposed' then 1 when 'confirmed' then 2 else 3 end, o.scheduled_at limit 40`, [negocio]))).rows;
 }

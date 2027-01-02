@@ -7,6 +7,12 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 2 ene · main en rojo por la flecha de volver, y pruebas que dependían de la fecha (nada que mirar en la app)
+- main quedó en rojo por `volver-sin-vueltas` (53236567822): la prueba tocaba antes de que la página terminara de montar. El ayudante común espera ahora a la página entera.
+  Queda aparte, en la app: un botón tocado antes de montar no responde (los que solo navegan pasan a enlaces, paquete 26).
+- Cuatro pruebas fallaban por la fecha, la hora o el redondeo, no por la app: dos de los planes de cada mes (los primeros días del mes), los turnos de la despensa (a las 11 PM)
+  y el cobro en efectivo del panel (1 píxel al acabar la entrada de la ficha).
+
 ## 30 dic · Pruebas que dependían de la fecha (nada que mirar en la app)
 - Cinco pruebas dependían de la fecha o la hora, no la app: planes del Hogar a fin de mes (cobro y visita, ahora en el mismo mes, como los pone la app), la salida del 1/1 que se confundía con la del 31/12, la etiqueta de la próxima hora en el minuto en que vence y una captura sobre un elemento que se repinta. Ninguna comprobación se quitó; `vivo-motores` mira además que la visita pagada siga en pie.
 

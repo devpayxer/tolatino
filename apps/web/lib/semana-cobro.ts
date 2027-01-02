@@ -75,13 +75,16 @@ export async function avisarCorte(caja: string): Promise<boolean> {
 /* ── El cobro ── */
 /* Un intento que nunca llegó al banco (o se devolvió por fuera) no es un «no»: se vuelve a mandar con otra llave. */
 const NO_ES_BANCO = ["nunca_llego", "devuelto", "sin_mandar"];
-/* W8 y W14 · El último «no» que esta caja todavía no aplicó. Una vez por intento (lo guarda la base): si el proceso muere entre el banco y esto, lo termina el barrido. */
+/* El último «no» del banco que esta caja todavía no aplicó; null si no hay, o si lo último no fue un «no» (NO_ES_BANCO). Una sola pieza: con ella se aplica (aplicarFallo) y con ella se espera (empezar).
+   Si fueran dos condiciones, una caja podría esperar algo que nadie va a aplicar. */
+const noSinAplicar = async (c: Q, caja: string) => (await c.query<{ intento: string; primero: boolean }>(
+  `select i.id::text as intento, x.fallo_de is null as primero from semana_cajas x
+     join lateral (select i.id, i.last_error from offsession_charges i where i.kind = 'semana' and i.ref_id = x.id::text and i.status = 'failed' and i.detail->>'quien' = 'corte' and i.id > coalesce(x.fallo_de, 0) order by i.id desc limit 1) i on true
+    where x.id = $1::bigint and x.estado = 'por_cobrar' and not (coalesce(i.last_error, '') = any($2::text[]))`, [caja, NO_ES_BANCO])).rows[0] ?? null;
+/* W8 y W14 · Aplica ese «no». Una vez por intento (lo guarda la base): si el proceso muere entre el banco y esto, lo termina el barrido. */
 async function aplicarFallo(caja: string): Promise<boolean> {
   const r = await txAcceso(SIS, async (c) => {
-    const x = (await c.query<{ intento: string; primero: boolean }>(
-      `select i.id::text as intento, x.fallo_de is null as primero from semana_cajas x
-         join lateral (select i.id, i.last_error from offsession_charges i where i.kind = 'semana' and i.ref_id = x.id::text and i.status = 'failed' and i.detail->>'quien' = 'corte' and i.id > coalesce(x.fallo_de, 0) order by i.id desc limit 1) i on true
-        where x.id = $1::bigint and x.estado = 'por_cobrar' and not (coalesce(i.last_error, '') = any($2::text[]))`, [caja, NO_ES_BANCO])).rows[0];
+    const x = await noSinAplicar(c, caja);
     if (!x) return null;
     // La segunda vez, a las 8:00 AM del día siguiente en la hora de su ciudad, si todavía cae antes de recoger.
     return (await c.query<{ en: string | null }>(
@@ -144,6 +147,8 @@ async function empezar(caja: string, quien: "corte" | "persona"): Promise<Empiez
     // Otra vuelta lo anotó mientras esta esperaba la fila: se termina ese, no otro.
     if ((await c.query(`select 1 from offsession_charges where kind = 'semana' and ref_id = $1 and status = 'pending'`, [caja])).rowCount) return null;
     if (quien === "corte" && !k.toca && t.falta !== "tarde") return null;
+    // El banco ya dijo que no y todavía no se aplica: primero eso, que pone la hora de la segunda vez. Va después de mirar lo que está en camino: con la caja tomada, lo que ya no está en camino aquí se ve rechazado.
+    if (quien === "corte" && (await noSinAplicar(c, caja))) return null;
     const cerrar = async (m: MotivoCaja): Promise<Empieza> => ((await c.query<{ si: boolean }>(`select semana_cerrar($1::bigint, $2) as si`, [caja, m])).rows[0]?.si ? { no: m } : null);
     // Paga ella misma y la cocina todavía no contesta su alergia: ni se cobra ni se pierde la semana. La cierra su segunda vez.
     if (t.falta === "peticion_sin" && quien === "persona") return { espera: true };

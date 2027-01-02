@@ -1,4 +1,7 @@
 import "server-only";
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
+import { CON_GARANTIA_VIVA } from "./garantia-reclamo";
 import { ES_UNA_SQL, llevaGob } from "./pro-camino";
 import { respuestasPro } from "./citas-pro";
 import { pagoDicho } from "./deposito-comun";
@@ -27,6 +30,7 @@ import type { EnPersona } from "./pago-local";
 import { tarifaDe } from "./tarifa";
 import { direccionCita, lugarCita, type DirVista, type LugarVista } from "./lugar-auto";
 import { cantidadMedidaDe, precioVivo, type CantMedida } from "./oficios-texto";
+import { diaBi } from "./dos-idiomas";
 
 /* Citas en el panel del negocio (Panel v2 · reqRow/detBlocks k='cita', Hoy y Clientes). El servidor decide el estado:
    antes de leer se vencen las que nadie contestó. Con sillas rentadas cada barbero ve las suyas y el dueño todas. */
@@ -83,6 +87,8 @@ export async function citasPendientes(negocio: string) {
   return (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind = 'appointment' and status = 'pending'`, [negocio])).rows[0]?.n ?? 0;
 }
 
+/* 2 ene (OC) · La fila de un trabajo de antes con garantía vigente: qué fue y cuándo, sin quién, con quién ni su dinero (su detalle: garantia-reclamo › garantiaDeAntes). */
+const deAntes = <T extends FilaCita>(x: T): T => ({ ...x, who: "Cliente", con: null, dep: 0, silla: null, late: null, porAsignar: false, falta: false });
 /* Clientes › Citas: por estado, buscar por nombre o número, paginado por cursor (id). */
 export async function citasLista(negocio: string, f: FiltroCita, q: string, antes: string | null, quien: string | null = null) {
   await vencerCitas({ negocio });
@@ -92,13 +98,13 @@ export async function citasLista(negocio: string, f: FiltroCita, q: string, ante
     all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: `o.status = 'done' and ${APARTE} is not true`,
     no: `(o.status in ('declined', 'expired', 'cancelled') or ${APARTE})`,
   };
-  const r = await db().query<FilaCita & { id: string }>(
-    `select o.id::text, ${COLS(4)} ${DESDE}
-      where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and ($3::bigint is null or o.id < $3::bigint)
-        and ($2 = '' or o.number ilike '%' || $2 || '%' or u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%')
+  const r = await db().query<FilaCita & { id: string; antes: boolean }>(
+    `select o.id::text, z.antes, ${COLS(4)} ${DESDE} cross join lateral (select ${YA_ERA_DE_OTRO()} as antes) z
+      where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and (not z.antes or ${soloLectura() ? "false" : CON_GARANTIA_VIVA}) and ($3::bigint is null or o.id < $3::bigint)
+        and ($2 = '' or o.number ilike '%' || $2 || '%' or not z.antes and (u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%'))
       order by o.id desc limit 31`, [negocio, q.trim().slice(0, 40), antes && /^\d{1,18}$/.test(antes) ? antes : null, quien]);
   const filas = r.rows.slice(0, 30);
-  return { filas: filas.map(({ id: _id, ...x }) => paraEquipo(x)), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
+  return { filas: filas.map(({ id: _id, antes, ...x }) => paraEquipo(antes ? deAntes(x) : x)), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
 }
 
 /* Placa y VIN de la cita para el negocio: mientras está abierta y hasta PV_DIAS días después de cerrarse (terminada, no se presentó, cancelada,
@@ -145,6 +151,7 @@ export type CitaPanel = FilaCita & {
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null; nadie_frena: boolean; cierre: Cierre } & FilaPregunta>({ negocio },
@@ -171,8 +178,8 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   // S-121 · Pasada la cita, su total tampoco: con seguro es cero y sin seguro no.
   if (r.salud && !r.viva) r.total = 0;
   if (r.tapada) Object.assign(r, { det: r.salud ? { rubro: "salud" } : {}, nota: null, total: 0, fotos: [], ee: null, pago: null, pfallo: null, devuelto: 0, lp_falta: null, eta_ymd: null, falto: null });
-  const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
-    `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
+  const tl = (await db().query<{ kind: string; note: Bi | null; ymd: string; h: string }>(
+    `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'YYYY-MM-DD') as ymd, to_char(e.at at time zone $2, 'FMHH12:MI AM') as h from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
     .filter((e) => !((soloLectura() || !r.viva) && r.salud && e.kind === "declined" && r.st !== "no") && !(r.tapada && !LO_QUE_SALE.has(e.kind)) && !(r.tapada && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro
   const K: Record<string, Bi> = {
     sent: { es: "Pidió la cita", en: "Booking requested" }, accepted: { es: "Confirmada", en: "Confirmed" }, declined: { es: "No se pudo", en: "Declined" }, expired: { es: "Venció sin respuesta", en: "Expired without reply" },
@@ -205,7 +212,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done", "nos"].includes(r.st) ? "confirmed" : r.st, r.pago, r.pfallo), devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true && !r.tapada } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
-    tl: tl.map((e) => ({ t: (r.tapada ? null : ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en }, ...(pasoDelCobro(e.kind, e.note) ? { cobro: true as const, ...(!pasoDelCobro(e.kind, null) && K[e.kind] ? { sin: K[e.kind] } : {}) } : {}) })),
+    tl: tl.map((e) => ({ t: (r.tapada ? null : ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: `${e.h} · ${diaBi(e.ymd).es}`, en: `${e.h} · ${diaBi(e.ymd).en}` }, ...(pasoDelCobro(e.kind, e.note) ? { cobro: true as const, ...(!pasoDelCobro(e.kind, null) && K[e.kind] ? { sin: K[e.kind] } : {}) } : {}) })),
     cuenta: r.tapada ? null : await cuentaCita({ negocio }, numero),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),

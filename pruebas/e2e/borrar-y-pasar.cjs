@@ -131,7 +131,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await re.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]); await re.goto(`${B}/traspaso/${k}`);
     ok(await contiene(re, `quiere pasarte ${NOMBRE}`), 'y en español'); await foto(re, 'recibir-es-1360'); await sinDesborde(re, 'recibir');
     const antes = await texto(re);
-    ok(antes.includes('Ventas y clientes de antes') && antes.includes('lo que llegó a su banco, no'), 'quien recibe lee qué ve de antes y qué no');
+    ok(antes.includes('Ves los pedidos y citas que siguen abiertos') && antes.includes('No ves lo que cobró ni lo que llegó a su banco'), 'quien recibe lee qué ve de antes y qué no');
     ok(/Entran al panel 1 persona/.test(antes) && /Escanean en la puerta 1 persona/.test(antes) && !antes.includes(PANEL) && !antes.includes(PUERTA), 'antes de aceptar: cuántos entran, sin sus nombres');
     const crudo = await (await re.request.get(`${B}/traspaso/${k}`)).text();
     ok(!crudo.includes(PANEL) && !crudo.includes(PUERTA), 'ni en lo que manda el servidor');

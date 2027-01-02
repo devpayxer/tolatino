@@ -3,6 +3,8 @@
 // el teléfono. No hay dinero en la app. Con la ciudad cerca de medianoche y a las 3 AM. Lo que se sirve y lo que queda en la base; nada de textos sueltos.
 const { B, sql, ok, TXT, RUBROS, montar, cuantas } = require('../lib/urgencia-base.cjs');
 const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
+// ¿Sale su teléfono? Entero, con o sin separadores, o sus 4 últimos sueltos. No dentro de un código o un id: al azar salían 240 de los 10.000 finales posibles en cada página.
+const sale = (h, u) => { const t = TEL(u), f = t.slice(-4); return new RegExp(`${t.slice(3, 6)}\\D{0,3}${f}|(?<!\\w|[\\da-f]-)${f}(?![\\w-])`).test(h); };
 (async () => {
   const X = await montar(), zona = (id) => sql(`select timezone from cities where id = '${id}'`), HZL = zona('hzl');
   const aLas = (h) => { const u = +sql(`select extract(hour from now() at time zone 'UTC')::int`); let d = h - u; if (d > 14) d -= 24; if (d < -12) d += 24; return `Etc/GMT${d > 0 ? '-' : '+'}${Math.abs(d)}`; }; // la zona donde ahora son las h y pico
@@ -13,7 +15,7 @@ const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
       const E = await X.pedir(rubro), antes = sql(`select form::text || coalesce(address_text, '') || coalesce(address_ref, '') || coalesce(tow_dest, '') || coalesce(home_id::text, '') from service_requests where number = '${E}'`), salio = X.viva(E);
       ok(salio.includes(R.a) && salio.includes(R.b), `${E} salió a ${salio.length}, con ${R.a} y ${R.b}`);
       const C = await X.tomada(R.a, E), con = await X.ver(X.eq, `/panel/${R.a}/hoy?det=cita:${C}`);
-      ok(con.includes(R.calle) && con.includes(TEL(X.CL).slice(-4)), 'mientras va, ve la dirección y el teléfono');
+      ok(con.includes(R.calle) && sale(con, X.CL), 'mientras va, ve la dirección y el teléfono');
       // Si la persona cambia su casa de siempre, la urgencia sigue siendo en la de la solicitud.
       if (rubro === 'hogar') sql(`update user_homes set is_default = false where user_id = '${X.CL}'; insert into user_homes (user_id, address_id, kind, tenure, is_default) values ('${X.CL}', '${X.otra}', 'casa', 'dueno', true);`);
       const s = await X.suelta(R.a, C); ok(s.ok === true, `${R.a} cancela ${C}`);
@@ -23,7 +25,7 @@ const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
       ok(X.avisosMios('em_otra', E) === 1 && X.avisosMios('cita_biz_cx', C) === 0, 'la persona recibe un aviso: estamos buscando a otro (no el de una cita normal)');
       if (rubro === 'hogar') sql(`update user_homes set removed_at = now(), is_default = false where user_id = '${X.CL}' and address_id = '${X.otra}'; update user_homes set is_default = true where user_id = '${X.CL}' and address_id = '${X.casa}';`);
       for (const u of [`/panel/${R.a}/hoy?det=cita:${C}`, `/panel/${R.a}/hoy?det=sol:${E}`]) { const h = await X.ver(X.eq, u);
-        ok(h.includes(u.split(':')[1]) && ![R.calle, R.secreto, TEL(X.CL).slice(-4), ...(R.dest ? [R.dest] : [])].some((t) => h.includes(t)), `el que canceló ya no ve la dirección, cómo entrar, el destino ni el teléfono (${u.split('?')[1]})`); }
+        ok(h.includes(u.split(':')[1]) && !sale(h, X.CL) && ![R.calle, R.secreto, ...(R.dest ? [R.dest] : [])].some((t) => h.includes(t)), `el que canceló ya no ve la dirección, cómo entrar, el destino ni el teléfono (${u.split('?')[1]})`); }
       ok(sql(`select (details ? 'accesoNota')::text from operations where number = '${C}'`) === 'false', 'ni se queda guardado en su cita cómo entrar');
       const otraVez = await X.tomar(R.a, E); ok(otraVez.ok === false && /no te vuelve a salir/.test(TXT(otraVez)), 'y no la puede tomar otra vez');
       let paso = ''; try { sql(`update request_targets set status = 'sent' where business_id = '${R.a}' and request_id = (select id from service_requests where number = '${E}')`); paso = 'sí'; } catch {} ok(paso === '', 'la base tampoco deja mandársela');

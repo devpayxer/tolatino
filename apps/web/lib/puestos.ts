@@ -1,4 +1,5 @@
 import "server-only";
+import { DE_ANTES } from "./de-quien-sql";
 import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import { esSuPersona } from "./su-persona";
@@ -356,7 +357,7 @@ export async function miPuesto(q: Quien, id: string, ve: VePuestos = NADA): Prom
     if (!r) return null;
     const { H, de } = await calendario(c, r), d = proximoDia(H, de, r, { dias: p.dias, noVa: p.no_va });
     const I = (await c.query<FilaProd>(`${PRODUCTOS} where i.puesto_id = $1::bigint ${EN_LISTA}`, [id])).rows;
-    const A = !conAp ? [] : (await c.query<FilaAp>(`${APARTADOS} where a.puesto_id = $1::bigint and (a.estado in ('pendiente', 'aceptado') or a.fecha >= $2::date - 7) order by (a.estado = 'pendiente') desc, a.fecha, a.id limit 300`, [id, r.fecha])).rows;
+    const A = !conAp ? [] : (await c.query<FilaAp>(`${APARTADOS} where a.puesto_id = $1::bigint and (a.estado in ('pendiente', 'aceptado') or a.fecha >= $2::date - 7 and ($3::boolean or not ${DE_ANTES("coalesce(a.cerrado_at, a.updated_at)", "a.business_id")})) order by (a.estado = 'pendiente') desc, a.fecha, a.id limit 300`, [id, r.fecha, mio])).rows;
     const viejas = I.filter((x) => x.hasta && !estaSemana(x.hasta, d?.fecha ?? null)), ultima = viejas.map((x) => x.hasta!).sort().at(-1);
     return { id: p.id, nombre: p.nombre, lugar: p.lugar, vende: p.vende, foto: p.foto, fotoId: p.foto_media, dias: p.dias, pagos: p.pagos, programas: { snap: p.snap, wic: p.wic, mayores: p.mayores, at: p.at, vencido: !!p.at && !p.confirmado }, pagina: p.pagina ? { id: p.pagina, nombre: p.paginaNombre ?? "" } : null,
       oculto: p.status === "hidden" ? p.hidden_reason ?? "" : null, negocio: { id: p.negocio, nombre: p.negocioNombre }, proximo: d ? { fecha: d.fecha, dia: diaTexto(d.fecha), abre: d.abre, cierra: d.cierra } : null, noVa: p.no_va.filter((x) => x >= r.fecha).sort(), renovables: viejas.filter((x) => x.hasta === ultima).length,

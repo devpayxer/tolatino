@@ -1,3 +1,5 @@
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { VE_TELEFONO } from "./ve-telefono";
 import { driveSinCobros } from "./sin-cobros";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_NOTA } from "./lugar-pedido";
@@ -18,7 +20,7 @@ import { hora } from "./pedir";
 import { AUTO_MAX_FABRICA } from "./aceptar-solo";
 import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { deClase, type ClaseEncargo, franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
-import { cargosAppSql, totalPagaSql } from "./reparto-comun";
+import { cargosAppSql, recogerQuitaSql, totalPagaSql } from "./reparto-comun";
 import { carritoDeOps } from "./linea-pedido";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
@@ -201,7 +203,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
     hechos: "(o.status = 'done' and (coalesce(o.done_at, o.sent_at) at time zone c.timezone)::date = (now() at time zone c.timezone)::date)",
   };
   const VENTANA = `(o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours' or (o.done_at > now() - interval '36 hours' and ${ENC}))`;
-  const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA}`;
+  const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA} and not ${YA_ERA_DE_OTRO()}`;
   const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo" | "enc_pend" | "enc_fut" | "fog_fut", number>>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — ESTADOS y BASE son fijos; wq y wf solo llevan condiciones fijas con $n (val()): la búsqueda y el modo van como parámetros, «quien» por lista fija
     `select count(*) filter (where ${ESTADOS.pend} and ${wq})::int as pend,
@@ -263,7 +265,7 @@ const FILTROS: Record<FiltroPed, string> = {
 export async function pedidosLista(negocio: string, f: FiltroPed, q: string, antes: string | null) {
   await vencer({ negocio });
   const v: unknown[] = [negocio];
-  const w = ["o.business_id = $1", FILTROS[f] ?? "true"];
+  const w = ["o.business_id = $1", FILTROS[f] ?? "true", `not ${YA_ERA_DE_OTRO()}`];
   const busca = q.trim().replace(/^#/, "").slice(0, 40);
   if (busca) { v.push(`%${busca.toLowerCase()}%`); w.push(`(o.number like $${v.length} or lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like $${v.length})`); }
   if (antes && /^\d{1,12}$/.test(antes)) { v.push(antes); w.push(`o.id < (select id from operations where number = $${v.length})`); }
@@ -279,7 +281,7 @@ export async function pedidosLista(negocio: string, f: FiltroPed, q: string, ant
             count(*) filter (where ${FILTROS.done})::int as done, count(*) filter (where ${FILTROS.no})::int as "no",
             (select count(*)::int from operations o where o.business_id = $1 and o.kind = 'order' and o.status = 'pending' and not ${ENC}) as pend_todo,
             (select count(*)::int from operations where business_id = $1 and kind = 'order') as total
-       from operations o join users u on u.id = o.user_id where o.business_id = $1 and o.kind = 'order'${wq}`, vq)).rows[0]!;
+       from operations o join users u on u.id = o.user_id where o.business_id = $1 and o.kind = 'order' and not ${YA_ERA_DE_OTRO()}${wq}`, vq)).rows[0]!;
   return { filas, mas: r.rows.length > 30 ? filas[filas.length - 1]!.numero : null, pend: cu.pend_todo, total: cu.total,
     cuentas: { all: cu.all, pend: cu.pend, cur: cu.cur, done: cu.done, no: cu.no } as Record<FiltroPed, number> };
 }
@@ -351,16 +353,17 @@ export type QuedaPed = { cobrado: number; dev: number; serv: number; com: number
 export async function quedaDelPedido(negocio: string, numero: string): Promise<QuedaPed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   return (await qAcceso<QuedaPed>({ negocio }, `select p.amount_cents as cobrado, k.dev, k.serv, k.com, k.neto from operations o join payments p on p.operation_id = o.id and p.kind = 'full' cross join ${QUEDA("p")} k
-      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.status not in ('released', 'failed') order by p.id desc limit 1`, [negocio, numero])).rows[0] ?? null;
+      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.status not in ('released', 'failed') and not ${YA_ERA_DE_OTRO()} order by p.id desc limit 1`, [negocio, numero])).rows[0] ?? null;
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const VE = soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts
   const VT = soloVer ? "false" : VE_TELEFONO("o"); // lib/ve-telefono.ts
   const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; cargos_app: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string | null; rid: string | null; rnombre: string | null; equipo: boolean }>(
-    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} as cargos_app, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
+    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents - ${recogerQuitaSql("o", "envio")} as delivery_cents, o.tip_cents - ${recogerQuitaSql("o", "propina")} as tip_cents, o.discount_cents, ${cargosAppSql("o")} as cargos_app, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
             ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VT} then u.phone end as phone, ${VE} as ve,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
@@ -399,6 +402,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     ready: (q) => (o.mode === "delivery" ? { es: `Listo para llevar${q ? ` · ${q}` : ""}`, en: `Ready to deliver${q ? ` · ${q}` : ""}` } : { es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
     on_the_way: (q) => ({ es: `Salió en camino${q ? ` · ${q}` : ""}`, en: `Out for delivery${q ? ` · ${q}` : ""}` }),
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
+    pickup_switch: () => ({ es: "El cliente pasó a recogerlo", en: "The client switched to pickup" }),
     en_persona: (q) => ({ es: `La tarjeta no se dejó cobrar: se paga en persona${q ? ` · ${q}` : ""}`, en: `The card could not be charged: paid in person${q ? ` · ${q}` : ""}` }),
     otra_tarjeta: () => ({ es: "El cliente pagó con otra tarjeta", en: "The client paid with another card" }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),

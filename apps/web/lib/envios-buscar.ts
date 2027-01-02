@@ -1,3 +1,4 @@
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { db } from "./db";
 import { moverTramo, type EnvioVisto } from "./reparto-envios";
 
@@ -67,7 +68,7 @@ export async function enviosPanel(negocio: string, antes: string | null = null):
             to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creado,
             to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || s.operation_id as k
        from shipments s join operations o on o.id = s.operation_id
-      where s.business_id = $1 and s.service = 'envio' and ($2::timestamptz is null or (s.created_at, s.operation_id) < ($2::timestamptz, $3::bigint))
+      where s.business_id = $1 and s.service = 'envio' and not ${YA_ERA_DE_OTRO()} and ($2::timestamptz is null or (s.created_at, s.operation_id) < ($2::timestamptz, $3::bigint))
       order by s.created_at desc, s.operation_id desc limit 21`, [negocio, cur[0], cur[1]])).rows;
   return { filas: r.slice(0, 20).map(({ k: _k, ...f }) => { const { _c: _x, ...g } = f as FilaPanel & { _c?: unknown }; return g; }), siguiente: r.length > 20 ? r[19]!.k : null };
 }

@@ -66,7 +66,7 @@ export async function abrirVidrio(s: Staff, x: { foto?: string; ayuda?: string }
    se guarda, su ciudad y si es reservado. (El texto de un aviso o de un correo no se abre: S-73.) */
 type Hallado = { id: string; city: string | null; del: boolean; ref: string };   // ref: la referencia que se lee en la auditoría, sin persona ni negocio
 const NUM = /^\d{1,18}$/;
-const CLASES_CASO: readonly ClaseCaso[] = ["help_request", "support_case", "dispute", "chat_thread", "compa_conversation", "operation", "ticket"];
+const CLASES_CASO: readonly ClaseCaso[] = ["help_request", "support_case", "dispute", "chat_thread", "compa_conversation", "operation", "ticket", "health_report"];
 export const esClaseCaso = (x: unknown): x is ClaseCaso => (CLASES_CASO as readonly unknown[]).includes(x);
 async function hallar(s: Staff, clase: ClaseCaso, x: string): Promise<Hallado | undefined> {
   const ve = colasVisibles(s), quien = { equipo: s.id };
@@ -83,6 +83,9 @@ async function hallar(s: Staff, clase: ClaseCaso, x: string): Promise<Hallado | 
       return op ? (await qAcceso<Hallado>(quien, `select o.id::text, coalesce((select 'Cobro ' || max(p.id)::text from payments p where p.operation_id = o.id), 'Sin cobro') as ref, o.city_id as city, ${OPERACION_DELICADA("o")} as del from operations o where o.id = $1::bigint`, [op])).rows[0] : undefined; }
     case "ticket": return s.puede("evt", "ver") && /^TL-[A-HJ-NP-Z2-9]{3}-[2-9]{4}$/.test(x)
       ? (await qAcceso<Hallado>(quien, `select t.id::text, t.code as ref, t.city_id as city, (${OPERACION_DELICADA("o")} or ${NEGOCIO_DELICADO("e.business_id")}) as del from tickets t join operations o on o.id = t.operation_id join events e on e.id = t.event_id where t.code = $1`, [x])).rows[0] : undefined;
+    // 1516 · Un reporte de salud sobre un pedido: siempre reservado.
+    case "health_report": return ve.includes("salud") && NUM.test(x)
+      ? (await qAcceso<Hallado>(quien, `select h.id::text, h.id::text as ref, h.city_id as city, true as del from health_reports h where h.id = $1::bigint`, [x])).rows[0] : undefined;
     default: return undefined;
   }
 }

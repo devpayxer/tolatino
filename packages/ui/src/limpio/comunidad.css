@@ -246,3 +246,8 @@
 [data-lc] .lc-podio .lc-p1 i{font-size:28px}
 [data-lc] [data-screen-label="Comunidad · hoja"] h3,[data-lc] [data-screen-label="Comunidad · qué ves primero"] h3{font-size:17px;font-weight:700;margin:24px 0 10px}
 [data-lc] .lc-chf small{align-self:center;flex:1}
+/* NX · Hoy en el barrio: las pestañas del módulo en el teléfono y el tipo del aviso sobre la foto. */
+[data-lc] .lc-cmt{display:flex;gap:24px;border-bottom:1px solid var(--l);margin:0 0 10px}
+[data-lc] .lc-cmt button{flex:none;min-height:52px;font-size:16px;font-weight:600;color:var(--g);border-bottom:3px solid transparent;white-space:nowrap}
+[data-lc] .lc-cmt [aria-current]{color:var(--v);border-color:var(--v)}
+[data-lc] .lc-hoy .lc-hoyt{position:absolute;z-index:1;top:16px;left:10px;font-style:normal;font-size:12.5px;padding:3px 10px;pointer-events:none}

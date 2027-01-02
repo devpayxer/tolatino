@@ -131,7 +131,10 @@ const persona = async (nom) => {
     }
 
     console.log('5 · Comida: se corta la respuesta, se recarga y se toca otra vez (390)');
-    {
+    // Una espera sin tope dejaba la prueba colgada 25 minutos sin decir dónde (corrida 53214016418). Ahora la parte entera falla a los 5 minutos y dice en qué paso se quedó.
+    let paso = 'preparar el restaurante';
+    const tope = (p, s, que) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(`ASSERT se quedó parada ${s} s: ${que()}`)), s * 1000); })]).finally(() => clearTimeout(t)); };
+    await tope((async () => {
       const antes = await q1(`select pay_card, auto_accept from delivery_settings where business_id = $1`, [FOOD]);
       await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, 'acct_sim_' || $1, 'enabled', true, true, true)
         on conflict (business_id) do update set status = 'enabled', charges_enabled = true, payouts_enabled = true, simulated = true, payouts_paused = false`, [FOOD]);
@@ -144,35 +147,35 @@ const persona = async (nom) => {
       const plato = (await q1(`insert into items (business_id, name, restricted, age_min, ${cols}) select '${FOOD}', $1::jsonb, null, 0, ${cols} from items where business_id = '${FOOD}' and name->>'es' = 'Flan de leche' and removed_at is null limit 1 returning id::text`, [JSON.stringify({ es: `Postre ${RUN}`, en: `Dessert ${RUN}` })])).id;
       await db.query(`update items set price_cents = 1450, sold_out = false, stock_mode = 'none', stock_left = greatest(stock_left, stock_par), stock_day = null, channels = '{dlv,pick}', status = 'live' where id = $1::bigint`, [plato]);
       fin.push(() => db.query(`update items set removed_at = now(), status = 'hidden' where id = $1::bigint`, [plato]));
-      b = await chromium.launch();
+      paso = 'abrir el navegador y entrar'; b = await chromium.launch();
       const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), p = await cx.newPage(), tel = telLibre();
       await entrarComo(p, tel, { nombre: 'Rita', apellido: 'Reintento' });
       const u = (await q1(`select id::text from users where phone = $1`, [`+1${tel}`])).id; tarjeta(tel);
       const filas = async () => { const x = await q1(`select (select count(*)::int from operations where user_id = $1) as o, (select count(*)::int from payments where user_id = $1 and status = 'held') as p, (select count(*)::int from payments where user_id = $1) as t`, [u]); return `${x.o}·${x.p}·${x.t}`; };
-      await p.goto(`${B}/n/${FOOD}`);
+      paso = 'abrir el restaurante'; await p.goto(`${B}/n/${FOOD}`);
       await p.evaluate(([f, it]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [f]: { at: Date.now(), lines: [{ id: it, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [f]: 'pickup' })); }, [FOOD, plato]);
       const enviar = () => clic(p.getByRole('button', { name: /^Enviar pedido · \$/ }));
       const listo = async () => { for (let i = 0; i < 120 && !(await vis(p.getByText(/Retenemos|Se cobran/))); i++) await dormir(250); };
       // Al abrir, la página le pide al servidor la clave del intento: si el corte la alcanza, el pedido ni sale. Se espera esa respuesta, y que la red quede quieta, antes de cortar.
       const clave = p.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['next-action'] && (r.request().postData() ?? '').startsWith('["comida"'), { timeout: 60000 });
-      await Promise.all([clave, p.goto(`${B}/n/${FOOD}/pagar`)]); await listo(); await (await clave).finished(); await p.waitForLoadState('networkidle');
+      paso = 'abrir el pago y pedir la clave del intento'; await Promise.all([clave, p.goto(`${B}/n/${FOOD}/pagar`)]); await listo(); paso = 'que acabe de llegar la clave del intento'; await tope((await clave).finished(), 60, () => paso); paso = 'que la red quede quieta'; await p.waitForLoadState('networkidle');
       // Las acciones llegan al servidor y su respuesta no vuelve al teléfono.
       let cortadas = 0;
       const corta = async (r) => { if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return r.fallback(); await r.fetch().catch(() => null); cortadas++; await r.abort('connectionreset').catch(() => null); };
-      await p.route('**/*', corta); await enviar();
+      paso = 'enviar el pedido con la respuesta cortada'; await p.route('**/*', corta); await enviar();
       for (let i = 0; i < 80 && (await filas()) === '0·0·0'; i++) await dormir(250);
       for (let i = 0; i < 40 && !cortadas; i++) await dormir(250);
       ok(cortadas > 0 && await filas() === '1·1·1' && /\/pagar/.test(p.url()), 'el pedido nació y la pantalla no lo supo', { cortadas, f: await filas(), url: p.url() });
-      await p.unroute('**/*', corta);
+      paso = 'dejar de cortar'; await p.unroute('**/*', corta);
       ok(await p.evaluate((f) => !!sessionStorage.getItem(`tl_intento_comida_${f}`), FOOD), 'el intento quedó guardado junto al carrito');
-      await p.reload(); await listo();
+      paso = 'recargar y ver lo ya pedido'; await p.reload(); await listo();
       // La llave del servidor: lo ya hecho se enseña al abrir, sin tocar «Enviar».
       await clic(p.getByRole('button', { name: 'Ver lo que pediste' }));
       await p.waitForURL(/\/pedido\/\d+/, { timeout: 20000 });
       const num = p.url().match(/\/pedido\/(\d+)/)[1];
       ok(await filas() === '1·1·1' && (await q1(`select number from operations where user_id = $1`, [u])).number === num, 'tras recargar, «Ya lo pediste» lleva al mismo pedido: un pedido y una retención', { f: await filas(), num });
       ok(await p.evaluate((f) => !sessionStorage.getItem(`tl_intento_comida_${f}`), FOOD), 'al ir a verlo, el intento guardado se borra');
-    }
+    })(), 300, () => paso);
   } catch (e) { fallas++; console.log('  ✗ ' + (e.stack || e.message).split('\n').slice(0, 5).join(' · ')); }
   finally {
     if (b) await b.close().catch(() => undefined);

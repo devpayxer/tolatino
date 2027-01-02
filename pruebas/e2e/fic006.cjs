@@ -15,7 +15,7 @@ const PROPIO = { 'NEG-MERC': /¿LO PESAN DELANTE DE TI\?/, 'NEG-FIESTA': /¿EST�
 
 (async () => {
   const filas = sql(`select distinct on (b.category_id) b.category_id || '|' || b.id from businesses b join business_stats_cache s on s.business_id = b.id
-    where s.plan = 'pro' and b.status = 'active' and b.category_id in (${CATS.map((c) => `'${c}'`).join(',')}) order by b.category_id, b.id`).split('\n').filter(Boolean);
+    where s.plan = 'pro' and b.status = 'active' and b.category_id in (${CATS.map((c) => `'${c}'`).join(',')}) order by b.category_id, b.is_demo desc, b.id`) /* el de la semilla antes que uno que publicó otra prueba (alta-fiesta-…, sin servicios ni calendario) */.split('\n').filter(Boolean);
   const PRO = Object.fromEntries(filas.map((x) => x.split('|')));
   const FREE = sql(`select b.id from businesses b join business_stats_cache s on s.business_id = b.id where s.plan = 'free' and b.status = 'active' and b.category_id = 'NEG-FOOD' order by b.id limit 1`);
   ok(Object.keys(PRO).length >= 12 && !!FREE, `precondición: ${Object.keys(PRO).length} categorías con un Pro y un Free (${FREE})`);

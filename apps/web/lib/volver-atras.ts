@@ -20,38 +20,61 @@ function lee(): Pila | null {
   return memoria;
 }
 function guarda(p: Pila) { memoria = p; try { sessionStorage.setItem(LLAVE, JSON.stringify(p)); } catch { /* vale la de memoria */ } }
+const conMarca = () => !!(history.state as { __NA?: unknown } | null)?.__NA;
 const numero = (): number | null => { const n = (history.state as { tlI?: unknown } | null)?.tlI; return typeof n === "number" ? n : null; };
 
 /* La lista con el número de la entrada en la que se está. Una entrada sin número (recién llegada, o un enlace con #) se numera aquí. */
 function actual(nueva = false): Pila {
   const p = lee(), n = numero();
   if (n !== null && p) { p.i = n; p.u[n] = aqui(); if (n < p.corte) p.corte = 0; guarda(p); return p; }
-  const deAqui = !!p && (!nueva || (!!document.referrer && new URL(document.referrer).origin === location.origin)), i = n ?? (p ? p.i + 1 : 0);
+  // Con una sola entrada en el historial (una pestaña abierta desde otra hereda la lista, no el historial) no hay nada detrás.
+  const deAqui = !!p && !(nueva && history.length === 1) && (!nueva || (!!document.referrer && new URL(document.referrer).origin === location.origin)), i = n ?? (p ? p.i + 1 : 0);
   const q: Pila = { i, u: [...(p?.u ?? []).slice(0, i)], corte: deAqui ? p!.corte : i };
   q.u[i] = aqui(); guarda(q);
   if (n === null) History.prototype.replaceState.call(history, { ...(history.state as object | null), tlI: i }, "");
   return q;
 }
 
+/* 2 ene · La vuelta pendiente: a qué entrada se retrocede y con qué dirección (?tab=). Si al llegar se carga la página entera, lo que esta tenía en memoria se
+   pierde, y con ello la pestaña pedida: el negocio salía en «Resumen». Pasa si a la pantalla de dentro se llegó con una carga entera, y cuando se tocó antes de que Next acabara de
+   montarse: la entrada de antes se queda sin su marca (__NA) y Next la recarga al volver a ella. */
+const PEND = "tl.vuelta";
+function pendiente(x: { i: number; a: string } | null) { try { if (x) sessionStorage.setItem(PEND, JSON.stringify({ ...x, t: Date.now() })); else sessionStorage.removeItem(PEND); } catch { /* sin almacenamiento */ } }
+/* La dirección que debe tener la entrada a la que se acaba de llegar, si es la de la vuelta pendiente y no la tiene ya. */
+function debida(): string | null {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(PEND) ?? "null") as { i: number; a: string; t: number } | null;
+    if (!x || numero() !== x.i || Date.now() - x.t > 60_000) return null;
+    return new URL(x.a, location.origin).pathname === location.pathname && x.a !== aqui() ? x.a : null;
+  } catch { return null; }
+}
+/* Después de corregirla se recarga, y el navegador devolvería la página a la altura de antes: la pestaña se abría y, al acabar de cargar, subía sola a «Resumen».
+   En esa carga no se le deja; terminada, todo sigue como siempre. */
+const corrige = (a: string) => { History.prototype.replaceState.call(history, history.state, "", a); history.scrollRestoration = "manual"; };
+function alturaComoSiempre() { if (history.scrollRestoration === "manual") window.addEventListener("load", () => setTimeout(() => { history.scrollRestoration = "auto"; }, 500), { once: true }); }
+/* Recién cargada la página en la entrada de la vuelta: se abre en la dirección pedida. Aún no hay nada escrito que perder. */
+function alCargar() { const a = debida(); pendiente(null); alturaComoSiempre(); if (a) { corrige(a); location.reload(); } }
+
 /* Lo carga app/_cascara/Arranque.tsx, en la raíz. Se instala al cargar el código (antes de que Next guarde su copia de pushState y replaceState): cada entrada nace con su número. */
 function instala() {
   if (puesta) return;
   puesta = true;
-  actual(true);
+  actual(true); alCargar();
   const empuja = history.pushState, pone = history.replaceState;
   history.pushState = function (d: unknown, t: string, url?: string | URL | null) {
     const p = actual(), i = p.i + 1;
     empuja.call(history, { ...(d as object | null), tlI: i }, t, url);
     guarda({ i, u: [...p.u.slice(0, i), aqui()], corte: p.corte });
-    vuelta = null;
+    vuelta = null; deja?.(); // se fue a otra pantalla: lo que llegue después ya no es la vuelta
   };
   history.replaceState = function (d: unknown, t: string, url?: string | URL | null) {
     const i = actual().i;
     pone.call(history, { ...(d as object | null), tlI: i }, t, url);
     actual();
   };
-  window.addEventListener("popstate", () => { actual(); });
-  window.addEventListener("pageshow", () => { yendo = false; actual(); });
+  /* Va antes que el de Next: si la entrada no lleva su marca, Next recarga, y así recarga ya en la dirección pedida. */
+  window.addEventListener("popstate", () => { if (!conMarca()) { const a = debida(); if (a) corrige(a); } actual(); });
+  window.addEventListener("pageshow", (e) => { yendo = false; actual(); if (e.persisted) pendiente(null); }); // rescatada de la memoria del navegador: sigue como la persona la dejó (lo que tenía escrito), no se recarga
 }
 if (typeof window !== "undefined") instala();
 
@@ -63,17 +86,27 @@ function detras(vale: (u: URL) => boolean): { n: number; u: URL } | null {
 }
 function enLugar(r: Ruteador, a: string, o?: { scroll?: boolean }) { reemplaza = true; r.replace(a, o); }
 
-/* Retrocede hasta esa entrada. Si el navegador no la tenía (su lista es corta), cae en `a` en lugar de esta. */
+/* Retrocede hasta esa entrada. El navegador la tiene (detras() solo mira lo que hay en el historial): lo que puede es tardar, con el teléfono cargado. La espera
+   es solo para que la flecha no se quede muerta si aun así no llegara: entonces pone `a` en lugar de esta.
+   2 ene · Eran 1500 ms, y un retroceso más lento llegaba después y pisaba la pantalla puesta. Si llega tarde, se hace igual lo que tocaba al llegar. */
+const ESPERA = 10_000;
+let deja: (() => void) | null = null;
 function retrocede(r: Ruteador, n: number, ruta: string, a: string, alLlegar?: () => void) {
+  if (history.length <= -n) { pendiente(null); enLugar(r, a); return; }
   yendo = true;
-  const fin = (ok: boolean) => { window.removeEventListener("popstate", llega); clearTimeout(reloj); yendo = false; if (ok) alLlegar?.(); else enLugar(r, a); };
-  const llega = () => { setTimeout(() => fin(location.pathname === ruta), 0); }, reloj = setTimeout(() => fin(location.pathname === ruta), 1500);
+  let tarde = false;
+  const llega = () => { const recarga = !conMarca(); setTimeout(() => { if (deja !== suelta) return; suelta(); if (recarga) return; // Next recarga la página ahí, ya con su dirección
+    if (location.pathname === ruta) alLlegar?.(); else if (!tarde) enLugar(r, a); }, 0); };
+  const reloj = setTimeout(() => { tarde = true; yendo = false; enLugar(r, a); }, ESPERA);
+  const suelta = () => { window.removeEventListener("popstate", llega); clearTimeout(reloj); yendo = false; deja = null; pendiente(null); };
+  deja = suelta;
   window.addEventListener("popstate", llega);
   history.go(n);
 }
 
 export function volverA(r: Ruteador, arriba: string, o?: { scroll?: boolean }): void {
   if (yendo) return;
+  deja?.();
   const a = new URL(arriba, location.href), misma = a.pathname === location.pathname;
   const d = detras((u) => u.pathname === a.pathname && (!misma || u.search === a.search));
   if (!d) { enLugar(r, a.pathname + a.search + a.hash, o); return; }
@@ -82,6 +115,7 @@ export function volverA(r: Ruteador, arriba: string, o?: { scroll?: boolean }): 
   const igual = [...a.searchParams].every(([k, v]) => d.u.searchParams.get(k) === v), destino = q.size ? `${a.pathname}?${q}` : a.pathname;
   vuelta = a;
   /* Al volver se ve lo de ahora (un pedido cancelado, una ayuda pedida), como cuando se entraba de nuevo. */
+  pendiente({ i: actual().i + d.n, a: destino });
   retrocede(r, d.n, a.pathname, destino, () => { if (igual) refrescar(r); else r.replace(destino, { scroll: false }); });
 }
 
@@ -89,6 +123,7 @@ export function volverA(r: Ruteador, arriba: string, o?: { scroll?: boolean }): 
 const DE_PASO = /^\/(entrar|pago)(\/|$)|\/pagar(\/|$)|^\/cuenta\/direcciones(\/|$)/;
 export function volverAntes(r: Ruteador, siNada: string, salta?: (ruta: string) => boolean): void {
   if (yendo) return;
+  deja?.();
   const d = detras((u) => !DE_PASO.test(u.pathname) && !salta?.(u.pathname));
   if (!d) { enLugar(r, siNada); return; }
   vuelta = null;

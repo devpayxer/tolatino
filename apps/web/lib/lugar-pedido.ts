@@ -5,9 +5,11 @@
    · La casa de quien trabaja desde casa, para el cliente: con el pedido aceptado y hasta un día después de recogerlo.
    Sin fecha de cierre (done_at vacío), cerrado: nunca un nulo que caiga del lado de enseñar.
    `o` es el alias de operations; sale en texto SQL fijo, sin nada que escriba una persona. */
+import { AYUDA_DE_HOY, DISPUTA_DE_HOY } from "./de-quien-sql";
+
 const UN_DIA_MAS = (o: string) => `${o}.status = 'done' and ${o}.done_at > now() - interval '24 hours'`;
 export const VE_AL_CLIENTE = (o: string) =>
-  `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`;
+  `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and ${AYUDA_DE_HOY("hr")} and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`;
 export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;
 /* Una mesa que nadie cierra sigue «confirmada»: la casa deja de verse dos días después de su hora. */
 export const VE_LA_CASA_MESA = (o: string) => `(${VE_LA_CASA(o)} and ${o}.scheduled_at > now() - interval '48 hours')`;
@@ -16,7 +18,7 @@ export const VE_LA_CASA_MESA = (o: string) => `(${VE_LA_CASA(o)} and ${o}.schedu
    viendo siempre. En la vista del equipo, nunca:  const NOTA = soloLectura() ? "false" : VE_LA_NOTA("o");  … case when ${NOTA} then o.customer_note end as nota
    Lo que nadie cierra (mesa, evento privado, fiesta) usa VE_LA_NOTA_FECHA: confirmado, hasta dos días después de su hora. */
 const CASO_ABIERTO = (o: string) =>
-  `exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and dp.status in ('needs_response', 'under_review'))`;
+  `exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and ${AYUDA_DE_HOY("hr")} and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and ${DISPUTA_DE_HOY("dp", o)} and dp.status in ('needs_response', 'under_review'))`;
 const SIN_PAGAR = (o: string) => `${o}.status = 'done' and ${o}.local_paid = 'unpaid' and ${o}.done_at > now() - interval '30 days'`;
 const NOTA = (o: string, enMarcha: string) => `coalesce(${o}.status in ('pending', 'change_proposed') or (${enMarcha}) or (${UN_DIA_MAS(o)}) or (${SIN_PAGAR(o)}), false) or ${CASO_ABIERTO(o)}`;
 export const VE_LA_NOTA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed'`)})`;

@@ -191,7 +191,8 @@ const HOY = `hoy_en_ciudad('hzl')`;
     sql(`delete from aid_turns where user_id in ('${ana}', '${beto}', '${caro}')`); await entrar(p, tel(ana)); await p.goto(`${B}/n/${N}/turno`);
     ok(await p.getByText('No pongas tu nombre completo', { exact: false }).isVisible(), 'regla 6: el campo lo dice'); ok(await p.getByText(/No es obligatorio/).first().isVisible(), 'no es obligatorio');
     await p.screenshot({ path: OUT + 'fe-turnos-apartar-m.png', fullPage: true });
-    await p.getByRole('button', { name: /^(vie|sáb|dom|lun|mar|mié|jue)/i }).last().click().catch(() => undefined);
+    // El último día («8 ene»): a las 11 PM el primero que sale es mañana, y mañana eligen antes quienes perdieron su turno.
+    await p.getByRole('button', { name: /^\d{1,2} [a-zé]{3}$/i }).last().click();
     await p.getByRole('button', { name: 'Elegir', exact: true }).last().click(); await p.getByPlaceholder('Por ejemplo, Lupita').fill('Lupita 570'); await p.getByRole('button', { name: 'Apartar turno', exact: true }).click();
     await p.waitForURL(/\/cuenta\/turnos/); ok(turno(ana, 'nick').trim() === 'Lupita', 'aparta con su apodo (los números no entran) y llega a «Mis turnos»');
     await p.getByText('APARTADO').first().waitFor(); await p.screenshot({ path: OUT + 'fe-turnos-mis-m.png', fullPage: true });
