@@ -1,6 +1,6 @@
 // 2 ene · Un «no» del banco cuenta una vez: mientras no se aplica, el reloj no anota otro intento. La comida por semana (semana-cobro.ts), el resto de un evento (catering-cobro.ts) y el mes de un plan (planes.ts).
 // El «no» se marca en una transacción y se aplica en otra. Aquí la segunda vuelta entra justo en medio SIEMPRE (no por suerte): se detiene después de mirar que no hay nada en camino, y mientras tanto la
-// primera cobra, recibe el «no» y se muere antes de aplicarlo (o lo aplica entero). Contra la base y el simulador de pagos. Datos propios; corre dos veces seguidas. Uso: node pruebas/e2e/cobro-un-no.cjs
+// primera cobra, recibe el «no» y se muere antes de aplicarlo (o lo aplica entero). Contra la base y el simulador de pagos. Datos propios; corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (_fogon.cjs). Uso: node pruebas/e2e/cobro-un-no.cjs
 const X = require('./_fogon.cjs')();
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const { ok, db, q1, L } = X, J = JSON.stringify, crypto = require('crypto'), uuid = () => crypto.randomUUID();
