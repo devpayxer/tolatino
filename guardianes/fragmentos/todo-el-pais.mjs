@@ -14,7 +14,7 @@
 import { pathToFileURL } from "node:url";
 const G = "todoElPais", J = "guardianes/todo-el-pais.json", MIG = "packages/db/migrations";
 export const NOMBRE = G;
-const TOPES = { zona: 9, formato: 4, estado: 39, sinzona: 1 };
+const TOPES = { zona: 7, formato: 4, estado: 39, sinzona: 1 };
 // [archivo, trozo de la línea ("" = el archivo entero), motivo]
 const CASA = [
   ["apps/web/lib/zona.ts", "", "define ZONA_CASA y da formato"],

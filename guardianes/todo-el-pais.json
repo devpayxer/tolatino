@@ -2,9 +2,7 @@
  "zona": {
   "apps/web/app/admin/Colas.tsx": 2,
   "apps/web/lib/admin-colas.ts": 4,
-  "apps/web/lib/comision-aviso.ts": 1,
-  "apps/web/lib/dinero-alertas.ts": 1,
-  "apps/web/lib/llamada.ts": 1
+  "apps/web/lib/dinero-alertas.ts": 1
  },
  "formato": {
   "apps/web/app/(app)/pago/MetodoPago.tsx": 1,
@@ -464,6 +462,18 @@
    [
     "where dia > (now() at time zone 'America/New_York')::date - $1::int group by 1, 2, 3`, [dias]);",
     "velocidad de la web, solo el equipo"
+   ]
+  ],
+  "apps/web/lib/comision-aviso.ts": [
+   [
+    "export const diaComision = (col: \"effective_from\" | \"r.effective_from\" | \"r.voided_from\", formato: string, zona: \"z.tz\" | \"'America/New_York'\" = \"'America/New_York'\") => `to_char(${col} at time zone ${zona}, '${formato}')`;",
+    "auditoría del Super Admin al anular (el aviso al negocio pide su zona)"
+   ]
+  ],
+  "apps/web/lib/llamada.ts": [
+   [
+    "to_char(now() at time zone 'America/New_York', 'YYYY-MM') as mes from llamada_costo_mes() c`)).rows[0]!;",
+    "un presupuesto único de To'Latino para todas las ciudades: un solo mes (aprobado)"
    ]
   ]
  }

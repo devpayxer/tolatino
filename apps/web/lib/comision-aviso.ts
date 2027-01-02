@@ -30,23 +30,25 @@ const CAT: Record<string, string> = { ped: "NEG-FOOD", merc: "NEG-MERC" };
 const pct = (bp: number) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`;
 const TANDA = 200;
 
-type Cambio = { fuente: "fee" | "margen"; id: string; kinds: string[]; ciudad: string | null; antes: number; despues: number; desde: string; desdeEn: string };
+type Cambio = { fuente: "fee" | "margen"; id: string; kinds: string[]; ciudad: string | null; antes: number; despues: number; desde: string; desdeEn: string; tz: string | null };
 
-/* El día en que cambia una comisión es de To'Latino, el mismo para todos los negocios: el aviso, su anulación y la auditoría dicen la misma fecha. */
-export const diaComision = (col: "effective_from" | "r.effective_from" | "r.voided_from", formato: string) => `to_char(${col} at time zone 'America/New_York', '${formato}')`;
+/* OA · El cambio es un instante, el mismo para todos; a cada negocio se le dice el día en SU ciudad (`z.tz`: una vuelta por zona), para que ninguno lo vea
+   empezar antes de la fecha que leyó. Sin zona (la auditoría del equipo), el día de la casa. */
+export const diaComision = (col: "effective_from" | "r.effective_from" | "r.voided_from", formato: string, zona: "z.tz" | "'America/New_York'" = "'America/New_York'") => `to_char(${col} at time zone ${zona}, '${formato}')`;
+const ZONAS = `cross join (select distinct timezone as tz from cities) z`;
 /* «DD/MM/YYYY» (lo que da diaComision) como en los demás avisos: «3 ene 2027» / «Jan 3, 2027». */
 const fechaBi = (dmy: string) => { const a = dmy.slice(6), d = diaBi(`${a}-${dmy.slice(3, 5)}-${dmy.slice(0, 2)}`); return { es: `${d.es} ${a}`, en: `${d.en}, ${a}` }; };
 /* Los cambios de comisión programados (todavía no rigen) y sin anular, de los últimos 31 días. */
 async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): Promise<Cambio[]> {
   const out: Cambio[] = [];
   if (!soloId || soloId.fuente === "fee") {
-    const F = (await db().query<{ id: string; kind: string; bp: number; antes: number; desde: string; desde_en: string }>(
-      `select r.id::text, r.kind, r.rate_bp as bp,
+    const F = (await db().query<{ id: string; kind: string; bp: number; antes: number; desde: string; desde_en: string; tz: string }>(
+      `select r.id::text, r.kind, r.rate_bp as bp, z.tz,
               coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from < r.effective_from and p.voided_at is null and p.id <> r.id order by p.effective_from desc, p.id desc limit 1), 0) as antes,
-              ${diaComision("r.effective_from", "DD/MM/YYYY")} as desde, ${diaComision("r.effective_from", "MM/DD/YYYY")} as desde_en
-         from fee_rules r where r.effective_from > now() and r.voided_at is null and r.created_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint)
-        order by r.id limit 50`, [soloId?.fuente === "fee" ? soloId.id : null])).rows;
-    for (const r of F) if (r.bp !== r.antes && OPS[r.kind]) out.push({ fuente: "fee", id: r.id, kinds: [r.kind], ciudad: null, antes: r.antes, despues: r.bp, desde: r.desde, desdeEn: r.desde_en });
+              ${diaComision("r.effective_from", "DD/MM/YYYY", "z.tz")} as desde, ${diaComision("r.effective_from", "MM/DD/YYYY", "z.tz")} as desde_en
+         from fee_rules r ${ZONAS} where r.effective_from > now() and r.voided_at is null and r.created_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint)
+        order by r.id, z.tz limit 500`, [soloId?.fuente === "fee" ? soloId.id : null])).rows;
+    for (const r of F) if (r.bp !== r.antes && OPS[r.kind]) out.push({ fuente: "fee", id: r.id, kinds: [r.kind], ciudad: null, antes: r.antes, despues: r.bp, desde: r.desde, desdeEn: r.desde_en, tz: r.tz });
   }
   if (!soloId || soloId.fuente === "margen") {
     const M = (await db().query<{ id: string; city: string; bp: number; antes: number; desde: string; desde_en: string }>(
@@ -56,7 +58,7 @@ async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): P
         where r.effective_from > now() and r.created_at > now() - interval '31 days' and not exists (select 1 from margin_rule_voids v where v.rule_id = r.id)
           and ($1::bigint is null or r.id = $1::bigint)
         order by r.id limit 50`, [soloId?.fuente === "margen" ? soloId.id : null])).rows;
-    for (const r of M) if (r.bp !== r.antes) out.push({ fuente: "margen", id: r.id, kinds: ["ped", "merc"], ciudad: r.city, antes: r.antes, despues: r.bp, desde: r.desde, desdeEn: r.desde_en });
+    for (const r of M) if (r.bp !== r.antes) out.push({ fuente: "margen", id: r.id, kinds: ["ped", "merc"], ciudad: r.city, antes: r.antes, despues: r.bp, desde: r.desde, desdeEn: r.desde_en, tz: null });
   }
   return out;
 }
@@ -76,8 +78,9 @@ async function faltan(x: Cambio, k: string): Promise<Falta[]> {
         and not exists (select 1 from notif_once n where n.key = $5::text || b.id)
         -- ADM-40 · Si la anularon mientras salía por tandas, la siguiente ya no sale.
         and not exists (select 1 from fee_rules fv where fv.id = $8::bigint and fv.voided_at is not null)
+        and ($10::text is null or exists (select 1 from cities c where c.id = b.city_id and c.timezone = $10::text))
       order by b.id limit ${TANDA}`,
-    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k, kind === "mayor", x.despues, x.fuente === "fee" ? x.id : null, kind === "fog"])).rows;
+    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k, kind === "mayor", x.despues, x.fuente === "fee" ? x.id : null, kind === "fog", x.tz])).rows;
 }
 
 /* Manda lo que falta de un cambio (o de todos los programados). Devuelve cuántos negocios quedaron avisados en esta vuelta. Nunca lanza por un negocio. */
@@ -113,10 +116,10 @@ export async function avisarCambiosDeComision(soloId?: { fuente: "fee" | "margen
 export async function avisarComisionesAnuladas(soloId?: string): Promise<number> {
   const { avisarNegocio } = await import("./avisos");
   let n = 0;
-  const L = (await db().query<{ id: string; kind: string; sigue: number; desde: string; desde_en: string }>(
-    `select r.id::text, r.kind, ${diaComision("r.voided_from", "DD/MM/YYYY")} as desde, ${diaComision("r.voided_from", "MM/DD/YYYY")} as desde_en,
+  const L = (await db().query<{ id: string; kind: string; sigue: number; desde: string; desde_en: string; tz: string }>(
+    `select r.id::text, r.kind, z.tz, ${diaComision("r.voided_from", "DD/MM/YYYY", "z.tz")} as desde, ${diaComision("r.voided_from", "MM/DD/YYYY", "z.tz")} as desde_en,
             coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from <= now() and p.voided_at is null order by p.effective_from desc, p.id desc limit 1), 0) as sigue
-       from fee_rules r where r.voided_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint) order by r.id limit 50`, [soloId ?? null])).rows;
+       from fee_rules r ${ZONAS} where r.voided_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint) order by r.id, z.tz limit 500`, [soloId ?? null])).rows;
   for (const x of L) {
     const tipo = TIPO_COMISION[x.kind], antes = `comision:fee:${x.id}:`, k = `comision-anulada:${x.id}:`;
     if (!tipo) continue;
@@ -126,7 +129,8 @@ export async function avisarComisionesAnuladas(soloId?: string): Promise<number>
           where b.status = 'active' and not exists (select 1 from notif_once n where n.key = $2::text || b.id)
             and (exists (select 1 from notif_once n where n.key = $1::text || b.id)
               or exists (select 1 from business_members m join notif_once n on n.key = $1::text || b.id || ':' || m.user_id::text where m.business_id = b.id and m.kind = 'owner' and m.status = 'active'))
-          order by b.id limit ${TANDA}`, [antes, k])).rows;
+            and exists (select 1 from cities c where c.id = b.city_id and c.timezone = $3::text)
+          order by b.id limit ${TANDA}`, [antes, k, x.tz])).rows;
       let hechos = 0;
       for (const b of B) {
         try {
