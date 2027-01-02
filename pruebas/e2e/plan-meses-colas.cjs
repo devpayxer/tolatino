@@ -104,8 +104,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const CB = L('cobros'), PC = L('plan-cola'), HOY = hoy, AYER = mas(-1);
     const casoDe = async (p, f) => (await v1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('plan', 'plan_month', $1, $2, 'hzl', 'alta') returning id::text`, [f, p.g.b])).id;
     /* Un plan con un mes en revisión y su caso. v: cómo está su visita; pagado: con su pago en la fila. */
+    // La próxima es la del mes siguiente, como en un plan de cada mes: «dentro de 25 días» caía en el mismo mes que la dudosa los primeros días, y entonces sí queda otra en pie.
     const revisa = async ({ motivo = 'visita_sin_marcar', v = 'sin_marcar', pagado = false, x = {}, estado = 'review', g } = {}) => {
-      const futura = v === 'viva', dia = futura ? mas(10) : AYER, p = await plan(g ?? await negocio(), { next_visit_on: futura ? dia : mas(25), next_charge_on: null, ...x });
+      const futura = v === 'viva', dia = futura ? mas(10) : AYER, p = await plan(g ?? await negocio(), { next_visit_on: futura ? dia : mas(24, mes(AYER, 1)), next_charge_on: null, ...x });
       p.v = v === 'nada' ? null : await visita(p, dia, v === 'vencida' ? { st: 'expired', det: { mes: mes(dia) } } : v === 'dada' ? { st: 'done' } : {}); p.m = mes(dia);
       p.pid = pagado ? await pago(p, dia, estado === 'refunded' ? 'refunded' : 'captured') : null; p.f = await fila(p, p.m, estado, p.pid, motivo); p.caso = await casoDe(p, p.f); return p; };
     const ver = (p) => PC.mesDeLaCola(jefe, p.f), decide = async (p, que, x = {}) => { yoSoy = 'soy' in x ? x.soy : S('admin'); const o = (await ver(p))?.opciones[que]; return AC.decidirPlanMes(p.caso, que, x.motivo ?? 'Lo confirmó el negocio', x.visto ?? o?.visto ?? 'nada'); };
