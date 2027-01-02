@@ -143,14 +143,14 @@ export async function ventasEventoAdmin(eventoId: string, staffId: string) {
               count(o.id)::int as ordenes
          from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded')
         where o.kind = 'tickets' and (o.details->>'event_id')::bigint = $1::bigint`, [eventoId]),
-    qAcceso<{ num: string; quien: string; total: number; at: string; n: number; code: string; tz: string; del: boolean; ref: string | null }>({ equipo: staffId },
+    qAcceso<{ num: string; quien: string; total: number; at: string; dia: string; n: number; code: string; tz: string; del: boolean; ref: string | null }>({ equipo: staffId },
       `select /* pantalla */ (${OPERACION_DELICADA("o")} or (select ${NEGOCIO_DELICADO("e.business_id")} from events e where e.id = $1::bigint)) as del, (select max(p.id)::text from payments p where p.operation_id = o.id and p.kind = 'full') as ref, o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.total_cents as total,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, (select count(*)::int from tickets t where t.operation_id = o.id) as n,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(o.sent_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD') as dia, (select count(*)::int from tickets t where t.operation_id = o.id) as n,
               (select min(t.code) from tickets t where t.operation_id = o.id) as code, (select timezone from cities where id = o.city_id) as tz
          from operations o join users u on u.id = o.user_id where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_id')::bigint = $1::bigint and o.status = 'confirmed' order by o.id desc limit 20`, [eventoId]),
   ]);
   // S-99 · En la ficha de un evento reservado, sus ventas se cuadran por la referencia del cobro y el monto: ni la persona, ni el número, ni el boleto, ni la hora.
-  return { kpi: k.rows[0]!, ordenes: o.rows.map(({ del, ref, ...x }) => (del ? { ...x, num: "", quien: "", code: "", at: alDia(x.at), ref, reservado: true } : { ...x, ref: null, reservado: false })) };
+  return { kpi: k.rows[0]!, ordenes: o.rows.map(({ del, ref, dia, ...x }) => (del ? { ...x, num: "", quien: "", code: "", at: alDia(dia), ref, reservado: true } : { ...x, ref: null, reservado: false })) };
 }
 /* KPI de la cabecera: BOLETOS EMITIDOS · BRUTO BOLETOS (en las ciudades del equipo). */
 export async function kpiBoletosAdmin(s: Staff) {

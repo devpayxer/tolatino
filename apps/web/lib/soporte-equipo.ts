@@ -229,11 +229,11 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
 /* Los casos de una persona o de un negocio (Usuarios 360° y Negocios 360° › Soporte). */
 export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }) {
   if (!puedeVer(s)) return [];
-  return (await qAcceso<{ num: string; tema: Tema | null; status: string; priority: string; at: string; reservado: boolean }>({ equipo: s.id }, 
-    `select ($2::uuid is null and ${SOPORTE_DELICADO("c")}) as reservado, case when $2::uuid is null and ${SOPORTE_DELICADO("c")} then '' else c.number end as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at
+  return (await qAcceso<{ num: string; tema: Tema | null; status: string; priority: string; at: string; dia: string; reservado: boolean }>({ equipo: s.id }, 
+    `select ($2::uuid is null and ${SOPORTE_DELICADO("c")}) as reservado, case when $2::uuid is null and ${SOPORTE_DELICADO("c")} then '' else c.number end as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at, to_char(c.created_at at time zone zona_ciudad(c.city_id), 'YYYY-MM-DD') as dia
        from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null) and ${SIN_REPORTE_SUYO("$4")}
       order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows
-    .map((c) => (c.reservado ? { ...c, tema: null, at: alDia(c.at) } : c)); // S-99 · en la ficha de un negocio reservado: ni el tema ni la hora
+    .map(({ dia, ...c }) => (c.reservado ? { ...c, at: dia } : c)).map((c) => (c.reservado ? { ...c, tema: null, at: alDia(c.at) } : c)); // S-99 · en la ficha de un negocio reservado: ni el tema ni la hora
 }
 
 /* ── Acciones (todas: permiso → caso de su ciudad → cambio → auditoría, en una transacción) ── */

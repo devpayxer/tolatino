@@ -209,14 +209,14 @@ export async function dinero360(uid: string, staffId: string) {
          from payments p where p.user_id = $1 and not ${DEL}`, [uid]),
     qAcceso<{ brand: string; last4: string; exp: string; def: boolean; sim: boolean }>({ equipo: staffId }, 
       `select brand, last4, exp, is_default as def, simulated as sim from payment_methods where user_id = $1 and status = 'active' order by is_default desc, created_at desc limit 10`, [uid]),
-    qAcceso<{ id: string; negocio: string; biz: string; num: string | null; cents: number; devuelto: number; status: string; kind: string; at: string; last4: string | null; opId: string | null; tapado: boolean }>({ equipo: staffId }, 
-      `select p.id::text, o.id::text as "opId", ${DEL} and not ${ABIERTO("operation", "$2", "o.id::text")} as tapado, b.name as negocio, b.id as biz, o.number as num, p.amount_cents as cents, p.refunded_cents as devuelto, p.status, p.kind, p.created_at as at, p.card_last4 as last4
+    qAcceso<{ id: string; negocio: string; biz: string; num: string | null; cents: number; devuelto: number; status: string; kind: string; at: string; last4: string | null; opId: string | null; tapado: boolean; dia: string }>({ equipo: staffId }, 
+      `select p.id::text, o.id::text as "opId", ${DEL} and not ${ABIERTO("operation", "$2", "o.id::text")} as tapado, b.name as negocio, b.id as biz, o.number as num, p.amount_cents as cents, p.refunded_cents as devuelto, p.status, p.kind, p.created_at as at, to_char(p.created_at at time zone zona_ciudad(b.city_id), 'YYYY-MM-DD') as dia, p.card_last4 as last4
          from payments p join businesses b on b.id = p.business_id left join operations o on o.id = p.operation_id
         where p.user_id = $1 order by p.created_at desc limit 20`, [uid, staffId]),
     rotuloReservado(),
   ]);
   return { ...(k.rows[0] ?? { cobrado: 0, retenido: 0, devuelto: 0, n: 0, aparte: { n: 0, cobrado: 0, retenido: 0, devuelto: 0 } }), tarjetas: tarjetas.rows,
-    cobros: cobros.rows.map(({ opId, tapado, ...x }) => (tapado ? { ...x, num: null, negocio: rot, biz: "", at: alDia(new Date(x.at).toISOString()), kind: "", last4: null, reservado: true as const, llave: opId ? llaveOperacion(opId) : null } : { ...x, reservado: false as const, llave: null })) };
+    cobros: cobros.rows.map(({ opId, tapado, dia, ...x }) => (tapado ? { ...x, num: null, negocio: rot, biz: "", at: alDia(dia), kind: "", last4: null, reservado: true as const, llave: opId ? llaveOperacion(opId) : null } : { ...x, reservado: false as const, llave: null })) };
 }
 export type Dinero360 = Awaited<ReturnType<typeof dinero360>>;
 export type Cifras360 = Awaited<ReturnType<typeof cifras360>>;

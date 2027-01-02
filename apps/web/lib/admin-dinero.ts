@@ -51,10 +51,10 @@ export async function datosDinero(s: Staff, negocio: string) {
               (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Equipo') from users u join staff_members m on m.user_id = u.id where u.id = e.actor_id limit 1) as actor
          from subscription_events e where e.business_id = $1 and e.kind in ('charged', 'failed', 'trial_extended', 'courtesy', 'courtesy_removed', 'ended')
         order by e.at desc, e.id desc limit 12`, [negocio]),
-    qAcceso<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null; silla: string | null; ref: string; tapado: boolean }>({ equipo: s.id }, 
+    qAcceso<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; dia: string; disputa: string | null; silla: string | null; ref: string; tapado: boolean }>({ equipo: s.id }, 
       `select o.id::text as op, p.id::text as ref, ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$2", "o.id::text")} as tapado, o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien,
               p.amount_cents as monto, k.com as comision, p.refunded_cents as devuelto, p.status as estado,
-              to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
+              to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(p.created_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD') as dia,
               case when p.card_brand is not null and p.card_last4 is not null then upper(p.card_brand) || ' ·· ' || p.card_last4 end as tarjeta,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa, case when ${EN_SILLA("o", "m")} then coalesce(m.display_name, '—') end as silla
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id left join business_members m on m.id = o.member_id cross join ${QUEDA("p")} k
@@ -83,7 +83,7 @@ export async function datosDinero(s: Staff, negocio: string) {
     sub: sub.rows[0] ?? null,
     facturas: fac.rows,
     // Seguridad · S-99 · Un cobro reservado se cuadra por su referencia y su monto: ni la persona, ni el número, ni la tarjeta, ni la hora (lib/delicado-equipo.ts).
-    cobros: L.rows.map(({ tapado, ...x }) => (tapado ? { ...x, op: puedeAbrirCaso(s, "operation") ? llaveOperacion(x.op) : "", num: "", quien: rot, tarjeta: null, at: alDia(x.at), reservado: true } : { ...x, reservado: false })),
+    cobros: L.rows.map(({ tapado, dia, ...x }) => (tapado ? { ...x, op: puedeAbrirCaso(s, "operation") ? llaveOperacion(x.op) : "", num: "", quien: rot, tarjeta: null, at: alDia(dia), reservado: true } : { ...x, reservado: false })),
     // 30 nov (0260) · Su propio negocio: ni pausar los pagos ni tocar su plan (pagosPausar y las de Planes lo exigen). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { pausar: false, planE: false, planA: false } : { pausar: s.puede("tx", "aprobar"), planE: s.puede("plan", "editar"), planA: s.puede("plan", "aprobar") },
   };

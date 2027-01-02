@@ -36,38 +36,38 @@ const SOLTADO = `o.status = 'cancelled' and o.cancelled_by = 'business' and o.de
 export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
   const [T, L, C, CL, H, HL] = await Promise.all([
     db().query<{ aceptados: number; cancelados: number }>(`select aceptados, cancelados from tasa_cancelacion_negocio($1, 30)`, [id]),
-    db().query<{ res: boolean; num: string; reason: string; reason_text: string | null; stage: string | null; had_drive: boolean; had_driver: boolean; quien: string; at: string }>(
+    db().query<{ res: boolean; num: string; reason: string; reason_text: string | null; stage: string | null; had_drive: boolean; had_driver: boolean; quien: string; at: string; dia: string }>(
       `select ${OPERACION_DELICADA("o")} as res, o.number as num, case when o.cancel_reason = 'sin_pago' then 'sin_pago' else x.reason end as reason, case when o.cancel_reason is distinct from 'sin_pago' then x.reason_text end as reason_text, x.stage, x.had_drive, x.had_driver,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), '—') as quien,
-              to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+              to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(x.created_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD') as dia
          from order_business_cancellations x join operations o on o.id = x.operation_id left join users u on u.id = x.actor_id
         where x.business_id = $1 order by x.created_at desc limit 10`, [id]),
     db().query<{ aceptados: number; cancelados: number }>(
       `select count(*)::int as aceptados, count(*) filter (where status = 'cancelled' and cancelled_by = 'business')::int as cancelados
          from operations where business_id = $1 and kind in ('appointment', 'visit') and confirmed_at is not null and sent_at >= now() - interval '30 days'`, [id]),
-    db().query<{ res: boolean; num: string; k: string; razon: string | null; motivo: string | null; rub: string | null; quien: string; at: string }>(
+    db().query<{ res: boolean; num: string; k: string; razon: string | null; motivo: string | null; rub: string | null; quien: string; at: string; dia: string }>(
       `select ${OPERACION_DELICADA("o")} as res, o.number as num, o.kind as k, o.cancel_reason as razon, o.details->>'motivoNeg' as motivo, o.details->>'rubro' as rub,
               coalesce((select nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '') from operation_events e join users u on u.id = uuid_o_nulo(e.actor_id)
                          where e.operation_id = o.id and e.kind in ('cancelled', 'vis_biz_cx') order by e.at desc, e.id desc limit 1), '—') as quien,
-              to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+              to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(o.cancelled_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD') as dia
          from operations o where o.business_id = $1 and o.kind in ('appointment', 'visit') and o.status = 'cancelled' and o.cancelled_by = 'business' and o.confirmed_at is not null
         order by o.cancelled_at desc limit 10`, [id]),
     // TIE-0 · S4 · Los apartados que la tienda soltó ya confirmados (details.cxNeg). «Lo pidió el cliente» se ve en la lista y no cuenta en su tasa.
     db().query<{ aceptados: number; cancelados: number }>(
       `select count(*)::int as aceptados, count(*) filter (where ${SOLTADO} and cancel_reason <> 'cliente_pidio')::int as cancelados
          from operations o where o.business_id = $1 and o.kind = 'hold' and o.confirmed_at is not null and o.sent_at >= now() - interval '30 days'`, [id]),
-    db().query<{ res: boolean; num: string; m: string; t: string | null; quien: string; at: string }>(
+    db().query<{ res: boolean; num: string; m: string; t: string | null; quien: string; at: string; dia: string }>(
       `select ${OPERACION_DELICADA("o")} as res, o.number as num, o.details->'cxNeg'->>'m' as m, o.details->'cxNeg'->>'t' as t,
               coalesce((select nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '') from operation_events e join users u on u.id = uuid_o_nulo(e.actor_id)
                          where e.operation_id = o.id and e.kind = 'cancelled' order by e.at desc, e.id desc limit 1), '—') as quien,
-              to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+              to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(o.cancelled_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD') as dia
          from operations o where o.business_id = $1 and o.kind = 'hold' and ${SOLTADO} order by o.cancelled_at desc limit 10`, [id]),
   ]);
   const t = T.rows[0], c = C.rows[0]!, h = H.rows[0]!, aceptados = (t?.aceptados ?? 0) + c.aceptados + h.aceptados, cancelados = (t?.cancelados ?? 0) + c.cancelados + h.cancelados;
   const filas: FilaCxNeg[] = [
-    ...L.rows.map((r) => ({ num: r.res ? "" : r.num, k: "order", m: r.res ? { ...RESERVADO } : motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.res ? alDia(r.at) : r.at, reservado: r.res })),
-    ...CL.rows.map((r) => ({ num: r.res ? "" : r.num, k: r.k, m: r.res ? { ...RESERVADO } : motivoCierreCita(r.razon, r.motivo, r.rub), etapa: null, drive: false, rep: false, quien: r.quien, at: r.res ? alDia(r.at) : r.at, reservado: r.res })),
-    ...HL.rows.map((r) => ({ num: r.res ? "" : r.num, k: "hold", m: r.res ? { ...RESERVADO } : motivoCxNegTexto(r.m, r.t), etapa: null, drive: false, rep: false, quien: r.quien, at: r.res ? alDia(r.at) : r.at, reservado: r.res })),
+    ...L.rows.map((r) => ({ num: r.res ? "" : r.num, k: "order", m: r.res ? { ...RESERVADO } : motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.res ? alDia(r.dia) : r.at, reservado: r.res })),
+    ...CL.rows.map((r) => ({ num: r.res ? "" : r.num, k: r.k, m: r.res ? { ...RESERVADO } : motivoCierreCita(r.razon, r.motivo, r.rub), etapa: null, drive: false, rep: false, quien: r.quien, at: r.res ? alDia(r.dia) : r.at, reservado: r.res })),
+    ...HL.rows.map((r) => ({ num: r.res ? "" : r.num, k: "hold", m: r.res ? { ...RESERVADO } : motivoCxNegTexto(r.m, r.t), etapa: null, drive: false, rep: false, quien: r.quien, at: r.res ? alDia(r.dia) : r.at, reservado: r.res })),
   ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, 10);
   return { aceptados, cancelados, tasa: aceptados ? Math.round((1000 * cancelados) / aceptados) / 10 : 0, citas: c.aceptados, filas };
 }
@@ -99,10 +99,10 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
          from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [id]),
     db().query<{ k: string; n: number }>(
       `select o.kind as k, count(*)::int as n from operations o where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none') group by o.kind`, [id]),
-    db().query<FilaOper & { quien: string }>(
+    db().query<FilaOper & { quien: string; dia: string }>(
       `select o.id::text, ${OPERACION_DELICADA("o")} as reservado, o.number as num, o.kind as k, ${EST_TX} as st,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), 'Cliente') as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when ${OPERACION_DELICADA("o")} then null when o.details->>'rubro' = 'salud' or (o.kind = 'appointment' and (select b.category_id from businesses b where b.id = o.business_id) = 'NEG-SALUD') then 0 else coalesce(coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end), 0) - ${cargosQuitadosSql("o")} end as total, (not ${OPERACION_DELICADA("o")} and ${CITA_DESDE("o")}) as desde, case when not ${OPERACION_DELICADA("o")} then ${CITA_HASTA("o")} end as hasta, o.local_paid as como,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(o.sent_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD') as dia, case when ${OPERACION_DELICADA("o")} then null when o.details->>'rubro' = 'salud' or (o.kind = 'appointment' and (select b.category_id from businesses b where b.id = o.business_id) = 'NEG-SALUD') then 0 else coalesce(coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end), 0) - ${cargosQuitadosSql("o")} end as total, (not ${OPERACION_DELICADA("o")} and ${CITA_DESDE("o")}) as desde, case when not ${OPERACION_DELICADA("o")} then ${CITA_HASTA("o")} end as hasta, o.local_paid as como,
               coalesce(o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'nadie_vino'), false) as "noLlego",
               case when o.kind = 'enrollment' and not ${OPERACION_DELICADA("o")} then coalesce(o.deposit_cents, 0) end as mat -- D8 · de una clase, por la app solo pasa la matrícula
          from operations o left join users u on u.id = o.user_id
@@ -123,7 +123,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
   const mas = L.rows.length > POR, pag = L.rows.slice(0, POR), rot = await rotuloReservado();
   // Seguridad · S-99 · Donde se mira UN negocio, lo reservado va sin la persona y sin su número.
-  const filas = pag.map((x) => (x.reservado ? { ...x, id: "", num: "", quien: rot, at: alDia(x.at) } : x));
+  const filas = pag.map(({ dia, ...y }) => (y.reservado ? { ...y, at: dia } : y)).map((x) => (x.reservado ? { ...x, id: "", num: "", quien: rot, at: alDia(x.at) } : x));
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: V.conv, vieron: V.vieron, pidieron: V.pidieron },

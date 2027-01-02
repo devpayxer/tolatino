@@ -112,7 +112,7 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
     await c.query(`update sessions set salio_solo = false where user_id = $1 and salio_solo and device is distinct from $2::uuid`, [u.id, await dispositivo(false)]);
     return "ok";
   }).catch((e) => { if ((e as { code?: string })?.code === "23505") return "usado" as const; throw e; }); // otra cuenta lo confirmó a la vez (la columna es única)
-  if (typeof r === "object") return { ...no(H.TEXTO_NUMERO.es, H.TEXTO_NUMERO.en, "code"), revision: H.vistaDe(r, await dispositivo(false)) } as ResP;
+  if (typeof r === "object") return { ...no(H.TEXTO_NUMERO.es, H.TEXTO_NUMERO.en, "code"), revision: H.vistaDe(r, await dispositivo(false), await (await import("./zona-servidor")).zonaDePersona(u.id)) } as ResP;
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
