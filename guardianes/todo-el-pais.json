@@ -132,5 +132,11 @@
   "apps/web/lib/panel-alcohol.ts": 1,
   "apps/web/lib/salud-pro.ts": 1,
   "apps/web/lib/tiendas/paquete.ts": 1
+ },
+ "sinzona": {
+  "apps/web/lib/admin-negocios.ts": 1,
+  "apps/web/lib/boletos-sin-conexion.ts": 1,
+  "apps/web/lib/evt-liquidacion.ts": 1,
+  "apps/web/lib/ninos-sigue.ts": 1
  }
 }

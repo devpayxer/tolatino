@@ -5,13 +5,14 @@
 //       fechaCasa (lib/zona.ts), la hora de la casa con nombre, vale solo en el Super Admin (apps/web/app/admin) y en una fila que no sea de un lugar.
 //   (2) formato: una fecha escrita con toLocale(Date|Time)String o Intl.DateTimeFormat sin timeZone (sale en la del teléfono, y en el servidor en la del proceso). Se usa fechaEn (lib/zona.ts).
 //   (3) estado: «PA», Pensilvania o Pennsylvania en el código.
+//   (4) sinzona (OA, 2 ene): un instante escrito con to_char sin «at time zone», o el día de AHORA (o de un instante) sacado en UTC con toISOString().slice(0, 10).
 // Lo que falta por cambiar está en guardianes/todo-el-pais.json, por archivo: una línea más falla. Quitar una nunca estorba
 // a quien la quita; el carril PAÍS baja luego el número. La lista solo baja: TOPES.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesTodoElPais.cjs. Los números de hoy: node guardianes/fragmentos/todo-el-pais.mjs --contar
 import { pathToFileURL } from "node:url";
 const G = "todoElPais", J = "guardianes/todo-el-pais.json", MIG = "packages/db/migrations";
 export const NOMBRE = G;
-const TOPES = { zona: 194, formato: 11, estado: 54 };
+const TOPES = { zona: 194, formato: 11, estado: 54, sinzona: 4 };
 // [archivo, trozo de la línea ("" = el archivo entero), motivo]
 const CASA = [
   ["apps/web/lib/zona.ts", "", "define ZONA_CASA y da formato"],
@@ -32,6 +33,13 @@ const MARGEN = [
 ];
 const ZONA = /(['"`])(?:(?:America|US|Pacific|Atlantic|Canada|Etc)\/[A-Za-z0-9_+\-/]+|[ECMP][SD]T|EST5EDT|CST6CDT|MST7MDT|PST8PDT)\1|\bZONA_CASA\b|\bfechaCasa\b|\bZONAS_HORARIAS\[|\bhoyEn\(\s*(?:\)|undefined\b|null\b)|\btz\?:|timeZone: undefined|resolvedOptions\(\)\.timeZone/;
 const FORMATO = /\.toLocale(?:Date|Time)String\(|\bIntl\.DateTimeFormat\(|new Date\((?:[^()]|\([^()]*\))*\)\.toLocaleString\(|\.get(?:Hours|Date|Day|Month)\(\)|\.setHours\(|\.toDateString\(\)/;
+/* Sale en la zona de la sesión de la base, o en el día de UTC: las dos se callan mientras el servidor esté en la hora del Este. */
+const SIN_ZONA_SQL = /\bto_char\(\s*(?:\w+\.)?(?:\w+_at|now\(\)|clock_timestamp\(\))\s*,/i;
+const NO_INSTANTE = [ // columnas que terminan en _at y NO son un instante: [archivo, trozo, motivo]
+  ["apps/web/lib/puerta-flujo.ts", "to_char(r.door_close_at", "time: la hora local de cerrar la puerta"],
+  ["apps/web/lib/compa/admin-compa.ts", "to_char(priced_at", "date: el día en que se miró el precio"],
+];
+const DIA_UTC = /new Date\((?:Date\.now\(\)|Date\.parse\([A-Za-z_.]+\)\s*[-+]).*\.toISOString\(\)\.slice\(0,\s*10\)/;
 const ESTADO = /(['"`])PA\1|, PA\b|Pensilvania|Pennsylvania/;
 
 /* Quita los respaldos: coalesce(… timezone …, 'zona') con sus paréntesis bien casados, y «?? zona» o «|| zona». Conserva los saltos de línea. */
@@ -47,13 +55,13 @@ function sinRespaldo(t) {
   return s.replace(/(\?\?|\|\|)\s*hoyEn\(\)/g, "$1 _").replace(/(\b\w*(?:tz|zona|timezone|\.z)\s*(?:\?\?|\|\|))\s*(?:ZONA_CASA\b|(["'`])America\/New_York\2)/gi, "$1 _");
 }
 function contar({ archivos, sinComent, readFileSync }) {
-  const r = { zona: {}, formato: {}, estado: {} }, mal = [];
+  const r = { zona: {}, formato: {}, estado: {}, sinzona: {} }, mal = [];
   const pon = (k, f, i) => (r[k][f] ??= []).push(i + 1);
   for (const f of archivos) {
     const mig = f.startsWith(`${MIG}/`) && f.endsWith(".sql") && Number(f.slice(MIG.length + 1, MIG.length + 5)) >= 780;
     if (!mig && !(/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) && !/^apps\/web\/app\/(\([^)]*\)\/)?diseno-/.test(f))) continue;
     const t = mig ? readFileSync(f, "utf8").replace(/--[^\n]*/g, "").replace(/\binsert into [^;]*;/gi, (x) => x.replace(/\bPA\b/g, "__")) : sinComent(f), casa = CASA.filter((c) => c[0] === f), mg = MARGEN.filter((c) => c[0] === f);
-    if (!/New_York|ZONA_CASA|fechaCasa|hoyEn\(\)|toLocale|DateTimeFormat|\bPA\b|Pensilvania|Pennsylvania|["'`](America|US|Pacific|Atlantic|Canada|Etc)\/|[A-Z]{3}\d[A-Z]{3}|["'`][ECMP][SD]T["'`]|ZONAS_HORARIAS\[|hoyEn\(|\btz\?:|timeZone|\.get(Hours|Date|Day|Month)\(|setHours|toDateString/.test(t)) continue;
+    if (!/New_York|ZONA_CASA|fechaCasa|hoyEn\(\)|toLocale|DateTimeFormat|\bPA\b|Pensilvania|Pennsylvania|["'`](America|US|Pacific|Atlantic|Canada|Etc)\/|[A-Z]{3}\d[A-Z]{3}|["'`][ECMP][SD]T["'`]|ZONAS_HORARIAS\[|hoyEn\(|\btz\?:|timeZone|\.get(Hours|Date|Day|Month)\(|setHours|toDateString|to_char\(|toISOString/i.test(t)) continue;
     const adm = f.startsWith("apps/web/app/admin/"), L = t.split("\n"), S = sinRespaldo(adm ? t.replace(/\bfechaCasa\b/g, "_") : t).split("\n");
     S.forEach((l, i) => {
       if (/^\s*import\b/.test(l) && !/(ZONA_CASA|fechaCasa) as\b/.test(l)) return;
@@ -63,6 +71,7 @@ function contar({ archivos, sinComent, readFileSync }) {
       }
       if (!mig && FORMATO.test(l) && !/timeZone/.test(l) && !casa.some((c) => c[1] === "")) pon("formato", f, i);
       if (ESTADO.test(l)) pon("estado", f, i);
+      if ((SIN_ZONA_SQL.test(l) && !NO_INSTANTE.some((c) => c[0] === f && L[i].includes(c[1]))) || (!mig && DIA_UTC.test(l))) pon("sinzona", f, i);
     });
   }
   return { r, mal };
@@ -70,13 +79,14 @@ function contar({ archivos, sinComent, readFileSync }) {
 const DICE = {
   zona: "una zona horaria escrita a mano: usa la de su ciudad (en la base zona_ciudad(), zona_negocio() o zona_persona(); en la app fechaEn(…, tz) y hoyEn(tz), lib/zona.ts)",
   formato: "una fecha sin decir en qué zona sale: usa fechaEn(…, tz) de lib/zona.ts",
+  sinzona: "sale en la zona de la base o en el día de UTC: di la zona del lugar («at time zone …» en SQL; hoyEn(tz, fecha) en la app)",
   estado: "nombra un estado: la app es para todo el país; el estado sale de cities.state y una regla legal, de su tabla por estado",
 };
 export function todoElPais({ falla, sinComent, readFileSync, existsSync, archivos }) {
   if (!existsSync(J)) return falla(G, J, 0, "falta la lista de lo que queda por cambiar");
   const P = JSON.parse(readFileSync(J, "utf8")), { r, mal } = contar({ archivos, sinComent, readFileSync });
   for (const [f, i] of mal) falla(G, f, i, "un filtro con margen que ya no decide con la zona de la ciudad");
-  for (const k of ["zona", "formato", "estado"]) {
+  for (const k of ["zona", "formato", "estado", "sinzona"]) {
     const lista = P[k] ?? {}, suma = Object.values(lista).reduce((a, n) => a + n, 0);
     if (suma > TOPES[k]) falla(G, J, 0, `la lista de «${k}» creció (${suma}, tope ${TOPES[k]}): solo baja`);
     for (const f of new Set([...Object.keys(lista), ...Object.keys(r[k])])) {

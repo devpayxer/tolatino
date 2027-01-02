@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'todoElPais', A = 'apps/web/app/(app)/', M = 'packages/db/migrations/0780_de_quien_es_la_hora.sql', J = 'guardianes/todo-el-pais.json', PM = 'apps/web/lib/repartidor-papeles.ts';
-const ZONA = 'una zona horaria escrita a mano', FORMATO = 'una fecha sin decir en qué zona sale', ESTADO = 'nombra un estado';
+const ZONA = 'una zona horaria escrita a mano', FORMATO = 'una fecha sin decir en qué zona sale', ESTADO = 'nombra un estado', SINZ = 'sale en la zona de la base o en el día de UTC';
 const uno = (k) => { const e = Object.entries(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8'))[k])[0]; return e; };
 const [fz, nz] = uno('zona'), fila = `"${fz}": ${nz}`;
 // [archivo, texto (una vez; una función cambia el archivo entero), defecto, mensaje que tiene que salir]
@@ -28,6 +28,10 @@ const casos = [
   [A + 'recuperar/Recuperar.tsx', 'pedido={rc ? fechaEn(rc.created_at, es, tz, ', 'pedido={rc ? new Date(rc.created_at).toLocaleString("es-US", ', FORMATO], // la pantalla nueva
   [A + 'publica/vista.ts', '${diaMes}', '${diaMes}, PA', ESTADO],
   [A + 'publica/vista.ts', '${diaMes}', '${diaMes} Pensilvania', ESTADO],
+  ['apps/web/lib/jobs.ts', (t) => t + "\nexport const zz = `select to_char(o.created_at, 'YYYY-MM-DD') from operations o`;\n", null, SINZ],
+  ['apps/web/lib/jobs.ts', (t) => t + "\nexport const zz2 = () => new Date(Date.now() + 864e5).toISOString().slice(0, 10);\n", null, SINZ],
+  [M, 'commit;', "create or replace function zz_dia() returns text language sql stable as $$ select to_char(now(), 'YYYY-MM-DD') $$;\ncommit;", SINZ],
+  ['apps/web/lib/compa/admin-compa.ts', 'to_char(priced_at', 'to_char(created_at', SINZ],
   [J, fila, `"${fz}": ${nz + 1}`, 'solo baja'],
   [J, fila, `"${fz}": ${nz - 1}`, ZONA],
 ];
