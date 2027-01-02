@@ -107,8 +107,8 @@ todo (salvo El Patio).
     1. **Plan:** el mandato se planea entero (piezas, orden, archivos, costo, comparación BU) antes de construir.
     2. **Construir:** las piezas se reparten (regla 14); en serie si tocan lo mismo (CF). Cada pieza pasa SOLO lo barato: tipos, todos los
        guardianes y sus propias pruebas, una vez (CU). **Ninguna pieza sube sola** y nadie repite lo que otro ya corrió.
-    3. **Verificar una vez:** con el mandato completo se junta todo, corren aquí tipos, guardianes enteros y las pruebas de lo tocado por todo
-       el mandato; lo sensible lo revisa otro modelo en una sola ronda; sale **UNA** subida con la verificación completa del CI. Las pruebas NUEVAS del mandato corren además
+    3. **Verificar una vez:** con el mandato completo se junta todo, corren aquí tipos, guardianes enteros y las pruebas que dice «Juntas sin choques»
+       (NY), y se recorre la app como una persona; lo sensible lo revisa otro modelo en una sola ronda; sale **UNA** subida con la verificación completa del CI. Las pruebas NUEVAS del mandato corren además
        sobre una base recién sembrada, como la del CI (`bash pruebas/servir/limpia.sh`); los arreglos se juntan y la app se reconstruye una vez; y después de la ronda de revisión, un cambio
        a una migración o a una regla corre aquí las pruebas de esa tabla antes de subir (CU).
     4. **Cerrar con el fundador:** al servirse, hasta 5 cosas para mirar, cada una con su captura y «qué mirar»; OK o ajuste.
@@ -122,8 +122,8 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
 
 **En el sandbox (`main` + `pruebas`)**
 - **Por mandato, una sola verificación (CG):** el fundador da un mandato; se planea entero y se reparte en piezas (en serie si tocan lo mismo,
-  CF). Cada pieza pasa solo lo barato aquí (tipos, guardianes, sus pruebas) y NO sube sola. Con el mandato completo se junta, se corren aquí las
-  pruebas de lo tocado por todo el mandato y sale UNA subida con la verificación completa. Al servirse, el mandato se cierra con el fundador
+  CF). Cada pieza pasa solo lo barato aquí (tipos, guardianes, sus pruebas) y NO sube sola. Con el mandato completo se junta, corre aquí lo que dice
+  «Juntas sin choques» (NY) y sale UNA subida con la verificación completa. Al servirse, el mandato se cierra con el fundador
   (hasta 5 cosas para mirar, cada una con su captura y «qué mirar»; da el OK o pide el ajuste). Nada se acumula más allá del mandato.
 - **En cada subida corren tipos, guardianes, las pruebas de lo tocado y las 30–40 de los caminos clave; la batería completa, «al revés» y los
   9 dispositivos, una vez cada noche (y el «al revés» de un guardián, cuando cambia); antes de producción, todo dos veces (CD-2, CE). Nada pasa a
@@ -137,8 +137,11 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
   tocado desde esa corrida (AU). Nada espera la confirmación completa; lo que esta cace después se arregla antes que nada y se anota en REVISION.
 - **Subidas juntas (CC):** varios encargos del camino normal (migraciones incluidas) suben en UNA dirigida; una regla de guardián que solo endurece va en el
   mismo commit que su código, con su «al revés». Solos siguen: el CI y sus herramientas (workflow, `scripts/ci/`, `pruebas/lib/`, reparto) y lo que afloje un guardián.
-- **Juntas sin choques (CF):** encargos que tocan las mismas tablas, migración o pruebas van en serie, no en paralelo. Antes de subir una junta se
-  corren aquí, sobre la junta, los «al revés» y las de punta a punta de lo tocado por todas sus piezas, con guardianes y tipos; solo en verde sale.
+- **Juntas sin choques (CF):** encargos que tocan las mismas tablas, migración o pruebas van en serie, no en paralelo. Antes de subir una junta
+  corren aquí, una vez y sobre la junta, solo: tipos, guardianes enteros, las pruebas nuevas o cambiadas, las que usan directamente un archivo cambiado y los
+  «al revés» que cambiaron; en verde, sale. Lo demás lo corre la completa, que sigue entera: nada se prueba dos veces (NY).
+- **Recorrido como persona (NY):** antes de entregar algo con pantallas se usa la app como una persona, en teléfono y computadora (entrar, pedir, volver atrás varias
+  veces, equivocarse, salir a la mitad y volver); se arregla lo que salga y se dice qué se encontró.
 - **Vía rápida (diseño y código no sensible; AL, AN, AR, AV):** todo lo demás sube con `node scripts/ci/subir.mjs --subir` sin corrida previa del
   CI: la herramienta decide (lista blanca + señales, con su lista y la de `main`; cualquier duda = camino normal), corre a la vez tipos + guardianes
   + textos (~1 min; sin build local: la app la construye el servidor y, si no construye, el sandbox sigue con lo de antes) y, si es código, las

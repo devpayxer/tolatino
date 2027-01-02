@@ -2,6 +2,7 @@
 
 Junta lo que falta de `comida-completa.md` con los dos inventarios (`docs/diseno/referencia/inventario-comida-cliente.md`, C-nº; `inventario-comida-negocio.md`, N-nº).
 La sección 3 está decidida entera (NU, NV, NW); el orden de construir lo lleva la sesión que organiza. «Está» sale de leer el código, no de recorrerlo: cada encargo lo comprueba antes de construir.
+**Lo que espera a otros va después (NZ):** catering, chef, barra (contador) y la mesa con QR (abogado) se terminan después de empezar Belleza y antes de abrir; no frenan este cierre.
 **Cerrada** (NL) = cada fila de los inventarios hecha o con decisión escrita, en cliente, panel y Super Admin; recorrida en teléfono y computadora; con su ayuda; y el OK del fundador.
 
 ## 1. Dibujos (carril `carril-comida-pantallas`, en serie)
@@ -23,8 +24,8 @@ La sección 3 está decidida entera (NU, NV, NW); el orden de construir lo lleva
 | 4 | C-5b: disputa del banco a cargo del negocio, con aviso y pruebas | N-60 | dinero, en todas las categorías | Opus + revisión |
 | 5 | Plazo de un pedido hecho con el local cerrado (LAUNCH 2582 y 2599) | — | dinero | comprobar primero si sigue abierto |
 | 6 | C-5: impuesto | N-17 | dinero | espera al contador |
-| 7 | Mesa QR (ND) | C-37; N-71 | dinero | Opus + revisión |
-| 8 | Catering, chef y barra, conectar | C-38; N-72 | dinero | apagado hasta el contador |
+| 7 (después de empezar Belleza, NZ) | Mesa QR (ND) | C-37; N-71 | dinero | Opus + revisión |
+| 8 (después de empezar Belleza, NZ) | Catering, chef y barra, conectar | C-38; N-72 | dinero | apagado hasta el contador |
 | 9 | Lo de la sección 3 | | según la fila | |
 | 10 | Aprobado en 1 y 1b y sin motor: foto de la bolsa; «Ya lo tengo» y «Ya lo recogí» (el cliente cierra el pedido y eso cobra); hora de apertura al repetir | C-56, 71, 79 | dinero y permisos | plan aparte, Opus + revisión |
 
