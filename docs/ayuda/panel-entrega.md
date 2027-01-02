@@ -1,11 +1,11 @@
 # Panel: Entrega · Dashboard: Delivery
 
 _Pantallas: `/panel/{negocio}/entrega` (Entrega; en el teléfono, desde **Más**). Teléfono y escritorio. Comida y Bebidas con Pedidos en línea.
-Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+Versión: 2 ene 2027. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Recoger (lo recogen en tu local). Al menos una encendida.
-- **Recoger · cómo se recoge** (opcional, hasta 120 letras): lo ve el cliente al pedir y en su pedido.
+- **Recoger · cómo se recoge** (opcional): lo ve el cliente al pedir y en su pedido. En el panel nuevo se llama «Qué hace quien viene a recoger», admite hasta 200 letras y no deja teléfonos ni enlaces; en el de antes, hasta 120.
 - **Zona y costo** (con Delivery): hasta dónde llevas (1, 3, 5 o 10 millas), lo que cobras por llevarlo (de $0 a $15, el monto que escribas),
   **gratis desde** ($25, $40, $60) y **pedido mínimo** para delivery ($10 a $25).
 - **Tiempo y horario:** tiempo de camino (10–20, 15–30, 20–40 min; el cliente ve preparación + camino) y último delivery

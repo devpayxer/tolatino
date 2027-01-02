@@ -84,10 +84,19 @@ export function HojaLimpia({ l, cerrarL, onCerrar, children }: { l: string; cerr
 }
 /* La hoja, colgada de la raíz del panel: así no queda encerrada en la columna que la abrió, y al imprimir se puede dejar sola. */
 export function HojaAparte(p: { l: string; cerrarL: string; onCerrar: () => void; children: ReactNode }) {
-  const [raiz, setRaiz] = useState<Element | null>(null);
+  const [raiz, setRaiz] = useState<Element | null>(null), cerrar = useRef(p.onCerrar); cerrar.current = p.onCerrar;
   useEffect(() => setRaiz(document.querySelector("[data-limpio]")), []);
+  // «Atrás» del teléfono cierra la hoja y se queda en la pantalla: la hoja pone su propia entrada en el historial y la quita al cerrarse de otro modo.
+  useEffect(() => {
+    if (quitar) { clearTimeout(quitar); quitar = undefined; }
+    if (!(history.state as { tlHoja?: boolean } | null)?.tlHoja) history.pushState({ ...(history.state as object | null), tlHoja: true }, "");
+    const atras = () => cerrar.current();
+    window.addEventListener("popstate", atras);
+    return () => { window.removeEventListener("popstate", atras); quitar = setTimeout(() => { quitar = undefined; if ((history.state as { tlHoja?: boolean } | null)?.tlHoja) history.back(); }, 0); };
+  }, []);
   return raiz ? createPortal(<HojaLimpia {...p} />, raiz) : null;
 }
+let quitar: ReturnType<typeof setTimeout> | undefined;
 /* Una pieza de la cocina o del ticket: el plato, de qué combo sale o lo que lleva, y su nota. */
 export type PiezaPapel = { t: string; o?: string; n?: string; v?: string };
 export const PiezaLimpia = ({ p }: { p: PiezaPapel }) => <div className="lm-pz"><p>{p.t}{p.o ? <small>{p.o}</small> : null}{p.n ? <small data-nota="">{p.n}</small> : null}</p>{p.v ? <p>{p.v}</p> : null}</div>;
