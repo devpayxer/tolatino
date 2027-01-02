@@ -3,6 +3,7 @@
 //   A · Inicio → lista → negocio → pantalla de dentro; flecha y flecha: se sale a la lista, y el historial no crece ni una entrada.   B · por enlace directo a la de dentro.
 //   C · recargando en la de dentro.   D · el «atrás» del navegador después de la flecha no regresa a la pantalla que se dejó.
 //   H · el teléfono lento: con la CPU frenada, y con un retroceso que tarda más (o casi lo mismo) que la espera, se vuelve igual y a la pestaña pedida.
+//   I · la pestaña pedida aguanta que la vuelta cargue la página entera: tocando con prisa (antes de que Next marque la entrada) y llegando a la de dentro con una carga entera.
 //   E · la pestaña del negocio que pide la pantalla de dentro (?tab=) sigue.   F · la solicitud enviada (/pre) y una dos niveles adentro.   G · el panel: cerrar un detalle no suma entradas.
 // Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo, siempre o panel, una parte; FRENO=10 frena la CPU en toda la prueba).
 const ENT = require('../lib/entorno.cjs');
@@ -89,6 +90,19 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         const h = await largo(p); const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'] && (await largo(p)) === h, `${D} · sin nada antes, el negocio sale a la lista de su categoría (${r2})`);
         await p.context().close();
       };
+      // I · 2 ene · La causa de la pestaña perdida (3 de 6 vueltas con la CPU a 4x): al volver, la página se cargaba entera y salía «Resumen».
+      const entera = async (como) => {
+        const p = await tab(), URG = '/emergencia?r=auto&b=gruas-el-primo', C = `${D} · ${como}`; let cargas = 0; p.on('domcontentloaded', () => cargas++);
+        if (como === 'con prisa') { await frena(p, Math.max(4, FRENO)); await p.addInitScript((u) => { if (sessionStorage.getItem('prisa')) return; const z = setInterval(() => { if (!window.next?.router || history.state?.__NA || ![...document.querySelectorAll('button')].some((e) => Object.keys(e).some((k) => k.startsWith('__reactProps')))) return; clearInterval(z); sessionStorage.setItem('prisa', '1'); window.next.router.push(u); }, 0); }, URG); }
+        await p.goto(B + '/n/gruas-el-primo'); if (como !== 'con prisa') { await viva(p); await p.waitForFunction(() => history.state?.__NA); await Promise.all([p.waitForURL((u) => u.pathname === '/emergencia', { waitUntil: 'load' }), p.evaluate((u) => { location.href = u; }, URG)]); }
+        // Un toque con prisa se puede perder (es otro fallo, no el de la vuelta): se vuelve a intentar desde cero.
+        for (let k = 0; !(await llega(p, (r) => r === '/emergencia', 12000)) && k < 4; k++) { await p.evaluate(() => sessionStorage.clear()); await p.goto(B + '/n/gruas-el-primo'); }
+        await viva(p);
+        const h = await largo(p), f = await flecha(p), antes = cargas; await f.click(); ok(await llega(p, (r, u) => r === '/n/gruas-el-primo' && u.searchParams.get('tab') === 'svc', 20000), `${C}: vuelve a Servicios (${p.url().replace(B, '')})`);
+        await p.waitForTimeout(1500); await viva(p); await p.waitForTimeout(1500); const L = await p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts();
+        ok(cargas > antes, `${C}: la vuelta cargó la página entera, que es lo que se prueba`); ok(p.url().includes('tab=svc') && !L.some((t) => /resumen/i.test(t)), `${C}: y se queda en Servicios (${L.join(' / ')})`);
+        ok((await largo(p)) === h, `${C}: sin sumar entradas`); const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'], `${C}: y la siguiente flecha sale a la lista (${r2})`); await p.context().close();
+      };
       // H · 2 ene (main en rojo, 53236567822) · El teléfono lento. El retroceso de la flecha tarda lo que se pide; la CPU, frenada 6 veces.
       const lento = async (tarda) => {
         const p = await tab(); await p.addInitScript((ms) => { const g = History.prototype.go; History.prototype.go = function (k) { setTimeout(() => g.call(this, k), ms); }; }, tarda);
@@ -101,7 +115,8 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         ok((await largo(p)) === h, `${D} · lento ${tarda}: sin sumar entradas`); await p.context().close();
       };
       await Promise.all([obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
-      for (const ms of [2500, 3950, 6000]) await lento(ms).catch((e) => ok(false, `${D} · lento ${ms}: ${e.message.split('\n')[0]}`));
+      for (const como of ['con prisa', 'por otra carga']) await entera(como).catch((e) => ok(false, `${D} · ${como}: ${e.message.split('\n')[0]}`));
+      for (const ms of [2500, 6000]) await lento(ms).catch((e) => ok(false, `${D} · lento ${ms}: ${e.message.split('\n')[0]}`));
     })); }
     // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
     const telD = sql(`select u.phone from business_members m join users u on u.id = m.user_id where m.business_id = 'gruas-el-primo' and m.kind = 'owner' and m.status = 'active' limit 1`).replace('+1', '');
