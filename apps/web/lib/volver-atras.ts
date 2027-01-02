@@ -49,7 +49,7 @@ function debida(): string | null {
   } catch { return null; }
 }
 const corrige = (a: string) => History.prototype.replaceState.call(history, history.state, "", a);
-/* Recién cargada la página (o rescatada de la memoria del navegador) en la entrada de la vuelta: se abre en la dirección pedida. */
+/* Recién cargada la página en la entrada de la vuelta: se abre en la dirección pedida. Aún no hay nada escrito que perder. */
 function alCargar() { const a = debida(); pendiente(null); if (a) { corrige(a); location.reload(); } }
 
 /* Lo carga app/_cascara/Arranque.tsx, en la raíz. Se instala al cargar el código (antes de que Next guarde su copia de pushState y replaceState): cada entrada nace con su número. */
@@ -71,7 +71,7 @@ function instala() {
   };
   /* Va antes que el de Next: si la entrada no lleva su marca, Next recarga, y así recarga ya en la dirección pedida. */
   window.addEventListener("popstate", () => { if (!conMarca()) { const a = debida(); if (a) corrige(a); } actual(); });
-  window.addEventListener("pageshow", (e) => { yendo = false; actual(); if (e.persisted) alCargar(); });
+  window.addEventListener("pageshow", (e) => { yendo = false; actual(); if (e.persisted) pendiente(null); }); // rescatada de la memoria del navegador: sigue como la persona la dejó (lo que tenía escrito), no se recarga
 }
 if (typeof window !== "undefined") instala();
 

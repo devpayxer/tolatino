@@ -99,7 +99,10 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         for (let k = 0; !(await llega(p, (r) => r === '/emergencia', 12000)) && k < 4; k++) { await p.evaluate(() => sessionStorage.clear()); await p.goto(B + '/n/gruas-el-primo'); }
         await viva(p); await p.evaluate(() => localStorage.setItem('tl-prueba-escrito', 'sigue'));
         const h = await largo(p), f = await flecha(p), antes = cargas; await f.click(); ok(await llega(p, (r, u) => r === '/n/gruas-el-primo' && u.searchParams.get('tab') === 'svc', 20000), `${C}: vuelve a Servicios (${p.url().replace(B, '')})`);
-        await p.waitForTimeout(1500); await viva(p); await p.waitForTimeout(1500); const L = await p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts();
+        // Con la máquina cargada tarda en colocarse en su parte: se espera a que deje el resumen y luego se exige que se quede.
+        const abierta = () => p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts().catch(() => ['resumen']);
+        await p.waitForTimeout(1500); await viva(p); for (let k = 0; k < 40 && (await abierta()).some((x) => /resumen/i.test(x)); k++) await p.waitForTimeout(500);
+        await p.waitForTimeout(1500); const L = await abierta();
         ok(cargas > antes, `${C}: la vuelta cargó la página entera, que es lo que se prueba`); ok(p.url().includes('tab=svc') && !L.some((t) => /resumen/i.test(t)), `${C}: y se queda en Servicios (${L.join(' / ')})`);
         ok((await largo(p)) === h, `${C}: sin sumar entradas`);
         ok(await p.evaluate(() => sessionStorage.getItem('tl.vuelta') === null && localStorage.getItem('tl-prueba-escrito') === 'sigue'), `${C}: la vuelta guardada se usó una vez y lo guardado en el teléfono sigue`);
@@ -120,6 +123,12 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         await p.evaluate(() => { window.__sordo = false; history.go(-2); }); await llega(p, (r) => r === '/n/gruas-el-primo'); await p.waitForTimeout(1500); ok(!p.url().includes('tab='), `${D} · olvida: y el negocio se abre como estaba (${p.url().replace(B, '')})`);
         await p.context().close();
       };
+      // Si el navegador rescata la página de su memoria, sigue como estaba: no se recarga (se perdería lo escrito) y la vuelta guardada se descarta.
+      const rescatada = async () => {
+        const p = await tab(); await p.goto(B + '/n/gruas-el-primo'); await viva(p); let cargas = 0; p.on('domcontentloaded', () => cargas++);
+        const q = await p.evaluate(() => { window.__escrito = 'sigue'; sessionStorage.setItem('tl.vuelta', JSON.stringify({ i: history.state.tlI, a: '/n/gruas-el-primo?tab=svc', t: Date.now() })); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return sessionStorage.getItem('tl.vuelta'); });
+        await p.waitForTimeout(1500); ok(q === null && cargas === 0 && await p.evaluate(() => window.__escrito === 'sigue'), `${D} · rescatada de la memoria: no se recarga y la vuelta se descarta`); await p.context().close();
+      };
       // H · 2 ene (main en rojo, 53236567822) · El teléfono lento. El retroceso de la flecha tarda lo que se pide; la CPU, frenada 6 veces.
       const lento = async (tarda) => {
         const p = await tab(); await p.addInitScript((ms) => { const g = History.prototype.go; History.prototype.go = function (k) { setTimeout(() => g.call(this, k), ms); }; }, tarda);
@@ -134,6 +143,7 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
       await Promise.all([obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
       for (const como of ['con prisa', 'por otra carga']) await entera(como).catch((e) => ok(false, `${D} · ${como}: ${e.message.split('\n')[0]}`));
       await olvida().catch((e) => ok(false, `${D} · olvida: ${e.message.split('\n')[0]}`));
+      await rescatada().catch((e) => ok(false, `${D} · rescatada: ${e.message.split('\n')[0]}`));
       for (const ms of [2500, 6000]) await lento(ms).catch((e) => ok(false, `${D} · lento ${ms}: ${e.message.split('\n')[0]}`));
     })); }
     // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
