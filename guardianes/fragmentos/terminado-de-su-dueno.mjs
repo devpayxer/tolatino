@@ -28,5 +28,5 @@ export function terminadoDeSuDueno({ existsSync, falla, sinComent, ultimaFn }) {
   if (!/CON_GARANTIA_VIVA = `\(o\.kind = 'appointment' and o\.status = 'done'[^`]*operation_warranties w join cities ci on ci\.id = o\.city_id where w\.operation_id = o\.id and w\.months > 0 and \$\{VIVA\("w\.months"\)\}\)\)`/.test(ga)) no(GA, "CON_GARANTIA_VIVA: la copia de ese trabajo, hasta su último día en su ciudad");
   const cp = sinComent(CP);
   if (!cp.includes('({ ...x, who: "Cliente", con: null, dep: 0, silla: null, late: null, porAsignar: false, falta: false })') || !cp.includes("paraEquipo(antes ? deAntes(x) : x)") || !cp.includes('and (not z.antes or ${soloLectura() ? "false" : CON_GARANTIA_VIVA})') || !cp.includes("or not z.antes and (u.first_name ilike")) no(CP, "la fila de un trabajo de antes no dice de quién es, ni se busca por su nombre");
-  if (!sinComent(CB).includes('(not (select negocio_tuvo_otro_dueno($1)) or cobro_de_otro_dueno(p.id) is false or m.user_id = $2::uuid and ${PAGO_DE_SILLA("p.operation_id")})')) no(CB, "un cobro es de quien lo recibió");
+  if (!sinComent(CB).includes('(not (select negocio_tuvo_otro_dueno($1)) or cobro_de_otro_dueno(p.id) is false or o.member_id in (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid) and ${PAGO_DE_SILLA("p.operation_id")})')) no(CB, "un cobro es de quien lo recibió");
 }
