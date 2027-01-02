@@ -16,6 +16,7 @@ import type { CambioOrden } from "@/lib/evt-cambios";
 import { fechaHora, HojaAyuda, HojaCancelar, HojaNombre, HojaTransferir, type VistasHojas } from "../../Despues";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { sigla } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "TicketQR" | "OrderTracker" | "ReceiptCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,11 +48,11 @@ export function TarjetaBoleto({ b, es, cuando, ancho, onClick }: { b: BoletoVist
 }
 
 /* 30 dic (MF) · Con cliente.limpio encendido, limpio/PuertaBoletos.tsx pone `Vista` y las hojas nuevas: lo que se puede hacer y cada texto de dinero salen de aquí. */
-export type PropsOrden = { franja?: ReactNode; o: OrdenVista; es: boolean; cambio?: CambioOrden | null; Vista?: ComponentType<CtxOrden>; hojasN?: VistasHojas };
+export type PropsOrden = { yoTz: string; franja?: ReactNode; o: OrdenVista; es: boolean; cambio?: CambioOrden | null; Vista?: ComponentType<CtxOrden>; hojasN?: VistasHojas };
 export type HojaOrden = "tr" | "ayuda" | "cx" | "nombre";
-export type CtxOrden = { o: OrdenVista; es: boolean; cambio: CambioOrden | null; franja: ReactNode; cancelada: boolean; cx: boolean; sinBoletos: boolean; noVas: boolean; vivos: number; pasables: OrdenVista["boletos"]; enviando: OrdenVista["boletos"]; plazosV: OrdenVista["boletos"]; conPlazos: boolean; textoDev: string; textoFallida: string;
+export type CtxOrden = { enTz: (iso: string) => string; o: OrdenVista; es: boolean; cambio: CambioOrden | null; franja: ReactNode; cancelada: boolean; cx: boolean; sinBoletos: boolean; noVas: boolean; vivos: number; pasables: OrdenVista["boletos"]; enviando: OrdenVista["boletos"]; plazosV: OrdenVista["boletos"]; conPlazos: boolean; textoDev: string; textoFallida: string;
   estadoRecibo: string; elige: boolean; elegir: (x: "keep" | "refund") => void; deshacer: (code: string) => void; abrir: (h: HojaOrden, code?: string) => void; calendario: () => void; llegar: (() => void) | null };
-export function Orden({ o, es, cambio = null, franja = null, Vista, hojasN }: PropsOrden) {
+export function Orden({ yoTz, o, es, cambio = null, franja = null, Vista, hojasN }: PropsOrden) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [recibo, setRecibo] = useState(false);
@@ -171,13 +172,14 @@ export function Orden({ o, es, cambio = null, franja = null, Vista, hojasN }: Pr
   );
   // 6d · Hasta cuándo (Configuración): transferir y cancelar con devolución. 9v · Con el evento ya cancelado no va: lo que pasa con su dinero lo dice el aviso
   // de arriba (cambio.cancelada.dinero); «Si el evento se cancela, te devolvemos todo» lo prometería aunque no saliera o el cobro esté en disputa.
+  const enTz = (iso: string) => { const s = sigla(iso, ev.tz, yoTz); return s ? ` ${s}` : ""; }; // OA · la hora es la del evento
   const plazosV = o.boletos.filter((b, i, L) => L.findIndex((x) => x.v.cancelarHasta === b.v.cancelarHasta) === i);
   const plazos = cancelada || ev.pasado || cambio?.cancelada ? null : !V ? null : (
     <div data-screen-label="Orden · política" className="text-[11.5px] font-medium leading-[1.55] text-ink/60">
       <span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("POLÍTICA DE ESTE EVENTO", "THIS EVENT’S POLICY")}</span>
       {plazosV.length > 1 && <span className="block">{E2("Cada boleto tiene su plazo, contado desde su primer día.", "Each ticket has its own deadline, counted from its first day.")}</span>}
-      {plazosV.map((b) => <span key={b.v.cancelarHasta} className="block">{`${plazosV.length > 1 ? `${b.tipo}: ` : ""}${E2(`Transfieres hasta ${fechaHora(b.v.transferirHasta, ev.tz, true)} (${V.horasTransferir} h antes). Cancelas con devolución, menos el cargo de servicio, hasta ${fechaHora(b.v.cancelarHasta, ev.tz, true)} (${V.horasCancelar} h antes).`,
-        `You can transfer until ${fechaHora(b.v.transferirHasta, ev.tz, false)} (${V.horasTransferir} h before). You can cancel with a refund, minus the service fee, until ${fechaHora(b.v.cancelarHasta, ev.tz, false)} (${V.horasCancelar} h before).`)}`}</span>)}
+      {plazosV.map((b) => <span key={b.v.cancelarHasta} className="block">{`${plazosV.length > 1 ? `${b.tipo}: ` : ""}${E2(`Transfieres hasta ${fechaHora(b.v.transferirHasta, ev.tz, true)}${enTz(b.v.transferirHasta)} (${V.horasTransferir} h antes). Cancelas con devolución, menos el cargo de servicio, hasta ${fechaHora(b.v.cancelarHasta, ev.tz, true)}${enTz(b.v.cancelarHasta)} (${V.horasCancelar} h antes).`,
+        `You can transfer until ${fechaHora(b.v.transferirHasta, ev.tz, false)}${enTz(b.v.transferirHasta)} (${V.horasTransferir} h before). You can cancel with a refund, minus the service fee, until ${fechaHora(b.v.cancelarHasta, ev.tz, false)}${enTz(b.v.cancelarHasta)} (${V.horasCancelar} h before).`)}`}</span>)}
       {E2("Si el evento se cancela, te devolvemos todo.",
         "If the event is cancelled, you get everything back.")}
     </div>
@@ -202,7 +204,7 @@ export function Orden({ o, es, cambio = null, franja = null, Vista, hojasN }: Pr
   const [toca, setToca] = useState<string | null>(null), deEste = <T extends { code: string }>(L: T[]) => (toca ? [...L.filter((b) => b.code === toca), ...L.filter((b) => b.code !== toca)] : L);
   return (
     <div data-pantalla="APP-EVT-ORDEN" className={Vista ? undefined : "min-h-[100dvh] bg-paper"}>
-      {Vista ? <Vista {...{ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, elige }} conPlazos={!!plazos && !sinBoletos} textoDev={devuelto > 0 ? textoDev : ""} textoFallida={fallidas > 0 ? E2(`La devolución de ${dinero(fallidas)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `The ${dinero(fallidas)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`) : ""}
+      {Vista ? <Vista {...{ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, elige, enTz }} conPlazos={!!plazos && !sinBoletos} textoDev={devuelto > 0 ? textoDev : ""} textoFallida={fallidas > 0 ? E2(`La devolución de ${dinero(fallidas)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `The ${dinero(fallidas)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`) : ""}
         estadoRecibo={cancelada ? E2("No cobrado", "Not charged") : o.devuelto ? (quedo === "devuelta" ? E2("Devuelto", "Refunded") : E2("Devuelto en parte", "Partly refunded")) : E2("Pagado", "Paid")} elegir={(x) => void elegir(x)} deshacer={(c) => void deshacer(c)} abrir={(h, c) => { setToca(c ?? null); setHoja(h); }} calendario={calendario} llegar={llegar ? () => abrirComoLlegar(llegar) : null} /> : <>
       <div data-screen-label="APP-EVT-ORDEN · móvil" className="flex flex-col gap-4 pb-10 lg:hidden">
         {cab(false)}{franja && <div className="px-4">{franja}</div>}{boletos(false)}

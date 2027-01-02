@@ -3,6 +3,7 @@
    ¿por qué? (opcional), lo que no pagas y «Sí, cancelar» / «No, seguir con el pedido». Gratis mientras no lo aceptan;
    si ya lo aceptaron o está listo, lo dice y vuelve al pedido. */
 import { volverA } from "@/lib/volver-atras";
+import { sigla, type Zonas } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
 /* 30 dic (LV, MG) · Con cliente.limpio, lo mismo con el dibujo nuevo. */
 const CancelarNuevo = dynamic(() => import("./Vista").then((m) => m.CancelarNuevo), { loading: () => null });
-export function Cancelar({ p, es, limpio = false }: { p: PedidoVista; es: boolean; limpio?: boolean }) {
+export function Cancelar({ z, p, es, limpio = false }: { z: Zonas; p: PedidoVista; es: boolean; limpio?: boolean }) {
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase); // F-1 · un pedido para otro día no se llama encargo
   const router = useRouter();
   const [motivo, setMotivo] = useState<string | null>(null);
@@ -62,7 +63,8 @@ export function Cancelar({ p, es, limpio = false }: { p: PedidoVista; es: boolea
   };
 
   const cobrado = !!g && ["captured", "partially_refunded"].includes(g.estado), titulo = libre ? (E ? E2("¿Cancelar el encargo?", "Cancel this special order?") : E2("¿Cancelar el pedido?", "Cancel this order?")) : E2("Ya no se puede cancelar", "It can no longer be cancelled");
-  const gratis = E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.");
+  const sg = limite ? sigla(limite, z.tz, z.yo) : "", enTz = sg ? ` ${sg}` : ""; // OA · la hora es la del negocio
+  const gratis = E ? E2(`Para el ${E.para}${enTz}. Gratis hasta el ${E.cancela.hasta}${enTz}.`, `For ${E.para}${enTz}. Free until ${E.cancela.hasta}${enTz}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.");
   const totalV = (E && cobrado) || g?.estado === "held" ? p.total : "$0"; // 23 dic · Al lado de «No pagas nada» no va el total del pedido.
   // Con el dibujo nuevo, los mismos motivos y el mismo dinero dichos con sus palabras.
   const tjL = g?.tarjeta?.replaceAll(" ·· ", " ") ?? E2("tarjeta", "card"), MOTL: [string, string, string][] = [["error", "Me equivoqué", "I made a mistake"], ["tarda", "Tarda mucho", "It takes too long"], ["ya", "Ya no lo quiero", "I don't want it anymore"], ["otra", "Otra cosa", "Something else"]];

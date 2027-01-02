@@ -16,6 +16,7 @@ import type { DatosPedido } from "./limpio/tipos";
 import type { PedidoVista } from "@/lib/pedir";
 import type { DriveVista } from "@/lib/drive-cliente";
 import type { AyudaConZonas as Ayuda } from "@/lib/ayuda";
+import { sigla, type Zonas } from "@/lib/zona";
 import { AyudaEstado } from "./AyudaEstado";
 import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 import { AvisoAyuda } from "../AvisoAyuda";
@@ -49,7 +50,7 @@ const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
 /* 30 dic (LV, MG) · Con cliente.limpio, la misma lógica de aquí pintada con el dibujo nuevo (limpio/Vista.tsx). dib: su ilustración, ya hecha en el servidor. */
 const PedidoNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PedidoNuevo), { loading: () => null });
-export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { limpio?: { dib: ReactNode; codigo: string | null; fecha: { ymd: string; h: string } | null; esp: string | null /* venta con fecha o pastel a la medida: qué es */; venta: boolean } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ z, limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { z: Zonas; limpio?: { dib: ReactNode; codigo: string | null; fecha: { ymd: string; h: string } | null; esp: string | null /* venta con fecha o pastel a la medida: qué es */; venta: boolean } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);
   const FR = (p.encargo?.clase === "fogon" || p.encargo?.clase === "semana" || p.encargo?.clase === "parada") && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
@@ -175,7 +176,8 @@ export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, e
     ...(sinLlegar ? [{ href: `/pedido/${p.numero}/ayuda?de=compa`, boton: E2("No me llegó", "It never arrived"), t: E2("Tu pedido lleva más de lo esperado en camino. Si no te llegó, dilo en la ayuda.", "Your order has been on the way longer than expected. If it did not arrive, say so in help.") }] : []),
     ...(nadie && ayuda?.puede ? [{ href: `/pedido/${p.numero}/ayuda?de=compa`, boton: E2("Pedir ayuda", "Ask for help"), t: E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.") }] : []),
   ];
-  const cancelaT = AP && E ? E2(`Gratis hasta el ${E.cancela.hasta}.`, `Free until ${E.cancela.hasta}.`) : E ? E2(`Puedes cancelar sin costo hasta el ${E.cancela.hasta}.`, `Cancel for free until ${E.cancela.hasta}.`) : E2("Puedes cancelar sin costo hasta que el negocio lo acepte.", "Cancel for free until the business accepts it.");
+  const sgC = E?.cancela.limite ? sigla(E.cancela.limite, z.tz, z.yo) : "", enTz = sgC ? ` ${sgC}` : ""; // OA · la hora es la del negocio
+  const cancelaT = AP && E ? E2(`Gratis hasta el ${E.cancela.hasta}${enTz}.`, `Free until ${E.cancela.hasta}${enTz}.`) : E ? E2(`Puedes cancelar sin costo hasta el ${E.cancela.hasta}${enTz}.`, `Cancel for free until ${E.cancela.hasta}${enTz}.`) : E2("Puedes cancelar sin costo hasta que el negocio lo acepte.", "Cancel for free until the business accepts it.");
   const yaNo = !!E && !puedeCancelar && !cerrado && !fin && !tarde?.puede, masT = p.masMin > 0 && !cerrado && !fin && p.stage !== "ready" && p.stage !== "on_the_way" /* COM-28 · ya listo, no es noticia */ ? E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`) : null;
   const guardaT = guarda && !cerrado && !fin ? (es ? guarda.es : guarda.en) : null, conPasos = !cerrado && !falloDD && !noEntregado, conMapa = ruta && dl && !cerrado && !fin;
 

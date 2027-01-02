@@ -12,6 +12,7 @@ import { hiloDelCliente } from "@/lib/chat-cliente";
 import { driveDelPedido } from "@/lib/drive-cliente";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { Pedido } from "./Pedido";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 import { fogonDePedido } from "@/lib/fogon-cliente";
 import { codigoMedida } from "@/lib/medida";
 import { FogonListo } from "./FogonListo";
@@ -77,5 +78,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Una venta con fecha dice su nombre; un pastel a la medida (se recoge con su código, o trae «Su idea»), el pastel y para cuántos.
   const L0 = p.lineas[0], pastel = p.encargo?.clase === "encargo" && !fog && (!!codigo || p.encargo.personal.some((x) => x.etiqueta.es === "Su idea"));
   const esp = !limpio ? null : fog ? fog.titulo[lang === "es" ? "es" : "en"] : pastel && L0 ? [L0.name, L0.sum.split(" · ")[0]].filter(Boolean).join(", ") : null;
-  return <><Pedido limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo, fecha: antes, esp, venta: !!fog } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido z={await zonasDeOperacion(num, u.id)} limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo, fecha: antes, esp, venta: !!fog } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }

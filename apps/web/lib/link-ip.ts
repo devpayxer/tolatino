@@ -75,7 +75,7 @@ export const ESPERA_CONEXION = {
 
 /* 9w-12k1 (LAUNCH «actuarLink podría usar el tope del día») · El tope de «Confirmar» POR LINK Y DÍA (Configuración › link_confirmar_dia, 30 de fábrica):
    cada «Confirmar» cotiza en el servidor (la ruta de cada tramo) y el tope por minuto (rate_counters, que se purga a los 10 minutos) no frena a quien
-   insiste todo el día. Lo cuenta la base en la fila del link (0297 › link_confirmar_pasa: shipment_links.confirm_day/confirm_n, el día de Nueva York; una sola
+   insiste todo el día. Lo cuenta la base en la fila del link (0297 › link_confirmar_pasa: shipment_links.confirm_day/confirm_n, el día de la ciudad; una sola
    sentencia, dos toques a la vez no leen la misma cuenta). No guarda nada de una persona: un número en el link, que vive lo que vive el link (7 días como
    mucho). Solo cuenta un link vivo, de «la otra persona» y sin la acción hecha (lkConfirmar lo pregunta después de saber que es de ESTE teléfono). Lo que se
    pasa también cuenta. Si la base no responde, no pasa (cerrado). Guardián linkConfirmarTopeDia. */

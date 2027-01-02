@@ -58,6 +58,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
 
   // OA · La hora es la del negocio: quien vive con otro reloj lee de cuál es.
   const sg = sigla(new Date(`${r.ymd}T12:00:00Z`), z.tz, z.yo), enTz = sg ? ` ${sg}` : "";
+  const enTzL = (x: { ymd: string }) => { const s = sigla(new Date(`${x.ymd}T12:00:00Z`), z.tz, z.yo); return s ? ` ${s}` : ""; };
   const n = r.negocio.nombre, T = `${hora(r.h)}${enTz}`, aT = `${aLas(r.h)}${enTz}`, holdM = r.h + r.hold;
   const P = (k: number) => `${k} ${k > 1 ? E2("personas", "guests") : E2("persona", "guest")}`;
   const areaL = (k: string) => L(AREA[k], k);
@@ -66,7 +67,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   // La hora que propone el restaurante, con su día cuando es otro: «a las 6:00 PM» / «el vie 25 dic a las 6:00 PM».
   const otroDia = (p: PropVista) => p.ymd !== r.ymd, diaDe = (p: PropVista) => (p.dia === 0 ? E2("hoy", "today") : p.dia === 1 ? E2("mañana", "tomorrow") : es ? `el ${diaL(p.ymd, p.dia, true).toLowerCase()}` : diaL(p.ymd, p.dia, false));
   const propL = (p: PropVista) => (otroDia(p) ? E2(`${diaDe(p)} ${aLas(p.h)}`, `${diaDe(p)} at ${hora(p.h)}`) : es ? aLas(p.h) : hora(p.h));
-  const propT = (p: PropVista) => `${otroDia(p) ? `${diaL(p.ymd, p.dia, es)} · ` : ""}${hora(p.h)} · ${areaL(p.area)}`;
+  const propT = (p: PropVista) => `${otroDia(p) ? `${diaL(p.ymd, p.dia, es)} · ` : ""}${hora(p.h)}${enTz} · ${areaL(p.area)}`;
   const listoL = (p: PropVista) => (es ? `Listo: tu mesa es ${propL(p)}.` : `Done: your table is ${otroDia(p) ? "" : "at "}${propL(p)}.`);
   const suMesa = r.dia === 0 ? "de hoy" : r.dia === 1 ? "de mañana" : `del ${dL.toLowerCase()}`; // «tu mesa del vie 25 dic a las 7:00 PM»
   const tab = (q = "") => router.push(`/n/${r.negocio.id}?tab=rsv${q}`);
@@ -103,7 +104,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       ...(r.st === "done" ? [{ l: E2("Terminada", "Done"), tm: r.fin ?? hora(r.h + r.dur), k: "c" as const }] : [])] : [];
   const rows = [[E2("A NOMBRE DE", "NAME"), r.otro || r.quien], [E2("PERSONAS", "GUESTS"), P(r.p)], [E2("ÁREA", "AREA"), areaL(r.area)], r.occ ? [E2("OCASIÓN", "OCCASION"), L(OCC[r.occ])] : null,
     r.needs.length ? [E2("NECESITAN", "NEEDS"), r.needs.map((k) => L(NEED[k])).join(" · ")] : null, r.nota ? [E2("NOTA", "NOTE"), `“${r.nota}”`] : null].filter(Boolean) as [string, string][];
-  const pol = ([["clock", E2(`Te guardan la mesa ${r.hold} minutos después de la hora.`, `Table held ${r.hold} minutes past the time.`)], ...(g?.st === "active" ? [] : [["calendar", E2(`Cambiar o cancelar: gratis hasta ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} before.`)]]), ["dollar", g?.st === "active" ? E2(`Tu ${g.tarjeta} está en garantía. Cancelas gratis ${hastaEl(g.gratisHasta, true)}. Si no llegas o cancelas después, ${n} puede cobrarte ${X}; antes tienes 48 horas para contestar.`, `Your ${g.tarjeta} is kept as a guarantee. Cancel for free ${hastaEl(g.gratisHasta, false)}. If you do not show up or cancel later, ${n} can charge you ${X}; you have 48 hours to reply first.`) : E2("Sin depósito ni cargo.", "No deposit or charge.")]] as const).filter((x) => !(ok && x[0] === "clock"));
+  const pol = ([["clock", E2(`Te guardan la mesa ${r.hold} minutos después de la hora.`, `Table held ${r.hold} minutes past the time.`)], ...(g?.st === "active" ? [] : [["calendar", E2(`Cambiar o cancelar: gratis hasta ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} before.`)]]), ["dollar", g?.st === "active" ? E2(`Tu ${g.tarjeta} está en garantía. Cancelas gratis ${hastaEl(g.gratisHasta, true)}${enTzL(g.gratisHasta)}. Si no llegas o cancelas después, ${n} puede cobrarte ${X}; antes tienes 48 horas para contestar.`, `Your ${g.tarjeta} is kept as a guarantee. Cancel for free ${hastaEl(g.gratisHasta, false)}${enTzL(g.gratisHasta)}. If you do not show up or cancel later, ${n} can charge you ${X}; you have 48 hours to reply first.`) : E2("Sin depósito ni cargo.", "No deposit or charge.")]] as const).filter((x) => !(ok && x[0] === "clock"));
   const cxFree = pend || r.minutosFaltan >= r.cxH * 60;
   const lateOn = ok && r.dia === 0 && r.minutosFaltan <= 120;
 
@@ -325,7 +326,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       <div className="mt-[11px] flex flex-col gap-2.5">{pol.map(([i, l]) => <div key={i} className="flex items-start gap-2.5"><span className="grid flex-none pt-px"><Icon name={i} size={15} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{l}</span></div>)}</div>
     </div>
   );
-  const gCausa = g?.st !== "due" ? "" : `${g.causa === "late" ? E2(`Cancelaste después de la hora para hacerlo gratis (${hastaEl(g.gratisHasta, true)}).`, `You cancelled after the free cancellation time (${hastaEl(g.gratisHasta, false)}).`) : E2(`${n} marcó que no llegaste.`, `${n} marked you as a no-show.`)} ${E2("Si no estás de acuerdo, cuéntalo: el cobro se detiene y lo mira To’Latino.", "If you disagree, tell us: the charge is put on hold and To’Latino reviews it.")}`;
+  const gCausa = g?.st !== "due" ? "" : `${g.causa === "late" ? E2(`Cancelaste después de la hora para hacerlo gratis (${hastaEl(g.gratisHasta, true)}${enTzL(g.gratisHasta)}).`, `You cancelled after the free cancellation time (${hastaEl(g.gratisHasta, false)}${enTzL(g.gratisHasta)}).`) : E2(`${n} marcó que no llegaste.`, `${n} marked you as a no-show.`)} ${E2("Si no estás de acuerdo, cuéntalo: el cobro se detiene y lo mira To’Latino.", "If you disagree, tell us: the charge is put on hold and To’Latino reviews it.")}`;
   // C-11a · «No estoy de acuerdo» con el cargo pendiente: frena el cobro y lo mira To'Latino.
   const garantiaR = g?.st === "due" && (
     <div data-screen-label="Reserva · cargo pendiente" className={caja}>

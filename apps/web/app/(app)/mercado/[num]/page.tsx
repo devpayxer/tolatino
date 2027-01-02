@@ -20,7 +20,7 @@ import { cancelaMercado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 import { titulo } from "@/lib/titulo";
-import { zonasDeOperacion } from "@/lib/zona-servidor";
+import { zonaDePersona, zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Your market order · To'Latino");
@@ -36,7 +36,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // S-89 · Pasó su hora (o el mayorista propuso otra), y cómo quedó si se cerró por eso.
     const vivo = ["aceptado", "armando", "listo"].includes(may.estado), [tarde, cierre] = await Promise.all([vivo ? tardeDelCliente(u.id, num) : null, may.estado === "cancelado" ? cierreTarde({ usuario: u.id }, num) : null]);
     const guarda = may.estado === "listo" && may.modo !== "delivery" ? await guardaDelCliente(u.id, num) : null;
-    return <MayoreoEstado guarda={guarda} v={may} es={lang === "es"} tz={tz} tarde={tarde} cierre={cierre?.cliente ?? null} />;
+    return <MayoreoEstado guarda={guarda} v={may} es={lang === "es"} tz={tz} yo={await zonaDePersona(u.id)} tarde={tarde} cierre={cierre?.cliente ?? null} />;
   }
   const v = await vistaMercado(num, { userId: u.id });
   if (!v) notFound();

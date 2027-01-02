@@ -26,7 +26,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 import { usd as dinero } from "@/lib/dinero-comun";
 import { AvisoAyuda } from "../../pedido/AvisoAyuda";
 import type { CierreCliente } from "@/lib/cierre-cliente";
-import { fechaConSigla, type Zonas } from "@/lib/zona";
+import { fechaConSigla, sigla, type Zonas } from "@/lib/zona";
 const horaZ = (t: string | null, z: Zonas) => (t ? fechaConSigla(t, false, z.tz, { hour: "numeric", minute: "2-digit" }, z.yo) : "");
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
@@ -189,10 +189,11 @@ export function ApartadoEstado({ z, x, es, pago = null, cierre = null, guarda = 
     ...(x.imp > 0 ? [[E2("IMPUESTO", "TAX"), dinero(x.imp), false] as [string, string, boolean]] : []), ...(x.pagado || x.caja ? [[E2("PAGO", "PAYMENT"), x.pagado ? E2("En línea, con tarjeta", "Online, by card") : E2("En la caja", "At the register"), false] as [string, string, boolean], ...(x.pagado && x.tarjeta ? [[E2("TARJETA", "CARD"), x.tarjeta, false] as [string, string, boolean]] : [])] : []), ...(x.ship ? [] : [[E2("CÓMO", "HOW"), P ? E2("Plan de pagos · lo recoges al terminar", "Layaway · pick up when paid") : E2("Recoger en tienda", "Pick up in store"), false] as [string, string, boolean]]), ...(!x.ship && !P && (x.st === "pending" || x.st === "confirmed" || x.st === "change_proposed") ? [[E2("CUÁNDO PASAS", "WHEN YOU COME"), fH(new Date(new Date(x.hasta).getTime() - HH * 3600000).toISOString()), false] as [string, string, boolean]] : []),
     ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`, false] as [string, string, boolean]] : [])];
   if (e) {
+    const sg = sigla(new Date(`${e.fecha}T12:00:00Z`), z.tz, z.yo), enTz = sg ? ` ${sg}` : ""; // OA · la hora es la de la tienda
     // P-2 · Lo del apartado de siempre (en la caja, 3 días) no va: un encargo se dice con su fecha, su pago en línea y hasta cuándo se cancela.
     rows = [...vivas.map((l): [string, string, boolean] => [`${nm(l.n)}${l.talla ? ` · ${l.talla}` : ""}${l.qty > 1 ? ` × ${l.qty}` : ""}`.toUpperCase(), dinero(l.total), false]),
-      [E2("CÓMO", "HOW"), E2("Por encargo · recoger en tienda", "Made to order · store pickup"), false], [E2("PARA CUÁNDO", "FOR WHEN"), para, false],
-      ...(x.st === "pending" || x.st === "confirmed" ? [[E2("CANCELAS GRATIS HASTA", "FREE CANCELLATION UNTIL"), tt(e.cancela.hasta), false] as [string, string, boolean]] : []),
+      [E2("CÓMO", "HOW"), E2("Por encargo · recoger en tienda", "Made to order · store pickup"), false], [E2("PARA CUÁNDO", "FOR WHEN"), `${para}${enTz}`, false],
+      ...(x.st === "pending" || x.st === "confirmed" ? [[E2("CANCELAS GRATIS HASTA", "FREE CANCELLATION UNTIL"), `${tt(e.cancela.hasta)}${enTz}`, false] as [string, string, boolean]] : []),
       ...(x.imp > 0 ? [[E2("IMPUESTO", "TAX"), dinero(x.imp), false] as [string, string, boolean]] : []),
       [E2("PAGO", "PAYMENT"), E2("En línea, con tarjeta", "Online, by card"), false], ...(x.tarjeta ? [[E2("TARJETA", "CARD"), x.tarjeta, false] as [string, string, boolean]] : []),
       ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`, false] as [string, string, boolean]] : [])];

@@ -18,7 +18,7 @@ import { Cuenta } from "../Cuenta";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
-import { fechaConSigla, type Zonas } from "@/lib/zona";
+import { fechaConSigla, sigla, type Zonas } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,8 +60,9 @@ export function NocheEstado({ z, x, es, franja = null }: { z: Zonas; franja?: Re
   };
   // 9n-3 · El plazo sale de la reserva (el que eligió el local o el de Configuración): ya no dice «1 hora» para todos.
   const espL = (m: number | null, es: boolean) => (m == null ? (es ? "un rato" : "a while") : m >= 60 ? (es ? `${Math.ceil(m / 60)} h` : `${Math.ceil(m / 60)} h`) : `${m} min`);
+  const sg = sigla(new Date(`${x.night}T12:00:00Z`), z.tz, z.yo), enTz = sg ? ` ${sg}` : ""; // OA · la hora es la del local
   const B = x.negocio.nombre, lista = x.k === "lista", dep = x.dep, linea = nm(LINEA_NOCHE);
-  const noche = x.hoy ? E2("Esta noche", "Tonight") : E2(`El ${diaNoche(x.dow, true)}`, diaNoche(x.dow, false)), cuando = `${noche} · ${hNoche(x.llega)}`;
+  const noche = x.hoy ? E2("Esta noche", "Tonight") : E2(`El ${diaNoche(x.dow, true)}`, diaNoche(x.dow, false)), cuando = `${noche} · ${hNoche(x.llega)}${enTz}`;
   const liberado = x.pago.st === "released", devuelto = x.pago.devuelto;
   // 9v · Lo que no está hecho se dice como está (cobros › devolucionesDe): en camino o que no salió; nunca «te devolvemos todo» sin mirar.
   const pendT = [x.devolucion.camino ? E2(`Te devolvemos ${usdN(x.devolucion.camino)}: va en camino a tu tarjeta.`, `We are refunding ${usdN(x.devolucion.camino)}: it is on its way to your card.`) : "",
@@ -85,8 +86,8 @@ export function NocheEstado({ z, x, es, franja = null }: { z: Zonas; franja?: Re
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, `${E2(`Confirman en menos de ${espL(x.resp, true)}.`, `They confirm within ${espL(x.resp, false)}.`)}${nm(pideSoltarSi("confirman", x.pago, usdN))}`],
     confirmed: lista
       ? ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ESTÁS EN LA LISTA", "YOU ARE ON THE LIST"), `${codeL} · ${x.pax} ${x.pax === 1 ? E2("persona", "person") : E2("personas", "people")}`, `${E2("Di tu nombre y el código en la puerta.", "Say your name and the code at the door.")} ${x.puerta[es ? "es" : "en"]}.`]
-      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("MESA CONFIRMADA", "TABLE CONFIRMED"), cuando, `${codeL}. ${E2(`Te guardan la mesa ${x.hold} min.`, `They hold the table ${x.hold} min.`)}${cobrado && queda > 0 && x.nowN < (x.cut ?? x.corteBase) ? E2(` Cancelas gratis antes de las ${hNoche(x.cut ?? x.corteBase)} de esa noche.`, ` Cancel free before ${hNoche(x.cut ?? x.corteBase)} that night.`) : ""}`],
-    change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "A CHANGE IS PROPOSED"), x.alt ? `${noche} · ${hNoche(x.alt.m)}` : noche, `${E2("A tu hora no tienen mesa.", "They have no table at your time.")}${nm(pideSoltarSi("sirve", x.pago, usdN))}`],
+      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("MESA CONFIRMADA", "TABLE CONFIRMED"), cuando, `${codeL}. ${E2(`Te guardan la mesa ${x.hold} min.`, `They hold the table ${x.hold} min.`)}${cobrado && queda > 0 && x.nowN < (x.cut ?? x.corteBase) ? E2(` Cancelas gratis antes de las ${hNoche(x.cut ?? x.corteBase)}${enTz} de esa noche.`, ` Cancel free before ${hNoche(x.cut ?? x.corteBase)}${enTz} that night.`) : ""}`],
+    change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "A CHANGE IS PROPOSED"), x.alt ? `${noche} · ${hNoche(x.alt.m)}${enTz}` : noche, `${E2("A tu hora no tienen mesa.", "They have no table at your time.")}${nm(pideSoltarSi("sirve", x.pago, usdN))}`],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO HAY MESA", "NO TABLE"), E2("Esa noche están llenos", "They are full that night"), devT],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), devT],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló tu mesa`, `${B} cancelled your table`) : lista ? E2("Saliste de la lista", "You left the list") : E2("Cancelaste la reserva", "You cancelled the booking"),
@@ -113,13 +114,13 @@ export function NocheEstado({ z, x, es, franja = null }: { z: Zonas; franja?: Re
   const enCurso = x.hoy && x.nowN >= x.llega;
   const pos = (lista ? { confirmed: enCurso ? 1 : 0, done: 3 } : { pending: 0, change_proposed: 0, confirmed: enCurso ? 2 : 1, done: 4 } as Record<string, number>)[x.status as "confirmed"];
   const steps = pos == null ? [] : pasos.map(([label, time], i) => ({ label, time, state: i < pos ? "done" : i === pos ? "current" : "next" }));
-  const rows: [string, string][] = [[lista ? E2("LISTA", "LIST") : E2("RESERVA", "BOOKING"), nm(x.svc)], [E2("NOCHE", "NIGHT"), `${noche} · ${E2("llegas", "you arrive")} ${hNoche(x.llega)}`],
+  const rows: [string, string][] = [[lista ? E2("LISTA", "LIST") : E2("RESERVA", "BOOKING"), nm(x.svc)], [E2("NOCHE", "NIGHT"), `${noche} · ${E2("llegas", "you arrive")} ${hNoche(x.llega)}${enTz}`],
     [E2("PERSONAS", "PEOPLE"), String(x.pax)], [E2("EN LA PUERTA", "AT THE DOOR"), x.puerta[es ? "es" : "en"]], [E2("EDAD", "AGE"), E2(`Todos con identificación: ${x.edad}+.`, `Everyone with ID: ${x.edad}+.`)],
     ...(x.occ && OCC(es)[x.occ] ? [[E2("OCASIÓN", "OCCASION"), OCC(es)[x.occ]!] as [string, string]] : []), ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`] as [string, string]] : []),
     ...(x.inN != null ? [[E2("ENTRARON", "GOT IN"), `${x.inN} ${E2("de", "of")} ${x.pax}`] as [string, string]] : [])];
   const depEstado = !dep ? "" : ["held", "captured", "failed"].includes(x.pago.st ?? "") ? rotuloPago(x.status, x.pago.st, E2)!.toUpperCase() : liberado ? E2("LIBERADO", "RELEASED") : devuelto ? E2("DEVUELTO", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
   const vivo = cancelaNoche(x);
-  const corte = hNoche(x.cut ?? x.corteBase);
+  const corte = `${hNoche(x.cut ?? x.corteBase)}${enTz}`;
   const reglaCx = lista ? E2("Puedes salir de la lista cuando quieras. No se cobra nada.", "You can leave the list any time. Nothing is charged.")
     : x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !dep ? E2("No dejaste depósito: no se cobra nada.", "You left no deposit: nothing is charged.")
@@ -157,7 +158,7 @@ export function NocheEstado({ z, x, es, franja = null }: { z: Zonas; franja?: Re
         {x.bajo && (x.status === "pending" || x.status === "confirmed") && <div role="note" className="flex items-start gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`El precio bajó antes de que enviaras: quedó lo menor. ${x.puerta.es}${dep ? `; depósito ${usdN(dep)}` : ""}.`, `The price went down before you sent it: you got the lower one. ${x.puerta.en}${dep ? `; ${usdN(dep)} deposit` : ""}.`)}</span></div>}
         {x.status === "change_proposed" && alt && (
           <div data-screen-label="Noche · otra hora" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{E2(`Pediste las ${hNoche(x.llega)}. Te proponen las ${hNoche(alt.m)}.`, `You asked for ${hNoche(x.llega)}. They propose ${hNoche(alt.m)}.`)}</div>
+            <div className="text-[13.5px] font-bold">{E2(`Pediste las ${hNoche(x.llega)}${enTz}. Te proponen las ${hNoche(alt.m)}${enTz}.`, `You asked for ${hNoche(x.llega)}${enTz}. They propose ${hNoche(alt.m)}${enTz}.`)}</div>
             <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{`${E2("En el local", "At the venue")}: ${nm(alt.puerta)}.${dep ? E2(` El depósito es el mismo: ${usdN(dep)}.`, ` The deposit is the same: ${usdN(dep)}.`) : ""}`}</div>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: mesa confirmada", "Done: table confirmed"), alt)}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: se liberó tu depósito", "Done: your deposit was released") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>

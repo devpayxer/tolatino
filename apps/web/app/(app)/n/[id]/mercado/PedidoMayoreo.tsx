@@ -3,6 +3,7 @@
    el local solo al recoger), los datos del negocio comprador y «Antes de enviar». Compuesto con las piezas del pago de encargos (DateStrip, TimeSlots, Modos,
    MetodoPago). El servidor vuelve a calcular todo al enviar: si algo cambió, no envía y aquí se dice qué. */
 import { volverA } from "@/lib/volver-atras";
+import { sigla } from "@/lib/zona";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -40,7 +41,7 @@ const antes = (fecha: string, hora: string, h: number, tz: string) => {
 
 const MayoreoL = dynamic(() => import("./MayoreoL").then((m) => m.MayoreoL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePedidoMayoreo)
 export type PropsPedidoMayoreo = Parameters<typeof usePedidoMayoreo>[0];
-export function usePedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoMayoreo; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; comprador: Comprador | null }) {
+export function usePedidoMayoreo({ cat, es, yo, miZona, pago, comprador }: { miZona: string; cat: CatalogoMayoreo; es: boolean; yo: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; comprador: Comprador | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter(), biz = cat.negocio.id;
   const [lines, setLines] = useState<MercLineaIn[] | null>(null);
@@ -123,10 +124,11 @@ export function usePedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: Catalo
   const cuando = dia && horaOk ? `${nm(diaTexto(dia.fecha))}, ${franja(horaOk)}` : E2("Elige el día y la hora", "Pick the day and time");
   const filas: [string, string][] = [[E2("Cajas", "Cases"), money(sub)], [E2("Impuesto", "Tax"), money(tax)], ...(dl ? [[E2("Envío", "Delivery"), envio ? money(envio) : E2("Gratis", "Free")] as [string, string]] : []),
     ...(KC.servicio ? [[E2("Cargo de servicio (de To’Latino)", "Service fee (To’Latino’s)"), money(KC.servicio)] as [string, string]] : []), ...(KC.pequeno ? [[E2("Pedido pequeño", "Small order fee"), money(KC.pequeno)] as [string, string]] : [])];
+  const sg = dia ? sigla(new Date(`${dia.fecha}T12:00:00Z`), cat.tz, miZona) : "", enTz = sg ? ` ${sg}` : ""; // OA · la hora es la del mayorista
   const condiciones: [string, string][] = [[dl ? E2("Te lo entregan", "Delivered") : E2("Lo recoges", "Pickup"), cuando],
     [E2("Se cobra", "You’re charged"), conTarjeta ? E2("Cuando el mayorista acepte", "When the wholesaler accepts") : E2("En el local, al recoger", "At the store, at pickup")],
     [E2("El mayorista contesta en", "The wholesaler answers within"), E2(`${cat.responderH} h con el local abierto como mucho, y al menos 2 h antes de tu hora`, `${cat.responderH} open hours at most, and at least 2 h before your time`)],
-    [E2("Cancelas gratis", "Free cancellation"), dia && horaOk ? E2(`Hasta ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH, cat.tz)).es}, o hasta que empiece a armarse`, `Until ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH, cat.tz)).en}, or until packing starts`) : E2(`Hasta ${cat.cancelarH} h antes de tu hora`, `Until ${cat.cancelarH} h before your time`)]];
+    [E2("Cancelas gratis", "Free cancellation"), dia && horaOk ? E2(`Hasta ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH, cat.tz)).es}${enTz}, o hasta que empiece a armarse`, `Until ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH, cat.tz)).en}${enTz}, or until packing starts`) : E2(`Hasta ${cat.cancelarH} h antes de tu hora`, `Until ${cat.cancelarH} h before your time`)]];
   const notaT = `${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${E2("Se retiene al enviar.", "Held when you order.")}`;
   return { cat, es, yo, pago, comprador, E2, nm, router, biz, lines, setModo, modo, dl, fecha, setFecha, setHora, payK, setPayK, tarjetas, setTarjetas, tarjeta, setTarjeta, hojaT, setHojaT, declinada, setDeclinada, orden, setOrden, nota, setNota, comp, setComp, hojaN, setHojaN, error, setError, cambios, ocupado, V, llave, C, total, local, conTarjeta, dias, dia, horas, horaOk, franja, DOW, miss, falta, minimo, faltaNegocio, notaT, cambiar, enviar, cuando, filas, condiciones, KC, tax, sub, envio };
 }
