@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import { CAMBIOS } from './cambios.mjs';
 const [, , herr, sal] = process.argv, aqui = path.dirname(fileURLToPath(import.meta.url)), H = path.resolve(herr), S = path.resolve(sal), src = path.join(H, 'src');
 const { build } = createRequire(path.join(H, 'x.js'))('esbuild');
-fs.rmSync(src, { recursive: true, force: true }); fs.mkdirSync(src, { recursive: true }); fs.mkdirSync(S, { recursive: true });
+fs.mkdirSync(src, { recursive: true }); fs.mkdirSync(S, { recursive: true });
 for (const d of [path.join(aqui, '../cliente-limpio'), aqui]) for (const f of fs.readdirSync(d)) if (!/\.(md|mjs)$/.test(f)) fs.copyFileSync(path.join(d, f), path.join(src, f));
 fs.writeFileSync(path.join(src, 'img.gen.js'), 'export default globalThis.IMGS;\n');
 /* La ilustración «cart» (Creattie, ya en el repo): se lee de packages/ui, no se copia */

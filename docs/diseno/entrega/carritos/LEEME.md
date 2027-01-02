@@ -8,12 +8,12 @@ Construir: `node construye.mjs <carpeta> <salida>`; la carpeta lleva `node_modul
 `imgs.js` (las fotos, que no van al repositorio: ver `../comida-pantallas/sacar.py`).
 
 ## Qué dibuja
-La bolsa del carrito junto a la campana (en computadora abre el panel de la derecha) (número = carritos; sin número si solo hay algo sin terminar; no sale si no hay nada) ·
+El carrito junto a la campana (en computadora abre el panel de la derecha) (número = carritos; sin número si solo hay algo sin terminar; no sale si no hay nada) ·
 pantalla con «Tus carritos» y «Sin terminar», borrar con «Deshacer», agotado, cambio de precio, negocio que ya no recibe pedidos,
 vacía · recordatorio en Inicio (lo último) y en Comida (el carrito), se puede cerrar y no flota · barbería que vende cera y da citas.
 
 Comparado (BU) con pantallas de Mobbin; se copia el orden, no el aspecto, y no hay imágenes ajenas en el repo. Abierta en esta sesión solo
-la de DoorDash en computadora; las demás, por la descripción que pasó la sesión que organiza:
+la de DoorDash en computadora (y una búsqueda de foodpanda que trajo otras pantallas); las demás, por la descripción que pasó la sesión que organiza:
 - [DoorDash «All carts»](https://mobbin.com/screens/cc66fefb-211d-4423-8b6f-9897a6cf0da8): una tarjeta por negocio, subtotal y seguir o borrar.
 - [foodpanda](https://mobbin.com/screens/17dffbbd-30d5-443d-a910-fc378500f192): el carrito con número, siempre a mano.
 - [DoorDash en computadora](https://mobbin.com/screens/ed892ac4-7dc4-4b98-9ab2-81a4a978fac3): panel a la derecha sin salir de la página.
@@ -24,6 +24,9 @@ No copiado: sugerir más platos dentro de la lista, y poner en gris el plato (aq
 
 Dibujos: la pantalla vacía usa «cart» (Creattie, ya en `packages/ui`; se lee de ahí al construir). Las tarjetas llevan la foto del negocio.
 
+Reglas decididas por quien organiza: «Sin terminar» se guarda 7 días, y menos si ya pasó la fecha; un negocio que ya no recibe pedidos
+se ve pero no cuenta en el número; el apartado de tienda es un carrito; lo agotado no suma en ningún lado y bloquea el pago hasta quitarlo.
+
 ## Lo que necesita el motor
 1. Carritos de varios negocios a la vez en el servidor (hoy se dibuja que ya no sale «Tienes otro pedido»), 7 días en vez de 24 h.
 2. Guardar lo «sin terminar» (cita, mesa, renta, boletos, cotización) sin apartar cupo, y borrarlo al confirmar.
@@ -33,10 +36,10 @@ Dibujos: la pantalla vacía usa «cart» (Creattie, ya en `packages/ui`; se lee 
 ## Falta
 - Conectar: primero Comida; las demás categorías cuando les toque.
 - Dibujado solo lo de la cita como «sale a medias y queda guardado»; en mesa, renta, boletos y cotización se ve el renglón y se abre.
-- Al retomar: la cita trae servicio y persona; mesa, personas y día; boletos, cantidad; cotización, qué es. La renta no trae las fechas.
+- Al retomar: la cita trae servicio y persona; mesa, personas y día; boletos, cantidad; cotización, qué es. La renta, cosa, días y fecha.
 - El mismo carrito en dos aparatos sigue fuera (NW).
 
 ## Aparte
 - El modelo aprobado tiene un fallo: «Hacer cita» sin servicio escogido deja la página en blanco (`app.jsx`, una variable `dura` tapa a
   la función). Aquí se arregla en la copia (`cambios.mjs`); el modelo no se tocó.
-- El juego de línea de «Limpio» no trae carrito: la cabecera usa la bolsa, que el modelo ya usaba para el pedido.
+- **Pieza nueva a aprobar:** el carrito de línea de la cabecera (`nuevas.jsx`), porque el juego de «Limpio» no trae uno (trae bolsa).

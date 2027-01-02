@@ -5,6 +5,9 @@ export const CAMBIOS = {
     ["desde: 2000, ver: 1, dir: '88 W Broad St'", "desde: 2000, ver: 1, eta: '10 min', dir: '88 W Broad St'"],
   ],
   'app.jsx': [
+    /* Lo agotado no suma en ningún lado */
+    ['c.reduce((x, y) => x + y.u * y.q, 0)', 'c.reduce((x, y) => x + (y.ag ? 0 : y.u * y.q), 0)'],
+    ['<small>{$$(x.u * x.q)}</small>', '{x.ag ? <small className="err">Agotado, no se cobra</small> : <small>{$$(x.u * x.q)}</small>}'],
     ["import * as Es from './esp.jsx';", "import * as Es from './esp.jsx';\nimport * as N from './nuevas.jsx';"],
     ['function Hoja({ t, cerrar, pie, children, atras })', 'function Hoja({ t, cerrar, pie, children, atras, lado })'],
     ['<div className="velo" onClick', "<div className={'velo' + (lado ? ' k7v' : '')} onClick"],
@@ -29,6 +32,7 @@ export const CAMBIOS = {
   'ficha.jsx': [
     ["import { Lote, Casas } from './venta.jsx';", "import { Lote, Casas } from './venta.jsx';\nimport * as N from './nuevas.jsx';"],
     ["guarda[a.r.k] || (pinta ?", "guarda[a.r.k] || a.r.tab || (pinta ?"],
+    ['tuyo.reduce((x, y) => x + (y.p.lb ? 1 : y.q), 0)', 'tuyo.reduce((x, y) => x + (y.ag ? 0 : y.p.lb ? 1 : y.q), 0)'],
     ['const alto = () => (gr ? 69 + 52 : 52)', 'const alto = () => (gr ? 113 + 52 : 152)'],
     ['const off = gr ? 200 : 168', 'const off = gr ? 200 : 224'],
     ['[cuantos, sc] = useState(2)', '[cuantos, sc] = useState(a.r.pers || 2)'],
@@ -42,10 +46,12 @@ export const CAMBIOS = {
   ],
   'cot.jsx': [["lug: '', que: ''", "lug: a.r.lug || '', que: a.r.que || ''"]],
   'eventos.jsx': [['const e = ev(a.r.id), [q, sq] = useState({}),', 'const e = ev(a.r.id), [q, sq] = useState(a.r.q || {}),']],
+  'tienda.jsx': [['[d, sd] = useState(1), [dia, sdi] = useState(1)', '[d, sd] = useState(a.r.d || 1), [dia, sdi] = useState(a.r.dia || 1)']],
   'mercado.jsx': [['if (a.s.carro.length && a.s.neg !== n.id && !l) return sc(true); ', '']],
   'pago.jsx': [
     ["import { DET } from './detalle.js';", "import { DET } from './detalle.js';\nimport * as N from './nuevas.jsx';"],
     ['<Ata a={a} t="Pagar" /><div className="dosc">', '<Ata a={a} t="Pagar" /><N.Cambios a={a} /><div className="dosc">'],
+    ['<small>{$$(x.u * x.q)}</small></div><Cant', '{x.ag ? <small className="err">Agotado, no se cobra</small> : <small>{$$(x.u * x.q)}</small>}</div><Cant'],
     ['onClick={pide} disabled={va}>', 'onClick={pide} disabled={va || N.bloquea(s)}>'],
   ],
   'ciudad.jsx': [["if (k === 'en') a.avisa('Este dibujo solo está en español');", "if (k === 'en') a.avisa('In English: this drawing’s screens');"]],
