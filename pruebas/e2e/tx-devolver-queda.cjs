@@ -161,10 +161,7 @@ await pc.goto(B + `/admin/colas?cola=sop&caso=${wq.q}`); await pc.getByText('$35
         await p.screenshot({ path: OUT + `sop1-tope-${rubro}-${p === pc ? 'computadora' : 'telefono'}.png` });
         cae(c1, 0); await pon('318', /Se devolvieron \$293 de \$318/); ok(salio(c1) === '1|29300', 'corregido en la misma hoja: sale lo que la pasarela deja');
         cae(c1, 2500); await hojaS(); await p.locator('textarea').last().fill('Tienes razón, te lo devolvemos.'); await p.locator('input').filter({ visible: true }).last().fill('25');
-        // El primer toque no manda nada: dice que lo de antes sí quedó hecho y pide tocar otra vez. Se espera ESE aviso (con 2,5 s fijos, un servidor cargado perdía el segundo toque: 53261884689).
-        const manda = () => p.getByRole('button', { name: 'Resolver y devolver' }).filter({ visible: true }).last().click();
-        await manda(); await p.getByText(/Lo último que mandaste aquí sí quedó hecho/).filter({ visible: true }).first().waitFor({ timeout: 20000 }); ok(salio(c1) === '1|29300', 'al volver, el primer toque avisa de lo que ya salió y no manda nada');
-        await manda(); for (let i = 0; i < 40 && salio(c1) !== '2|31800'; i++) await p.waitForTimeout(500);
+        for (let i = 0; i < 2 && salio(c1) !== '2|31800'; i++) { await p.getByRole('button', { name: 'Resolver y devolver' }).filter({ visible: true }).last().click(); await p.waitForTimeout(2500); }
         ok(salio(c1) === '2|31800' && caso(c1k) === 'resolved:31800', `y lo que faltaba, al volver a abrirla (${salio(c1)}, ${caso(c1k)})`);
       }
       const c2 = con(rubro, [['deposit', 5000], ['estimate', 5000]]), kt = () => sql(`insert into action_keys (user_id, kind, subject) select id, 'devolucion_tx', '${c2}' from users where phone like '%5705550199' returning id`).split('\n')[0];

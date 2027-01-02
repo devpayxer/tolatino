@@ -33,5 +33,5 @@ module.exports = async function local(prefijo, nombre, FL = []) {
   };
   const fin = async () => { for (const f of antes) await q(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = $1`, [f.key, f.enabled, f.scope, f.cities]).catch(() => undefined);
     await q(`update businesses set status = 'suspended' where id = $1`, [B]).catch(() => undefined); await db.end().catch(() => undefined); await DBM.db().end().catch(() => undefined); };
-  return { B, DU, db, q, q1, L, S /* los módulos que comparten todas las piezas: para poner la misma pasarela en todas */, PEDIR, MC, VISA, antes, persona, flag, mueve, plato, casa, pide, fin, crypto };
+  return { B, DU, db, q, q1, L, PEDIR, MC, VISA, antes, persona, flag, mueve, plato, casa, pide, fin, crypto };
 };

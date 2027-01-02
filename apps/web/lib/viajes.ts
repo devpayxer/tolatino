@@ -1,5 +1,4 @@
 import "server-only";
-import { yaEraDeOtro } from "./de-quien";
 import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
@@ -799,7 +798,6 @@ export type ViajePanelV = FilaViaje & { cambio: CambioV | null; puede: { cancela
 export async function viajePanel(negocio: string, numero: string): Promise<ViajePanelV | null> {
   if (!NUM_V.test(numero)) return null;
   await barrerViajes({ negocio, numero });
-  if (await yaEraDeOtro(negocio, numero)) return null;
   const o = await leerViajeComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const d = o.det;

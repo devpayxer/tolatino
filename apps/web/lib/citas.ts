@@ -694,13 +694,13 @@ export type ProgresoPaso = { p: string; hora: string; dia: Bi | null };
 const PASO_DE_EVENTO: Record<string, string> = { on_the_way: "road", arrived: "in", received: "in", estimate_sent: "est", lines_approved: "work", started: "work", ready: "ready", done: "done" };
 export async function progresoCita(userId: string, numero: string): Promise<ProgresoPaso[]> {
   if (!/^C-\d{1,10}$/.test(numero)) return [];
-  const R = (await qAcceso<{ kind: string; hora: string; ymd: string; hoy: boolean }>({ usuario: userId },
-    `select e.kind, to_char(e.at at time zone c.timezone, 'FMHH12:MI AM') as hora, to_char(e.at at time zone c.timezone, 'YYYY-MM-DD') as ymd,
+  const R = (await qAcceso<{ kind: string; hora: string; dia_es: string; dia_en: string; hoy: boolean }>({ usuario: userId },
+    `select e.kind, to_char(e.at at time zone c.timezone, 'FMHH12:MI AM') as hora, to_char(e.at at time zone c.timezone, 'FMDD/FMMM') as dia_es, to_char(e.at at time zone c.timezone, 'FMMM/FMDD') as dia_en,
             (e.at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy
        from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
       where o.number = $1 and o.user_id = $2 and o.kind = 'appointment' and e.kind = any($3::text[]) order by e.at, e.id`, [numero, userId, Object.keys(PASO_DE_EVENTO)])).rows;
   const vistos = new Set<string>(), out: ProgresoPaso[] = [];
-  for (const e of R) { const p = PASO_DE_EVENTO[e.kind]!; if (vistos.has(p)) continue; vistos.add(p); out.push({ p, hora: e.hora, dia: e.hoy ? null : diaBi(e.ymd) }); }
+  for (const e of R) { const p = PASO_DE_EVENTO[e.kind]!; if (vistos.has(p)) continue; vistos.add(p); out.push({ p, hora: e.hora, dia: e.hoy ? null : { es: e.dia_es, en: e.dia_en } }); }
   return out;
 }
 

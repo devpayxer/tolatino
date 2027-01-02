@@ -1,5 +1,4 @@
 import "server-only";
-import { DE_ANTES, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { alCliente, errorMedida, type NoMedida } from "./medida";
@@ -55,8 +54,7 @@ export async function medidaPanel(negocio: string, id: string): Promise<MedidaPa
     `select f.*, to_char(m.para at time zone c.timezone, 'HH24:MI') as hora, m.sabor, m.relleno, m.modo, m.version, m.motivo, case when not $2::boolean then d.idea end as idea, case when $2::boolean then '{}'::text[] else coalesce(d.alergenos, '{}'::text[]) end as alergenos, case when not $2::boolean then d.alergia_nota end as "alergiaNota",
             case when not $2::boolean then d.incluye end as incluye, p.cap_dia as cap, p.desde_cents as desde, medidas_del_dia(m.pastel_id, m.fecha) as "nPagados", m.estado = 'pidiendo' and m.respond_by <= now() or m.estado = 'precio' and f.vence is null as vencida, (select t.id::text from chat_threads t where t.user_id = m.user_id and t.business_id = m.business_id and t.blocked_at is null) as hilo,
             case when $2::boolean then '{}'::text[] else array(select q.url from medida_fotos x join media q on q.id = x.media_id where x.medida_id = m.id and x.quitada_at is null and q.status = 'visible' and q.purged_at is null order by x.sort, q.id) end as fotos
-       from (${FILA} and m.id = $3::uuid) f join medidas m on m.id = uuid_o_nulo(f.id) join cities c on c.id = m.city_id join medida_pasteles p on p.id = m.pastel_id left join medida_datos d on d.medida_id = m.id
-      where not (case when m.operation_id is not null then ${YA_ERA_DE_OTRO("m.operation_id")} when m.estado in ('pidiendo', 'precio') then false else ${DE_ANTES("coalesce(m.cerrada_at, m.updated_at)")} end)`, [negocio, ver, id])).rows[0];
+       from (${FILA} and m.id = $3::uuid) f join medidas m on m.id = uuid_o_nulo(f.id) join cities c on c.id = m.city_id join medida_pasteles p on p.id = m.pastel_id left join medida_datos d on d.medida_id = m.id`, [negocio, ver, id])).rows[0];
   return m ? { ...m, comision: await comision(db(), "ped", 10000) } : null;
 }
 

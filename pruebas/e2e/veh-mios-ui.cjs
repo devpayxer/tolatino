@@ -10,7 +10,6 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { asentada } = require('../lib/hidratado.cjs');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 
 const B = ENT.B, FOTOS = process.argv[2] || process.env.PRUEBAS_CAPTURAS || '';
@@ -59,7 +58,6 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await p.goto(B + '/cuenta/vehiculos');
       await p.getByText('Sin vehículos').first().waitFor({ timeout: 60000 });
       ok(true, 'sin vehículos: el vacío con «Agregar vehículo»');
-      if (!VW.mobile) await asentada(p); // un iPad acostado llega dibujado como teléfono y se redibuja al medir
       if (!VW.mobile) ok(await p.getByText('Mis vehículos', { exact: true }).count() >= 2, 'la entrada «Mis vehículos» en la navegación de Mi cuenta');
       await p.getByRole('button', { name: 'Agregar vehículo' }).first().click();
       await dlg().waitFor();

@@ -1,5 +1,4 @@
 import "server-only";
-import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import { leerPersonalizadoVarios, negocioEncargo, type Personalizado } from "./encargos";
@@ -40,7 +39,7 @@ export async function agendaEncargos(negocio: string, fecha: string | null = nul
             e.modo = 'delivery' as dlv, o.details->'to'->>'zip' as zip, (o.details->'to'->>'mi')::float as mi, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as sale,
             (select d.display_name from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id) as rep, o.scheduled_at + interval '${FRANJA_MIN} minutes' <= now() as tarde, alergia_espera(o.id) is not null as al
        from operation_encargos e join operations o on o.id = e.operation_id join users u on u.id = o.user_id join cities c on c.id = o.city_id
-      where e.business_id = $1 and not e.mayoreo and (o.status = 'pending' and o.respond_by > now() or o.status = 'confirmed' or $2::date is not null and o.status = 'done' and not ${YA_ERA_DE_OTRO()})
+      where e.business_id = $1 and not e.mayoreo and (o.status = 'pending' and o.respond_by > now() or o.status = 'confirmed' or $2::date is not null and o.status = 'done')
         and ($2::date is null or e.fecha = $2::date) and ($3::text is null or e.clase = $3) order by e.fecha, o.scheduled_at, o.id limit ${TOPE + 1}`, [negocio, f, de])).rows;
   const L = R.slice(0, TOPE), ids = L.map((x) => x.id);
   const [ls, per, cu, pend] = await Promise.all([

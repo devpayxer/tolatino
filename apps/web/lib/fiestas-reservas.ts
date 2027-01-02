@@ -1,5 +1,4 @@
 import "server-only";
-import { yaEraDeOtro } from "./de-quien";
 import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { pagoDicho } from "./deposito-comun";
 import { formaAbierta, formaExigir } from "./formas-lugar";
@@ -697,7 +696,6 @@ function dondePanel(d: DondeFiesta | null | undefined, casa: DirVista | null): F
 export async function fiestaPanel(negocio: string, numero: string): Promise<FiestaPanelV | null> {
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ negocio, numero });
-  if (await yaEraDeOtro(negocio, numero)) return null;
   const L = (await fiestasHoy(negocio)).find((x) => x.numero === numero);
   const o = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;

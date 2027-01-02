@@ -18,7 +18,6 @@ import { cambiaIgual, MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type 
    - Se reabre solo: un total que venció (por 'vencio'), una consulta que nadie marcó («Sí pasó») y un «No llegó» («Sí estuve»), cada una en su plazo de Configuración.
    Todo cambio toma el candado del negocio, bloquea la cita y después el total, y mira otra vez con el candado puesto. Los trozos que leen otros: total-sql.ts. Guardián proSalidas. Prueba: pruebas/e2e/pro-salidas.cjs. */
 import { conGob, ES_UNA_SQL, esUna, GOB_COMO, gobDe, gobHecho, llevaGob, type GobComo } from "./pro-camino";
-import { diaBi } from "./dos-idiomas";
 type Bi = { es: string; en: string };
 const NUM = /^C-\d{1,10}$/;
 export type Extra = { name: Bi; cents: number };
@@ -61,7 +60,7 @@ export async function vistaPro(quien: { negocio: string } | { usuario: string },
   return { total, ...x, motivo: "usuario" in quien && p.m === "notomar" ? null : p.m, fecha: p.fecha };
 }
 
-type OpPro = { id: string; number: string; status: string; detail: string | null; biz: string; city: string; uid: string; det: Record<string, unknown>; negocio: string; cliente: string; ymd: string; dia: Bi; paso_hora: boolean; ayuda_at: boolean; renueva: boolean; si_paso: boolean; si_estuve: boolean; partes: boolean; hoy: string };
+type OpPro = { id: string; number: string; status: string; detail: string | null; biz: string; city: string; uid: string; det: Record<string, unknown>; negocio: string; cliente: string; dia: Bi; paso_hora: boolean; ayuda_at: boolean; renueva: boolean; si_paso: boolean; si_estuve: boolean; partes: boolean; hoy: string };
 /* El candado del negocio, el acceso de quien toca y la cita bloqueada, en ese orden: el mismo de todos los pasos de una cita. */
 async function abrir(c: PoolClient, quien: { negocio: string } | { usuario: string }, numero: string): Promise<OpPro | null> {
   if (!NUM.test(numero)) return null;
@@ -76,12 +75,11 @@ async function abrir(c: PoolClient, quien: { negocio: string } | { usuario: stri
 }
 async function leer(c: PoolClient, id: string): Promise<OpPro | null> {
   await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);
-  const o = (await c.query<OpPro>(
+  return (await c.query<OpPro>(
     `select o.id::text, o.number, o.status, o.status_detail as detail, o.business_id as biz, o.city_id as city, o.user_id::text as uid, o.details as det, b.name as negocio, coalesce(u.first_name, '') as cliente,
-            to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD') as ymd, (now() at time zone ci.timezone)::date::text as hoy,
+            jsonb_build_object('es', to_char(o.scheduled_at at time zone ci.timezone, 'FMDD/FMMM'), 'en', to_char(o.scheduled_at at time zone ci.timezone, 'FMMM/FMDD')) as dia, (now() at time zone ci.timezone)::date::text as hoy,
             o.scheduled_at <= now() as paso_hora, ${AYUDA_AT_VIVA} as ayuda_at, ${RENUEVA_SQL} as renueva, ${SIPASO_SQL} as si_paso, ${SIESTUVE_SQL} as si_estuve, negocio_recibe(o.business_id) and persona_recibe(o.user_id) as partes
-       from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [id])).rows[0];
-  return o ? { ...o, dia: diaBi(o.ymd) } : null;
+       from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [id])).rows[0] ?? null;
 }
 const ev = (c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
@@ -387,10 +385,10 @@ async function barrerPro() {
     return async () => { await aCliente(o, "pro_total_fin", {}, `pro_total_fin:${t.id}`); await aOficina(o, "biz_pro_total_fin", { n }, `biz_pro_total_fin:${t.id}`); };
   });
   for (const x of pronto.rows) await uno(x.id, x.biz, async (c, o) => {
-    const t = (await c.query<{ id: string; ymd: string }>(
+    const t = (await c.query<{ id: string; es: string; en: string }>(
       `update written_totals t set reminded_at = now() from cities ci where ci.id = t.city_id and t.operation_id = $1::bigint and t.status = 'sent' and t.reminded_at is null and t.valid_until > now()
-        returning t.id::text, to_char(t.valid_until at time zone ci.timezone, 'YYYY-MM-DD') as ymd`, [o.id])).rows[0];
-    return t && o.status === "confirmed" ? () => aCliente(o, "pro_total_vence", { vence: diaBi(t.ymd) }, `pro_total_vence:${t.id}`) : null;
+        returning t.id::text, to_char(t.valid_until at time zone ci.timezone, 'FMDD/FMMM') as es, to_char(t.valid_until at time zone ci.timezone, 'FMMM/FMDD') as en`, [o.id])).rows[0];
+    return t && o.status === "confirmed" ? () => aCliente(o, "pro_total_vence", { vence: { es: t.es, en: t.en } }, `pro_total_vence:${t.id}`) : null;
   });
   for (const x of espera.rows) await uno(x.id, x.biz, async (c, o) => {
     const z = (await c.query<{ fin: boolean; aviso: boolean }>(`select ${DESDE_CONSULTA} < now() - make_interval(days => ${cfgSql("pro_sintotal_cierra_d")}) as fin,

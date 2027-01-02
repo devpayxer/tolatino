@@ -1,5 +1,4 @@
 import "server-only";
-import { DE_ANTES } from "./de-quien-sql";
 import { hoyEn } from "./fecha-local";
 import { FOTO_EVENTO } from "./foto-se-ve";
 import { foto } from "./directorio";
@@ -471,6 +470,6 @@ export async function ultimosRsvp(eventoId: string, n = 20, negocio: string | nu
     `select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as nombre, r.party, r.status as st,
             to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, d.local_date::text as dia
        from rsvps r join users u on u.id = r.user_id join event_dates d on d.id = r.event_date_id
-      where r.event_id = $1::bigint and ($3::text is null or exists (select 1 from events e where e.id = r.event_id and e.business_id = $3) and not ${DE_ANTES("d.ends_at", "$3")})
+      where r.event_id = $1::bigint and ($3::text is null or exists (select 1 from events e where e.id = r.event_id and e.business_id = $3))
       order by r.created_at desc, r.id desc limit $2`, [eventoId, Math.max(1, Math.min(100, n)), negocio])).rows;
 }

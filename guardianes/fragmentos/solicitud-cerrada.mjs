@@ -15,7 +15,7 @@ export function solicitudCerrada({ existsSync, falla, sinComent }) {
   const t = Object.fromEntries([F, S, C, A, X, AP, U, CF, CN, P].map((f) => [f, sinComent(f).replace(/\s+/g, " ")])), si = (c, f, m) => { if (!c) falla(G, f, 0, m); };
   const fn = (f, x) => { const s = t[f], i = s.indexOf(`async function ${x}(`), j = s.indexOf("async function ", i + 20); return i < 0 ? "" : s.slice(i, j < 0 ? undefined : j); };
   // (1)
-  si(t[F].includes("(t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar') or ${YA_ERA_DE_OTRO(\"ov.id\", \"t.business_id\")}))))`;"), F, "DESTINO_VIVO: quien se quedó el trabajo cuenta mientras su cita no se rechazó, canceló ni venció sin respuesta");
+  si(t[F].includes("(t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;"), F, "DESTINO_VIVO: quien se quedó el trabajo cuenta mientras su cita no se rechazó, canceló ni venció sin respuesta");
   for (const x of ["solicitudPanel", "solicitudesPanel", "solicitudesRespondidas", "emergenciasPanel"]) si(fn(S, x).includes("DESTINO_VIVO") || /\bVIVO\b/.test(fn(S, x)), S, `${x} usa la regla común (DESTINO_VIVO)`);
   // (2)
   const e = fn(S, "emergenciasPanel");

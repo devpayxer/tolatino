@@ -794,9 +794,7 @@ async function cobrarPeriodo(subId: string, hoy: string): Promise<void> {
   // S-46 · La última mirada y la intención, juntas: con el plan tomado, en la misma transacción.
   let para: string | null | undefined;
   const a = await tx(async (c) => {
-    if (!(await c.query(`select 1 from plan_subscriptions where id = $1::bigint and status = 'active' and next_charge_on = $2::date and (retry_on is null or retry_on <= $3::date) for update`, [subId, s.next, hoy])).rowCount) return null;
-    // Otra vuelta pudo cobrarlo y recibir un «no» desde que se leyó: si falta aplicarlo, va primero; si ya se aplicó, su reintento es otro día.
-    if (await CF.sinTerminar(c, "plan", subId)) return null;
+    if (!(await c.query(`select 1 from plan_subscriptions where id = $1::bigint and status = 'active' and next_charge_on = $2::date for update`, [subId, s.next])).rowCount) return null;
     const f = await frenarPlan(subId, c);
     if (f) { if (!("sigue" in f)) para = f.visita; return null; }
     return CF.anotarCobro({ kind: "plan", ref: subId, para: `periodo-${s.next}`, op: s.op, negocio: s.biz, ciudad: s.city, payer: s.uid, monto: s.cents, fee, destino, pm: s.pm,
@@ -830,9 +828,7 @@ async function cobrarMes(subId: string, hoy: string): Promise<void> {
   let para: string | null | undefined;
   const a = await tx(async (c) => {
     await candadoCitas(c, subId);
-    if (!(await c.query(`select 1 from plan_subscriptions where id = $1::bigint and status = $2 and next_charge_on = $3::date and (retry_on is null or retry_on <= $4::date) and fail_count < 3 for update`, [subId, s.st, s.next, hoy])).rowCount) return null;
-    // Como en cobrarPeriodo: un «no» de otra vuelta va primero, o su reintento es otro día.
-    if (await CF.sinTerminar(c, "plan", subId)) return null;
+    if (!(await c.query(`select 1 from plan_subscriptions where id = $1::bigint and status = $2 and next_charge_on = $3::date for update`, [subId, s.st, s.next])).rowCount) return null;
     const f = await frenarPlan(subId, c);
     if (f) { if (!("sigue" in f)) para = f.visita; return null; }
     const d = await diaDeCobro(c, subId);

@@ -146,11 +146,6 @@ const DEBE_FALLO_SQL = `(kind = 'plan' or (kind = 'renta' and detail->>'que' in 
 export async function fallosDebidos(kind: TipoCobro, ref: string): Promise<string[]> {
   return (await db().query<{ id: string }>(`select id::text from offsession_charges where kind = $1 and ref_id = $2 and fail_step = 'owed' order by offsession_charges.id`, [kind, ref])).rows.map((x) => x.id);
 }
-/* 2 ene · ¿Este objeto tiene un cobro sin terminar: en camino, o con su «no» sin aplicar? Se mira con el objeto ya tomado, justo antes de anotar otro. En una sola consulta: si fueran dos, el que pasa de
-   «en camino» a «no» entre una y otra no saldría en ninguna. */
-export async function sinTerminar(c: PoolClient, kind: TipoCobro, ref: string): Promise<boolean> {
-  return !!(await c.query(`select 1 from offsession_charges where kind = $1 and ref_id = $2 and (status = 'pending' or fail_step = 'owed') limit 1`, [kind, ref])).rowCount;
-}
 /* Dentro de la transacción del flujo: la intención con su «no» por aplicar, tomada (for update: quien llega segundo espera y ya no la ve). null = ya se
    aplicó o se saltó (otro llegó antes), o no debe nada. */
 export async function tomarFallo(c: PoolClient, id: string): Promise<Intencion | null> {

@@ -21,7 +21,7 @@ export const CASO_DELICADO = (op: string, b: string) => `coalesce((select ${OPER
 export const SOPORTE_DELICADO = (k: string) => CASO_DELICADO(`coalesce(${k}.operation_id, (select hdl.operation_id from help_requests hdl where hdl.id = ${k}.help_request_id))`, `${k}.business_id`);
 /* Ni operación, ni ayuda, ni negocio: lo escrito no sale en ninguna lista (se clasifica por tema, prioridad y antigüedad). */
 
-export type ClaseCaso = "help_request" | "support_case" | "dispute" | "chat_thread" | "compa_conversation" | "operation" | "ticket" | "health_report";
+export type ClaseCaso = "help_request" | "support_case" | "dispute" | "chat_thread" | "compa_conversation" | "operation" | "ticket";
 /* ¿Esta persona del equipo tiene abierto ese caso? `quien`: el parámetro con su id ($n); `id`: la columna con el id del caso, en texto. */
 export const ABIERTO = (clase: ClaseCaso, quien: string, id: string) => `exists (select 1 from break_glass bgd where bgd.staff_id = ${quien}::uuid and bgd.target_kind = '${clase}' and bgd.target_id = ${id} and bgd.expires_at > now())`;
 
@@ -37,7 +37,6 @@ export function puedeAbrirCaso(s: Quien, clase: ClaseCaso): boolean {
     case "compa_conversation": return s.puede("compa", "editar");
     case "operation": return (s.puede("tx", "ver") && actua("tx")) || cola("renta", "entrega", "firmar");
     case "ticket": return s.puede("evt", "ver") && actua("evt");
-    case "health_report": return cola("salud");
     default: return false;
   }
 }
@@ -64,7 +63,6 @@ export const claveReservada = (tpl: string) => CLAVE_RESERVADA.test(tpl);
    para la lista de Colas y la auditoría. `q`: el alias de queue_items. */
 export const CASO_DE_COLA = (q: string) => `coalesce(case
   when ${q}.queue in ('sop', 'cuidado', 'salir', 'estafa') then (select ${CASO_DELICADO("hr.operation_id", "hr.business_id")} from help_requests hr where hr.id = entero_o_nulo(${q}.subject_id))
-  when ${q}.queue = 'salud' then true
   when ${q}.queue = 'ticket' then (select ${SOPORTE_DELICADO("kr")} from support_cases kr where kr.id = entero_o_nulo(${q}.subject_id))
   when ${q}.queue = 'disputa' then (select ${CASO_DELICADO("dr.operation_id", "dr.business_id")} from disputes dr where dr.id = entero_o_nulo(${q}.subject_id))
   when ${q}.queue = 'chat' and ${q}.subject_kind <> 'dm_thread' then hilo_reservado(entero_o_nulo(${q}.subject_id))
@@ -127,7 +125,6 @@ export const OPERACION_DE_LA_ALERTA = (a: string) => `case
     when ${a}.subject_id ~ '^(seg-anuncio-op|abierto|entrega|encargo|listo|reco_|cita|visita|recoger|mesa|sobra|tope|alc-vuelta|cancelacion:drive-vivo-):?[0-9]{1,18}$' or (${a}.kind in ('visit_stuck', 'hold_stuck') and ${a}.subject_id ~ '^disputa:[0-9]{1,18}$') then ${N_DE(a)}
     ${OPERACION_DEL_REPARTO(a)}
     ${OPERACION_FUERA_DE_SESION(a)}
-    when ${a}.subject_id ~ '^(reclamo:|drive-reclamo-)[0-9]{1,18}$' then operacion_del_reclamo(${N_DE(a)})
     when ${a}.subject_id ~ '^rebaja:[0-9]{1,18}$' then (select hb.operation_id from help_requests hb where hb.id = ${N_DE(a)})
     when ${a}.subject_id ~ '^(plan|plan-visita|espera):[0-9]{1,18}(:|$)' then (select ps.operation_id from plan_subscriptions ps where ps.id = split_part(${a}.subject_id, ':', 2)::bigint)
     when ${a}.subject_id ~ '^deuda:[0-9]{1,18}$' then (select u.operation_id from refund_dues u where u.id = ${N_DE(a)}) end`;
@@ -182,7 +179,6 @@ export const AUDITORIA_DELICADA = (a: string) => `(coalesce(case ${a}.target_kin
   when 'support_case' then (select bool_or(${SOPORTE_DELICADO("ka")}) from support_cases ka where ka.number = ${a}.target_id or ka.id = entero_o_nulo(${a}.target_id))
   when 'dispute' then (select ${CASO_DELICADO("coalesce(da.operation_id, (select dl.operation_id from leg_charges dl where dl.id = da.leg_charge_id))", "da.business_id")} from disputes da where da.id = entero_o_nulo(${a}.target_id))
   when 'chat_thread' then hilo_reservado(entero_o_nulo(${a}.target_id))
-  when 'health_report' then true
   when 'compa_conversation' then (select bool_or(compa_conversacion_reservada_equipo(ca.id)) from compa_conversations ca where ca.number = ${a}.target_id or ca.id = entero_o_nulo(${a}.target_id))
   when 'case' then (select ${CASO_DE_COLA("qa")} or (${NEGOCIO_DELICADO("qa.business_id")} and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar')) from queue_items qa where qa.id = entero_o_nulo(${a}.target_id))
   when 'business' then ((coalesce(${a}.after, '{}'::jsonb) ?| array['cita', 'numero', 'num', 'pedido', 'orden', 'envio', 'reserva', 'renta', 'visita', 'apartado', 'solicitud', 'operacion', 'inscripcion'] or coalesce(${a}.before, '{}'::jsonb) ?| array['cita', 'numero', 'num', 'pedido', 'orden', 'envio', 'reserva', 'renta', 'visita', 'apartado', 'solicitud', 'operacion', 'inscripcion'] or ${a}.after->>'detalle' is not null) and ${NEGOCIO_DELICADO(`${a}.target_id`)})

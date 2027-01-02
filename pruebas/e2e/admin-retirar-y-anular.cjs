@@ -148,14 +148,13 @@ const negocio = async (n, cat = 'NEG-FOOD', st = 'active') => { const id = `ra-$
     await a.aviso.avisarComisionesAnuladas(); await a.aviso.avisarComisionesAnuladas(id);
     const mios = avisos.filter((z) => z.t === 'biz_comision_anulada' && z.o.ref[1] === `anulada:${id}`);
     ok(mios.filter((z) => z.bz === N1).length === 1 && !mios.some((z) => z.bz === N2), 'al que recibió el aviso le llega una vez que ya no cambia (el acto y el barrido); al otro, nada');
-    const v = mios.find((z) => z.bz === N1)?.v; ok(v && v.antes === `${(hoy.bp / 100).toLocaleString('en-US')} %` && v.tipo.es === 'rentas' && v.tipo.en === 'rentals' && /^\d{1,2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) \d{4}$/.test(v.fecha.es) && /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}$/.test(v.fecha.en), 'con el tipo, la fecha y la comisión que sigue');
+    const v = mios.find((z) => z.bz === N1)?.v; ok(v && v.antes === `${(hoy.bp / 100).toLocaleString('en-US')} %` && v.tipo.es === 'rentas' && v.tipo.en === 'rentals' && /^\d\d\/\d\d\/\d{4}$/.test(v.fecha.es) && v.fecha.en !== undefined, 'con el tipo, la fecha y la comisión que sigue');
     const tpl = await q1(`select title, body from notif_templates where key = 'biz_comision_anulada'`);
     ok(tpl && ['es', 'en'].every((l) => tpl.title[l] && ['{negocio}', '{tipo}', '{antes}', '{fecha}'].every((w) => tpl.body[l].includes(w))), 'la plantilla, ES/EN, con sus datos');
     const antes = avisos.length; await a.aviso.avisarCambiosDeComision({ fuente: 'fee', id }); ok(avisos.length === antes, 'una anulada ya no se anuncia');
     // B1 · Vuelta atrás: la versión anterior de la app no conoce voided_at. El día en que iba a regir, su consulta (sin ese filtro) da la de hoy, no la anulada.
     const g = await q1(`select effective_from = 'infinity' as nunca, voided_from is not null and voided_from > now() + interval '29 days' as suya, to_char(voided_from at time zone 'America/New_York', 'DD/MM/YYYY') as era from fee_rules where id = $1`, [id]);
-    const [dd, mm, aa] = g.era.split('/'), era = `${Number(dd)} ${'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[mm - 1]} ${aa}`; // «3 ene 2027»
-    ok(g.nunca && g.suya && v?.fecha.es === era, 'anulada: su fecha pasa a nunca, la original queda guardada y es la que dice el aviso');
+    ok(g.nunca && g.suya && v?.fecha.es === g.era, 'anulada: su fecha pasa a nunca, la original queda guardada y es la que dice el aviso');
     ok((await q1(`select rate_bp as bp from fee_rules where kind = 'renta' and effective_from <= now() + interval '400 days' and reason not like 'prueba pantalla%' order by effective_from desc, fee_rules.id desc limit 1`)).bp === hoy.bp, `la versión anterior, pasada la fecha, cobraría ${hoy.bp / 100} %, no 30 %`);
     ok(await a.cobros.comision(db, 'renta', 10000) === hoy.bp, 'la app cobra la de hoy');
     // B2 · A menos de un minuto de su fecha ya no se anula: lo dice la acción y lo exige la base. Con la misma tasa de hoy, para que no cambie nada si llega a regir.

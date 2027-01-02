@@ -24,8 +24,6 @@ type Quien = "primera" | "segunda" | "persona" | "propina";
 type Cobro = { ok: true; monto: number } | { ok: false; msg: Bi; camino?: true; cambio?: true; tarjeta?: true };
 class NoCuadra extends Error {}
 
-/* Un «no» del banco al cobro del reloj que todavía no movió el resto. Una sola condición: con ella el barrido lo aplica y con ella se espera antes de anotar otro intento. Lo que no llegó al banco no es un «no». */
-const NO_SIN_APLICAR = `(i.purpose = 'resto' and i.status = 'failed' and coalesce(i.last_error, '') not in ('sin_mandar', 'nunca_llego', 'devuelto') and (i.detail->>'quien' = 'primera' and e.resto = 'por_cobrar' or i.detail->>'quien' = 'segunda' and e.resto = 'fallo'))`;
 /* ── Cobrar el resto ── Con la operación tomada se decide y se anota en la misma transacción. */
 async function empezar(numero: string, quien: Exclude<Quien, "propina">, x: { userId?: string; pm?: string; visto?: number } = {}): Promise<{ a: Intencion } | { r: Cobro } | null> {
   const CF = await import("./cobro-fuera"), s0 = await leerSuelta(numero);
@@ -48,8 +46,6 @@ async function empezar(numero: string, quien: Exclude<Quien, "propina">, x: { us
       // Se mira otra vez con la fila tomada: el cambio o el pago a mano pudieron llegar antes. Nunca sin su aviso de antes.
       const toca = (await c.query<{ si: boolean }>(`select case when $2 = 'primera' then e.resto = 'por_cobrar' and e.plazo_at <= now() and e.resto_avisado_at <= now() - make_interval(hours => cfg_int('catering_resto_aviso_h')) else e.resto = 'fallo' and e.resto_hasta <= now() end as si from catering_eventos e where e.operation_id = $1::bigint`, [s.id, quien])).rows[0]!.si;
       if (!toca) return null;
-      // El banco ya dijo que no y todavía no se aplica (aplicarNo): primero eso. En la misma mirada, lo que otra vuelta dejó en camino: lo termina ella o el barrido.
-      if ((await c.query(`select 1 from offsession_charges i join catering_eventos e on e.operation_id = i.operation_id where i.kind = 'catering' and i.ref_id = $1 and (i.status = 'pending' or ${NO_SIN_APLICAR}) limit 1`, [s.id])).rowCount) return null;
     }
     const pm = x.pm ?? s.pm;
     if (!T.cuenta || !(await puedeCobrarNuevo({ negocio: s.biz }, c)).ok) return { r: no("El negocio no puede cobrar ahora. Escríbele por Mensajes; no se cobró nada.", "The business can’t take payments right now. Write them in Messages; nothing was charged.") };
@@ -298,10 +294,9 @@ export async function barrerCatering(numero: string | null = null): Promise<void
     const gratis: Bi = s.aTiempo ? { es: ` Puedes cambiar o cancelar gratis hasta el ${hasta.es}.`, en: ` You can change or cancel for free until ${hasta.en}.` } : { es: "", en: "" };
     if (await alCliente(s, "cat_resto_aviso", { monto: usd(s.total - s.pagado), cuando: cuando(dia, s.tz), gratis }, `cat_resto_aviso:${s.num}:${s.total}:${s.plazo}`)) await qAcceso(SIS, `update catering_eventos e set resto_avisado_at = now() from operations o where o.id = e.operation_id and e.operation_id = $1::bigint and e.resto = 'por_cobrar' and e.resto_avisado_at is null and o.total_cents = $2`, [x.id, s.total]);
   });
-  // Un «no» del banco que quedó sin aplicar (el proceso se cortó) va antes que otro intento. Se pide como el sistema: sin decir quién pide, la base no enseña el evento y nadie lo aplicaría.
-  // Por tandas: uno que todavía no se puede cerrar (el depósito sin confirmar) no tapa a los demás.
-  await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ id: string; num: string }>(SIS, `select i.id::text, i.detail->>'numero' as num from offsession_charges i join catering_eventos e on e.operation_id = i.operation_id where i.kind = 'catering' and ${NO_SIN_APLICAR}
-      and ($1::text is null or i.detail->>'numero' = $1) and not (i.id = any($2::bigint[])) order by i.id limit 50`, [numero, vistos])).rows, (x) => x.num, (x) => aplicarNo(x.num, x.id), { clave: (x) => x.id });
+  // Un «no» del banco que quedó sin aplicar (el proceso se cortó) va antes que otro intento.
+  for (const f of (await db().query<{ id: string; num: string }>(`select i.id::text, i.detail->>'numero' as num from offsession_charges i join catering_eventos e on e.operation_id = i.operation_id where i.kind = 'catering' and i.purpose = 'resto' and i.status = 'failed' and i.last_error not in ('sin_mandar', 'nunca_llego', 'devuelto')
+      and (i.detail->>'quien' = 'primera' and e.resto = 'por_cobrar' or i.detail->>'quien' = 'segunda' and e.resto = 'fallo') and ($1::text is null or i.detail->>'numero' = $1) order by i.id limit 50`, [numero])).rows) await B.cada([f], (x) => x.num, (x) => aplicarNo(x.num, x.id));
   const cobrar = async (num: string, quien: "primera" | "segunda") => { const e = await empezar(num, quien); if (e && "a" in e) await terminar(e.a); };
   await tanda(`o.status = 'confirmed' and o.scheduled_at > now() and e.resto = 'por_cobrar' and e.plazo_at <= now() and e.resto_avisado_at <= now() - make_interval(hours => cfg_int('catering_resto_aviso_h'))`, (x) => cobrar(x.num, "primera"));
   await tanda(`o.status = 'confirmed' and o.scheduled_at > now() and e.resto = 'fallo' and e.resto_hasta <= now()`, (x) => cobrar(x.num, "segunda"));

@@ -1,4 +1,3 @@
-import { yaEraDeOtro } from "./de-quien";
 import { soloCobros } from "./aviso-dinero";
 import { notaLinea } from "./nota-linea";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
@@ -808,7 +807,6 @@ export type EvpPanelV = {
 export async function evpPanel(negocio: string, numero: string): Promise<EvpPanelV | null> {
   if (!NUM_EP.test(numero)) return null;
   await vencerEvp({ negocio, numero });
-  if (await yaEraDeOtro(negocio, numero)) return null;
   const o = await leerEvpComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const [Q, E, A, P, T, H, aj, cfg] = await Promise.all([

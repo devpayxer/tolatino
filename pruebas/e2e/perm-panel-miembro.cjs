@@ -202,8 +202,6 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     // ── 3 · El dueño, sin cambios ──
     const c3 = await b.newContext(M), m3 = await c3.newPage(); watch(m3, 'dueno-390');
     await entrar(m3, DUENO);
-    // /panel abre el último negocio que abriste (lib/panel.ts): otra prueba puede haberle dejado otro negocio a este dueño. Aquí el último es BIZ.
-    sql(`update business_members set panel_visto_at = now() where business_id = '${BIZ}' and user_id = (select id from users where phone = '+1${DUENO}')`);
     await m3.goto(B + '/panel'); await m3.waitForURL('**' + P);
     await m3.locator('text=FUERZA DEL PERFIL').first().waitFor(); await dormir(400);
     ok(true, 'dueño: /panel aterriza en Tu página con FUERZA DEL PERFIL');

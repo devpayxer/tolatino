@@ -27,8 +27,7 @@ export const filaViaje = (v: Vi) => (it: Vi["top"][number]): FilaD => { const { 
 export function ViTabL({ v, desk }: { v: Vi; desk: boolean }) {
   const { E2, tp } = v, d = viDatos(v), peajes = tp.servicios.length > 0 && tp.servicios.every((s) => s.inc.some((z) => /peaje|toll/i.test(`${z.es} ${z.en}`)));
   return <div className="lcs-fotos"><PestServicio pantalla={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} es={v.es} secs={v.secs.map((s) => ({ title: s.title, items: s.items.map(filaViaje(v)) }))}
-    despues={<PieServ es={v.es} leg={peajes ? E2("El precio es cerrado: incluye los peajes.", "The price is fixed: it includes tolls.") : tp.servicios.length > 0 && tp.servicios.every((s) => s.k === "caja") ? E2("El precio es cerrado: incluye lo que dice cada caja.", "The price is fixed: it includes what each box lists.")
-      : tp.servicios.some((s) => s.k === "caja") ? E2("El precio es cerrado: incluye lo que dice cada servicio.", "The price is fixed: it includes what each service lists.") : E2("El precio es cerrado: incluye lo que dice cada viaje.", "The price is fixed: it includes what each trip lists.")} notas={[...(v.pro ? [] : [viNota(v)]), ...v.notes.map(([, t]) => t)]} d={{ pasos: [], facts: d.facts.filter(([ic]) => (v.pro ? ic !== "dollar" : ic === "shield")) }} />} /></div>;
+    despues={<PieServ es={v.es} leg={peajes ? E2("El precio es cerrado: incluye los peajes.", "The price is fixed: it includes tolls.") : E2("El precio es cerrado: incluye lo que dice cada viaje.", "The price is fixed: it includes what each trip lists.")} notas={[...(v.pro ? [] : [viNota(v)]), ...v.notes.map(([, t]) => t)]} d={{ pasos: [], facts: d.facts.filter(([ic]) => (v.pro ? ic !== "dollar" : ic === "shield")) }} />} /></div>;
 }
 
 export function ViHojaL({ v }: { v: Vi }) {

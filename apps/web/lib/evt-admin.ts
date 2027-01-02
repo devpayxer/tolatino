@@ -8,7 +8,6 @@ import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuandoBi, SENAL_L_UI, type Bi } from "./evt-comun";
 import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
-import { diaBi } from "./dos-idiomas";
 
 /* 6j · Super Admin › Eventos y boletos completo (fase6-eventos.md §4 6j; admin-dashboard ADM-EVT L174–186, L74, L291):
    - Cupos y venta de UNA fecha en la ficha del evento: cada tipo de boleto, mesa y el aforo del día con lo vendido, apartado y lo que queda;
@@ -160,20 +159,19 @@ export async function extenderVenta(s: Staff, fechaId: string, hasta: "doors" | 
     // 30 nov (0260) · Ni extender la venta de un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, f.biz)) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
     if (f.st !== "scheduled" || !["live", "paused"].includes(f.est) || f.empezo) return no("Solo una fecha que no ha empezado de un evento publicado.");
-    const x = (await c.query<{ antes: string; nueva: string; mas: boolean; antesY: string; antesT: string; nuevaY: string; nuevaT: string }>(
+    const x = (await c.query<{ antes: string; nueva: string; mas: boolean; antesH: string; nuevaH: string }>(
       `select bol_venta_hasta(e, d)::text as antes, (case $2 when 'doors' then d.doors_at else d.starts_at end)::text as nueva,
               (case $2 when 'doors' then d.doors_at else d.starts_at end) > bol_venta_hasta(e, d) as mas,
-              to_char(bol_venta_hasta(e, d) at time zone ci.timezone, 'YYYY-MM-DD') as "antesY", to_char(bol_venta_hasta(e, d) at time zone ci.timezone, 'FMHH12:MI AM') as "antesT",
-              to_char((case $2 when 'doors' then d.doors_at else d.starts_at end) at time zone ci.timezone, 'YYYY-MM-DD') as "nuevaY", to_char((case $2 when 'doors' then d.doors_at else d.starts_at end) at time zone ci.timezone, 'FMHH12:MI AM') as "nuevaT"
+              to_char(bol_venta_hasta(e, d) at time zone ci.timezone, 'FMDD/FMMM FMHH12:MI AM') as "antesH",
+              to_char((case $2 when 'doors' then d.doors_at else d.starts_at end) at time zone ci.timezone, 'FMDD/FMMM FMHH12:MI AM') as "nuevaH"
          from event_dates d join events e on e.id = d.event_id join cities ci on ci.id = d.city_id where d.id = $1::bigint`, [fechaId, hasta])).rows[0]!;
     if (!x.mas) return no("La venta ya cierra a esa hora o más tarde.");
-    const antesH = { es: `${diaBi(x.antesY).es} ${x.antesT}`, en: `${diaBi(x.antesY).en} ${x.antesT}` }, nuevaH = { es: `${diaBi(x.nuevaY).es} ${x.nuevaT}`, en: `${diaBi(x.nuevaY).en} ${x.nuevaT}` };
     await c.query(`update event_dates set sales_extended_until = case $2 when 'doors' then doors_at else starts_at end, updated_at = now() where id = $1::bigint`, [fechaId, hasta]);
-    const que = `la venta en línea cierra ${hasta === "doors" ? "al abrir las puertas" : "al empezar"} (${nuevaH.es}; antes ${antesH.es})`;
-    const queEn = `online sales close ${hasta === "doors" ? "when doors open" : "when it starts"} (${nuevaH.en}; before ${antesH.en})`;
+    const que = `la venta en línea cierra ${hasta === "doors" ? "al abrir las puertas" : "al empezar"} (${x.nuevaH}; antes ${x.antesH})`;
+    const queEn = `online sales close ${hasta === "doors" ? "when doors open" : "when it starts"} (${x.nuevaH}; before ${x.antesH})`;
     await c.query(`insert into event_changes (event_id, event_date_id, city_id, kind, before, after, reason_key, note, by_user, by_kind) values ($1::bigint, $2::bigint, $3, 'sales_extended', $4, $5, 'admin', $6, $7, 'admin')`,
       [f.eid, fechaId, f.city, JSON.stringify({ hasta: x.antes }), JSON.stringify({ hasta: x.nueva, que: { es: que, en: queEn } }), m, s.id]);
-    await auditar(c, { actor: s.id, action: "evento.venta.extender", targetKind: "event", targetId: f.eid, city: f.city, before: { venta_hasta: antesH.es }, after: { venta_hasta: nuevaH.es, fecha: f.dia }, reason: m });
+    await auditar(c, { actor: s.id, action: "evento.venta.extender", targetKind: "event", targetId: f.eid, city: f.city, before: { venta_hasta: x.antesH }, after: { venta_hasta: x.nuevaH, fecha: f.dia }, reason: m });
     return { ok: true, msg: `Venta extendida: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
   });
   if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });

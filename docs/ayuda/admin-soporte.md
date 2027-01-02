@@ -116,8 +116,7 @@ borró hace más de 30 días, los mensajes del caso dicen «(Se borró: la cuent
 En la cola «Ayuda con pedidos y citas», una ayuda con un **pedido de comida** que pide reposición tiene **Resolver y reponer**:
 crea un pedido nuevo de **$0** con esos platos (o todo el pedido si no le llegó), ya aceptado por el negocio y, si es delivery, con
 el Repartidor; el caso queda resuelto con tu respuesta y en la auditoría. Si el cliente pagó en la app, **Resolver y devolver**
-devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Si el negocio cambió de dueño después de esa venta, no se repone: se devuelve; y un
-«Sí fui» de una visita que atendió otro dueño lo decide el equipo. Una ayuda tuya (la pidió tu cuenta o una
+devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Una ayuda tuya (la pidió tu cuenta o una
 que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resuelve otra persona del equipo.
 
 **La visita de un plan del hogar que no se dio** (la persona pidió que vuelvan) tiene **Resolver y poner otra visita**: queda puesta una semana
@@ -240,8 +239,7 @@ deleted more than 30 days ago, the case messages say "(Deleted: the account was 
 In the "Order and booking help" queue, a help request about a **food order** that asks for a replacement has **Resolve and replace**: it creates
 a new **$0** order with those dishes (or the whole order if it never arrived), already accepted by the business and, if it is delivery, with the
 Repartidor; the case is resolved with your reply and recorded in the audit log. If the customer paid in the app, **Resolve and refund** refunds
-their card up to what was charged (with the money permission). One replacement per request. If the business changed
-owners after that sale, it can't be replaced: it is refunded; and the team decides an “I was there” about a visit another owner handled. A help request of yours (from your account or one
+their card up to what was charged (with the money permission). One replacement per request. A help request of yours (from your account or one
 To'Latino merged into yours, or the order is yours) shows no buttons: another team member resolves it.
 
 **A home plan visit that did not happen** (the person asked them to come back) has **Resolve and set another visit**: it is set for one week after the

@@ -16,9 +16,7 @@ const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++
 const clic = async (l) => { let x = null; await espera(async () => (x = await vis(l)) && await x.isEnabled()); if (!x) throw new Error('no visible: ' + l + ' · la página dice: ' + (await texto(l.page())).slice(0, 400)); await x.click(); };
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
-// Lo que se sale de lado, en px; si hay, dice qué elemento (en WebKit no se puede mirar en la máquina de trabajo).
-const { desborde: quien, quieta } = require('../lib/desborde.cjs'); // al cambiar de pantalla la nueva entra deslizando 26 px (limpio/Pasos.tsx): se mide ya quieta
-const desborde = async (p) => { await quieta(p); const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
+const desborde = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const T0 = Date.now().toString(36), TAG = `[lco ${T0}]`, A = '5705550299', BB = '5705550288', FL = 'cliente.limpio';
 
 (async () => {

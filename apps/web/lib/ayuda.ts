@@ -6,9 +6,6 @@ import { NO_ESTABA_LISTO_SQL, NO_RECOGIDO_SQL } from "./pedido-tarde-comun";
 import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
 import { AYUDA_HORAS, AYUDA_VENCE, AYUDA_VENCIDA, horasAyudaAhora } from "./plazo-negocio";
-import { qAcceso } from "./acceso-db";
-import { pasarLoDeAntes } from "./ayuda-de-quien";
-import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { COLA_AYUDA_SQL } from "./colas";
 import { NADIE_ATENDIO } from "./ayuda-etapa";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -24,8 +21,8 @@ type Bi = { es: string; en: string };
 export type Motivo = "falta" | "equivocado" | "frio" | "danado" | "tarde" | "nollego" | "nolisto" | "pago" | "otro";
 export const MOTIVOS: Motivo[] = ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "nolisto", "pago", "otro"];
 export type Quiere = "reponer" | "devolver" | "avisar";
-export type ItemAyuda = { n: string; q: number; l?: string /* la línea del pedido, si se pidió por plato */ };
-export type ResA = { ok: true; numero?: string; alMomento?: boolean /* 1514 */ } | { ok: false; msg: Bi };
+export type ItemAyuda = { n: string; q: number };
+export type ResA = { ok: true; numero?: string } | { ok: false; msg: Bi };
 const no = (es: string, en: string): ResA => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyuda[]; wants: Quiere; body: string | null; status: "open" | "answered" | "escalated" | "resolved"; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; at: string; vence: string; porUsuario: boolean; plazoH: number;
@@ -55,9 +52,6 @@ export async function escalarVencidas() {
   const vencida = `status = 'open' and ${AYUDA_VENCIDA("")}
         and reason <> 'sifui' -- S-104 · al vencer, vale lo que dijo la persona (lib/cita-no-llego › barrerSiFui)
         and not (reason = 'noatendio' and exists (select 1 from operations o where o.id = help_requests.operation_id and ${NADIE_ATENDIO}))`;
-  // Lo que se pidió en el mismo momento en que cambiaba el dueño, o que alguien tenía tomado entonces: pasa al equipo en la vuelta siguiente, sin esperar a que venza.
-  const D = (await qAcceso<{ biz: string }>({ sistema: "ayuda" }, `select distinct h.business_id as biz from help_requests h join business_owner_changes k on k.business_id = h.business_id and k.at > now() - interval '30 days' where h.status = 'open' and ${AYUDA_DE_HOY()} is not true limit 20`)).rows;
-  for (const x of D) await tx((c) => pasarLoDeAntes(c, x.biz));
   const hay = await db().query(`select 1 from help_requests where ${vencida} limit 1`);
   if (!hay.rowCount) return;
   await tx(async (c) => {
@@ -86,10 +80,9 @@ export async function ayudaDePedido(userId: string, numero: string) {
   const abierta = !r.puede && !r.noent && !r.norec; // S-89 · solo los motivos de uno que sigue abierto
   return { puede: (r.puede || r.nollego || r.noent || r.nolisto) && !a, soloNoListo: abierta && r.nolisto, tambienNoLlego: abierta && r.nollego, noRecogido: r.norec, noEntregado: r.noent, soloNoLlego: r.nollego && abierta && !r.nolisto, repone: r.delivery && !r.encargo && r.hecho, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: a ? a.plazoH : await horasAyudaAhora(r.negocio) };
 }
-export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string; foto?: string | null; platos?: unknown /* 1513 · Comida, plato por plato: lib/ayuda-platos.ts */ };
+export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string; foto?: string | null };
 const POR_PLATO = new Set(["falta", "equivocado", "frio", "danado"]);
 export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Promise<ResA> {
-  if (p?.platos !== undefined) return (await import("./ayuda-platos")).pedirPorPlatos(userId, numero, p);
   if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   const reason = String(p?.reason ?? "");
   if (!(MOTIVOS as string[]).includes(reason)) return no("Elige qué pasó.", "Choose what happened.");
@@ -131,7 +124,6 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
       `insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, items, wants, body) values ('H-' || nextval('help_request_number_seq'), $1, $2, $3, $4, $5, $7::jsonb, $8, $6)
        on conflict (operation_id) do nothing returning id::text, number`, [o.id, o.business_id, o.city_id, userId, reason, txt, JSON.stringify(items), wants]);
     if (!r.rows[0]) return no("Ya tienes una solicitud para este pedido.", "You already have a request for this order.");
-    await pasarLoDeAntes(c, o.business_id, o.id);
     if (foto) {
       const m = await c.query(`update media set owner_kind = 'help', owner_id = $1, sort = 0 where id = $2::uuid and uploaded_by = $3::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null`, [r.rows[0].id, foto, userId]);
       if (!m.rowCount) throw new Error("ayuda: la foto ya no se puede usar");
@@ -150,12 +142,6 @@ export async function pedirRevisionAyuda(userId: string, numero: string): Promis
     return { ok: true as const };
   });
 }
-/* 1514 · Lo mismo, con la solicitud ya tomada en la transacción de quien llama («¿Se resolvió?» «No»: lib/ayuda-momento.ts). */
-export async function pasarAlEquipo(c: import("pg").PoolClient, hid: string): Promise<void> {
-  const h = (await c.query<{ business_id: string; city_id: string }>(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user', updated_at = now() where id = $1::bigint and status = 'answered' returning business_id, city_id`, [hid])).rows[0];
-  if (!h) throw new Error("ayuda: la solicitud ya no está contestada");
-  await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, $2, $3, 'normal' on conflict do nothing`, [hid, h.business_id, h.city_id]);
-}
 
 /* ── El negocio ── */
 // S-73 · En la vista del equipo (solo lectura) lo que escribieron las dos partes no sale de aquí: se ve qué pasó, qué pide y en qué va. El texto se lee en Colas, con el caso.
@@ -164,11 +150,11 @@ export async function ayudasNegocio(negocio: string) {
   await escalarVencidas();
   return (await db().query<Ayuda & { num: string; quien: string }>(
     `select /* pantalla */ ${COLS}, o.number as num, coalesce(u.first_name, 'Cliente') as quien from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id
-      where h.business_id = $1 and h.status = 'open' and o.kind = 'order' and ${AYUDA_DE_HOY()} order by h.created_at limit 10`, [negocio])).rows.map(paraQuienMira);
+      where h.business_id = $1 and h.status = 'open' and o.kind = 'order' order by h.created_at limit 10`, [negocio])).rows.map(paraQuienMira);
 }
 export async function ayudaPanel(negocio: string, numero: string) {
   // P-2b · La foto, solo para el negocio (nunca para el equipo que mira su panel: la ve en Colas, con el caso) y con su plazo.
-  return (await db().query<Ayuda>(`select ${COLS}, case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then ${FOTO()} end as foto from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.business_id = $2 and ${AYUDA_DE_HOY()}`, [numero, negocio, soloLectura()])).rows.map(paraQuienMira)[0] ?? null;
+  return (await db().query<Ayuda>(`select ${COLS}, case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then ${FOTO()} end as foto from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and h.business_id = $2`, [numero, negocio, soloLectura()])).rows.map(paraQuienMira)[0] ?? null;
 }
 export async function responderAyuda(negocio: string, numero: string, texto: string, actorId: string, alGuardar?: AlGuardar): Promise<ResA> {
   const t = String(texto ?? "").trim();
@@ -177,7 +163,7 @@ export async function responderAyuda(negocio: string, numero: string, texto: str
   return txAuditada(alGuardar, async (c): Promise<ResA> => {
     const r = await c.query(
       `update help_requests h set status = 'answered', reply = $3, reply_at = now(), reply_by = $4, updated_at = now() from operations o
-        where o.id = h.operation_id and o.number = $1 and h.business_id = $2 and h.status = 'open' and ${AYUDA_DE_HOY()}`, [numero, negocio, t, actorId]);
+        where o.id = h.operation_id and o.number = $1 and h.business_id = $2 and h.status = 'open'`, [numero, negocio, t, actorId]);
     return r.rowCount ? { ok: true } : no("Esta solicitud ya cambió (pasó a To'Latino o ya respondiste).", "This request already changed (it went to To'Latino or you already replied).");
   });
 }
@@ -204,7 +190,7 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
             o.status = 'cancelled' or o.status = 'confirmed' and coalesce(o.stage, '') not in ('delivered', 'picked_up') as "sinEntregar", o.business_id as biz, o.city_id as city, o.user_id::text as uid,
             coalesce(o.mode, 'pickup') as mode, o.details as det, coalesce(d.prep_min, 20) as prep, o.is_test as test
        from help_requests h join operations o on o.id = h.operation_id left join delivery_settings d on d.business_id = o.business_id
-      where o.number = $1 and o.kind = 'order' and ($2::text is null or h.business_id = $2 and ${AYUDA_DE_HOY()}) for update of h`, [x.numero, x.negocio])).rows[0];
+      where o.number = $1 and o.kind = 'order' and ($2::text is null or h.business_id = $2) for update of h`, [x.numero, x.negocio])).rows[0];
   if (!h) return no("Esa solicitud no existe.", "That request does not exist.") as NoA;
   // P-2b · Reponer crea un pedido para HOY: un encargo no se repone así. Se devuelve el dinero o se acuerda otra fecha con un encargo nuevo.
   if (h.enc) return no("Un encargo no se repone para hoy: devuelve el dinero o acuerda con el cliente.", "A special order is not replaced for today: refund the money or settle it with the client.") as NoA;
@@ -214,10 +200,10 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
   if (x.por === "business" ? h.status !== "open" : !["open", "answered", "escalated"].includes(h.status)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.") as NoA;
   if (!POR_PLATO.has(h.reason) && h.reason !== "nollego") return no("Eso no se repone: contesta con un mensaje.", "That is not replaced: reply with a message.") as NoA;
   // Los platos: los de la solicitud (hasta lo que se pidió) o, si no le llegó, todo el pedido. El precio, $0.
-  const L = (await c.query<{ id: string; item: string | null; name: Bi; qty: number; options: unknown; nota: string | null; lb: number | null }>(
-    `select id::text, item_id::text as item, name, qty, options, instructions as nota, lb::float as lb from operation_lines where operation_id = $1::bigint order by operation_lines.id`, [h.op])).rows;
+  const L = (await c.query<{ item: string | null; name: Bi; qty: number; options: unknown; nota: string | null; lb: number | null }>(
+    `select item_id::text as item, name, qty, options, instructions as nota, lb::float as lb from operation_lines where operation_id = $1::bigint order by id`, [h.op])).rows;
   const sel = h.reason === "nollego" || !h.items?.length ? L.map((l) => ({ l, q: l.qty }))
-    : h.items.map((i) => { const l = L.find((y) => (i.l ? y.id === i.l : (y.name?.es ?? "") === i.n)); return l ? { l, q: Math.max(1, Math.min(l.qty, Math.round(Number(i.q) || 1))) } : null; }).filter((z): z is { l: (typeof L)[number]; q: number } => !!z);
+    : h.items.map((i) => { const l = L.find((y) => (y.name?.es ?? "") === i.n); return l ? { l, q: Math.max(1, Math.min(l.qty, Math.round(Number(i.q) || 1))) } : null; }).filter((z): z is { l: (typeof L)[number]; q: number } => !!z);
   if (!sel.length) return no("No encontramos esos platos en el pedido.", "We could not find those dishes in the order.") as NoA;
   const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
   const delivery = h.mode === "delivery" && !!h.det?.to;
@@ -257,12 +243,10 @@ export async function avisarRepuesto(numeroNuevo: string) {
 /* Avisos de la ayuda: al cliente cuando responden o se resuelve; al negocio cuando se abre. */
 export async function avisarAyuda(numeroPedido: string, tpl: "help_reply" | "help_done" | "biz_help") {
   const { avisar, avisarNegocio } = await import("./avisos");
-  const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; ph: number; deHoy: boolean; abierta: boolean }>(
-    `select ${AYUDA_DE_HOY()} as "deHoy", ${AYUDA_HORAS("h.")} as ph, h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente, h.status = 'open' as abierta from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id join users u on u.id = h.user_id where o.number = $1`, [numeroPedido])).rows[0];
+  const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; ph: number }>(
+    `select ${AYUDA_HORAS("h.")} as ph, h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id join users u on u.id = h.user_id where o.number = $1`, [numeroPedido])).rows[0];
   if (!h) return;
   // 9n-5 · {horas}/{hours}: el plazo que tiene de verdad (respond_by), para la plantilla que lo diga con el valor.
-  if (tpl === "biz_help" && !h.deHoy) return; // la atiende el equipo
-  if (tpl === "biz_help" && (!h.abierta || (await (await import("./ayuda-momento")).salioAlMomento(h.hnum)))) return; // 1514 · salió al momento, o volvió y el negocio ya tiene su aviso
   if (tpl === "biz_help") await avisarNegocio(h.biz, "biz_help", { cliente: h.cliente ?? { es: "Un cliente", en: "A customer" }, num: numeroPedido, horas: { es: horasTxt(h.ph, true), en: horasTxt(h.ph, false) }, hours: horasTxt(h.ph, false) }, { href: `/panel/${h.biz}/hoy?det=ped:${numeroPedido}`, ref: ["help", h.hnum] });
   else await avisar(h.uid, tpl, { negocio: h.negocio, num: h.hnum }, { href: `/pedido/${numeroPedido}`, ref: ["help", h.hnum] });
 }

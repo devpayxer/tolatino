@@ -191,8 +191,8 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || o.det?.rubro !== "auto" || !["in", "est", "work", "xtra"].includes(o.detail ?? "")) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     const freno = await frenoPorReclamo(c, o.id, "eta"); if (freno) return { ok: false, msg: freno }; // S-85
-    const nuevo = cuando ? (await c.query<{ iso: string | null; ok: boolean; hora: string; ymd: string; hoy: boolean }>(
-      `select t::text as iso, (t > now() and t < now() + interval '14 days') as ok, to_char(t at time zone $3, 'FMHH12:MI AM') as hora, to_char(t at time zone $3, 'YYYY-MM-DD') as ymd,
+    const nuevo = cuando ? (await c.query<{ iso: string | null; ok: boolean; hora: string; dia_es: string; dia_en: string; ymd: string; hoy: boolean }>(
+      `select t::text as iso, (t > now() and t < now() + interval '14 days') as ok, to_char(t at time zone $3, 'FMHH12:MI AM') as hora, to_char(t at time zone $3, 'FMDD/FMMM') as dia_es, to_char(t at time zone $3, 'FMMM/FMDD') as dia_en, to_char(t at time zone $3, 'YYYY-MM-DD') as ymd,
               (t at time zone $3)::date = (now() at time zone $3)::date as hoy
          from (select (($1::date + make_interval(mins => $2::int)) at time zone $3) as t) x`, [cuando.ymd, cuando.m, o.tz])).rows[0]! : null;
     if (nuevo && !nuevo.ok) return no("Pon una hora que todavía no pasó, dentro de los próximos 14 días.", "Pick a time that has not passed yet, within the next 14 days.");
@@ -200,7 +200,7 @@ export async function citaEta(negocio: string, numero: string, cuando: { ymd: st
     const valor = nuevo ? (await c.query<{ v: string }>(`select (extract(epoch from $1::timestamptz))::bigint::text as v`, [nuevo.iso])).rows[0]!.v : null;
     if (valor === antes.v) return { ok: true }; // la misma hora: nada cambia, nada se avisa
     await c.query(`update operations set ready_at = $2::timestamptz, updated_at = now() where id = $1::bigint`, [o.id, nuevo?.iso ?? null]);
-    await ev(c, o.id, nuevo ? "eta_set" : "eta_cleared", "member", actorId, nuevo ? { es: `Listo aprox. ${nuevo.hoy ? "" : `${diaBi(nuevo.ymd).es} `}${nuevo.hora}`, en: `Ready about ${nuevo.hoy ? "" : `${diaBi(nuevo.ymd).en} `}${nuevo.hora}` } : { es: "Quitó el «Listo aprox.»", en: "Removed “Ready about”" });
+    await ev(c, o.id, nuevo ? "eta_set" : "eta_cleared", "member", actorId, nuevo ? { es: `Listo aprox. ${nuevo.hoy ? "" : `${nuevo.dia_es} `}${nuevo.hora}`, en: `Ready about ${nuevo.hoy ? "" : `${nuevo.dia_en} `}${nuevo.hora}` } : { es: "Quitó el «Listo aprox.»", en: "Removed “Ready about”" });
     if (nuevo && antes.n < ETA_AVISOS) {
       await c.query(`update operations set details = details || jsonb_build_object('eta_n', $2::int) where id = $1::bigint`, [o.id, antes.n + 1]);
       // La llave lleva el número de aviso (revisión de D, hallazgo 4): volver a una hora ya avisada (3:00 → 5:00 → 3:00) sí avisa; un reintento de la

@@ -4,8 +4,8 @@
    atención / No llegó / Terminada · cobrar; aceptar el cambio que pide el cliente); Clientes › Citas con filtros. */
 import { abrirTelefono } from "@/lib/nativo/senal";
 import { dePedido } from "@/lib/palabra-pedido";
-import type { GarantiaDeAntes, NotaGarantia } from "@/lib/garantia-reclamo";
-import { cubreTexto, fechaGarantia, textoGarantia } from "@/lib/garantia-texto";
+import type { NotaGarantia } from "@/lib/garantia-reclamo";
+import { textoGarantia } from "@/lib/garantia-texto";
 import { direccionDe } from "@/app/_buscar/ir";
 import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { hayDelMes } from "@/lib/ayuda-plan-txt";
@@ -45,7 +45,7 @@ import { depVuelve, MOTIVOS_ENTRAR, type MotivoEntrar } from "@/lib/no-pude-entr
 import { subirFoto } from "@/lib/subir-foto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
-export type CitasData = { urg?: PausaUrg; fila?: import("@/lib/salud-fila-comun").FilaConsultorio | null; espera?: { ymd: string; n: number }[]; apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; aptGuarda?: import("@/lib/sin-recoger").Guarda | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; deAntes?: GarantiaDeAntes | null; seg?: SeguridadCita | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; revisa?: boolean /* To'Latino revisa el anuncio de esta visita */; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
+export type CitasData = { urg?: PausaUrg; fila?: import("@/lib/salud-fila-comun").FilaConsultorio | null; espera?: { ymd: string; n: number }[]; apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; aptGuarda?: import("@/lib/sin-recoger").Guarda | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; seg?: SeguridadCita | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; revisa?: boolean /* To'Latino revisa el anuncio de esta visita */; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "sehizo" | "nosehizo" | "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie" | "deshacer";
 export const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -443,17 +443,8 @@ function asignarCita(c: Ctx, x: CitaPanel): Bloque[] {
 }
 
 /* Detalle de una cita (detBlocks k='cita'). */
-/* 2 ene (OC) · Un trabajo terminado antes de que este negocio cambiara de dueño, con su garantía vigente: qué se hizo, cuándo y hasta cuándo cubre. */
-function garantiaDeAntesDet(c: Ctx, g: GarantiaDeAntes): Sec {
-  const { E2, es } = c;
-  return { ed: null, blocks: [{ type: "head", eye: E2("GARANTÍA VIGENTE", "WARRANTY IN FORCE"), t: `${E2("Cita", "Booking")} #${g.numero}`, s: es ? g.svc.es : g.svc.en || g.svc.es, onBack: c.closeDet },
-    { type: "kv", items: [{ k: E2("SE TERMINÓ", "FINISHED"), v: fechaGarantia(g.hecho, es) }, { k: E2("CUBRE HASTA", "COVERED UNTIL"), v: fechaGarantia(g.hasta, es) }] },
-    { type: "note", tone: "info", icon: "shield", t: `${E2("Garantía: ", "Warranty: ")}${cubreTexto(es, { ...g, millas: null })}` },
-    { type: "note", tone: "info", icon: "info", t: E2("Este trabajo se terminó con el dueño anterior. Ves lo que hace falta para cumplir la garantía.", "This job was finished under the previous owner. You see what you need to honor the warranty.") }] };
-}
 export function citaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.det;
-  if (!x && c.citas?.deAntes) return garantiaDeAntesDet(c, c.citas.deAntes);
   if (!x) return { blocks: [{ type: "head", t: E2("Cita no encontrada", "Booking not found"), onBack: c.closeDet }, { type: "empty", icon: "calendar", t: E2("Esa cita no existe", "That booking does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), who = { numero: x.numero, who: x.who }, n = x.who.split(" ")[0];
   // La cita que nació de una urgencia dice una sola ventana: la de llegada (of.win), la misma de «FRANJA»; las demás, su duración.

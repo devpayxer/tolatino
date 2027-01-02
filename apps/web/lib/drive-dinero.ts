@@ -432,13 +432,6 @@ export async function anotarAbsorbidoAyuda(): Promise<number> {
         and not exists (select 1 from refunds r2 where r2.status = 'pending' and r2.idem_key like 'drive-ayuda-%' and regexp_replace(r2.idem_key, '-p[0-9]+$', '') = x.llave)`)).rowCount ?? 0;
 }
 
-/* 1515 · Lo que To'Latino le repuso a un negocio por un reclamo ganado que fue culpa de DoorDash: un gasto que se le pide. Con llave propia, aparte de la de Ayuda: el crédito que DoorDash dé por ella no
-   vuelve otra vez al negocio, que ya está completo. */
-export async function anotarReclamoDoorDash(c: Q, x: { entrega: string; reclamo: string; centavos: number; actorId: string; nota: string }): Promise<void> {
-  await c.query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'absorbed', $2, $3, 'staff', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint`,
-    [x.entrega, x.centavos, `drive-reclamo-${x.reclamo}`, x.actorId, x.nota.slice(0, 200)]);
-}
-
 /* Un crédito de DoorDash por una entrega ya cerrada (su reporte o soporte; 9dd-3/9dd-6 lo conectan): al libro, con su referencia. Si la entrega llegó y
    To'Latino ya devolvió al cliente por culpa del Dasher, o si el Dasher la PERDIÓ (§4.8, M7: el negocio pagó la entrega y To'Latino devolvió al
    cliente), lo que el negocio cubrió de su bolsillo se le devuelve (una transferencia, devolverAlNegocio: N menos lo ya devuelto). En lo demás (vuelta,

@@ -225,8 +225,6 @@ const ADM = '5705550199';
        values ('n9u2-${RUN}', 'n9u2-${RUN}', md5('${RUN}') || md5('${RUN}y'), 'ejemplo.com', 'PASS', 'PASS', 'FAIL', 'PASS', 'rechazado', 'spam', 'hzl', '${UA}')`);
     R(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method, status, pause_reason)
        values (${LEG}, '${NEG.id}', '${UA}', 'hzl', 1, 5000, 1, 1, 600, 1, current_date, current_date, current_date, 'pm_sim_n9u2_${RUN}', 'paused', 'negocio')`);
-    // 1514 · Una ayuda de Comida que no salió al momento: la causa y el plazo del negocio no salen en el archivo de la persona.
-    R(`insert into instant_refunds (help_id, operation_id, business_id, user_id, city_id, amount_cents, state, why) values (-${LEG}, ${LEG}, '${NEG.id}', '${UA}', 'hzl', 500, 'no', 'veces')`);
     // Por fila: el reclamo rechazado (sale) y el aprobado (nota interna del equipo al aplicar: no sale).
     T['claims.reason (rechazado)'] = tag('CRR'); T['claims.reason (aprobado)'] = tag('CRA');
     R(`insert into claims (business_id, user_id, city_id, role, method, call_phone, call_verified_at, status, reason, note, decided_at) values

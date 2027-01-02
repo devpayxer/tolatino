@@ -4,7 +4,7 @@
 // Cada cosa se comprueba en la base. Deja el interruptor como estaba, y sus negocios quedan cerrados. Uso: node pruebas/e2e/ayuda-negocio-limpio.cjs
 const ENT = require('../lib/entorno.cjs'), { medios } = require('../lib/negocio-nuevo.cjs'); // medios: aquí no hay nginx que sirva las fotos
 const { chromium } = require('playwright'); const { execSync } = require('child_process'), crypto = require('crypto');
-const { hidratado } = require('../lib/hidratado.cjs'), { cargar } = require('../lib/ts-servidor.cjs'), { telefonoLibre } = require('../lib/telefono-libre.cjs');
+const { cargar } = require('../lib/ts-servidor.cjs'), { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const B = ENT.B, OUT = ENT.S + '/cap/', FP = ENT.rec('fotos') + '/', FL = 'cliente.limpio', ID = crypto.randomBytes(3).toString('hex');
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -18,7 +18,6 @@ const clic = async (l) => { let x = null; await espera(async () => (x = await vi
 // 31 dic · Los datos de la página traen la hora en milisegundos (13 cifras) y a veces lleva un «4242» (pasó a las 09:49:02.42 UTC). Se quita solo ese
 // número entero, a menos de un día de ahora: una tarjeta tiene 16 cifras y va igual si aparece.
 const sinReloj = (t) => t.replace(/(?<!\d)\d{13}(?!\d)/g, (x) => (Math.abs(+x - Date.now()) < 864e5 ? '' : x));
-const caja = (p) => hidratado(p.getByRole('textbox', { name: 'Escríbele a El Compa' })); // lo escrito antes de que React conecte la caja se pierde, y «Enviar» se queda apagado
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia tu cuenta lo revisa una persona.';
 
@@ -56,16 +55,16 @@ const IA = 'El Compa es una IA y puede equivocarse. Lo que mueve dinero o cambia
     for (const p of [o, od]) {
       await p.goto(`${B}/soporte/compa`); await clic(p.getByText('Mi cuenta', { exact: true }).last()); ok(await contiene(p, 'Alguien entró a mi cuenta') && !(await texto(p)).includes('Un pago o cobro'), 'al escoger, las opciones se van y quedan las que siguen');
       for (const [dicho, malo] of [['mi tarjeta es 4242 4242 4242 4242', /4242/], ['mi contraseña es Sol#Luna y mi pedido es 12345678', /Sol#Luna|12345678/], ['pago 4242 4242 4242 4242 quiero hablar con una persona', /4242/]]) {
-        await p.goto(`${B}/soporte/compa`); await (await caja(p)).fill(dicho); await clic(btn(p, 'Enviar'));
+        await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill(dicho); await clic(btn(p, 'Enviar'));
         ok(await contiene(p, 'No compartas eso aquí') && await contiene(p, '[tapado]') && !malo.test(sinReloj(await p.evaluate(() => document.body.textContent))), 'lo que no se comparte: avisa, y no queda en la página');
         if (/^mi tarjeta/.test(dicho)) ok(await p.locator('.lc-cp-m').innerText().then((z) => !/Según el centro de ayuda/i.test(z) && z.trim().endsWith('Nunca te lo pedimos.')), 'y solo el aviso: sin un trozo de artículo');
         if (/persona/.test(dicho)) ok(await contiene(p, 'Tu caso pasó a Soporte') && await p.locator('details').count() === 1 && /\[tapado\]/.test(await p.locator('details').textContent()), 'el resumen del caso también lo lleva tapado');
       }
-      { await p.goto(`${B}/soporte/compa`); const cj = await caja(p); await cj.fill('mi contraseña es Sol#Luna'); await p.context().setOffline(true); await clic(btn(p, 'Enviar')); ok(await contiene(p, '[no se envió]') && !/Sol#Luna/.test(await p.evaluate(() => document.body.textContent)), 'si no llegó al servidor, tampoco queda en la conversación');
-        await p.context().setOffline(false); await cj.fill(''); if (p === o) { /* una vez: hay tope de mensajes por hora y las dos pantallas son de la misma cuenta */ await clic(btn(p, 'Con una persona')); ok(await contiene(p, 'Tu caso pasó a Soporte') && !/Sol#Luna|no se envió/.test(await p.locator('details').textContent()), 'ni en lo que se dice que recibió el equipo'); } }
-      await p.goto(`${B}/soporte/compa`); await (await caja(p)).fill('mi tarjeta es 4242 4242 4242 4242'); await clic(btn(p, 'Enviar')); ok(await contiene(p, '[tapado]'), 'y queda tapado');
+      { await p.goto(`${B}/soporte/compa`); const caja = p.getByRole('textbox', { name: 'Escríbele a El Compa' }); await caja.fill('mi contraseña es Sol#Luna'); await p.context().setOffline(true); await clic(btn(p, 'Enviar')); ok(await contiene(p, '[no se envió]') && !/Sol#Luna/.test(await p.evaluate(() => document.body.textContent)), 'si no llegó al servidor, tampoco queda en la conversación');
+        await p.context().setOffline(false); await caja.fill(''); if (p === o) { /* una vez: hay tope de mensajes por hora y las dos pantallas son de la misma cuenta */ await clic(btn(p, 'Con una persona')); ok(await contiene(p, 'Tu caso pasó a Soporte') && !/Sol#Luna|no se envió/.test(await p.locator('details').textContent()), 'ni en lo que se dice que recibió el equipo'); } }
+      await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('mi tarjeta es 4242 4242 4242 4242'); await clic(btn(p, 'Enviar')); ok(await contiene(p, '[tapado]'), 'y queda tapado');
       ok(await espera(() => p.evaluate(() => { const g = [...document.querySelectorAll('.lc-cp-m > *')].pop().getBoundingClientRect(), c = document.querySelector('.lc-cp-p').getBoundingClientRect(); return g.bottom <= c.top + 1; })), 'y lo último que dijo queda a la vista'); await bien(p, 'compa-tapado');
-      await p.goto(`${B}/soporte/compa`); await (await caja(p)).fill('huele a gas en mi casa'); await clic(btn(p, 'Enviar'));
+      await p.goto(`${B}/soporte/compa`); await p.getByRole('textbox', { name: 'Escríbele a El Compa' }).fill('huele a gas en mi casa'); await clic(btn(p, 'Enviar'));
       ok(await contiene(p, 'llama al 911 ahora') && !!(await vis(p.locator('a[href="tel:911"]'))), 'en una emergencia, el 911 se toca'); await bien(p, 'compa-emergencia');
     }
 

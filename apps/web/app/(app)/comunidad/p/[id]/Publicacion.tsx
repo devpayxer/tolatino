@@ -5,7 +5,7 @@
 import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, useRef } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { reglas } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
 import { useAhora } from "@/lib/ahora";
@@ -34,11 +34,9 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024, tr = useTraducir(es);
   const [pub, setPub] = useState<Pub | null>(d?.pub ?? null);
   const [borrada, setBorrada] = useState(false);
-  // Votar mientras llega la actualización de antes (p. ej. la de tu comentario): esa trae la página sin tu voto y lo pisaba. Tu voto solo lo cambias tú: si no coincide, manda el tuyo.
-  const mio = useRef<Pick<Pub, "score" | "miVoto"> | null>(null);
-  useEffect(() => { const m = mio.current, p = d?.pub ?? null; mio.current = null; setPub(p && m && p.miVoto !== m.miVoto ? { ...p, ...m } : p); }, [d]);
+  useEffect(() => { setPub(d?.pub ?? null); }, [d]);
   useEffect(() => { if (editada) ui.setAviso({ t: E2("Cambios guardados.", "Changes saved.") }); }, [editada]); // eslint-disable-line react-hooks/exhaustive-deps
-  const acc = useAccionesPub(es, yo.tz, ui, (_id, f) => setPub((p) => { if (!p) return p; const n = f(p); if (n && n.miVoto !== p.miVoto) mio.current = { score: n.score, miVoto: n.miVoto }; return n; }), () => setBorrada(true), (p) => { setBorrada(false); setPub(p); }, () => router.push("/comunidad"), () => router.push("/comunidad"));
+  const acc = useAccionesPub(es, yo.tz, ui, (_id, f) => setPub((p) => (p ? f(p) : p)), () => setBorrada(true), (p) => { setBorrada(false); setPub(p); }, () => router.push("/comunidad"), () => router.push("/comunidad"));
   const R = reglas(yo.ciudad);
   if (Vista) return <Vista {...{ es, yo, ciudad, pub: d ? pub : null, h, borrada, orden, nueva, crisis, ui, tr, D, acc, dib }} alPub={(f) => setPub((x) => (x ? f(x) : x))} />;
   if (!d || !pub || !h || borrada) {

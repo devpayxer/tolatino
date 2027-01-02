@@ -1,10 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import sharp from "sharp";
-import { qAcceso } from "./acceso-db";
-import { ABIERTO, CASO_DELICADO } from "./delicado-equipo";
+import { CASO_DELICADO } from "./delicado-equipo";
 import { db } from "./db";
-import { AYUDA_DE_HOY, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { ANCHOS, cifrasGuardadas, clavesVariantes, leerSiHay, variantesDe } from "./fotos-variantes";
 import { borrarObjeto, existeObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
 import { Fallos, porTandas } from "./barrido-uno";
@@ -139,7 +137,7 @@ export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answe
   or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${PRECIO_VALE})
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
   or (t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id
-       and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar') or ${YA_ERA_DE_OTRO("ov.id", "t.business_id")}))))`;
+       and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;
 /* Las fotos de un reporte de seguridad no las ve el negocio: la misma regla de lib/ayuda-estafa.ts › esReservada, en la base. Con alias h = help_requests. */
 export const RESERVADA_SQL = `(h.reason in ('ver', 'mudar', 'inseguro', 'cuidado') or (h.reason = 'cobro' and exists (select 1 from businesses bz join operations oz on oz.id = h.operation_id where bz.id = h.business_id and bz.category_id = 'NEG-FE' and oz.kind in ('visit', 'enrollment'))))`;
 /* P-2b · La foto de «llegó mal» en la ayuda de un encargo de comida: el negocio la ve mientras la ayuda sigue y hasta 30 días después de resolverse (o de su
@@ -148,26 +146,22 @@ export const FOTO_AYUDA_NEGOCIO = `not ${RESERVADA_SQL} and (not exists (select 
   or coalesce(h.resolved_at, case when h.status = 'answered' then h.reply_at end, now()) > now() - interval '30 days')`;
 /* La foto del lugar de una urgencia que se cayó: se ve mientras sale en su lista (lib/urgencia-reclamo.ts); con un caso abierto de esa visita, por el caso. */
 const FOTO_LUGAR = `(t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days')`;
-const LADOS_TODOS = `
+const LADOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
-  lados as (
+  lado as (
     select o.user_id as cliente, o.business_id as negocio, o.id as op from m join operations o on m.owner_kind in ('appointment', 'trip') and o.id = m.nid
     union all select o.user_id, case when encargo_foto_negocio(o.id) then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
                 from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid join operations o on o.id = l.operation_id
     union all select f.cliente, f.negocio, null::bigint from m cross join lateral medida_foto_de(m.id) f where m.owner_kind = 'medida'
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
-    union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} and ${AYUDA_DE_HOY()} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
+    union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and (r.damage_photo = m.id or r.said_photo = m.id)
     union all select null::uuid, case when ${FOTO_LUGAR} then t.business_id end, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
     union all select o.user_id, o.business_id, o.id from m join operations o on m.owner_kind = 'user' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
       where ${DESTINO_VIVO})`;
-/* 2 ene · Lo que terminó con otra persona al frente del negocio ya no es de ese lado (lib/de-quien-sql). */
-const LADOS = `${LADOS_TODOS},
-  lado as (select z.cliente, case when w.op is null or not ${YA_ERA_DE_OTRO("w.op", "z.negocio")} then z.negocio end as negocio, z.op
-             from lados z cross join lateral (select coalesce(z.op, (select l.operation_id from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid)) as op) w)`;
 const COLAS_AYUDA = ["sop", "cuidado", "salir", "estafa"];
 
 export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: string | null; equipo?: () => Promise<EquipoFoto | null> }): Promise<PermisoFoto> {
@@ -200,13 +194,6 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
   if (P) return !e.ciudades.length || e.ciudades.includes(P.ciudad)
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: P.ciudad, kind: "service_request", ref: P.ref, salud: false }, staff: e.id }
     : { ok: false };
-  // 1515 y 1516 · La foto de un plato en el reclamo de un negocio, y la de un reporte de salud (solo con ese caso abierto con motivo). Nunca lo suyo ni de su negocio.
-  const Z = (await qAcceso<CasoFoto>({ equipo: e.id }, `select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref, q.queue = 'salud' as salud from queue_items q
-      where q.status = 'open' and not (q.business_id = any (sus_negocios($2::uuid))) and (
-            (q.queue = 'reclamo' and q.subject_kind = 'refund_claim' and q.subject_id in (select k.id::text from help_request_items t join instant_refunds i on i.help_id = t.help_id join refund_claims k on k.instant_id = i.id where t.photo_id = $1::uuid))
-         or (q.queue = 'salud' and q.subject_kind = 'health_report' and ${ABIERTO("health_report", "$2", "q.subject_id")} and q.subject_id in (select h.id::text from health_reports h where h.photo_id = $1::uuid))) order by q.id`, [id, e.id])).rows
-    .find((x) => e.colas.includes(x.cola) && (!e.ciudades.length || (!!x.ciudad && e.ciudades.includes(x.ciudad))));
-  if (Z) return { ok: true, por: "equipo", ...base, caso: Z, staff: e.id };
   const C = (await q.query<CasoFoto>(
     `with ${LADOS}
      select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref,

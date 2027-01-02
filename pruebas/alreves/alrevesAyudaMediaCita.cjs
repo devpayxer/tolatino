@@ -7,7 +7,7 @@ const R = ENT.RAIZ, G = 'ayudaMediaCitaSinDevolver', L = 'apps/web/lib/', A = L 
 const casos = [
   [A, 'if (h.etapa !== "fuera") { /* nada que devolver ahora */ } else if (dec === "ok"', 'if (dec === "ok"', 'responderAyudaCita: con la cita abierta no se devuelve'],
   [A, 'if (h.etapa !== "fuera" && (await etapaConCandado(c, negocio, h.op)) !== h.etapa) return null;', '', 'responderAyudaCita: con la cita abierta no se devuelve'],
-  [A, '    if (h.etapa !== "fuera") {\n      if (!h.deHoy)', '    if (h.etapa === "otra") {\n      if (!h.deHoy)', 'citaAyudaCliente: aceptar a media cita acuerda la rebaja'],
+  [A, '    if (h.etapa !== "fuera") {\n      const monto', '    if (h.etapa === "otra") {\n      const monto', 'citaAyudaCliente: aceptar a media cita acuerda la rebaja'],
   [S, 'const etapa = await etapaConCandado(c, q.biz, q.op);', 'const etapa = "fuera" as string;', 'decidirSop: el equipo sigue la misma regla'],
   [L + 'ayuda-etapa.ts', ' for update of o`', '`', 'etapaConCandado: el candado de la cita'],
   [L + 'ayuda-etapa.ts', "'xtra', 'ready')", "'xtra')", "la etapa 'media' cubre"],

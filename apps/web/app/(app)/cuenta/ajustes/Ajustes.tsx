@@ -55,7 +55,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: 
     return <Marco es={es} code="USR-AJUSTES" back="/cuenta" t={E2("Ajustes", "Settings")} s="" yo={yo} ui={ui} blocks={[
       { type: "sec", t: E2("Pantalla", "Display") }, { type: "rows", rows: [
         { key: "idioma", ic: "chat", forma: "cir", t: E2("Idioma", "Language"), lin: [es ? "Español" : "English"], chev: true, on: () => ui.setHoja({ title: E2("Idioma", "Language"), yes: "", onYes: () => undefined, opciones: [["chat", "Español", () => void lang("es"), es ? E2("El que usas", "In use") : undefined], ["chat", "English", () => void lang("en"), es ? undefined : E2("El que usas", "In use")]] }) },
-        { key: "letra", t: E2("Letra más grande", "Larger text"), lin: [E2("Solo en la app, no en tu panel", "Only in the app, not in your panel")], tog: grande, onTog: () => void cambiarLetra() }] },
+        { key: "letra", t: E2("Letra más grande", "Larger text"), tog: grande, onTog: () => void cambiarLetra() }] },
       { type: "sec", t: E2("Tu cuenta", "Your account") }, { type: "rows", rows: [
         fl("pin", E2("Mi ciudad", "My city"), `${ciudad ? ciudad.replace(/, [A-Z]{2}$/, "") : E2("Sin elegir", "Not chosen")}. ${E2("Se cambia cada 30 días", "Changes every 30 days")}`, "/cuenta/ajustes/ciudad"),
         fl("bell", E2("Avisos", "Notifications"), E2("Qué te llega y cuándo", "What you get and when"), "/cuenta/avisos"),

@@ -1,5 +1,3 @@
-import { yaEraDeOtro } from "./de-quien";
-import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { randomUUID } from "node:crypto";
 import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { pagoDicho } from "./deposito-comun";
@@ -1094,7 +1092,7 @@ export async function nocheHoy(negocio: string): Promise<{ dudas: FilaNoche[]; e
             case when o.status = 'pending' then greatest(0, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, o.details->>'item' as item,
             coalesce((i.svc_attrs->>'tables')::int, 1) as tables, coalesce((o.details->>'hold')::int, ${cfgSql("noche_mesa_guardada_min")}) as hold, o.night_date = $2::date as "esHoy", $3::int as "nowN", null::int as cupo, ${HORAS_DUDA} as horas, (o.details->>'fue_neg')::boolean as "fueNeg", ${CON_SI}
        from operations o join users u on u.id = o.user_id left join items i on i.id = (o.details->>'item')::bigint
-      where o.business_id = $1 and o.kind = 'night' and ($4::boolean and ((o.status in ('pending', 'change_proposed') and o.night_date >= $2::date) or (o.night_date = $2::date and o.status in ('confirmed', 'done') and not ${YA_ERA_DE_OTRO()}))
+      where o.business_id = $1 and o.kind = 'night' and ($4::boolean and ((o.status in ('pending', 'change_proposed') and o.night_date >= $2::date) or (o.night_date = $2::date and o.status in ('confirmed', 'done')))
              or (o.status = 'done' and o.status_detail = 'por_aclarar'))
       order by o.night_date, (o.details->>'arrive')::int, o.id`, [negocio, x.hoy, x.ahoraN, !!activo])).rows;
   // El cupo de cada mesa esa noche: las mesas de ese tipo menos TODAS las reservas vivas (esta incluida), de cualquier día de la lista.
@@ -1112,7 +1110,6 @@ export type NochePanelV = FilaNoche & { dicho: string | null /* el pago como se 
   entrada: { vale: boolean; msg: Bi | null; pedido: "open" | "declined" | null; puedeProponer: boolean } | null; deshecha: boolean };
 export async function nochePanel(negocio: string, numero: string): Promise<NochePanelV | null> {
   if (!NUM_N.test(numero)) return null;
-  if (await yaEraDeOtro(negocio, numero)) return null;
   const H = await nocheHoy(negocio);
   let f = [...H.dudas, ...H.esperan, ...H.mesas, ...H.lista].find((z) => z.numero === numero) ?? null;
   const o = await leerNocheComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);

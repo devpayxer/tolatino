@@ -1,4 +1,3 @@
-import { hiloDeAntes } from "@/lib/de-quien";
 import { NextResponse, type NextRequest } from "next/server";
 import { qAcceso, txAcceso } from "@/lib/acceso-db";
 import { auditar, staff } from "@/lib/admin";
@@ -59,7 +58,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let ok = me.id === m.subio;
   const lista = m.status === "visible" && !!m.msg && !m.oculto;
   if (!ok && lista && m.vecino === me.id) ok = true;
-  if (!ok && lista && m.biz) ok = !!(await accesoPanel(m.biz, "msg")) && !(await hiloDeAntes(m.biz, m.hilo));
+  if (!ok && lista && m.biz) ok = !!(await accesoPanel(m.biz, "msg"));
   if (!ok) {
     const s = await staff();
     const delEquipo = s && !m.hilo ? (await qAcceso<HiloFoto>({ equipo: s.id }, HILO_FOTO, [id])).rows[0] : undefined;

@@ -36,7 +36,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     await C.query(`delete from catalog_families where category_id = 'NEG-BELL'`); await C.query('set local session_replication_role = origin');
     const L = leer(), antes = await F(L), r = antes.reserva[NEG];
     ok(r.servicios.some((s) => s.id === P0) && r.servicios.some((s) => s.id === H0) && r.extras.some((s) => s.id === X0), 'los propios a $0 (servicio, extra y precio de una persona) salen en la reserva como hasta hoy');
-    ok(Object.values(antes.servicios).filter((s) => s.items?.length).length > 0 && antes.lista.rel[0].total > 0 && antes.buscar.fade.platos.total > 0, `la foto trae ${Object.keys(antes.servicios).length} negocios, su lista y Buscar (no está vacía: ${Object.values(antes.servicios).filter((s) => s.items?.length).length} con servicios, ${antes.lista.rel[0].total} en la lista, ${antes.buscar.fade.platos.total} de «fade»)`);
+    ok(Object.values(antes.servicios).filter((s) => s.items?.length).length > 0 && antes.lista.rel[0].total > 0 && antes.buscar.fade.platos.total > 0, `la foto trae ${Object.keys(antes.servicios).length} negocios, su lista y Buscar (no está vacía)`);
     if (process.env.REF) igual(await F(leer({ ref: process.env.REF })), antes, `el código de ${process.env.REF} da lo mismo`);
     const sql = execFileSync(process.execPath, [path.join(ENT.RAIZ, 'scripts/catalogo/generar.mjs'), '--fuente', 'packages/db/catalogo/belleza.json', '--sql'], { cwd: ENT.RAIZ, encoding: 'utf8', maxBuffer: 16 << 20 }).replace(/^(begin|commit);$/gm, '');
     ok(!/catalog_on\s*=/.test(sql.replace(/--.*$/gm, '')), 'el SQL de la carga no enciende la categoría');

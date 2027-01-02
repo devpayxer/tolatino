@@ -7,7 +7,6 @@ import { db } from "./db";
 import { CAPTURA_TERMINAL, pagoDicho } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 import { uuidONulo } from "./llave-sql";
-import { recogerQuitaSql } from "./reparto-comun";
 
 /* 25 dic (dinero) · Un pedido aceptado cuya tarjeta ya no se deja cobrar sigue en pie, y lo saben los dos: quien pidió (no se le cobró nada) y el negocio (que se ponga de acuerdo o lo
    cancele). Antes solo lo sabía el equipo de dinero. Lo que se dice sale de la base (pagoDicho), nunca de lo que contestó una llamada suelta: otro pudo cobrarlo a la vez.
@@ -64,7 +63,7 @@ export const EN_PERSONA_VALE_SQL = `(not coalesce(o.alcohol, false)
 /* Lo que lee el panel: hasta cuándo se espera (la hora de su ciudad), si ya decide y si puede cobrar en persona. null: su tarjeta está bien. */
 export type SinCobroPed = { hasta: string | null; decide: boolean; persona: boolean; enPersona: number /* lo que se cobraría en persona: sin los cargos de la app */ };
 export async function sinCobroDe(negocio: string, opId: string): Promise<SinCobroPed | null> {
-  return (await qAcceso<SinCobroPed>({ negocio }, `select to_char(${PLAZO_SQL} at time zone (select z.timezone from cities z where z.id = o.city_id), 'HH24:MI') as hasta, coalesce(${PLAZO_SQL} <= now(), false) as decide, ${EN_PERSONA_VALE_SQL} as persona, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} as "enPersona"
+  return (await qAcceso<SinCobroPed>({ negocio }, `select to_char(${PLAZO_SQL} at time zone (select z.timezone from cities z where z.id = o.city_id), 'HH24:MI') as hasta, coalesce(${PLAZO_SQL} <= now(), false) as decide, ${EN_PERSONA_VALE_SQL} as persona, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as "enPersona"
       from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and ${MUERTO_SQL} and o.business_id = $3 limit 1`, [opId, [...CAPTURA_TERMINAL], negocio])).rows[0] ?? null;
 }
 /* Las del repartidor que siguen en el local con la tarjeta muerta: su pantalla le dice que espere, sin montos ni nada de la tarjeta. */

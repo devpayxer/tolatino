@@ -3,7 +3,6 @@ import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { soloCobros } from "./aviso-dinero";
 import * as U from "./barrido-uno";
-import { VENTA_DE_HOY } from "./de-quien-sql";
 import type { Intencion } from "./cobro-fuera";
 import { devolverOperacion, tarjetaDe, type DevueltoVisto } from "./cobros";
 import { usd } from "./dinero-comun";
@@ -120,9 +119,8 @@ export async function devolverMesa(negocio: string, numero: string, x: { centavo
   if (!Number.isInteger(x.centavos) || x.centavos < 1) return no("Escribe cuánto devuelves.", "Enter how much you refund.");
   const m = String(x.motivo ?? "").trim();
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo, de 3 a 200 letras.", "Write the reason, 3 to 200 characters.");
-  const o = (await qAcceso<{ id: string; deHoy: boolean }>({ negocio }, `select v.operation_id::text as id, ${VENTA_DE_HOY("v")} as "deHoy" from (select id as operation_id, business_id from operations where number = $1 and business_id = $2 and kind = 'dine_in') v`, [numero, negocio])).rows[0];
+  const o = (await qAcceso<{ id: string }>({ negocio }, `select id::text from operations where number = $1 and business_id = $2 and kind = 'dine_in'`, [numero, negocio])).rows[0];
   if (!o) return NO_EXISTE;
-  if (!o.deHoy) return no("Esa cuenta la cobró el dueño anterior y el dinero es suyo: si el cliente pide ayuda, lo decide To'Latino.", "The previous owner charged that check and the money is theirs: if the customer asks for help, To'Latino decides.");
   const r = await devolverOperacion({ opId: o.id, centavos: x.centavos, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `mqr-dev-${numero}-${x.clave}`, visto: x.visto });
   return r.ok ? { ok: true } : { ok: false, msg: r.msg };
 }

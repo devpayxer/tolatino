@@ -1,5 +1,4 @@
 import "server-only";
-import { DISPUTA_DE_HOY } from "./de-quien-sql";
 import { soloCobros } from "./aviso-dinero";
 import { type Acceso, hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import type { PoolClient } from "pg";
@@ -17,7 +16,6 @@ import { OPERACION_DELICADA, SIN_SERVICIO } from "./operacion-delicada";
 import { usd as money } from "./dinero-comun";
 import { horaAdmin, SOLO_HORA } from "./hora-admin";
 import type { ComoPago } from "./pago-local";
-import { recogerQuitaSql } from "./reparto-comun";
 export const MOTIVO: Record<string, Bi> = {
   fraudulent: { es: "Dice que no hizo la compra", en: "Says they did not make the purchase" },
   product_not_received: { es: "Dice que no recibió el pedido", en: "Says the order never arrived" },
@@ -99,10 +97,6 @@ export async function candadoDeDisputa(c: Pick<PoolClient, "query">, stripeId: s
 /* S-105 · El cobro de una cita: el aviso habla de la cita, la abre, y le llega a quien tiene ese dinero: quien renta la silla (solo a esa persona) o, si es del negocio, a sus dueños. En lo
    delicado, el neutro. Dice si quedó, como avisarNegocio; undefined si nadie lo puede recibir. null: no es una cita, sigue el aviso de siempre. Quien renta y no tiene «Hoy y pedidos» no
    abre el panel: su enlace es el de su cuenta de cobro. */
-/* 2 ene · La disputa de un cobro que recibió quien tenía antes el negocio no se le cuenta a quien lo tiene hoy: la lleva el equipo, que ya tiene su caso en Colas. Los boletos tienen su propio camino
-   (deAntes, S-72) y la silla rentada, el suyo (S-105). */
-const suya = async (id: string): Promise<boolean> => (await qAcceso<{ si: boolean }>({ sistema: "disputas" }, `select o.kind = 'tickets' or ${DISPUTA_DE_HOY("d", "o")} or coalesce((select ${EN_SILLA("o", "m")} from business_members m
-    where m.id = coalesce(o.member_id, (select z.de_member from cita_relevos z where z.operation_id = o.id order by z.id desc limit 1))), false) as si from disputes d join operations o on o.id = d.operation_id where d.id = $1::bigint`, [id])).rows[0]?.si ?? false;
 type TplCita = readonly [siempre: string, neutro: string];
 async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: TplCita, v: import("./aviso-dinero").VarsNegocio, unaVez: string): Promise<boolean | undefined | null> {
   const x = (await db().query<{ num: string; neutro: boolean; silla: boolean; mid: string | null; uid: string | null; activa: boolean; panel: boolean }>(
@@ -124,7 +118,6 @@ async function deAntes(op: string): Promise<{ uid: string | null; n: string } | 
 }
 export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
   if (!r.biz || !r.op) return undefined;
-  if (!(await suya(r.id))) return undefined;
   const cita = await avisarDeCita({ biz: r.biz, op: r.op }, CITA_ABRE, { monto: soloCobros(money(monto), EN_COBROS) }, `disputa-${r.id}`).catch(() => false);
   if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
@@ -201,7 +194,6 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
 export async function avisarCierreDisputa(d: { id: string; biz: string | null; op: string | null; st: string }): Promise<boolean | undefined> {
   const st = d.st;
   if (!FINAL.includes(st) || !d.biz || !d.op) return undefined;
-  if (!(await suya(d.id))) return undefined;
   const o = (await db().query<{ n: string; k: string }>(`select number as n, kind as k from operations where id = $1::bigint`, [d.op])).rows[0], num = o?.n ?? "", boletos = o?.k === "tickets";
   // 24 dic · Cerrada (ganada o no: el banco pudo dar solo una parte, S-123) y la fecha se canceló (o la persona ya había pedido su dinero): lo que quede de ese cobro es suyo. Con el cierre ya guardado y en su propia transacción; si no se puede
   // anotar ahora (o el proceso se cae), la anota el barrido (evtDeudas), con la misma llave.
@@ -268,7 +260,6 @@ type Alerta = { monto: number; negocio: string | null; ciudad: string | null; de
 const DE_CONSULTA = (cents: number): Bi => ({ es: `El banco solo hizo una consulta y no le devolvió nada a la persona: su devolución de ${money(cents)} sigue sin llegar. Devuélvela otra vez.`, en: `The bank only made an inquiry and returned nothing to the person: their ${money(cents)} refund still has not arrived. Refund it again.` });
 async function avisarCorreccion(d: { id: string; biz: string | null; op: string | null }) {
   if (!d.biz || !d.op) return;
-  if (!(await suya(d.id))) return;
   const resultado = { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" };
   if ((await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-consulta-${d.id}`).catch(() => false)) !== null) return;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
@@ -442,7 +433,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   if (!e) return [];
   const { pdfTexto } = await import("./pdf-simple");
   const o = (await db().query<{ op: string; num: string; total: number; sub: number; tax: number; env: number; tip: number; negocio: string; dir: string | null; neutro: boolean }>(
-    `select ${OPERACION_DELICADA("o")} as neutro, o.id::text as op, o.number as num, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${recogerQuitaSql("o")} as total, coalesce(case when o.mayoreo then k.sub else o.subtotal_cents end, 0) as sub, coalesce(case when o.mayoreo then k.tax else o.tax_cents end, 0) as tax, coalesce(case when o.mayoreo then k.envio else o.delivery_cents - ${recogerQuitaSql("o", "envio")} end, 0) as env, coalesce(o.tip_cents, 0) - ${recogerQuitaSql("o", "propina")} as tip,
+    `select ${OPERACION_DELICADA("o")} as neutro, o.id::text as op, o.number as num, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, coalesce(case when o.mayoreo then k.sub else o.subtotal_cents end, 0) as sub, coalesce(case when o.mayoreo then k.tax else o.tax_cents end, 0) as tax, coalesce(case when o.mayoreo then k.envio else o.delivery_cents end, 0) as env, coalesce(o.tip_cents, 0) as tip,
             b.name as negocio, b.address as dir
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id left join lateral mayoreo_cuenta(o.id) k on o.mayoreo where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];

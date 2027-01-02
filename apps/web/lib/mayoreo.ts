@@ -1,4 +1,3 @@
-import { yaEraDeOtro } from "./de-quien";
 import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
 import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
@@ -9,7 +8,6 @@ import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S
 import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
 import { guardia } from "./guardia-retencion";
 import { cfgSql } from "./config";
-import { VENTA_DE_HOY, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { CONTROL_OK } from "./visible-publico";
 import { db, tx, type AlGuardar } from "./db";
 import { dineroAlCancelar, type DevCancelar } from "./devolucion-cancelar";
@@ -494,8 +492,6 @@ export async function faltoMayoreo(negocio: string, numero: string, lineaId: str
     if (!o) return NO_ES;
     const viejo = o.hecho && Date.now() - o.hecho.getTime() > 7 * 86400_000;
     if (o.status !== "confirmed" && (o.status !== "done" || o.pago !== "app" || viejo)) return CAMBIO;
-    // 1 ene · Ya entregado y vendido por quien tenía antes el negocio: ese dinero es suyo. En marcha sí: lo prepara y lo cuenta quien está hoy.
-    if (o.status === "done" && !(await c.query<{ deHoy: boolean }>(`select ${VENTA_DE_HOY("v")} as "deHoy" from operations o cross join lateral (select o.business_id, o.id as operation_id) v where o.id = $1::bigint`, [o.id])).rows[0]?.deHoy) return no("Este pedido lo vendió el dueño anterior y el dinero es suyo: si el cliente pide ayuda, lo decide To'Latino.", "The previous owner sold this order and the money is theirs: if the customer asks for help, To'Latino decides.");
     const L = await lineasDe(c, o.id), l = L.find((x) => x.id === lineaId && x.st === "ok");
     if (!l) return no("Esa línea no existe.", "That line does not exist.");
     if (l.falta) return no("Lo que faltó de esa línea ya se anotó.", "What was missing on that line is already recorded.");
@@ -593,7 +589,6 @@ const VE_LA_ENTREGA = `($2::uuid is not null or (not $4::boolean and ${VE_AL_CLI
 export async function vistaMayoreo(numero: string, quien: QuienVe): Promise<MayoreoVista | null> {
   if (!NUM.test(numero)) return null;
   await vencerMayoreo({ numero });
-  if ("negocio" in quien && (await yaEraDeOtro(quien.negocio, numero))) return null;
   const acc = "userId" in quien ? { usuario: quien.userId } : { negocio: quien.negocio };
   const equipo = "negocio" in quien && !!quien.equipo;
   const o = (await db().query<{ id: string; status: string; stage: string | null; detalle: string | null; modo: string; fecha: string; hora: string; responde: string | null; bid: string; bname: string; addr: string | null; tel: string | null; cliente: string | null; uid: string; det: Record<string, unknown>; veTel: boolean;
@@ -650,7 +645,7 @@ export async function mayoreoPanel(negocio: string, equipo: boolean): Promise<Fi
             mayoreo_debe(o.id) as total, o.pay_mode = 'local' as local, case when o.status = 'pending' then to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as responde,
             exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status = 'held') and o.status = 'confirmed' as "sinCobrar"
        from operation_encargos e join operations o on o.id = e.operation_id join users u on u.id = o.user_id join cities ci on ci.id = o.city_id
-      where e.business_id = $1 and e.mayoreo and (o.status in ('pending', 'confirmed') or o.status = 'done' and o.done_at > now() - interval '7 days' and not ${YA_ERA_DE_OTRO()})
+      where e.business_id = $1 and e.mayoreo and (o.status in ('pending', 'confirmed') or o.status = 'done' and o.done_at > now() - interval '7 days')
       order by o.status = 'pending' desc, o.status = 'done', o.scheduled_at, o.id limit 200`, [negocio, equipo !== false /* sin decirlo, tampoco sale */])).rows.map(({ status, stage, detalle, ...x }) => ({ ...x, estado: estadoMayoreo(status, stage, detalle) }));
 }
 export type ProductoPanel = { id: string; nombre: Bi; cents: number; mayoreo: { on: boolean; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; escalones: Escalon[] } | null; no: Bi | null };

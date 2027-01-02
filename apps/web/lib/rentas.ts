@@ -1,5 +1,3 @@
-import { YA_ERA_DE_OTRO } from "./de-quien-sql";
-import { yaEraDeOtro } from "./de-quien";
 import { soloCobros } from "./aviso-dinero";
 import { DE_DIA, SILENCIO } from "./silencio";
 import { VE_LA_CASA } from "./lugar-pedido";
@@ -361,7 +359,6 @@ export async function rentaVista(userId: string, numero: string): Promise<RentaV
 export async function rentaPanel(negocio: string, numero: string): Promise<RentaVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerRentas({ numero });
-  if (await yaEraDeOtro(negocio, numero)) return null;
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.business_id = $2`, [numero, negocio])).rows[0];
   // El intento de la verificación es del cliente (solo él la abre): al negocio, solo que la espera y cuánto le queda.
   return x ? vista({ ...x, foto: x.fotoPanel, banco: x.banco ? { pi: "", min: x.banco.min, que: x.banco.que } : null }, "negocio") : null;
@@ -371,7 +368,7 @@ export async function rentaPanel(negocio: string, numero: string): Promise<Renta
 export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean; dicho: boolean; revisa: boolean; lateSt: LateSt; dif: boolean; perdida: boolean };
 export async function rentasNegocio(negocio: string): Promise<RentaFila[]> {
   await barrerRentas({ negocio });
-  const L = (await db().query<Fila>(`${SEL} where r.business_id = $1 and (r.status in ('held', 'out') or (r.status = 'back' and (${ABIERTA} or (r.settle_cents is null and ${APROBADO}) or greatest(r.back_at, case when r.late_status = 'accepted' then r.updated_at end) > now() - interval '2 days'))) and not ${YA_ERA_DE_OTRO()}
+  const L = (await db().query<Fila>(`${SEL} where r.business_id = $1 and (r.status in ('held', 'out') or (r.status = 'back' and (${ABIERTA} or (r.settle_cents is null and ${APROBADO}) or greatest(r.back_at, case when r.late_status = 'accepted' then r.updated_at end) > now() - interval '2 days')))
     order by case when r.status = 'out' then 0 when r.status = 'held' then 1 when ${ABIERTA} then 2 else 3 end, r.due_on, r.pick_on limit 40`, [negocio])).rows;
   const out: RentaFila[] = [];
   for (const x of L) { const now = await ahoraDe(x.city); out.push({ numero: x.numero, st: x.st, n: x.n, cliente: x.cliente ?? "Cliente", pick: x.pick, due: x.due, tarde: x.st === "out" ? Math.max(0, diasEntre(x.due, hasta(x.dicho, now.h))) : 0, dmgSt: x.dmgSt, cardFailed: x.cardFailed, banco: !!x.banco,

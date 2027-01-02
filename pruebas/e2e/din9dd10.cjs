@@ -324,7 +324,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
       const a1 = recibidos.filter((x) => x.bz === NA);
       const pc = (bp) => `${(bp / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })} %`;
       ok(a1.length === 1 && a1[0].t === 'biz_comision_cambio' && a1[0].o.unaVez === `comision:fee:${F}:${NA}` && a1[0].o.href === `/panel/${NA}/cobros`, `Comisiones: el negocio con tarjeta recibe UN aviso (biz_comision_cambio, una vez por cambio, a Cobros)`);
-      ok(a1[0] && a1[0].v.antes === pc(hoy) && a1[0].v.despues === pc(hoy + 150) && /^\d{1,2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) \d{4}$/.test(a1[0].v.fecha.es) && a1[0].v.tipo.es === 'pedidos de comida' && a1[0].v.donde === '',
+      ok(a1[0] && a1[0].v.antes === pc(hoy) && a1[0].v.despues === pc(hoy + 150) && /^\d\d\/\d\d\/\d{4}$/.test(a1[0].v.fecha.es) && a1[0].v.tipo.es === 'pedidos de comida' && a1[0].v.donde === '',
         `los datos del aviso: de ${a1[0]?.v.antes} a ${a1[0]?.v.despues}, desde el ${a1[0]?.v.fecha?.es} (${a1[0]?.v.tipo?.es})`);
       ok(!recibidos.some((x) => x.bz === NB || x.bz === NC), 'ninguno al negocio sin tarjeta ni al suspendido');
       ok((await C.query(`select 1 from notif_once where key = $1`, [`comision:fee:${F}:${NA}`])).rowCount === 1, 'queda la marca del negocio (notif_once)');

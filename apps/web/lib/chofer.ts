@@ -2,7 +2,6 @@ import "server-only";
 import { db, tx } from "./db";
 import { abordo, pasoSalida } from "./viajes";
 import type { Bi } from "./transporte-comun";
-import { diaBi } from "./dos-idiomas";
 
 /* El chofer de una salida (Fase 4 · 4y-3b · fase4-fiestas-transporte.md §4y «App del chofer»). El chofer es un repartidor del
    negocio (delivery_drivers, la misma invitación con código de /repartidor). El negocio le asigna la salida desde el panel; en
@@ -39,7 +38,7 @@ export async function asignarChofer(negocio: string, run: string, driverId: stri
     await c.query(`update trip_runs set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [run, driverId]);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) select 'user', $1, 'viaje.chofer', 'trip_run', $2::text, city_id, null, $3::jsonb from trip_runs where id = $4::bigint`,
       [actorId, run, JSON.stringify({ chofer: driverId }), run]);
-    if (uid) aviso = { uid, vars: { negocio: R.negocio, dia: diaBi(`2000-${R.dia_en.replace("/", "-")}`), hora: horaL(R.m), servicio: { es: R.svc?.es ?? "", en: R.svc?.en || R.svc?.es || "" } } };
+    if (uid) aviso = { uid, vars: { negocio: R.negocio, dia: { es: R.dia, en: R.dia_en }, hora: horaL(R.m), servicio: { es: R.svc?.es ?? "", en: R.svc?.en || R.svc?.es || "" } } };
     return { ok: true };
   });
   if (r.ok && aviso) { const a = aviso as { uid: string; vars: Record<string, string | { es: string; en: string }> }; await (await import("./avisos")).avisar(a.uid, "chofer_salida", a.vars, { href: "/repartidor?t=salidas" }).catch(() => undefined); }

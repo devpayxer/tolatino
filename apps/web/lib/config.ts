@@ -60,7 +60,7 @@ export type ClaveConfig =
   // 7b · Soporte (0117)
   | "seguridad_guardia_min" | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "drive_peso_max_lb" | "soporte_reabrir_dias"
   // 9t · el tope de «Ayuda con …» por persona en 24 h (0182)
-  | "ayuda_tope_dia" | "ayuda_momento_cents" | "ayuda_momento_veces" | "ayuda_momento_dias" | "ayuda_reclamo_dias" /* 1513 · Comida, devolver al momento */
+  | "ayuda_tope_dia"
   // 7c · El Compa: el motor, el tope y los límites (0118)
   | "compa_tope_mes_cents" | "compa_alerta_pct" | "compa_espera_ms" | "compa_salida_tokens" | "compa_msgs_hora" | "compa_msgs_dia" | "compa_turnos_max"
   | "compa_conv_cierra_h" | "compa_accion_min" | "compa_contexto_ops" | "compa_retener_meses"
@@ -126,7 +126,7 @@ export type ClaveConfig =
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
   | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
-  | "cola_sla_firmar" | "cola_sla_plan" | "cola_sla_reclamo" | "cola_sla_salud"
+  | "cola_sla_firmar" | "cola_sla_plan"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
   | "act_mediana_n" | "act_mediana_resp" // E-3 · «Tu actividad por servicio»: negocios y respuestas mínimos de la mediana de la ciudad (0515)

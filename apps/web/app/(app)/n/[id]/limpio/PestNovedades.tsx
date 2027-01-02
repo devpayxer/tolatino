@@ -94,7 +94,6 @@ export function PestNovedades({ v, logo, sesion, es, onItem, onHoras }: { v: Nov
       {v.posts.map((p) => (
         <article key={p.id} className="lcr-post" data-screen-label="Novedades · publicación">
           <small>{p.pinned ? `${E2("Fijado", "Pinned")}, ${hace(p.h).toLowerCase()}` : hace(p.h)}</small>
-          {p.hoy ? <small data-en-hoy="">{E2(`En Hoy en el barrio, quedan ${p.hoy} h`, `In Today nearby, ${p.hoy} h left`)}</small> : null}
           <h3>{p.title}</h3>{p.body ? <p>{p.body}</p> : null}
           {p.fotos.length ? <div className="lcr-pfo" data-n={p.fotos.length > 1 ? "2" : "1"}>{p.fotos.map((u, i) => <i key={i} role="img" aria-label={E2(`Foto ${i + 1}`, `Photo ${i + 1}`)} style={{ backgroundImage: fotoFondo(u, p.fotos.length > 1 ? 200 : 400) }} />)}</div> : null}
           {cuerpo(p)}

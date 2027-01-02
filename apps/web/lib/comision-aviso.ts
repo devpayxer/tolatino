@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
-import { diaBi } from "./dos-idiomas";
 
 /* 9dd-10 (LAUNCH «Cargo de servicio (SF, 11 dic)») · El aviso a los negocios cuando se PROGRAMA un cambio de comisión: Super Admin › Planes › Comisiones
    (fee_rules: rige a 30 días, en todas las ciudades) y Márgenes de una ciudad cuando cambia su comisión de pedidos (margin_rules: a 30 días). La pantalla
@@ -34,8 +33,6 @@ type Cambio = { fuente: "fee" | "margen"; id: string; kinds: string[]; ciudad: s
 
 /* El día en que cambia una comisión es de To'Latino, el mismo para todos los negocios: el aviso, su anulación y la auditoría dicen la misma fecha. */
 export const diaComision = (col: "effective_from" | "r.effective_from" | "r.voided_from", formato: string) => `to_char(${col} at time zone 'America/New_York', '${formato}')`;
-/* «DD/MM/YYYY» (lo que da diaComision) como en los demás avisos: «3 ene 2027» / «Jan 3, 2027». */
-const fechaBi = (dmy: string) => { const a = dmy.slice(6), d = diaBi(`${a}-${dmy.slice(3, 5)}-${dmy.slice(0, 2)}`); return { es: `${d.es} ${a}`, en: `${d.en}, ${a}` }; };
 /* Los cambios de comisión programados (todavía no rigen) y sin anular, de los últimos 31 días. */
 async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): Promise<Cambio[]> {
   const out: Cambio[] = [];
@@ -94,7 +91,7 @@ export async function avisarCambiosDeComision(soloId?: { fuente: "fee" | "margen
       let hechos = 0;
       for (const b of L) {
         try {
-          const v = { negocio: b.nombre, tipo, antes: pct(b.antes ?? x.antes), despues: pct(b.despues ?? x.despues), fecha: fechaBi(x.desde), donde: x.ciudad ? { es: " en tu ciudad", en: " in your city" } : "" };
+          const v = { negocio: b.nombre, tipo, antes: pct(b.antes ?? x.antes), despues: pct(b.despues ?? x.despues), fecha: { es: x.desde, en: x.desdeEn }, donde: x.ciudad ? { es: " en tu ciudad", en: " in your city" } : "" };
           if (await avisarNegocio(b.id, "biz_comision_cambio", v, { href: `/panel/${b.id}/cobros`, ref: ["fee_rule", `${x.fuente}:${x.id}`], unaVez: `${k}${b.id}` })) {
             await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`${k}${b.id}`]);
             n++; hechos++;
@@ -130,7 +127,7 @@ export async function avisarComisionesAnuladas(soloId?: string): Promise<number>
       let hechos = 0;
       for (const b of B) {
         try {
-          const v = { negocio: b.nombre, tipo, antes: pct(x.sigue), fecha: fechaBi(x.desde) };
+          const v = { negocio: b.nombre, tipo, antes: pct(x.sigue), fecha: { es: x.desde, en: x.desde_en } };
           if (await avisarNegocio(b.id, "biz_comision_anulada", v, { href: `/panel/${b.id}/cobros`, ref: ["fee_rule", `anulada:${x.id}`], unaVez: `${k}${b.id}` })) {
             await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`${k}${b.id}`]);
             n++; hechos++;

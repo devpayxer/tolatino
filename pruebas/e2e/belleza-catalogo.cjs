@@ -241,7 +241,6 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
       const x = await nueva(o, lang); await x.goto(`${B}/c/belleza`); await require('../lib/su-ancho.cjs').conSuAncho(x); const f = x.locator('[data-tl="FilaIconos"]:visible').first(); await f.waitFor();
       const D = await f.locator('a').evaluateAll((E) => E.map((e) => ({ t: e.textContent.trim(), i: e.querySelector('svg')?.innerHTML ?? '' })));
       ok(D.length >= 5 && D.every((z) => z.i) && new Set(D.map((z) => z.i)).size === D.length, `${d}: ${D.length} familias, cada una con su ícono (${D.map((z) => z.t).join(' · ')})`);
-      if (d !== 'tel') await x.locator('[data-tl="ColumnaFiltros"]').waitFor(); /* la fila de íconos ya está en la primera pintada de teléfono; la columna llega al medir el ancho */
       const t = await texto(x); ok(!/Qué buscas|What are you looking for/i.test(t) && await x.locator('[data-tl="PestanasCategoria"]:visible a').count() <= 1, `${d}: no sale otra fila encima`);
       if (d !== 'tel') ok((t.match(lang ? /type of place/gi : /tipo de lugar/gi) ?? []).length === 1, `${d}: «Tipo de lugar» sale una vez, en los filtros`);
       await cabe(x, d); await foto(x, `categoria-${d}`);

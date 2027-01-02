@@ -18,11 +18,7 @@ const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++
 const clic = async (l) => { let x = null; await espera(async () => (x = await vis(l)) && await x.isEnabled()); if (!x) throw new Error('no visible: ' + l + ' · la página dice: ' + (await texto(l.page())).slice(0, 400)); await x.click(); };
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
-// Lo que se sale de lado, en px; si hay, dice qué elemento (en WebKit no se puede mirar en la máquina de trabajo).
-const { perfil } = require('../lib/perfil.cjs');
-const { puente } = require('../lib/sin-senal.cjs');
-const { desborde: quien, quieta } = require('../lib/desborde.cjs'); // al cambiar de pantalla la nueva entra deslizando 26 px (limpio/Pasos.tsx): se mide ya quieta
-const desborde = async (p) => { await quieta(p); const d = await quien(p); if (d.exceso > 0) console.log(`  · desborde +${d.exceso}px: ${d.quien.join(' | ') || '(nada visible)'}`); return d.exceso; };
+const desborde = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 async function leerQR(p, sel) {
   const d = await p.evaluate((s) => { const g = document.querySelector(s)?.querySelector('svg[role="img"]'), t = g?.querySelector('path'); return t ? { d: t.getAttribute('d'), vb: g.getAttribute('viewBox') } : null; }, sel);
   if (!d) return null;
@@ -52,7 +48,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
   const F = sql(`select id from event_dates where event_id = ${EV}`), SLUG = sql(`select slug from events where id = ${EV}`), GEN = sql(`select id from ticket_types where event_id = ${EV} and cfg_key = 'gen'`);
   sql(`insert into discount_codes (event_id, city_id, business_id, code, kind, value, uses_max) values (${EV}, 'hzl', '${NEG}', 'NUEVA10', 'pct', 10, 5)`);
   const br = await chromium.launch();
-  const perfiles = []; let red = null; /* cada persona con su perfil en disco, como su teléfono */ const persona = async (tel, w) => { const c = await perfil(br, { viewport: { width: w, height: w < 700 ? 844 : 1000 }, isMobile: w < 700, hasTouch: w < 700 }), p = await c.newPage(); perfiles.push(c); p.fallos = []; p.on('pageerror', (e) => p.fallos.push(e.message)); await entrar(p, tel); return p; };
+  const persona = async (tel, w) => { const c = await br.newContext({ viewport: { width: w, height: w < 700 ? 844 : 1000 }, isMobile: w < 700, hasTouch: w < 700 }), p = await c.newPage(); p.fallos = []; p.on('pageerror', (e) => p.fallos.push(e.message)); await entrar(p, tel); return p; };
   try {
     const p1 = await persona(C1, 390); tarjeta(C1);
     // 1 · Escoger
@@ -144,22 +140,15 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     await p1.goto(`${B}/cuenta/boletos/${COD[2]}`); ok(await contiene(p1, '4 entradas') && await contiene(p1, 'Si no hay señal, el código funciona igual.'), 'el boleto de la mesa: 4 entradas y qué hacer en la puerta');
     // 8b · Sin señal: el mismo boleto sale de lo guardado en el teléfono, con el diseño nuevo y el código que firma el servidor
     ok(await contiene(p1, 'Guardado en este teléfono', 20000), 'el boleto queda guardado en este teléfono');
-    // Desde aquí, por el puente que se corta: el teléfono abre su boleto con señal (allí queda guardado) y después se queda sin ella.
-    red = await puente(B); await p1.goto(`${red.B}/cuenta/boletos/${COD[2]}`); ok(await contiene(p1, 'Guardado en este teléfono', 20000), 'y vuelve a quedar guardado');
     const FIRMADO = await leerQR(p1, '.lc-bolq'), SS = '[data-lc][data-pantalla="USR-BOLETO-SIN-SENAL"]';
     ok(!!FIRMADO && await espera(() => p1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r)), 20000), 'y la pantalla sin señal también');
-    ok(await p1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/fuentes/figtree-latin-400-normal.woff2')).then((r) => !!r)), 'con las letras de la marca');
-    // Que la cáscara esté guardada no basta: el service worker la deja antes de activarse (como en evt6h, se espera a que esté activo y lleve la página).
-    ok(await espera(() => p1.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active) && !!navigator.serviceWorker.controller)), 20000), 'el service worker de Mis boletos está activo y lleva la página');
-    let alRecargar = ''; red.cortar(); /* se vuelve a abrir la misma dirección, como en evt6h */ await p1.goto(p1.url()).catch((e) => { alRecargar = e.message.split('\n')[0]; });
-    const sale = await espera(async () => await p1.locator(SS).count() === 1, 20000) && await espera(async () => !!(await leerQR(p1, SS)));
-    if (!sale) console.log(`  · sin señal se quedó en ${p1.url()} · ${alRecargar} · pantallas: ${await p1.locator(SS).count()} · «${(await texto(p1).catch(() => '')).slice(0, 200)}»`);
-    ok(sale, 'sin señal, al recargar: el boleto con el diseño nuevo');
+    await p1.context().setOffline(true); await p1.reload().catch(() => undefined);
+    ok(await espera(async () => await p1.locator(SS).count() === 1, 20000) && await espera(async () => !!(await leerQR(p1, SS))), 'sin señal, al recargar: el boleto con el diseño nuevo');
     ok(await leerQR(p1, SS) === FIRMADO && await contiene(p1, COD[2]), 'su código se lee y es el mismo que firmó el servidor');
     ok(await p1.locator(`${SS} .lc-bolt`).first().evaluate((x) => parseFloat(getComputedStyle(x).borderTopLeftRadius)) >= 12 && await desborde(p1) <= 0, 'con sus estilos y sin desborde');
     await p1.screenshot({ path: OUT + 'lcb-sin-senal-m.png', fullPage: true }); await clic(p1.locator(`${SS} .lc-bolq`)); await new Promise((r) => setTimeout(r, 400)); await p1.screenshot({ path: OUT + 'lcb-sin-senal-grande-m.png' });
-    await p1.goto(`${red.B}/cuenta/boletos`).catch(() => undefined); ok(await espera(async () => await p1.locator(`${SS} [data-boleto], ${SS} .lc-bolq, ${SS} button`).count() >= 1), 'la lista sin señal también abre');
-    await p1.screenshot({ path: OUT + 'lcb-sin-senal-lista-m.png', fullPage: true }); red.cerrar();
+    await p1.goto(`${B}/cuenta/boletos`).catch(() => undefined); ok(await espera(async () => await p1.locator(`${SS} [data-boleto], ${SS} .lc-bolq, ${SS} button`).count() >= 1), 'la lista sin señal también abre');
+    await p1.screenshot({ path: OUT + 'lcb-sin-senal-lista-m.png', fullPage: true }); await p1.context().setOffline(false);
     await p1.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     await p1.goto(`${B}/eventos/orden/${O}`); ok(await contiene(p1, 'You are going!') && await contiene(p1, 'Tap the code to see it big') && !/Ayuda con|Agregar a mi|Recibo/.test(await texto(p1)), 'la orden en inglés, sin restos en español');
     ok(!p1.fallos.length && !p2.fallos.length && !p3.fallos.length, `ninguna pantalla lanzó un error (${[...p1.fallos, ...p2.fallos, ...p3.fallos].join(' | ')})`);
@@ -167,5 +156,5 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     pon(false); await p2.goto(`${B}/eventos/${SLUG}/boletos?fecha=${F}`);
     ok(await contiene(p2, 'POR PERSONA') && await p2.locator('[data-eventos-nuevo]').count() === 0, 'con el interruptor apagado sale la pantalla de siempre');
     console.log(`\n✓ evt-limpio-boletos: ${n} comprobaciones`);
-  } finally { red?.cerrar(); for (const c of perfiles) await c.close().catch(() => undefined); await br.close(); pon(antes === 't'); limpiar(); }
+  } finally { await br.close(); pon(antes === 't'); limpiar(); }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

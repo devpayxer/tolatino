@@ -4,7 +4,6 @@ import { valor } from "./config";
 import { db, tx } from "./db";
 import { qAcceso } from "./acceso-db";
 import { fechaCorta, hora, motorMesa, vencerMesas } from "./reservas";
-import { diaBi } from "./dos-idiomas";
 
 /* 9t · «Avísame si se libera» de una mesa (LAUNCH «Avísame si se libera (lista de espera) y Otros restaurantes con mesa»; prototipo rsvStVals
    wAsk / wOn / onWait y offerVals «Se liberó una mesa»; el patrón de «Avísame si se libera una hora» de lib/citas.ts y de la lista de espera de
@@ -184,7 +183,8 @@ async function ofrecer(negocio: string): Promise<number> {
   let n = 0;
   for (const w of r.out) {
     if (!(await una(`rsv_libre:${w.id}`))) continue;
-    await avisar(w.uid, "rsv_libre", { negocio: r.nombre, dia: diaBi(w.ymd), hora: hora(w.h), p: w.p, min },
+    const d = new Date(`${w.ymd}T12:00:00Z`);
+    await avisar(w.uid, "rsv_libre", { negocio: r.nombre, dia: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, hora: hora(w.h), p: w.p, min },
       { href: `/n/${negocio}/reservar?hold=${w.hold}`, ref: ["table", w.num ?? `espera:${w.id}`] });
     n++;
   }

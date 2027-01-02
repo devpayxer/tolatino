@@ -3,12 +3,10 @@ import type { PoolClient } from "pg";
 import { alergiasEnCocina, type AlergiaCocina } from "./alergia-pedido";
 import { qAcceso } from "./acceso-db";
 import { enteroONulo, uuidONulo } from "./llave-sql";
-import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import type { OpGuardada } from "./linea-pedido";
 import { VE_LA_NOTA } from "./lugar-pedido";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { recibeDelNegocio } from "./recibe-otra";
-import { cargosAppSql, recogerQuitaSql, totalPagaSql } from "./reparto-comun";
 import { soloLectura } from "./vista-equipo";
 
 /* C-4b (docs/diseno/plan/comida-parte-4.md, E1 y E2; 1505) · La cocina por estación y el ticket.
@@ -135,10 +133,10 @@ export async function ticketDe(negocio: string, persona: string, numero: string)
   const f = (await qAcceso<Omit<Ticket, "piezas" | "lineas" | "alergia" | "nombre"> & { nombre: string | null; ls: (Linea & { c: number })[] }>({ negocio },
     `select o.number as numero, b.name as negocio, coalesce(o.mode, 'pickup') as modo, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as fecha, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as listo,
             nullif(btrim(u.first_name), '') as nombre, case when ${VE_LA_NOTA("o")} then nullif(btrim(o.customer_note), '') end as nota,
-            o.subtotal_cents as sub, o.discount_cents as descuento, o.tax_cents as impuesto, o.delivery_cents - ${recogerQuitaSql("o", "envio")} as envio, o.tip_cents - ${recogerQuitaSql("o", "propina")} as propina, ${cargosAppSql("o")} as cargos, ${totalPagaSql("o")} as total, o.pay_mode = 'app' as pagado,
+            o.subtotal_cents as sub, o.discount_cents as descuento, o.tax_cents as impuesto, o.delivery_cents as envio, o.tip_cents as propina, o.service_fee_cents + o.small_order_fee_cents as cargos, o.total_cents as total, o.pay_mode = 'app' as pagado,
             (select coalesce(json_agg(json_build_object('n', l.name, 'q', l.qty, 'o', l.options, 'i', case when ${VE_LA_NOTA("o")} then l.instructions end, 'it', l.item_id::text, 'c', l.line_total_cents) order by l.id), '[]') from operation_lines l where l.operation_id = o.id) as ls
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
-      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status in ('confirmed', 'done') and atiende_pedidos(o.business_id, $3::uuid) and flag_en_ciudad('comida.ticket', b.city_id) and not ${YA_ERA_DE_OTRO()}`, [negocio, numero, persona])).rows[0];
+      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status in ('confirmed', 'done') and atiende_pedidos(o.business_id, $3::uuid) and flag_en_ciudad('comida.ticket', b.city_id)`, [negocio, numero, persona])).rows[0];
   if (!f) return null;
   const { ls, ...r } = f, [M, A, R] = [await mapa(negocio), await alergiasEnCocina(negocio, persona, [numero]), await recibeDelNegocio(negocio, persona, [numero])];
   return { ...r, nombre: R.get(numero)?.nombre || r.nombre, alergia: A.get(numero) ?? null, piezas: piezasDe(ls, M),

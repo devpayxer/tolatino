@@ -144,7 +144,7 @@ const rot = (hm, franja) => (franja ? `${hL(hm)}–${hL(`${Number(hm.split(':')[
   for (const x of ['road', 'in', 'work']) { sql(`update operations set status_detail = '${x}' where number = '${F1}'`); if (!/ya no se puede cambiar/.test(dijo(await manda(m, H, F1, D3.i, 840)))) throw new Error('ASSERT cambió con status_detail ' + x); }
   ok(abiertas(F1) === 0 && cuando(F1) === `${D2.ymd} 08:00`, 'en camino, en la casa o trabajando: ya no cambia');
   await d.goto(B + `/n/${H}/visita?cambiar=${F1}`); await d.waitForURL(new RegExp(`/cita/${F1}`)); ok(true, 'y la página del cambio vuelve a Tu cita');
-  sql(`update operations set status_detail = null, scheduled_at = least(now() + interval '30 minutes', ((now() at time zone '${TZ}')::date + time '23:59') at time zone '${TZ}') where number = '${F1}'`); /* hoy siempre: «Voy en camino» sale el mismo día, y a las 11:31 PM media hora más ya es mañana */ ok(dijo(await manda(m, H, F1, D3.i, 840)) === 'ok', 'F1 pide el cambio');
+  sql(`update operations set status_detail = null, scheduled_at = now() + interval '30 minutes' where number = '${F1}'`); ok(dijo(await manda(m, H, F1, D3.i, 840)) === 'ok', 'F1 pide el cambio');
   await plomero.goto(B + `/panel/${H}/hoy?det=cita:${F1}`); await clic(det(plomero).getByRole('button', { name: /[Ee]n camino/ })); await hasta(() => op(F1, 'status_detail') === 'road', 'en camino'); ok(abiertas(F1) === 0, 'al salir hacia la casa, el cambio pedido se cierra');
   void tapa;
 

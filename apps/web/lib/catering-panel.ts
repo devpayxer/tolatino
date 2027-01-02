@@ -1,5 +1,4 @@
 import "server-only";
-import { yaEraDeOtro } from "./de-quien";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { CLASE_NOMBRE, esClase, MODOS, NUM_CAT, POR, type Bi, type Clase, type Propuesta } from "./catering-comun";
 import { cerrarCatering } from "./catering-cobro";
@@ -191,7 +190,6 @@ export type PanelCatering = { s: Omit<Sol, "id" | "uid" | "pm" | "pagado" | "ret
 /* cobros: si quien mira lleva «Cobros» (S-148). Sin eso no viaja nada de lo que pasó con el dinero; lo acordado sí. */
 export async function panelCatering(negocio: string, numero: string, cobros: boolean): Promise<PanelCatering | null> {
   if (!NUM_CAT.test(String(numero))) return null;
-  if (await yaEraDeOtro(negocio, numero)) return null;
   const v = await txAcceso({ negocio }, async (c) => {
     const s = await leer(c, { negocio }, numero);
     if (!s) return null;

@@ -17,18 +17,9 @@ function preparar() {
       var urls = FIJOS.slice(), re = /(?:src|href)="(\/(?:_next\/static|fuentes)\/[^"]+)"/g, m;
       while ((m = re.exec(html))) urls.push(m[1].replace(/&amp;/g, "&"));
       return caches.open(CACHE).then(function (c) {
-        // Las letras van nombradas dentro de las hojas y se sirven sin caché: sin guardarlas, sin señal el boleto sale con la letra del teléfono.
-        function guarda(u) {
-          return fetch(u, { cache: "no-cache", credentials: "same-origin" }).then(function (x) {
-            if (!x.ok) return undefined;
-            if (!/\.css(\?|$)/.test(u)) return c.put(u, x);
-            var hoja = x.clone();
-            return c.put(u, x).then(function () { return hoja.text(); }).then(function (css) {
-              return Promise.all((css.match(/\/fuentes\/[^"')]+\.woff2/g) || []).map(guarda));
-            });
-          }).catch(function () { return undefined; });
-        }
-        return Promise.all(urls.map(guarda)).then(function () { return c.put(CASCARA, r); }).then(function () {
+        return Promise.all(urls.map(function (u) {
+          return fetch(u, { cache: "no-cache", credentials: "same-origin" }).then(function (x) { if (x.ok) return c.put(u, x); }).catch(function () { return undefined; });
+        })).then(function () { return c.put(CASCARA, r); }).then(function () {
           return c.keys().then(function (ks) {
             return Promise.all(ks.map(function (k) { var p = new URL(k.url).pathname; if (/^\/_next\/static\//.test(p) && urls.indexOf(p) < 0 && html.indexOf(p) < 0) return c.delete(k); }));
           });

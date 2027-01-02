@@ -158,8 +158,6 @@ export const REGLAS = [
 const TABLAS = /\b(?:from|join)\s+(?:operations|appointments|payments|support_[a-z_]+|compa_[a-z_]+|disputes|help_requests|delivery[a-z_]*)\b/, LECTOR = /\bStaff\b|\bequipo: ?[a-z]|\bstaffId\b/, PASA = /["'][^"']*\/delicado-equipo["']/;
 const NADIE = "no lo lee el equipo: es del cliente, del negocio o de un trabajo del servidor", CIFRAS = "solo cifras o reglas, sin persona", ACTUA = "actúa sobre algo ya abierto y no devuelve a la pantalla una lista de personas", PEDIDO = "solo pedidos, productos o envíos por su número, sin la persona";
 export const FUERA = {
-  "ayuda-reclamo.ts": "el reclamo de un negocio: al equipo de dinero le enseña el pedido, los platos, el motivo y cuentas, nunca quién pidió ni nada de salud (lo de salud va aparte, en salud-pedido.ts; guardián reclamoDelNegocio)",
-  "ayuda-momento.ts": "la devolución al momento de Comida: el equipo solo se la quita o se la devuelve a una persona por su cuenta, con motivo; no le enseña ningún pedido (guardián devolverAlMomento)",
   "fogon-cerrar.ts": "cierra UN pedido de comida por su número, tras operacionCerrada; no devuelve nada de la persona", "pedido-tarde.ts": "los pedidos y encargos que van tarde: el equipo solo cierra uno por su número (fogon-cerrar.ts pasó por operacionCerrada); no enseña ninguno",
   "admin-comida.ts": "los ajustes, cifras y propinas de un negocio de Comida; de un pedido, con qué se pagó y si es para otra persona, nunca quién",
   "recibe-otra.ts": "pedidos de Comida: al equipo solo le dice si es para otra persona y cuántos (guardián recibePrivado)",
@@ -287,7 +285,6 @@ export const SUJETO_SIN_OPERACION = {
 const SUJETO_SUELTO = {
   "refunds.id, en la regla": ["boletos-despues.ts refund_failed h.id", "cobros.ts refund_stuck r.id", "cobros.ts refund_failed r.id", "cobros.ts refund_failed h.id", "dinero-alertas.ts refund_stuck r.id", "disputas.ts refund_failed z.id", "evt-cambios.ts refund_stuck r.id", "cobro-queda-alertas.ts refund_stuck `${x.duda}:${x.id}`"],
   "la llave de offsession_charges, en la regla": ["cobro-fuera.ts offsession_unapplied a.idem", "cobro-fuera.ts offsession_stuck a.idem", "planes.ts offsession_unapplied a.idem"],
-  "la llave de un reclamo, en la regla": ["ayuda-reclamo.ts transfer_stuck p.idem"],
   "su tabla, en la regla": ["dinero-alertas.ts dispute_due d.id", "dinero-alertas.ts dispute_unlinked d.id", "renovar-retencion.ts hold_stuck h.id", "revision-pasarela.ts extra_refund_stuck g.id", "consulta-pasarela.ts gateway_review ref", "cobros.ts hold_stuck sujeto"],
   "una devolución de Stripe que no está en el libro": ["cobros.ts refund_failed stripeRefundId"], "un día entero": ["conciliacion.ts fallo dia", "conciliacion.ts recon_no_corrio h.ayer"], "un aviso de Stripe, por su referencia": ["stripe-eventos.ts webhook_stuck x.id"],
   "de un negocio, sin operación": ["dinero-alertas.ts transfer_reversal_stuck r.id", "dinero-alertas.ts payout_failed p.id", "evt-liquidacion.ts transfer_stuck s.id", "evt-liquidacion.ts transfer_reversal_stuck r.id", "patrocinio.ts refund_stuck sujetoDe(r.id)", "planes.ts account_missing al.sujeto", "saldo-conectadas.ts connected_negative sujeto",

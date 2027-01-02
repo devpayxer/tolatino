@@ -158,17 +158,6 @@ if (id) {
         b.newPage = async (c) => (await b.newContext(c)).newPage();
         return b;
       };
-      // El perfil en disco (lib/perfil.cjs) se adapta igual que cualquier contexto.
-      const conPerfil = pw[nombre].launchPersistentContext.bind(pw[nombre]);
-      pw[nombre].launchPersistentContext = async (dir, c) => {
-        if (nombre !== disp.motor) return pw[disp.motor].launchPersistentContext(dir, c);
-        const ctx = await conPerfil(dir, adaptar(c));
-        const np = ctx.newPage.bind(ctx);
-        ctx.newPage = async () => filtrar(await np());
-        ctx.pages().forEach(filtrar);
-        ctx.on('page', filtrar);
-        return ctx;
-      };
     }
     return pw;
   };

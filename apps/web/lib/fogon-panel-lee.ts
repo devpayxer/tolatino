@@ -1,5 +1,4 @@
 import "server-only";
-import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
 import { comision, tarjetaDe } from "./cobros";
@@ -151,7 +150,7 @@ export async function recogeFogon(negocio: string, venta: string, dia: string | 
   const R = (await qAcceso<{ numero: string; quien: string; total: number; unidades: number; hora: string; modo: string; st: string; det: string | null; ya: boolean; n: number; lineas: { q: number; n: Bi }[] }>({ negocio },
     `select o.number as numero, ${quien} as quien, o.total_cents as total, a.unidades::int as unidades, to_char(h.inicio at time zone zona_ciudad(h.city_id), 'HH24:MI') as hora, a.modo, o.status as st, o.status_detail as det, o.scheduled_at <= now() as ya, coalesce((select k.intentos from delivery_codes k where k.operation_id = o.id), 0)::int as n,
             (select jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) from operation_lines l where l.operation_id = o.id and l.sub_of is null) as lineas
-       from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join users u on u.id = o.user_id where h.dia_id = $1::bigint and not ${YA_ERA_DE_OTRO("o.id", "$2")} order by h.inicio, o.id limit 600`, [d.id, negocio])).rows;
+       from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join users u on u.id = o.user_id where h.dia_id = $1::bigint order by h.inicio, o.id limit 600`, [d.id])).rows;
   const H = new Map<string, RecogeF["horas"][number]>(), A = R.filter((x) => x.modo === "pickup"), B = R.filter((x) => x.modo !== "pickup"), suma = (L: typeof R) => L.reduce((n, x) => n + x.unidades, 0);
   for (const x of A) (H.get(x.hora) ?? H.set(x.hora, { hora: x.hora, pedidos: [] }).get(x.hora)!).pedidos.push({ numero: x.numero, quien: x.quien, total: x.total, unidades: x.unidades, estado: x.st === "confirmed" ? "por_entregar" : x.det === "no_recogido" ? "no_recogido" : "entregado", puedeId: x.ya, quedan: Math.max(0, max - x.n), lineas: x.lineas ?? [] });
   return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, pasado: d.pasado, horas: [...H.values()], recogen: A.length, unidades: suma(A), reparto: { pedidos: B.length, unidades: suma(B) } };

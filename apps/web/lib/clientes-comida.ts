@@ -2,7 +2,6 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { DEV_NEGOCIO } from "./cobros";
-import { recogerQuitaSql } from "./reparto-comun";
 import { uuidONulo } from "./llave-sql";
 import { soloLectura } from "./vista-equipo";
 
@@ -23,9 +22,9 @@ const DE_AQUI = `o.business_id = $1 and o.status = 'done' and o.total_cents > 0 
 /* Lo que valió un pedido para el negocio va sin los cargos de la app y sin lo que se le devolvió. */
 const FILA = `u.id::text, coalesce(nullif(btrim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, g.n as pedidos, g.c as gastado, to_char(g.a at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as primera,
   to_char(g.z at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ultima, case when g.n > 1 then greatest(1, round(extract(epoch from g.z - g.a) / 86400 / (g.n - 1)))::int end as "cadaDias"`;
-const DIO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} group by 1)`;
+const DIO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} group by 1)`;
 /* Lo mismo, de una sola persona ($3). */
-const DIO_UNO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} and o.user_id = $3::uuid group by 1)`;
+const DIO_UNO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} and o.user_id = $3::uuid group by 1)`;
 export type OrdenClientes = "ultima" | "pedidos" | "gastado";
 const ORDEN: Record<OrdenClientes, string> = { ultima: "g.z", pedidos: "g.n", gastado: "g.c" };
 
@@ -47,7 +46,7 @@ export async function clienteDe(negocio: string, persona: string, cliente: strin
     `select ${FILA}, n.nota is not null as "conNota", n.nota, case when n.nota is not null then to_char(n.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as "notaAt",
             (select coalesce(json_agg(json_build_object('nombre', y.name, 'veces', y.v) order by y.v desc, y.id), '[]') from (select l.item_id as id, (array_agg(l.name order by l.id desc))[1] as name, count(distinct l.operation_id)::int as v
                from operation_lines l join operations o on o.id = l.operation_id where o.kind = 'order' and ${DE_AQUI} and o.user_id = u.id and l.item_id is not null group by 1 order by 3 desc, 1 limit 3) y) as favoritos,
-            (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status
+            (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status
                from operations o where o.business_id = $1 and o.kind = 'order' and o.user_id = u.id and ${DE_HOY.pedido} order by o.id desc limit 10) y) as ultimos
        from ${DIO_UNO} g join users u on u.id = g.user_id and u.purged_at is null join businesses b on b.id = $1 and ${PUEDE} left join lateral (select t.nota, t.updated_at from cliente_notas t where t.business_id = $1 and t.user_id = u.id and ${DE_HOY.nota} order by t.updated_at desc limit 1) n on true`, [negocio, persona, cliente]))).rows[0];
   return !f ? null : soloLectura() ? { ...f, nota: null, notaAt: null, conNota: false } : f;

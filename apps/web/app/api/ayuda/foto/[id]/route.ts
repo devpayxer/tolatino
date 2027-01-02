@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auditar, staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
-import { AYUDA_DE_HOY } from "@/lib/de-quien-sql";
 import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
@@ -26,9 +25,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
   if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
-  const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null; reservada: boolean; deHoy: boolean;
+  const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null; reservada: boolean;
     tk: string | null; tkid: string | null; tkdel: boolean | null; tkcerrado: boolean | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
-    `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum, coalesce(${RESERVADA_SQL}, false) as reservada, case when h.id is not null then ${AYUDA_DE_HOY()} end as "deHoy",
+    `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum, coalesce(${RESERVADA_SQL}, false) as reservada,
             sc.number as tk, sc.id::text as tkid, case when sc.id is not null then ${SOPORTE_DELICADO("sc")} end as tkdel, sc.status in ('resolved', 'merged') as tkcerrado, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
        from media m left join help_requests h on m.owner_kind = 'help' and h.id = entero_o_nulo(m.owner_id)
        left join support_cases sc on m.owner_kind = 'support' and sc.id = entero_o_nulo(m.owner_id)
@@ -50,7 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
   }
-  if (!ok && m.biz && !m.reservada && m.deHoy) ok = !!(await accesoPanel(m.biz, "ord"));
+  if (!ok && m.biz && !m.reservada) ok = !!(await accesoPanel(m.biz, "ord"));
   if (!ok && m.biz) {
     const s = await staff();
     // 9j · «Vidrio roto»: la foto de una ayuda de Salud (consultorio) solo con un motivo escrito y vigente de esta persona (lib/sistema/vidrio.ts).

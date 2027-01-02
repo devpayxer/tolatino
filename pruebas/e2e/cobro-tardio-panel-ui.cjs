@@ -2,7 +2,7 @@
 // En la pantalla real, teléfono (español) y computadora (inglés). Negocio, dueña, clienta, repartidor y pedidos propios de esta corrida. Uso: node pruebas/e2e/cobro-tardio-panel-ui.cjs
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'), crypto = require('crypto');
-const { cargarApp } = require('../lib/ts-servidor.cjs'); const { medios } = require('../lib/negocio-nuevo.cjs'); const { telNuevo } = require('../lib/telefono-libre.cjs'); const { hidratado } = require('../lib/hidratado.cjs'); const { conSuAncho } = require('../lib/su-ancho.cjs'); // un clic antes de que React conecte la página se pierde (WebKit, 27 dic)
+const { cargarApp } = require('../lib/ts-servidor.cjs'); const { medios } = require('../lib/negocio-nuevo.cjs'); const { telNuevo } = require('../lib/telefono-libre.cjs'); const { hidratado } = require('../lib/hidratado.cjs'); // un clic antes de que React conecte la página se pierde (WebKit, 27 dic)
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 const URL_ = ENT.B, OUT = ENT.S + '/cap/', N = `cobui-${crypto.randomBytes(4).toString('hex')}`, D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
@@ -33,7 +33,7 @@ const op = (x) => q1(`select status, stage, driver_id::text as drv, (select coun
       const x = await pedido(), cx = await b.newContext(o), err = []; await medios(cx); const p = await cx.newPage(); p.on('pageerror', (e) => err.push(e.message));
       await entrar(p, DUE.tel); if (k === 'pc') await cx.addCookies([{ name: 'tl_lang', value: 'en', url: URL_ }]);
       const V = (l) => l.filter({ visible: true }).first(), antes = await op(x);
-      await p.goto(`${URL_}/panel/${N}/hoy?det=ped:${x}`); await conSuAncho(p); /* un iPad se pinta primero a 820 y vuelve a pintarse al medir */ const B = V(p.getByRole('button', { name: boton, exact: true })); await B.waitFor();
+      await p.goto(`${URL_}/panel/${N}/hoy?det=ped:${x}`); const B = V(p.getByRole('button', { name: boton, exact: true })); await B.waitFor();
       // El recuadro del cobro llega con el pedido: desde que se ve el botón no se mueve nada (si llega después, un toque cae en otro).
       // Se mide su sitio sin la entrada deslizante de la ficha y sin redondear: sumar offsetTop cambia 1 px al acabar esa entrada aunque nada se mueva (2 ene, 1216 → 1217).
       const caja = V(p.getByText(k === 'pc' ? /cash payment to decide/i : /cobro en efectivo por decidir/i)), ya = await caja.isVisible(), donde = () => B.evaluate((e) => { let y = e.getBoundingClientRect().top + scrollY; for (let n = e; n; n = n.parentElement) { const t = getComputedStyle(n).transform; if (t !== 'none') y -= new DOMMatrix(t).m42; } return y; }), y0 = await donde(), ys = [];
