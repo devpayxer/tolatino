@@ -342,13 +342,13 @@ const casos = [
   [S, 'const env = { ...process.env, PRUEBAS_URL: url };', 'const env = { ...process.env };', 'correrCorredor: lanza pruebas/correr.mjs con --reintentar y PRUEBAS_URL'],
   [S, '...nombres, "--reintentar"]', '...nombres]', 'correr con --reintentar'],
   // deMain y planear: nunca se juzga con la herramienta de la cabeza.
-  [S, '  try { fuente = show("scripts/ci/subir.mjs"); } catch { return no("origin/main no tiene scripts/ci/subir.mjs"); }', '  try { fuente = readFileSync(join(RAIZ, "scripts", "ci", "subir.mjs"), "utf8"); } catch { return null; }', 'deMain: carga la herramienta de origin/main'],
+  [S, '  try { fuente = show("scripts/ci/subir.mjs"); } catch { return no("origin/main no tiene scripts/ci/subir.mjs"); }', '  try { fuente = readFileSync(join(RAIZ, "scripts", "ci", "subir.mjs"), "utf8"); } catch { return null; }', 'deMain: carga también lo local que main importa'],
   // 12 dic · deMain copia TODOS los módulos locales que main importa (no una lista fija: reuso.mjs de BF la dejó en null y apagó la vía rápida de diseño).
   [S, '      for (const re of ruta.endsWith(".cjs") ? RE_CJS : RE_MJS) {', '      for (const re of ruta !== "scripts/ci/subir.mjs" ? [] : RE_MJS) {', 'los casos de subir.mjs no pasan'],
   [S, '          cola.push([f, t]);\n', '', 'los casos de subir.mjs no pasan'],
   [S, '/\\bcreateRequire\\(import\\.meta\\.url\\)\\(\\s*', '/(?!)\\s*', 'los casos de subir.mjs no pasan'],
   // 2 ene · El ejemplo de los propios casos (pruebas/lib/l.cjs, en una cadena) contaba como archivo que falta y la vía rápida de diseño quedó apagada en silencio.
-  [S, '{ faltan.push(f); continue; }', 'return null;', 'vía rápida de diseño con la herramienta de verdad: un cambio solo de diseño → SÍ'],
+  [S, '{ faltan.push(f); continue; }', 'return null;', 'deMain: un archivo que solo sale en una cadena o un comentario'],
   [S, '    return no(`no pude cargar la herramienta de origin/main: ', '    return { clases, dirigida }; no(`no pude cargar la herramienta de origin/main: ', 'deMain: falta scripts/ci/tres.mjs en main → null y lo nombra'],
   [S, '({ show = (f) => git("show", `origin/main:${f}`), porque', '({ show = (f) => readFileSync(join(RAIZ, f), "utf8"), porque', 'deMain lee de origin/main (git show), nunca del árbol de la cabeza'],
   [S, '    deMain: (porque) => deMain({ porque }),', '    deMain: () => null,', 'ioPlan carga la herramienta de origin/main con deMain'],
