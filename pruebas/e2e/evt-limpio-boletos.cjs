@@ -148,6 +148,7 @@ const TAG = `[lcb ${Date.now().toString(36)}]`, C1 = '5705550122', C2 = '5705550
     red = await puente(B); await p1.goto(`${red.B}/cuenta/boletos/${COD[2]}`); ok(await contiene(p1, 'Guardado en este teléfono', 20000), 'y vuelve a quedar guardado');
     const FIRMADO = await leerQR(p1, '.lc-bolq'), SS = '[data-lc][data-pantalla="USR-BOLETO-SIN-SENAL"]';
     ok(!!FIRMADO && await espera(() => p1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r)), 20000), 'y la pantalla sin señal también');
+    ok(await p1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/fuentes/figtree-latin-400-normal.woff2')).then((r) => !!r)), 'con las letras de la marca');
     // Que la cáscara esté guardada no basta: el service worker la deja antes de activarse (como en evt6h, se espera a que esté activo y lleve la página).
     ok(await espera(() => p1.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active) && !!navigator.serviceWorker.controller)), 20000), 'el service worker de Mis boletos está activo y lleva la página');
     let alRecargar = ''; red.cortar(); /* se vuelve a abrir la misma dirección, como en evt6h */ await p1.goto(p1.url()).catch((e) => { alRecargar = e.message.split('\n')[0]; });
