@@ -70,13 +70,15 @@ function propinasTxt(pedir: number, despues: number, nombre: string | null): Bi 
     : { es: `${q.es} recibe completa la propina de ${usd(despues)} que agregaste al calificar.`, en: `${q.en} gets the full ${usd(despues)} tip you added when rating.` };
 }
 
-export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean; soltando?: boolean; zonas: Zonas }): Seguimiento {
+export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean; soltando?: boolean; zonas?: Zonas }): Seguimiento {
+  // Las manda la página. Vacías, fechaEn y zonaBuena caen en la hora de la casa.
+  const zonas: Zonas = o.zonas ?? { tz: e?.tz ?? "", yo: e?.tz ?? "" };
   const t = e?.tramos[s.tramo.seq - 1] ?? null;
   // Cada nombre y lugar en los dos idiomas (la pantalla elige): «Tú / You», «tu casa / your place», «casa de Rosa / Rosa's place».
   const nom = (x: SeguimientoMandao["de"]): Bi => (x.quien === "tu" ? { es: "Tú", en: "You" } : { es: x.primero, en: x.primero });
-  const cuando = s.ventana ? cuandoVentana(s.ventana, o.zonas) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
+  const cuando = s.ventana ? cuandoVentana(s.ventana, zonas) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
   void o.mandao;
-  return { tz: o.zonas.tz, numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: s.nota,
+  return { tz: zonaBuena(zonas.tz), numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: s.nota,
     paraQuien: nom(s.para), deQuien: nom(s.de), paraTi: s.para.quien === "tu",
     deDonde: s.de.quien === "tu" ? { es: "tu casa", en: "your place" } : { es: `casa de ${s.de.primero}`, en: `${s.de.primero}’s place` },
     haciaDonde: s.para.quien === "tu" ? { es: "ti", en: "you" } : { es: s.para.primero, en: s.para.primero },
@@ -87,12 +89,12 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
     semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, soltando: !!o.soltando, puedeSemana: s.estado === "programado" && !s.cadaSemana,
-    cancelarPorQue: porQueGratis(s.cancelar, o.zonas), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.linkNo, linkSms: s.esperaLink ? s.linkSms : null,
+    cancelarPorQue: porQueGratis(s.cancelar, zonas), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.linkNo, linkSms: s.esperaLink ? s.linkSms : null,
     // 9w-12m2 · La línea buena: el link de quien entrega SÍ le llegó (el proveedor lo confirmó y el link sigue vivo). Solo lo que el servidor confirmó; nunca un «salió» sin confirmar.
     bloqueo: s.bloqueo, cancelo: s.cancelo,
     origenLlego: s.linkOrigen != null && s.linkOrigen.link === "vivo" && s.linkOrigen.linkSms === "entregado",
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
-      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: o.zonas.tz }).format(new Date(s.sinRepartidor.hastaDia)) } };
+      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: zonaBuena(zonas.tz) }).format(new Date(s.sinRepartidor.hastaDia)) } };
 }
 /* 9w-12i2 (B5) · Por qué cancelar es gratis ahora y lo que costará después (las cifras y la hora, del servidor). */
 function porQueGratis(c: SeguimientoMandao["cancelar"], z: Zonas): Bi | null {
