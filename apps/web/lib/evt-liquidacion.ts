@@ -637,7 +637,7 @@ export async function casoLiquidacion(id: string) {
     `select s.id::text, case when not evt_tramo_de_hoy(s.business_id, s.tramo) then ${NOMBRE("evt_tramo_dueno(s.business_id, s.tramo)")} end as dueno, b.name as negocio, b.id as biz, e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, s.status as st, s.hold_kind as hk, k.gross as bruto, k.base as neto,
             (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_date_id')::bigint = d.id and evt_tramo(o.business_id, o.sent_at) = s.tramo) as ordenes, k.refunded as devuelto,
             (select count(*)::int from disputes z join payments p on p.id = z.payment_id join operations o on o.id = p.operation_id where p.transfer_group = 'evt-' || e.id and evt_tramo(o.business_id, o.sent_at) = s.tramo) as disputas,
-            to_char(b.created_at, 'YYYY-MM-DD') as desde, (select count(*)::int from events y where y.business_id = b.id and y.status not in ('draft', 'rejected')) as eventos,
+            to_char(b.created_at at time zone zona_negocio(b.id), 'YYYY-MM-DD') as desde, (select count(*)::int from events y where y.business_id = b.id and y.status not in ('draft', 'rejected')) as eventos,
             exists (select 1 from event_organizers o where o.business_id = b.id and o.verified_at is not null) as verificado
        from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join businesses b on b.id = s.business_id cross join lateral evt_tramo_calc(s.event_date_id, s.tramo) k
       where s.id = $1::bigint`, [id])).rows[0];

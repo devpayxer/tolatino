@@ -526,7 +526,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
     `with lg as (${lugarGuardado("$2")})
      select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")}, 'cara', ${FOTO_NEG},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
-            t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
+            t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone zona_negocio(b.id), 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue, coalesce(t.closed_from = 'used', false) as solto,
             (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', d.price_cents > 0, 'gratis', coalesce(d.is_free, false), 'alt', case when d.price_cents = 0 and not coalesce(d.is_free, false) then coalesce(entero_o_nulo(d.svc_attrs->>'alt'), 0) else 0 end) from items d
               where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} and ${CON_PRECIO_CATALOGO("d")} order by d.price_cents limit 1) as diag,

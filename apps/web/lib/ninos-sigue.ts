@@ -4,6 +4,8 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import { tx } from "./db";
 import { avisarCliente, avisarNeg, lockN, soltarCupo } from "./inscripciones";
 import { fechaCorta, type Bi } from "./inscripciones-comun";
+import { hoyEn } from "./fecha-local";
+import { zonaDeNegocio } from "./zona-servidor";
 
 /* Ni-1 (24 dic; docs/diseno/plan/ninos-1-datos.md, regla 5) · «¿Sigue viniendo?»
    La inscripción de un niño por mes, o por semana sin fecha de fin, no termina nunca si nadie la cierra, y sus datos se quedarían para siempre. Cada ninos_sigue_dias se pregunta a la
@@ -20,8 +22,9 @@ const VENCIO = `${VIVA} and (details->>'sigue_q')::timestamptz < now() - make_in
 const S = { sistema: "barrido-ninos" };
 type No = { ok: false; msg: Bi };
 
-export async function sigueHasta(preguntado: string): Promise<string> {
-  return new Date(Date.parse(preguntado) + (await valores("ninos_sigue_resp_dias")).ninos_sigue_resp_dias * 864e5).toISOString().slice(0, 10);
+/* El día (del lugar, `tz`) en que vence la pregunta. */
+export async function sigueHasta(preguntado: string, tz: string): Promise<string> {
+  return hoyEn(tz, new Date(Date.parse(preguntado) + (await valores("ninos_sigue_resp_dias")).ninos_sigue_resp_dias * 864e5));
 }
 const LISTA_VENCIO = `select id::text, business_id as biz from operations where kind = 'enrollment' and ${VENCIO} order by operations.id limit 200`;
 const LISTA_TOCA = `select id::text, business_id as biz from operations where kind = 'enrollment' and ${TOCA} order by operations.id limit 200`;
@@ -60,7 +63,7 @@ export async function barrerSigue(): Promise<number> {
     const o = await preguntar(x.id, x.biz);
     if (!o) continue;
     n++;
-    const d = await sigueHasta(new Date().toISOString()), hasta: Bi = { es: fechaCorta(d, true), en: fechaCorta(d, false) };
+    const d = await sigueHasta(new Date().toISOString(), await zonaDeNegocio(x.biz)), hasta: Bi = { es: fechaCorta(d, true), en: fechaCorta(d, false) };
     await avisa(() => avisarCliente(o.num, "insc_sigue_q", { hasta }));
     await avisa(() => avisarNeg(o.num, "biz_insc_sigue", { num: o.num, hasta }));
   }

@@ -311,7 +311,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
        from special_hours s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id
       where s.business_id = $1 and s.status = 'active' and (s.kind = 'season' or s.date_to >= (now() at time zone ci.timezone)::date) order by s.date_from limit 60`, [id])).rows;
   const fer = !pag ? [] : (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
-    `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone 'America/New_York')::date and day <= (now() at time zone 'America/New_York')::date + 365 order by day limit 16`)).rows;
+    `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone zona_negocio($1))::date and day <= (now() at time zone zona_negocio($1))::date + 365 order by day limit 16`, [id])).rows;
   // 9n · Panel › Más › Lo que te avisamos. E-3 · Lo que apagó QUIEN MIRA (member_notif_prefs), nunca lo de otra persona del equipo; «turno» con off = false: también fuera de su turno.
   const avP = await avisosMios(id, acc.yo.id);
   const avOff = avP.filter((x) => x.off).map((x) => x.pref);

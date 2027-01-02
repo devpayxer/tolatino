@@ -8,6 +8,7 @@ import type { Lang } from "./idioma";
 import { ALGUIEN_LO_HACE, NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, CON_FILTRO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
 import { MAS_BARATA_SQL, SIN_DESDE } from "./oficios-texto";
+import { zonaDeCiudad } from "./zona-servidor";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -242,7 +243,7 @@ export const EXTRAS = (x: string) =>
    ciudad se recalculan sus filtros de fechas (una vez por ciudad y día por proceso). */
 const FIESTAS_HOY = new Map<string, string>();
 async function fechasFiestas(ciudad: string) {
-  const hoy = hoyEn();   // 9b-1 · la medianoche de la ciudad, no la de UTC (antes se recalculaba a las 7 u 8 PM)
+  const hoy = hoyEn(await zonaDeCiudad(ciudad));   // 9b-1 · la medianoche de la ciudad, no la de UTC (antes se recalculaba a las 7 u 8 PM)
   if (FIESTAS_HOY.get(ciudad) === hoy) return;
   FIESTAS_HOY.set(ciudad, hoy);
   await (await import("./fiestas")).refrescarFiestasCiudad(ciudad).catch(() => FIESTAS_HOY.delete(ciudad));
@@ -250,7 +251,7 @@ async function fechasFiestas(ciudad: string) {
 /* Transporte (4w): «Disponible hoy» vence a medianoche; la primera vista del día en la ciudad lo recalcula. */
 const TRANS_HOY = new Map<string, string>();
 async function hoyTrans(ciudad: string) {
-  const hoy = hoyEn();
+  const hoy = hoyEn(await zonaDeCiudad(ciudad));
   if (TRANS_HOY.get(ciudad) === hoy) return;
   TRANS_HOY.set(ciudad, hoy);
   await (await import("./transporte")).refrescarTransCiudad(ciudad).catch(() => TRANS_HOY.delete(ciudad));
