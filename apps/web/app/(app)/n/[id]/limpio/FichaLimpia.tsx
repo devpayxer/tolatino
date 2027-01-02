@@ -240,12 +240,14 @@ export function FichaLimpia({ fogon = null, camion = null, fila, puestos, f: f0,
   useEffect(() => {
     const mide = () => { cab.current = document.querySelector<HTMLElement>("[data-encabezado-app]")?.offsetHeight ?? 0; raiz.current?.style.setProperty("--cab", `${cab.current}px`); mirar(); };
     mide();
+    /* La cabecera cambia de alto después de montar (en el teléfono pasa de dos filas a una): --cab la sigue, o las barras quedan separadas de ella. */
+    const cabecera = document.querySelector<HTMLElement>("[data-encabezado-app]"), sigue = cabecera ? new ResizeObserver(mide) : null; if (cabecera) sigue?.observe(cabecera);
     /* Con un enlace directo a una parte (?tab=): lo de arriba puede acabar de cargar después del salto; se vuelve a ella hasta que la persona toque algo (o 4 s). */
     let ro: ResizeObserver | null = null; const para = () => { ro?.disconnect(); ro = null; }, TOCA = ["wheel", "touchstart", "pointerdown", "keydown"] as const, t = window.setTimeout(para, 4000);
     if (hay(ini) && ini !== "res") { requestAnimationFrame(() => irR.current(ini, false)); if (raiz.current && window.innerWidth >= 1024) { ro = new ResizeObserver(() => irR.current(ini, false)); ro.observe(raiz.current); } }
     TOCA.forEach((e) => window.addEventListener(e, para, { passive: true }));
     window.addEventListener("scroll", mirar, { passive: true }); window.addEventListener("resize", mide);
-    return () => { para(); window.clearTimeout(t); TOCA.forEach((e) => window.removeEventListener(e, para)); window.removeEventListener("scroll", mirar); window.removeEventListener("resize", mide); };
+    return () => { sigue?.disconnect(); para(); window.clearTimeout(t); TOCA.forEach((e) => window.removeEventListener(e, para)); window.removeEventListener("scroll", mirar); window.removeEventListener("resize", mide); };
   }, [mirar]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const b = barraR.current, e = b?.querySelector<HTMLElement>("[aria-selected=true]"); if (b && e) b.scrollTo({ left: e.offsetLeft - b.clientWidth / 2 + e.offsetWidth / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [tab]);
   const flecha = (e: React.KeyboardEvent) => { const k = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!k) return; e.preventDefault(); const j = (tabs.findIndex((t) => t.id === tab) + k + tabs.length) % tabs.length; ir(tabs[j]!.id); barraR.current?.querySelectorAll<HTMLElement>("[role=tab]")[j]?.focus({ preventScroll: true }); };
