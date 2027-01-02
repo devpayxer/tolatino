@@ -380,7 +380,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
       sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento("comida", biz);
       if (!(await llave.contesto(r, r.ok ? `/pedido/${r.numero}` : null))) { setEnviando(false); return; }
       contestado.current = !r.ok && !r.verificar;
-      if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); guardarParadaElegida(biz, null); router.push(`/pedido/${r.numero}${r.sinAlergia ? "?alergia=no" : ""}`); return; }
+      if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); guardarParadaElegida(biz, null); router.replace(`/pedido/${r.numero}${r.sinAlergia ? "?alergia=no" : ""}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
       if (cartera?.k === "cashapp" && r.verificar) { setVerC(r.verificar); setEnviando(false); return; }
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
