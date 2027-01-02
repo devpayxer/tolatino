@@ -84,28 +84,10 @@ export function HojaLimpia({ l, cerrarL, onCerrar, children }: { l: string; cerr
 }
 /* La hoja, colgada de la raíz del panel: así no queda encerrada en la columna que la abrió, y al imprimir se puede dejar sola. */
 export function HojaAparte(p: { l: string; cerrarL: string; onCerrar: () => void; children: ReactNode }) {
-  const [raiz, setRaiz] = useState<Element | null>(null), cerrar = useRef(p.onCerrar); cerrar.current = p.onCerrar;
+  const [raiz, setRaiz] = useState<Element | null>(null);
   useEffect(() => setRaiz(document.querySelector("[data-limpio]")), []);
-  /* «Atrás» del teléfono cierra la hoja y se queda en la pantalla: la hoja pone su propia entrada en el historial y la quita al cerrarse de otro modo.
-     Ese paso atrás no llega a la app (se corta en la captura): si llegara, repintaría la pantalla de antes de guardar. */
-  useEffect(() => {
-    let vivo = true;
-    const atras = (e: PopStateEvent) => { if (enHoja()) return; e.stopImmediatePropagation(); cerrar.current(); };
-    const pon = () => { if (!vivo) return; if (!enHoja()) history.pushState({ ...(history.state as object | null), tlHoja: true }, ""); window.addEventListener("popstate", atras, true); };
-    if (quitar) { clearTimeout(quitar); quitar = undefined; }
-    if (volviendoDeHoja) void volviendoDeHoja.then(pon); else pon();
-    return () => { vivo = false; window.removeEventListener("popstate", atras, true); quitar = setTimeout(() => { quitar = undefined; if (enHoja()) quitaEntrada(); }, 0); };
-  }, []);
   return raiz ? createPortal(<HojaLimpia {...p} />, raiz) : null;
 }
-let quitar: ReturnType<typeof setTimeout> | undefined, volviendoDeHoja: Promise<void> | null = null;
-const enHoja = () => !!(history.state as { tlHoja?: boolean } | null)?.tlHoja;
-const quitaEntrada = () => {
-  volviendoDeHoja = new Promise<void>((listo) => {
-    const llega = (e: PopStateEvent) => { e.stopImmediatePropagation(); window.removeEventListener("popstate", llega, true); volviendoDeHoja = null; listo(); };
-    window.addEventListener("popstate", llega, true); history.back();
-  });
-};
 /* Una pieza de la cocina o del ticket: el plato, de qué combo sale o lo que lleva, y su nota. */
 export type PiezaPapel = { t: string; o?: string; n?: string; v?: string };
 export const PiezaLimpia = ({ p }: { p: PiezaPapel }) => <div className="lm-pz"><p>{p.t}{p.o ? <small>{p.o}</small> : null}{p.n ? <small data-nota="">{p.n}</small> : null}</p>{p.v ? <p>{p.v}</p> : null}</div>;

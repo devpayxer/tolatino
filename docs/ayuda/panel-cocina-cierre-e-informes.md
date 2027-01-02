@@ -33,7 +33,7 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 - **Menú › Cocina:** estaciones, sus platos y el tope cada 15 minutos.
 - **Entrega:** «Cobrar según la distancia» y «Qué hace quien viene a recoger» (hasta 200 letras; no admite teléfonos ni enlaces: para eso el cliente tiene el botón de llamar).
 - **Cobros › Cierre del día** (o «Ver el cierre de hoy» en Inicio) e **Informes**. **Clientes:** buscar, ordenar y la ficha de cada uno.
-- La hora y «hoy» son las de la ciudad de tu negocio. Con el teléfono, «atrás» cierra la hoja abierta y te deja en la pantalla.
+- La hora y «hoy» son las de la ciudad de tu negocio. Las hojas se cierran con la X o tocando fuera; «atrás» del teléfono sale de la pantalla.
 
 ## Quién puede
 **Hoy y pedidos:** cocina y ticket. **Clientes** (permiso aparte; el dueño lo tiene siempre y nadie más lo recibe solo): las fichas y sus notas. **Lo que vendes:** estaciones y tope. **Entrega:** envío por distancia. **Cobros:** cierre e informes.
