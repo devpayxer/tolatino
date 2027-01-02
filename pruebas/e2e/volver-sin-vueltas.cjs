@@ -22,9 +22,8 @@ const FLECHA = `[aria-label^="Volver"]:not([data-pieza="volver-arriba"]):visible
 const flecha = async (p) => { const l = p.locator(FLECHA).first(); await hidratado(l); await p.waitForTimeout(150); return l; };
 // La dirección cambia antes que el dibujo: se da por vuelta cuando la flecha que se tocó ya no está (la pantalla de antes se fue).
 const vuelve = async (p) => { const antes = ruta(p), f = await (await flecha(p)).elementHandle(); await f.click(); await llega(p, (r) => r !== antes); await p.waitForFunction((e) => !e.isConnected, f, { timeout: 8000 }).catch(() => null); await p.waitForTimeout(350); return ruta(p); };
-// Un toque antes de que la página esté viva se pierde: se espera a que algo suyo ya responda y a que el enrutador esté montado (2 ene: React marca los botones
-// mientras hidrata, antes de terminar; un router.push en ese hueco se pierde, con la CPU lenta. Al montarse, Next escribe su entrada en el historial: __NA).
-const viva = async (p) => { await p.waitForFunction(() => window.next?.router && history.state?.__NA); await hidratado(p.locator('button:visible').first()); await p.waitForTimeout(150); };
+// Un toque antes de que la página esté viva se pierde: se espera a que algo suyo ya responda.
+const viva = async (p) => { await p.waitForFunction(() => window.next?.router); await hidratado(p.locator('button:visible').first()); await p.waitForTimeout(150); };
 const renta = sql(`select min(id) from items where business_id = 'renta-camionetas-hzl' and module = 'renta' and sell and status = 'live' and removed_at is null`);
 
 const evento = sql(`select e.slug from events e join event_dates d on d.event_id = e.id where e.status = 'live' and d.starts_at > now() + interval '1 day' order by d.starts_at, e.slug limit 1`);
@@ -94,7 +93,8 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
       const lento = async (tarda) => {
         const p = await tab(); await p.addInitScript((ms) => { const g = History.prototype.go; History.prototype.go = function (k) { setTimeout(() => g.call(this, k), ms); }; }, tarda);
         await frena(p, Math.max(6, FRENO));
-        await p.goto(B + '/n/gruas-el-primo'); await viva(p); await p.evaluate(() => window.next.router.push('/emergencia?r=auto&b=gruas-el-primo')); ok(await llega(p, (r) => r === '/emergencia', 40000), `${D} · lento ${tarda}: el toque abre la urgencia`);
+        // Aquí se mira la vuelta, no el toque recién abierta la página (eso lo miran las demás): se empieza con el enrutador montado (__NA).
+        await p.goto(B + '/n/gruas-el-primo'); await viva(p); await p.waitForFunction(() => history.state?.__NA); await p.evaluate(() => window.next.router.push('/emergencia?r=auto&b=gruas-el-primo')); ok(await llega(p, (r) => r === '/emergencia', 40000), `${D} · lento ${tarda}: el toque abre la urgencia`);
         const h = await largo(p); await (await flecha(p)).click(); await p.waitForTimeout(tarda + 1500);
         ok(await llega(p, (r, u) => r === '/n/gruas-el-primo' && u.searchParams.get('tab') === 'svc', 40000), `${D} · lento ${tarda}: vuelve a Servicios (${p.url().replace(B, '')})`);
         const on = p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible'); await p.waitForTimeout(1500); const L = await on.allInnerTexts(); ok(p.url().includes('tab=svc') && !L.some((t) => /resumen/i.test(t)), `${D} · lento ${tarda}: y se queda ahí, no en el resumen (${L.join(' / ')})`);
