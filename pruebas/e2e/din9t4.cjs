@@ -1939,7 +1939,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       }
       P.plan = [];
       const av = avisosA('plan_rechazo', 'u', L.num), s = await sub(L.id), v = await PL.planVista(S9.u, L.num);
-      ok(av.length === 3 && av.slice(0, 2).every((a) => /^Lo intentamos otra vez el \d+\/\d+; si quieres, cambia la tarjeta en tu plan\.$/.test(a[3].sigue.es) && /^We try again on \d+\/\d+/.test(a[3].sigue.en)) && avisosA('plan_fallo', 'u', L.num).length === 0,
+      ok(av.length === 3 && av.slice(0, 2).every((a) => /^Lo intentamos otra vez el \d+ (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic); si quieres, cambia la tarjeta en tu plan\.$/.test(a[3].sigue.es) && /^We try again on (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d+/.test(a[3].sigue.en)) && avisosA('plan_fallo', 'u', L.num).length === 0,
         `los dos primeros «no» del banco: plan_rechazo con el día del reintento («${av[0]?.[3]?.sigue?.es}»), no plan_fallo («en 2 días»)`);
       ok(s.st === 'paused' && s.fails === 3 && s.retry === null && /quedó en pausa/.test(av[2]?.[3]?.sigue?.es ?? '') && /cambies la tarjeta en tu plan/.test(av[2][3].sigue.es) && !/otra vez/.test(av[2][3].sigue.es) && /Your plan is paused/.test(av[2][3].sigue.en)
         && v?.st === 'paused' && v.fallos === 3 && !v.sinVerificar, `el tercero: el plan queda en pausa y el aviso lo dice con qué hacer («${av[2]?.[3]?.sigue?.es}»); la pantalla del plan lo muestra en pausa por el banco`);

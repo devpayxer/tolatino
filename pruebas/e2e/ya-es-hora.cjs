@@ -29,7 +29,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 
     console.log('2 · Un día sin hora (una renta)');
     ok((await mira(a.id, { cuando: { ymd: hoy, m: null } })).vale, 'el mismo día, a cualquier hora: sí');
-    r = await mira(a.id, { cuando: { ymd: D(3), m: null } }); ok(!r.vale && /desde el \d+\/\d+ a las 12 AM/.test(r.msg.es), `tres días antes no: «${r.msg?.es}»`);
+    r = await mira(a.id, { cuando: { ymd: D(3), m: null } }); ok(!r.vale && /desde el \d+ (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) a las 12 AM/.test(r.msg.es), `tres días antes no: «${r.msg?.es}»`);
     r = await mira(a.id, { que: 'falto', cuando: { ymd: hoy, m: null } }); ok(!r.vale && /mañana/.test(r.msg.es), '«no llegó» solo cuando ese día termina'); ok((await mira(a.id, { que: 'falto', cuando: { ymd: D(-1), m: null } })).vale, 'ayer: ya');
 
     console.log('3 · «Falto»: nunca antes de la hora, ni con su sí');

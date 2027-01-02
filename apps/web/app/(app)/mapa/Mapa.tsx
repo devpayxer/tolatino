@@ -2,6 +2,7 @@
 /* APP-NEG-MAPA (diseño «To'Latino Mapa»): mapa con pines + lista, el más cerca primero. Se arrastra y se acerca con + y −;
    el pin morado vuelve al punto. Negro = destacado (Pro), morado = Free, gris = fuera del radio, círculo punteado = trabaja
    desde casa (zona aproximada). Teselas propias (OpenStreetMap, /teselas). Los datos y el radio los decide el servidor. */
+import { volverA, volverAntes } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent as ME, type PointerEvent as PE } from "react";
@@ -96,7 +97,7 @@ export function useMapa(v: VistaMapa, medida?: { W: number; H: number }) {
     .map(([k, l]): { key: string; l: string; v: string; onClick: () => void } => ({ key: k, l, v: v.f === k ? "selected" : "filter", onClick: () => ir({ m: k === "all" ? null : k }) }))
     .concat(v.ctx ? [] : v.cats.map((c) => ({ key: `c-${c.slug}`, l: c.l, v: v.catSlug === c.slug ? "selected" : "filter", onClick: () => ir({ cat: v.catSlug === c.slug ? null : c.slug }) })));
   const hayFiltros = v.f !== "all" || (!v.ctx && !!v.catSlug);
-  const atras = () => { if (window.history.length > 1) router.back(); else router.push(v.volver ?? "/"); };
+  const atras = () => volverAntes(router, v.volver ?? "/");
   const cambiarRadio = () => ir({ ciudad: "" });
 
   // ── Arrastrar ──

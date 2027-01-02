@@ -1,7 +1,6 @@
 /* 30 dic (LV, MG) · La página del negocio en el estilo Limpio. Cuelga de [data-lc] y de .lcn; se baja con FichaLimpia.tsx, solo con cliente.limpio encendido.
    Las medidas son las del dibujo aprobado: --cab es el alto de la cabecera de la app (0 en el teléfono, donde la foto llega arriba). */
-@media(max-width:1023px){body:has([data-ficha=limpia]) [data-encabezado-app]{display:none}}
-.lcn{--cab:0px;--lado:16px;max-width:1240px;margin:0 auto;padding:0 var(--lado) 110px;box-sizing:border-box;background:var(--b)}
+.lcn{--lado:16px;max-width:1240px;margin:0 auto;padding:0 var(--lado) 110px;box-sizing:border-box;background:var(--b)}
 [data-lc] :is(.lcn,.lc-hoja) h3{font-size:17px;font-weight:700;margin:24px 0 10px}[data-lc] .lcn section>h3:first-child{margin-top:0}
 .lcn-d{display:none!important}
 .lcn-es5{display:inline-flex;gap:1px}.lcn-es5 .lc-est{margin:0}.lcn-es5 [data-no]{color:var(--l)}

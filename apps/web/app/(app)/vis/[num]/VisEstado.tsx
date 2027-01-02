@@ -4,6 +4,7 @@
    PROPONEN UN CAMBIO (Aceptar · No me sirve) · NO PUDO · SIN RESPUESTA · CANCELADA («Ya se rentó» / «Ya se vendió» / «La cancelaste tú»).
    Pasos Enviada · Confirmada · Pasó. Acciones: Cómo llegar · Calendario · Mensaje · Cambiar la hora · Cancelar (gratis, un toque). La dirección exacta de la
    propiedad solo llega confirmada (la manda el servidor). Nada se cobra. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaVisita } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
@@ -91,7 +92,7 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
   return (
     <div data-screen-label="APP-NEG-VISITA-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver al lugar", "Back to the place")} onClick={() => router.push(`/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver al lugar", "Back to the place")} onClick={() => volverA(router, `/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2(`Tu ${nm(Q.n)}`, `Your ${nm(Q.n)}`)}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${nm(Q.num)}${x.numero} · ${B}`.toUpperCase()}</div></div>
       </div>

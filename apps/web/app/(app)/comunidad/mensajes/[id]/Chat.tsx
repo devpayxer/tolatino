@@ -9,6 +9,7 @@
    solo la foto. En la burbuja: la foto (180 × 140; se abre aparte), o «Foto en revisión» mientras To'Latino la revisa (quien la mandó la ve con
    «EN REVISIÓN»), o «Foto quitada por To’Latino». «Ver traducción» ES↔EN bajo lo de la otra persona que no está en tu idioma (useTraducir:
    traductor propio, caché y tope; el original se queda). */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -81,7 +82,7 @@ export function Chat({ es, yo, ciudad, c, Vista }: PropsChat & { Vista?: Compone
         <div data-screen-label="APP-COM-CHAT · no está" style={{ margin: D ? 0 : "14px 16px", maxWidth: 720, borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 18 }}>
           <div style={{ font: "800 18px/1.25 Sora,sans-serif", letterSpacing: "-.02em" }}>{E2("No encontramos esta conversación", "We could not find this conversation")}</div>
           <div style={{ marginTop: 6, font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{E2("Puede que esta persona ya no esté en la Comunidad.", "This person may no longer be in the Community.")}</div>
-          <div style={{ marginTop: 14, display: "flex" }}><Button variant="secondary" size="md" icon="chevronLeft" onClick={() => router.push("/comunidad/mensajes")}>{E2("Volver a Mensajes", "Back to Messages")}</Button></div>
+          <div style={{ marginTop: 14, display: "flex" }}><Button variant="secondary" size="md" icon="chevronLeft" onClick={() => volverA(router, "/comunidad/mensajes")}>{E2("Volver a Mensajes", "Back to Messages")}</Button></div>
         </div>
       </Marco>
     );

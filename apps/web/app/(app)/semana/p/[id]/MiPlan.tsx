@@ -1,6 +1,7 @@
 "use client";
 /* C-10 (dibujos semana-mia, aviso, cobrada, tarjeta, dos, pausar, sigue, precio, devuelta y terminado) · El plan de quien se apuntó. Comparado (BU): CookUnity (saltar o cambiar hasta el corte, pausa de
    hasta 8 semanas) y HelloFresh (la semana saltada queda marcada). Qué se puede hacer lo decide el servidor; aquí solo se enseña. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
@@ -64,7 +65,7 @@ export function MiPlan({ p, pago, es, hoy, manana, limpio }: { p: Plan; pago: Pa
   const DIA = (es ? ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]), corteL = (esta ?? p.semanas[0])?.corte ?? p.sigue?.corte ?? null;
   const dowL = corteL ? DIA[new Date(`${corteL.slice(0, 10)}T12:00:00Z`).getUTCDay()]! : null, cadaL = dowL ? E2(`Se cobra ahí cada ${dowL}`, `It’s charged there every ${dowL}`) : E2("Se cobra ahí cada semana", "It’s charged there every week");
   const tarjetaLc: DatosPlan["tarjeta"] = pago ? { t: p.tarjeta ? sinPuntos(tarjetaL({ marca: p.tarjeta.marca, ultimos4: p.tarjeta.l4 } as Tarjeta)) : E2("Sin tarjeta", "No card"), d: cadaL, accion: p.tarjeta ? E2("Cambiar", "Change") : E2("Agregar", "Add"), on: () => setHoja("cambiar") } : null;
-  const base = (pantalla: string) => ({ es, pantalla, titulo: nombreSemana(es), volver: () => router.push("/cuenta/pedidos"), atras: E2("Mis pedidos", "My orders"), aviso, ocupado, escribir: () => router.push(`/cuenta/mensajes/${p.negocio.id}`), cobrando: null, listas: [], semanas: [], pausar: null, terminar: null, deci: null, pausa: null, lado: null,
+  const base = (pantalla: string) => ({ es, pantalla, titulo: nombreSemana(es), volver: () => volverA(router, "/cuenta/pedidos"), atras: E2("Mis pedidos", "My orders"), aviso, ocupado, escribir: () => router.push(`/cuenta/mensajes/${p.negocio.id}`), cobrando: null, listas: [], semanas: [], pausar: null, terminar: null, deci: null, pausa: null, lado: null,
     tarjeta: null, confirmar: seguro ? <Confirmar es={es} extra={yaPagadas} ocupado={ocupado} si={fin} no={() => setSeguro(false)} /> : null,
     hoja: hoja && pago ? { pago, sel: p.pm, nota: E2(`Se cobra cada semana: ${usd(total)}.`, `Charged every week: ${usd(total)}.`), cerrar: () => setHoja(null), usar: (t: Tarjeta) => { const q = hoja; setHoja(null); void hacer(() => conRed(() => (q === "seguir" ? seguirPlan(p.id, t.pm) : otraTarjeta(p.id, t.pm)), { repetible: true })); } } : null });
   const confirmar = seguro ? (
@@ -75,7 +76,7 @@ export function MiPlan({ p, pago, es, hoy, manana, limpio }: { p: Plan; pago: Pa
     </div>) : null;
   const pintar = (izq: ReactNode, der: ReactNode, principal: ReactNode, pantalla: string) => (
     <>
-      <Marco es={es} pantalla={pantalla} titulo={nombreSemana(es)} sub={n} volver={() => router.push("/cuenta/pedidos")} atras={E2("Mis pedidos", "My orders")} izq={izq} der={<>{der}</>} barra={desk ? undefined : principal || undefined} />
+      <Marco es={es} pantalla={pantalla} titulo={nombreSemana(es)} sub={n} volver={() => volverA(router, "/cuenta/pedidos")} atras={E2("Mis pedidos", "My orders")} izq={izq} der={<>{der}</>} barra={desk ? undefined : principal || undefined} />
       {hojaT}{aviso ? <Aviso msg={aviso} /> : null}
     </>);
 

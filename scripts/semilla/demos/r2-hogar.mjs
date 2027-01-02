@@ -5,6 +5,7 @@
    Reusa los ayudantes del grupo C (c/): SQL del negocio, historia de citas, apartados y rentas, reseñas, novedades y seguidores.
    Propio de esta ronda (r2-hogar/): servicios y textos de las 53 subcategorías, plan del negocio, gente y rangos reservados.
    Teléfonos de ficción: dueños +1 484 555 4800–5399, clientes +1 717 555 2400–2699. Números de operación 29000000–29999999 (C-, A-, T- como en la app). */
+import { CORTE, porTrozos } from "./trozos.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,21 +88,21 @@ create or replace function pg_temp.c_ts(d int, m int) returns timestamptz langua
 const usados = CLIENTES1.map((_, i) => CLIENTES2[i]);
 const vals = usados.map((c) => `(${q(c.tel)}, now() - interval '300 days', ${q(c.nombre)}, ${q(c.ap)}, ${q(c.lang)}, ${q(c.ciudad)})`);
 for (let i = 0; i < vals.length; i += 130) out.push(`insert into users (phone, phone_verified_at, first_name, last_name, lang, home_city_id) values\n${vals.slice(i, i + 130).join(",\n")}\non conflict (phone) do nothing;`);
-out.push(...bloques);
+bloques.forEach((x, i) => out.push(x, ...(i % 20 === 19 ? [CORTE] : [])));
 out.push(`drop table if exists _c_u; create temp table _c_u on commit drop as select phone, id from users where phone between '+1717555${CLI_DESDE}' and '+1717555${CLI_HASTA}' or phone between '+1484555${DUENO_DESDE}' and '+1484555${DUENO_HASTA}';`);
 out.push(`drop table if exists _c_own; create temp table _c_own on commit drop as select business_id, user_id from business_members where kind = 'owner' and business_id = any(${TA(ids)});`);
-out.push(sqlOps(ops));
+out.push(CORTE, sqlOps(ops), CORTE);
 for (let i = 0; i < evs.length; i += 500) {
   const parte = evs.slice(i, i + 500).map((e) => `(${q(e.num)}, ${q(e.kind)}, ${q(e.actor)}, ${e.d}, ${e.m})`);
-  out.push(`insert into operation_events (operation_id, at, kind, actor)\nselect o.id, pg_temp.c_ts(v.d, v.m), v.kind, v.actor from (values\n${parte.join(",\n")}) as v(num, kind, actor, d, m) join operations o on o.number = v.num\n where not exists (select 1 from operation_events e where e.operation_id = o.id);`);
+  out.push(`insert into operation_events (operation_id, at, kind, actor)\nselect o.id, pg_temp.c_ts(v.d, v.m), v.kind, v.actor from (values\n${parte.join(",\n")}) as v(num, kind, actor, d, m) join operations o on o.number = v.num\n where not exists (select 1 from operation_events e where e.operation_id = o.id);`, CORTE);
 }
 out.push(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct)
 select o.id, i.id, coalesce(i.name, jsonb_build_object('es', o.details#>>'{svc,es}', 'en', o.details#>>'{svc,en}')), 1, o.subtotal_cents, o.subtotal_cents, 0
   from operations o left join items i on i.business_id = o.business_id and i.module = 'svc' and i.removed_at is null and i.name->>'es' = o.details#>>'{svc,es}'
  where o.business_id = any(${TA(ids)}) and o.details->>'demo' = 'c' and o.kind = 'appointment' and not exists (select 1 from operation_lines l where l.operation_id = o.id);`);
-out.push(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated, created_at)
+out.push(porTrozos(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated, created_at)
 select o.id, o.user_id, o.business_id, o.city_id, 'full', 'card', 'pi_sim_democ_' || o.number, o.total_cents, round(o.total_cents * 0.08)::int, 'captured', (array['visa', 'mastercard', 'visa', 'amex'])[1 + (o.id % 4)::int], lpad(((o.id * 7919) % 10000)::text, 4, '0'), o.confirmed_at, o.done_at, true, o.sent_at
-  from operations o where o.business_id = any(${TA(ids)}) and o.details->>'demo' = 'c' and o.kind = 'appointment' and o.pay_status = 'captured' and o.total_cents > 0 and not exists (select 1 from payments p where p.operation_id = o.id) on conflict do nothing;`);
+  from operations o where o.business_id = any(${TA(ids)}) and o.details->>'demo' = 'c' and o.kind = 'appointment' and o.pay_status = 'captured' and o.total_cents > 0 and not exists (select 1 from payments p where p.operation_id = o.id) on conflict do nothing;`, "o.id"));
 out.push(...extra);
 out.push(sqlResenas(revs));
 out.push(...posts, ...segs);
@@ -113,7 +114,7 @@ update reviews r set helpful_count = (select count(*) from review_helpful h wher
 select reviews_stats(id) from unnest(${TA(ids)}) id;
 update business_stats_cache set profile_strength = perfil_fuerza(business_id), updated_at = now() where business_id = any(${TA(ids)});
 commit;`);
-const sql = out.join("\n") + "\n";
+const sql = out.join("\n").replace(/ on commit drop/g, "") + "\n"; // con cortes, las temporales siguen hasta el final
 fs.mkdirSync(SALIDA, { recursive: true });
 fs.writeFileSync(path.join(SALIDA, "demo-x-hogar.sql"), sql);
 console.error(JSON.stringify({ ...cuenta, subcategorias: Object.keys(porSub).length, numeros: sig, bytes: sql.length }, null, 1));

@@ -311,7 +311,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
        from special_hours s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id
       where s.business_id = $1 and s.status = 'active' and (s.kind = 'season' or s.date_to >= (now() at time zone ci.timezone)::date) order by s.date_from limit 60`, [id])).rows;
   const fer = !pag ? [] : (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
-    `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone 'America/New_York')::date and day <= (now() at time zone 'America/New_York')::date + 365 order by day limit 16`)).rows;
+    `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone $1)::date and day <= (now() at time zone $1)::date + 365 order by day limit 16`, [b.tz])).rows;
   // 9n · Panel › Más › Lo que te avisamos. E-3 · Lo que apagó QUIEN MIRA (member_notif_prefs), nunca lo de otra persona del equipo; «turno» con off = false: también fuera de su turno.
   const avP = await avisosMios(id, acc.yo.id);
   const avOff = avP.filter((x) => x.off).map((x) => x.pref);
@@ -333,6 +333,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
     trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.fila), vivo: b.vivo, mods: b.mods, evtAplica: b.evt_aplica, citaTienda, turnos: acc.negocio.category_id === "NEG-FE" && (await (await import("./turnos")).abreTurnos(acc.negocio.id, acc.yo.id, cat)), compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
     reservado: clienteReservado(b.cat, b.subs),
+    hayClientes: eq && b.cat === "NEG-FOOD" && (await db().query<{ si: boolean }>(`select flag_en_ciudad('comida.clientes', $1) as si`, [b.city])).rows[0]?.si === true, // 1524 · la parte «Clientes» se ofrece en Equipo
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
     faltaVender,

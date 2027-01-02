@@ -2,6 +2,7 @@
 /* ONB-NEG-RECUPERAR (To'Latino Recuperar negocio.dc.html, plantilla L24-129): ¿es tuyo? → qué eres → cómo lo
    comprobamos (código por SMS al teléfono del negocio — decisión R1 — o un documento) → estado del reclamo. Nunca se
    piden documentos de identidad. Una persona de To'Latino aprueba. */
+import { volverA } from "@/lib/volver-atras";
 import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
@@ -51,7 +52,7 @@ export function Recuperar({ tz, r, cands, ciudad, lang, conSesion, origen, id, V
   const [err, setErr] = useState<string | null>(null), [pend, start] = useTransition(), fileRef = useRef<HTMLInputElement>(null);
   const up = (p: Partial<Form>) => setF((z: Form) => { const n = { ...z, ...p }; try { sessionStorage.setItem(KEY, JSON.stringify(n)); } catch { /* */ } return n; });
   const M = (x: { es: string; en: string }) => (es ? x.es : x.en);
-  const volver = () => { if (paso === "codigo") { setPaso("form"); setCodigo(""); setErr(null); return; } router.push(origen === "publica" ? "/publica?paso=B1" : r ? `/n/${r.id}` : "/"); };
+  const volver = () => { if (paso === "codigo") { setPaso("form"); setCodigo(""); setErr(null); return; } volverA(router, origen === "publica" ? "/publica?paso=B1" : r ? `/n/${r.id}` : "/"); };
 
   const subirDoc = async (file: File) => {
     setErr(null);

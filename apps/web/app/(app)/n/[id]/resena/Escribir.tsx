@@ -2,6 +2,7 @@
 /* APP-NEG-RESENA (prototipo «APP-NEG-RESENA · móvil / · desktop», revWVals): sobre qué visita (verificada si hay un pedido
    o una mesa terminada; si no, visitante), estrellas, lo que importa (Comida), qué recomiendas, el texto (20 a 1000 letras,
    sin teléfonos ni correos), hasta 6 fotos y las reglas. En escritorio, «Así la van a ver» con la ReviewCard real. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { primerNombre } from "@/lib/nombre";
@@ -53,7 +54,7 @@ export function useEscribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es:
   const numeroOp = m?.numero ?? d.op?.numero ?? null, mesa = (m ? m.src === "rsv" : d.op?.kind === "table"), cita = (m ? m.src === "cita" : d.op?.kind === "appointment" || d.op?.kind === "party" || d.op?.kind === "trip" || d.op?.kind === "night" || d.op?.kind === "enrollment" || d.op?.kind === "visit");
   const title = editar ? E2("Editar reseña", "Edit review") : E2("Escribir reseña", "Write a review");
   const meta = `${b.name}${src === "op" && numeroOp ? (mesa || cita ? ` · ${numeroOp}` : E2(` · PEDIDO #${numeroOp}`, ` · ORDER #${numeroOp}`)) : ""}`.toUpperCase();
-  const volver = () => router.push(editar ? `/n/${b.id}/resena/tuya` : `/n/${b.id}${b.pro ? "?tab=rev" : ""}`);
+  const volver = () => volverA(router, editar ? `/n/${b.id}/resena/tuya` : `/n/${b.id}${b.pro ? "?tab=rev" : ""}`);
 
   // ¿Sobre qué visita? La verificada solo si el servidor encontró un pedido o una mesa terminada.
   const srcs: { k: "op" | "vis"; t: string; s: string; tag: string; tone: string }[] = [];

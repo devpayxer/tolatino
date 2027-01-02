@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · «Voy para allá» en una clínica sin cita, con el diseño nuevo: apartar un lugar de hoy y ver cómo va. Como Solv y Zocdoc. Siempre dice que no es una cita. Todo sale de useFilaSalud. */
+import { volverA } from "@/lib/volver-atras";
 import { AvisoLf, CantidadLf, FilaLf, PildoraLf } from "@tolatino/ui/limpio-formas";
 import { FILA_PERSONAS } from "@/lib/salud-fila-comun";
 import { Flujo, Tramo } from "../limpio/Flujo";
@@ -23,5 +24,5 @@ export function FilaSaludL(p: PropsFilaSalud) {
         : <AvisoLf t={E2("Ahora no se puede apartar un lugar aquí. Llama o ve directo.", "You can’t save a spot here right now. Call or just walk in.")} />}
     {negocio.telefono ? <FilaLf i="tel" t={E2("Llamar", "Call")} d={negocio.nombre} onClick={() => { location.href = `tel:${negocio.telefono}`; }} /> : null}</>;
   const b = ya && mio.st === "coming" ? { cta: E2("Ya llegué", "I’m here"), al: () => v.mover("llegue"), off: v.ocupado } : !vivo && on ? { cta: v.ocupado ? E2("Apartando…", "Saving…") : v.yo ? E2("Apartar mi lugar", "Save my spot") : E2("Entra y aparta tu lugar", "Sign in and save your spot"), al: v.apartar, off: v.ocupado || !svc } : null;
-  return <Flujo es={es} pantalla="APP-NEG-FILA-SALUD" etiqueta="Fila de hoy" titulo={E2("Sin cita, hoy", "Walk-in, today")} sub={negocio.nombre} volver={() => v.router.push(`/n/${negocio.id}`)} izq={c} barra={b} error={v.error} />;
+  return <Flujo es={es} pantalla="APP-NEG-FILA-SALUD" etiqueta="Fila de hoy" titulo={E2("Sin cita, hoy", "Walk-in, today")} sub={negocio.nombre} volver={() => volverA(v.router, `/n/${negocio.id}`)} izq={c} barra={b} error={v.error} />;
 }

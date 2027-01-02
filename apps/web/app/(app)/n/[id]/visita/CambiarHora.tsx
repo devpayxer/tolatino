@@ -3,6 +3,7 @@
    (APP-NEG-AUTO-BOOKING / APP-NEG-HOGAR-BOOKING) y el aviso amarillo de «Cambiando tu cita» de Belleza. Un solo paso: el día y la hora (o la franja de 2 h); no se vuelve
    a preguntar nada y se dice qué no cambia. Comparado con Fresha y Booksy: solo se elige la hora nueva, con el mismo servicio y precio, y la de antes sigue en pie hasta
    que el negocio responde. Las horas y si se puede las decide el servidor (lib/visitas-cambio.ts). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -42,7 +43,7 @@ export function useCambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
   const antes = `${cap(diaDe(c.ymd, c.i))} · ${cuando(c.m)}`, dia = G?.dias[i], nueva = hSel != null && dia ? `${cap(diaDe(dia.ymd, i))} · ${cuando(hSel)}` : null;
   const misma = hSel != null && dia?.ymd === c.ymd && hSel === c.m, listo = hSel != null && !misma && !ocupado;
   const slots = (G?.sl ?? []).map((h) => ({ t: cuando(h.m), taken: !h.free, m: h.m })), hayLibres = slots.some((x) => !x.taken);
-  const volver = () => router.push(`/cita/${c.numero}`);
+  const volver = () => volverA(router, `/cita/${c.numero}`);
   const ya = c.st === "pend" || !!G?.auto, enviarL = ya ? E2("Cambiar a esta hora", "Move to this time") : E2("Pedir el cambio", "Request the change");
   const enviar = async () => {
     if (!listo || hSel == null) return;

@@ -4,7 +4,8 @@
    Aquí no se decide nada: ni permisos, ni qué sale. Este archivo (con sus iconos y su hoja) se carga aparte, solo con el interruptor panel.limpio encendido. */
 import "../limpio.css";
 import type React from "react";
-import { createElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { createElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
 import * as DS from "../ds/index";
 import { fotoCss } from "../foto";
 import { Interruptor, PanelBloque, flechas, foco, llavesDeBloques, llevaAqui, tecla, useFilasDetenidas, toqueDeRebote, type Accion, type Bloque, type Fila } from "./Bloques";
@@ -61,11 +62,12 @@ export function AtrasLimpio({ onClick, l }: { onClick: () => void; l: string }) 
 export function PasosLimpio({ pasos, ya, l }: { pasos: string[]; ya: number; l: string }) {
   return <ol className="lm-ps" aria-label={l}>{pasos.map((p, i) => <li key={p} data-on={i <= ya ? "" : undefined} aria-current={i === ya ? "step" : undefined}><i />{p}</li>)}</ol>;
 }
-export function AvanceLimpio({ t, pct, ambar }: { t?: string; pct: number; ambar?: boolean }) {
-  return <div className="lm-pro" data-am={ambar ? "" : undefined}>{t ? <b>{t}</b> : null}<i aria-hidden="true"><u style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} /></i></div>;
+export function AvanceLimpio({ t, pct, ambar, quieto }: { t?: string; pct: number; ambar?: boolean; quieto?: boolean /* una barra de cuenta, no de avance: sin brillo */ }) {
+  return <div className="lm-pro" data-am={ambar ? "" : undefined} data-q={quieto ? "" : undefined}>{t ? <b>{t}</b> : null}<i aria-hidden="true"><u style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} /></i></div>;
 }
 /* La hoja: a la derecha en computadora, desde abajo en el teléfono. Escape la cierra y el foco entra en ella. */
-export function HojaLimpia({ l, cerrarL, onCerrar, children }: { l: string; cerrarL: string; onCerrar: () => void; children: ReactNode }) {
+/* Con `titulo`, la X va en su misma línea, lo de dentro se mueve y `pie` queda fijo abajo (ticket y ficha del cliente). Sin él, como siempre. */
+export function HojaLimpia({ l, cerrarL, onCerrar, titulo, pie, children }: { l: string; cerrarL: string; onCerrar: () => void; titulo?: string; pie?: ReactNode; children: ReactNode }) {
   const caja = useRef<HTMLDivElement>(null), fin = useRef(onCerrar); fin.current = onCerrar;
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null; caja.current?.focus();
@@ -75,12 +77,46 @@ export function HojaLimpia({ l, cerrarL, onCerrar, children }: { l: string; cerr
   }, []);
   return (
     <div className="lm-velo" onClick={onCerrar}>
-      <div ref={caja} role="dialog" aria-modal="true" aria-label={l} tabIndex={-1} className="lm-hoj" onClick={(e) => e.stopPropagation()} style={{ outline: "none" }}>
-        <button type="button" className="lm-x" aria-label={cerrarL} onClick={onCerrar}><Trazo d="cerrar" n={22} /></button>
-        {children}
+      <div ref={caja} role="dialog" aria-modal="true" aria-label={l} tabIndex={-1} className="lm-hoj" data-fija={titulo ? "" : undefined} onClick={(e) => e.stopPropagation()} style={{ outline: "none" }}>
+        {titulo ? <div className="lm-hc"><h1 className="lm-h1">{titulo}</h1><button type="button" className="lm-x" aria-label={cerrarL} onClick={onCerrar}><Trazo d="cerrar" n={22} /></button></div>
+          : <button type="button" className="lm-x" aria-label={cerrarL} onClick={onCerrar}><Trazo d="cerrar" n={22} /></button>}
+        {titulo ? <div className="lm-hb">{children}</div> : children}
+        {titulo && pie ? <div className="lm-hpie">{pie}</div> : null}
       </div>
     </div>);
 }
+/* La hoja, colgada de la raíz del panel: así no queda encerrada en la columna que la abrió, y al imprimir se puede dejar sola. */
+export function HojaAparte(p: Parameters<typeof HojaLimpia>[0]) {
+  const [raiz, setRaiz] = useState<Element | null>(null);
+  useEffect(() => setRaiz(document.querySelector("[data-limpio]")), []);
+  return raiz ? createPortal(<HojaLimpia {...p} />, raiz) : null;
+}
+/* Una pieza de la cocina o del ticket: el plato, de qué combo sale o lo que lleva, y su nota. */
+export type PiezaPapel = { t: string; o?: string; n?: string; v?: string };
+export const PiezaLimpia = ({ p }: { p: PiezaPapel }) => <div className="lm-pz"><p>{p.t}{p.o ? <small>{p.o}</small> : null}{p.n ? <small data-nota="">{p.n}</small> : null}</p>{p.v ? <p>{p.v}</p> : null}</div>;
+export type GrupoPapel = { k: string; t?: string; ps: PiezaPapel[] };
+export const GruposLimpios = ({ gr }: { gr: GrupoPapel[] }) => <>{gr.map((g) => <div key={g.k}>{g.t ? <h2 className="lm-gp">{g.t}</h2> : null}{g.ps.map((p, i) => <PiezaLimpia key={i} p={p} />)}</div>)}</>;
+export const CuentaLimpia = ({ filas }: { filas: [string, string, boolean?][] }) => <div className="lm-cu2">{filas.map(([l, v, b], i) => <div key={i} data-b={b ? "" : undefined}><span>{l}</span><span>{v}</span></div>)}</div>;
+/* La tarjeta de un pedido en la cocina. */
+export function TarjetaCocina({ num, hora, modo, pct, alergia, grupos, nota, hecho, boton, abrir }: { num: string; hora: string; modo: string; pct: number; alergia?: string; grupos: GrupoPapel[]; nota?: string | null; hecho?: boolean; boton?: { l: string; v: string; off?: boolean; onClick: () => void }; abrir?: { l: string; onClick: () => void } /* sin botón: tocar la tarjeta abre el pedido, y la línea lo dice */ }) {
+  return (
+    <div className="lm-qui" data-ok={hecho ? "" : undefined} data-o={num} {...(abrir ? { role: "button", tabIndex: 0, onClick: abrir.onClick, onKeyDown: tecla(abrir.onClick), style: { cursor: "pointer" } } : {})}>
+      <div className="lm-fl"><b>{num}</b><b>{hora}</b></div><p className="lm-sb">{modo}</p>
+      <AvanceLimpio pct={pct} />
+      {alergia ? <div className="lm-nt" data-t="danger"><span>{alergia}</span></div> : null}
+      <GruposLimpios gr={grupos} />
+      {nota ? <div className="lm-nt" data-t="warn"><span>{nota}</span></div> : null}
+      {boton ? <BotonLimpio v={boton.v} grande disabled={boton.off} onClick={boton.onClick}>{boton.l}</BotonLimpio> : null}
+      {abrir ? <p className="lm-in">{abrir.l}</p> : null}
+    </div>);
+}
+export function ChipsLimpios({ items, corre }: { items: { k: string; l: string; n?: number | ""; on: boolean; onClick: () => void }[]; corre?: boolean }) {
+  return <div className="lm-ch" data-corre={corre ? "" : undefined}>{items.map((x) => <button key={x.k} type="button" data-on={x.on ? "" : undefined} aria-pressed={x.on} onClick={x.onClick}>{x.l}{x.n ? <em>{x.n}</em> : null}</button>)}</div>;
+}
+export function CampoLimpio({ l, ...p }: { l: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return <label className="lm-campo"><b>{l}</b><input {...p} /></label>;
+}
+
 export function AvisoCortoLimpio({ t, l, onClick }: { t: string; l?: string; onClick?: () => void }) {
   return <div role="status" className="lm-tst"><Trazo d="listo" n={16} /><span>{t}</span>{l ? <BotonLimpio onClick={onClick}>{l}</BotonLimpio> : null}</div>;
 }
@@ -112,8 +148,8 @@ function FilaLimpia({ x }: { x: Fila }) {
     </div>);
 }
 
-const Pestanas = ({ items }: { items: { l: string; n?: string; on: boolean; onClick: () => void }[] }) => (
-  <div className="lm-ch" data-corre="" role="tablist" onKeyDown={flechas as React.KeyboardEventHandler}>{items.map((x, i) => <button key={i} type="button" role="tab" aria-selected={x.on} tabIndex={foco(items, i)} onClick={x.onClick}>{x.l}{x.n ? <em>{x.n}</em> : null}</button>)}</div>);
+const Pestanas = ({ items, envuelve }: { envuelve?: boolean; items: { l: string; n?: string; on: boolean; onClick: () => void }[] }) => (
+  <div className="lm-ch" data-corre={envuelve ? undefined : ""} role="tablist" onKeyDown={flechas as React.KeyboardEventHandler}>{items.map((x, i) => <button key={i} type="button" role="tab" aria-selected={x.on} tabIndex={foco(items, i)} onClick={x.onClick}>{x.l}{x.n ? <em>{x.n}</em> : null}</button>)}</div>);
 
 function BloqueLimpio({ b, atras, h1 }: { b: Bloque; atras: string; h1?: number }): ReactNode {
   switch (b.type) {
@@ -123,7 +159,7 @@ function BloqueLimpio({ b, atras, h1 }: { b: Bloque; atras: string; h1?: number 
         {b.act ? <BotonLimpio v={b.act.v ?? "primary"} disabled={b.act.off} onClick={b.act.onClick}>{b.act.l}</BotonLimpio> : null}</div>);
     case "kpis": return <div className="lm-kp" style={{ gridTemplateColumns: b.cols ?? "repeat(2,minmax(0,1fr))" }}>{b.items.map((x, i) => <div key={i} role={x.onClick ? "button" : undefined} tabIndex={x.onClick ? 0 : undefined} onClick={x.onClick} onKeyDown={tecla(x.onClick)} style={x.onClick ? { cursor: "pointer" } : undefined}><p>{frase(x.k)}</p><b>{x.v}</b>{x.s ? <p>{x.s}</p> : null}</div>)}</div>;
     case "kv": return <div className="lm-kp lm-dt" style={{ gridTemplateColumns: `repeat(${b.cols ?? 2},minmax(0,1fr))` }}>{b.items.map((x, i) => <div key={i}><p>{frase(x.k)}</p><b style={x.fg ? { color: x.fg } : undefined}>{x.v}</b></div>)}</div>;
-    case "tabs": case "utabs": return <Pestanas items={b.items} />;
+    case "tabs": case "utabs": return <Pestanas items={b.items} envuelve={b.type === "tabs" && b.envuelve} />;
     case "chips": return (
       <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", flexDirection: "column", gap: 8 }}>{b.k ? <span className="lm-cp">{frase(b.k)}{b.help ? <span className="lm-in"> {frase(b.help)}</span> : null}</span> : null}
         <div className="lm-ch">{b.items.map((x, i) => { const on = x.v === "selected" || x.v === "si"; return <button key={i} type="button" data-on={on ? "" : undefined} aria-pressed={x.onClick ? on : undefined} disabled={!x.onClick} onClick={x.onClick}>{x.l}</button>; })}</div></div>);

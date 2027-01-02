@@ -12,14 +12,14 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const vende = async (o = {}) => { const r = await pide(ana, [{ item: plato, ch: {}, q: 1 }], o); if (!r.ok) throw new Error(JSON.stringify(r)); const a = await PED.cambiarPaso(B, r.numero, 'aceptar', DU); if (!a.ok) throw new Error(JSON.stringify(a.msg));
       const x = await q1(`select o.id::text, o.total_cents as t, (select p.id from payments p where p.operation_id = o.id and p.kind = 'full') as pago from operations o where number = $1`, [r.numero]); if (x.pago) await COB.cobrarOperacion(x.id); await K.mueve(x.id, `update operations set status = 'done', done_at = now() where id = $1::bigint`); return x; };
     const tj = await vende(), ef = await vende({ pago: { tipo: 'efectivo' } }), pasa = (u) => u ? DBL.tx((c) => NC.ponerDueno(c, B, u, 'transfer', null)) : q(`update businesses set owner_user_id = null where id = $1`, [B]);
-    const ve = async (yo = DU) => ({ hoy: await VH.vendidoHoy(B), cierre: (({ pedidos, tarjeta, efectivo }) => ({ pedidos, tj: tarjeta.cobrado, ef: efectivo.local }))((await C.cierreDe(B, null)).cierre), clientes: (await CL.clientesDe(B, yo, {}))?.filas.map((x) => x.pedidos).join() ?? null });
+    const ve = async (yo = DU) => ({ hoy: await VH.vendidoHoy(B), cierre: (({ pedidos, tarjeta, efectivo }) => ({ pedidos, tj: tarjeta.cobrado, ef: efectivo.local }))((await C.cierreDe(B, yo, null)).cierre), clientes: (await CL.clientesDe(B, yo, {}))?.filas.map((x) => x.pedidos).join() ?? null });
     const antes = await ve(); ok(antes.hoy.n === 2 && antes.cierre.pedidos === 2 && antes.cierre.tj > 0 && antes.cierre.ef === ef.t && antes.clientes === '2', 'con su dueño, todo lo suyo', antes);
 
     console.log('Vendido hoy');
-    const NU = await persona('Nueva'); await pasa(NU); { const x = await ve(); ok(x.hoy.n === 0 && x.hoy.cents === 0 && x.cierre.pedidos === 0, 'lo que vendió hoy el dueño de antes no es del nuevo', x); }
+    const NU = await persona('Nueva'); await pasa(NU); { const x = await ve(NU); ok(x.hoy.n === 0 && x.hoy.cents === 0 && x.cierre.pedidos === 0, 'lo que vendió hoy el dueño de antes no es del nuevo', x); }
 
     console.log('La misma persona con dos cuentas');
-    await pasa(DU); const DOS = await persona('Duena'); await pasa(DOS); { const x = await ve(); ok(x.cierre.pedidos === 0 && x.hoy.n === 0, 'con sus cuentas sin juntar son dos dueños', x); }
+    await pasa(DU); const DOS = await persona('Duena'); await pasa(DOS); { const x = await ve(DOS); ok(x.cierre.pedidos === 0 && x.hoy.n === 0, 'con sus cuentas sin juntar son dos dueños', x); }
     { const c = await K.db.connect(); try { await c.query('begin'); const rf = await FUS.fusionar(c, { desde: DU, hacia: DOS, pidio: ana, aprobo: NU, motivo: 'Prueba de quién es', cambio: null }); await c.query('commit'); ok(rf.ok, 'se juntan', rf); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } }
     { const x = await ve(DOS); ok(JSON.stringify(x) === JSON.stringify(antes), 'al juntarlas, lo de tarjeta y lo de efectivo vuelven a ser suyos', { x, antes }); }
     const cta = (await q1(`select cuenta_cobro as c from payments where id = $1::bigint`, [tj.pago])).c, dice = async () => q1(`select cuenta_de_otra_persona($1, $2) as persona, cuenta_de_dueno_anterior($1, $2) as banco, operacion_de_dueno_anterior($1, $3::bigint) as op, operacion_de_banco_anterior($1, $3::bigint) as opb`, [B, cta, tj.id]);

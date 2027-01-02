@@ -61,7 +61,7 @@ const ZONA = 's70z';
 
     console.log('1 · Antes de su día');
     x = await nueva('Ana'); r = await panel(x, { que: 'recogio' }); e = await est(x);
-    ok(dice(r, /^Todavía es temprano: se puede marcar desde el \d+\/\d+ a las 12/) && intacta(e), 'faltan 3 días: no cobra ni retiene, y dice desde cuándo', [r, e]);
+    ok(dice(r, /^Todavía es temprano: se puede marcar desde el \d+ (?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) a las 12/) && intacta(e), 'faltan 3 días: no cobra ni retiene, y dice desde cuándo', [r, e]);
     await dia(x.num, 1); r = await panel(x, { que: 'recogio' }); ok(dice(r, /desde mañana/) && intacta(await est(x)), 'la víspera tampoco', r);
     r = await suyo(x, 'cancelar'); ok(r.ok && (await est(x)).st === 'cancelled', 'y se sigue cancelando gratis', r);
     x = await nueva('Beto', 0); { const R = await Promise.all([1, 2, 3].map(() => panel(x, { que: 'recogio' }))); e = await est(x);

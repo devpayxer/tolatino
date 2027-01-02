@@ -13,7 +13,7 @@ import type { EntradaMenu, FuncionPanel, MenuLimpio } from "./panel-menu-comun";
    recortada; la pantalla la pinta sin volver a preguntar. Esconder una entrada no es el permiso: cada dirección sigue pasando por accesoPanel. Guardián panelMenuPorPermiso. */
 
 /* Lo que hace falta del negocio para saber qué entradas aplican: nada de personas ni de dinero. */
-type Negocio = { cat: string; mods: string[]; permite: string[]; pausa: string[]; vivo: string[]; pro: boolean; cola: boolean; vende: boolean; fogonCiudad: boolean; fogones: boolean; fogonVivo: boolean; envios: boolean; evtVivo: boolean; vacVivo: boolean; citaTienda: boolean };
+type Negocio = { cat: string; mods: string[]; permite: string[]; pausa: string[]; vivo: string[]; pro: boolean; cola: boolean; vende: boolean; fogonCiudad: boolean; fogones: boolean; fogonVivo: boolean; envios: boolean; evtVivo: boolean; vacVivo: boolean; citaTienda: boolean; clientesComida: boolean };
 const negocioDe = cache(async (id: string): Promise<Negocio | null> => (await db().query<Negocio>(
   `select b.category_id as cat, b.modules_on as mods, array(select jsonb_array_elements_text(coalesce(k.allowed_modules, '[]'::jsonb))) as permite, array(select jsonb_object_keys(coalesce(b.modules_off, '{}'::jsonb))) as pausa,
           ${TIPOS_VIVOS("b")} as vivo, coalesce(s.plan = 'pro', false) as pro, coalesce(s.plan = 'pro' and q.queue_on, false) as cola,
@@ -21,7 +21,8 @@ const negocioDe = cache(async (id: string): Promise<Negocio | null> => (await db
           flag_en_ciudad('comida.fogon', b.city_id) as "fogonCiudad", exists (select 1 from fogones f where f.business_id = b.id) as fogones,
           exists (select 1 from operation_encargos e join operations o on o.id = e.operation_id where e.clase = 'fogon' and o.business_id = b.id and o.status in ('pending', 'confirmed')) as "fogonVivo",
           flag_en_ciudad('reparto.envios', b.city_id) as envios, exists (select 1 from events e where e.business_id = b.id and e.status in ('live', 'paused', 'review', 'changes') and e.start_date >= (now() at time zone (select ci.timezone from cities ci where ci.id = b.city_id))::date - 1) as "evtVivo",
-          exists (select 1 from job_applications a where a.business_id = b.id and a.status = 'sent') as "vacVivo", ${TIENDA_CON_CITA("b")} as "citaTienda"
+          exists (select 1 from job_applications a where a.business_id = b.id and a.status = 'sent') as "vacVivo", ${TIENDA_CON_CITA("b")} as "citaTienda",
+          (b.category_id = 'NEG-FOOD' and flag_en_ciudad('comida.clientes', b.city_id)) as "clientesComida"
      from businesses b left join categories k on k.id = b.category_id left join business_stats_cache s on s.business_id = b.id left join reservation_settings q on q.business_id = b.id where b.id = $1`, [id])).rows[0] ?? null);
 
 const VIVO_PEDIDOS = ["order", "market_order", "hold"], VIVO_CITAS = ["appointment", "party", "trip", "enrollment", "visit", "plan"], VIVO_MESAS = ["table", "night", "private_event"];
@@ -56,10 +57,15 @@ export const ENTRADAS: readonly Entrada[] = [
 ];
 const suyas = (acc: Acceso, x: Negocio) => ENTRADAS.filter((e) => (e.parte === null || puedeParte(acc.partes, e.parte)) && e.sale(x, acc));
 
+/* Comida: las fichas son de «Clientes» (cli), que «Hoy y pedidos» no incluye. Quien la tiene sin «ord» también ve la entrada (y dentro, solo las fichas). */
+const soloClientes = (acc: Acceso, x: Negocio) => x.clientesComida && !puedeParte(acc.partes, "ord") && puedeParte(acc.partes, "cli");
+const conClientes = (acc: Acceso, x: Negocio, L: Entrada[]) => (soloClientes(acc, x) ? ENTRADAS.filter((e) => e.k === "clientes" || L.includes(e)) : L);
+
 /* A dónde entra: la primera de SU menú (la misma lista, para que el aterrizaje y el menú no den vueltas). La vista del equipo, siempre a la página del negocio. */
 export async function primeraLimpia(acc: Acceso): Promise<string> {
   if (acc.soloVer) return "/pagina";
   const x = await negocioDe(acc.negocio.id);
+  if (x && soloClientes(acc, x) && !suyas(acc, x).some((e) => e.orden < 11)) return "/clientes"; // el orden de «clientes»
   return (x ? suyas(acc, x) : []).reduce<Entrada | null>((a, e) => (!a || e.orden < a.orden ? e : a), null)?.a ?? "/mas";
 }
 
@@ -84,7 +90,7 @@ function funciones(acc: Acceso, x: Negocio): FuncionPanel[] {
 export async function menuDelPanel(acc: Acceso): Promise<MenuLimpio> {
   const x = await negocioDe(acc.negocio.id);
   if (!x) return { entradas: [], funciones: [], volver: !acc.soloVer };
-  const E = suyas(acc, x), num: Partial<Record<EntradaMenu["k"], number>> = {};
+  const E = conClientes(acc, x, suyas(acc, x)), num: Partial<Record<EntradaMenu["k"], number>> = {};
   // Los números son de personas que esperan: la vista del equipo no los pide. Solo lo de las partes que tiene quien mira; si fallan, el menú sale sin ellos.
   if (!acc.soloVer) {
     const partes = E.flatMap((e) => e.cuenta ?? []).filter((p) => puedeParte(acc.partes, PERMISO_PARTE[p]));

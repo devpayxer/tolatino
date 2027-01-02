@@ -1,5 +1,5 @@
 // 23 dic (Equipo E-2, docs/diseno/plan/carril-equipo.md) · Guardián equipoNadieSeSubeSolo. «Qué puede hacer»: dar permisos es en sí un permiso, así que nace con su guardián (regla 6).
-//   (1) la lista de partes es cerrada y sin «all»; Cobros y Equipo van aparte y ningún puesto los trae;
+//   (1) la lista de partes es cerrada y sin «all»; Cobros y Equipo van aparte y ningún puesto los trae; «Clientes» (1524) tampoco la trae ninguno, se da donde existe y «Hoy y pedidos» no la incluye;
 //   (2) lib/equipo-permisos.ts: quien actúa se lee de equipo_hoy dentro de la transacción y con el candado del equipo; no toca lo suyo, ni al dueño, ni a quien tiene una parte que a él
 //       le falta, ni da una que no tiene; y al dueño no se le escribe ninguna;
 //   (3) acciones-equipo.ts: todo pide «team»; cada cambio sobre otra persona pasa por puedeTocar en su transacción; invitar, por puedeInvitar; y queda el antes y el después;
@@ -25,6 +25,10 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
     if (!new RegExp(`\\{ k: "${k}",[^{}]*aparte: true \\}`).test(p)) falla(G, P, 0, `«${k}» va aparte, con su aviso`);
     for (const m of p.matchAll(/partes: (?:n\.dlv \? )?\[[^\]]*\](?: : \[[^\]]*\])?/g)) if (m[0].includes(`"${k}"`)) falla(G, P, 0, `ningún puesto trae «${k}»: se da aparte`);
   }
+  for (const m of p.matchAll(/partes: (?:[\w.()"-]+ \? )?\[[^\]]*\](?: : \[[^\]]*\])?/g)) if (m[0].includes('"cli"')) falla(G, P, 0, "ningún puesto trae «cli»: se da a mano");
+  pide(p, P, [['(k !== "cli" || n.cli)', "«Clientes» se ofrece solo donde existe"], ['export const cubre = (yo: readonly string[], k: string) => yo.includes("all") || yo.includes(k) || (k === "own" && yo.includes("ord"));', "«Hoy y pedidos» incluye solo «Mis citas»: «Clientes» la da quien la tiene"]]);
+  pide(u(sinComent("apps/web/app/panel/EquipoPartes.tsx")), "apps/web/app/panel/EquipoPartes.tsx", [["cli: c.d.hayClientes,", "«Clientes» se ofrece solo donde existe"]]);
+  pide(u(sinComent("apps/web/lib/panel.ts")), "apps/web/lib/panel.ts", [["hayClientes: eq && b.cat === \"NEG-FOOD\" && (await db().query<{ si: boolean }>(`select flag_en_ciudad('comida.clientes', $1) as si`, [b.city])).rows[0]?.si === true,", "«Clientes» se ofrece solo en Comida y con su interruptor"]]);
   // (2)
   const fn = (t, ini) => { const k = t.indexOf(ini); if (k < 0) return ""; const z = t.indexOf(" async function ", k + ini.length); return t.slice(k, z < 0 ? undefined : z); };
   const tocar = fn(r, "export async function puedeTocar("), invitar = fn(r, "export async function puedeInvitar("), mias = fn(r, "async function mias("), poner = fn(r, "export async function ponerPartes("), acep = fn(r, "export async function partesAlAceptar(");
@@ -35,6 +39,9 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   pide(tocar, R, [["await candadoEquipo(c, a.negocio.id);", "dos cambios a la vez van uno detrás del otro"], ["if (!m || !estado.includes(m.status)) return no(", "la persona sigue en el momento que se espera (activa, invitada, pide unirse)"], ["if (!yo) return no(", "quien ya no maneja el equipo no toca a nadie"],
     [/where id = \$1::uuid and business_id = \$2 for update/, "la otra persona es de este negocio y su fila se bloquea"], ["leaving is not null as saliendo", "se lee si la persona ya está saliendo"], ["if (m.saliendo) return no(", "a quien está saliendo no se le toca nada: no recupera el acceso"], ['if (m.kind === "owner") return no(', "al dueño nadie le cambia el acceso"],
     ["if (m.user_id === a.yo.id) return no(", "nadie cambia lo suyo"], ["if (!cabe(yo, m.partes)) return no(", "no toca a quien tiene una parte que a él le falta"], ["if (partes && !cabe(yo, partes)) return no(", "no da una parte que no tiene"]]);
+  pide(r, R, [["select category_id = 'NEG-FOOD' and flag_en_ciudad('comida.clientes', city_id) as si from businesses where id = $1", "«Clientes» existe solo en Comida y con su interruptor"], ['return partes.length && !partes.includes("cli") && antes.includes("cli") && !(await hayClientes(c, negocio)) ?', "guardar otros permisos no borra «Clientes»"]]);
+  pide(tocar, R, [['if (partes?.includes("cli") && !m.partes.includes("cli") && !(await hayClientes(c, a.negocio.id))) return {', "«Clientes» no se da donde no existe"]]);
+  pide(invitar, R, [['partes.includes("cli") && !(await hayClientes(c, a.negocio.id))) return SIN_CLIENTES;', "al invitar, «Clientes» no se da donde no existe"]]);
   pide(invitar, R, [["return !yo ? SIN : cabe(yo, partes) ? null :", "al invitar tampoco da una parte que no tiene"]]);
   pide(poner, R, [["where id = $1::uuid and kind <> 'owner'", "al dueño no se le escriben partes"], ["invited_by = case when status = 'invited' then coalesce($4::uuid, invited_by) else invited_by end", "quien cambia las partes de una invitación queda como quien las dio"]]);
   pide(acep, R, [["await mias(c, m.negocio, m.invito, false)", "al aceptar se mira lo que tiene hoy quien invitó"], ["yo && m.partes.every(esParte) && cabe(yo, m.partes) ? m.partes : []", "si quien invitó ya no las puede dar, entra sin partes"],
@@ -85,7 +92,7 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   const ptes = u(sinComent("apps/web/lib/equipo-partes.ts")), perm = u(sinComent(R)), lista = /PACIENTE_LISTO: boolean = true/.test(ptes), usa = /leePaciente\(/.test(u(sinComent("apps/web/lib/citas-panel.ts")));
   if (!ptes.includes('partes.includes("ord") ? partes.filter((k) => k !== "own") : partes.filter((k) => k !== "pac")') || !ptes.includes('partes.includes("all") || (partes.includes("ord") && partes.includes("pac"))')) falla(G, "apps/web/lib/equipo-partes.ts", 0, "el motivo del paciente lo lee solo quien tiene «Hoy y pedidos» y además ese permiso");
   if (!ptes.includes('(k !== "pac" || (PACIENTE_LISTO && n.cat === CON_PACIENTE))') || !perm.includes('if (pac && b?.cat !== CON_PACIENTE) return {')) falla(G, R, 0, "el permiso del motivo del paciente se da fuera de Doctores");
-  if (!ptes.includes('partes.every((k) => k === "ord" || k === "pac" || k === "dlv" || k === "evt")')) falla(G, "apps/web/lib/equipo-partes.ts", 0, "sumar el permiso del motivo salta la espera de los clientes reservados");
+  if (!ptes.includes('partes.every((k) => k === "ord" || k === "pac" || k === "dlv" || k === "evt" || k === "cli")')) falla(G, "apps/web/lib/equipo-partes.ts", 0, "sumar el permiso del motivo salta la espera de los clientes reservados");
   if (!/if \(b && b\.cat !== CON_PACIENTE\) await c\.query\(`with q as \(update business_members set panel_access = array_remove\(panel_access, 'pac'\)/.test(perm)) falla(G, R, 0, "al salir de Doctores el permiso del motivo queda guardado y vuelve encendido");
   if (lista !== usa) falla(G, "apps/web/lib/equipo-partes.ts", 0, "PACIENTE_LISTO va a la par de la ficha de la cita: se ofrece solo si lib/citas-panel.ts pregunta leePaciente");
   const qp = fn(u(sinComent(R)), "export async function quitarProfesional("), NC = "apps/web/lib/negocio-cambios.ts", AN = "apps/web/app/admin/acciones-negocios.ts", an = u(sinComent(AN));

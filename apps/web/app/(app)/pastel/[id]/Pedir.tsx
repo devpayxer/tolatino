@@ -1,6 +1,7 @@
 "use client";
 /* C-7c (dibujo pastel-pedir) · Pedir precio: porciones, sabor, relleno, la idea, fotos de ejemplo, alergias y para cuándo. Comparado (BU): Etsy (el pedido a la medida: se cuenta la idea y llega un precio) y
    DoorDash (la hoja de un producto: opciones y un solo botón con lo que sigue). Lo de alergias y las fotos vive en la memoria de la pantalla; el resto se guarda en la pestaña solo si hay que entrar. */
+import { volverA } from "@/lib/volver-atras";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -69,7 +70,7 @@ export function Pedir({ h, v, es, sesion, limpio, lista = [], donde }: { h: Hoja
     } catch { /* sin almacenamiento: empieza vacío */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const yo = `/pastel/${P.id}${v ? `?de=${v.id}` : ""}`, volver = () => router.push(v ? `/pastel/p/${v.id}` : `/n/${h.negocio.id}`);
+  const yo = `/pastel/${P.id}${v ? `?de=${v.id}` : ""}`, volver = () => volverA(router, v ? `/pastel/p/${v.id}` : `/n/${h.negocio.id}`);
   const irEntrar = () => { try { sessionStorage.setItem(LL, JSON.stringify({ porciones: por, sabor, relleno, idea, fecha, hora } satisfies Borrador)); } catch { /* sin almacenamiento: se pierde lo escrito */ } router.push(`/entrar?volver=${encodeURIComponent(yo)}`); };
   const subir = async (f: File | undefined) => {
     if (!f) return;

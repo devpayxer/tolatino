@@ -2,6 +2,7 @@ import "server-only";
 import type { Q } from "./citas";
 import { cfgSql } from "./config";
 import { db } from "./db";
+import { diaBi } from "./dos-idiomas";
 import type { Limite, PlazoVista } from "./plazo-txt";
 
 /* 23 dic (Hogar H-1b; docs/diseno/plan/plazo-del-negocio.md) · El plazo que tiene un negocio para contestar: cuenta solo con el local abierto. La única puerta desde la app a las
@@ -112,7 +113,7 @@ export async function plazoVisita(c: Q, negocio: string, hora: string): Promise<
 }
 
 /* ── Para los avisos al negocio (0599) ── «las 4:30 PM del 26/12» / «4:30 PM on 12/26»: con su día siempre, porque un aviso se puede leer al día siguiente. */
-export const venceTxt = (x: Limite) => ({ es: `${/^1:/.test(x.h) ? "la" : "las"} ${x.h} del ${Number(x.ymd.slice(8, 10))}/${Number(x.ymd.slice(5, 7))}`, en: `${x.h} on ${Number(x.ymd.slice(5, 7))}/${Number(x.ymd.slice(8, 10))}` });
+export const venceTxt = (x: Limite) => ({ es: `${/^1:/.test(x.h) ? "la" : "las"} ${x.h} del ${diaBi(x.ymd).es}`, en: `${x.h} on ${diaBi(x.ymd).en}` });
 /* La hora límite de la solicitud sin contestar o, si el cliente pidió cambiar una confirmada, la de ese cambio. Nulo si no hay ninguna viva. */
 export async function venceDeAviso(numero: string, c: Q = db()): Promise<{ vence?: { es: string; en: string } }> {
   const r = (await c.query<{ v: Limite | null }>(

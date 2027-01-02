@@ -2,6 +2,7 @@
 /* APP-NEG-JOB (prototipo «APP-NEG-JOB · móvil / · desktop», «Vacante · barra»): el negocio, el puesto, el pago real por
    hora, horario, días, idiomas, puestos, el trabajo, lo que piden y ofrecen, el aviso de que nunca se pide CV ni papeles,
    tu solicitud y vacantes parecidas. Aplicar pide sesión. */
+import { volverA } from "@/lib/volver-atras";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -31,7 +32,7 @@ export function useVacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: 
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [sv, setSv] = useState(v.saved);
   const title = bi(v.title, es), app = v.app, vivo = !!app && app.status !== "withdrawn", tg = app ? TAG_APP(es, app.ivOk)[app.status] : null;
-  const volver = () => router.push(`/n/${negocio}?tab=jobs`);
+  const volver = () => volverA(router, `/n/${negocio}?tab=jobs`);
   const [fallo, decir] = useAvisoFallo();
   const guardar = async () => {
     if (!sesion) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}/empleo/${v.id}`)}`);

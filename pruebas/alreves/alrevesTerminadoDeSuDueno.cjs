@@ -33,6 +33,7 @@ const bien = require('../lib/alreves-casos.cjs')('terminadoDeSuDueno', [
   [`${W}/lib/fiestas-reservas.ts`, "await yaEraDeOtro(", "await nada(", "de quién es lo terminado en 1 "],
   [`${W}/lib/fogon-panel-lee.ts`, "${YA_ERA_DE_OTRO(", "${nada(", "de quién es lo terminado en 1 "],
   [`${W}/lib/fotos-privadas.ts`, "${YA_ERA_DE_OTRO(", "${nada(", "de quién es lo terminado en 2 "],
+  [`${W}/lib/clientes-comida.ts`, "${HILO_DE_ANTES(", "${nada(", "de quién es lo terminado en 1 "],
   [`${W}/lib/cocina-estaciones.ts`, "${YA_ERA_DE_OTRO(", "${nada(", "de quién es lo terminado en 1 "],
   [`${W}/lib/inscripciones.ts`, "await yaEraDeOtro(", "await nada(", "de quién es lo terminado en 1 "],
   [`${W}/lib/jobs.ts`, "${SOL_DE_ANTES(", "${nada(", "de quién es lo terminado en 5 "],

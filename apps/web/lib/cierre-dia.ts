@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
 import { VOLVIO } from "./cobros";
 import { efectivoDecidido, efectivoEntregado } from "./cobro-tardio";
+import { uuidONulo } from "./llave-sql";
 import { recogerQuitaSql, totalPagaSql } from "./reparto-comun";
 
 /* C-4b y C-12 (docs/diseno/plan/comida-parte-4.md, D1, D2, I1; 1507) · El cierre del día y los informes de Comida. Todo sale de los pedidos y de sus cobros; nada se escribe a mano ni se guarda aparte.
@@ -10,6 +11,8 @@ import { recogerQuitaSql, totalPagaSql } from "./reparto-comun";
    · Un día cerrado no cambia: una devolución cuenta el día en que se hizo, con la comisión que volvió ese día.
    · Los cargos de To'Latino al cliente no son del negocio y no salen en «vendido».
    · Quien compró el negocio no ve los días de la cuenta anterior.
+   · Solo para quien lleva «Cobros y plan» (pay) en ese negocio: lo comprueban cierreDe e informeDe, con la persona que pide. Sin él, null.
+   · El día y la hora son los de la ciudad del negocio (cities.timezone).
    Comparado (regla 4): Square (el cierre sigue el día del negocio y dice aparte lo abierto) y Toast (ventas por hora, día y canal). */
 type Bi = { es: string; en: string };
 export type Canal = "recoger" | "domicilio" | "encargo" | "otro_dia" | "fogon" | "semana" | "camion";
@@ -28,11 +31,12 @@ export type Cierre = {
 const DIA = /^\d{4}-\d\d-\d\d$/;
 const vale = (d: string | null | undefined): d is string => !!d && DIA.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 type Base = { on: boolean; pro: boolean; tz: string; empieza: number; hoy: string; desde: string | null };
-const base = async (negocio: string, flag: "comida.cierre" | "comida.informes"): Promise<Base | null> => (await qAcceso<Base>({ negocio },
+/* null: el negocio no existe o esa persona no lleva hoy sus cobros. */
+const base = async (negocio: string, persona: string, flag: "comida.cierre" | "comida.informes"): Promise<Base | null> => !uuidONulo(persona) ? null : (await qAcceso<Base>({ negocio },
   `select b.category_id = 'NEG-FOOD' and flag_en_ciudad($2, b.city_id) as on, coalesce(s.plan = 'pro', false) as pro, c.timezone as tz, coalesce(m.dia_empieza, 4)::int as empieza,
           to_char((now() at time zone c.timezone) - make_interval(hours => coalesce(m.dia_empieza, 4)), 'YYYY-MM-DD') as hoy,
           to_char((comida_dueno_desde(b.id) at time zone c.timezone) - make_interval(hours => coalesce(m.dia_empieza, 4)), 'YYYY-MM-DD') as desde
-     from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id left join menu_settings m on m.business_id = b.id where b.id = $1`, [negocio, flag])).rows[0] ?? null;
+     from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id left join menu_settings m on m.business_id = b.id where b.id = $1 and equipo_hoy_puede(b.id, $3::uuid, array['pay'])`, [negocio, flag, persona])).rows[0] ?? null;
 
 /* Los pedidos que se cerraron entre $2 y $3 (días del negocio, los dos incluidos): $1 negocio, $4 zona, $5 hora en que empieza. */
 const INI = `(($2::date + make_interval(hours => $5::int)) at time zone $4)`;
@@ -53,8 +57,9 @@ const SER0 = `coalesce(p.service_cents, 0)`;
 const TAX0 = `case when p.transfer_group like 'fog-%' and p.kind = 'full' and impuesto_lo_paga(ci.state, p.created_at) = 'plataforma' then o.tax_cents else 0 end`;
 const COBRADO = `p.status in ('captured', 'partially_refunded', 'refunded')`;
 
-export async function cierreDe(negocio: string, dia: string | null): Promise<{ on: false } | { on: true; empieza: number; dia: string; antes: string | null; despues: string | null; cierre: Cierre } | null> {
-  const b = await base(negocio, "comida.cierre");
+/* duenoNuevo: el primer día (del negocio) de su dueño de hoy; null si no cambió de dueño. */
+export async function cierreDe(negocio: string, persona: string, dia: string | null): Promise<{ on: false } | { on: true; hoy: string /* el día de hoy del negocio */; empieza: number; dia: string; antes: string | null; despues: string | null; duenoNuevo: string | null; cierre: Cierre } | null> {
+  const b = await base(negocio, persona, "comida.cierre");
   if (!b) return null;
   if (!b.on) return { on: false };
   const d = vale(dia) && dia <= b.hoy && (!b.desde || dia >= b.desde) ? dia : b.hoy, v = [negocio, d, d, b.tz, b.empieza];
@@ -90,7 +95,7 @@ export async function cierreDe(negocio: string, dia: string | null): Promise<{ o
   const sinNombre = [...rep].filter(([, y]) => !y.nombre).map(([id]) => id);
   if (sinNombre.length) for (const y of (await qAcceso<{ id: string; n: string }>({ negocio }, `select id::text, display_name as n from delivery_drivers where business_id = $1 and id = any($2::bigint[])`, [negocio, sinNombre])).rows) rep.get(y.id)!.nombre = y.n;
   const dias = (n: number) => { const y = new Date(`${d}T12:00:00Z`); y.setUTCDate(y.getUTCDate() + n); return y.toISOString().slice(0, 10); };
-  return { on: true, empieza: b.empieza, dia: d, antes: b.desde && dias(-1) < b.desde ? null : dias(-1), despues: d < b.hoy ? dias(1) : null, cierre: {
+  return { on: true, hoy: b.hoy, empieza: b.empieza, dia: d, antes: b.desde && dias(-1) < b.desde ? null : dias(-1), despues: d < b.hoy ? dias(1) : null, duenoNuevo: b.desde, cierre: {
     dia: d, empieza: b.empieza, hoy: d === b.hoy, pedidos: p.n, platos: p.platos, descuentos: p.des, impuesto: p.imp, envios: p.env, propinas: p.pro, vendido: p.platos - p.des + p.imp + p.env + p.pro, noRecogidos: { n: p.nn, cents: p.nc }, propinasDespues: tip,
     tarjeta: { cobrado: t.cob + tip, comision: t.com, impuestoPorTi: t.tax, devuelto: r.dev, vuelve: r.vuelve, tuyo: t.cob + tip - t.com - t.tax - r.dev + r.vuelve },
     efectivo: { local: p.local, repartidores: [...rep.values()].filter((y) => y.cents).sort((m, n) => m.nombre.localeCompare(n.nombre, "es")) },
@@ -110,12 +115,12 @@ export type Tramo = { pedidos: number; cents: number };
 export type Informe = { desde: string; hasta: string; total: Tramo; anterior: Tramo; promedio: number; devuelto: number; porHora: (Tramo & { hora: number })[] /* la hora en que se pidió */; porDiaSemana: (Tramo & { dia: number /* 0 = domingo */ })[]; porDia: (Tramo & { dia: string })[]; porCanal: (Tramo & { canal: Canal })[] };
 export const DIAS_INFORME = 92;
 const CANAL = `coalesce((select case e.clase when 'apertura' then 'otro_dia' when 'parada' then 'camion' else e.clase end from operation_encargos e where e.operation_id = o.id), case when o.mode = 'delivery' then 'domicilio' else 'recoger' end)`;
-export async function informeDe(negocio: string, x: { desde?: string | null; hasta?: string | null }): Promise<{ on: boolean; pro: boolean; informe: Informe | null } | null> {
-  const b = await base(negocio, "comida.informes");
+export async function informeDe(negocio: string, persona: string, x: { desde?: string | null; hasta?: string | null; dias?: number /* sin «desde»: los últimos N días */ }): Promise<{ on: boolean; pro: boolean; informe: Informe | null } | null> {
+  const b = await base(negocio, persona, "comida.informes");
   if (!b) return null;
   if (!b.on || !b.pro) return { on: b.on, pro: b.pro, informe: null };
   const mas = (d: string, n: number) => { const y = new Date(`${d}T12:00:00Z`); y.setUTCDate(y.getUTCDate() + n); return y.toISOString().slice(0, 10); };
-  const hasta = vale(x.hasta) && x.hasta <= b.hoy ? x.hasta : b.hoy; let desde = vale(x.desde) && x.desde <= hasta ? x.desde : mas(hasta, -6);
+  const hasta = vale(x.hasta) && x.hasta <= b.hoy ? x.hasta : b.hoy; let desde = vale(x.desde) && x.desde <= hasta ? x.desde : mas(hasta, 1 - (x.dias ?? 7));
   if (desde < mas(hasta, 1 - DIAS_INFORME)) desde = mas(hasta, 1 - DIAS_INFORME);
   if (b.desde && desde < b.desde) desde = b.desde > hasta ? hasta : b.desde;
   const largo = Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5) + 1;

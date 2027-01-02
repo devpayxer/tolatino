@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Pedir al por mayor, con el diseño nuevo: las cajas, el día y la hora, y revisar con los datos del negocio y el pago. Como Faire y WebstaurantStore (cajas con su precio por unidad,
    el mínimo a la vista y el escalón que sigue). Todo (cuentas, plazos y lo que se envía) sale de usePedidoMayoreo. */
+import { volverA } from "@/lib/volver-atras";
 import { Hoja } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, CampoLf, CantidadLf, DiasLf, FilaLf, HorasLf, Ico, OpcionLf, UnaDeLf } from "@tolatino/ui/limpio-formas";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -22,7 +23,7 @@ const com = (x: string) => x.replace(/ · /g, ", ");
 export function MayoreoL(pr: PropsPedidoMayoreo) {
   const v = usePedidoMayoreo(pr), { cat, es, yo, pago, E2, nm, router, biz, C, dl, comp, dias, dia, horas, horaOk, franja, local, conTarjeta, tarjeta, tarjetas, miss } = v;
   if (!v.lines) return <div data-lc="" className="lf-raiz" />;
-  const volver = () => router.push(`/n/${biz}?tab=svc`), hay = C.n > 0, dirs = () => router.push("/cuenta/direcciones");
+  const volver = () => volverA(router, `/n/${biz}?tab=svc`), hay = C.n > 0, dirs = () => router.push("/cuenta/direcciones");
   if (!hay) return <Flujo es={es} pantalla="APP-NEG-MAY-PEDIDO" etiqueta="APP-NEG-MAY-PEDIDO" titulo={E2("Tu compra", "Your order")} volver={volver} barra={null} error={v.error} izq={<div className="lcf-tr lcf-nada" data-may-cajas=""><Ico n="bolsa" s={44} /><h2>{E2("Tu compra está vacía", "Your order is empty")}</h2><button type="button" className="lc-gde" onClick={volver}>{E2("Ver productos", "See products")}</button></div>} capas={<>{v.V.hoja}{v.llave.hoja}</>} />;
   const como = <div className="lcf-tr">{cat.recoger && cat.entrega.on ? <UnaDeLf ancho l={E2("Cómo lo recibes", "How you get it")} ops={[{ k: "delivery", t: "Delivery", d: v.envio ? usd(v.envio) : dl ? E2("Gratis", "Free") : undefined, on: dl, onClick: () => { v.setModo("delivery"); v.setError(null); } }, { k: "pickup", t: E2("Recoger", "Pickup"), d: E2("Gratis", "Free"), on: !dl, onClick: () => { v.setModo("pickup"); v.setError(null); } }]} /> : null}
     {dl ? <>{!cat.entrega.dir ? <p role="alert" className="lf-err">{cat.entrega.motivo ? nm(cat.entrega.motivo) : E2("Agrega tu dirección.", "Add your address.")}</p> : null}<FilaLf i={cat.entrega.dir ? "pin" : "mas"} t={cat.entrega.dir ? cat.entrega.dir.street : E2("Mis direcciones", "My addresses")} onClick={dirs} /><p className="lf-leg">{E2("La lleva el negocio en su camión.", "The business delivers it with its own truck.")}</p></>

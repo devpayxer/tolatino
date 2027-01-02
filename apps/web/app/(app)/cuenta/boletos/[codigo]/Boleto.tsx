@@ -3,6 +3,7 @@
    funciona igual»): el boleto con su QR real, grande, el código humano y el estado. Usado, devuelto o anulado: el QR sale apagado.
    6h: con señal, el QR queda guardado CIFRADO en este teléfono para esta cuenta (lib/boletos-sin-conexion.ts); sin señal lo muestra la
    cáscara /cuenta/boletos/sin-conexion. Si deja de valer (transferido, devuelto, anulado, pasado), se quita. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
@@ -46,9 +47,9 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
   }, [b.code, guardable]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div data-pantalla="USR-BOLETO" className={Vista ? undefined : "min-h-[100dvh] bg-paper"}>
-      {Vista ? <Vista {...{ x, es, franja, walletNo, grande, setGrande, guardable }} volver={() => router.push(x.mia ? `/eventos/orden/${x.numero}` : "/cuenta/boletos")} mis={() => router.push("/cuenta/boletos")} deshacer={() => void deshacer()} abrir={setHoja} wallet={guardable ? <WalletBotones limpio code={b.code} es={es} d={wallet} avisar={toast} /> : null} /> : <>
+      {Vista ? <Vista {...{ x, es, franja, walletNo, grande, setGrande, guardable }} volver={() => volverA(router, x.mia ? `/eventos/orden/${x.numero}` : "/cuenta/boletos")} mis={() => router.push("/cuenta/boletos")} deshacer={() => void deshacer()} abrir={setHoja} wallet={guardable ? <WalletBotones limpio code={b.code} es={es} d={wallet} avisar={toast} /> : null} /> : <>
       <div className="mx-auto flex max-w-[460px] flex-col gap-4 px-4 pb-12 pt-4 lg:pt-8">
-        <button type="button" onClick={() => router.push(x.mia ? `/eventos/orden/${x.numero}` : "/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{x.mia ? `${E2("Orden", "Order")} ${x.numero}` : E2("Mis boletos", "My tickets")}</button>
+        <button type="button" onClick={() => volverA(router, x.mia ? `/eventos/orden/${x.numero}` : "/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{x.mia ? `${E2("Orden", "Order")} ${x.numero}` : E2("Mis boletos", "My tickets")}</button>
         <div>
           <div className="font-mono text-[10.5px] font-bold tracking-[0.16em] text-ink/60">{cuando}</div>
           <h1 className="m-0 mt-1.5 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.04em]">{ev.title}</h1>

@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Apartar un turno (la ayuda de un lugar de fe) con el diseño nuevo: día, hora, un apodo y cuántos. Como Plentiful. Todo sale de useTurno. */
+import { volverA } from "@/lib/volver-atras";
 import { Foto } from "@tolatino/ui";
 import { AvisoLf, CampoLf, CantidadLf, DiasLf, HorasLf, Ico, VacioLf } from "@tolatino/ui/limpio-formas";
 import { horaFe } from "@/lib/fe-comun";
@@ -26,5 +27,5 @@ export function TurnoL({ foto, mio, ...p }: PropsTurno & ExtraTurno) {
   const lado = form ? <TotalL t={E2("Resumen", "Summary")} filas={[!!v.apodo.trim() && [E2("Apodo", "Nickname"), v.apodo.trim()], [E2("Para", "For"), personasTexto(n, es)], v.min != null && [E2("Cuándo", "When"), `${may(sem(form.ymd))} ${fechaCorta(form.ymd, es)}, ${horaFe(v.min)}`]]} total={[E2("Hoy", "Today"), E2("Gratis", "Free")]}
     leg={E2("El lugar ve tu apodo, la hora y para cuántos, solo ese día. No ve tu nombre, tu teléfono ni tu cuenta. El turno se borra a los 7 días.", "The place sees your nickname, the time and how many, only that day. It does not see your name, phone or account. The turn is erased after 7 days.")} /> : undefined;
   const b = caso ? (caso.cta ? { cta: caso.cta, al: caso.al } : null) : { v: "$0", cta: v.ocupado ? E2("Apartando", "Booking") : E2("Apartar turno", "Book turn"), al: v.apartar, off: !v.listo || v.ocupado, falta: v.listo || v.ocupado ? null : v.min == null ? E2("Escoge la hora", "Choose the time") : E2("Pon un apodo", "Add a nickname") };
-  return <Flujo es={es} pantalla="APP-NEG-TURNO" etiqueta="Iglesia · apartar turno" titulo={E2("Apartar turno", "Book a turn")} volver={() => v.router.push(`/n/${v.negocio.id}`)} izq={<>{que}{arriba}{caso?.c}{izq}</>} lado={lado} barra={b} error={v.err} />;
+  return <Flujo es={es} pantalla="APP-NEG-TURNO" etiqueta="Iglesia · apartar turno" titulo={E2("Apartar turno", "Book a turn")} volver={() => volverA(v.router, `/n/${v.negocio.id}`)} izq={<>{que}{arriba}{caso?.c}{izq}</>} lado={lado} barra={b} error={v.err} />;
 }

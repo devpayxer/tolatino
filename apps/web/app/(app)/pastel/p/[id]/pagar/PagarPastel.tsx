@@ -1,6 +1,7 @@
 "use client";
 /* C-7c (dibujo pastel-pagar) · Aprobar y pagar el pastel. La tarjeta, la verificación del banco, la dirección y la propina son las de Finalizar pedido y del Fogón (venta/[enlace]/pagar/PagarFogon.tsx).
    El servidor hace la cuenta y decide: aquí se manda lo que la persona vio, con la clave de ese precio (dos toques son un solo cobro). */
+import { volverA } from "@/lib/volver-atras";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CampoDinero } from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -72,7 +73,7 @@ export function PagarPastel({ v, pago0, es, tarjeta: T, acepta, limpio }: Props)
   const nota = `${E2("Para tu pedido de ", "For your order of ")}${usd(c ? c.total : p.cents)}. ${E2("Se cobra ahora.", "Charged now.")}`;
   const usar = (t: Tarjeta, nueva?: Tarjeta) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); };
   const tipL = ([["p15", "15%"], ["p18", "18%"], ["p20", "20%"]] as const).map(([k, l]) => ({ k, l, m: usd(Math.round((p.cents * Number(k.slice(1))) / 100)) }));
-  if (limpio) return <PagoNuevo es={es} pantalla="PASTEL-PAGAR" que={E2(`${nombre}, ${v.porciones} porciones`, `${nombre}, ${v.porciones} servings`)} de={v.negocio.nombre} volver={() => router.push(ruta)} reloj={null} dl={dl} modo={null} cuando={null}
+  if (limpio) return <PagoNuevo es={es} pantalla="PASTEL-PAGAR" que={E2(`${nombre}, ${v.porciones} porciones`, `${nombre}, ${v.porciones} servings`)} de={v.negocio.nombre} volver={() => volverA(router, ruta)} reloj={null} dl={dl} modo={null} cuando={null}
     fija={{ t: mayus(largo(v.para, es, dl)), d: dl ? E2("Te lo llevan", "Delivered to you") : E2("Lo recoges", "You pick it up") }}
     lugar={dl ? null : { t: P?.dirLocal ?? v.negocio.zona, d: P?.dirLocal ? v.negocio.nombre : E2("La dirección exacta te sale al pagar", "You get the exact address when you pay") }}
     dir={dl ? { t: dir ? dir.street : E2("Agrega tu dirección", "Add your address"), d: dir ? dir.apt ?? "" : E2("A dónde te lo llevan", "Where to deliver"), hay: !!dir, ir: irDir } : null}
@@ -130,7 +131,7 @@ export function PagarPastel({ v, pago0, es, tarjeta: T, acepta, limpio }: Props)
     </>);
   return (
     <>
-      <Marco es={es} pantalla="PASTEL-PAGAR" titulo={E2("Finalizar pedido", "Checkout")} sub={v.negocio.nombre} volver={() => router.push(ruta)} atras={E2("Tu precio", "Your price")} izq={izq} der={der}
+      <Marco es={es} pantalla="PASTEL-PAGAR" titulo={E2("Finalizar pedido", "Checkout")} sub={v.negocio.nombre} volver={() => volverA(router, ruta)} atras={E2("Tu precio", "Your price")} izq={izq} der={der}
         barra={<Button variant="action" block disabled={!puede || ocupado} onClick={() => void pagar()}>{ocupado ? E2("Enviando…", "Sending…") : c ? `${E2("Pagar", "Pay")} ${usd(c.total)}` : E2("Pagar", "Pay")}</Button>} />
       {V.hoja}
       {hoja && T && (

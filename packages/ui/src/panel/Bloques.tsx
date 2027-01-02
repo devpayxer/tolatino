@@ -68,7 +68,7 @@ type BloqueDe =
   | { type: "head"; t: string; s?: string; eye?: string; onBack?: Fn; act?: Accion; h1?: number }
   | { type: "hero"; t: string; s?: string; kn?: number; ph?: string; ini?: string; st: string; stFg: string; stDot: string; plan?: string; planV?: string; kpis: { v: string; k: string; s?: string; sFg?: string; onClick?: Fn }[]; acts: { l: string; icon: string; bg?: string; fg?: string; onClick?: Fn }[] }
   | { type: "kpis"; cols?: string; items: { k: string; v: string; s?: string; sFg?: string; bg?: string; fg?: string; bd?: string; onClick?: Fn }[] }
-  | { type: "tabs"; items: { l: string; n?: string; on: boolean; onClick: Fn }[] }
+  | { type: "tabs"; envuelve?: boolean /* panel nuevo: bajan a otra línea en vez de correr */; items: { l: string; n?: string; on: boolean; onClick: Fn }[] }
   | { type: "chips"; ancla?: string; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
   | { type: "group"; ancla?: string; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
   | { type: "rows"; k?: string; link?: string; onLink?: Fn; cols?: string; gap?: string; items: Fila[] }

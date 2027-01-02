@@ -63,6 +63,10 @@ const usos = (M: MenuPanel, gid: string) => M.items.filter((i) => i.grp.includes
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
 import { faltaPermiso } from "./Licencias";
 import { enRevision, esMano, etiquetaOculto, notaMano } from "@/lib/escrito-comun";
+import dynamic from "next/dynamic";
+import { estacionPlatos } from "./acciones-comida";
+
+const Estaciones = dynamic(() => import("./limpio/Estaciones"));
 const N = (c: Ctx) => c.menu!;
 /* La pestaña Menú de la ficha (con carrito) está desde el bloque 2b: el módulo dice «EN TU PÁGINA». */
 const MENU_EN_FICHA = true;
@@ -140,6 +144,14 @@ export function menuBloques(c: Ctx): Sec {
   if (M.cfg.pause) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, M.cfg.pause)}. Tu menú se sigue viendo.`, `Online orders paused until ${horaLocal(c, M.cfg.pause)}. Your menu still shows.`), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => menuAjustes(c.d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")) });
   const V: [string, string, number, string][] = [["items", shop ? E2("Productos", "Products") : E2("Platos", "Items"), M.items.length, shop ? "bag" : "restaurant"], ["cats", shop ? E2("Secciones", "Sections") : E2("Categorías", "Categories"), M.sections.length, "grid"], ["grps", E2("Opciones", "Options"), M.groups.length, "filter"], ["inv", E2("Inventario", "Stock"), nAgo + nOff, "bag"], ["hrs", E2("Horarios", "Hours"), 0, "clock"]];
   out.push({ type: "utabs", wrap: c.desk, items: V.map(([k, l, n, icon]) => ({ l, icon, n: k === "hrs" ? undefined : String(n), warn: k === "inv" && n > 0, on: v === k, onClick: () => c.setUi({ mv: k, msel: null, mAsk: null, mBulk: null, mq: "", mInvAdd: false, mOrd: false, mOrdC: null }) })) });
+  // Comida, panel nuevo · «Platos | Cocina»: las estaciones y el tope cada 15 minutos (limpio/Estaciones.tsx, que se baja solo aquí).
+  const coc = c.comida?.menu;
+  if (coc && (coc.on || !!coc.tope?.on)) {
+    const tabs: Bloque = { type: "chips", items: ([["platos", E2("Platos", "Items")], ["cocina", E2("Cocina", "Kitchen")]] as const).map(([k, l]) => ({ l, v: (ui.mTab ?? "platos") === k ? "selected" : "filter", onClick: () => c.setUi({ mTab: k }) })) };
+    const h = out[0] as Extract<Bloque, { type: "head" }>;
+    if (ui.mTab === "cocina") return { blocks: [{ ...h, act: undefined, eye: undefined, s: undefined }, tabs, { type: "pieza", el: <Estaciones c={c} /> }], ed: null };
+    out.splice(1, 0, tabs);
+  }
   const body = v === "cats" ? catsV(c, M) : v === "grps" ? grpsV(c, M) : v === "inv" ? invV(c, M) : v === "hrs" ? hrsV(c, M) : itemsV(c, M);
   return { blocks: [...out, ...body], ed: null };
 }
@@ -335,6 +347,13 @@ export function menuDetalle(c: Ctx, id: string): Sec | null {
   return null;
 }
 
+/* Comida, panel nuevo · de qué estación sale este plato (se guarda al tocar). Un combo se reparte por sus partes. */
+function estacionDelPlato(c: Ctx, iid: string): Bloque | null {
+  const { E2 } = c, k = c.comida?.menu;
+  if (!k?.on || !k.pro || !k.estaciones.length || iid === "new" || k.combos.includes(iid)) return null;
+  return { type: "chips", k: E2("De qué estación sale", "Which station makes it"), items: [...k.estaciones, { id: "", nombre: "General" }].map((e) => ({ l: e.nombre, v: (k.mapa[iid] ?? "") === e.id ? "selected" : "filter", onClick: () => { if ((k.mapa[iid] ?? "") !== e.id) void c.run(() => estacionPlatos(c.d.id, [iid], e.id || null)); } })) };
+}
+
 type FPlato = Omit<PlatoIn, "av" | "shop" | "tags" | "dietary"> & { av: Av | null; shop: ShopIn | null; dietary: NonNullable<PlatoIn["dietary"]> };
 /* Cómo se vende un producto de mercado (peso · unid · plato) o de tienda (unid · talla · plan · serv). */
 const SK = (es: unknown): Record<string, [string, string]> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { peso: [E2("Por libra · se cobra lo que pesa", "Per pound · charged by real weight"), "scale"], unid: [E2("Por unidad", "Each"), "bag"], plato: [E2("Listo para llevar", "Ready to go"), "restaurant"], talla: [E2("Con tallas", "With sizes"), "tag"], plan: [E2("Con plan de pagos", "With payment plan"), "calendar"], serv: [E2("Servicio en la tienda", "In-store service"), "store"] }; };
@@ -437,6 +456,8 @@ function platoDet(c: Ctx, iid: string): Sec {
         onClick: () => { if (F.dirty) { c.toast(E2("Guarda primero los cambios de este artículo.", "Save this item’s changes first.")); return; } c.det(`combo:${iid}`); } }] }); }
     const free = M.groups.filter((g) => !d.grp.includes(g.id));
     if (!tnd || d.grp.length) {
+    const est = estacionDelPlato(c, iid);
+    if (est) out.push(est);
     out.push({ type: "group", k: E2("OPCIONES DEL CLIENTE", "CUSTOMER OPTIONS"), link: E2("Crear grupo", "Create group"), onLink: () => { c.setUi({ mGrpSug: null }); c.det("mgrp:new"); } });
     out.push(d.grp.length ? { type: "rows", items: d.grp.map((k, j) => { const g = M.groups.find((x) => x.id === k); if (!g) return null; const off = g.options.filter((o) => !o.on).length;
       return { key: k, icon: g.required ? "check" : "plus", compact: true, t: g.name.es, s: `${grpRule(c, g)} · ${g.options.length} ${E2("opciones", "options")}`, tag: off ? (off > 1 ? E2(`${off} AGOTADAS`, `${off} OUT`) : E2("1 AGOTADA", "1 OUT")) : null, tone: "danger",

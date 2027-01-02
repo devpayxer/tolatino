@@ -6,6 +6,7 @@
    Lo decide el servidor (reservarViaje); la pantalla solo muestra.
    4y-2: Tu envío (¿cuántas cajas? 1–4, recogida, DESTINATARIO privado, «Lo que no se puede mandar») y Tu mudanza (fotos 1–6,
    recogida y destino; hoy $0, el precio cerrado llega después). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -86,7 +87,7 @@ export function useViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: bool
   const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
-  const volver = () => router.push(`/n/${b.negocio.id}?tab=svc`);
+  const volver = () => volverA(router, `/n/${b.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();

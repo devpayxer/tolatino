@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (LV, MG) · Mi cuenta y /avisos con el dibujo aprobado. Recibe los mismos bloques que el marco de hoy (../Marco.tsx) y solo los pinta: los textos, los
    montos, lo que se puede hacer y lo que pasa al tocar siguen en cada pantalla. En el teléfono, «‹ Título»; en la computadora, el menú de Mi cuenta a la izquierda. */
+import { volverDeCuenta } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import { enFrase, Hoja, Ic, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { BarraLf, CampoLf, EstadoLf, Ico, PildoraLf, VacioLf, type TonoLf } from "@tolatino/ui/limpio-formas";
@@ -216,7 +217,7 @@ export function MarcoLimpio({ es, code, t, s, back, act, blocks, bar, ui, home =
           <div className="cl-cuc">
             {home ? null : (
               <div data-screen-label={D ? "Mi cuenta · título" : "Mi cuenta · encabezado"} className="cl-enc">
-                {solo ? <h1 className="cl-h1">{t}</h1> : <BarraLf t={t} atrasL={E2("Volver", "Back")} onAtras={() => ir(back ?? "/cuenta")}>{boton}{der}</BarraLf>}
+                {solo ? <h1 className="cl-h1">{t}</h1> : <BarraLf t={t} atrasL={E2("Volver", "Back")} onAtras={() => volverDeCuenta(router, back)}>{boton}{der}</BarraLf>}
                 {solo && s ? <p className="cl-bajo">{frase(s)}</p> : null}
               </div>)}
             {P.map((b, i) => <PiezaLimpia key={i} b={b} es={es} />)}

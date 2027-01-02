@@ -3,6 +3,7 @@
    escritorio, chips, título, bloques (sección, filas, nota, formulario, KV, vacío, acciones), tarjetas de la derecha,
    barra de abajo, hoja (confirmar) y aviso. Copiado 1:1 de la plantilla; los colores son tokens. Cada pantalla de Mi
    cuenta arma sus bloques y los pinta con <Marco>. */
+import { volverDeCuenta } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -119,7 +120,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
     <div data-screen-label={`${code} · ${D ? "desktop" : "móvil"}`} style={{ minHeight: "calc(100dvh - 57px)", background: "var(--tl-paper)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif", paddingBottom: lay.pb, boxSizing: "border-box" }}>
       {M && !home && (
         <div data-screen-label="Mi cuenta · encabezado" style={{ position: "sticky", top: solo ? 0 : 57, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: LINE, display: "flex", alignItems: "center", gap: 12 }}>
-          {!solo && <span role="button" aria-label={E2("Volver", "Back")} onClick={() => ir(back ?? "/cuenta")} {...tec(() => ir(back ?? "/cuenta"))} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></span>}
+          {!solo && <span role="button" aria-label={E2("Volver", "Back")} onClick={() => volverDeCuenta(router, back)} {...tec(() => volverDeCuenta(router, back))} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></span>}
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 15px/1.2 Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t}</div><div style={{ marginTop: 3, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s}</div></div>
         </div>
       )}
@@ -145,7 +146,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
           {lay.chips && <div className="hs" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 16 }}>{items.filter((n) => !n.isH).map((n) => <Chip key={n.code} variant={activo === n.code ? "selected" : "filter"} onClick={() => ir(n.href!)}>{n.l}</Chip>)}</div>}
           {D && (
             <div data-screen-label="Mi cuenta · título" style={{ marginBottom: 20 }}>
-              {back && <div role="link" onClick={() => ir(back)} {...tec(() => ir(back))} style={{ marginBottom: 12, display: "inline-flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}><Icon name="chevronLeft" size={15} strokeWidth={2} color="var(--tl-action)" />{E2("Volver", "Back")}</div>}
+              {back && <div role="link" onClick={() => volverDeCuenta(router, back)} {...tec(() => volverDeCuenta(router, back))} style={{ marginBottom: 12, display: "inline-flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}><Icon name="chevronLeft" size={15} strokeWidth={2} color="var(--tl-action)" />{E2("Volver", "Back")}</div>}
               <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
                 <div style={{ flex: 1, minWidth: 0 }}><h1 style={{ margin: 0, font: "800 30px/1.1 Sora,sans-serif", letterSpacing: "-.04em", textWrap: "pretty" }}>{t}</h1><div style={{ marginTop: 8, font: `600 10.5px ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{s}</div></div>
                 {act && <div style={{ display: "flex" }}><Button variant="secondary" size="md" icon={act.ic} onClick={act.on}>{act.l}</Button></div>}

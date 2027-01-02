@@ -44,6 +44,16 @@ export async function profesionalEspera(c: PoolClient, negocio: string, partes: 
   return b && soloProfesional(partes) && clienteReservado(b.cat, b.subs) ? { es: "Solo con «Hoy y pedidos» vería las citas de los clientes de todos. Si atiende citas, dale «Mis citas»: ve solo las suyas.", en: "With only “Today and orders” they would see everyone’s client appointments. If they take bookings, give them “My bookings”: they see only their own." } : null;
 }
 
+/* «Clientes» (cli; 1524) existe solo en Comida y con comida.clientes prendido en la ciudad del negocio. Donde no existe no se da; a quien ya la tenía guardada no se la borra otro cambio. */
+export async function hayClientes(c: PoolClient, negocio: string): Promise<boolean> {
+  return (await c.query<{ si: boolean }>(`select category_id = 'NEG-FOOD' and flag_en_ciudad('comida.clientes', city_id) as si from businesses where id = $1`, [negocio])).rows[0]?.si === true;
+}
+const SIN_CLIENTES: Bi = { es: "«Clientes» todavía no se puede dar en este negocio.", en: "“Clients” can’t be given in this business yet." };
+/* Lo que se guarda donde «Clientes» no existe hoy: lo elegido, con la que ya tenía. «Sin panel» sí lo quita todo. */
+export async function conClientesGuardada(c: PoolClient, negocio: string, antes: readonly string[], partes: Parte[]): Promise<Parte[]> {
+  return partes.length && !partes.includes("cli") && antes.includes("cli") && !(await hayClientes(c, negocio)) ? [...partes, "cli" as const].sort() : partes;
+}
+
 /* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. `estado`: en qué momento tiene que estar HOY
    (activa, invitada, pide unirse); si otra pantalla ya la aceptó o la quitó, aquí se dice y no se pisa. */
 export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, partes?: readonly Parte[], estado: readonly string[] = ["active"]): Promise<Veredicto> {
@@ -57,6 +67,7 @@ export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, part
   if (m.user_id === a.yo.id) return no("Lo tuyo lo cambia otra persona.", "Someone else has to change yours.");
   if (!cabe(yo, m.partes)) return no("Esa persona tiene partes que tú no tienes: lo suyo lo cambia el dueño.", "That person has parts you do not have: the owner changes theirs.");
   if (partes && !cabe(yo, partes)) return no("Solo puedes dar las partes que tú tienes.", "You can only give parts you have.");
+  if (partes?.includes("cli") && !m.partes.includes("cli") && !(await hayClientes(c, a.negocio.id))) return { ok: false, mensaje: SIN_CLIENTES };
   const espera = partes ? await profesionalEspera(c, a.negocio.id, partes) : null;
   return espera ? { ok: false, mensaje: espera } : { ok: true, m };
 }
@@ -64,6 +75,7 @@ export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, part
 export async function puedeInvitar(c: PoolClient, a: Acceso, partes: readonly Parte[]): Promise<Bi | null> {
   await candadoEquipo(c, a.negocio.id);
   const yo = await mias(c, a.negocio.id, a.yo.id);
+  if (yo && cabe(yo, partes) && partes.includes("cli") && !(await hayClientes(c, a.negocio.id))) return SIN_CLIENTES;
   return !yo ? SIN : cabe(yo, partes) ? null : { es: "Solo puedes dar las partes que tú tienes.", en: "You can only give parts you have." };
 }
 export async function ponerPartes(c: PoolClient, miembro: string, partes: readonly Parte[], dicho = true, quien: string | null = null) {

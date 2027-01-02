@@ -453,7 +453,7 @@ export function pedidoDetalle(c: Ctx): Sec {
       acts: [{ l: E2("Ya se lo di", "Already handed over"), v: "secondary", off: c.pending, onClick: () => c.run(() => repRecogido(c.d.id, x.numero), E2("Listo: puede marcar «Recogí».", "Done: they can mark “Picked up”.")) }] }] });
     // QA5 · Este aviso era el «else» del código de recogida: salía también con un repartidor asignado y en camino («Sin repartidores en la app» junto a «Juan va en camino»).
     // Solo corresponde cuando no hay repartidor, ni oferta abierta, ni nadie activo del equipo.
-    if (!x.repartidor && !k9?.oferta && !R.length) out.push({ type: "note", lim: "nadie", tone: "info", icon: "truck", t: E2("Sin repartidores en la app: invítalos en Entrega, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself."), cta: E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
+    if (!x.repartidor && !k9?.oferta && !R.length) out.push({ type: "note", lim: "nadie", tone: "info", icon: "truck", t: c.comida ? E2("Sin repartidores en la app: invítalos en Delivery, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself.") : E2("Sin repartidores en la app: invítalos en Entrega, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself."), cta: c.comida ? "Delivery" : E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
   }
   // 9n · La prueba de la entrega (foto privada o el código del cliente) y los mensajes del repartidor al cliente.
   if (x.rep9n && (x.rep9n.prueba.length || x.rep9n.mensajes)) {
@@ -581,6 +581,7 @@ export function clientesBloques(c: Ctx): (Bloque | null)[] {
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Clientes", "Clients"), s: E2("Todo lo que tus clientes te piden, en un solo lugar. Cada uno abre su detalle.", "Everything clients ask of you, in one place. Each opens its detail.") }];
   if (!L || !L.total) {
+    if (c.comida?.clientes) out.push(...clientesTabs(c, "ped")); // para volver a las fichas
     out.push({ type: "empty", icon: "users", t: E2("Aún no hay clientes", "No clients yet"), s: E2("Comparte tu página para recibir los primeros.", "Share your page to get the first ones."), cta: E2("Ver mi página", "See my page"), onCta: () => (c.lim ? c.verPagina() : void window.open(`/n/${c.d.id}`, "_blank", "noopener")) });
     return out;
   }
@@ -590,9 +591,12 @@ export function clientesBloques(c: Ctx): (Bloque | null)[] {
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
+    if (c.comida?.clientes) s.set("t", "ped"); // sin esto, «Todas» y sin búsqueda volvería a las fichas
     const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
-  out.push(clientesTabs(c, "ped") ?? { type: "tabs", items: [{ l: E2("Pedidos", "Orders"), n: L.pend ? String(L.pend) : undefined, on: true, onClick: () => ir({ antes: null }) }] });
+  const pest = clientesTabs(c, "ped");
+  out.push(...pest);
+  if (!c.comida?.clientes && !pest[0]) out.push({ type: "tabs", items: [{ l: E2("Pedidos", "Orders"), n: L.pend ? String(L.pend) : undefined, on: true, onClick: () => ir({ antes: null }) }] });
   out.push({ type: "search", val: q, ph: E2("Buscar por nombre o número", "Search by name or number"),
     onChange: (v) => { c.setUi({ cliQ: v.slice(0, 40) }); clearTimeout((window as unknown as { _cliT?: number })._cliT); (window as unknown as { _cliT?: number })._cliT = window.setTimeout(() => ir({ q: v.slice(0, 40), antes: null }), 400); },
     onClear: () => { c.setUi({ cliQ: "" }); ir({ q: "", antes: null }); } });

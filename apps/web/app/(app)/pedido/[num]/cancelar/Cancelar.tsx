@@ -2,6 +2,7 @@
 /* APP-NEG-PEDIDO-CANCELAR · móvil y desktop (plantilla APP-NEG-PEDIDO-AYUDA, paso «cancel»): ¿Cancelar el pedido?,
    ¿por qué? (opcional), lo que no pagas y «Sí, cancelar» / «No, seguir con el pedido». Gratis mientras no lo aceptan;
    si ya lo aceptaron o está listo, lo dice y vuelve al pedido. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -40,7 +41,7 @@ export function Cancelar({ p, es, limpio = false }: { p: PedidoVista; es: boolea
     : g && ["captured", "partially_refunded"].includes(g.estado) ? E2(`Te devolvemos ${g.monto} completos a tu tarjeta.`, `We refund the full ${g.monto} to your card.`)
     : E2("No has pagado nada: no se te cobra.", "You haven’t paid anything: you are not charged.");
   const devuelve = devuelve0 && g ? devuelve0 + conE : devuelve0;
-  const volver = () => router.push(`/pedido/${p.numero}`);
+  const volver = () => volverA(router, `/pedido/${p.numero}`);
   const MOT: [string, string, string][] = [["error", "Pedí algo equivocado", "I ordered the wrong thing"], ["tarda", "Tarda mucho", "It takes too long"], ["ya", "Ya no lo necesito", "I don't need it anymore"], ["otra", "Otro motivo", "Other reason"]];
   const box = libre ? null : E && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta ? { t: E2("La preparación ya empezó.", "Preparation has started."), s: E2(`Para cancelarlo, habla con ${p.negocio.nombre}.`, `To cancel, talk to ${p.negocio.nombre}.`) } : {
     t: ["cancelled", "declined", "expired"].includes(p.status) || p.sinRespuesta ? E2("Este pedido ya está cancelado.", "This order is already cancelled.")

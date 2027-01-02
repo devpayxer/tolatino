@@ -10,6 +10,7 @@ import { decir, dicho, dineroCliente, dineroNegocio, saldar, seDebe } from "./de
 import { usd } from "./dinero-comun";
 import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { AYUDA_VENCIDA, LIMITE_SQL } from "./plazo-negocio";
+import { diaBi } from "./dos-idiomas";
 import { limiteAviso, type Limite } from "./plazo-txt";
 
 /* 24 dic (cierre de Belleza, S-104 y POR-10) · Lo que pasa después de que el negocio marca «No llegó» (o «No había nadie»), en todas las categorías con cita:
@@ -76,10 +77,10 @@ export async function barrerSiFui(): Promise<number> {
     });
     if (!si) return;
     const P = await saldar(llave);
-    const o = (await qAcceso<{ uid: string; negocio: string; cliente: string | null; sal: boolean; deHoy: boolean; dia: string; dia_en: string }>({ sistema: "citas-si-fui" },
-      `select o.user_id::text as uid, b.name as negocio, nullif(u.first_name, '') as cliente, o.details->>'rubro' = 'salud' as sal, ${AYUDA_DE_HOY()} as "deHoy", to_char(o.scheduled_at at time zone ci.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone ci.timezone, 'FMMM/FMDD') as dia_en
+    const o = (await qAcceso<{ uid: string; negocio: string; cliente: string | null; sal: boolean; deHoy: boolean; ymd: string }>({ sistema: "citas-si-fui" },
+      `select o.user_id::text as uid, b.name as negocio, nullif(u.first_name, '') as cliente, o.details->>'rubro' = 'salud' as sal, ${AYUDA_DE_HOY()} as "deHoy", to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD') as ymd
          from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id join help_requests h on h.id = $2::bigint where o.id = $1::bigint`, [x.op, x.id])).rows[0]!;
-    const { avisar, avisarNegocio } = await import("./avisos"), con = P.length > 0, t = dineroCliente(P), dia = { es: o.dia, en: o.dia_en };
+    const { avisar, avisarNegocio } = await import("./avisos"), con = P.length > 0, t = dineroCliente(P), dia = diaBi(o.ymd);
     await avisar(o.uid, o.sal ? "sal_sifui_ok" : x.dom ? "cita_siestuve_ok" : "cita_sifui_ok", { negocio: o.negocio, dia, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
     if (o.deHoy) await avisarNegocio(x.biz, o.sal ? "biz_sal_sifui_ok" : x.dom ? "biz_cita_siestuve_ok" : "biz_cita_sifui_ok", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: x.num, dia, dinero: soloCobros(con ? dineroNegocio(P) : "") }, { href: `/panel/${x.biz}/hoy?det=cita:${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
     await dicho(llave);

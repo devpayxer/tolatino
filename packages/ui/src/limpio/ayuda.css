@@ -1,6 +1,6 @@
 /* «Limpio» · Soporte, Reportar, «Creo que me discriminaron», Centro de ayuda y artículo, portados del dibujo aprobado. Todo va bajo [data-lc][data-ayn]. */
 [data-lc][data-ayn].lc-pag{min-height:100%;padding-bottom:116px}
-@media(max-width:1023px){body:has([data-ayn] .lc-ata) :is([data-cabecera-nueva],.lc-nav){display:none}}
+@media(max-width:1023px){body:has([data-ayn] .lc-ata) .lc-nav{display:none}}
 [data-lc][data-ayn] .lc-ayp{max-width:760px;margin:0 auto}
 [data-lc][data-ayn] .lc-hola{font-size:28px;padding-top:8px}
 [data-lc][data-ayn] .lc-hola+p{margin-top:6px}

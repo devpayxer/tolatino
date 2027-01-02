@@ -1,4 +1,5 @@
 "use client";
+import { conVolver, volverA, volviendo } from "@/lib/volver-atras";
 import { vencida as busquedaVencida } from "@/app/_buscar/AvisoBusqueda";
 import { esFallo, conRed } from "@/lib/con-red";
 /* Panel del negocio v2 (To'Latino Panel negocio v2.dc.html): un marco (barra del negocio y pestañas en el teléfono;
@@ -26,6 +27,7 @@ import { juntas, subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
 import { vivosBloques } from "./Cocina";
+import type { ComidaPanel } from "@/lib/cocina-panel";
 import { equipoSalir } from "./acciones-equipo";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { HojaCierre, useGuardaHorario, type AlGuardar } from "./Cierre";
@@ -45,7 +47,7 @@ import { filaSemana, semanaBloques, type SemData } from "./Semana";
 import { camionBloques, filaCamion, type CamData } from "./Camion";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
-import { clientesMesas, hoyMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
+import { clientesMesas, clientesTabs, hoyMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
 import { hoyFila } from "./FilaSalud";
 import { citaDetalle, citasProximas, clientesCitas, hoyAyudasCitas, hoyCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
@@ -123,6 +125,8 @@ import { confirmaPrecio, type CambioPrecio } from "@/lib/dinero-comun";
 const Icon = UI.Icon as ComponentType<any>;
 const Button = UI.Button as ComponentType<any>;
 const MONO = "'JetBrains Mono',monospace";
+// Comida, panel nuevo · las fichas de Clientes, el cierre del día y los informes (cada uno se baja solo en su pantalla).
+const ClientesLimpio = dynamic(() => import("./limpio/Clientes")), CierreLimpio = dynamic(() => import("./limpio/Dinero").then((m) => m.CierreDia)), InformesLimpio = dynamic(() => import("./limpio/Dinero").then((m) => m.Informes));
 const MarcoLimpio = dynamic(() => import("./limpio/Marco")); // 28 dic (LU) · con su letra, sus iconos y su hoja: solo se baja con el interruptor encendido
 
 export type Ruta = { sec: "pag" | "hoy" | "cli" | "msg" | "mod" | "dlv" | "mas" | "pay" | "evt" | "cpa" | "env" | "citas"; sub: string | null; det: string | null; ver?: "renta" /* panel nuevo · /vendes?ver=renta */ };
@@ -173,6 +177,7 @@ export type TraspPanel = { t: { estado: "offered" | "accepted"; quien: string | 
 const TAB_SUB: Record<string, string> = { hor: "hor", equipo: "staff", resenas: "rev", nov: "nov", jobs: "jobs", reservaciones: "rsv", visitas: "cat", menu: "cat", servicios: "cat", productos: "cat", propiedades: "cat", inventario: "cat", pasteles: "cat", inscripciones: "cat" };
 const tabDe = (r: Ruta): string | undefined => r.sec === "evt" ? "evt" : r.sec === "mod" || r.sec === "pag" ? TAB_SUB[r.sub ?? ""] : undefined;
 export type Ctx = {
+  comida?: ComidaPanel; // panel nuevo · la cocina, las estaciones, el tope y el ticket
   lim?: MenuLimpio; consulta?: string; // 28 dic (LU) · el panel nuevo: su menú, y la consulta de la dirección. Sin `lim`, el panel de siempre
   pst?: PstPanel; // P-3 · Panel › Puestos del mercado de agricultores
   tel: EsteTelefono;
@@ -198,10 +203,10 @@ export type Ctx = {
   notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; fog?: FogData /* F-3 · el Fogón */; med?: MedData /* C-7c · pasteles a la medida */; sem?: SemData /* C-10 · comida por semana */; cam?: CamData /* C-9 · las paradas del camión */; cobros0?: import("./CobroTardePanel").CobrosUi | null /* cobros en efectivo que subieron tarde, con la pantalla */; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; trasp?: TraspPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, fog, med, sem, cam, cobros0, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { lim?: MenuLimpio; trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; fog?: FogData; med?: MedData; sem?: SemData; cam?: CamData; cobros0?: import("./CobroTardePanel").CobrosUi | null; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
+function PanelBase({ comida, lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, fog, med, sem, cam, cobros0, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { comida?: ComidaPanel; lim?: MenuLimpio; trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; fog?: FogData; med?: MedData; sem?: SemData; cam?: CamData; cobros0?: import("./CobroTardePanel").CobrosUi | null; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]), yaSeVe = E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now");
-  const router = useRouter(), path = usePathname(), sp = useSearchParams();
+  const ruteador = useRouter(), router = useMemo(() => conVolver(ruteador), [ruteador]), path = usePathname(), sp = useSearchParams();
   const [pending, start] = useTransition();
   // Los botones de fila se sueltan con la lista ya repintada (el refresco va en la misma transición), o si el servidor falló o no contestó (conRed, 30 s, con su aviso).
   useLayoutEffect(() => { filasOcupadas(pending); return () => filasOcupadas(false); }, [pending]);
@@ -261,7 +266,7 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const verApp = () => { if (soloVer) { nav("/"); return; } if (sinGuardar()) return; apuntarVuelta(); router.push("/"); };
   const vencio = !!sp.get("bv");
   useEffect(() => { if (vencio) toast(busquedaVencida(lang === "es")); }, [vencio]); // eslint-disable-line react-hooks/exhaustive-deps -- S-75: la búsqueda de la dirección ya no abre
-  const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); router.push(q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
+  const closeDet = useCallback(() => { setForms((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("det:")))); const q = new URLSearchParams(sp.toString()); q.delete("det"); volverA(router, q.size ? `${path}?${q}` : path, { scroll: false }); }, [router, path, sp]);
   // 21 nov · Devuelve si se guardó (true) o no (false), para el paso que guarda en el servidor en cada toque (pasoSrv en packages/ui): manda el
   // siguiente toque cuando este terminó y vuelve al valor del servidor si dijo que no. Quien no lo espera lo ignora, como antes.
   const run = useCallback((f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void): Promise<boolean> => new Promise<boolean>((fin) => {
@@ -303,11 +308,11 @@ function PanelBase({ lim, trasp = null, notaEq, vendido, porCerrar, porOtra, pst
   const tel = useEsteTelefono(es, toast);
   // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
   const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
-  const ctx: Ctx = { lim, consulta: lim ? `?${sp}` : undefined, guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, verPagina, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, med, sem, cam, cobros0, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
+  const ctx: Ctx = { comida, lim, consulta: lim ? `?${sp}` : undefined, guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, verPagina, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, fog, med, sem, cam, cobros0, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
-  const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const D = useMemo(() => (ruta.det ? detalle(ctx) : null), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const S = useMemo(() => conVuelta(secciones(ctx)), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => (ruta.det ? conVuelta(detalle(ctx)) : null), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
@@ -647,16 +652,30 @@ function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
   if (c.ruta.sec === "citas") return misCitasBloques(c); // E-6
   if (c.ruta.sec === "msg") return mensajesBloques(c);
+  if (c.ruta.sec === "cli" && c.comida?.clientes?.lista) return { blocks: [{ type: "pieza", el: <ClientesLimpio c={c} lista={c.comida.clientes.lista} tabs={clientesTabs(c, "cli")} /> }], ed: null };
   if (c.ruta.sec === "cli") return { blocks: c.citas?.lista ? clientesCitas(c) : c.rsv?.lista ? clientesMesas(c) : clientesBloques(c), ed: null };
   if (c.ruta.sec === "env") return enviosSeccion(c);
   if (c.ruta.sec === "dlv") return c.d.cat === "NEG-MERC" ? entregaMercado(c) : entregaBloques(c);
   if (c.ruta.sec === "pay") {
     // C-002 · Patrocinio: tercera pestaña de Cobros y plan (también se entra desde Tu página).
     const E2 = c.E2, d = c.d, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, ...(d.cobro.aplica || d.cobro.tiene ? [{ l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }] : []), { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
+    const din = c.comida?.dinero; // Comida, panel nuevo: solo viaja a quien lleva Cobros (page.tsx)
+    if (din && tabs.type === "tabs") tabs.items.splice(tabs.items.length - 1, 0, ...(din.cierre ? [{ l: E2("Cierre del día", "End of day"), on: c.ruta.sub === "cierre", onClick: () => c.go("pay", "cierre") }] : []), ...(din.informes ? [{ l: E2("Informes", "Reports"), on: c.ruta.sub === "informes", onClick: () => c.go("pay", "informes") }] : []));
+    // Comida con sus interruptores: Tu dinero, Cierre del día, Informes, Tu plan y Patrocinio al final; en el teléfono bajan a otra línea.
+    if (din && (din.cierre || din.informes) && tabs.type === "tabs") {
+      const T = tabs.items, de = (l: string) => T.find((z) => z.l === l), dinero = de(E2("Cobros con tarjeta", "Card payouts"));
+      if (dinero) dinero.l = E2("Tu dinero", "Your money");
+      tabs.items = [dinero, de(E2("Cierre del día", "End of day")), de(E2("Informes", "Reports")), de(E2("Tu plan", "Your plan")), de(E2("Patrocinio", "Sponsorship"))].filter((z) => !!z);
+      tabs.envuelve = true;
+    }
+    const pantalla = c.ruta.sub === "cierre" && din?.dia ? <CierreLimpio c={c} v={din.dia} /> : c.ruta.sub === "informes" && din?.inf ? <InformesLimpio c={c} v={din.inf} /> : null;
+    if (pantalla) return { blocks: [{ type: "head", t: E2("Cobros", "Payouts") }, tabs, { type: "pieza", el: pantalla }], ed: null };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }
     if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...pausaTraspaso(c, true), ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
-    const cb = cobrosBloques(c, c.cob);
-    return { blocks: [cb[0]!, tabs, ...cb.slice(1)], ed: null };
+    const cb = cobrosBloques(c, c.cob), h0 = cb[0]!;
+    // Comida con sus interruptores: arriba «Cobros», como en Cierre e Informes; el título de la cuenta baja a su contenido.
+    if (din && (din.cierre || din.informes) && c.cob && h0.type === "head") return { blocks: [{ type: "head", t: E2("Cobros", "Payouts") }, tabs, { type: "pieza", el: <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><h2 className="lm-st">{h0.t}</h2>{h0.s ? <p className="lm-in">{h0.s}</p> : null}</div> }, ...cb.slice(1)], ed: null };
+    return { blocks: [h0, tabs, ...cb.slice(1)], ed: null };
   }
   if (c.ruta.sec === "mas") return { blocks: masBloques(c), ed: null };
   if (c.ruta.sec === "cpa") return compaBloques(c);
@@ -695,6 +714,10 @@ function seccionesDe(c: Ctx): Sec {
 }
 
 /* La cita de una urgencia enseña arriba la hora prometida, o por qué ya no va (debajo de su encabezado). */
+/* 1 ene (MT) · La flecha de cada pantalla del panel (`onBack`) vuelve: lo que haga con go, nav o det retrocede o reemplaza, nunca añade una entrada (lib/volver-atras.ts). */
+function conVuelta<S extends { blocks: (Bloque | null | false | undefined)[] } | null>(sec: S): S {
+  return sec && { ...sec, blocks: sec.blocks.map((b) => { const f = b && "onBack" in b ? b.onBack : undefined; return f ? { ...b, onBack: () => volviendo(f) } as Bloque : b; }) };
+}
 function conUrgencia<S extends { blocks: (unknown)[] }>(c: Ctx, sec: S): S {
   const x = c.citas?.det, B = x ? urgenciaCitaBloques(c, x) : [];
   return B.length ? { ...sec, blocks: [sec.blocks[0], ...B, ...sec.blocks.slice(1)] } : sec;

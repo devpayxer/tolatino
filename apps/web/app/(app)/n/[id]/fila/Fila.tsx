@@ -1,5 +1,6 @@
 "use client";
 /* C-11a · «Fila de hoy» (Yelp Waitlist y OpenTable): cuántos son → anotarme → mi lugar y la espera aproximada → «mesa lista» con «Voy» o «Ya no». Se refresca sola mientras espera. */
+import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -55,7 +56,7 @@ function FilaDeSiempre(q: PropsFila) {
     <div data-pantalla="APP-NEG-FILA" className="min-h-dvh bg-paper pb-10 lg:px-[30px] lg:pt-[22px]">
       <div className="mx-auto w-full lg:max-w-[560px]">
         <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:rounded-[18px] lg:border">
-          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${id}`)} className="grid size-11 flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={17} /></button>
+          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${id}`)} className="grid size-11 flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={17} /></button>
           <div className="min-w-0 flex-1"><h1 className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Fila de hoy", "Today's list")}</h1><div className="mt-[5px] truncate text-[12px] font-medium text-ink/60">{n}</div></div>
         </div>
         <div className="flex flex-col gap-3 px-4 pt-4 lg:px-0">

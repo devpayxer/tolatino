@@ -1,7 +1,7 @@
 # Cocina, cierre del día, informes y clientes · Kitchen, end of day, reports and clients
 
 _Pantallas: panel del negocio de Comida: **Entrega**, **Lo que vendes**, **Hoy**, **Cobros** y **Clientes**, teléfono y escritorio.
-Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Versión: 1 ene 2027. Audiencia: negocio. Tema: panel._
+Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Versión: 2 ene 2027. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Combos y platos por libra (Pro):** se piden y se pagan en la app con su precio completo. Cada parte del combo descuenta su inventario.
@@ -29,8 +29,16 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 | Un cliente quiere saber qué escribiste de él | La nota no sale en su página, pero sí en el archivo de sus datos si lo pide. Escribe solo lo que le dirías. |
 | To'Latino quitó un ajuste tuyo | Te llega un aviso con el motivo y puedes volver a ponerlo. |
 
+## Dónde está en el panel nuevo
+- **Pedidos › Cocina:** las tarjetas por estación, con «Hecho». **El pedido › Ver el ticket:** «Para la cocina» o «Para la bolsa», con **Imprimir** (no sale en las apps de las tiendas).
+- **Menú › Cocina:** estaciones, sus platos y el tope cada 15 minutos.
+- **Delivery** (antes «Entrega»): «Cobrar según la distancia» y «Qué hace quien viene a recoger» (hasta 200 letras; no admite teléfonos ni enlaces: para eso el cliente tiene el botón de llamar).
+- **Cobros › Cierre del día** (o «Ver el cierre de hoy» en Inicio) e **Informes**, junto a Tu dinero, Tu plan y Patrocinio. **Clientes:** buscar, ordenar y la ficha de cada uno (con lo que tiene contigo ahora y «Escribirle» si la conversación de su pedido sigue abierta); a su lado, **Reseñas** y **Solicitudes** (pedidos y reservaciones).
+- Un delivery que lleva tu equipo no tiene «Está listo» en la cocina: toca la tarjeta para abrir el pedido.
+- La hora y «hoy» son las de la ciudad de tu negocio. Las hojas se cierran con la X o tocando fuera; «atrás» del teléfono sale de la pantalla.
+
 ## Quién puede
-**Hoy y pedidos:** cocina, ticket, clientes y notas. **Lo que vendes:** estaciones y tope. **Entrega:** envío por distancia. **Cobros:** cierre e informes.
+**Hoy y pedidos:** cocina y ticket. **Clientes** (permiso aparte; el dueño lo tiene siempre y nadie más lo recibe solo): las fichas y sus notas. **Lo que vendes:** estaciones y tope. **Entrega:** envío por distancia. **Cobros:** cierre e informes.
 
 ## English
 - **Combos and items by the pound (Pro):** ordered and paid in the app at full price. Each part comes out of its own stock.
@@ -43,4 +51,8 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 - **Clients:** how much and how often they order, and a team note up to 300 characters. Clients don't see it on their page, but it is in their data file if they ask. If the business changes owner, the new one starts with their own clients and notes. An order placed before the change counts for the previous owner, even if it is delivered and paid in cash afterward: it does not show in the new owner's daily close.
 - **Tips left later** come in full, with no commission. If your driver delivered it, we tell you it's theirs.
 - **Orders for someone else** show that person's name, phone and note on that order only.
+- Where: **Orders › Kitchen**, **Menu › Kitchen**, **Delivery** (distance pricing and the pickup line, up to 200 characters, no phone numbers or links), **Payouts › End of day / Reports**, **Clients**.
+- **Clients** also has **Reviews** and **Requests** next to it; a client’s card shows what’s open and **Message** while their order’s conversation is open. A delivery your team takes has no ready button in Kitchen: tap the card to open the order.
+- The **Clients** permission is separate: the owner always has it and nobody else gets it unless you turn it on.
+- Times and "today" follow your business's city.
 - Each feature turns on city by city.

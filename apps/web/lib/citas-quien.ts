@@ -1,4 +1,5 @@
 import "server-only";
+import { diaBi } from "./dos-idiomas";
 import type { PoolClient } from "pg";
 import { citaPaso, type PasoCita, type ResC } from "./citas-flujo";
 import { db, tx } from "./db";
@@ -84,15 +85,15 @@ export async function citaMiaPaso(negocio: string, persona: string, numero: stri
 }
 /* «No había nadie» se queda el depósito: quien lleva Hoy y el dueño se enteran de quién lo marcó. */
 async function avisarNadie(negocio: string, numero: string): Promise<boolean> {
-  const x = (await db().query<{ nombre: string; dia: Bi; hm: string }>(
+  const x = (await db().query<{ nombre: string; ymd: string; hm: string }>(
     `select m.display_name as nombre, ${cuando("o.scheduled_at")} from operations o join cities c on c.id = o.city_id join business_members m on m.id = o.member_id where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero])).rows[0];
-  return !x || (await import("./avisos")).avisarNegocio(negocio, "biz_cita_nadie", { nombre: x.nombre, dia: x.dia, hora: x.hm }, { href: `/panel/${negocio}/hoy?det=cita:${numero}`, ref: ["appointment", numero], unaVez: `cita_nadie:${numero}` });
+  return !x || (await import("./avisos")).avisarNegocio(negocio, "biz_cita_nadie", { nombre: x.nombre, dia: diaBi(x.ymd), hora: x.hm }, { href: `/panel/${negocio}/hoy?det=cita:${numero}`, ref: ["appointment", numero], unaVez: `cita_nadie:${numero}` });
 }
-const cuando = (h: string) => `jsonb_build_object('es', to_char(${h} at time zone c.timezone, 'FMDD/FMMM'), 'en', to_char(${h} at time zone c.timezone, 'FMMM/FMDD')) as dia, to_char(${h} at time zone c.timezone, 'FMHH12:MI AM') as hm`;
+const cuando = (h: string) => `to_char(${h} at time zone c.timezone, 'YYYY-MM-DD') as ymd, to_char(${h} at time zone c.timezone, 'FMHH12:MI AM') as hm`;
 
 /* ── Avisos a quien atiende (barrido) ── compara cómo está la cita con lo último que se le dijo a cada persona (1250). */
-type Cola = { op: string; v: number; llave: string; numero: string; negocio: string; estado: string; futura: boolean; hora: string; dia: Bi; hm: string; svc: Bi; cat: string; subs: string[] | null; para: string | null; mid: string | null; sigue: string | null; nadie: boolean };
-type Dicho = { uid: string; mid: string; hora: string; dia: Bi; hm: string };
+type Cola = { op: string; v: number; llave: string; numero: string; negocio: string; estado: string; futura: boolean; hora: string; ymd: string; hm: string; svc: Bi; cat: string; subs: string[] | null; para: string | null; mid: string | null; sigue: string | null; nadie: boolean };
+type Dicho = { uid: string; mid: string; hora: string; ymd: string; hm: string };
 export async function avisarMisCitas(): Promise<number> {
   const L = (await db().query<Cola>(
     `select q.operation_id::text as op, q.v, extract(epoch from q.desde)::text || ':' || q.v as llave, o.number as numero, o.business_id as negocio, o.status as estado, o.scheduled_at > now() as futura, o.scheduled_at::text as hora,
@@ -122,8 +123,8 @@ async function avisarUna(x: Cola): Promise<number> {
   let ok = true, n = 0;
   if (x.nadie) ok = await avisarNadie(x.negocio, x.numero);
   // A quien la sigue atendiendo pero ya abre todo (pasó a dueño o a «Hoy y pedidos») no se le dice que salió de su agenda.
-  if (!callar) for (const d of D) if (d.uid !== toca && !(x.estado === "confirmed" && d.uid === x.sigue)) { ok = (await manda(d.uid, d.mid, "mi_cita_fuera", d.dia, d.hm, `/panel/${x.negocio}/citas`)) && ok; n++; }
-  if (toca && x.mid && ya?.hora !== x.hora) { ok = (await manda(toca, x.mid, ya ? "mi_cita_hora" : "mi_cita_nueva", x.dia, x.hm, suya)) && ok; n++; }
+  if (!callar) for (const d of D) if (d.uid !== toca && !(x.estado === "confirmed" && d.uid === x.sigue)) { ok = (await manda(d.uid, d.mid, "mi_cita_fuera", diaBi(d.ymd), d.hm, `/panel/${x.negocio}/citas`)) && ok; n++; }
+  if (toca && x.mid && ya?.hora !== x.hora) { ok = (await manda(toca, x.mid, ya ? "mi_cita_hora" : "mi_cita_nueva", diaBi(x.ymd), x.hm, suya)) && ok; n++; }
   if (!ok) { await tropezo(x.op); return 0; }
   await tx(async (c) => {
     if (!espera) await c.query(`delete from cita_avisada where operation_id = $1::bigint and user_id is distinct from $2::uuid`, [x.op, toca]);

@@ -2,6 +2,7 @@
 /* APP-NEG-AUTO-PREEST y APP-NEG-HOGAR-PREEST (diseño neg-auto-pre.js / neg-hogar-pre.js › formVals): tu vehículo o tu
    casa, qué pasa (luces y código del escáner en Auto; dónde es, marca y edad del equipo en Hogar), fotos 1–6, para cuándo,
    cómo funciona y lo que falta. Gratis, no te compromete; pedirlo pide entrar. Compuesto con el sistema de diseño. */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -190,7 +191,7 @@ function PreEstimadoDeSiempre(p: PropsPreEstimado) {
   return (
     <div data-screen-label={auto ? "APP-NEG-AUTO-PREEST" : "APP-NEG-HOGAR-PREEST"} className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
-        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
+        <button type="button" aria-label={E2("Volver", "Back")} onClick={() => volverA(router, `/n/${op.negocio.id}?tab=svc`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Pre-estimado con fotos", "Pre-estimate from photos")}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${nm(s.name)} · ${op.negocio.nombre}`.toUpperCase()}</div></div>
       </div>

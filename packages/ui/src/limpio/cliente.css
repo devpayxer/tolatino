@@ -26,6 +26,17 @@
 
 /* Cabecera y barra */
 .lc-top{position:sticky;top:0;background:var(--b);z-index:40;padding-top:var(--ar)}
+/* 1 ene (MT) · La cabecera fija en el teléfono: 52 px más la zona segura, que se cuenta aquí una sola vez; lo de debajo se pega a --cab y ya no la suma. */
+@media(max-width:1023px){[data-cab-fija]{--cab:calc(52px + env(safe-area-inset-top,0px))}[data-cab-fija] [data-encabezado-app] [data-cabecera-nueva]{display:block}[data-cab-fija=suya]{--cab:calc(64px + env(safe-area-inset-top,0px))}[data-cab-fija=""] .lc-top .lc-topd{padding-top:4px;padding-bottom:4px;height:52px;flex-wrap:nowrap}
+  [data-cab-fija] [data-lc]:not([data-cabecera-nueva]){--ar:0px}
+  [data-cab-fija] :is([role=dialog],[role=dialog] [data-lc],.lc-velo,.lc-visor:not(.lc-noche),.lcf-visor,.lcr-visor,.lc-qrg){--ar:env(safe-area-inset-top,0px);--cab:0px}
+  /* Los saltos a una sección y al campo que falta paran debajo de la cabecera; y las pantallas de siempre que aún se ven dentro de la app nueva se pegan a la misma medida. */
+  html:has([data-cab-fija]){scroll-padding-top:calc(52px + env(safe-area-inset-top,0px))}
+  /* Comunidad y Eventos no llevan barra propia: sus pastillas se pegan a la cabecera. */
+  [data-cab-fija=suya] [data-lc] .lc-chips{top:var(--cab)}
+  [data-cab-fija] .sticky.top-\[57px\]{top:var(--cab)}}
+/* En la computadora la cabecera mide 75: la columna de las páginas legales y la ayuda para debajo. */
+@media(min-width:1024px){body:has([data-cabecera-nueva]) .sticky.top-5{top:95px}}
 .lc-topd{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:8px 16px 12px;box-sizing:border-box}
 [data-lc] .lc-logo{margin-right:auto;gap:9px;font-size:24px;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--t);min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}[data-lc] .lc-logo :is(span,i){font-family:Sora,sans-serif;font-style:normal}[data-lc] .lc-logo i{color:var(--tl-brand)}.lc-logo img{display:block;flex:none}
 @media(max-width:374px){[data-lc] .lc-logo{gap:6px;font-size:19px}.lc-logo img{width:22px;height:22px}}

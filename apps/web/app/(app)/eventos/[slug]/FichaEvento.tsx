@@ -6,6 +6,7 @@
    disponible), RSVP «Voy» con personas, «Ya no voy», «Cupo lleno», «Invita», galería, organizador,
    «Antes de ir», la política y «Te puede gustar». Teléfono: barra fija abajo; escritorio: la columna de 372 px. El cupo lo cuenta la base:
    la pantalla solo pide y muestra lo que contestó. */
+import { volverA } from "@/lib/volver-atras";
 import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
@@ -365,7 +366,7 @@ export function FichaEvento({ f, es, Vista }: { f: FichaEvt; es: boolean; conSes
         <div className="relative h-[340px]" style={{ background: th.card }}>
           {f.img ? <Foto src={f.img} alt="" ancho={540} urgente className="block h-full w-full object-cover" /> : null}
           <div className="absolute inset-0" style={{ background: `linear-gradient(180deg,rgba(11,14,18,.35),rgba(11,14,18,0) 35%,rgba(11,14,18,0) 55%,${f.dark ? "var(--tl-ink)" : "var(--tl-white)"})` }} />
-          <button type="button" aria-label={E2("Volver a Eventos", "Back to Events")} onClick={() => router.push("/eventos")} className="absolute left-3.5 top-3.5 grid size-[38px] place-items-center rounded-xl text-white" style={{ background: "rgba(11,14,18,.55)", backdropFilter: "blur(10px)" }}><Icon name="chevronLeft" size={18} /></button>
+          <button type="button" aria-label={E2("Volver a Eventos", "Back to Events")} onClick={() => volverA(router, "/eventos")} className="absolute left-3.5 top-3.5 grid size-[38px] place-items-center rounded-xl text-white" style={{ background: "rgba(11,14,18,.55)", backdropFilter: "blur(10px)" }}><Icon name="chevronLeft" size={18} /></button>
           <div className="absolute right-3.5 top-3.5 flex gap-2">{corazon(38)}{compartirB(38)}</div>
           {vasTag}
         </div>
@@ -396,7 +397,7 @@ export function FichaEvento({ f, es, Vista }: { f: FichaEvt; es: boolean; conSes
       {/* ── Escritorio ── */}
       <div data-screen-label="APP-EVT-LISTING · desktop" className="hidden px-9 pb-[70px] pt-8 lg:block">
         <div className="mx-auto max-w-[1160px]">
-          <button type="button" onClick={() => router.push("/eventos")} className="inline-flex items-center gap-[7px]" style={{ color: w[".6"], font: `700 10.5px ${MONO}`, letterSpacing: ".1em" }}><Icon name="chevronLeft" size={15} />{E2(`EVENTOS EN ${f.ciudad.toUpperCase()}`, `EVENTS IN ${f.ciudad.toUpperCase()}`)}</button>
+          <button type="button" onClick={() => volverA(router, "/eventos")} className="inline-flex items-center gap-[7px]" style={{ color: w[".6"], font: `700 10.5px ${MONO}`, letterSpacing: ".1em" }}><Icon name="chevronLeft" size={15} />{E2(`EVENTOS EN ${f.ciudad.toUpperCase()}`, `EVENTS IN ${f.ciudad.toUpperCase()}`)}</button>
           <div className="mt-[18px] grid items-start gap-x-12 gap-y-8" style={{ gridTemplateColumns: "minmax(0,1fr) 372px" }}>
             <div className="min-w-0">
               <div className="relative overflow-hidden rounded-[22px]" style={{ background: th.card, aspectRatio: "16 / 9" }}>

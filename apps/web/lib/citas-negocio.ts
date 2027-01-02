@@ -17,6 +17,7 @@ import { enteroONulo, uuidONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
 import { notaLinea } from "./nota-linea";
 import { avisoAusente, llamoAlCliente } from "./no-pude-entrar";
+import { diaBi } from "./dos-idiomas";
 import { laHora, limiteAviso, type Limite } from "./plazo-txt";
 import { armarDias, franjas, type HorasVisita } from "./visitas";
 import { soloLectura } from "./vista-equipo";
@@ -160,7 +161,7 @@ export async function pasarCita(negocio: string, numero: string, miembro: string
   if (!r.ok) return r;
   // En lo delicado, el aviso neutro: sin el negocio ni la persona.
   const o = cita!;
-  if (o.det?.rubro === "salud") await avisar(o.uid, "sal_cita_pasada_libre", { dia: diaCorto(o.ymd), hora: horaL(hm2m(o.hm)) }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+  if (o.det?.rubro === "salud") await avisar(o.uid, "sal_cita_pasada_libre", { dia: diaBi(o.ymd), hora: horaL(hm2m(o.hm)) }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
   else await AVISOS.cliente(numero, "cita_pasada_libre", { con });
   return { ok: true };
 }

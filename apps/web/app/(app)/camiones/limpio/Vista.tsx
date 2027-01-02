@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (LV, MG) · «Camiones hoy» con el dibujo aprobado (interruptor cliente.limpio). Solo pinta lo que le da Camiones.tsx. Como StreetFoodFinder y Roaming Hunger: el mapa del día y quién está abierto. */
+import { volverA } from "@/lib/volver-atras";
 import { Foto } from "@tolatino/ui";
 import { Ic, SinFoto } from "@tolatino/ui/limpio-cliente";
 import { BarraLf, EstadoLf, Kv, VacioLf } from "@tolatino/ui/limpio-formas";
@@ -19,7 +20,7 @@ export function CamionesLimpio({ L, yo, z, es, pin, vacio }: { L: CamionL[]; yo:
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [sel, setSel] = useState("");
   return (
     <div data-lc="" data-pantalla="CAMIONES" className="lf-raiz"><div className="lf-pag lf-media es-cam">
-      <BarraLf t={E2("Camiones hoy", "Food trucks today")} atrasL={E2("Volver", "Back")} onAtras={() => router.push("/c/comida")} />
+      <BarraLf t={E2("Camiones hoy", "Food trucks today")} atrasL={E2("Volver", "Back")} onAtras={() => volverA(router, "/c/comida")} />
       {!L.length ? <VacioLf dib={vacio} t={E2("Hoy no hay camiones", "No food trucks today")} d={E2("Vuelve mañana: aquí sale dónde están y a qué hora llegan.", "Come back tomorrow: you’ll see where they are and when they arrive.")} /> : (
         <div className="lf-dosc">
           <div className="lf-izq">

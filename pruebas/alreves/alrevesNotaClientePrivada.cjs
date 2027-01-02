@@ -1,11 +1,20 @@
 // Prueba al revés del guardián notaClientePrivada (31 dic, C-12: las notas de clientes, el cierre del día y los informes).
-const N = 'packages/db/migrations/1512_notas_por_dueno.sql';
+const N = 'packages/db/migrations/1524_permiso_clientes.sql';
 const W = 'apps/web', L = `${W}/lib/clientes-comida.ts`, C = `${W}/lib/cierre-dia.ts`, AC = `${W}/app/panel/acciones-comida.ts`, M = 'packages/db/migrations/1508_notas_de_clientes.sql', MAPA = 'packages/db/mapa-de-datos.json';
 const bien = require('../lib/alreves-casos.cjs')('notaClientePrivada', [
   [`${W}/lib/pedidos.ts`, 'import ', 'export const espia = "select nota from cliente_notas";\nimport ', 'solo lo hace lib/clientes-comida.ts'],
   [L, 'export const clienteValido', 'export const reg = (n: string) => console.log(n);\nexport const clienteValido', 'no van a avisos, registros'],
-  [L, ' and atiende_pedidos(b.id, $2::uuid)`', ' and $2::uuid is not null`', 'solo quien atiende pedidos'],
-  [L, 'soloLectura() ? { ...f, nota: null, notaAt: null, conNota: false } : f', 'f', 'ni ve ni escribe notas'],
+  [L, ' and atiende_clientes(b.id, $2::uuid)`', ' and $2::uuid is not null`', 'solo quien lleva Clientes'],
+  [L, ' and atiende_clientes(b.id, $2::uuid)`', ' and atiende_pedidos(b.id, $2::uuid)`', 'solo quien lleva Clientes'],
+  [L, 'await ponerAcceso(c, { usuario: persona });', '', 'con la persona declarada'],
+  [N, "array['cli']", "array['cli', 'ord']", 'solo quien tiene esa parte'],
+  [N, 'with check ((select acceso_ve_todo()) or coalesce(atiende_clientes(business_id, (select acceso_usuario())), false))', 'with check (true)', 'solo a la persona que lleva Clientes'],
+  [N, 'atiende_clientes(new.business_id, new.escrita_por)', 'atiende_pedidos(new.business_id, new.escrita_por)', 'quien lleva Clientes ahí'],
+  [AC, 'const a = await entrar(id, "cli");', 'const a = await entrar(id, "ord");', 'pide Clientes'],
+  [C, " and equipo_hoy_puede(b.id, $3::uuid, array['pay'])", '', 'piden Cobros, dentro'],
+  [C, 'await base(negocio, persona, "comida.informes");\n  if (!b) return null;', 'await base(negocio, persona, "comida.informes");', 'piden Cobros, dentro'],
+  [C, 'c.timezone as tz', "'America/New_York' as tz", 'el de la ciudad del negocio'],
+  [L, 'if (soloLectura()) return { ...f, nota: null, notaAt: null, conNota: false };', '', 'ni ve ni escribe notas'],
   [L, "DE_AQUI = `o.business_id = $1 and o.status", "DE_AQUI = `$1::text is not null and o.status", 'sus pedidos de ese negocio'],
   [L, "from operations o where o.business_id = $1 and o.kind = 'order' and o.user_id = u.id", "from operations o where o.kind = 'order' and o.user_id = u.id", 'sus últimos pedidos'],
   [AC, 'auditar(c, a, "clientes.nota", { nota: x.habia }, { nota: x.hay })', 'auditar(c, a, "clientes.nota", { nota: x.habia }, { nota: texto })', 'se audita sin su texto'],

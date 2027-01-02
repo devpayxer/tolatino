@@ -174,5 +174,5 @@ on conflict (business_id) do nothing;`);
 }
 
 export function sqlDe(g) {
-  return sqlComun(g.cat, g.negocios, g.ops, g.extra, g.after).replace("Negocios demo del grupo D · NEG-FIESTA. Generado por scripts/semilla/demos/grupo-d.mjs.", "Negocios demo de la ronda 2 · NEG-FIESTA (subcategorías 06–56). Generado por scripts/semilla/demos/r2-fiesta.mjs.");
+  return sqlComun(g.cat, g.negocios, g.ops, g.extra, g.after, true).replace("Negocios demo del grupo D · NEG-FIESTA. Generado por scripts/semilla/demos/grupo-d.mjs.", "Negocios demo de la ronda 2 · NEG-FIESTA (subcategorías 06–56). Generado por scripts/semilla/demos/r2-fiesta.mjs.");
 }

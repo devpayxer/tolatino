@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-PLAN-ESTADO (diseño neg-hogar-plan.js › planStatus): plan activo · en pausa · cancelado; las próximas
    visitas, qué incluye, cómo se cobra (y lo cobrado), tu plan, y saltar la próxima · pausar un mes · cancelar · reanudar ·
    cambiar la tarjeta (si el banco la rechazó). */
+import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -77,7 +78,7 @@ export function PlanEstado({ p, es, pago, franja, bajo = false, dib = null }: { 
     ...(p.meses?.length ? [] : [["clock", E2("Pausar un mes", "Pause one month"), () => quita("pausar", E2("Listo: plan en pausa un mes", "Done: plan paused one month"))] as [string, string, () => void]]), ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
     : p.st === "paused" ? [...(p.razon === "negocio" || p.razon === "servicio" || banco || p.espera ? [] : [["check", E2("Reanudar", "Resume"), () => void hacer("reanudar", E2("Listo: plan activo otra vez", "Done: plan active again"))] as [string, string, () => void]]), ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
       : [["calendar", E2("Empezar otra vez", "Start again"), () => router.push(`/n/${p.negocio.id}?tab=svc`)]];
-  const volver = () => router.push(`/n/${p.negocio.id}?tab=svc`), confirmaBanco = () => router.push(`/pago/verificar?pi=${encodeURIComponent(p.banco!.pi)}`), cancelarYa = () => void hacer("cancelar", E2("Listo: plan cancelado", "Done: plan cancelled"));
+  const volver = () => volverA(router, `/n/${p.negocio.id}?tab=svc`), confirmaBanco = () => router.push(`/pago/verificar?pi=${encodeURIComponent(p.banco!.pi)}`), cancelarYa = () => void hacer("cancelar", E2("Listo: plan cancelado", "Done: plan cancelled"));
   const pideTarjeta = (((banco || p.fallos > 0) && !p.razon) || p.sinTarjeta) && !p.banco && !p.espera && p.st !== "cancelled" && pago, tarjetaB = p.sinTarjeta ? E2("Elegir otra tarjeta", "Choose another card") : E2("Cambiar la tarjeta", "Change the card");
   // Lo que se dice, una sola vez para las dos vistas.
   const cancelaD = B ? E2(B.alCancelar.es, B.alCancelar.en) : p.alCancelar ? E2(p.alCancelar.es, p.alCancelar.en) : p.razon ? E2("No se te cobra más. Si el negocio ya no da servicio y pagaste una visita que no recibiste, te la devolvemos a tu tarjeta.", "You are not charged anymore. If the business no longer gives service and you paid for a visit you did not get, we refund it to your card.")
