@@ -2,16 +2,18 @@
 /* Comida, panel nuevo · Clientes: las fichas, como en el dibujo de la tanda 2. La lista y cada ficha las arma el servidor (lib/clientes-comida.ts), que comprueba «Clientes» con la persona de la sesión.
    La búsqueda no va a la dirección: lleva nombres. Los días son los de la ciudad del negocio (d.hoy.tz). */
 import { useEffect, useRef, useState } from "react";
-import { BotonLimpio, ChipsLimpios, HojaAparte, IconoLimpio, PanelBloquesLimpio } from "@tolatino/ui/limpio";
+import { BotonLimpio, ChipsLimpios, HojaAparte, IconoLimpio, PanelBloquesLimpio, Trazo } from "@tolatino/ui/limpio";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ClienteFicha, ClienteFila } from "@/lib/clientes-comida";
 import type { ListaClientes } from "@/lib/cocina-panel";
 import type { Ctx } from "../Panel";
 import type { Res } from "../acciones";
+import { abre } from "@/lib/equipo-partes";
 import { clienteLeer, clientesLeer, notaCliente } from "../acciones-comida";
 import { usd2 } from "./nombres";
 
 const NOTA = 300;
+const reloj = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return `${h! % 12 || 12}:${String(m).padStart(2, "0")} ${h! > 11 ? "PM" : "AM"}`; };
 /* El día en la ciudad del negocio («2027-01-02»), y dicho como en el dibujo: «Sábado 26 de diciembre». */
 const diaEn = (tz: string, iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
 export const diaLargo = (ymd: string, es: boolean) => {
@@ -20,7 +22,7 @@ export const diaLargo = (ymd: string, es: boolean) => {
   return es ? `${w} ${P.day} de ${P.month}` : `${w}, ${P.month} ${P.day}`;
 };
 
-export default function ClientesLimpio({ c, lista, tabs }: { c: Ctx; lista: ListaClientes; tabs: Bloque | null }) {
+export default function ClientesLimpio({ c, lista, tabs }: { c: Ctx; lista: ListaClientes; tabs: (Bloque | null)[] }) {
   const { E2, es, d } = c, at = E2("Atrás", "Back");
   const [q, setQ] = useState(""), [orden, setOrden] = useState("ultima"), [otra, setOtra] = useState<ListaClientes | null>(null), [abierta, setAbierta] = useState<ClienteFila | null>(null), turno = useRef(0);
   const L = otra ?? lista, filtra = !!q.trim() || orden !== "ultima";
@@ -43,7 +45,7 @@ export default function ClientesLimpio({ c, lista, tabs }: { c: Ctx; lista: List
   const filas: Bloque = { type: "rows", items: L.filas.map((x) => ({ key: x.id, t: x.quien, s: linea(x), imgIni: x.quien.charAt(0), chev: true, onClick: () => setAbierta(x) })) };
   return (<div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
     <div className="lm-cb"><div><h1 className="lm-h1">{E2("Clientes", "Clients")}</h1></div></div>
-    <PanelBloquesLimpio bloques={[tabs]} atras={at} />
+    <PanelBloquesLimpio bloques={tabs} atras={at} />
     {L.duenoNuevo ? <div className="lm-nt"><span>{E2("Salen los que te han comprado desde que el negocio es tuyo. Los de antes, con sus notas, no salen.", "Shows people who ordered since the business became yours. Earlier ones, and their notes, don’t show.")}</span></div> : null}
     {lista.filas.length ? (<>
       <PanelBloquesLimpio atras={at} bloques={[{ type: "search", val: q, ph: E2("Buscar por nombre", "Search by name"), onChange: (v) => setQ(v.slice(0, 40)), onClear: () => setQ("") }]} />
@@ -71,14 +73,19 @@ function Ficha({ c, fila, cerrar, guardada }: { c: Ctx; fila: ClienteFila; cerra
       () => (bien ? (t ? E2("Nota guardada", "Note saved") : E2("Quitaste la nota", "Note removed")) : undefined));
   };
   const veces = (k: number) => `${k} ${k === 1 ? E2("vez", "time") : E2("veces", "times")}`;
+  // «Escribirle» solo si la conversación de un pedido suyo sigue abierta (lo dice el servidor): lleva a ella; aquí no se abre ninguna.
+  const escribir = f?.hilo ? <BotonLimpio v="primary" grande onClick={() => { cerrar(); c.nav(`/panel/${d.id}/mensajes?det=msg:${f.hilo}`); }}>{E2("Escribirle", "Message")}</BotonLimpio> : undefined;
+  const verPedido = (numero: string) => { cerrar(); c.nav(`/panel/${d.id}/hoy/pedidos?det=ped:${numero}`); };
   return (
-    <HojaAparte l={fila.quien} cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar}>
-      <h1 className="lm-h1">{fila.quien}</h1>
+    <HojaAparte l={fila.quien} titulo={fila.quien} cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar} pie={escribir}>
       {f === null ? <p className="lm-mal" role="alert">{E2("Ese cliente no está en tu lista.", "That client isn’t on your list.")}</p> : null}
       {f ? (<>
-        <PanelBloquesLimpio atras={at} bloques={[{ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
-          { k: E2("Pedidos", "Orders"), v: String(f.pedidos) }, { k: E2("Ha gastado", "Spent"), v: usd2(f.gastado) },
-          { k: E2("Entre pedidos", "Between orders"), v: f.cadaDias ? `${f.cadaDias} ${f.cadaDias === 1 ? E2("día", "day") : E2("días", "days")}` : "—" }] }]} />
+        <div className="lm-kd">{([[String(f.pedidos), E2("Pedidos", "Orders")], [usd2(f.gastado), E2("Ha gastado", "Spent")],
+          [f.cadaDias ? `${f.cadaDias} ${f.cadaDias === 1 ? E2("día", "day") : E2("días", "days")}` : "—", E2("Entre pedidos", "Between orders")]] as const).map(([v2, l]) => <div key={l}><b>{v2}</b><p>{l}</p></div>)}</div>
+        {f.ahora.length ? <div className="lm-ahora"><b className="lm-cp">{E2("Lo que tiene contigo ahora", "Open with you now")}</b>{f.ahora.map((x) => {
+          const puede = abre(d, "ord"), linea = x.modo === "delivery" ? `Delivery${x.mi != null ? `, ${x.mi} mi` : ""}` : `${E2("Recoger", "Pickup")}${x.listo ? `, ${reloj(x.listo)}` : ""}`;
+          return <button key={x.numero} type="button" className="lm-qo" disabled={!puede} onClick={() => verPedido(x.numero)}><span className="lm-tx"><b>{es ? x.texto.es : x.texto.en || x.texto.es}</b><p>{linea}</p></span><b>{usd2(x.cents)}</b>{puede ? <Trazo d="sigue" /> : null}</button>;
+        })}</div> : null}
         <PanelBloquesLimpio atras={at} bloques={[{ type: "field", area: true, max: 1000, k: E2("Nota para tu equipo", "Note for your team"), ph: E2("Le gusta sin sal", "Likes it without salt"), val: v, onChange: (x) => { setMal(null); setNota(x); } }]} />
         <div className="lm-fl" style={{ alignItems: "center" }}><p className="lm-in">{E2(`${n} de ${NOTA} letras`, `${n} of ${NOTA} characters`)}</p>{cambio ? <BotonLimpio disabled={c.pending || larga} onClick={guarda}>{E2("Guardar nota", "Save note")}</BotonLimpio> : null}</div>
         {larga ? <p className="lm-mal" role="alert">{E2(`La nota va hasta ${NOTA} letras.`, `The note goes up to ${NOTA} characters.`)}</p> : null}

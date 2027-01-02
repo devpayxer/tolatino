@@ -3,15 +3,17 @@
    (lib/tramos-envio.ts y acciones-pedidos › recogidaNota). */
 import { useState, type FormEvent } from "react";
 import { BotonLimpio, HojaAparte, InterruptorLimpio, PanelBloquesLimpio } from "@tolatino/ui/limpio";
-import { cajaCantidad, cajaDinero, leerDecimal, leerDinero, textoDeCentavos, usd } from "@/lib/dinero-comun";
+import { cajaCantidad, cajaDinero, leerDecimal, leerDinero } from "@/lib/dinero-comun";
 import { TRAMOS_MAX, type Tramo } from "@/lib/tramos-envio";
 import type { Ctx } from "../Panel";
 import type { Res } from "../acciones";
 import { envioTramos } from "../acciones-comida";
 import { recogidaNota } from "../acciones-pedidos";
+import { usd2 } from "./nombres";
 
 type Mal = { es: string; en: string };
-const $ = usd;
+// Como el dibujo: aquí el dinero siempre con sus centavos ($3.00, $15.00).
+const $ = usd2, caja = (c: number) => (c / 100).toFixed(2);
 // Lo que no se lee va como NaN: el servidor dice qué falta.
 const centavos = (t: string) => { const r = leerDinero(t); return r.ok ? r.v : NaN; };
 const millasDe = (t: string) => { const r = leerDecimal(t); return r.ok ? r.v : NaN; };
@@ -41,8 +43,8 @@ export function Tramos({ c, T, base }: { c: Ctx; T: Tramo[] | null; base: Tramo 
         <div key={i} role="listitem" className="lm-fi"><div className="lm-es"><span className="lm-tx">
           <b>{i ? E2(`De ${L[i - 1]!.mi} a ${millas(z.mi)}`, `${L[i - 1]!.mi} to ${millas(z.mi)}`) : E2(`Hasta ${millas(z.mi)}`, `Up to ${millas(z.mi)}`)}</b>
           <p>{z.fee ? E2(`${$(z.fee)} de delivery`, `${$(z.fee)} delivery`) : E2("Delivery gratis", "Free delivery")}, {z.min ? E2(`mínimo ${$(z.min)}`, `${$(z.min)} minimum`) : E2("sin mínimo", "no minimum")}</p></span>
-          <BotonLimpio disabled={c.pending} onClick={() => abrir({ i, a: String(z.mi), b: textoDeCentavos(z.fee), c: textoDeCentavos(z.min) })}>{E2("Cambiar", "Change")}</BotonLimpio></div></div>))}</div>
-      {L.length < TRAMOS_MAX ? <button type="button" className="lm-lk" onClick={() => abrir({ i: -1, a: "", b: "", c: textoDeCentavos(L[L.length - 1]!.min) })}>{E2("Agregar tramo", "Add a range")}</button>
+          <BotonLimpio disabled={c.pending} onClick={() => abrir({ i, a: String(z.mi), b: caja(z.fee), c: caja(z.min) })}>{E2("Cambiar", "Change")}</BotonLimpio></div></div>))}</div>
+      {L.length < TRAMOS_MAX ? <button type="button" className="lm-lk" onClick={() => abrir({ i: -1, a: "", b: "", c: caja(L[L.length - 1]!.min) })}>{E2("Agregar tramo", "Add a range")}</button>
         : <p className="lm-in">{E2("Ya tienes los 5 tramos.", "You have all 5 ranges.")}</p>}
     </> : null}
     {hoja ? (
@@ -52,7 +54,7 @@ export function Tramos({ c, T, base }: { c: Ctx; T: Tramo[] | null; base: Tramo 
           <PanelBloquesLimpio atras={E2("Atrás", "Back")} bloques={[
             cajaCantidad(E2, { k: E2("¿Hasta cuántas millas?", "Up to how many miles?"), val: hoja.a, min: 0.1, max: 10, ph: "3", onChange: (a) => cambia({ a }) }),
             cajaDinero(E2, { k: E2("Lo que cobras por llevarlo", "Your delivery fee"), val: hoja.b, cero: true, min: 0, max: 15, ph: "4.99", onChange: (b) => cambia({ b }) }),
-            cajaDinero(E2, { k: E2("Pedido mínimo", "Minimum order"), val: hoja.c, cero: true, min: 0, max: 500, ph: "15", onChange: (c) => cambia({ c }) })]} />
+            cajaDinero(E2, { k: E2("Pedido mínimo", "Minimum order"), val: hoja.c, cero: true, min: 0, max: 500, ph: "15.00", onChange: (c) => cambia({ c }) })]} />
           {hoja.i >= 0 && L.length > 1 ? <button type="button" className="lm-lk" data-rojo="" disabled={c.pending} onClick={() => guarda(L.filter((_, i) => i !== hoja.i), E2("Quitaste ese tramo", "Range removed"))}>{E2("Quitar este tramo", "Remove this range")}</button> : null}
           {mal ? <p className="lm-mal" role="alert">{es ? mal.es : mal.en}</p> : null}
           <BotonLimpio v="primary" grande disabled={c.pending} type="submit">{E2("Guardar", "Save")}</BotonLimpio>

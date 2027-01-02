@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { accesoPuesto, ponerAcceso, txAcceso, volverAcceso } from "./acceso-db";
 import { DEV_NEGOCIO } from "./cobros";
+import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { uuidONulo } from "./llave-sql";
 import { soloLectura } from "./vista-equipo";
 
@@ -13,7 +14,8 @@ import { soloLectura } from "./vista-equipo";
    Comparado (regla 4): Square (visitas, gasto y nota del cliente) y Toast Guestbook. */
 type Bi = { es: string; en: string };
 export type ClienteFila = { id: string; quien: string; pedidos: number; gastado: number; primera: string; ultima: string; cadaDias: number | null; conNota: boolean };
-export type ClienteFicha = ClienteFila & { nota: string | null; notaAt: string | null; favoritos: { nombre: Bi; veces: number }[]; ultimos: { numero: string; at: string; cents: number; modo: string; estado: string }[] };
+export type ClienteFicha = ClienteFila & { nota: string | null; notaAt: string | null; favoritos: { nombre: Bi; veces: number }[]; ultimos: { numero: string; at: string; cents: number; modo: string; estado: string }[];
+  ahora: { numero: string; texto: Bi; modo: string; mi: number | null; listo: string | null; cents: number }[]; hilo: string | null /* la conversación de un pedido suyo, si sigue abierta */ };
 export const NOTA_MAX = 300;
 const PAG = 30;
 const PUEDE = `b.category_id = 'NEG-FOOD' and flag_en_ciudad('comida.clientes', b.city_id) and atiende_clientes(b.id, $2::uuid)`;
@@ -59,14 +61,24 @@ export async function clientesDe(negocio: string, persona: string, x: { q?: stri
 export async function clienteDe(negocio: string, persona: string, cliente: string): Promise<ClienteFicha | null> {
   if (!uuidONulo(persona) || !uuidONulo(cliente)) return null;
   return txAcceso({ negocio }, async (c) => {
-    const f = (await c.query<Omit<ClienteFicha, "nota" | "notaAt" | "conNota">>(
+    const r = (await c.query<Omit<ClienteFicha, "nota" | "notaAt" | "conNota" | "hilo" | "ahora" | "ultimos"> & { ultimos: (ClienteFicha["ultimos"][number] & { total: number; mi: number | null; listo: string | null; reciente: boolean; es: string; en: string })[] }>(
     `select ${FILA},
             (select coalesce(json_agg(json_build_object('nombre', y.name, 'veces', y.v) order by y.v desc, y.id), '[]') from (select l.item_id as id, (array_agg(l.name order by l.id desc))[1] as name, count(distinct l.operation_id)::int as v
                from operation_lines l join operations o on o.id = l.operation_id where o.kind = 'order' and ${DE_AQUI} and o.user_id = u.id and l.item_id is not null group by 1 order by 3 desc, 1 limit 3) y) as favoritos,
-            (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status
-               from operations o where o.business_id = $1 and o.kind = 'order' and o.user_id = u.id and ${DE_HOY.pedido} order by o.id desc limit 10) y) as ultimos
+            (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status, 'total', y.total_cents, 'mi', y.mi, 'listo', y.listo, 'reciente', y.reciente, 'es', y.es, 'en', y.en) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status, o.total_cents, (o.details->'to'->>'mi')::float8 as mi,
+               case when o.status = 'confirmed' then to_char(${LISTO_AHORA_SQL} at time zone (select z.timezone from cities z where z.id = o.city_id), 'HH24:MI') end as listo,
+               (case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days' as reciente,
+               (select string_agg(l.qty || ' ' || coalesce(l.name->>'es', ''), ', ' order by l.id) from operation_lines l where l.operation_id = o.id) as es,
+               (select string_agg(l.qty || ' ' || coalesce(nullif(l.name->>'en', ''), l.name->>'es', ''), ', ' order by l.id) from operation_lines l where l.operation_id = o.id) as en
+               from operations o where o.business_id = $1 and o.kind = 'order' and o.user_id = u.id and ${DE_HOY.pedido} order by o.id desc limit 30) y) as ultimos
        from ${DIO_UNO} g join users u on u.id = g.user_id and u.purged_at is null join businesses b on b.id = $1 and ${PUEDE}`, [negocio, persona, cliente])).rows[0];
-    if (!f) return null;
+    if (!r) return null;
+    // Lo abierto sale de esos mismos pedidos (misma condición DE_HOY). La conversación ya abierta con él (aquí no se crea ninguna), solo para quien lleva Mensajes y mientras un pedido suyo
+    // siga en curso o sea de hace 7 días o menos (la regla de lib/mensajes.ts › HACE_POCO).
+    const ahora = r.ultimos.filter((x) => ["pending", "change_proposed", "confirmed"].includes(x.estado)).slice(0, 5)
+      .map((x) => ({ numero: x.numero, texto: { es: x.es, en: x.en }, modo: x.modo, mi: x.mi, listo: x.listo, cents: x.total }));
+    const h = soloLectura() || !r.ultimos.some((x) => x.reciente) ? undefined : (await c.query<{ id: string }>(`select t.id::text from chat_threads t where t.business_id = $1 and t.user_id = $3::uuid and t.blocked_at is null and t.last_text is not null and equipo_hoy_puede(t.business_id, $2::uuid, array['msg'])`, [negocio, persona, cliente])).rows[0];
+    const f = { ...r, ahora, hilo: h?.id ?? null, ultimos: r.ultimos.slice(0, 10).map((x) => ({ numero: x.numero, at: x.at, cents: x.cents, modo: x.modo, estado: x.estado })) };
     if (soloLectura()) return { ...f, nota: null, notaAt: null, conNota: false };
     const n = (await comoPersona(c, persona, () => c.query<{ nota: string | null; at: string }>(`select t.nota, to_char(t.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from cliente_notas t where t.business_id = $1 and t.user_id = $2::uuid and ${DE_HOY.nota} order by t.updated_at desc limit 1`, [negocio, cliente]))).rows[0];
     return { ...f, nota: n?.nota ?? null, notaAt: n?.nota ? n.at : null, conNota: !!n?.nota };

@@ -49,6 +49,9 @@ export function VistaCocina({ c, cocina }: { c: Ctx; cocina: Cocina }) {
     if (!f || (S.length && !x.todas) || (f.modo === "Delivery" && f.lleva !== "doordash" && !f.encargo)) return undefined;
     return { l: E2("Está listo", "It’s ready"), v: "primary", off: c.pending, onClick: () => paso(c, f, "listo") };
   };
+  // Delivery que lleva tu equipo: no hay botón; tocar la tarjeta abre el pedido, que es donde sale en camino.
+  const delEquipo = (x: PedidoCocina) => { const f = todo ? c.ped?.hoy?.vivos?.find((z) => z.numero === x.numero) : undefined; return f && f.modo === "Delivery" && f.lleva !== "doordash" && !f.encargo
+    ? { l: E2("Lo entrega tu equipo. Toca para abrir el pedido.", "Your team delivers it. Tap to open the order."), onClick: () => c.det(`ped:${x.numero}`) } : undefined; };
   const grupos = (x: PedidoCocina): GrupoPapel[] => [...S.map((e) => e.id as string | null), null].filter((id) => (todo || id === sola) && tiene(x, id))
     .map((id) => ({ k: id ?? "-", t: todo && S.length ? `${nombreE(id)}: ${hecha(x, id) ? E2("hecho", "done") : E2("falta", "not yet")}` : undefined, ps: x.piezas.filter((p) => p.estacion === id).map((p) => papel(c, p)) }));
   return (<>
@@ -57,7 +60,7 @@ export function VistaCocina({ c, cocina }: { c: Ctx; cocina: Cocina }) {
     {L.length ? null : <div className="lm-vac"><IconoLimpio k="menu" n={64} /><b>{P.length ? E2(`${nombreE(sola)} no tiene nada pendiente`, `Nothing waiting for ${nombreE(sola)}`) : E2("No hay nada en la cocina", "Nothing in the kitchen")}</b><p>{P.length ? E2("Cuando entre un plato suyo, sale aquí.", "When one of its items comes in, it shows here.") : E2("Cuando aceptes un pedido, sale aquí.", "When you accept an order, it shows here.")}</p></div>}
     <div className="lm-gd lm-coc">{L.map((x) => { const a = Date.parse(x.aceptado), z = Date.parse(x.listoIso), min = Math.max(1, Math.ceil((z - ahora) / 60000));
       return <TarjetaCocina key={x.numero} num={`#${x.numero}`} hora={E2(`En ${min} min`, `In ${min} min`)} modo={`${x.modo === "delivery" ? "Delivery" : E2("Recoger", "Pickup")}, ${horaDe(c, x.listoIso)}`} pct={z > a ? Math.min(98, 5 + 95 * (ahora - a) / (z - a)) : 98}
-        alergia={x.alergia ? frase(alergiaLinea(c, x.alergia)) : undefined} grupos={grupos(x)} nota={x.nota} hecho={!todo && hecha(x, sola)} boton={boton(x)} />; })}</div>
+        alergia={x.alergia ? frase(alergiaLinea(c, x.alergia)) : undefined} grupos={grupos(x)} nota={x.nota} hecho={!todo && hecha(x, sola)} boton={boton(x)} abrir={delEquipo(x)} />; })}</div>
     {!S.length && P.length && abre(c.d, "cat") ? <><p className="lm-in">{E2("Todo sale junto porque no tienes estaciones.", "Everything shows together because you have no stations.")}</p><button type="button" className="lm-lk" onClick={() => { c.setUi({ mTab: "cocina" }); c.go("mod", "menu"); }}>{E2("Crear estaciones", "Create stations")}</button></> : null}
   </>);
 }
@@ -79,8 +82,7 @@ export function HojaTicket({ c, numero, cerrar }: { c: Ctx; numero: string; cerr
     .filter((z) => z[1]).map(([l, v]) => [l, v < 0 ? `−${usd2(-v)}` : usd2(v)] as [string, string]);
   cta.push([t.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Cobrar en efectivo", "Collect in cash"), usd2(t.total), true]);
   return (
-    <HojaAparte l="Ticket" cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar}>
-      <h1 className="lm-h1">Ticket</h1>
+    <HojaAparte l="Ticket" titulo="Ticket" cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar} pie={app ? undefined : <BotonLimpio v="primary" grande onClick={() => window.print()}>{E2("Imprimir", "Print")}</BotonLimpio>}>
       <ChipsLimpios items={([[false, E2("Para la cocina", "For the kitchen")], [true, E2("Para la bolsa", "For the bag")]] as const).map(([v, l]) => ({ k: String(v), l, on: bolsa === v, onClick: () => setBolsa(v) }))} />
       <div className="lm-tk">
         {bolsa ? <>
@@ -94,6 +96,5 @@ export function HojaTicket({ c, numero, cerrar }: { c: Ctx; numero: string; cerr
         </>}
       </div>
       <p className="lm-in">{bolsa ? E2("Lleva el nombre de quien lo recibe, sin teléfono ni dirección.", "Shows the recipient’s name, without phone or address.") : E2("Sin nombre, teléfono ni precios.", "No name, phone or prices.")}</p>
-      {app ? null : <BotonLimpio v="primary" grande onClick={() => window.print()}>{E2("Imprimir", "Print")}</BotonLimpio>}
     </HojaAparte>);
 }

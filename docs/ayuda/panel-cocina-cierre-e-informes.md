@@ -31,8 +31,9 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 ## Dónde está en el panel nuevo
 - **Pedidos › Cocina:** las tarjetas por estación, con «Hecho». **El pedido › Ver el ticket:** «Para la cocina» o «Para la bolsa», con **Imprimir** (no sale en las apps de las tiendas).
 - **Menú › Cocina:** estaciones, sus platos y el tope cada 15 minutos.
-- **Entrega:** «Cobrar según la distancia» y «Qué hace quien viene a recoger» (hasta 200 letras; no admite teléfonos ni enlaces: para eso el cliente tiene el botón de llamar).
-- **Cobros › Cierre del día** (o «Ver el cierre de hoy» en Inicio) e **Informes**. **Clientes:** buscar, ordenar y la ficha de cada uno.
+- **Delivery** (antes «Entrega»): «Cobrar según la distancia» y «Qué hace quien viene a recoger» (hasta 200 letras; no admite teléfonos ni enlaces: para eso el cliente tiene el botón de llamar).
+- **Cobros › Cierre del día** (o «Ver el cierre de hoy» en Inicio) e **Informes**, junto a Tu dinero, Tu plan y Patrocinio. **Clientes:** buscar, ordenar y la ficha de cada uno (con lo que tiene contigo ahora y «Escribirle» si la conversación de su pedido sigue abierta); a su lado, **Reseñas** y **Solicitudes** (pedidos y reservaciones).
+- Un delivery que lleva tu equipo no tiene «Está listo» en la cocina: toca la tarjeta para abrir el pedido.
 - La hora y «hoy» son las de la ciudad de tu negocio. Las hojas se cierran con la X o tocando fuera; «atrás» del teléfono sale de la pantalla.
 
 ## Quién puede
@@ -50,6 +51,7 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 - **Tips left later** come in full, with no commission. If your driver delivered it, we tell you it's theirs.
 - **Orders for someone else** show that person's name, phone and note on that order only.
 - Where: **Orders › Kitchen**, **Menu › Kitchen**, **Delivery** (distance pricing and the pickup line, up to 200 characters, no phone numbers or links), **Payouts › End of day / Reports**, **Clients**.
+- **Clients** also has **Reviews** and **Requests** next to it; a client’s card shows what’s open and **Message** while their order’s conversation is open. A delivery your team takes has no ready button in Kitchen: tap the card to open the order.
 - The **Clients** permission is separate: the owner always has it and nobody else gets it unless you turn it on.
 - Times and "today" follow your business's city.
 - Each feature turns on city by city.

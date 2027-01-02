@@ -34,7 +34,7 @@ export default function Estaciones({ c }: { c: Ctx }) {
   const topeTexto = !hay ? E2("Sin tope", "No limit") : [t.pedidos ? n(t.pedidos, E2("pedido", "order"), E2("pedidos", "orders")) : "", t.platos ? n(t.platos, E2("plato", "item"), E2("platos", "items")) : ""].filter(Boolean).join(E2(" o ", " or "));
   const cambiaTope = () => { if (hay && !k.pro) { void c.run(() => topeFranja(c.d.id, { pedidos: null, platos: null }), E2("Sin tope", "No limit")); return; } abrir({ t: "tope", a: String(t.pedidos ?? ""), b: String(t.platos ?? "") }); };
   const sueltos = platos.filter((i) => !S.some((e) => e.id === k.mapa[i.id]));
-  return (<>
+  return (<div className="lm-mc">
     {k.pro ? null : <PanelBloquesLimpio bloques={[candadoPro(c, E2("Esto viene con Pro", "This comes with Pro"), E2("Pantalla por estación y tope cada 15 minutos.", "Station screens and a limit every 15 minutes."))]} atras="" />}
     {k.on && k.pro ? <>
       <div className="lm-cb"><h2 className="lm-st">{E2("Estaciones", "Stations")}</h2><BotonLimpio v="primary" onClick={() => { if (S.length >= 8) { c.toast(E2("Hasta 8 estaciones.", "Up to 8 stations.")); return; } abrir({ t: "estacion", id: null, n: "" }); }}><Trazo d="mas" /> {E2("Agregar", "Add")}</BotonLimpio></div>
@@ -72,5 +72,5 @@ export default function Estaciones({ c }: { c: Ctx }) {
           <BotonLimpio v="primary" grande disabled={c.pending} type="submit">{E2("Guardar", "Save")}</BotonLimpio>
         </form>
       </HojaAparte>); })() : null}
-  </>);
+  </div>);
 }

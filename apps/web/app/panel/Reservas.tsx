@@ -2,6 +2,7 @@
 /* Reservaciones en el panel (Panel v2 · reqRow k='rsv', detBlocks de una reservación, Clientes y Lo que vendes ›
    Reservaciones: rvsum, evbuy, rvar, mesas por área, grupos, turnos, duración, días sin reservaciones, reglas y «Así lo ve
    el cliente»). La disponibilidad y los estados los decide el servidor (lib/reservas.ts). */
+import { abre } from "@/lib/equipo-partes";
 import { direccionDe } from "@/app/_buscar/ir";
 import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -208,21 +209,26 @@ function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): B
 }
 
 /* Clientes · pestañas Pedidos / Reservaciones (con cuántas esperan respuesta). */
-export function clientesTabs(c: Ctx, on: "ped" | "rsv" | "cli"): Bloque | null {
-  const { E2 } = c, R = c.rsv, fichas = !!c.comida?.clientes;
-  if (!R || R.pendRsv === undefined) return null;
-  const n = (k: number | undefined) => (k ? String(k) : undefined);
-  return { type: "tabs", items: [
-    // Comida, panel nuevo: quien lleva «Clientes» tiene sus fichas primero; las solicitudes quedan a un toque.
-    ...(fichas ? [{ l: E2("Clientes", "Clients"), on: on === "cli", onClick: () => c.nav(`/panel/${c.d.id}/clientes`) }] : []),
-    { l: E2("Pedidos", "Orders"), n: n(on === "rsv" ? R.pendPed : c.ped?.lista?.pend), on: on === "ped", onClick: () => c.nav(`/panel/${c.d.id}/clientes${fichas ? "?t=ped" : ""}`) },
-    { l: E2("Reservaciones", "Reservations"), n: n(R.pendRsv), on: on === "rsv", onClick: () => c.nav(`/panel/${c.d.id}/clientes?t=rsv`) },
+export function clientesTabs(c: Ctx, on: "ped" | "rsv" | "cli"): (Bloque | null)[] {
+  const { E2 } = c, R = c.rsv, fichas = !!c.comida?.clientes, hayR = !!R && R.pendRsv !== undefined;
+  const n = (k: number | undefined) => (k ? String(k) : undefined), ped = on === "rsv" ? R?.pendPed : c.ped?.lista?.pend ?? R?.pendPed;
+  const dentro: Bloque | null = hayR ? { type: "tabs", items: [
+    { l: E2("Pedidos", "Orders"), n: n(ped), on: on === "ped", onClick: () => c.nav(`/panel/${c.d.id}/clientes${fichas ? "?t=ped" : ""}`) },
+    { l: E2("Reservaciones", "Reservations"), n: n(R!.pendRsv), on: on === "rsv", onClick: () => c.nav(`/panel/${c.d.id}/clientes?t=rsv`) },
+  ] } : null;
+  if (!fichas) return [dentro];
+  // Comida, panel nuevo: las fichas primero, las reseñas (viven en Tu página) y al final las solicitudes, con lo de siempre dentro.
+  const arriba: Bloque = { type: "tabs", items: [
+    { l: E2("Clientes", "Clients"), on: on === "cli", onClick: () => c.nav(`/panel/${c.d.id}/clientes`) },
+    ...(abre(c.d, "page") ? [{ l: E2("Reseñas", "Reviews"), on: false, onClick: () => c.go("pag", "resenas") }] : []),
+    ...(abre(c.d, "ord") ? [{ l: E2("Solicitudes", "Requests"), n: n((ped ?? 0) + (R?.pendRsv ?? 0)), on: on !== "cli", onClick: () => c.nav(`/panel/${c.d.id}/clientes?t=ped`) }] : []),
   ] };
+  return on === "cli" ? [arriba] : [arriba, dentro];
 }
 export function clientesMesas(c: Ctx): (Bloque | null)[] {
   const { E2 } = c, L = c.rsv?.lista, f = c.rsv?.f ?? "all", q = c.ui.cliQ ?? c.rsv?.q ?? "";
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
-  const out: (Bloque | null)[] = [{ type: "head", t: E2("Clientes", "Clients"), s: E2("Todo lo que tus clientes te piden, en un solo lugar. Cada uno abre su detalle.", "Everything clients ask of you, in one place. Each opens its detail.") }, clientesTabs(c, "rsv")];
+  const out: (Bloque | null)[] = [{ type: "head", t: E2("Clientes", "Clients"), s: E2("Todo lo que tus clientes te piden, en un solo lugar. Cada uno abre su detalle.", "Everything clients ask of you, in one place. Each opens its detail.") }, ...clientesTabs(c, "rsv")];
   const ir = async (p: Record<string, string | null>) => {
     const s = new URLSearchParams({ t: "rsv" }), v = { f, q: q.trim(), ...p };
     if (v.f && v.f !== "all") s.set("f", v.f);

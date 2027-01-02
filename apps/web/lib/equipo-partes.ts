@@ -58,7 +58,8 @@ export type Negocio2 = { cat: string; evt: boolean; dlv: boolean; reservado: boo
 const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt) && (k !== "cli" || n.cli) && (k !== "own" || DA_CITAS.includes(n.cat)) && (k !== "pac" || (PACIENTE_LISTO && n.cat === CON_PACIENTE));
 /* Lo que se enseña de lo guardado: «Clientes» sigue guardada aunque hoy no exista ahí, pero no se dice. */
 export const sinClientes = (partes: readonly string[], cli: boolean) => (cli ? [...partes] : partes.filter((k) => k !== "cli"));
-export const partesDelNegocio = (n: Negocio2, E2: EF) => partesPanel(E2).filter((p) => hayParte(n)(p.k));
+/* Donde existe «Clientes» (las fichas), la sección de «Hoy y pedidos» se llama «Solicitudes». */
+export const partesDelNegocio = (n: Negocio2, E2: EF) => partesPanel(E2).filter((p) => hayParte(n)(p.k)).map((p) => (p.k === "ord" && n.cli ? { ...p, ve: E2("Abre Hoy y las solicitudes: los pedidos, citas y reservaciones de todo el negocio, con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Opens Today and Requests: orders, appointments and reservations for the whole business, with the client’s name and amount. Confirms, moves and cancels.") } : p));
 
 export type Puesto = { k: string; l: string; partes: Parte[]; nota?: string };
 /* Los puestos, en el orden en que más se usan en esa clase de negocio. */

@@ -661,6 +661,13 @@ function seccionesDe(c: Ctx): Sec {
     const E2 = c.E2, d = c.d, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, ...(d.cobro.aplica || d.cobro.tiene ? [{ l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }] : []), { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
     const din = c.comida?.dinero; // Comida, panel nuevo: solo viaja a quien lleva Cobros (page.tsx)
     if (din && tabs.type === "tabs") tabs.items.splice(tabs.items.length - 1, 0, ...(din.cierre ? [{ l: E2("Cierre del día", "End of day"), on: c.ruta.sub === "cierre", onClick: () => c.go("pay", "cierre") }] : []), ...(din.informes ? [{ l: E2("Informes", "Reports"), on: c.ruta.sub === "informes", onClick: () => c.go("pay", "informes") }] : []));
+    // Comida con sus interruptores: Tu dinero, Cierre del día, Informes, Tu plan y Patrocinio al final; en el teléfono bajan a otra línea.
+    if (din && (din.cierre || din.informes) && tabs.type === "tabs") {
+      const T = tabs.items, de = (l: string) => T.find((z) => z.l === l), dinero = de(E2("Cobros con tarjeta", "Card payouts"));
+      if (dinero) dinero.l = E2("Tu dinero", "Your money");
+      tabs.items = [dinero, de(E2("Cierre del día", "End of day")), de(E2("Informes", "Reports")), de(E2("Tu plan", "Your plan")), de(E2("Patrocinio", "Sponsorship"))].filter((z) => !!z);
+      tabs.envuelve = true;
+    }
     const pantalla = c.ruta.sub === "cierre" && din?.dia ? <CierreLimpio c={c} v={din.dia} /> : c.ruta.sub === "informes" && din?.inf ? <InformesLimpio c={c} v={din.inf} /> : null;
     if (pantalla) return { blocks: [{ type: "head", t: E2("Cobros", "Payouts") }, tabs, { type: "pieza", el: pantalla }], ed: null };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }

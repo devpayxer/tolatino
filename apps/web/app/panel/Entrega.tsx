@@ -9,6 +9,7 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import dynamic from "next/dynamic";
 import type { AjustesPed } from "@/lib/pedidos";
 import { entregaAjustes, type EntregaIn } from "./acciones-pedidos";
+import { usd2 } from "./limpio/nombres";
 import { repInvitar, repAuto, repCobroRecibido, repPruebas, repQuitar } from "./acciones-repartidores";
 import { driveEjemplo, driveGuardar } from "./acciones-drive";
 import type { ValoresDrive } from "@/lib/drive-dinero";
@@ -17,7 +18,7 @@ import { alcoholEntrega } from "./AlcoholPanel";
 import { cobrosPorDecidir } from "./CobroTardePanel";
 import { notaSinEnvio } from "./Pedidos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cajaDinero, leerDinero, textoDeCentavos, usd } from "@/lib/dinero-comun";
+import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
 import { numVisible } from "@/lib/reparto-comun";
 
 // Comida, panel nuevo · el envío según la distancia y la línea de recoger (limpio/Envio.tsx, que se baja solo aquí).
@@ -34,14 +35,16 @@ export const extL = (ext: string | null, es: boolean) => (ext === "doordash" ? "
 
 /* Con tramos, lo que ve el cliente va de su precio más bajo al más alto. */
 function porTramos(E2: Ctx["E2"], T: { mi: number; fee: number }[]): string {
-  const f = T.map((z) => z.fee), a = Math.min(...f), b = Math.max(...f), u = T[T.length - 1]!.mi, m = `${u} ${u === 1 ? E2("milla", "mile") : E2("millas", "miles")}`, $ = usd;
+  const f = T.map((z) => z.fee), a = Math.min(...f), b = Math.max(...f), u = T[T.length - 1]!.mi, m = `${u} ${u === 1 ? E2("milla", "mile") : E2("millas", "miles")}`, $ = usd2;
   return a === b ? E2(`Tu cliente ve: hasta ${m}, ${a ? `${$(a)} de delivery` : "delivery gratis"}.`, `Your customer sees: up to ${m}, ${a ? `${$(a)} delivery` : "free delivery"}.`)
     : E2(`Tu cliente ve: hasta ${m}, de ${a ? $(a) : "gratis"} a ${$(b)} de delivery según la distancia.`, `Your customer sees: up to ${m}, ${a ? $(a) : "free"} to ${$(b)} delivery depending on distance.`);
 }
 
 export function entregaBloques(c: Ctx): Sec {
   const { E2, es, d } = c, a = c.ped?.aj;
-  const out: (Bloque | null)[] = [{ type: "head", t: E2("Entrega", "Delivery"), s: E2("Cómo llegan tus pedidos. La usa Menú.", "How your orders get there. Used by Menu.") }];
+  // Comida, panel nuevo: «Delivery», y con tramos el resumen de lo que ve el cliente va arriba, como en el dibujo.
+  const arriba = c.comida?.envio?.on ? c.comida.envio.tramos : null;
+  const out: (Bloque | null)[] = [{ type: "head", t: c.comida ? "Delivery" : E2("Entrega", "Delivery"), s: arriba?.length ? porTramos(E2, arriba) : E2("Cómo llegan tus pedidos. La usa Menú.", "How your orders get there. Used by Menu.") }];
   if (!a) return { blocks: out, ed: null };
   if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu delivery: en tu página solo sale recoger. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
   if (a.drivePausa) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.", "DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can't be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.") });
@@ -94,8 +97,7 @@ export function entregaBloques(c: Ctx): Sec {
   const nota = nuevo ? notaGuardada : v.pkNote;
   const VW: [string, string][] = [
     ...(v.delivery ? [
-      T ? ["truck", porTramos(E2, T)] :
-      ["truck", E2(`Delivery hasta ${v.zone} mi · envío ${v.fee ? `${mn(v.fee)}${v.free ? `, gratis desde ${mn(v.free)}` : ""}` : "gratis"}${v.min ? ` · mínimo ${mn(v.min)}` : ""} · llega en ${dl[0]}–${dl[1]} min.`, `Delivery up to ${v.zone} mi · fee ${v.fee ? `${mn(v.fee)}${v.free ? `, free from ${mn(v.free)}` : ""}` : "free"}${v.min ? ` · minimum ${mn(v.min)}` : ""} · arrives in ${dl[0]}–${dl[1]} min.`)],
+      ...(T ? [] : [["truck", E2(`Delivery hasta ${v.zone} mi · envío ${v.fee ? `${mn(v.fee)}${v.free ? `, gratis desde ${mn(v.free)}` : ""}` : "gratis"}${v.min ? ` · mínimo ${mn(v.min)}` : ""} · llega en ${dl[0]}–${dl[1]} min.`, `Delivery up to ${v.zone} mi · fee ${v.fee ? `${mn(v.fee)}${v.free ? `, free from ${mn(v.free)}` : ""}` : "free"}${v.min ? ` · minimum ${mn(v.min)}` : ""} · arrives in ${dl[0]}–${dl[1]} min.`)] as [string, string]]),
       ["pin", E2("Si vive más lejos: «No llega a tu dirección · pide para recoger».", "If they live farther: “Does not reach your address · order pickup”.")],
     ] as [string, string][] : []),
     ...(v.delivery && v.who === "external" ? [["car", E2(`Lo lleva ${extL(v.ext, true)} y lo sigue con el enlace.`, `Delivered by ${extL(v.ext, false)}; they follow it with the link.`)]] as [string, string][] : []),
