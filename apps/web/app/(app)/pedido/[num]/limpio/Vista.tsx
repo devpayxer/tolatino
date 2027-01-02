@@ -18,9 +18,10 @@ import { CuentaPedido } from "./Cuenta";
 import { MapaLimpio } from "./Mapa";
 import { TardeLimpia } from "./Tarde";
 import type { DatosPedido } from "./tipos";
+import { Camino } from "./Camino";
 import "./pedido.css";
 
-function MiAyuda({ d }: { d: DatosPedido }) {
+export function MiAyuda({ d }: { d: DatosPedido }) {
   const { p, es } = d, a = d.ayuda?.a ?? null, E2 = (x: string, y: string) => dosIdiomas(es, x, y), { busy, err, revisar, x } = useAyudaEstado(p.numero, p.negocio.nombre, a, es);
   if (!a || !x) return null;
   return (
@@ -30,7 +31,7 @@ function MiAyuda({ d }: { d: DatosPedido }) {
       {err ? <p role="alert" ref={verAviso} className="lf-err">{err}</p> : null}
     </AvisoLf>);
 }
-function MiAlergia({ d }: { d: DatosPedido }) {
+export function MiAlergia({ d }: { d: DatosPedido }) {
   const { es, alergia: a, cambio, p } = d, E2 = (x: string, y: string) => dosIdiomas(es, x, y);
   if (!a) return null;
   const que = [...a.alergenos.map((k) => alergiaL(k, es)), a.nota].filter(Boolean).join(", ");
@@ -50,13 +51,15 @@ function MiAlergia({ d }: { d: DatosPedido }) {
 /* Quién habla, dentro de una caja: el negocio y sobre qué. */
 export const Dice = ({ t, d }: { t: string; d: string }) => <div className="lp-dice"><span className="lf-cir"><Ico n="tienda" /></span><span className="lf-ft"><b>{t}</b><small>{d}</small></span></div>;
 /* «¿Cómo estuvo?»: las estrellas se escogen aquí y la reseña se termina en su página, que ya las trae puestas. */
-function Califica({ es, manda }: { es: boolean; manda: (e: number) => void }) {
+export function Califica({ es, manda }: { es: boolean; manda: (e: number) => void }) {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), [n, setN] = useState(0);
   return <div className="lp-ali"><h2>{E2("¿Cómo estuvo?", "How was it?")}</h2>
     <div className="lp-ests" role="group" aria-label={E2("Estrellas", "Stars")}>{[1, 2, 3, 4, 5].map((q) => <button key={q} type="button" aria-label={E2(`${q} de 5`, `${q} of 5`)} aria-pressed={n >= q} onClick={() => setN(q)}><Estrella s={38} /></button>)}</div>
     <button type="button" className="lc-gde" disabled={!n} onClick={() => manda(n)}>{E2("Enviar", "Send")}</button></div>;
 }
-export function PedidoNuevo(d: DatosPedido) {
+/* El pedido de comida de siempre va en la hoja sobre el mapa (Camino.tsx); los encargos, las ventas con fecha y los pasteles siguen como estaban. */
+export const PedidoNuevo = (d: DatosPedido) => (d.p.encargo ? <PedidoEncargo {...d} /> : <Camino {...d} />);
+function PedidoEncargo(d: DatosPedido) {
   const { p, es, cerrado, fin, drive: DD, entrega: ENT } = d, E2 = (a: string, b: string) => dosIdiomas(es, a, b), n = p.negocio, dl = p.delivery, E = p.encargo, [recibo, setRecibo] = useState(false);
   const foto = p.rep9n?.foto ? `/api/entrega/foto/${p.rep9n.foto}` : null, fotoDD = DD?.fase === "entregado" ? DD.foto : null, falloDD = DD?.fase === "fallo", pagado = !!p.pago && ["captured", "partially_refunded", "refunded"].includes(p.pago.estado);
   const alc = d.alc && !cerrado && !d.alcSin ? resumenAlcohol(d.alc, es) : null, dib = <div className="lp-ilu" data-chica={d.tarde || cerrado || d.viejo || E ? "" : undefined}>{d.dib}</div>;

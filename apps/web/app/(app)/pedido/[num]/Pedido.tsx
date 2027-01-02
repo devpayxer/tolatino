@@ -15,6 +15,7 @@ import { dichoDelPago } from "@/lib/como-se-pago";
 import type { DatosPedido } from "./limpio/tipos";
 import type { PedidoVista } from "@/lib/pedir";
 import type { DriveVista } from "@/lib/drive-cliente";
+import type { RecibeVista } from "@/lib/recibe-otra";
 import type { Ayuda } from "@/lib/ayuda";
 import { AyudaEstado } from "./AyudaEstado";
 import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
@@ -50,7 +51,7 @@ const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
 /* 30 dic (LV, MG) · Con cliente.limpio, la misma lógica de aquí pintada con el dibujo nuevo (limpio/Vista.tsx). dib: su ilustración, ya hecha en el servidor. */
 const PedidoNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PedidoNuevo), { loading: () => null });
-export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { limpio?: { dib: ReactNode; codigo: string | null; fecha: { ymd: string; h: string } | null; esp: string | null /* venta con fecha o pastel a la medida: qué es */; venta: boolean } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { limpio?: { dib: ReactNode; codigo: string | null; fecha: { ymd: string; h: string } | null; esp: string | null /* venta con fecha o pastel a la medida: qué es */; venta: boolean; recibe: RecibeVista | null; persona: string; tz: string | null /* la de la ciudad del negocio */ } | null; luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);
   const FR = (p.encargo?.clase === "fogon" || p.encargo?.clase === "semana" || p.encargo?.clase === "parada") && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
@@ -358,6 +359,7 @@ export function Pedido({ limpio = null, alergia = null, sinAlergia = false, p, e
       pasos, ya, avance: !dl && st === 1 ? 0.25 : !dl && st === 3 ? 1 : 0.5, cerrado, fin, pagoL, avisos, tarde: cerrado ? null : tarde, alc, alcSin: noEntregado, alergia, sinAlergia, pendiente,
       cambio: cambio ? { hasta: p.respondeHasta, ocupado: apr, error: errA, aprobar: () => void aprobar() } : null, mapa: conMapa && !llego, contacto: chatRep != null ? { chat: chatRep, llamar: llamarRep } : llamarRep ? { chat: null, llamar: true } : null, drive: DD, entrega: ENT, apertura: AP,
       ayuda, luego: luego && !fin && !cerrado && !ayuda?.puede && !ayuda?.a, cancela: puedeCancelar ? { l: E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order"), d: E ? cancelaT : E2("Gratis hasta que acepten", "Free until they accept") } : null, yaNo, sinCopiar,
+      camino: { titulo: V.title, que: V.sub.replace(cx ? C(cx.dinero) : sinCobro, "").trim(), recibe: limpio.recibe, persona: limpio.persona, tz: limpio.tz },
       volver, ve: (x) => router.push(x), llamar, otraVez: () => { setSinCopiar(null); void repe.repite(p.numero, () => void otraVez()); } };
     return <><PedidoNuevo {...D2} />{repe.hoja}</>;
   }

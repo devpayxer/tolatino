@@ -9,21 +9,24 @@ import type { RepartidorContacto } from "@/app/_llamada/RepartidorContacto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
 
-export const Quien = ({ t, d, children }: { t: string; d: string; children?: ReactNode }) => <div className="lp-quien"><span className="lf-cir"><Ico n="yo" /></span><span className="lf-ft"><b>{t}</b><small>{d}</small></span>{children}</div>;
+export const Quien = ({ t, d, n = "yo", children }: { t: string; d: string; n?: "yo" | "tienda"; children?: ReactNode }) => <div className="lp-quien"><span className="lf-cir"><Ico n={n} /></span><span className="lf-ft"><b>{t}</b><small>{d}</small></span>{children}</div>;
 const Pin = ({ es, pin }: { es: boolean; pin: string }) => <p data-pin-llamada className="lc-gris">{dosIdiomas(es, `PIN de esta llamada: ${pin}. Márcalo si te lo piden.`, `PIN for this call: ${pin}. Enter it if asked.`)}</p>;
 
-export function SoloLlamar({ numero, es, nombre, d }: { numero: string; es: boolean; nombre: string; d: string }) {
+/* caja: en la hoja del pedido de comida, los botones van debajo y con su nombre (limpio/Camino.tsx). */
+const Boton = ({ n, t, onClick, off }: { n: "tel" | "msj"; t: string; onClick: () => void; off?: boolean }) => <button type="button" className="lc-b2" disabled={off} onClick={onClick}><Ico n={n} s={19} />{t}</button>;
+export function SoloLlamar({ numero, es, nombre, d, caja }: { numero: string; es: boolean; nombre: string; d: string; caja?: boolean }) {
   const { pin, err, pend, llamar } = useLlamarRepartidor(numero, es);
-  return <div data-llamar-repartidor><Quien t={nombre} d={d}><button type="button" className="lc-red" disabled={pend} aria-label={dosIdiomas(es, "Llamar al repartidor", "Call the driver")} onClick={llamar}><Ico n="tel" s={20} /></button></Quien>
+  return <div data-llamar-repartidor><Quien t={nombre} d={d}>{caja ? null : <button type="button" className="lc-red" disabled={pend} aria-label={dosIdiomas(es, "Llamar al repartidor", "Call the driver")} onClick={llamar}><Ico n="tel" s={20} /></button>}</Quien>
+    {caja ? <div className="lv-b"><Boton n="tel" t={dosIdiomas(es, "Llamar", "Call")} off={pend} onClick={llamar} /></div> : null}
     {pin ? <Pin es={es} pin={pin} /> : null}{err ? <p role="alert" ref={verAviso} className="lf-err">{err}</p> : null}</div>;
 }
-const vista = (d: string) => function VistaContacto(c: ComponentProps<typeof RepartidorContacto>) {
+const vista = (d: string, caja: boolean) => function VistaContacto(c: ComponentProps<typeof RepartidorContacto>) {
   const E2 = (a: string, b: string) => dosIdiomas(c.es, a, b), abierto = c.estado === "chat" || c.estado === "chat-vacio", b = c.borrador, sin = c.estado === "sin-llamada" || c.sinLlamada;
   const err = c.error ? <p role="alert" ref={c.verError} className="lf-err">{c.error}</p> : null, sinT = <p className="lc-gris">{E2("La llamada no está disponible ahora. Puedes escribirle por el chat.", "Calling is not available right now. You can write to them in the chat.")}</p>;
   return (
     <div data-contacto-repartidor>
-      <Quien t={c.nombre || E2("Tu repartidor", "Your driver")} d={d}><button type="button" className="lc-red" aria-label={E2("Chat", "Chat")} onClick={c.onAbrir}><Ico n="msj" s={20} /></button>
-        {!sin ? <button type="button" className="lc-red" aria-label={E2("Llamar", "Call")} onClick={c.onLlamar}><Ico n="tel" s={20} /></button> : null}</Quien>
+      {caja ? <><Quien t={c.nombre || E2("Tu repartidor", "Your driver")} d={d} /><div className="lv-b">{!sin ? <Boton n="tel" t={E2("Llamar", "Call")} onClick={() => c.onLlamar?.()} /> : null}<Boton n="msj" t={E2("Escribir", "Message")} onClick={() => c.onAbrir?.()} /></div></> : <Quien t={c.nombre || E2("Tu repartidor", "Your driver")} d={d}><button type="button" className="lc-red" aria-label={E2("Chat", "Chat")} onClick={c.onAbrir}><Ico n="msj" s={20} /></button>
+        {!sin ? <button type="button" className="lc-red" aria-label={E2("Llamar", "Call")} onClick={c.onLlamar}><Ico n="tel" s={20} /></button> : null}</Quien>}
       {c.pin ? <Pin es={c.es} pin={c.pin} /> : null}{sin && !abierto ? sinT : null}{!abierto ? err : null}
       {abierto ? (
         <Hoja t={c.nombre || E2("Tu repartidor", "Your driver")} cerrarL={E2("Cerrar chat", "Close chat")} onCerrar={() => c.onCerrar?.()} pie={<button type="button" className="lc-gde" disabled={!b.trim() || c.enviando} onClick={c.onEnviar}>{E2("Enviar", "Send")}</button>}>
@@ -36,5 +39,5 @@ const vista = (d: string) => function VistaContacto(c: ComponentProps<typeof Rep
     </div>);
 };
 const DE = new Map<string, ReturnType<typeof vista>>(); // la misma vista para el mismo texto: si no, el chat se cerraría en cada vuelta
-const vistaDe = (d: string) => { let v = DE.get(d); if (!v) { v = vista(d); DE.set(d, v); } return v; };
-export const Contacto = ({ numero, es, llamar, nombre, d }: { numero: string; es: boolean; llamar: boolean; nombre: string; d: string }) => <ContactoRepartidor numero={numero} es={es} llamar={llamar} nombre={nombre} Vista={vistaDe(d)} />;
+const vistaDe = (d: string, caja: boolean) => { const k = `${caja}|${d}`; let v = DE.get(k); if (!v) { v = vista(d, caja); DE.set(k, v); } return v; };
+export const Contacto = ({ numero, es, llamar, nombre, d, caja = false }: { numero: string; es: boolean; llamar: boolean; nombre: string; d: string; caja?: boolean }) => <ContactoRepartidor numero={numero} es={es} llamar={llamar} nombre={nombre} Vista={vistaDe(d, caja)} />;

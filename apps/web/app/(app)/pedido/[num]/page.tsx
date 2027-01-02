@@ -31,6 +31,7 @@ import { OtraTarjeta } from "../../pago/OtraTarjeta";
 import { OtraTarjetaLimpia } from "../../pago/limpio/PuertaOtra";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
+import { recibeDelCliente } from "@/lib/recibe-otra";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
@@ -65,7 +66,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (cam && (cam.devuelto || (!otra && !tarde && !a?.a && !a?.puede && !al && ((p.status === "pending" && !p.sinRespuesta) || (p.status === "confirmed" && p.stage !== "picked_up")))))
     return <><CamionPedido p={p} c={cam} es={lang === "es"} codigo={codigo} guarda={guarda} limpio={limpio ? <DibujoCliente k="i-truck" n={84} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />} /><MomentoAvisos es={lang === "es"} /></>;
   // El día de recoger, en la zona de la ciudad del negocio.
-  const tz = fog ? (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [p.negocio.id])).rows[0]?.tz : undefined;
+  const tz = fog || limpio ? (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [p.negocio.id])).rows[0]?.tz : undefined;
   const hoy = !!tz && p.encargo?.fecha === new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   if (fog && !p.delivery && p.status === "confirmed" && (p.stage === "accepted" || p.stage === "preparing" || (hoy && p.stage === "ready")) && !tarde && !a?.a && !a?.puede)
     return <><FogonListo p={p} f={fog} es={lang === "es"} limpio={limpio ? <DibujoCliente k="z-chef" n={84} /> : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}</>} hoy={hoy} guarda={guarda} /><MomentoAvisos es={lang === "es"} /></>;
@@ -77,5 +78,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Una venta con fecha dice su nombre; un pastel a la medida (se recoge con su código, o trae «Su idea»), el pastel y para cuántos.
   const L0 = p.lineas[0], pastel = p.encargo?.clase === "encargo" && !fog && (!!codigo || p.encargo.personal.some((x) => x.etiqueta.es === "Su idea"));
   const esp = !limpio ? null : fog ? fog.titulo[lang === "es" ? "es" : "en"] : pastel && L0 ? [L0.name, L0.sum.split(" · ")[0]].filter(Boolean).join(", ") : null;
-  return <><Pedido limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo, fecha: antes, esp, venta: !!fog } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
+  // Para otra persona: los datos de quien recibe solo los lee quien pidió (recibeDelCliente filtra por su cuenta).
+  const recibe = limpio && !p.encargo ? await recibeDelCliente(u.id, num) : null;
+  const persona = [u.first_name, u.last_name ? `${u.last_name.charAt(0)}.` : null].filter(Boolean).join(" ");
+  return <><Pedido limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo, fecha: antes, esp, venta: !!fog, recibe, persona, tz: tz ?? null } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }
