@@ -21,7 +21,8 @@ export async function pedirParaLaPersona(c: PoolClient, x: { persona: string; ca
   const otro = (await c.query<{ otro: Date | null }>(
     `select max(e.requested_at) + make_interval(days => cfg_int('export_cada_dias')) as otro from data_exports e
       where e.user_id = $1::uuid and e.business_id is null and e.requested_by is null and e.status <> 'fallo' and ${DEL_EQUIPO("e")}`, [x.persona])).rows[0]?.otro;
-  if (otro && otro.getTime() > Date.now()) return no(`El equipo ya pidió su archivo hace poco: se puede pedir otro el ${fecha(otro, false)}.`, `The team requested their file recently: another can be requested on ${fecha(otro, true)}.`);
+  const tz = otro ? await (await import("../zona-servidor")).zonaDePersona(x.persona) : "";
+  if (otro && otro.getTime() > Date.now()) return no(`El equipo ya pidió su archivo hace poco: se puede pedir otro el ${fecha(otro, false, tz)}.`, `The team requested their file recently: another can be requested on ${fecha(otro, true, tz)}.`);
   await c.query(`insert into data_exports (user_id, is_test) values ($1::uuid, (select is_test from users where id = $1::uuid))`, [x.persona]);
   await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1::uuid, 'export', null, 'cuenta', 'staff')`, [x.persona]);
   return { ok: true, caso: k.number };

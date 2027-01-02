@@ -394,7 +394,8 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
   }
 }
-export const fecha = (iso: Date, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "long" }).format(iso);
+/* El día en que se puede pedir otro: en la zona de quien lo pide (la persona o su negocio). */
+export const fecha = (iso: Date, en: boolean, tz: string) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: tz, day: "numeric", month: "long" }).format(iso);
 /* S-73 · ¿Este archivo de la persona lo pidió el equipo por su caso de Soporte? El pedido deja su cambio de cuenta «export» del equipo en la MISMA transacción (la misma
    hora exacta). No gasta el «uno cada export_cada_dias» de la persona; el equipo tiene su propio límite, igual (lib/datos/pedido-equipo.ts). `e`: el alias de data_exports. */
 export const DEL_EQUIPO = (e: string) => `exists (select 1 from account_changes ac where ac.user_id = ${e}.user_id and ac.kind = 'export' and ac.by = 'staff' and ac.at = ${e}.requested_at)`;
@@ -418,7 +419,10 @@ export async function pedirArchivo(u: { id: string; phone: string }, codigo: str
     const ult = (await c.query<{ otro: Date | null }>(
       `select max(requested_at) + make_interval(days => cfg_int('export_cada_dias')) as otro from data_exports e
         where user_id = $1::uuid and coalesce(business_id, '') = $2::text and status <> 'fallo' and requested_by is null and not ${DEL_EQUIPO("e")}`, [u.id, negocio ?? ""])).rows[0]?.otro;
-    if (ult && ult.getTime() > Date.now()) return no(`Puedes pedir otro archivo el ${fecha(ult, false)}.`, `You can request another file on ${fecha(ult, true)}.`);
+    if (ult && ult.getTime() > Date.now()) {
+      const Z = await import("../zona-servidor"), tz = negocio ? await Z.zonaDeNegocio(negocio) : await Z.zonaDePersona(u.id);
+      return no(`Puedes pedir otro archivo el ${fecha(ult, false, tz)}.`, `You can request another file on ${fecha(ult, true, tz)}.`);
+    }
     await c.query(`insert into data_exports (user_id, business_id, is_test) values ($1::uuid, $2::text, (select is_test from users where id = $1::uuid))`, [u.id, negocio]);
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1::uuid, 'export', null, $2::text, 'user')`, [u.id, negocio ? `negocio:${negocio}` : "cuenta"]);
     return { ok: true };

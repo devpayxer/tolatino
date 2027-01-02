@@ -988,32 +988,33 @@ export async function cobrarAhora(yo: string, centavos: number, token: string, c
   return { ok: true, pago: p.id, monto: p.monto, cargo: e.volvio ? 0 : p.cargo, estado: e.estado };
 }
 
-/* La semana que paga el lunes (la anterior, ISO) en la hora del Este. */
-export async function semanaAPagar(): Promise<{ semana: string; esDia: boolean }> {
-  const r = (await db().query<{ semana: string; dia: number; toca: number }>(
-    `select to_char((now() at time zone 'America/New_York') - interval '7 days', 'IYYY-"W"IW') as semana, extract(isodow from now() at time zone 'America/New_York')::int as dia,
-            coalesce(cfg_int('repartidor_pago_dia'), 1) as toca`)).rows[0]!;
-  return { semana: r.semana, esDia: r.dia === r.toca };
+/* La semana que paga el lunes (la anterior, ISO) y si hoy es ese día, en la hora de la ciudad de la cuenta que cobra. `z`: el SQL de esa zona. */
+const SEMANA_QUE_PAGA = (z: string) => `to_char((now() at time zone ${z}) - interval '7 days', 'IYYY-"W"IW')`;
+const ES_DIA_DE_PAGO = (z: string) => `extract(isodow from now() at time zone ${z})::int = coalesce(cfg_int('repartidor_pago_dia'), 1)`;
+export async function semanaAPagar(ciudad: string | null = null): Promise<{ semana: string; esDia: boolean }> {
+  return (await db().query<{ semana: string; esDia: boolean }>(
+    `select ${SEMANA_QUE_PAGA("zona_ciudad($1::text)")} as semana, ${ES_DIA_DE_PAGO("zona_ciudad($1::text)")} as "esDia"`, [ciudad])).rows[0]!;
 }
 /* El pago del lunes: a cada repartidor con cuenta lista, sin pausa y con algo disponible, lo disponible. Una fila por persona y semana (la base: índice
    único y la llave weekly:<persona>:<semana>): dos barridos a la vez, o el mismo dos veces, pagan una. Devuelve cuántos pagos nuevos.
    9w-12 (0278) · El MONTO lo pone la base (driver_payouts_antes), con el saldo ya tomado: aquí va 0. Antes el servidor calculaba lo disponible antes del
    candado y un «Cobrar ahora» en medio lo hacía chocar con «no sobregira» (esa persona se quedaba sin pago esa vuelta). Guardián pagoRepartidorUnaVez. */
 export async function pagarSemana(o: { semana?: string; forzar?: boolean } = {}): Promise<number> {
-  const s = await semanaAPagar();
-  if (!s.esDia && !o.forzar) return 0;
-  const semana = o.semana && /^\d{4}-W\d{2}$/.test(o.semana) ? o.semana : s.semana;
-  const L = (await qAcceso<{ u: string }>({ sistema: "pagos-repartidor" }, 
-    `select a.user_id::text as u from driver_stripe_accounts a join driver_balances b on b.user_id = a.user_id
-      where a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused and b.balance_cents > 0 and repartidor_dinero_on(a.user_id)
+  // Cada repartidor, en el lunes de SU ciudad. Si en ninguna lo es, no se recorren las cuentas.
+  if (!o.forzar && !(await db().query<{ si: boolean }>(`select exists (select 1 from cities ci where ${ES_DIA_DE_PAGO("ci.timezone")}) as si`)).rows[0]!.si) return 0;
+  const fija = o.semana && /^\d{4}-W\d{2}$/.test(o.semana) ? o.semana : null;
+  const L = (await qAcceso<{ u: string; semana: string }>({ sistema: "pagos-repartidor" },
+    `select a.user_id::text as u, w.semana from driver_stripe_accounts a join driver_balances b on b.user_id = a.user_id join cities ci on ci.id = a.city_id
+       cross join lateral (select coalesce($1::text, ${SEMANA_QUE_PAGA("ci.timezone")}) as semana) w
+      where ($2::boolean or ${ES_DIA_DE_PAGO("ci.timezone")}) and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused and b.balance_cents > 0 and repartidor_dinero_on(a.user_id)
         and not exists (select 1 from driver_pay_holds h where h.user_id = a.user_id and h.released_at is null)
-        and not exists (select 1 from driver_payouts p where p.user_id = a.user_id and p.kind = 'weekly' and p.week = $1)
-      order by a.user_id limit 5000`, [semana])).rows;
+        and not exists (select 1 from driver_payouts p where p.user_id = a.user_id and p.kind = 'weekly' and p.week = w.semana)
+      order by a.user_id limit 5000`, [fija, !!o.forzar])).rows;
   let n = 0;
   await (await import("./barrido-uno")).cadaUno("pagoLunes", L, (x) => x.u, async (x) => {
     const r = await db().query(
       `insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, idempotency_key)
-       values ($1::uuid, null, 'weekly', $2, 0, null, 'weekly:' || $1 || ':' || $2) on conflict do nothing`, [x.u, semana]);
+       values ($1::uuid, null, 'weekly', $2, 0, null, 'weekly:' || $1 || ':' || $2) on conflict do nothing`, [x.u, x.semana]);
     n += r.rowCount ?? 0;
   });
   return n;
@@ -1114,7 +1115,7 @@ export async function ejecutarPago(id: string): Promise<void> {
   // Y otra vez antes de que salga de su cuenta al banco: lo que se frenó mientras se transfería espera ahí.
   const antes = await mirarPago(id, p.u, async () => null);
   if (antes.freno) return esperarFrenado(id, p, antes.freno);
-  const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
+  const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta, ciudad: p.ciudad });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });
   await pagosSiguen(p.u); // si esperaba, su alerta se cierra

@@ -864,8 +864,8 @@ export const pasarela = {
   },
   /* El pago al banco desde la cuenta del repartidor (Stripe-Account), del saldo que se le acaba de transferir. Idempotente por `idem` (uno por pago del
      libro, driver_payouts). En el simulador nace «pending» en sim_payouts: llega cuando simPayoutResultado lo dice (la prueba, o el barrido el día que
-     llega); como Stripe, la misma llave con otro monto o destino es un error. */
-  async pagarCuentaRepartidor(x: { cuenta: string; centavos: number; instante: boolean; idem: string; meta: Record<string, string> }): Promise<{ ok: true; id: string; estado: string; llega: string | null } | { ok: false; codigo: string }> {
+     llega); como Stripe, la misma llave con otro monto o destino es un error. `ciudad`: la del repartidor, para el día en que llega (solo el simulador). */
+  async pagarCuentaRepartidor(x: { cuenta: string; centavos: number; instante: boolean; idem: string; meta: Record<string, string>; ciudad?: string }): Promise<{ ok: true; id: string; estado: string; llega: string | null } | { ok: false; codigo: string }> {
     // 9 dic (modo por cuenta) · El modo es el de la cuenta del repartidor.
     const modo = modoDe(x.cuenta);
     if (modo === "apagado") return { ok: false, codigo: sinLado(x.cuenta) };
@@ -873,8 +873,8 @@ export const pasarela = {
       // 9w-12 · El banco del repartidor que Stripe no acepta (cuenta cerrada) con la transferencia ya hecha: TOLATINO_SIM_PAGO_REPARTIDOR=payout_rechazado.
       if (x.meta.driver_payout && process.env.TOLATINO_SIM_PAGO_REPARTIDOR === "payout_rechazado") return { ok: false, codigo: "account_closed" };
       const id = `po_sim_${x.idem}`.slice(0, 200);
-      await db().query(`insert into sim_payouts (id, destination, amount_cents, status, arrival_date) values ($1, $2, $3, 'pending', (now() at time zone 'America/New_York')::date + $4::int) on conflict (id) do nothing`,
-        [id, x.cuenta, x.centavos, x.instante ? 0 : 2]);
+      await db().query(`insert into sim_payouts (id, destination, amount_cents, status, arrival_date) values ($1, $2, $3, 'pending', hoy_en_ciudad($5::text) + $4::int) on conflict (id) do nothing`,
+        [id, x.cuenta, x.centavos, x.instante ? 0 : 2, x.ciudad ?? null]);
       const p = (await db().query<{ amount_cents: number; destination: string; status: string; llega: string }>(
         `select amount_cents, destination, status, to_char(arrival_date, 'YYYY-MM-DD') as llega from sim_payouts where id = $1`, [id])).rows[0];
       return p && p.amount_cents === x.centavos && p.destination === x.cuenta ? { ok: true, id, estado: p.status, llega: p.llega } : { ok: false, codigo: "idempotency_error" };
@@ -900,7 +900,8 @@ export const pasarela = {
   /* Simulador: los payouts de repartidores que ya «llegaron» (pendientes con su día de llegada cumplido). Solo lectura; el barrido los da por pagados. */
   async simPayoutsRepartidorQueLlegan(tope: number): Promise<string[]> {
     if (!haySimulador()) return [];
-    return (await db().query<{ id: string }>(`select id from sim_payouts where status = 'pending' and destination like 'acct\_sim\_drv-%' and arrival_date <= (now() at time zone 'America/New_York')::date order by created_at, id limit $1`,
+    return (await db().query<{ id: string }>(`select p.id from sim_payouts p left join driver_payouts d on d.payout_id = p.id left join cities ci on ci.id = d.city_id
+        where p.status = 'pending' and p.destination like 'acct\_sim\_drv-%' and p.arrival_date <= (now() at time zone coalesce(ci.timezone, 'America/New_York'))::date order by p.created_at, p.id limit $1`,
       [Math.min(Math.max(1, tope), 500)])).rows.map((x) => x.id);
   },
 
