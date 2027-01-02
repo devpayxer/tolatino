@@ -22,8 +22,9 @@ const juntaOpc = (c: Ctx, O: Pieza["opciones"]) => O.map((o) => `${o.n > 1 ? `${
 const nom = (c: Ctx, n: { es: string; en: string }) => (c.es ? n.es : n.en || n.es);
 const papel = (c: Ctx, p: Pieza): PiezaPapel => ({ t: `${p.q} ${nom(c, p.nombre)}`, o: [p.de ? nom(c, p.de) : "", juntaOpc(c, p.opciones)].filter(Boolean).join(", "), n: p.nota ?? "" });
 
+/* En computadora un pedido abierto ocupa la cocina: al pedirla se cierra (volver, sin otra entrada en «atrás»). */
 export function ChipsCocina({ c }: { c: Ctx }) {
-  return <ChipsLimpios items={([[false, c.E2("Pedidos", "Orders")], [true, c.E2("Cocina", "Kitchen")]] as const).map(([v, l]) => ({ k: String(v), l, on: !!c.ui.co === v, onClick: () => c.setUi({ co: v, coE: "" }) }))} />;
+  return <ChipsLimpios items={([[false, c.E2("Pedidos", "Orders")], [true, c.E2("Cocina", "Kitchen")]] as const).map(([v, l]) => ({ k: String(v), l, on: !!c.ui.co === v, onClick: () => { c.setUi({ co: v, coE: "" }); if (v && c.ruta.det) c.closeDet(); } }))} />;
 }
 
 export function VistaCocina({ c, cocina }: { c: Ctx; cocina: Cocina }) {

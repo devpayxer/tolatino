@@ -161,7 +161,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     out.push(txt(E2("TUS PALABRAS · SALEN EN «QUIÉN ESTÁ DETRÁS»", "YOUR WORDS · SHOWN IN “WHO IS BEHIND IT”"), x.bio[0], (v) => F.set({ bio: [v, x.bio[1]] }), E2("Cuenta cómo empezaste y qué haces mejor.", "Say how you started and what you do best."), 280, { area: true }));
     out.push({ type: "chips", k: E2("IDIOMAS", "LANGUAGES"), items: (["es", "en", "pt"] as const).map((k) => { const on = x.langs.includes(k); return { l: LANG[k]!, v: on ? "selected" : "filter", onClick: () => F.set({ langs: on ? x.langs.filter((z) => z !== k) : x.langs.concat(k) }) }; }) });
   } else if (!own) {
-    out.push({ type: "rows", k: `${E2("LO PONE ", "SET BY ")}${fn.toUpperCase()}`, items: [{ ...pic, imgW: "44px", t: E2("Su foto y sus palabras", "Photo and words"), s: L(c, m.bio) || E2("Todavía no escribe nada.", "Nothing written yet."), chev: false }, { icon: "language", t: E2("Idiomas", "Languages"), s: m.langs.map((k) => LANG[k] ?? k).join(" · "), chev: false, compact: true }] });
+    out.push({ type: "rows", k: c.lim ? `${E2("Lo pone", "Set by")} ${fn}` : `${E2("LO PONE ", "SET BY ")}${fn.toUpperCase()}`, items: [{ ...pic, imgW: "44px", t: E2("Su foto y sus palabras", "Photo and words"), s: L(c, m.bio) || E2("Todavía no escribe nada.", "Nothing written yet."), chev: false }, { icon: "language", t: E2("Idiomas", "Languages"), s: m.langs.map((k) => LANG[k] ?? k).join(" · "), chev: false, compact: true }] });
   }
   out.push({ type: "group", k: E2("LO QUE PONES TÚ", "WHAT YOU SET") });
   out.push(txt(E2("ROL · LO VE EL CLIENTE", "ROLE · CLIENTS SEE IT"), x.role[0], (v) => F.set({ role: [v, x.role[1]] }), E2("Ej. Cocina y parrilla", "e.g. Kitchen and grill"), 40));

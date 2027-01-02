@@ -59,6 +59,9 @@ const hasta = async (f, m) => { for (let k = 0; k < 75; k++) { const x = await f
     console.log('Está listo'); await tel1.goto(`${P}/hoy/pedidos`); await boton(tel1, 'Cocina').click(); await card.getByRole('button', { name: 'Está listo' }).click();
     await hasta(async () => (await q1(`select stage from operations where id = $1::bigint`, [op])).stage === 'ready', 'no quedó listo'); await vis(tel1, 'No hay nada en la cocina').waitFor(); ok(true, 'listo desde la cocina; queda vacía'); await foto(tel1, 'cocina-vacia-tel');
 
+    console.log('Computadora, con un pedido nuevo ya abierto'); await mueve(op, `update operations set status = 'pending', stage = null, confirmed_at = null, sent_at = now() where id = $1::bigint`); await comp.goto(`${P}/hoy/pedidos`); await comp.waitForURL(/det=ped/);
+    await boton(comp, 'Kitchen').click(); await vis(comp, 'Nothing in the kitchen').waitFor(); ok(!comp.url().includes('det='), 'tocar «Cocina» la enseña, no se queda en el pedido');
+
     console.log('Apagado'); await q(`update feature_flags set enabled = false where key = 'panel.limpio'`); await tel1.goto(`${P}/hoy`); await tel1.waitForTimeout(800); ok(!(await tel1.getByRole('button', { name: 'Cocina', exact: true }).count()), 'con el panel de antes no cambia nada');
     ok(!err.length, 'sin errores de JavaScript', err);
   } catch (e) { fallas++; console.log(`  ✗ ${e.stack || e.message}`); }

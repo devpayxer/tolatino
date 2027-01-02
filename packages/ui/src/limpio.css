@@ -96,6 +96,7 @@
 /* Lista y detalle (Pedidos) */
 .lm-dos{display:grid;grid-template-columns:320px minmax(0,1fr);animation:lm-entra .36s cubic-bezier(.2,.8,.2,1)}
 .lm-iz{border-right:1px solid var(--l);min-height:calc(100dvh - var(--lm-arriba,0px));padding-bottom:40px;box-sizing:border-box}.lm-iz>.lm-cb{padding:30px 20px 10px}.lm-iz>.lm-pad{padding:0 20px 10px}
+.lm-rueda .lm-cb,.lm-rueda .lm-st{flex-shrink:0}
 .lm-gp{font-size:14.5px;font-weight:700;color:var(--g);padding:16px 20px 6px}
 [data-limpio] .lm-or{display:block;width:100%;box-sizing:border-box;padding:13px 20px;border-bottom:1px solid var(--l)}.lm-or p{font-size:14.5px;line-height:1.35;color:var(--g);margin-top:2px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lm-or b{font-size:16px;font-weight:700}
 .lm-or[data-nuevo] .lm-fl b:first-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--tl-lim-cuenta);margin-right:7px;vertical-align:1px}[data-limpio] .lm-or[aria-current]{background:var(--vs)}.lm-or .lm-al{color:var(--tl-lim-rojo);font-weight:700}.lm-or .lm-pro{margin-top:9px}.lm-or .lm-pro i{height:5px}

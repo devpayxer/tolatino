@@ -74,10 +74,11 @@ export async function clienteDe(negocio: string, persona: string, cliente: strin
        from ${DIO_UNO} g join users u on u.id = g.user_id and u.purged_at is null join businesses b on b.id = $1 and ${PUEDE}`, [negocio, persona, cliente])).rows[0];
     if (!r) return null;
     // Lo abierto sale de esos mismos pedidos (misma condición DE_HOY). La conversación ya abierta con él (aquí no se crea ninguna), solo para quien lleva Mensajes y mientras un pedido suyo
-    // siga en curso o sea de hace 7 días o menos (la regla de lib/mensajes.ts › HACE_POCO).
+    // siga en curso o sea de hace 7 días o menos (la regla de lib/mensajes.ts › HACE_POCO). Su último mensaje
+    // tiene que ser del dueño de hoy: la fecha desde la que es suyo y, para quien vendió y volvió (ahí no hay fecha), quién era el dueño ese día.
     const ahora = r.ultimos.filter((x) => ["pending", "change_proposed", "confirmed"].includes(x.estado)).slice(0, 5)
       .map((x) => ({ numero: x.numero, texto: { es: x.es, en: x.en }, modo: x.modo, mi: x.mi, listo: x.listo, cents: x.total }));
-    const h = soloLectura() || !r.ultimos.some((x) => x.reciente) ? undefined : (await c.query<{ id: string }>(`select t.id::text from chat_threads t where t.business_id = $1 and t.user_id = $3::uuid and t.blocked_at is null and t.last_text is not null and equipo_hoy_puede(t.business_id, $2::uuid, array['msg'])`, [negocio, persona, cliente])).rows[0];
+    const h = soloLectura() || !r.ultimos.some((x) => x.reciente) ? undefined : (await c.query<{ id: string }>(`select t.id::text from chat_threads t where t.business_id = $1 and t.user_id = $3::uuid and t.blocked_at is null and t.last_text is not null and t.last_at >= coalesce(comida_dueno_desde($1), '-infinity') and negocio_dueno_al($1, t.last_at) is not distinct from negocio_dueno_al($1, now()) and equipo_hoy_puede(t.business_id, $2::uuid, array['msg'])`, [negocio, persona, cliente])).rows[0];
     const f = { ...r, ahora, hilo: h?.id ?? null, ultimos: r.ultimos.slice(0, 10).map((x) => ({ numero: x.numero, at: x.at, cents: x.cents, modo: x.modo, estado: x.estado })) };
     if (soloLectura()) return { ...f, nota: null, notaAt: null, conNota: false };
     const n = (await comoPersona(c, persona, () => c.query<{ nota: string | null; at: string }>(`select t.nota, to_char(t.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from cliente_notas t where t.business_id = $1 and t.user_id = $2::uuid and ${DE_HOY.nota} order by t.updated_at desc limit 1`, [negocio, cliente]))).rows[0];

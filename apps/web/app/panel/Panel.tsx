@@ -672,8 +672,10 @@ function seccionesDe(c: Ctx): Sec {
     if (pantalla) return { blocks: [{ type: "head", t: E2("Cobros", "Payouts") }, tabs, { type: "pieza", el: pantalla }], ed: null };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }
     if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...pausaTraspaso(c, true), ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
-    const cb = cobrosBloques(c, c.cob);
-    return { blocks: [cb[0]!, tabs, ...cb.slice(1)], ed: null };
+    const cb = cobrosBloques(c, c.cob), h0 = cb[0]!;
+    // Comida con sus interruptores: arriba «Cobros», como en Cierre e Informes; el título de la cuenta baja a su contenido.
+    if (din && (din.cierre || din.informes) && c.cob && h0.type === "head") return { blocks: [{ type: "head", t: E2("Cobros", "Payouts") }, tabs, { type: "pieza", el: <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><h2 className="lm-st">{h0.t}</h2>{h0.s ? <p className="lm-in">{h0.s}</p> : null}</div> }, ...cb.slice(1)], ed: null };
+    return { blocks: [h0, tabs, ...cb.slice(1)], ed: null };
   }
   if (c.ruta.sec === "mas") return { blocks: masBloques(c), ed: null };
   if (c.ruta.sec === "cpa") return compaBloques(c);

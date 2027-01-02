@@ -453,7 +453,7 @@ export function pedidoDetalle(c: Ctx): Sec {
       acts: [{ l: E2("Ya se lo di", "Already handed over"), v: "secondary", off: c.pending, onClick: () => c.run(() => repRecogido(c.d.id, x.numero), E2("Listo: puede marcar «Recogí».", "Done: they can mark “Picked up”.")) }] }] });
     // QA5 · Este aviso era el «else» del código de recogida: salía también con un repartidor asignado y en camino («Sin repartidores en la app» junto a «Juan va en camino»).
     // Solo corresponde cuando no hay repartidor, ni oferta abierta, ni nadie activo del equipo.
-    if (!x.repartidor && !k9?.oferta && !R.length) out.push({ type: "note", lim: "nadie", tone: "info", icon: "truck", t: E2("Sin repartidores en la app: invítalos en Entrega, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself."), cta: E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
+    if (!x.repartidor && !k9?.oferta && !R.length) out.push({ type: "note", lim: "nadie", tone: "info", icon: "truck", t: c.comida ? E2("Sin repartidores en la app: invítalos en Delivery, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself.") : E2("Sin repartidores en la app: invítalos en Entrega, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself."), cta: c.comida ? "Delivery" : E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
   }
   // 9n · La prueba de la entrega (foto privada o el código del cliente) y los mensajes del repartidor al cliente.
   if (x.rep9n && (x.rep9n.prueba.length || x.rep9n.mensajes)) {
