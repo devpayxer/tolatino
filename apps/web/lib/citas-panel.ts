@@ -1,4 +1,7 @@
 import "server-only";
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
+import { CON_GARANTIA_VIVA } from "./garantia-reclamo";
 import { ES_UNA_SQL, llevaGob } from "./pro-camino";
 import { respuestasPro } from "./citas-pro";
 import { pagoDicho } from "./deposito-comun";
@@ -83,6 +86,8 @@ export async function citasPendientes(negocio: string) {
   return (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind = 'appointment' and status = 'pending'`, [negocio])).rows[0]?.n ?? 0;
 }
 
+/* 2 ene (OC) · La fila de un trabajo de antes con garantía vigente: qué fue y cuándo, sin quién, con quién ni su dinero (su detalle: garantia-reclamo › garantiaDeAntes). */
+const deAntes = <T extends FilaCita>(x: T): T => ({ ...x, who: "Cliente", con: null, dep: 0, silla: null, late: null, porAsignar: false, falta: false });
 /* Clientes › Citas: por estado, buscar por nombre o número, paginado por cursor (id). */
 export async function citasLista(negocio: string, f: FiltroCita, q: string, antes: string | null, quien: string | null = null) {
   await vencerCitas({ negocio });
@@ -92,13 +97,13 @@ export async function citasLista(negocio: string, f: FiltroCita, q: string, ante
     all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: `o.status = 'done' and ${APARTE} is not true`,
     no: `(o.status in ('declined', 'expired', 'cancelled') or ${APARTE})`,
   };
-  const r = await db().query<FilaCita & { id: string }>(
-    `select o.id::text, ${COLS(4)} ${DESDE}
-      where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and ($3::bigint is null or o.id < $3::bigint)
-        and ($2 = '' or o.number ilike '%' || $2 || '%' or u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%')
+  const r = await db().query<FilaCita & { id: string; antes: boolean }>(
+    `select o.id::text, z.antes, ${COLS(4)} ${DESDE} cross join lateral (select ${YA_ERA_DE_OTRO()} as antes) z
+      where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and (not z.antes or ${soloLectura() ? "false" : CON_GARANTIA_VIVA}) and ($3::bigint is null or o.id < $3::bigint)
+        and ($2 = '' or o.number ilike '%' || $2 || '%' or not z.antes and (u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%'))
       order by o.id desc limit 31`, [negocio, q.trim().slice(0, 40), antes && /^\d{1,18}$/.test(antes) ? antes : null, quien]);
   const filas = r.rows.slice(0, 30);
-  return { filas: filas.map(({ id: _id, ...x }) => paraEquipo(x)), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
+  return { filas: filas.map(({ id: _id, antes, ...x }) => paraEquipo(antes ? deAntes(x) : x)), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
 }
 
 /* Placa y VIN de la cita para el negocio: mientras está abierta y hasta PV_DIAS días después de cerrarse (terminada, no se presentó, cancelada,
@@ -145,6 +150,7 @@ export type CitaPanel = FilaCita & {
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null; nadie_frena: boolean; cierre: Cierre } & FilaPregunta>({ negocio },

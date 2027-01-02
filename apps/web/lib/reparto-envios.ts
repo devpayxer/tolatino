@@ -1,4 +1,5 @@
 import "server-only";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { createHash, randomBytes } from "node:crypto";
@@ -684,7 +685,7 @@ export async function envioDelNegocio(negocio: string, numero: string): Promise<
             (select jsonb_build_object('nombre', ${CORTO("p.name")}, 'tel', '••' || p.phone_last2, 'laPone', s.address_by = 'counterpart') from shipment_parties p where p.operation_id = s.operation_id and p.role = 'counterpart') as otra,
             ${TRAMOS("p.address_by = 'requester'", "l.dropoff_kind = 'business'", "true")} as tramos
        from shipments s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id
-      where o.number = $1 and s.business_id = $2`, [numero, negocio])).rows[0] ?? null;
+      where o.number = $1 and s.business_id = $2 and not ${YA_ERA_DE_OTRO("o.id", "$2")}`, [numero, negocio])).rows[0] ?? null;
 }
 
 /* Mis envíos (quien pide) o los del negocio, por cursor (created_at, id), sin N+1. */

@@ -1,6 +1,7 @@
 "use server";
 import { respuestaSegunCobros } from "@/lib/sin-cobros";
 import { avisarAyuda } from "@/lib/ayuda";
+import { VENTA_DE_HOY } from "@/lib/de-quien-sql";
 import { avisarPedido } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
@@ -318,9 +319,10 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   if (!mo.ok) return no(mo.msg.es, mo.msg.en);
   const m = mo.m, cents = centavosEnteros(centavos);
   if (cents === null) return no(MONTO_MAL.es, MONTO_MAL.en);
-  const p = (await qAcceso<{ id: string; vivo: boolean; queda: number }>({ negocio: a.negocio.id },
-    `select p.id::text, encargo_vivo(o.id) as vivo, (p.amount_cents - p.refunded_cents)::int as queda from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
+  const p = (await qAcceso<{ id: string; vivo: boolean; queda: number; suyo: boolean }>({ negocio: a.negocio.id },
+    `select p.id::text, ${VENTA_DE_HOY("p")} as suyo, encargo_vivo(o.id) as vivo, (p.amount_cents - p.refunded_cents)::int as queda from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
+  if (!p.suyo) return no("Este pedido lo vendió el dueño anterior y el dinero es suyo: si el cliente pide ayuda, lo decide To'Latino.", "The previous owner sold this order and the money is theirs: if the customer asks for help, To'Latino decides.");
   if (!Number.isInteger(visto) || visto < 0) return no("Actualiza la pantalla antes de devolver.", "Refresh the screen before refunding.");
   // P-2 · Devolver todo un encargo que sigue en pie es cancelarlo: por ahí se devuelve completo, se avisa con su fecha y se libera su lugar.
   if (p.vivo && cents >= p.queda) return no("Este encargo sigue en pie. Para devolver todo, cancélalo.", "This special order is still on. To refund everything, cancel it.");

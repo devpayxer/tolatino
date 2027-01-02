@@ -4,7 +4,7 @@ _Pantallas: **Mi cuenta › Ajustes › Pasar mi negocio** (`/cuenta/ajustes/neg
 recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
-- Si vendes tu negocio, lo dejas o vas a borrar tu cuenta, puedes **pasarlo a otra persona** con su página, sus reseñas y su historial.
+- Si vendes tu negocio, lo dejas o vas a borrar tu cuenta, puedes **pasarlo a otra persona** con su página, sus reseñas y lo que está en curso.
 - Hacen falta tres pasos: **tú** lo pides con un código que te mandamos por SMS, **la otra persona** lo acepta con su teléfono y **el equipo de To'Latino** lo aprueba.
 - **Hasta que se aprueba, el negocio sigue siendo tuyo** y puedes cancelar.
 - Si ves la app nueva, estas pantallas se ven distinto y hacen lo mismo: mira [La app nueva: Ayuda y tu negocio](cliente-nuevo-ayuda-y-tu-negocio.md).
@@ -46,14 +46,15 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 ## Preguntas frecuentes
 - **¿Cómo sé si ese teléfono tiene cuenta?** No te lo decimos, por privacidad. Le llega el SMS igual y puede crear su cuenta desde el enlace.
 - **¿Puedo pasarlo a otra cuenta mía?** No. Tiene que ser otra persona.
-- **¿Se pierden las reseñas o los pedidos?** No. Todo se queda con el negocio.
-- **¿Qué ve el nuevo dueño de lo de antes?** Las ventas y los clientes, para atender garantías y reclamos. No ve lo que cobraste ni lo que llegó a tu banco.
+- **¿Se pierden las reseñas o lo que está en curso?** No. Las reseñas, los pedidos y las citas abiertos siguen con el negocio.
+- **¿Qué ve el nuevo dueño de lo de antes?** Los pedidos y citas que siguen abiertos, y todo lo suyo desde el cambio. Lo terminado antes se queda contigo, salvo un trabajo con garantía vigente: de ese ve qué se hizo, cuándo y hasta cuándo cubre. No ve lo que cobraste ni lo que llegó a tu banco.
+- **¿Me puedo quedar con mis datos?** Sí. Antes de entregarlo, baja tu archivo en **Panel › Más › Exportar los datos del negocio**. Cuando el traspaso se aprueba, sales del panel.
 - **¿Puedo seguir trabajando ahí?** Sí. El nuevo dueño puede invitarte a su equipo.
 - **¿Puedo arrepentirme después de que se apruebe?** Ya no puedes cancelarlo. La otra persona tendría que pasártelo de vuelta.
 
 ## English
 ### What it does
-- If you sell your business, leave it or are about to delete your account, you can **hand it to someone else** with its page, reviews and history.
+- If you sell your business, leave it or are about to delete your account, you can **hand it to someone else** with its page, reviews and whatever is in progress.
 - It takes three steps: **you** ask with a code we text you, **the other person** accepts with their phone and **the To'Latino team** approves it.
 - **Until it is approved, the business is still yours** and you can cancel.
 - If you see the new app, these screens look different and do the same: see [The new app: Help and your business](cliente-nuevo-ayuda-y-tu-negocio.md).
@@ -95,7 +96,8 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 ### FAQ
 - **How do I know if that phone has an account?** We don't tell you, for privacy. They get the text either way and can create their account from the link.
 - **Can I hand it to another account of mine?** No. It has to be another person.
-- **Are reviews or orders lost?** No. Everything stays with the business.
-- **What does the new owner see from before?** Past sales and customers, to handle warranties and claims. They don't see what you were paid or what went to your bank.
+- **Are reviews or open orders lost?** No. Reviews and open orders and bookings stay with the business.
+- **What does the new owner see from before?** The orders and bookings that are still open, and everything of theirs since the change. What was finished before stays with you, except a job with a warranty in force: they see what was done, when, and until when it is covered. They don't see what you were paid or what went to your bank.
+- **Can I keep my data?** Yes. Before you hand it over, download your file in **Dashboard › More › Export business data**. Once the handover is approved, you leave the dashboard.
 - **Can I keep working there?** Yes. The new owner can invite you to the team.
 - **Can I change my mind after it is approved?** You can no longer cancel it. The other person would have to hand it back to you.

@@ -1,5 +1,6 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
@@ -231,7 +232,7 @@ export const POR_PAGINA = 30;
 /* El panel ve lo de SU negocio; el equipo, lo de las ciudades de su rol. Los abiertos (el más viejo primero) o los ya decididos (el último primero). Por cursor. */
 export async function listarCobros(q: Decisor, o: { decididos?: boolean; numero?: string | null; antes?: string | null } = {}): Promise<{ filas: CobroTardio[]; mas: string | null }> {
   const equipo = "equipo" in q, cur = o.antes && ID.test(o.antes) ? o.antes : null;
-  const L = (await db().query<Fila>(`${FILA_SQL} where ($1::text is null or l.business_id = $1) and (cardinality($2::text[]) = 0 or l.city_id = any($2::text[])) and l.status = $3 and ($4::text is null or o.number = $4)
+  const L = (await db().query<Fila>(`${FILA_SQL} where ($1::text is null or l.business_id = $1) and (cardinality($2::text[]) = 0 or l.city_id = any($2::text[])) and l.status = $3 and ($4::text is null or o.number = $4) and ($1::text is null or $3 = 'open' or not ${YA_ERA_DE_OTRO("o.id", "$1")})
       and ($5::bigint is null or case when $3 = 'open' then l.id > $5::bigint else l.id < $5::bigint end) order by case when $3 = 'open' then l.id else -l.id end limit ${POR_PAGINA + 1}`,
     [equipo ? null : q.negocio, equipo ? q.equipo.cities : [], o.decididos ? "resolved" : "open", o.numero ?? null, cur])).rows;
   const filas: CobroTardio[] = [];

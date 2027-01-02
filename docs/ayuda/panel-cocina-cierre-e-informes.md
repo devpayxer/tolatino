@@ -18,6 +18,7 @@ Cada cosa se enciende por ciudad: si no la ves, todavía no está en la tuya. Ve
 |---|---|
 | Vendes después de medianoche | Cuenta en la noche anterior. Tu día empieza a las 4 AM; lo cambias entre las 12 y las 10 AM. |
 | Devuelves un pedido de ayer | Cuenta hoy, el día en que se devolvió. El cierre de ayer no cambia. |
+| Una devolución se hizo al momento | Sale aparte y ya va dentro de lo devuelto. Lo que To'Latino te repone por un reclamo va en otro renglón. Ver `panel-devolucion-al-momento.md`. |
 | Hay pedidos abiertos al cerrar | Salen aparte y no suman en lo vendido. |
 | Todas las estaciones acabaron | El pedido no se marca listo solo: lo dice una persona. |
 | Quitas una estación | Sus platos pasan a General. |

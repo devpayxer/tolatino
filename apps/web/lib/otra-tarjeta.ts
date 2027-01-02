@@ -13,6 +13,7 @@ import { pasarela, type Verificar } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { recogerQuitaSql } from "./reparto-comun";
 
 /* 25 dic (dinero) · Un pedido que sigue en pie y cuya retención el banco ya no deja cobrar tiene salida:
      · pagarConOtra: la persona elige otra tarjeta y se retiene en ella lo mismo que estaba retenido (nunca más). El cobro es el MISMO renglón del libro, con su nueva retención; la de antes
@@ -167,8 +168,9 @@ export async function cobrarEnPersona(negocio: string, numero: string, actorId: 
     if (!x || x.o.kind !== "order") return no("Ese pedido no existe.", "That order does not exist.");
     if (!x.o.otra || !p || x.P.length !== 1 || muertas(x.P).length !== 1) return no("Este pedido ya cambió: su pago con tarjeta sigue en pie. Actualiza la pantalla.", "This order already changed: its card payment still stands. Refresh the screen.");
     if (!(await decideElNegocio(c, x.o.id))) return no("El cliente todavía está a tiempo de poner otra tarjeta.", "The client still has time to add another card.");
-    const v = (await c.query<{ vale: boolean; total: number; nombre: string; cobrado: boolean }>(`select ${EN_PERSONA_VALE_SQL} as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total, b.name as nombre, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado
+    const v = (await c.query<{ vale: boolean; total: number; quita: number; nombre: string; cobrado: boolean }>(`select ${EN_PERSONA_VALE_SQL} as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total, ${recogerQuitaSql("o")} as quita, b.name as nombre, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado
         from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [x.o.id])).rows[0]!;
+    v.total -= v.quita; // 1517 · pasó a recoger: sin el envío ni la propina
     if (v.cobrado) return no("Una parte de este pedido ya se cobró en la app: en persona se cobraría dos veces. Espera la otra tarjeta o cancélalo.", "Part of this order was already charged in the app: charging in person would charge it twice. Wait for the other card or cancel it.");
     if (!v.vale) return no("Este pedido no se puede cobrar en persona: espera la otra tarjeta o cancélalo.", "This order cannot be charged in person: wait for the other card or cancel it.");
     if ((await vieja(p, x.o)).e !== "liberada") return no("El banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "The bank has not answered about the earlier charge yet. Wait a few minutes and try again.");

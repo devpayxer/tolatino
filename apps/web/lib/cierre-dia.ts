@@ -4,7 +4,7 @@ import { qAcceso } from "./acceso-db";
 import { VOLVIO } from "./cobros";
 import { efectivoDecidido, efectivoEntregado } from "./cobro-tardio";
 import { uuidONulo } from "./llave-sql";
-import { totalPagaSql } from "./reparto-comun";
+import { recogerQuitaSql, totalPagaSql } from "./reparto-comun";
 
 /* C-4b y C-12 (docs/diseno/plan/comida-parte-4.md, D1, D2, I1; 1507) · El cierre del día y los informes de Comida. Todo sale de los pedidos y de sus cobros; nada se escribe a mano ni se guarda aparte.
    · El día empieza a la hora del negocio (de fábrica, 4 AM): lo de la 1 AM cuenta en la noche anterior.
@@ -22,6 +22,8 @@ export type Cierre = {
   noRecogidos: { n: number; cents: number }; // nadie vino y lo cobrado se queda
   propinasDespues: number;
   tarjeta: { cobrado: number; comision: number; impuestoPorTi: number /* lo que recauda y entrega To'Latino */; devuelto: number; vuelve: number /* la comisión (y ese impuesto) de lo devuelto */; tuyo: number };
+  alMomento: { n: number; cents: number }; // 1514 · de lo devuelto, lo que volvió al momento: ya está dentro de «devuelto», no se resta otra vez
+  repuesto: { n: number; cents: number }; // 1515 · lo que To'Latino le repuso ese día por un reclamo que ganó: va aparte y no cambia «tuyo»
   efectivo: { local: number; repartidores: { nombre: string; cents: number }[] };
   perdidos: { cancelados: number; rechazados: number };
   abiertos: { n: number; cents: number };
@@ -44,7 +46,7 @@ const CARGOS = "(o.service_fee_cents + o.small_order_fee_cents)";
 const PAGADO = "pedido_cobrado(o.id)";
 const MIO = `o.business_id = $1 and not o.mayoreo and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, o.id))`;
 /* Lo que valió para el negocio un pedido cerrado, antes de devoluciones. */
-const VALOR = `case when o.status = 'done' then greatest(0, o.total_cents - ${CARGOS}) else greatest(0, ${PAGADO} - ${CARGOS}) end`;
+const VALOR = `case when o.status = 'done' then greatest(0, o.total_cents - ${CARGOS} - ${recogerQuitaSql("o")}) else greatest(0, ${PAGADO} - ${CARGOS}) end`;
 const CERRADOS = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and ${ENTRE("o.cancelled_at")} and ${PAGADO} > 0) and o.total_cents > 0`;
 /* Lo que entró por la app cuenta el día en que el pedido se cerró, también si se canceló con el cobro ya hecho. Lo devuelto, el día en que volvió; si volvió antes de cerrarse, el día del cierre. Así lo que se resta siempre se sumó. */
 const CON_TARJETA = `(o.status = 'done' and ${ENTRE("o.done_at")} or o.status = 'cancelled' and ${ENTRE("o.cancelled_at")})`;
@@ -61,10 +63,10 @@ export async function cierreDe(negocio: string, persona: string, dia: string | n
   if (!b) return null;
   if (!b.on) return { on: false };
   const d = vale(dia) && dia <= b.hoy && (!b.desde || dia >= b.desde) ? dia : b.hoy, v = [negocio, d, d, b.tz, b.empieza];
-  const [ped, tar, dev, tips, efe, per, abi, tarde] = await Promise.all([
+  const [ped, tar, dev, tips, efe, per, abi, tarde, rep1] = await Promise.all([
     qAcceso<{ n: number; platos: number; des: number; imp: number; env: number; pro: number; nn: number; nc: number; local: number }>({ negocio }, 
       `select count(*) filter (where o.status = 'done')::int as n, coalesce(sum(o.subtotal_cents) filter (where o.status = 'done'), 0)::int as platos, coalesce(sum(o.discount_cents) filter (where o.status = 'done'), 0)::int as des,
-              coalesce(sum(o.tax_cents) filter (where o.status = 'done'), 0)::int as imp, coalesce(sum(o.delivery_cents) filter (where o.status = 'done'), 0)::int as env, coalesce(sum(o.tip_cents) filter (where o.status = 'done'), 0)::int as pro,
+              coalesce(sum(o.tax_cents) filter (where o.status = 'done'), 0)::int as imp, coalesce(sum(o.delivery_cents - ${recogerQuitaSql("o", "envio")}) filter (where o.status = 'done'), 0)::int as env, coalesce(sum(o.tip_cents - ${recogerQuitaSql("o", "propina")}) filter (where o.status = 'done'), 0)::int as pro,
               count(*) filter (where o.status = 'cancelled')::int as nn, coalesce(sum(${VALOR}) filter (where o.status = 'cancelled'), 0)::int as nc,
               coalesce(sum(${totalPagaSql("o")}) filter (where o.status = 'done' and o.pay_mode <> 'app' and o.mode is distinct from 'delivery'), 0)::int as local
          from operations o where o.kind = 'order' and ${MIO} and (${CERRADOS})`, v),
@@ -72,17 +74,20 @@ export async function cierreDe(negocio: string, persona: string, dia: string | n
       `select coalesce(sum(p.amount_cents - ${SER0}), 0)::int as cob, coalesce(sum(${COM0}), 0)::int as com, coalesce(sum(${TAX0}), 0)::int as tax
          from payments p join operations o on o.id = p.operation_id join cities ci on ci.id = o.city_id where o.kind = 'order' and ${MIO} and p.kind = 'full' and ${COBRADO} and ${CON_TARJETA}`, v),
     // Lo que volvió con cada devolución lo dice cobros › VOLVIO: al centavo, y las de varios días suman lo que dice Cobros.
-    qAcceso<{ dev: number; vuelve: number }>({ negocio }, 
-      `select coalesce(sum(w.dev), 0)::int as dev, coalesce(sum(w.com), 0)::int as vuelve from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id cross join ${VOLVIO("r", "p")} w
+    qAcceso<{ dev: number; vuelve: number; mn: number; mc: number }>({ negocio }, 
+      `select coalesce(sum(w.dev), 0)::int as dev, coalesce(sum(w.com), 0)::int as vuelve, count(*) filter (where r.idem_key like 'aym-%')::int as mn, coalesce(sum(w.dev) filter (where r.idem_key like 'aym-%'), 0)::int as mc from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id cross join ${VOLVIO("r", "p")} w
         where o.kind = 'order' and ${MIO} and p.kind in ('full', 'tip') and r.status = 'done' and ${VUELVE_EL}`, v),
     qAcceso<{ c: number }>({ negocio }, `select coalesce(sum(p.amount_cents), 0)::int as c from payments p join operations o on o.id = p.operation_id where o.kind = 'order' and ${MIO} and p.kind = 'tip' and ${COBRADO} and ${ENTRE("p.captured_at")}`, v),
     efectivoEntregado(negocio, { desde: d, hasta: d, tz: b.tz, empieza: b.empieza }),
     qAcceso<{ can: number; rec: number }>({ negocio }, `select count(*) filter (where o.status = 'cancelled' and o.cancel_reason is distinct from 'no_recogido' and ${ENTRE("o.cancelled_at")})::int as can,
               count(*) filter (where o.status = 'declined' and ${ENTRE("o.answered_at")} or o.status = 'expired' and ${ENTRE("o.respond_by")})::int as rec
          from operations o where o.kind = 'order' and ${MIO} and o.status in ('cancelled', 'declined', 'expired') and o.sent_at >= ${INI} - interval '120 days' and o.sent_at < ${FIN}`, v),
-    qAcceso<{ n: number; c: number }>({ negocio }, `select count(*)::int as n, coalesce(sum(greatest(0, o.total_cents - ${CARGOS})), 0)::int as c from operations o
+    qAcceso<{ n: number; c: number }>({ negocio }, `select count(*)::int as n, coalesce(sum(greatest(0, o.total_cents - ${CARGOS} - ${recogerQuitaSql("o")})), 0)::int as c from operations o
         where o.kind = 'order' and ${MIO} and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now()) and ${ENTRE("coalesce(o.scheduled_at, o.ready_at, o.sent_at)")}`, v),
     efectivoDecidido(negocio, d, true),
+    // Lo repuesto cuenta el día en que salió la transferencia. Solo el equipo y el sistema leen esas tablas: de aquí salen dos números, y solo de lo suyo de hoy.
+    qAcceso<{ n: number; c: number }>({ sistema: "cierre-dia" }, `select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as c from refund_claim_payouts p join operations o on o.id = p.operation_id
+        join lateral (select z.at from refund_claim_payout_sends z where z.payout_id = p.id and z.outcome = 'done' order by z.id limit 1) x on true where o.kind = 'order' and ${MIO} and p.business_id = $1 and ${ENTRE("x.at")}`, v),
   ]);
   const p = ped.rows[0]!, t = tar.rows[0]!, r = dev.rows[0]!, tip = tips.rows[0]!.c, x = per.rows[0]!, a = abi.rows[0]!;
   const rep = new Map(efe.map((y) => [y.id, { nombre: y.nombre, cents: y.c }]));
@@ -94,7 +99,7 @@ export async function cierreDe(negocio: string, persona: string, dia: string | n
     dia: d, empieza: b.empieza, hoy: d === b.hoy, pedidos: p.n, platos: p.platos, descuentos: p.des, impuesto: p.imp, envios: p.env, propinas: p.pro, vendido: p.platos - p.des + p.imp + p.env + p.pro, noRecogidos: { n: p.nn, cents: p.nc }, propinasDespues: tip,
     tarjeta: { cobrado: t.cob + tip, comision: t.com, impuestoPorTi: t.tax, devuelto: r.dev, vuelve: r.vuelve, tuyo: t.cob + tip - t.com - t.tax - r.dev + r.vuelve },
     efectivo: { local: p.local, repartidores: [...rep.values()].filter((y) => y.cents).sort((m, n) => m.nombre.localeCompare(n.nombre, "es")) },
-    perdidos: { cancelados: x.can, rechazados: x.rec }, abiertos: { n: a.n, cents: a.c } } };
+    perdidos: { cancelados: x.can, rechazados: x.rec }, abiertos: { n: a.n, cents: a.c }, alMomento: { n: r.mn, cents: r.mc }, repuesto: { n: rep1.rows[0]!.n, cents: rep1.rows[0]!.c } } };
 }
 /* A qué hora empieza su día. En la transacción de quien ya comprobó el permiso. */
 export async function guardarDiaEmpieza(c: PoolClient, negocio: string, hora: unknown): Promise<{ ok: true; antes: number; v: number } | { ok: false; msg: Bi }> {

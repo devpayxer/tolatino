@@ -157,7 +157,7 @@ const casos = [
   [G, AY, 'r.said_photo = media.id) for update`', 'r.said_photo = media.id)`'],
   [G, AY, 'if (!m.rowCount) throw new Error("ayuda', 'if (false) throw new Error("ayuda'],
   [G, AY, 'case when not $3::boolean and ${FOTO_AYUDA_NEGOCIO} then', 'case when $3::boolean is not null then'],
-  [G, F, 'case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end', 'h.business_id'],
+  [G, F, 'case when ${FOTO_AYUDA_NEGOCIO} and ${AYUDA_DE_HOY()} then h.business_id end', 'h.business_id'],
   [G, F, "h.reply_at end, now()) > now() - interval '30 days'", "h.reply_at end, now()) > now() - interval '300 days'"],
   [G, AY, 'h.number as hnum, b.name as negocio', 'h.number as hnum, ${FOTO()} as adjunta, b.name as negocio'],
   [G, RP, 'const encargo = franjaRep(x.enc_franja)', 'const _p = "leerPersonalizado"; const encargo = franjaRep(x.enc_franja)'],

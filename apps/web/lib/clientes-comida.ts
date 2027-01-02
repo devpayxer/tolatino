@@ -2,7 +2,9 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { accesoPuesto, ponerAcceso, txAcceso, volverAcceso } from "./acceso-db";
 import { DEV_NEGOCIO } from "./cobros";
+import { HILO_DE_ANTES } from "./de-quien-sql";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
+import { recogerQuitaSql } from "./reparto-comun";
 import { uuidONulo } from "./llave-sql";
 import { soloLectura } from "./vista-equipo";
 
@@ -26,9 +28,9 @@ const QUIEN = `coalesce(nullif(concat_ws(' ', nullif(btrim(u.first_name), ''), n
 /* Lo que valió un pedido para el negocio va sin los cargos de la app y sin lo que se le devolvió. */
 const FILA = `u.id::text, ${QUIEN} as quien, g.n as pedidos, g.c as gastado, to_char(g.a at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as primera,
   to_char(g.z at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ultima, case when g.n > 1 then greatest(1, round(extract(epoch from g.z - g.a) / 86400 / (g.n - 1)))::int end as "cadaDias"`;
-const DIO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} group by 1)`;
+const DIO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} group by 1)`;
 /* Lo mismo, de una sola persona ($3). */
-const DIO_UNO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} and o.user_id = $3::uuid group by 1)`;
+const DIO_UNO = `(select o.user_id, count(*)::int as n, sum(greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)))::int as c, min(o.sent_at) as a, max(o.sent_at) as z from operations o where o.kind = 'order' and ${DE_AQUI} and o.user_id = $3::uuid group by 1)`;
 export type OrdenClientes = "ultima" | "pedidos" | "gastado";
 const ORDEN: Record<OrdenClientes, string> = { ultima: "g.z", pedidos: "g.n", gastado: "g.c" };
 
@@ -65,7 +67,7 @@ export async function clienteDe(negocio: string, persona: string, cliente: strin
     `select ${FILA},
             (select coalesce(json_agg(json_build_object('nombre', y.name, 'veces', y.v) order by y.v desc, y.id), '[]') from (select l.item_id as id, (array_agg(l.name order by l.id desc))[1] as name, count(distinct l.operation_id)::int as v
                from operation_lines l join operations o on o.id = l.operation_id where o.kind = 'order' and ${DE_AQUI} and o.user_id = u.id and l.item_id is not null group by 1 order by 3 desc, 1 limit 3) y) as favoritos,
-            (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status, 'total', y.total_cents, 'mi', y.mi, 'listo', y.listo, 'reciente', y.reciente, 'es', y.es, 'en', y.en) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status, o.total_cents, (o.details->'to'->>'mi')::float8 as mi,
+            (select coalesce(json_agg(json_build_object('numero', y.number, 'at', y.at, 'cents', y.c, 'modo', y.mode, 'estado', y.status, 'total', y.total_cents, 'mi', y.mi, 'listo', y.listo, 'reciente', y.reciente, 'es', y.es, 'en', y.en) order by y.id desc), '[]') from (select o.id, o.number, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, greatest(0, o.total_cents - o.service_fee_cents - o.small_order_fee_cents - ${recogerQuitaSql("o")} - coalesce((select sum(${DEV_NEGOCIO("dv")}) from payments dv where dv.operation_id = o.id and dv.kind = 'full'), 0)) as c, coalesce(o.mode, 'pickup') as mode, o.status, o.total_cents - ${recogerQuitaSql("o")} as total_cents, (o.details->'to'->>'mi')::float8 as mi,
                case when o.status = 'confirmed' then to_char(${LISTO_AHORA_SQL} at time zone (select z.timezone from cities z where z.id = o.city_id), 'HH24:MI') end as listo,
                (case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days' as reciente,
                (select string_agg(l.qty || ' ' || coalesce(l.name->>'es', ''), ', ' order by l.id) from operation_lines l where l.operation_id = o.id) as es,
@@ -74,11 +76,11 @@ export async function clienteDe(negocio: string, persona: string, cliente: strin
        from ${DIO_UNO} g join users u on u.id = g.user_id and u.purged_at is null join businesses b on b.id = $1 and ${PUEDE}`, [negocio, persona, cliente])).rows[0];
     if (!r) return null;
     // Lo abierto sale de esos mismos pedidos (misma condición DE_HOY). La conversación ya abierta con él (aquí no se crea ninguna), solo para quien lleva Mensajes y mientras un pedido suyo
-    // siga en curso o sea de hace 7 días o menos (la regla de lib/mensajes.ts › HACE_POCO). Su último mensaje
-    // tiene que ser del dueño de hoy: la fecha desde la que es suyo y, para quien vendió y volvió (ahí no hay fecha), quién era el dueño ese día.
+    // siga en curso o sea de hace 7 días o menos (la regla de lib/mensajes.ts › HACE_POCO). La de un dueño anterior se
+    // esconde con la misma regla que Mensajes (HILO_DE_ANTES, 1519): lo que no se ve allí tampoco sale aquí.
     const ahora = r.ultimos.filter((x) => ["pending", "change_proposed", "confirmed"].includes(x.estado)).slice(0, 5)
       .map((x) => ({ numero: x.numero, texto: { es: x.es, en: x.en }, modo: x.modo, mi: x.mi, listo: x.listo, cents: x.total }));
-    const h = soloLectura() || !r.ultimos.some((x) => x.reciente) ? undefined : (await c.query<{ id: string }>(`select t.id::text from chat_threads t where t.business_id = $1 and t.user_id = $3::uuid and t.blocked_at is null and t.last_text is not null and t.last_at >= coalesce(comida_dueno_desde($1), '-infinity') and negocio_dueno_al($1, t.last_at) is not distinct from negocio_dueno_al($1, now()) and equipo_hoy_puede(t.business_id, $2::uuid, array['msg'])`, [negocio, persona, cliente])).rows[0];
+    const h = soloLectura() || !r.ultimos.some((x) => x.reciente) ? undefined : (await c.query<{ id: string }>(`select t.id::text from chat_threads t where t.business_id = $1 and t.user_id = $3::uuid and t.blocked_at is null and t.last_text is not null and not ${HILO_DE_ANTES("t")} and equipo_hoy_puede(t.business_id, $2::uuid, array['msg'])`, [negocio, persona, cliente])).rows[0];
     const f = { ...r, ahora, hilo: h?.id ?? null, ultimos: r.ultimos.slice(0, 10).map((x) => ({ numero: x.numero, at: x.at, cents: x.cents, modo: x.modo, estado: x.estado })) };
     if (soloLectura()) return { ...f, nota: null, notaAt: null, conNota: false };
     const n = (await comoPersona(c, persona, () => c.query<{ nota: string | null; at: string }>(`select t.nota, to_char(t.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from cliente_notas t where t.business_id = $1 and t.user_id = $2::uuid and ${DE_HOY.nota} order by t.updated_at desc limit 1`, [negocio, cliente]))).rows[0];

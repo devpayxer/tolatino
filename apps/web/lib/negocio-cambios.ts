@@ -127,6 +127,7 @@ export async function ponerDueno(c: PoolClient, bid: string, uid: string, razon:
     `insert into payout_holds (business_id, cause, reason, held_by) select a.business_id, 'traspaso', 'Cambió el dueño: falta que confirme la cuenta de cobro', $2::uuid from stripe_accounts a where a.business_id = $1
      on conflict (business_id, cause) where released_at is null do nothing`, [bid, aprobo])).rowCount)
     avisos.push({ uid, tpl: "traspaso_cuenta_cobro", vars: { negocio: b.name }, href: `/panel/${bid}/cobros`, ref: ["business", bid] });
+  if (b.owner !== uid) await (await import("./ayuda-de-quien")).pasarLoDeAntes(c, bid); // las ayudas de lo que se vendió antes las atiende el equipo
   await cerrarVivos(c, bid, aprobo, avisos);
   await volverAcceso(c, antes);
   return avisos;
