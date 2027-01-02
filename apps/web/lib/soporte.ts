@@ -18,7 +18,7 @@ import { cargosQuitadosSql } from "./reparto-comun";
    Las notas internas del equipo NUNCA salen de aquí: el hilo de la persona se lee solo con HILO_VECINO_SQL (`not m.internal`; guardián
    notaInternaNoSale). Lo del equipo vive en lib/soporte-equipo.ts. */
 type Bi = { es: string; en: string };
-export type ResS = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi; /* el caso abierto donde seguir, si llegó a su tope */ abierto?: string };
+export type ResS = { ok: true; numero?: string; mensaje?: Bi; /* ya había uno abierto de lo mismo: es ese */ ya?: true } | { ok: false; msg: Bi; /* el caso abierto donde seguir, si llegó a su tope */ abierto?: string };
 const no = (es: string, en: string): ResS => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -180,7 +180,7 @@ export type RegistroCaso = { kind: "registro_app" | "captura"; body: Record<stri
 const ALTA = /(entr[oó]|entraron|metieron)\s+(a|en)\s+mi\s+cuenta|hacke|me\s+robaron\s+(la|mi)\s+cuenta|no\s+fui\s+yo|me\s+amenaz|me\s+est[aá]\s+acosando|someone\s+(got|logged|broke)\s+into|hacked|not\s+me|threat/i;
 /* Los casos que suben a prioridad alta por lo que dicen: este múltiplo del tope diario normal (soporte_casos_dia_max). */
 const VECES_ALTA = 3;
-export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; vivienda?: { negocio: string; item: string | null; ciudad: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
+export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; trozos?: string[]; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; vivienda?: { negocio: string; item: string | null; ciudad: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
   const origen: Origen = o.origen ?? (q.negocio ? "panel" : "form");
   const n = q.negocio ? (NEG.test(q.negocio) ? q.negocio : "") : null;
   if (n === "") return no("Ese negocio no existe.", "That business does not exist.");
@@ -224,6 +224,29 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
       if (x?.enlazado) {
         enl = (await c.query<{ id: string }>(`select c.id::text from support_cases c where c.number = $1 and ${VISIBLE("$2", "$3")}`, [String(x.enlazado).slice(0, 20), q.userId, n])).rows[0]?.id ?? null;
         if (!enl) return no("Ese caso no existe.", "That case does not exist.");
+      }
+      // 2 ene · De una operación y un tema hay UN caso abierto: otro toque lleva a ese, con lo nuevo que escribió (lo que ya dijo no se repite). Va bajo el candado de la persona: dos toques a
+      // la vez dan el mismo. Cerrado, se abre otro. Seguridad nunca se junta, y lo urgente no se queda dentro de uno normal.
+      if (op && !o.enVisita && tema !== "seguridad") {
+        const k = (await c.query<{ id: string; number: string; city: string; status: string }>(
+          `select id::text, number, city_id as city, status from support_cases where user_id = $1 and business_id is null and operation_id = $2::bigint and topic = $3
+              and status not in ('resolved', 'merged') and (not $4::boolean or priority = 'alta') order by created_at desc limit 1 for update`, [q.userId, op, tema, alta])).rows[0];
+        if (k) {
+          const dicho = (await c.query<{ body: string }>(`select body from support_messages where case_id = $1::bigint and sender = 'user' and body is not null`, [k.id])).rows.map((m) => m.body);
+          const nuevo = tapar([...new Set((o.trozos ?? [crudo]).map((z) => tapar(limpio(z, 800)).texto).filter((z) => z && !dicho.some((d) => d.includes(z))))].join(" ").slice(0, 800));
+          if (nuevo.texto || foto) {
+            const h = (await c.query<{ n: number }>(`select count(*)::int as n from support_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 hour'`, [q.userId])).rows[0]!.n;
+            if (h >= 30) return no("Escribiste muchos mensajes seguidos. Espera un rato: el equipo ya los tiene.", "You wrote many messages in a row. Wait a bit: the team has them.");
+            if (foto) {
+              const u = await c.query(`update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible' and private and url like 'privado/a/%'`, [k.id, foto, q.userId]);
+              if (!u.rowCount) throw new FotoPerdida();
+            }
+            await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city, q.userId, nuevo.texto || null, foto]);
+            if (k.status === "waiting") await c.query(`update support_cases set status = 'in_progress' where id = $1`, [k.id]);
+            else await c.query(`update support_cases set updated_at = now() where id = $1`, [k.id]);
+          }
+          return { ok: true, numero: k.number, ya: true, mensaje: t.tapado ? { es: "Tapamos un dato que no se comparte aquí. Nunca te lo pedimos.", en: "We covered a detail that is not shared here. We never ask for it." } : undefined };
+        }
       }
       // Br-2 · Un reporte de vivienda abierto por persona y negocio (lo demás se escribe ahí), y el mismo tope diario que los otros casos.
       if (o.vivienda) {
@@ -272,16 +295,16 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
   // 7d · Si lo pasó El Compa, el aviso dice «Tu caso pasó a Soporte» (compa_caso); si no, el de siempre.
   // 7e · Desde El Compa del panel (caso del negocio): compa_caso_negocio («Lo ves en tu panel › Más › Ayuda y Soporte»).
   if (r.ok && r.id) await avisarCaso(r.numero!, origen === "compa" ? (n ? "compa_caso_negocio" : "compa_caso") : "sop_recibido");
-  return r.ok ? { ok: true, numero: r.numero, mensaje: r.mensaje } : r;
+  return r.ok ? { ok: true, numero: r.numero, mensaje: r.mensaje, ...(r.ya ? { ya: true as const } : {}) } : r;
 }
 class FotoPerdida extends Error {}
 
 /* 7c / 7d · El Compa pasa a una persona: el mismo caso de siempre, con origen 'compa', la referencia de su conversación y el resumen
    («Desde El Compa: …», tapado). No es dinero: abrir un caso no mueve nada. Lo llamará lib/compa/persona.ts (pasarAPersona). */
-export async function abrirCasoDesdeCompa(x: { userId: string; conversacion: number; tema: Tema; texto: string; resumen: string; operacion?: string | null; negocio?: string | null; prioridad?: "alta" | null }): Promise<ResS> {
+export async function abrirCasoDesdeCompa(x: { userId: string; conversacion: number; tema: Tema; texto: string; trozos?: string[]; resumen: string; operacion?: string | null; negocio?: string | null; prioridad?: "alta" | null }): Promise<ResS> {
   if (!Number.isSafeInteger(x.conversacion) || x.conversacion <= 0) return no("Prueba de nuevo.", "Try again.");
   return abrirCaso({ userId: x.userId, negocio: x.negocio ?? null }, { tema: x.tema, texto: x.texto, operacion: x.operacion ?? null, clave: null },
-    { origen: "compa", resumen: `Desde El Compa: ${x.resumen}`, compaConversacion: x.conversacion, prioridad: x.prioridad ?? null });
+    { origen: "compa", resumen: `Desde El Compa: ${x.resumen}`, compaConversacion: x.conversacion, trozos: x.trozos, prioridad: x.prioridad ?? null });
 }
 
 /* ── En el caso ── */

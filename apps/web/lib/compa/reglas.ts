@@ -58,6 +58,8 @@ export const LINEAS = {
   peligroCasa: { es: "Aléjate de ahí y llama al 911 ahora, desde un lugar seguro.", en: "Get away from there and call 911 now, from a safe place." },
   dinero: { es: "Eso lo revisa una persona del equipo: yo no muevo dinero ni cambio tu cuenta. Ya le pasé tu caso con el resumen.", en: "A person on the team reviews that: I don't move money or change your account. I already passed your case on with a summary." },
   seguridad: { es: "Eso lo ve una persona del equipo ahora mismo. Ya le pasé tu caso con el resumen. Si estás en peligro, llama al 911.", en: "A person on the team handles that right away. I already passed your case on with a summary. If you are in danger, call 911." },
+  /* Ya tiene un caso abierto de lo mismo: se le lleva a ese (lib/soporte.ts abrirCaso). */
+  yaAbierto: (caso: string) => ({ es: `Ya tienes un caso abierto de esto: ${caso}. Síguelo ahí: el equipo lo tiene.`, en: `You already have an open case about this: ${caso}. Follow it there: the team has it.` }),
   pidio: { es: "Te paso con una persona del equipo. Ya le dejé el resumen para que no tengas que repetirlo.", en: "I'm passing you to a person on the team. I left them a summary so you don't have to repeat it." },
   cuenta: { es: "Te abro Mi cuenta para eso. Tú confirmas cada cambio.", en: "I'll open My account for that. You confirm every change." },
   persona: { es: "Con una persona", en: "Talk to a person" },

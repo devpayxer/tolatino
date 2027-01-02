@@ -42,6 +42,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
 | Escribes que quieres hacerte daño | Antes que nada te dice que llames o escribas al **988** (en español también) y, si hay peligro ahora, al **911**. Lo dice aunque El Compa esté apagado, en pausa o hayas llegado a un límite, y cada vez que lo escribas. |
 | Es dinero o seguridad | No lo resuelve El Compa: pasa a una persona con el resumen. Cambiar tu teléfono, tu ciudad o tu privacidad te abre Mi cuenta. |
 | Escribes muchos mensajes seguidos | Te pide esperar y te ofrece «Con una persona». |
+| Ya tienes un caso abierto de ese pedido o esa cita, por lo mismo | No se abre otro: te lleva a ese caso. Si escribiste algo nuevo, queda ahí. Si ya se cerró, se abre uno nuevo. |
 | El Compa está apagado o en pausa | La Ayuda abre directo el formulario de siempre y Soporte dice «Escríbenos». |
 | To'Latino llegó al tope del mes de la IA | La Ayuda abre el formulario de siempre; en Soporte contestan reglas fijas y siempre tienes «Con una persona». |
 | Ya abriste una ayuda sobre esa operación | Se abre su estado, sin El Compa. |
@@ -99,6 +100,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
 | You write that you want to hurt yourself | Before anything else it tells you to call or text **988** (Spanish available) and, if there is danger right now, **911**. It says so even if El Compa is off, paused or you reached a limit, and every time you write it. |
 | It is money or safety | El Compa does not resolve it: it goes to a person with the summary. Changing your phone, your city or your privacy opens My account. |
 | You write many messages in a row | It asks you to wait and offers «Talk to a person». |
+| You already have an open case for that order or booking, about the same thing | It does not open another: it takes you to that case. Anything new you wrote is added there. If it was closed, a new one opens. |
 | El Compa is off or paused | Help opens the usual form directly and Support says «Write to us». |
 | To'Latino reached the month's cap for the AI | Help opens the usual form; in Support, fixed rules answer and you always have «Talk to a person». |
 | You already opened a help request about that operation | Its status opens, without El Compa. |

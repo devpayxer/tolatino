@@ -27,6 +27,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 |---|---|
 | Escribes un número de tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Tapamos lo que reconocemos antes de guardarlo («[tapado]»); no los escribas. Nunca te pedimos esos datos. |
 | Escribes fuera del horario del equipo | Te dice cuándo te escriben (por ejemplo, el lunes desde las 9 AM). |
+| Ya tienes un caso abierto de ese pedido o cita y ese tema | Te llevamos a ese caso y tu mensaje queda ahí. |
 | Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad, va primero y no choca con los de otro tema; si ya tienes varios de seguridad abiertos ese día, te lleva a uno de ellos para que escribas ahí, y te recuerda el 911. Si es de otro tema pero urgente (alguien entró a tu cuenta, te amenazan), pasa lo mismo, con más margen. Si escribes por correo, tu mensaje entra en ese caso. |
 | Te sientes en riesgo o alguien entró a tu cuenta | En **Escríbenos** elige **Me siento en riesgo o alguien entró a mi cuenta**. Lo ve una persona del equipo. Si estás en peligro ahora, llama al 911. |
 | El equipo te devuelve dinero | Ves «Te devolvimos $… a tu tarjeta» en el caso y te llega el aviso de la devolución. Tu banco lo muestra en 3 a 5 días hábiles. |
@@ -77,6 +78,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 |---|---|
 | You type a card number, your social security number, your immigration number, a code or a password | We cover what we recognize before saving it («[tapado]»); do not type them. We never ask you for that data. |
 | You write outside the team's hours | It tells you when they will write to you (for example, Monday from 9 AM). |
+| You already have an open case for that order or booking and topic | We take you to that case and your message is added there. |
 | You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety, it goes first and other topics do not hold it back; if you already have several safety cases open that day, it takes you to one of them so you can write there, and reminds you of 911. An urgent case about something else (someone got into your account, someone threatens you) works the same way, with more room. If you write by email, your message goes into that case. |
 | You feel unsafe or someone got into your account | In **Write to us** pick **I feel unsafe or someone got into my account**. A person on the team sees it. If you are in danger now, call 911. |
 | The team refunds you money | You see «We refunded $… to your card» in the case and you get the refund notice. Your bank shows it in 3 to 5 business days. |

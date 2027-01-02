@@ -178,10 +178,11 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
   const historial = async (): Promise<string[]> => (await qAcceso<{ text: string }>({ usuario: q.userId }, 
     `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<TurnoOk> => {
-    const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos: await historial(), lang, operacion: op?.numero ?? null });
+    const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos: await historial(), lang, operacion: op?.numero ?? null,
+      tema: motivo === "asked_person" && op ? (op.grupo === "pedido" ? "pedido" : "cita") : undefined });
     // El caso no se pudo abrir (p. ej. el límite de casos del día): se dice tal cual; «Con una persona» sigue a la vista en la pantalla.
     if (!p.ok) return responder({ texto: p.msg[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", porque: `persona_fallida:${porque}` });
-    return responder({ texto: linea[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", persona: { caso: p.caso, promesa: p.promesa }, porque });
+    return responder({ texto: (p.ya ? LINEAS.yaAbierto(p.caso) : linea)[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", persona: { caso: p.caso, promesa: p.promesa }, porque });
   };
 
   // ── Lo que decide el servidor antes del modelo ──
@@ -388,6 +389,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos, lang, operacion: opNum,
       tema: motivo === "asked_person" && opNum ? (grupo === "pedido" ? "pedido" : "cita") : undefined });
     if (!p.ok) return decir(p.msg, { tipo: "persona", porque: `persona_fallida:${porque}` });
+    if (p.ya) return decir(LINEAS.yaAbierto(p.caso), { tipo: "persona", porque, ir: `/soporte?caso=${encodeURIComponent(p.caso)}` });
     return decir(linea, { tipo: "persona", persona: { caso: p.caso, promesa: p.promesa }, porque });
   };
 
