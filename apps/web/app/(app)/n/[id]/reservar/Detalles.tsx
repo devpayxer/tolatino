@@ -66,7 +66,7 @@ export function useDetalles({ h, es, pago = null }: { h: RsvHold; es: boolean; p
   const durL = h.dur === 60 ? E2("1 hora", "1 hour") : h.dur === 120 ? E2("2 horas", "2 hours") : "1 h 30 min";
   const cerrado = h.plazo && !h.plazo.abierto && !ed ? plazoMesaFrase(h.plazo, nombre, es) : null;
   const pol = [
-    ...(gar ? [] : [["dollar", h.garantiaPuesta ? E2(`Tu tarjeta ${h.garantiaPuesta.tarjeta} sigue en garantía por ${dinero(h.garantiaPuesta.monto)}, con las reglas que ya aceptaste.`, `Your card ${h.garantiaPuesta.tarjeta} stays as a guarantee for ${dinero(h.garantiaPuesta.monto)}, with the rules you already accepted.`) : E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")] as const]),
+    ...(gar ? [] : [["dollar", h.garantiaPuesta ? E2(`Tu tarjeta${h.garantiaPuesta.tarjeta ? ` ${h.garantiaPuesta.tarjeta}` : ""} sigue en garantía por ${dinero(h.garantiaPuesta.monto)}, con las reglas que ya aceptaste.`, `Your card${h.garantiaPuesta.tarjeta ? ` ${h.garantiaPuesta.tarjeta}` : ""} stays as a guarantee for ${dinero(h.garantiaPuesta.monto)}, with the rules you already accepted.`) : E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")] as const]),
     ["clock", E2(`Te guardan la mesa ${h.hold} minutos después de la hora.`, `They hold your table ${h.hold} minutes past the time.`)],
     ["calendar", E2(`Cambiar o cancelar: gratis hasta ${h.cxH} ${h.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${h.cxH} ${h.cxH === 1 ? "hour" : "hours"} before.`)],
     ...(cerrado ? [["clock", cerrado] as const] : []),

@@ -13,6 +13,7 @@ import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
 import { rsvPublica } from "@/lib/reservas";
+import { conSiglasDe } from "@/lib/zona-servidor";
 import { filaPublica } from "@/lib/fila-hoy";
 import { citasPublica } from "@/lib/citas";
 import { oficiosPublico } from "@/lib/oficios-publico";
@@ -122,7 +123,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.pro ? eventosDelOrganizador(f.id, u?.id ?? null, lang === "es") : Promise.resolve([]),
     guardados(u?.id ?? null, [f.id]),
     f.cat === "NEG-FOOD" ? menuPublico(f.id, lang, u?.id ?? null).then(conUnidades) : Promise.resolve(null),
-    f.cat === "NEG-FOOD" ? rsvPublica(f.id, u?.id ?? null) : Promise.resolve(null),
+    f.cat === "NEG-FOOD" ? rsvPublica(f.id, u?.id ?? null).then((x) => conSiglasDe(x, f.id, u?.id)) : Promise.resolve(null),
     resumenResenas(f.id, u?.id ?? null),
     f.pro ? novedadesFicha(f.id, u?.id ?? null) : Promise.resolve(null),
     f.pro ? vacantesFicha(f.id, u?.id ?? null) : Promise.resolve([]),

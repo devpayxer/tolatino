@@ -66,6 +66,17 @@ export function fechaConSigla(t: string | number | Date, es: boolean, tz: string
   return fechaEn(t, es, tz, o) + (s ? ` ${s}` : "");
 }
 
+/* Una hora YA escrita («4:00 PM»): le pone detrás la sigla `s` (de `sigla`), una sola vez. Sin sigla o sin texto, igual. */
+export const pegaSigla = <T extends string | null | undefined>(h: T, s: string): T => (h && s && !h.endsWith(` ${s}`) ? (`${h} ${s}` as T) : h);
+/* Los plazos ({h, dias, ymd}: lib/plazo-txt › Limite) que haya dentro de lo que se le manda al cliente salen con la sigla en su hora, cuando los dos relojes no marcan lo mismo. Copia; no toca lo demás. */
+export function conSiglas<T>(valor: T, tz: string, yo: string): T {
+  if (Array.isArray(valor)) return valor.map((x) => conSiglas(x, tz, yo)) as T;
+  if (!valor || typeof valor !== "object" || Object.getPrototypeOf(valor) !== Object.prototype) return valor;
+  const o = valor as Record<string, unknown>;
+  if (typeof o.h === "string" && typeof o.dias === "number" && typeof o.ymd === "string") return { ...o, h: pegaSigla(o.h, sigla(`${o.ymd}T12:00:00Z`, tz, yo)) } as T;
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, conSiglas(x, tz, yo)])) as T;
+}
+
 /* «2027-03-14» y minutos desde la medianoche, en la hora de un lugar → el instante. La hora que se salta en marzo cae después del salto; la que se repite en
    noviembre, en la primera. 1440 es la medianoche del día siguiente. */
 export function instanteEn(ymd: string, min: number, tz: string): Date {

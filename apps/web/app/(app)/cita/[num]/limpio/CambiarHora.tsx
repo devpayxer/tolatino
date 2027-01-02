@@ -16,7 +16,7 @@ import { horasDeCita, pedirCita } from "../../../n/[id]/acciones-cita";
 import { useCambiarHora } from "../../../n/[id]/visita/CambiarHora";
 import { dia12, franja12, hora12 } from "./comun";
 
-type P = { c: CitaVista; es: boolean; cerrar: () => void };
+type P = { c: CitaVista; es: boolean; cerrar: () => void; enTz: string /* OA · « PST» tras cada hora, o nada */ };
 type Hh = { m: number; t: string };
 type V = { es: boolean; cerrar: () => void; label?: string; dias: { i: number; ymd: string }[] | null; i: number; onDia: (i: number) => void; espera: boolean; horas: Hh[]; h: number | null; onHora: (m: number) => void; dos?: boolean; libres: string; vacio: string; sig: { t: string; al: () => void } | null; no: string; nota: string; mas?: { t: string; al: () => void } | null; error: string | null; ocupado: boolean; enviar: () => void };
 
@@ -48,16 +48,16 @@ function useCierraAlDia(c: CitaVista, enviado: boolean, cerrar: () => void) {
   useEffect(() => { if (enviado && dice !== antes.current) fin.current(); }, [enviado, dice]);
 }
 
-function DeVisita({ c, es, cerrar }: P) {
+function DeVisita({ c, es, cerrar, enTz }: P) {
   const v = useCambiarHora({ c, es }), { E2 } = v, [volvio, setVolvio] = useState(false);
   useCierraAlDia(c, volvio && v.ocupado, cerrar); // el gancho solo se queda ocupado si el servidor dijo que sí
   const dias = v.G ? v.G.dias.filter((d) => !d.off) : null;
-  return <Vista es={es} cerrar={cerrar} dias={dias} i={v.i} onDia={(k) => { v.setI(k); v.setH(null); }} espera={!v.G || v.cargando} horas={v.slots.filter((x) => !x.taken && !(v.G?.dias[v.i]?.ymd === c.ymd && x.m === c.m)).map((x) => ({ m: x.m, t: v.franja ? franja12(x.m, x.m + 120, es) : hora12(x.m) }))} h={v.hSel} onHora={v.setH} dos={v.franja}
+  return <Vista es={es} cerrar={cerrar} dias={dias} i={v.i} onDia={(k) => { v.setI(k); v.setH(null); }} espera={!v.G || v.cargando} horas={v.slots.filter((x) => !x.taken && !(v.G?.dias[v.i]?.ymd === c.ymd && x.m === c.m)).map((x) => ({ m: x.m, t: `${v.franja ? franja12(x.m, x.m + 120, es) : hora12(x.m)}${enTz}` }))} h={v.hSel} onHora={v.setH} dos={v.franja}
     libres={v.franja ? E2("Llega entre", "Arrives between") : E2("Horas libres", "Open times")} vacio={v.vacioL} sig={v.G?.sig ? { t: E2("Ver el siguiente día libre", "See the next open day"), al: () => { v.setI(v.G!.sig!.i); v.setH(null); } } : null}
     no={v.alto ? v.nm(v.alto) : ""} nota={`${v.avisoD}${c.dep > 0 ? ` ${v.igualL}` : ""}`} error={v.error} ocupado={v.ocupado} enviar={() => { setVolvio(false); void v.enviar().then(() => setVolvio(true)); }} />;
 }
 
-function DeCita({ c, es, cerrar }: P) {
+function DeCita({ c, es, cerrar, enTz }: P) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), neg = c.negocio, con = c.mid ?? "any";
   const llave = useLlave("cita", `${neg.id}:${c.numero}`, es, true), [i, setI] = useState(Math.max(0, Math.min(13, c.i))), [h, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasCita | null>(null), [cargando, setCargando] = useState(true), [vuelta, setVuelta] = useState(0);
   const [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [enviado, setEnviado] = useState(false);
@@ -82,7 +82,7 @@ function DeCita({ c, es, cerrar }: P) {
   };
   const no = cargando ? "" : !c.svcId || !H ? E2("Esta cita ya no se puede cambiar desde aquí. Llama o escríbele al negocio.", "This booking can no longer be changed here. Call or message the business.") : "";
   if (!cargando && H?.seFue) return <Hoja t={E2("Cambiar la hora", "Change the time")} cerrarL={E2("Cerrar", "Close")} onCerrar={cerrar} pie={<button type="button" className="lc-gde ci-gde" onClick={pagina}>{E2("Escoger con quién", "Choose who")}</button>}><p className="lc-gris">{E2("Esa persona ya no recibe citas. Escoge otra.", "That person no longer takes bookings. Choose someone else.")}</p></Hoja>;
-  return <><Vista es={es} cerrar={cerrar} dias={dias} i={i} onDia={(k) => { setI(k); setH(null); }} espera={cargando} horas={sl.filter((x) => !(dia?.ymd === c.ymd && x.m === c.m)).map((x) => ({ m: x.m, t: hora12(x.m) }))} h={h} onHora={setH}
+  return <><Vista es={es} cerrar={cerrar} dias={dias} i={i} onDia={(k) => { setI(k); setH(null); }} espera={cargando} horas={sl.filter((x) => !(dia?.ymd === c.ymd && x.m === c.m)).map((x) => ({ m: x.m, t: `${hora12(x.m)}${enTz}` }))} h={h} onHora={setH}
     libres={E2("Horas libres", "Open times")} vacio={E2("No quedan horas ese día", "No times left that day")} sig={H?.sig ? { t: E2("Ver el siguiente día libre", "See the next open day"), al: () => { setI(H.sig!.i); setH(null); } } : null} no={no}
     nota={`${c.st === "pend" ? E2("El negocio todavía no ha respondido.", "The business has not replied yet.") : E2("Tu hora de ahora sigue tuya hasta que quede la nueva.", "Your current time stays yours until the new one is set.")}${c.dep > 0 ? E2(" El precio y tu depósito siguen igual.", " The price and your deposit stay the same.") : ""}`}
     mas={no && !c.svcId ? null : { t: E2("Cambiar también con quién o la nota", "Also change who or the note"), al: pagina }} error={error} ocupado={ocupado} enviar={() => void enviar()} />{llave.hoja}</>;

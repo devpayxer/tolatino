@@ -53,7 +53,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 
 import { usd as dinero } from "@/lib/dinero-comun";
 import { verAviso } from "@/lib/ver-aviso";
-const horaL = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const horaSola = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const DS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
@@ -89,6 +89,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   useEffect(() => { if (c.st !== "pend" && c.st !== "alt" && !(c.st === "ok" && c.alt) && !enTaller) return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [c.st, c.alt, enTaller, router]);
   const d = new Date(`${c.ymd}T12:00:00Z`);
   const sg = sigla(d, z.tz, z.yo), enTz = sg ? ` ${sg}` : ""; // OA · la hora es la del negocio: quien vive con otro reloj lee de cuál es
+  const horaL = (m: number) => `${horaSola(m)}${enTz}`;
   const diaL = es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`;
   const diaS = c.i === 0 ? E2("Hoy", "Today") : c.i === 1 ? E2("Mañana", "Tomorrow") : `${DS(es)[d.getUTCDay()]} ${d.getUTCDate()}`;
   const silla = c.model === "chair";
@@ -173,8 +174,8 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // La cita va a donde está el cliente: Hogar siempre, y Auto y Belleza cuando se pidió a domicilio (BEL-4). Belleza va a su hora exacta: la franja es solo de Hogar y Auto.
   const aDom = hogar || c.dom, autoDom = auto && c.dom, bellDom = c.dom && !c.rubro, franja2h = aDom && !bellDom;
   // La hora como la ve el cliente: a domicilio, la franja de 2 h en que llega.
-  const hv = (m: number) => `${franja2h ? `${hl(m)}–${hl(m + 120)}` : horaL(m)}${enTz}`;
-  const win = franja2h ? `${hl(c.m)}–${hl(c.win ?? c.m + 120)}` : "";
+  const hv = (m: number) => (franja2h ? `${hl(m)}–${hl(m + 120)}${enTz}` : horaL(m));
+  const win = franja2h ? `${hl(c.m)}–${hl(c.win ?? c.m + 120)}${enTz}` : "";
   if (c.rubro && c.st === "ok" && c.paso) {
     const soloV = c.est?.estimado?.st === "answered" && ![...c.est.estimado.lineas, ...c.est.extras].some((l) => l.dec === "ok"); // no aprobó nada: se habla de la visita, no de un trabajo
     // HGR-62 · La visita de un plan sin nada más aprobado: la cubre el plan, no se le paga nada al negocio.
@@ -289,7 +290,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // HGR-40 (24 dic) · La visita a $0: «Gratis» solo si el negocio la marcó; si no, «Sin cargo de visita», con su depósito si lo lleva.
   const conEst = !!c.est && (!!c.est.estimado || c.est.extras.length > 0), enPlan = !!c.plan && c.total === 0 && !conEst;
   const cero = !enPlan && !conEst && !siNo && !c.desde && q?.visita ? visitaCero(q.visita, es) : c.gratis && c.total === 0 && !c.dep && !conEst && !c.desde ? visitaCero({ gratis: true }, es) : null;
-  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(urg && c.win != null ? c.win : c.m + c.dur) /* AUT-74 · una urgencia, su ventana de llegada: la misma del panel */}${enTz}`],
+  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaSola(c.m)} – ${horaL(urg && c.win != null ? c.win : c.m + c.dur) /* AUT-74 · una urgencia, su ventana de llegada: la misma del panel */}${enTz}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
@@ -298,13 +299,13 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   if (c.st === "done" && c.noshow && c.rubro) rows.pop();
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
-    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${optL ? ` · ${optL}` : ""}`], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}${enTz}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
+    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${optL ? ` · ${optL}` : ""}`], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaSola(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
       [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")], [E2("DÓNDE", "WHERE"), prof.modo === "oficina" ? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre) : E2("A distancia", "Remote")], [E2("PRECIO", "PRICE"), nm(prof.precio)]);
   }
   if (sal) {
     const PA: Record<string, string> = { yo: E2("Para mí", "For me"), hijo: E2("Para mi hijo o hija", "For my child"), otro: E2("Para otra persona", "For someone else"), mascota: E2("Tu mascota", "Your pet") };
     const mas = sal.para === "mascota"; // DO-2 · en el veterinario no hay seguro
-    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], ...(sal.ses ? [[E2("SESIÓN", "SESSION"), E2(`${sal.ses.n} de ${sal.ses.de} de tu paquete`, `${sal.ses.n} of ${sal.ses.de} in your package`)] as [string, string]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}${enTz}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
+    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], ...(sal.ses ? [[E2("SESIÓN", "SESSION"), E2(`${sal.ses.n} de ${sal.ses.de} de tu paquete`, `${sal.ses.n} of ${sal.ses.de} in your package`)] as [string, string]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaSola(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
       ...(!mas && nm(sal.seguro) ? [[E2("SEGURO", "INSURANCE"), nm(sal.seguro)] as [string, string]] : []), ...(sal.para ? [[mas ? E2("PARA", "FOR") : E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""]] : []), [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   // HGR-14 · Lo que se paga en persona sale de la cuenta del servidor (lib/cita-cuenta.ts), la misma del panel del negocio.
@@ -495,12 +496,12 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
     const lineasOk = [...(c.est?.estimado?.lineas ?? []), ...(c.est?.extras ?? [])].filter((l) => l.dec === "ok"), H0 = H.done[4], pre = `${cap(diaL)}${E2(" con ", " with ")}${withL}.`;
     const dice = { pend: `${cuando}${sal || prof ? E2(" No se ha cobrado nada.", " Nothing has been charged.") : ""}`, ok: sal ? `${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${queLlevar({ tele: sal.tele, seguro: sal.acepta, sinid: sal.sinid || sal.para === "mascota" }, es)}` : "", done: H0.startsWith(pre) ? H0.slice(pre.length).trim() : "",
       alt: c.alt ? `${c.alt.hasta ? E2(`Contesta ${antesDe(c.alt.hasta, true)}${ok ? "" : "; si no, no hay cita"}.`, `Answer ${antesDe(c.alt.hasta, false)}${ok ? "" : "; otherwise there is no booking"}.`) : ""}${alt && pideAlt ? ` ${pideAlt}` : ""}`.trim() : "", cancela };
-    const comun = { t: hoja === "cx" && !vpFija && !vpTarde && !vpDos && !pagada ? E2("¿Cancelar la cita?", "Cancel the booking?") : sheetT, cerrarL, onCerrar: cierra, label: hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde" };
+    const comun = { t: hoja === "cx" && !vpFija && !vpTarde && !vpDos && !pagada ? (c.rubro && aDom ? E2("¿Cancelar la visita?", "Cancel the visit?") : E2("¿Cancelar la cita?", "Cancel the booking?")) : sheetT, cerrarL, onCerrar: cierra, label: hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde" };
     const cualCuando = `${dia12(c.ymd, c.i, es)}, ${hv(c.m)}`;
     const hojaR = { es, cerrarL, onCerrar: cierra, foto: foto ?? cara, negocio: c.negocio.nombre, cuando: cualCuando, num: `#${c.numero}${c.con ? E2(`, con ${c.con.nombre}`, `, with ${c.con.nombre}`) : ""}`, total: enPlan ? E2("Incluida en tu plan", "Included in your plan") : dinero(c.total), ayuda: () => router.push(`/cita/${c.numero}/ayuda`),
       lineas: (lineasOk.length ? lineasOk.map((l) => [nm(l.t), dinero(l.final ?? l.tot)]) : [[nm(c.svc), dinero(c.total - c.adds.reduce((n, a) => n + a.cents, 0))], ...c.adds.map((a) => [nm(a.name), dinero(a.cents)])]) as [string, string][] };
     const hojaDe = (V: DatosCita) => !hoja ? null
-      : hoja === "hora" ? <CambiarHoraHoja c={c} es={es} cerrar={cierra} />
+      : hoja === "hora" ? <CambiarHoraHoja c={c} es={es} cerrar={cierra} enTz={enTz} />
       : hoja === "recibo" ? <HojaRecibo {...hojaR} pago={<DineroCita p={{ ...V, plata }} />} />
       : hoja === "cx" && vpFija ? <HojaCita {...comun}><DiaFija limpio cita={c.numero} es={es} cerrar={cierra} listo={(x) => { setHoja(null); aviso(x); refrescar(router); }} /></HojaCita>
       : hoja === "cx" && (vpTarde || vpDos) ? <HojaCita {...comun} pieza={vpTarde ? "plan-tarde" : "plan-dos-caminos"} aviso={cxCambio} texto={vpT}

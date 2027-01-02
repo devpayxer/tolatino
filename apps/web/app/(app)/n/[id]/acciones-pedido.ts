@@ -7,6 +7,7 @@ import { ENTORNO } from "@/lib/entorno";
 import { contexto, evento } from "@/lib/eventos";
 import { PEDIDO_MIN, venceDeAviso, type PlazoPedido } from "@/lib/plazo-negocio";
 import { crearPedido, fechasEncargo, fechasOtroDia, plazoAntesDePedir, type FechasEncargo, type FechasOtroDia, type PedidoIn, type PedidoOut } from "@/lib/pedir";
+import { conSiglasDe } from "@/lib/zona-servidor";
 import { revisarCupon } from "@/lib/cupon-seguidores";
 import { ACEPTABLES, aceptar, contextoAceptar } from "@/lib/legal";
 import { edad21Vigente } from "@/lib/alcohol-edad";
@@ -36,7 +37,7 @@ export async function enviarPedido(p: PedidoIn): Promise<PedidoOut> {
 // solo lectura
 export async function plazoDelPedido(negocio: string, cuando: string, modo: "pickup" | "delivery", extra: number): Promise<PlazoPedido | null> {
   if (typeof negocio !== "string" || !/^[a-z0-9-]{1,80}$/.test(negocio) || (cuando !== "asap" && !/^\d{2}:\d{2}$/.test(String(cuando)))) return null;
-  return plazoAntesDePedir(negocio, cuando, modo === "delivery" ? "delivery" : "pickup", Math.max(0, Math.min(240, Math.floor(Number(extra)) || 0)));
+  return conSiglasDe(await plazoAntesDePedir(negocio, cuando, modo === "delivery" ? "delivery" : "pickup", Math.max(0, Math.min(240, Math.floor(Number(extra)) || 0))), negocio, (await yo())?.id);
 }
 
 /* P-2 · Las fechas y horas posibles de un carrito con algo por encargo, con su plazo para cancelar (lead días antes, a la misma hora). Sin cuenta también:

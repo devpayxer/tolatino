@@ -106,7 +106,7 @@ function noche(c, local, cli, enviada) {
       for (let i = 0; i < 60; i++) { t = await texto(p); if (re.test(t)) return ok(true, m); await p.waitForTimeout(250); }
       throw new Error(`ASSERT ${m} · no sale ${re}: ${t.slice(0, 900)}`);
     };
-    const foto = (p, nombre) => p.screenshot({ path: path.join(FOTOS, `${nombre}.png`) });
+    const foto = async (p, nombre) => { await p.waitForTimeout(1200); await p.screenshot({ path: path.join(FOTOS, `${nombre}.png`) }); }; // el hueco sin foto sale a los 0,7 s
     for (const v of VISTAS) {
       const p = await tab(Ana, v); await ir(p, '/');
       ok(await p.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone) === v.zona, `${v.k}: el navegador está en ${v.zona}`);
@@ -190,6 +190,16 @@ function noche(c, local, cli, enviada) {
         const p = await tab(Ana, v); await ir(p, `/reserva/${num}`);
         await hay(p, re, `mesa en Los Ángeles ${v.k}: «Cancelas gratis hasta … 4:00 PM ${q}» (3 h antes de las 7 de allá)`);
         await p.getByText(re).first().scrollIntoViewIfNeeded(); await foto(p, `5-mesa-${v.k}`);
+        await hay(p, new RegExp(`Te guardan la mesa hasta (las )?\\d{1,2}:\\d\\d PM ${q}`), `mesa ${v.k}: «Te guardan la mesa hasta … PM ${q}»`);
+        await hay(p, /Tu reserva/, `mesa ${v.k}: «Tu reserva»`);
+        await hay(p, /Reserva confirmada/, `mesa ${v.k}: «Reserva confirmada»`);
+        await hay(p, /Cancelar la reserva/, `mesa ${v.k}: «Cancelar la reserva»`);
+        await hay(p, /Tu tarjeta está en garantía/, `mesa ${v.k}: sin tarjeta a la vista dice «Tu tarjeta está en garantía»`);
+        ok(!/···|Tu cita|Cita confirmada|Cancelar la cita/.test(await texto(p)), `mesa ${v.k}: ni «···» ni palabras de cita`);
+        await p.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await ir(p, `/reserva/${num}`);
+        await hay(p, /Reservation confirmed/, `mesa ${v.k} en inglés: «Reservation confirmed»`);
+        await hay(p, /Your card is kept as a guarantee/, `mesa ${v.k} en inglés: «Your card is kept as a guarantee»`);
+        await p.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
         const cita = citas.find((x) => x.c.id === c.id && x.v.k === v.k);
         await ir(p, `/cita/${cita.num}`);
         await p.getByRole('button', { name: /^Cancelar/ }).filter({ visible: true }).first().click();
@@ -197,6 +207,22 @@ function noche(c, local, cli, enviada) {
         const t = (await hoja.innerText()).replace(/\s+/g, ' ');
         ok(new RegExp(`${v.hora}[^.]{0,8} ${q}`, 'i').test(t), `cita en Los Ángeles ${v.k}: la hoja de cancelar dice ${v.hora} ${q}: ${t.slice(0, 160)}`);
         await foto(p, `5-cita-cancelar-${v.k}`);
+        // La misma cita, como solicitud sin contestar: el plazo dice de qué reloj es.
+        horario(cita.biz, '00:00', '23:59'); // abierto a cualquier hora que corra la prueba: el plazo sale con su hora
+        sql(`update operations set status = 'pending', confirmed_at = null, answered_at = null, sent_at = now(), answer_from = now(), scheduled_at = scheduled_at + interval '4 days', respond_by = now() + interval '30 hours' where number = '${cita.num}'`);
+        await ir(p, `/cita/${cita.num}`);
+        await hay(p, new RegExp(`(te contesta|Si no contesta)[^.]{0,80}[AP]M ${q}`, 'i'), `cita pendiente ${v.k}: el plazo para contestar, con ${q}`);
+        await foto(p, `5-cita-plazo-${v.k}`);
+      }
+      // Un apartado confirmado: «Hasta el … PST».
+      const apt = `A-9${String(Date.now()).slice(-7)}`;
+      const ap = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, ready_at, pay_mode, sent_at, answered_at, confirmed_at, client_key, is_test)
+        values ('${apt}', 'hold', '${c.id}', '${rest.id}', '${Ana.id}', 'confirmed', 'pickup', now() + interval '20 hours', now() + interval '20 hours', 'local', now(), now(), now(), gen_random_uuid(), true) returning id`).split('\n')[0];
+      sql(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values (${ap}, '{"es":"Camisa de prueba","en":"Test shirt"}', 1, 1000, 1000, 0, '[]')`);
+      for (const v of VISTAS) {
+        const p = await tab(Ana, v); await ir(p, `/apartado/${apt}`);
+        await hay(p, new RegExp(`Hasta el [^.]{0,40}[AP]M ${q}`), `apartado ${v.k}: «Hasta el … ${q}»`);
+        await foto(p, `5-apartado-${v.k}`);
       }
     }
 
@@ -252,6 +278,12 @@ function noche(c, local, cli, enviada) {
       sql(`update help_requests set created_at = now() - interval '30 hours', respond_by = now() - interval '1 hour' where id = ${hid}`);
       await ir(p, `/pedido/${num}`);
       await hay(p, /no respondió en/i, 'vencido el plazo sin respuesta, se dice que no respondió');
+      const pend = `8${String(Date.now()).slice(-9)}`;
+      sql(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, sent_at, answer_from, respond_by, client_key, is_test)
+        values ('${pend}', 'order', '${c.id}', '${rest.id}', '${Ana.id}', 'pending', 'pickup', 'none', now(), now(), now() + interval '10 minutes', gen_random_uuid(), true)`);
+      await ir(p, `/pedido/${pend}`);
+      await hay(p, new RegExp(`tiene hasta [^.]{0,40}[AP]M ${q} para contestar`, 'i'), `pedido pendiente: «tiene hasta … ${q} para contestar»`);
+      await foto(p, '7-pedido-plazo');
     }
     ok(errores.length === 0, `sin errores de página ${errores.slice(0, 3).join(' · ')}`);
     console.log(`LISTO ${n} ✓ · capturas en ${FOTOS}`);

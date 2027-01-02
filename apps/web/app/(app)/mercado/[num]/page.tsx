@@ -21,6 +21,7 @@ import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 import { titulo } from "@/lib/titulo";
 import { zonaDePersona, zonasDeOperacion } from "@/lib/zona-servidor";
+import { conSiglas, pegaSigla, sigla } from "@/lib/zona";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Your market order · To'Latino");
@@ -51,8 +52,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // A-1 · Cómo quedó si se cerró solo, y la ayuda mientras va en camino o no se entregó.
   const [cierre, a] = await Promise.all([v.st === "cancelled" ? cierreDelCliente(u.id, num) : null, v.modo === "delivery" ? ayudaDeCita(u.id, num) : null]);
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
-  const drive = v.modo === "delivery" ? await (await import("@/lib/drive-cliente")).driveDelPedido(u.id, num).catch(() => null) : null;
+  const drive = v.modo === "delivery" ? await (await import("@/lib/drive-cliente")).driveDelPedido(u.id, num).catch(() => null) : null; // su hora de llegada, con sigla abajo
   const falta = !v.local && modo !== "apagado" ? await faltaTarjeta({ usuario: u.id }, num) : 0; // el banco ya soltó lo retenido y sigue en pie
   const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} cobrado={v.t.cobrado} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
-  return <MercadoEstado z={await zonasDeOperacion(num, u.id)} sinCobro={falta > 0} drive={drive} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />{otra}</>} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  const z = await zonasDeOperacion(num, u.id); // OA · el plazo para contestar, con su sigla
+  return <MercadoEstado z={z} sinCobro={falta > 0} drive={drive && { ...drive, llega: pegaSigla(drive.llega, sigla(new Date(), z.tz, z.yo)) }} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />{otra}</>} cierre={cierre} ayuda={ayuda} alc={alc} v={conSiglas({ ...v, win: pegaSigla(v.win, sigla(new Date(v.cuando), z.tz, z.yo)) }, z.tz, z.yo)} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

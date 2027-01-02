@@ -27,7 +27,7 @@ export function ReservaNueva(p: P) {
   const boton = (t: string, on: Do, gris = false) => <button type="button" className={gris ? "lc-b2 ci-sec" : "lc-gde ci-gde"} disabled={p.ocupado} onClick={on}>{t}</button>;
   const verPropuesta = (t: string) => <><Kv k={E2("Pediste", "You asked for")} v={`${s.dia}, ${s.hora}`} /><Kv k={E2("Proponen", "They propose")} v={t.replace(/ · /g, ", ")} /></>;
   return (
-    <MarcoCita es={es} yo={p.yo} aviso={null}><div data-pantalla="APP-NEG-RESERVA-ESTADO" data-screen-label="APP-NEG-RESERVA-ESTADO · móvil" className="ci-pag">
+    <MarcoCita es={es} yo={p.yo} aviso={null} titulo={E2("Tu reserva", "Your reservation")}><div data-pantalla="APP-NEG-RESERVA-ESTADO" data-screen-label="APP-NEG-RESERVA-ESTADO · móvil" className="ci-pag">
         {p.franja}
         {p.oferta && <div data-screen-label="Reserva · mesa liberada" className="lf-caja ci-caja" data-fuerte="">
           <h3 className="ci-h3">{E2("Se liberó una mesa", "A table opened up")}</h3><b>{p.oferta.linea}</b><p className="ci-nota">{p.oferta.d}</p>
@@ -63,7 +63,7 @@ export function ReservaNueva(p: P) {
           {p.cambiar && <FilaLf i="cal" t={p.cambiar.t} onClick={p.cambiar.on} />}
           {p.acciones.filter((a) => a.i === "calendar").map((a) => <FilaLf key={a.i} i="comp" t={E2("Agregar a mi calendario", "Add to my calendar")} onClick={a.on} />)}
           <FilaLf i="ayu" t={E2("Ayuda", "Help")} onClick={p.ayuda} />
-          {p.cancelar && <FilaLf i="x" t={E2("Cancelar la cita", "Cancel the booking")} d={p.cancelar.d} onClick={p.cancelar.on} />}
+          {p.cancelar && <FilaLf i="x" t={E2("Cancelar la reserva", "Cancel reservation")} d={p.cancelar.d} onClick={p.cancelar.on} />}
           {p.acciones.filter((a) => a.i !== "calendar").map((a) => <FilaLf key={a.i} i="comp" t={a.l} onClick={a.on} />)}
         </div>
         {p.tarde && <div className="lf-caja ci-caja">{p.tarde.avisado ? <><b>{p.tarde.avisado}</b><p className="ci-nota">{p.tarde.hold}</p></> : <>
@@ -72,7 +72,7 @@ export function ReservaNueva(p: P) {
           {boton(`${E2("Avisar a ", "Tell ")}${p.n}`, p.tarde.avisar, true)}</>}</div>}
         {(p.sifui || p.otraVez) && <div className="ci-deci">{p.sifui && boton(E2("Sí fuimos", "We did come"), p.sifui)}{p.otraVez && boton(E2("Volver a reservar", "Book again"), p.otraVez, !!p.sifui)}</div>}
         <p className="ci-num">{p.num}</p>
-      {p.hoja && <HojaCita label="Reserva · cancelar" t={E2("¿Cancelar la cita?", "Cancel the booking?")} cerrarL={E2("Cerrar", "Close")} onCerrar={p.hoja.cerrar} x={p.hoja.x} cuenta={[E2("Se te cobra", "You are charged"), p.hoja.cargo]} texto={p.hoja.d}
+      {p.hoja && <HojaCita label="Reserva · cancelar" t={E2("¿Cancelar la reserva?", "Cancel the reservation?")} cerrarL={E2("Cerrar", "Close")} onCerrar={p.hoja.cerrar} x={p.hoja.x} cuenta={[E2("Se te cobra", "You are charged"), p.hoja.cargo]} texto={p.hoja.d}
         pie={[{ t: E2("No, volver", "No, go back"), on: p.hoja.cerrar }, { t: p.hoja.si, on: p.hoja.onSi, off: p.ocupado }]}>
         <p className="ci-nota ci-mas">{E2("¿Por qué? (opcional)", "Why? (optional)")}</p>
         <div className="lf-pils ci-mas">{p.hoja.motivos.map((m) => <button key={m.k} type="button" className="lf-pil" aria-pressed={p.hoja!.why === m.k} onClick={() => p.hoja!.elegir(m.k)}>{m.t}</button>)}</div>

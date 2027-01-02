@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { diaLargo, horaPared } from "@/lib/encargos-comun";
+import { pegaSigla } from "@/lib/zona";
 import type { PedidoVista } from "@/lib/pedir";
 import { verAviso } from "@/lib/ver-aviso";
 import { CuentaPedido } from "./Cuenta";
@@ -17,16 +18,16 @@ export type DatosFecha = {
   pantalla: string; p: PedidoVista; es: boolean; dib: ReactNode; franja: ReactNode; arriba: string | null; t: string; s: string; codigo: { v: string; nota: string | null } | null;
   pasos: { t: string; hora: string }[] | null; ya: number; guarda: string | null; lugar: { t: string; d: string; punto: [number, number] | null; llegar: (() => void) | null } | null;
   cambio: { antes: string; ahora: string; ocupado: boolean; si: () => void } | null; decide: boolean /* le toca decidir: cancelar gratis va a la vista */; cancela: { l: string; d: string | null } | null;
-  hora: { horas: { id: string; fecha: string; hora: string; llena: boolean }[]; sel: string; ocupado: boolean; abierta: boolean; abrir: (x: boolean) => void; guardar: (id: string) => void } | null;
+  hora: { sg: string; horas: { id: string; fecha: string; hora: string; llena: boolean }[]; sel: string; ocupado: boolean; abierta: boolean; abrir: (x: boolean) => void; guardar: (id: string) => void } | null;
   otras: (() => void) | null; fin: boolean; aviso: string | null; volver: () => void; ve: (href: string) => void;
 };
 function CambiaHora({ h, es, aviso }: { h: NonNullable<DatosFecha["hora"]>; es: boolean; aviso: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [sel, setSel] = useState<string | null>(null), d = h.horas[0]?.fecha, x = h.horas.find((y) => y.id === sel);
   return (
     <Hoja t={E2("Cambiar la hora", "Change the time")} cerrarL={E2("Cerrar", "Close")} onCerrar={() => h.abrir(false)}
-      pie={<button type="button" className="lc-gde" disabled={!sel || sel === h.sel || h.ocupado} onClick={() => sel && h.guardar(sel)}>{x && sel !== h.sel ? E2(`Guardar, ${horaPared(x.hora)}`, `Save, ${horaPared(x.hora)}`) : E2("Escoge una hora", "Pick a time")}</button>}>
+      pie={<button type="button" className="lc-gde" disabled={!sel || sel === h.sel || h.ocupado} onClick={() => sel && h.guardar(sel)}>{x && sel !== h.sel ? E2(`Guardar, ${pegaSigla(horaPared(x.hora), h.sg)}`, `Save, ${pegaSigla(horaPared(x.hora), h.sg)}`) : E2("Escoge una hora", "Pick a time")}</button>}>
       {d ? <p className="lc-gris lp-dia">{E2(`El mismo día: ${diaLargo(d).es}.`, `The same day: ${diaLargo(d).en}.`)}</p> : null}
-      <HorasLf l={E2("A qué hora", "What time")} horas={h.horas.map((y) => ({ id: y.id, t: horaPared(y.hora), off: y.llena, ...(y.llena ? { nota: E2("Lleno", "Full") } : {}) }))} sel={sel ?? h.sel} onSel={setSel} />
+      <HorasLf l={E2("A qué hora", "What time")} horas={h.horas.map((y) => ({ id: y.id, t: pegaSigla(horaPared(y.hora), h.sg), off: y.llena, ...(y.llena ? { nota: E2("Lleno", "Full") } : {}) }))} sel={sel ?? h.sel} onSel={setSel} />
       {aviso ? <AvisoLf tono="ro" alerta caja={verAviso} t={aviso} /> : null}
     </Hoja>);
 }

@@ -36,8 +36,8 @@ export function DineroCita({ p }: { p: DatosCita }) {
 export function CitaNueva(p: DatosCita) {
   const { hacer } = p;
   const { es, c, textos: T } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const B = barras(p, E2), Q = p.Q, nl = p.nl, aus = p.aus, X = cabeza(p, E2), fin = p.done || p.dead, remoto = p.sal?.tele || p.prof?.modo === "video" ? E2("Por video", "By video") : p.prof && p.prof.modo !== "oficina" ? E2("Por teléfono", "By phone") : null,  enTaller = !!c.rubro && p.ok && !!c.paso && !p.urg, llega = p.aDom && !p.bellDom;
-  const hora = (m: number) => (llega ? franja12(m, m + 120, es) : hora12(m));
+  const B = barras(p, E2), Q = p.Q, nl = p.nl, aus = p.aus, X = cabeza(p, E2), fin = p.done || p.dead, remoto = p.sal?.tele || p.prof?.modo === "video" ? E2("Por video", "By video") : p.prof && p.prof.modo !== "oficina" ? E2("Por teléfono", "By phone") : null,  enTaller = !!c.rubro && p.ok && !!c.paso && !p.urg, llega = p.aDom && !p.bellDom, visita = !!c.rubro && p.aDom /* Hogar (y Auto a domicilio): «visita», como la vista de siempre */;
+  const hora = (m: number) => `${llega ? franja12(m, m + 120, es) : hora12(m)}${p.enTz}`;
   const boton = (t: string, on: () => void, x: { gris?: boolean; off?: boolean } = {}) => <button type="button" className={x.gris ? "lc-b2 ci-sec" : "lc-gde ci-gde"} disabled={x.off} onClick={on}>{t}</button>;
   const ayuda = () => p.ir(`/cita/${c.numero}/ayuda`), estaba = E2("Sí estaba", "I was home"), hAyuda = p.acts.find(([i, l]) => i === "help" && l !== estaba);
   const cambia = p.acts.find(([i, l]) => i === "edit" || (p.vpFija && l === T.elDia)), llegar = p.acts.find(([i]) => i === "pin"), tarde = p.ok && !c.late && c.mins <= 120 ? p.acts.find(([i]) => i === "clock") : undefined;
@@ -49,7 +49,7 @@ export function CitaNueva(p: DatosCita) {
   const filas = caja(p.rows, { es, negocio: c.negocio.nombre, lugar: "", yo: c.para === "me", dia: dia12(c.ymd, c.i, es), hora: `${llega ? franja12(c.m, c.win ?? c.m + 120, es) : hora12(c.m)}${p.enTz}`, sinPrecio: enTaller && !!c.est, lejos: false });
   const ayudaD = c.ayuda ? { open: E2("Esperando respuesta", "Waiting for a reply"), answered: E2("Ya te respondieron", "They replied"), escalated: E2("To’Latino lo está revisando", "To’Latino is reviewing it"), resolved: E2("Terminada", "Finished") }[c.ayuda.st] : undefined;
   return (
-    <MarcoCita es={es} yo={p.yo} aviso={p.flash}><div data-screen-label="APP-NEG-CITA · móvil" className="ci-pag" data-est={enTaller ? "" : undefined}>
+    <MarcoCita es={es} yo={p.yo} aviso={p.flash} titulo={visita ? E2("Tu visita", "Your visit") : undefined}><div data-screen-label="APP-NEG-CITA · móvil" className="ci-pag" data-est={enTaller ? "" : undefined}>
         {p.franja}
         {p.error && <AvisoLf tono="ro" alerta caja={verAviso} t={p.error} />}
         {p.cambio && c.chg && !p.flash && <AvisoLf tono="ok" t={E2(`Listo: le pediste el cambio a ${p.who1}`, `Done: you asked ${p.who1} for the change`)} />}
@@ -87,7 +87,7 @@ export function CitaNueva(p: DatosCita) {
         {p.ok && !!c.late && <AvisoLf tono="av" t={partir(T.tardeT)[0]} d={partir(T.tardeT)[1]} />}
         {c.chg && (p.ok || p.pend) && <AvisoLf tono="vi" t={partir(T.chgT.replace(/ · /g, ", "))[0]} d={partir(T.chgT.replace(/ · /g, ", "))[1]} />}
         {(p.alt || p.ok) && c.alt && <div data-screen-label="Cita · otra hora propuesta" className="lf-caja ci-prop">
-          <Kv k={p.ok ? E2("Tu cita", "Your booking") : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}${p.enTz}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}${p.enTz}`} />
+          <Kv k={p.ok ? (visita ? E2("Tu visita", "Your visit") : E2("Tu cita", "Your booking")) : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}`} />
           {boton(E2("Me sirve", "Works for me"), () => hacer("aceptar", p.ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Cita confirmada", "Booking confirmed")), { off: p.ocupado })}
           {p.alt && <button type="button" className="lc-b2 ci-anc" disabled={p.ocupado} onClick={() => hacer("nogracias", "", undefined, () => p.ir(p.otra))}>{E2("Pedir otra hora", "Ask for another time")}</button>}
           {p.ok && <button type="button" className="lc-b2 ci-anc" disabled={p.ocupado} onClick={() => hacer("nogracias", E2("Listo: tu cita sigue como estaba", "Done: your booking stays as it was"))}>{E2("No, gracias", "No, thanks")}</button>}
@@ -115,7 +115,7 @@ export function CitaNueva(p: DatosCita) {
           {!fin && !p.urg && <FilaLf i="comp" t={E2("Agregar a mi calendario", "Add to my calendar")} onClick={p.calendario} />}
           {p.done && !c.noshow && <FilaLf i="reci" t={E2("Ver recibo", "See receipt")} onClick={() => p.abrir("recibo")} />}
           <FilaLf i="ayu" t={E2("Ayuda", "Help")} d={ayudaD} onClick={hAyuda && !c.ayuda ? hAyuda[2] : ayuda} />
-          {(p.pend || p.alt || p.puedeCx) && !p.vpFija && <FilaLf i="x" t={E2("Cancelar la cita", "Cancel the booking")} d={p.dice.cancela || undefined} onClick={() => p.abrir("cx")} />}
+          {(p.pend || p.alt || p.puedeCx) && !p.vpFija && <FilaLf i="x" t={visita ? E2("Cancelar la visita", "Cancel the visit") : E2("Cancelar la cita", "Cancel the booking")} d={p.dice.cancela || undefined} onClick={() => p.abrir("cx")} />}
           {tarde && <FilaLf i="hora" t={tarde[1]} onClick={tarde[2]} />}
           {otras.map(([i, l, on]) => <FilaLf key={l} i={ICONO[i] ?? "cal"} t={l} onClick={on} />)}
         </div>

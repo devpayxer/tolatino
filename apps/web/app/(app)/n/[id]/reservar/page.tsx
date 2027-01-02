@@ -5,6 +5,7 @@ import { rsvDelIntento, rsvHold } from "@/lib/reservas";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { Detalles } from "./Detalles";
+import { conSiglasDe } from "@/lib/zona-servidor";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { titulo } from "@/lib/titulo";
 
@@ -23,5 +24,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // C-11a · Si esta mesa pide tarjeta en garantía: sus tarjetas guardadas (o poner una). Hoy no se cobra ni se retiene nada.
   const modo = h.garantia ? await modoDeNegocio(id) : "apagado";
   const pago = h.garantia && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <Detalles limpio={await clienteLimpio()} h={h} es={lang === "es"} pago={pago} />;
+  return <Detalles limpio={await clienteLimpio()} h={await conSiglasDe(h, id, u.id)} es={lang === "es"} pago={pago} />;
 }

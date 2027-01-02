@@ -8,7 +8,7 @@ import { PedidoMercado } from "./PedidoMercado";
 import { llave } from "@/lib/llaves-proveedores";
 import { catalogoMayoreo, compradorDe } from "@/lib/mayoreo";
 import { PedidoMayoreo } from "./PedidoMayoreo";
-import { zonaDePersona } from "@/lib/zona-servidor";
+import { conSiglasDe, zonaDePersona } from "@/lib/zona-servidor";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -31,5 +31,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!o) redirect(`/n/${id}`);
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" && o.tarjeta ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
-  return <PedidoMercado limpio={await clienteLimpio()} o={o} es={lang === "es"} yo={!!u} pago={pago} />;
+  return <PedidoMercado limpio={await clienteLimpio()} o={await conSiglasDe(o, id, u?.id)} es={lang === "es"} yo={!!u} pago={pago} />;
 }

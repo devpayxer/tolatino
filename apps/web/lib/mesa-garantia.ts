@@ -82,7 +82,7 @@ export async function vistaGarantia(opId: string, deQuien: "cliente" | "negocio"
             now() <= g.free_until as gratis, case when g.due_at is not null then ${LIMITE_SQL("g.due_at", "c.timezone")} end as desde
        from reservation_guarantees g join operations o on o.id = g.operation_id join cities c on c.id = o.city_id left join tarjeta_resumen(g.pm) t on true where g.operation_id = $1::bigint`, [opId])).rows[0];
   if (!g) return null;
-  return { st: g.st, causa: g.causa, razon: deQuien === "cliente" ? g.razon : null, monto: g.monto, porPersona: g.pp, devuelto: g.dev, tarjeta: deQuien === "cliente" ? (g.l4 ? `${MARCA[g.marca ?? ""] ?? g.marca} ·· ${g.l4}` : "···") : "", gratisHasta: g.hasta, gratis: g.gratis, cobraDesde: g.desde };
+  return { st: g.st, causa: g.causa, razon: deQuien === "cliente" ? g.razon : null, monto: g.monto, porPersona: g.pp, devuelto: g.dev, tarjeta: deQuien === "cliente" ? (g.l4 ? `${MARCA[g.marca ?? ""] ?? g.marca} ·· ${g.l4}` : "") : "", gratisHasta: g.hasta, gratis: g.gratis, cobraDesde: g.desde };
 }
 const MARCA: Record<string, string> = { visa: "Visa", mc: "Mastercard", mastercard: "Mastercard", amex: "Amex", disc: "Discover", discover: "Discover" };
 /* ¿Cancelar AHORA deja un cargo? El monto, o null. Lo lee la pantalla antes de cancelar y lo exige rsvCliente dentro de su transacción (la misma regla que aplica la base). */

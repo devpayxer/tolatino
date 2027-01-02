@@ -20,7 +20,7 @@ import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 
 const PedidoConFecha = dynamic(() => import("./limpio/Fecha").then((m) => m.PedidoConFecha), { loading: () => null });
 
-export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null, limpio = null }: { limpio?: ReactNode | null /* 30 dic (MG) · su dibujo: con cliente.limpio, la vista nueva */;  p: PedidoVista; f: FogonPedido; es: boolean; franja?: ReactNode; hoy?: boolean /* es el día de recoger */; guarda?: { es: string; en: string } | null }) {
+export function FogonListo({ p, f, es, sg, franja = null, hoy = false, guarda = null, limpio = null }: { limpio?: ReactNode | null /* 30 dic (MG) · su dibujo: con cliente.limpio, la vista nueva */;  p: PedidoVista; f: FogonPedido; es: boolean; franja?: ReactNode; sg: string /* OA · «PST», o nada */; hoy?: boolean /* es el día de recoger */; guarda?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), desk = useAncho() >= 1024;
   const [hoja, setHoja] = useState(false), [sel, setSel] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [aviso, setAviso] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
     return <PedidoConFecha pantalla="FOGON-LISTO" p={p} es={es} dib={limpio} franja={franja} arriba={tx(f.titulo, es)} t={dia1 ? E2(`Hoy recoges a las ${horaL}`, `Pick up today at ${horaL}`) : E2("Pedido confirmado", "Order confirmed")} s={dia1 ? E2("Da tu código cuando te lo entreguen.", "Give your code when they hand it to you.") : cuandoL}
       codigo={f.codigo ? { v: f.codigo, nota: null } : null} pasos={null} ya={0} guarda={guarda ? tx(guarda, es) : null} lugar={{ t: dirL, d: n.nombre, punto: llegar ? [n.lat!, n.lng!] : null, llegar }}
       cambio={null} decide={false} cancela={cancelaPedido(p) ? { l: E2("Cancelar", "Cancel"), d: p.encargo?.cancela.hasta ? E2(`Gratis hasta el ${p.encargo.cancela.hasta}`, `Free until ${p.encargo.cancela.hasta}`) : null } : null}
-      hora={f.cambia ? { horas, sel: f.hora, ocupado, abierta: hoja, abrir: (x) => { setAviso(null); setHoja(x); }, guardar: (id) => void guardar(id) } : null} otras={null} fin={false} aviso={aviso} volver={() => volverA(router, "/cuenta/pedidos")} ve={(x) => router.push(x)} />;
+      hora={f.cambia ? { sg, horas, sel: f.hora, ocupado, abierta: hoja, abrir: (x) => { setAviso(null); setHoja(x); }, guardar: (id) => void guardar(id) } : null} otras={null} fin={false} aviso={aviso} volver={() => volverA(router, "/cuenta/pedidos")} ve={(x) => router.push(x)} />;
   }
   const barra = dia1 && llegar ? <Button variant="action" icon="pin" block onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button> : null;
   const izq = dia1 ? (
@@ -122,7 +122,7 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
           <div onClick={() => setHoja(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cambiar la hora", "Change the time")} className="absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-3 overflow-y-auto rounded-t-[26px] bg-paper px-4 pb-[22px] pt-3 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-[140px] lg:w-[460px] lg:-translate-x-1/2 lg:rounded-[22px] lg:pt-4">
             <div className="flex items-center justify-between pl-1"><span className="font-display text-[18px] font-extrabold leading-none tracking-[-0.03em]">{E2("Cambiar la hora", "Change the time")}</span><button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => setHoja(false)} className="grid size-11 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button></div>
-            <div className={caja}><Cuando es={es} horas={horas} dia={dia} sel={sel ?? f.hora} onDia={() => undefined} onSel={setSel} /></div>
+            <div className={caja}><Cuando sg={sg} es={es} horas={horas} dia={dia} sel={sel ?? f.hora} onDia={() => undefined} onSel={setSel} /></div>
             <div className="flex"><Button variant="action" block disabled={!sel || sel === f.hora || ocupado} onClick={() => void guardar()}>{E2("Guardar la hora", "Save the time")}</Button></div>
           </div>
         </div>) : null}

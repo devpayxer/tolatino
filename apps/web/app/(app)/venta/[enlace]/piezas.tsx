@@ -1,4 +1,5 @@
 "use client";
+import { pegaSigla } from "@/lib/zona";
 /* F-3 (plan docs/diseno/plan/fogon-f3.md) · Piezas que comparten las pantallas del Fogón del cliente (la venta, el pago y el confirmado). Marcado de los dibujos aprobados. */
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
@@ -74,10 +75,10 @@ export function Resumen({ es, lineas, cargos, total }: { es: boolean; lineas: Re
 
 export type HoraV = { id: string; fecha: string; hora: string; llena: boolean };
 /* Cuándo: los días (DateStrip) y las horas (TimeSlots). Una hora llena sale apagada; sin elegir, nada marcado. */
-export function Cuando({ es, horas, dia, sel, onDia, onSel }: { es: boolean; horas: HoraV[]; dia: string; sel: string | null; onDia: (f: string) => void; onSel: (id: string) => void }) {
+export function Cuando({ es, horas, dia, sel, onDia, onSel, sg = "" }: { sg?: string /* OA · en un pedido ya hecho, la sigla tras cada hora */; es: boolean; horas: HoraV[]; dia: string; sel: string | null; onDia: (f: string) => void; onSel: (id: string) => void }) {
   const DOW = es ? ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"], lleno = es ? "Lleno" : "Full";
   const fechas = [...new Set(horas.map((h) => h.fecha))], del = horas.filter((h) => h.fecha === dia);
-  const texto = (h: HoraV) => (h.llena ? `${horaPared(h.hora).replace(/ (AM|PM)$/, "")} · ${lleno}` : horaPared(h.hora));
+  const texto = (h: HoraV) => (h.llena ? `${horaPared(h.hora).replace(/ (AM|PM)$/, "")} · ${lleno}` : pegaSigla(horaPared(h.hora), sg));
   return (
     <>
       <div className="mt-[11px] grid min-w-0"><DateStrip days={fechas.map((f) => { const full = horas.filter((h) => h.fecha === f).every((h) => h.llena), d = new Date(`${f}T12:00:00Z`); return { id: f, dow: full ? lleno.toUpperCase() : DOW[d.getUTCDay()], num: String(d.getUTCDate()), off: full }; })}

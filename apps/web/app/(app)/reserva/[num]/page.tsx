@@ -7,6 +7,7 @@ import { otrosConMesa, rsvDe, rsvHoras, type OtroConMesa } from "@/lib/reservas"
 import { ubicacion } from "@/lib/ubicacion";
 import { Estado } from "./Estado";
 import { zonasDeOperacion } from "@/lib/zona-servidor";
+import { conSiglas } from "@/lib/zona";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaReserva } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
@@ -40,5 +41,6 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   }
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
   const [yoM, cara] = limpio ? await Promise.all([yoMarco(u, lang === "es"), db().query<{ f: string | null }>(`select ${CARA_NEG("b")} as f from businesses b where b.id = $1`, [r.negocio.id]).then((x) => x.rows[0]?.f ?? null)]) : [null, null];
-  return <><Estado z={await zonasDeOperacion(num, u.id)} limpio={limpio} yoM={yoM} cara={cara} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaReserva(r)} es={lang === "es"} limpio={limpio} />} r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
+  const z = await zonasDeOperacion(num, u.id); // OA · los plazos salen con su sigla
+  return <><Estado z={z} limpio={limpio} yoM={yoM} cara={cara} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaReserva(r)} es={lang === "es"} limpio={limpio} />} r={conSiglas(r, z.tz, z.yo)} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
 }
