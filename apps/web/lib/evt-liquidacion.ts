@@ -10,6 +10,7 @@ import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { bi, cuandoBi, diaCorto, dinero, hora, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
+import { diaBi } from "./dos-idiomas";
 
 /* 6e · La liquidación del martes (fase6-eventos.md §3 «Dónde vive el dinero», §6 #2 y #16). El cobro de boletos queda en la plataforma
    (transfer_group = el evento) y al organizador se le transfiere, POR FECHA, el lunes (evt_pago_dia; LAUNCH 877: el día antes del pago al banco del martes) después de que termina:
@@ -543,9 +544,9 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
   return r === "ok" ? { ok: true } : { ok: false, msg: r };
 }
 async function datosAviso(id: string) {
-  const r = (await db().query<{ t: Bi; es: string; en: string }>(
-    `select e.title as t, to_char(d.starts_at at time zone ci.timezone, 'DD/MM HH12:MI AM') as es, to_char(d.starts_at at time zone ci.timezone, 'MM/DD HH12:MI AM') as en from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [id])).rows[0];
-  return r ? { t: r.t, cuando: { es: r.es, en: r.en } as Bi } : null;
+  const r = (await db().query<{ t: Bi; ymd: string; h: string }>(
+    `select e.title as t, to_char(d.starts_at at time zone ci.timezone, 'YYYY-MM-DD') as ymd, to_char(d.starts_at at time zone ci.timezone, 'FMHH12:MI AM') as h from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [id])).rows[0];
+  return r ? { t: r.t, cuando: { es: `${diaBi(r.ymd).es} ${r.h}`, en: `${diaBi(r.ymd).en} ${r.h}` } as Bi } : null;
 }
 
 /* ── Lo que ve el organizador (Panel › la ficha › DINERO DEL EVENTO y Panel › Cobros › PAGOS DE EVENTOS) ── */

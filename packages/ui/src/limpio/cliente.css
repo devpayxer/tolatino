@@ -46,7 +46,8 @@
 .lc-busq{order:9;flex:1 0 100%;display:flex;align-items:center;height:50px;border-radius:25px;background:var(--s);min-width:0}
 [data-lc] .lc-bus{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:10px;padding:0 10px 0 18px;font-size:16px;color:var(--g);cursor:text}.lc-bus span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lc-bus svg{color:var(--t)}
 [data-lc] .lc-ciu{display:flex;align-items:center;gap:5px;height:44px;margin-right:3px;padding:0 12px;border-radius:22px;background:var(--b);font-size:15px;flex:none;max-width:52%;white-space:nowrap;box-sizing:border-box}.lc-ciu b{overflow:hidden;text-overflow:ellipsis}.lc-ciu>span{color:var(--g);font-size:14.5px}
-.lc-num{position:absolute;top:3px;right:2px;min-width:19px;height:19px;border-radius:10px;background:var(--v);color:var(--b);font-weight:700;font-size:12px;line-height:19px;text-align:center;padding:0 5px;box-sizing:border-box}
+/* El número va arriba a la derecha del dibujo y crece hacia fuera: con «99+» la campana se sigue viendo. */
+.lc-num{position:absolute;top:0;left:23px;min-width:17px;height:17px;border-radius:9px;background:var(--v);color:var(--b);font-weight:700;font-size:11px;line-height:17px;text-align:center;padding:0 3px;box-sizing:border-box;white-space:nowrap}
 .lc-men{display:none}
 .lc-nav{position:fixed;inset:auto 0 0;background:var(--b);border-top:1px solid var(--l);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + var(--ab));z-index:40}
 [data-lc] .lc-nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:50px;justify-content:center;font-size:12.5px;font-weight:600;color:var(--g);min-width:0}[data-lc] .lc-nav [aria-current]{color:var(--t)}.lc-nav [aria-current] svg{fill:var(--t)}

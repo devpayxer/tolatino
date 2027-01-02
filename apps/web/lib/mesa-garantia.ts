@@ -10,6 +10,7 @@ import { usd as money } from "./dinero-comun";
 import { db, tx, txAuditada } from "./db";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { LIMITE_SQL } from "./plazo-negocio";
+import { diaBi } from "./dos-idiomas";
 
 /* C-11a (24 dic, 1281; docs/diseno/plan/c11a-fila-y-garantia.md §2) · La tarjeta en garantía de una mesa. Comparado con OpenTable (el restaurante pone el monto y desde cuántas personas; al
    reservar no se cobra) y Resy (cargo por cancelar tarde, y el restaurante lo puede perdonar). Lo nuestro: hasta $25 por persona, 48 horas para contestar antes de cobrar y «Sí fuimos» frena
@@ -252,22 +253,22 @@ export const seguirNumero = async (numero: string) => {
 /* ── Los avisos ── Salen con su llave (unaVez) y solo entonces se dan por dichos. El del cargo abre las 48 horas: due_at se cuenta desde que salió. */
 const GARANTIA = { es: "la garantía", en: "guarantee" }; // en vez del monto, a quien no lleva Cobros
 export async function avisarGarantia(op: string): Promise<boolean> {
-  const g = (await db().query<{ num: string; uid: string; vez: string; biz: string; negocio: string; cliente: string | null; monto: number; que: string; de: string; causa: string | null; razon: string | null; dia: string; dia_en: string; hasta: string; hasta_en: string; h: string }>(
+  const g = (await db().query<{ num: string; uid: string; vez: string; biz: string; negocio: string; cliente: string | null; monto: number; que: string; de: string; causa: string | null; razon: string | null; ymd: string; hasta_ymd: string; h: string }>(
     `select o.number as num, cuenta_que_queda(g.user_id)::text as uid, extract(epoch from g.status_at)::bigint::text as vez, g.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, g.amount_cents as monto, g.notice_owed as que, g.notice_from as de, g.cause as causa, g.reason as razon,
-            to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(z.t at time zone c.timezone, 'FMDD/FMMM') as hasta, to_char(z.t at time zone c.timezone, 'FMMM/FMDD') as hasta_en,
+            to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as ymd, to_char(z.t at time zone c.timezone, 'YYYY-MM-DD') as hasta_ymd,
             to_char(z.t at time zone c.timezone, 'FMHH12:MI AM') as h
        from reservation_guarantees g join operations o on o.id = g.operation_id join cities c on c.id = o.city_id join businesses b on b.id = g.business_id join users u on u.id = cuenta_que_queda(g.user_id)
        cross join lateral (select now() + make_interval(hours => $2::int) as t) z where g.operation_id = $1::bigint and g.notice_owed is not null`, [op, RESPONDE_H])).rows[0];
   if (!g) return false;
-  const av = await import("./avisos"), dia = { es: g.dia, en: g.dia_en }, monto = money(g.monto), cliente = g.cliente ?? { es: "Un cliente", en: "A customer" };
+  const av = await import("./avisos"), dia = diaBi(g.ymd), hasta = diaBi(g.hasta_ymd), monto = money(g.monto), cliente = g.cliente ?? { es: "Un cliente", en: "A customer" };
   const suya = { href: `/reserva/${g.num}`, ref: ["table", g.num] as [string, string], unaVez: `mesa-garantia:${op}:${g.que}` }, del = { href: `/panel/${g.biz}/hoy?det=rsv:${g.num}`, ref: ["table", g.num] as [string, string], unaVez: `mesa-garantia:${op}:${g.que}:n${g.que === "disputed" ? g.vez : ""}` }; // puede contestar dos veces: cada una se le dice al restaurante
-  const porque = g.causa === "late" ? { es: `cancelaste tu mesa del ${g.dia} después de la hora para hacerlo gratis.`, en: `you cancelled your table on ${g.dia_en} after the free cancellation time.` } : { es: `marcaron que no llegaste a tu mesa del ${g.dia}.`, en: `they marked you as a no-show for your table on ${g.dia_en}.` };
+  const porque = g.causa === "late" ? { es: `cancelaste tu mesa del ${dia.es} después de la hora para hacerlo gratis.`, en: `you cancelled your table on ${dia.en} after the free cancellation time.` } : { es: `marcaron que no llegaste a tu mesa del ${dia.es}.`, en: `they marked you as a no-show for your table on ${dia.en}.` };
   const equipo = { es: "Lo miró To’Latino.", en: "To’Latino reviewed it." }, nada = { es: "", en: "" };
   let ok = true;
   const u = async (tpl: string, v: Parameters<typeof av.avisar>[2]) => { if ((await av.avisar(g.uid, tpl, v, suya)) === false) ok = false; };
   const n = async (tpl: string, v: import("./aviso-dinero").VarsNegocio) => { if ((await av.avisarNegocio(g.biz, tpl, v, del)) === false) ok = false; };
   if (g.que === "due" && !(await garantiaEncendida(db(), g.biz))) { await db().query(`update reservation_guarantees set status = 'released', reason = 'apagada' where operation_id = $1::bigint and status = 'due' and notice_owed = 'due'`, [op]); return false; }
-  if (g.que === "due") await u("mesa_gar_debe", { negocio: g.negocio, porque, monto, hasta: { es: `${g.hasta} a las ${g.h}`, en: `${g.hasta_en} at ${g.h}` } });
+  if (g.que === "due") await u("mesa_gar_debe", { negocio: g.negocio, porque, monto, hasta: { es: `${hasta.es} a las ${g.h}`, en: `${hasta.en} at ${g.h}` } });
   if (g.que === "disputed") await n("biz_mesa_gar_disputa", { cliente, monto: soloCobros(monto, GARANTIA), num: g.num });
   if (g.que === "charged") { await u("mesa_gar_cobrada", { negocio: g.negocio, monto, dia, porque: g.razon === "equipo_cobra" ? equipo : nada }); await n("biz_mesa_gar_cobrada", { cliente, monto: soloCobros(monto, { es: "los cargos", en: "The guarantee" }), num: g.num, dia }); }
   if (g.que === "failed") await n("biz_mesa_gar_nopaso", { cliente, monto: soloCobros(monto, GARANTIA), num: g.num, dia });
