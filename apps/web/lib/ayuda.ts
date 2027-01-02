@@ -6,6 +6,7 @@ import { NO_ESTABA_LISTO_SQL, NO_RECOGIDO_SQL } from "./pedido-tarde-comun";
 import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
 import { AYUDA_HORAS, AYUDA_VENCE, AYUDA_VENCIDA, horasAyudaAhora } from "./plazo-negocio";
+import { qAcceso } from "./acceso-db";
 import { pasarLoDeAntes } from "./ayuda-de-quien";
 import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { COLA_AYUDA_SQL } from "./colas";
@@ -54,6 +55,9 @@ export async function escalarVencidas() {
   const vencida = `status = 'open' and ${AYUDA_VENCIDA("")}
         and reason <> 'sifui' -- S-104 · al vencer, vale lo que dijo la persona (lib/cita-no-llego › barrerSiFui)
         and not (reason = 'noatendio' and exists (select 1 from operations o where o.id = help_requests.operation_id and ${NADIE_ATENDIO}))`;
+  // Lo que se pidió en el mismo momento en que cambiaba el dueño, o que alguien tenía tomado entonces: pasa al equipo en la vuelta siguiente, sin esperar a que venza.
+  const D = (await qAcceso<{ biz: string }>({ sistema: "ayuda" }, `select distinct h.business_id as biz from help_requests h join business_owner_changes k on k.business_id = h.business_id and k.at > now() - interval '30 days' where h.status = 'open' and ${AYUDA_DE_HOY()} is not true limit 20`)).rows;
+  for (const x of D) await tx((c) => pasarLoDeAntes(c, x.biz));
   const hay = await db().query(`select 1 from help_requests where ${vencida} limit 1`);
   if (!hay.rowCount) return;
   await tx(async (c) => {

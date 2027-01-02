@@ -1,3 +1,4 @@
+import { yaEraDeOtro } from "@/lib/de-quien";
 import { NextResponse, type NextRequest } from "next/server";
 import { auditar, staff } from "@/lib/admin";
 import { yo } from "@/lib/cuenta";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const me = await yo();
   let ver: (() => Promise<unknown>) | undefined; // el renglón del equipo se deja solo si el archivo existe y sale (entregarPrivado alEntregar)
   let ok = !!me && ((me.id === m.uploaded_by && m.hoy) || me.id === m.cliente);
-  if (!ok) ok = !!(await accesoPanel(m.biz, "ord")) || !!(await accesoPanel(m.biz, "dlv"));
+  if (!ok) ok = (!!(await accesoPanel(m.biz, "ord")) || !!(await accesoPanel(m.biz, "dlv"))) && !(await yaEraDeOtro(m.biz, m.numero));
   if (!ok) {
     const s = await staff();
     if (s && (s.puede("dlv", "ver") || s.puede("tx", "ver") || s.puede("sop", "ver")) && (!s.cities.length || s.cities.includes(m.city))) {

@@ -1,4 +1,6 @@
 import "server-only";
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import type { VarsNegocio } from "./aviso-dinero";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, LIMITE_SQL, plazoVisita, venceTxt } from "./plazo-negocio";
@@ -1088,7 +1090,7 @@ export type VisPanel = { esperan: FilaVis[]; hoy: FilaVis[]; proximas: FilaVis[]
 export async function visPanel(negocio: string): Promise<VisPanel> {
   await barrerVisitas({ negocio });
   const F = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.scheduled_at limit 300`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
-  const P = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status not in ('pending', 'change_proposed', 'confirmed') order by o.id desc limit 40`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
+  const P = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status not in ('pending', 'change_proposed', 'confirmed') and not ${YA_ERA_DE_OTRO()} order by o.id desc limit 40`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
   const I = (await db().query<{ id: string; item: Bi; vivas: number; total: number }>(
     `select o.details->>'item_id' as id, (array_agg(o.details->'item' order by o.id desc))[1] as item, count(*) filter (where o.status = any($2::text[]))::int as vivas, count(*)::int as total
        from operations o where o.business_id = $1 and o.kind = 'visit' and o.sent_at > now() - interval '90 days' group by o.details->>'item_id' order by 3 desc, 4 desc limit 60`, [negocio, VIVAS])).rows;
@@ -1099,6 +1101,7 @@ export type VisDetalle = VisVista & { cliente: string; casa: { calle: string; zi
 export async function visDetalle(negocio: string, numero: string, actorId: string): Promise<VisDetalle | null> {
   if (!NUM_P.test(numero)) return null;
   await barrerVisitas({ numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const v = await vista(o, false);

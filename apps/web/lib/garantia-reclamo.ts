@@ -1,9 +1,10 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { AYUDA_DE_HOY } from "./de-quien-sql";
+import { AYUDA_DE_HOY, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { horasAyudaAhora } from "./plazo-negocio";
+import { soloLectura } from "./vista-equipo";
 import type { Bi } from "./confianza-comun";
 import type { CitaAyudaVista, MotivoCita } from "./ayuda-cita";
 
@@ -23,6 +24,18 @@ const GARANTIA = `select g.m as meses, g.mi as millas, g.cubre, g.no_cubre as "n
      union all select t.warranty_months::int, t.warranty_miles, '{}'::text[], '{}'::text[] from trade_settings t where o.details->>'rubro' = 'auto' and t.business_id = o.business_id and t.warranty_months > 0 limit 1) g
    where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'done' and o.done_at is not null and coalesce(o.status_detail, '') <> 'noshow'
      and o.details->>'rubro' in ('hogar', 'auto') and o.details->'warr' is null`;
+/* 2 ene (OC) · Un trabajo terminado antes de que el negocio cambiara de dueño se abre solo si su garantía sigue viva, y dice lo justo para cumplirla: qué se hizo, cuándo y hasta cuándo cubre. Ni quién lo pidió, ni su
+   dirección, su teléfono, sus notas o sus fotos. Solo donde la garantía es un dato de ese trabajo, con su fecha (la copia que se guarda al reservar: Hogar). Alias o (operations) y c (su ciudad). */
+export const CON_GARANTIA_VIVA = `(o.kind = 'appointment' and o.status = 'done' and o.done_at is not null and coalesce(o.status_detail, '') <> 'noshow' and o.details->'warr' is null and o.details->>'rubro' = 'hogar'
+    and exists (select 1 from operation_warranties w where w.operation_id = o.id and w.months > 0 and ((o.done_at at time zone c.timezone)::date + make_interval(months => w.months))::date >= (now() at time zone c.timezone)::date))`;
+export type GarantiaDeAntes = { numero: string; svc: Bi; hecho: string /* ymd */; hasta: string /* ymd */; meses: number; cubre: string[]; noCubre: string[] };
+export async function garantiaDeAntes(negocio: string, numero: string): Promise<GarantiaDeAntes | null> {
+  if (soloLectura() || !/^C-\d{1,10}$/.test(numero)) return null;
+  return (await db().query<GarantiaDeAntes>(
+    `select o.number as numero, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, (o.done_at at time zone c.timezone)::date::text as hecho, ((o.done_at at time zone c.timezone)::date + make_interval(months => w.months))::date::text as hasta,
+            w.months::int as meses, w.covers as cubre, w.excludes as "noCubre"
+       from operations o join cities c on c.id = o.city_id join operation_warranties w on w.operation_id = o.id where o.business_id = $1 and o.number = $2 and ${YA_ERA_DE_OTRO()} and ${CON_GARANTIA_VIVA}`, [negocio, numero])).rows[0] ?? null;
+}
 type Garantia = { meses: number; millas: number | null; cubre: string[]; noCubre: string[]; hasta: string; vigente: boolean; biz: string };
 /* La ayuda cerrada que se puede volver a abrir por la garantía. Con alias h y o. */
 const REABRE = `h.status = 'resolved'

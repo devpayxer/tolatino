@@ -1203,10 +1203,11 @@ export async function reponerSop(id: string, mensaje: string, visto: string | nu
     await ponerAcceso(c, { equipo: s.id }); // toma los cobros de la operación (S-02)
     // 24 dic (S-88) · El candado de las citas primero, como quien cierra una visita: el equipo y el negocio (o la persona) a la vez pasan de uno en uno.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || business_id)) from queue_items where id = $1::bigint and business_id is not null`, [id]);
-    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string; op: string; plan: boolean; dada: boolean }>(
-      `select q.subject_id, q.business_id, q.city_id, o.number as num, o.id::text as op, ${DE_PLAN_SQL} as plan, ${DADA_DE_PLAN_SQL} as dada, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
+    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string; op: string; plan: boolean; dada: boolean; deHoy: boolean }>(
+      `select q.subject_id, q.business_id, q.city_id, o.number as num, o.id::text as op, ${DE_PLAN_SQL} as plan, ${DADA_DE_PLAN_SQL} as dada, ${AYUDA_DE_HOY()} as "deHoy", h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
         where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and (o.kind = 'order' or ${DE_PLAN_SQL} or ${DADA_DE_PLAN_SQL}) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
     if (!q) return no(E2("Este caso ya se decidió.", "This case has already been decided."));
+    if (!q.deHoy) return no(E2("El negocio cambió de dueño y esta venta es de quien lo tenía antes: no se repone. Resuélvelo devolviendo el dinero.", "The business changed owners and this sale belongs to the previous one: it can't be replaced. Resolve it with a refund."));
     // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
     // 30 nov (0260) · Ni reponer el pedido de un negocio suyo (la cocina de su negocio hace el pedido de $0); los negocios del caso, de caso_partes

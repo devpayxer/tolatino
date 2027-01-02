@@ -1,4 +1,5 @@
 import "server-only";
+import { DE_ANTES } from "./de-quien-sql";
 import type { PoolClient } from "pg";
 import { txAcceso } from "./acceso-db";
 import { tarjetaDe } from "./cobros";
@@ -60,7 +61,7 @@ export async function cuentaDelNegocio(negocio: string, id: string): Promise<Cue
   if (!ID.test(String(id))) return null;
   return txAcceso({ negocio }, async (c) => {
     const q = await leerCuenta(c, id);
-    if (!q || q.biz !== negocio) return null;
+    if (!q || q.biz !== negocio || (await c.query(`select 1 from mesa_cuentas mc where mc.id = $2::bigint and mc.estado <> 'abierta' and ${DE_ANTES("coalesce(mc.cerrada_at, mc.created_at)")}`, [negocio, id])).rowCount) return null;
     const pagos = (await c.query<CuentaNegocio["pagos"][number]>(`select o.number as op, u.first_name as quien, g.monto_cents as monto, g.tip_cents as propina, g.estado, coalesce((select sum(p.refunded_cents)::int from payments p where p.operation_id = g.operation_id), 0) as devuelto from mesa_pagos g left join operations o on o.id = g.operation_id left join users u on u.id = g.user_id and u.status <> 'deleted' where g.cuenta_id = $1::bigint and g.estado <> 'fallo' order by g.id`, [id])).rows;
     const R = await rondasDe(c, id, null);
     // La vista del equipo, solo lectura: ni quiénes, ni sus notas, ni sus alergias.

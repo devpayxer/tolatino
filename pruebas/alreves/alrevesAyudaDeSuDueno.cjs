@@ -1,11 +1,11 @@
 // Prueba al revés del guardián ayudaDeSuDueno (1 ene: la ayuda es de quien vendió).
-const W = 'apps/web', S = `${W}/lib/de-quien-sql.ts`, R = `${W}/lib/ayuda-de-quien.ts`, AY = `${W}/lib/ayuda.ts`, AC = `${W}/lib/ayuda-cita.ts`, H = ' and ${AYUDA_DE_HOY()}';
+const M = 'packages/db/migrations/1518_ayuda_de_quien_la_atiende.sql', W = 'apps/web', S = `${W}/lib/de-quien-sql.ts`, R = `${W}/lib/ayuda-de-quien.ts`, AY = `${W}/lib/ayuda.ts`, AC = `${W}/lib/ayuda-cita.ts`, H = ' and ${AYUDA_DE_HOY()}';
 const bien = require('../lib/alreves-casos.cjs')('ayudaDeSuDueno', [
-  [S, '${p}.operation_id), true))`', '${p}.operation_id), false))`', 'la regla es la de Cobros'],
+  [S, '${p}.operation_id), true))`', '${p}.operation_id), false))`', 'la regla de la venta es la de Cobros'],
   [S, "${h}.reason in ('noatendio', 'sifui') and ", '', 'de quien atendió la visita'],
   [R, ' and not ${AYUDA_DE_HOY()} for update of h skip locked', ' for update of h skip locked', 'pasa al equipo'],
   [AY, `and o.kind = 'order'${H} order by`, "and o.kind = 'order' order by", 'sin mirar de quién son'],
-  [AY, `h.status = 'open'${H}\``, "h.status = 'open'`", 'de quién es la ayuda en 5 sitios'],
+  [AY, `h.status = 'open'${H}\``, "h.status = 'open'`", 'de quién es la ayuda en 6 sitios'],
   [AC, `'private_event')${H} order by`, "'private_event') order by", 'sin mirar de quién son'],
   [`${W}/lib/fotos-privadas.ts`, H, '', 'de quién es la ayuda en 1 sitio'],
   [`${W}/lib/boletos-despues.ts`, H, '', 'de quién es la ayuda en 1 sitio'],
@@ -24,10 +24,23 @@ const bien = require('../lib/alreves-casos.cjs')('ayudaDeSuDueno', [
   [AC, 'if (!h.deHoy && h.offer && h.offer > maxi) return NO_ESTA;', '', 'la arregla el equipo'],
   [AC, 'if (!h.deHoy) return NO_ESTA; ', '', 'la arregla el equipo'],
   [AC, '    alEquipo ||= o.aus;\n', '    await pasarLoDeAntes(c, o.business_id, o.id);\n    alEquipo ||= o.aus;\n', 'con su prioridad alta'],
-  [`${W}/app/admin/acciones-colas.ts`, H, '', 'de quién es la ayuda en 1 sitio'],
+  [`${W}/app/admin/acciones-colas.ts`, H, '', 'de quién es la ayuda en 2 sitios'],
   [`${W}/lib/citas-no-atendida.ts`, 'if (o.deHoy) await avisarNegocio(', 'await avisarNegocio(', 'solo le llega al negocio si la ayuda es suya'],
   [`${W}/lib/cita-no-llego.ts`, 'if (o.deHoy) await avisarNegocio(', 'await avisarNegocio(', 'solo le llega al negocio si la ayuda es suya'],
   [`${W}/app/api/ayuda/foto/[id]/route.ts`, '!m.reservada && m.deHoy', '!m.reservada', 'solo si es suya'],
+  [S, 'operacion_ayuda_de_hoy(${h}.business_id, ${h}.operation_id) is true or', 'operacion_ayuda_de_hoy(${h}.business_id, ${h}.operation_id) is not false or', 'la regla de la venta es la de Cobros'],
+  [S, 'cobro_de_otro_dueno(${d}.payment_id) is false', 'true', 'una disputa es de quien recibió ese cobro'],
+  [M, "and coalesce(cobro_de_otro_dueno(p.id), true))", "and false)", 'y además recibió cada cobro'],
+  [M, 'coalesce(cuenta_de_otra_persona(p.business_id, p.cuenta_cobro), true)', 'coalesce(cuenta_de_otra_persona(p.business_id, p.cuenta_cobro), false)', 'lo que no se sabe es de otro'],
+  [AY, 'for (const x of D) await tx((c) => pasarLoDeAntes(c, x.biz));', '', 'sin esperar a que venza'],
+  [AY, 'qAcceso<{ biz: string }>({ sistema: "ayuda" }, ', 'db().query<{ biz: string }>(', 'sin esperar a que venza'],
+  [`${W}/lib/citas-no-atendida.ts`, 'pasarLoDeAntes(c, z.biz, opId)', 'pasarLoDeAntes', '«Ya llegaron» devuelve la que había'],
+  [`${W}/app/admin/acciones-colas.ts`, 'if (!q.deHoy) return no(', 'if (false) return no(', 'el equipo no repone lo que vendió otra persona'],
+  [`${W}/app/admin/Colas.tsx`, 'h.wants === "reponer" && !h.deOtro &&', 'h.wants === "reponer" &&', 'la ficha no ofrece reponer'],
+  [`${W}/lib/disputas.ts`, 'if (!(await suya(r.id))) return undefined;', '', 'los tres avisos de una disputa'],
+  [`${W}/lib/disputas.ts`, 'rows[0]?.si ?? false', 'rows[0]?.si ?? true', 'los tres avisos de una disputa'],
+  [`${W}/lib/lugar-pedido.ts`, ' and ${DISPUTA_DE_HOY("dp", o)}', '', 'a quien recibió ese cobro'],
+  [`${W}/lib/ve-telefono.ts`, ' and ${DISPUTA_DE_HOY("di", o)}', '', 'a quien recibió ese cobro'],
 ]);
 console.log(bien ? '✓ todos los defectos se cazaron' : '✗ algún defecto no se cazó');
 process.exit(bien ? 0 : 1);

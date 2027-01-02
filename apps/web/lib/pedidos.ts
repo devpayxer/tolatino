@@ -1,3 +1,5 @@
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { VE_TELEFONO } from "./ve-telefono";
 import { driveSinCobros } from "./sin-cobros";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_NOTA } from "./lugar-pedido";
@@ -201,7 +203,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
     hechos: "(o.status = 'done' and (coalesce(o.done_at, o.sent_at) at time zone c.timezone)::date = (now() at time zone c.timezone)::date)",
   };
   const VENTANA = `(o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours' or (o.done_at > now() - interval '36 hours' and ${ENC}))`;
-  const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA}`;
+  const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA} and not ${YA_ERA_DE_OTRO()}`;
   const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo" | "enc_pend" | "enc_fut" | "fog_fut", number>>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — ESTADOS y BASE son fijos; wq y wf solo llevan condiciones fijas con $n (val()): la búsqueda y el modo van como parámetros, «quien» por lista fija
     `select count(*) filter (where ${ESTADOS.pend} and ${wq})::int as pend,
@@ -263,7 +265,7 @@ const FILTROS: Record<FiltroPed, string> = {
 export async function pedidosLista(negocio: string, f: FiltroPed, q: string, antes: string | null) {
   await vencer({ negocio });
   const v: unknown[] = [negocio];
-  const w = ["o.business_id = $1", FILTROS[f] ?? "true"];
+  const w = ["o.business_id = $1", FILTROS[f] ?? "true", `not ${YA_ERA_DE_OTRO()}`];
   const busca = q.trim().replace(/^#/, "").slice(0, 40);
   if (busca) { v.push(`%${busca.toLowerCase()}%`); w.push(`(o.number like $${v.length} or lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like $${v.length})`); }
   if (antes && /^\d{1,12}$/.test(antes)) { v.push(antes); w.push(`o.id < (select id from operations where number = $${v.length})`); }
@@ -279,7 +281,7 @@ export async function pedidosLista(negocio: string, f: FiltroPed, q: string, ant
             count(*) filter (where ${FILTROS.done})::int as done, count(*) filter (where ${FILTROS.no})::int as "no",
             (select count(*)::int from operations o where o.business_id = $1 and o.kind = 'order' and o.status = 'pending' and not ${ENC}) as pend_todo,
             (select count(*)::int from operations where business_id = $1 and kind = 'order') as total
-       from operations o join users u on u.id = o.user_id where o.business_id = $1 and o.kind = 'order'${wq}`, vq)).rows[0]!;
+       from operations o join users u on u.id = o.user_id where o.business_id = $1 and o.kind = 'order' and not ${YA_ERA_DE_OTRO()}${wq}`, vq)).rows[0]!;
   return { filas, mas: r.rows.length > 30 ? filas[filas.length - 1]!.numero : null, pend: cu.pend_todo, total: cu.total,
     cuentas: { all: cu.all, pend: cu.pend, cur: cu.cur, done: cu.done, no: cu.no } as Record<FiltroPed, number> };
 }
@@ -356,6 +358,7 @@ export async function quedaDelPedido(negocio: string, numero: string): Promise<Q
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const VE = soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts
   const VT = soloVer ? "false" : VE_TELEFONO("o"); // lib/ve-telefono.ts
   const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; cargos_app: number; cupon: string | null;
