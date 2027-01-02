@@ -28684,6 +28684,9 @@ const guardianes = {
     //    scripts, infra, .github, guardianes ni pruebas (cada regla de DISENO por separado, y además la función entera); (b) solo diseño exige el build
     //    de la web en local además de tipos, guardianes y textos, con el mismo comando que el trabajo «web» de ci.yml; (c) una entrega con cualquier
     //    clase vigilada (o .github/) nunca sale por la vía rápida; (d) --subir dice al final que la punta a punta y «al revés» corren DESPUÉS.
+    //    2 ene · Estuvo apagada en silencio desde el 4 dic: deMain no cargaba la herramienta de main. Los casos la prueban con la de verdad; aquí, su cableado.
+    if (!s.includes('export async function deMain({ show = (f) => git("show", `origin/main:${f}`), porque = () => {} } = {}) {')) falla(G, S, 0, "deMain lee de origin/main (git show), nunca del árbol de la cabeza: si no, la cabeza se juzga a sí misma");
+    if (!s.includes("    deMain: (porque) => deMain({ porque }),")) falla(G, S, 0, "ioPlan carga la herramienta de origin/main con deMain y pasa el motivo: si no, la vía rápida de diseño queda apagada");
     if (!Array.isArray(SUBIR.DISENO) || !SUBIR.DISENO.length || typeof SUBIR.esDiseno !== "function" || typeof SUBIR.combinar !== "function") falla(G, S, 0, "la vía rápida de diseño: faltan DISENO, esDiseno o combinar");
     else {
       const NUNCA = ["apps/web/lib/ficha.tsx", "apps/web/lib/x.css", "apps/web/app/api/x/Boton.tsx", "apps/web/app/x/route.tsx", "apps/web/app/x/route.ts", "apps/web/app/x/acciones.tsx", "apps/web/app/x/acciones-fiesta.ts",
