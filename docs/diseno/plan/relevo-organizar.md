@@ -123,3 +123,5 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 **2 ene, 09:00 UTC.** Hora de cada ciudad: 26116fc aprobado para el 26; añadido corto en marcha (sigla en correos y avisos). Aviso a Integración: plazo-citas-ui puede salir roja en el 25; el arreglo de la prueba está en ese commit.
 
 **2 ene, 09:56 UTC.** Hora de cada ciudad cerrada: 947dd90 (26). El 26: hora, panel + mensajes + Soporte (sha de la ayuda hacia las 11:10), enlaces d87e2c050, y conectar A si llega a tiempo. La flecha entró en el 25.
+
+**2 ene, 10:30 UTC.** Ayuda cerrada: 81e89e8e1 (panel, mensajes y un solo caso de Soporte), aprobado para el 26. Integración renombra su migración 1520 a **1532**; la siguiente libre es **1533**. El 26 está completo salvo conectar A. 25 corriendo: 53280976452. `main` en verde en ccd6a25d7.
