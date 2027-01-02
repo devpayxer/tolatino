@@ -14,6 +14,7 @@ import { askServicio } from "@/lib/catalogo-sub";
 import { Presupuestos } from "./Presupuestos";
 import { PresupuestosAuto } from "./PresupuestosAuto";
 import { titulo } from "@/lib/titulo";
+import { zonaDeNegocio } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Pedir presupuesto · To'Latino", "Request an estimate · To'Latino");
@@ -35,7 +36,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const [cands, pide, maxN] = await Promise.all([candidatosPq(u?.id ?? null, id, s.id).then((L) => (limpio ? conNota(L) : L)), askServicio(id, s.id), valor("sol_pq_n")]);
     // C-2b · Traslado: dos lugares («dónde está tu carro», las direcciones guardadas sin su punto) y la fecha de hoy a TR_DIAS días (hora de la ciudad). El servidor vuelve a decidir todo al enviar.
     const traslado = pide?.ask.pq === "traslado", dirs = traslado && u ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
-    const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" }), hoy = new Date();
+    const tz = await zonaDeNegocio(id), dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz }), hoy = new Date();
     const fechas = traslado ? { desde: dia(hoy), hasta: dia(new Date(hoy.getTime() + TR_DIAS * 864e5)) } : null;
     return <PresupuestosAuto key={s.id} ya={ya} clases={clases} iguales={iguales} op={op} svcId={s.id} cands={cands} es={lang === "es"} yo={!!u} plazoH={await valor("sol_pq_h")} maxN={Math.max(1, Math.min(3, maxN))} pide={pide} apagado={op.solOff.pq} limpio={limpio} dirs={dirs} fechas={fechas} />;
   }

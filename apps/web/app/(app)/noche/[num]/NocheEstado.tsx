@@ -18,14 +18,16 @@ import { Cuenta } from "../Cuenta";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
+import { fechaConSigla, type Zonas } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
-const hora = (t: string | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
+const horaZ = (t: string | undefined, z: Zonas) => (t ? fechaConSigla(t, false, z.tz, { hour: "numeric", minute: "2-digit" }, z.yo) : "");
 const OCC = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { bailar: E2("A bailar", "Dancing"), cumple: E2("Cumpleaños", "Birthday"), despedida: E2("Despedida", "Farewell"), celebra: E2("Celebración", "Celebration") }; };
 
-export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: NocheVista; es: boolean }) {
+export function NocheEstado({ z, x, es, franja = null }: { z: Zonas; franja?: ReactNode; x: NocheVista; es: boolean }) {
+  const hora = (t: string | undefined) => horaZ(t, z);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   // S-62 y S-48 · Lo que el servidor contestó al parar: el costo de cancelar de ahora y lo que se paga con la otra hora. Se enseña y es lo que se manda la vez siguiente.

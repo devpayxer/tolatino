@@ -170,7 +170,7 @@ const tarjetaL = (p: { brand: string | null; l4: string | null } | null) => (p?.
    depósito ni retención; una sola (help_requests.warranty_op_id). usada = el número de la cita de garantía. */
 export type GarantiaAyuda = { negocio: string; num: string; usada: string | null; no: Bi | null;
   plan: boolean; dia: string | null; diaL?: Bi }; // HGR-3 · la de una visita de plan la pone el servidor (garantia-plan); dia: la fecha de la que está por venir
-export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; banco: BancoDice; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
+export type CitaAyudaVista = { tz: string; tzYo: string; rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; banco: BancoDice; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
   momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
@@ -209,8 +209,8 @@ const NO_ENTRO = `(o.status_detail = 'noshow' and o.details ? 'ausencia')`;
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
-  const o = (await db().query<{ id: string; biz: string; status: string; reciente: boolean; cat: string; detalle: string | null; una: boolean; caso: boolean; plan: boolean; repuesta: boolean; dada: boolean; nadie: boolean }>(
-    `select o.id::text, ${PUEDE_NADIE_LLEGO} as nadie, ${ES_UNA_SQL("o")} as una, coalesce(${PRO_TERMINADO}, false) as caso, o.business_id as biz, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, o.details ? 'repuesta' as repuesta, ${DADA_DE_PLAN_SQL} as dada, ${DE_PLAN_SQL} as plan, b.category_id as cat, o.status_detail as detalle
+  const o = (await db().query<{ tz: string; tzYo: string; id: string; biz: string; status: string; reciente: boolean; cat: string; detalle: string | null; una: boolean; caso: boolean; plan: boolean; repuesta: boolean; dada: boolean; nadie: boolean }>(
+    `select o.id::text, (select timezone from cities where id = o.city_id) as tz, zona_persona(o.user_id) as "tzYo", ${PUEDE_NADIE_LLEGO} as nadie, ${ES_UNA_SQL("o")} as una, coalesce(${PRO_TERMINADO}, false) as caso, o.business_id as biz, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, o.details ? 'repuesta' as repuesta, ${DADA_DE_PLAN_SQL} as dada, ${DE_PLAN_SQL} as plan, b.category_id as cat, o.status_detail as detalle
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero, userId])).rows[0];
   if (!o) return null;
   const a = (await db().query<FilaA & { ampliable: boolean }>(`select ${COLS}, coalesce(${AMPLIABLE_SQL}, false) as ampliable from help_requests h join operations o on o.id = h.operation_id where h.operation_id = $1::bigint and h.user_id = $2`, [o.id, userId])).rows[0];
@@ -242,7 +242,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   if (garantia?.dia) garantia.diaL = (await import("./planes")).diaLargo(garantia.dia);
   const { ampliable, ...sola } = a ?? { ampliable: false };
   const pideRevision = !!mes && a?.status === "answered" && a.decision === "ok" && a.wants === "devolver" && !(await salioAlgo(a.id, !!a.ampliada));
-  return conGarantia({ rubro, mes: mesParaVer(mes), pideRevision, plan: o.plan && !conDep ? { nadie: o.detalle === "noshow", repuesta: o.repuesta } : null, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle, o.nadie).filter((m) => m !== "dep" || !falto || conDep), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), garantia,
+  return conGarantia({ tz: o.tz, tzYo: o.tzYo, rubro, mes: mesParaVer(mes), pideRevision, plan: o.plan && !conDep ? { nadie: o.detalle === "noshow", repuesta: o.repuesta } : null, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle, o.nadie).filter((m) => m !== "dep" || !falto || conDep), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), garantia,
     plazoH: a && !ampliable ? a.plazoH : await horasAyudaAhora(o.biz), ...(o.nadie && a?.reason !== "noatendio" && !a?.ampliada ? { nadie: true as const } : {}), ...(o.una ? { una: true } : {}), ...(o.caso ? { meses: await valor("pro_ayuda_meses") } : {}), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) }, o.id, userId, o.reciente); // HGR-4 · la garantía viva abre el reclamo
 }
 

@@ -32,12 +32,14 @@ type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 import { usd as dinero } from "@/lib/dinero-comun";
+import { fechaConSigla, type Zonas } from "@/lib/zona";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
-const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
+const horaZ = (t: number | undefined, z: Zonas) => (t ? fechaConSigla(t, false, z.tz, { hour: "numeric", minute: "2-digit" }, z.yo) : "");
 const DS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 const MS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo = false, dib = null }: { dib?: ReactNode /* cliente.limpio: el dibujo del estado; sin él, la pantalla de siempre */; bajo?: boolean; franja?: ReactNode; enLugar?: boolean; x: ViajeVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function ViajeEstado({ z, x, es, pago, enLugar = false, franja = null, bajo = false, dib = null }: { z: Zonas; dib?: ReactNode /* cliente.limpio: el dibujo del estado; sin él, la pantalla de siempre */; bajo?: boolean; franja?: ReactNode; enLugar?: boolean; x: ViajeVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+  const hora = (t: number | undefined) => horaZ(t, z);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(lineaTrans([x.k]));
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
@@ -99,7 +101,7 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
     done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : cobroL || conNegocio)],
   };
   const cajaK = x.k === "caja", cotK = x.k === "cotiza", P = x.precio;
-  const venceL = P ? new Date(P.vence).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const venceL = P ? fechaConSigla(P.vence, es, z.tz, { weekday: "short", hour: "numeric", minute: "2-digit" }, z.yo) : "";
   if (cotK) {
     H.pending = x.detalle === "precio" && P ? ["dollar", "bg-action/10", "var(--tl-action)", E2("PRECIO CERRADO", "FIXED PRICE"), dinero(P.cents), E2(`Incluye: ${P.inc ?? ""}. Nada se agrega ese día. Vale hasta el ${venceL}`, `Includes: ${P.inc ?? ""}. Nothing is added that day. Valid until ${venceL}`)]
       : ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, E2("Te mandan el precio cerrado con tus fotos. No se cobra nada hasta que lo aceptes.", "They send the fixed price from your photos. Nothing is charged until you accept it.")];

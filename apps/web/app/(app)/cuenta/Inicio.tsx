@@ -21,16 +21,16 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocios, sanciones, borrar, com, soporte, repartir = false, puesto = null, turnos = false, dib, negs = {}, tarjetas = null }: {
+export function Inicio({ tz, es, yo, r, dirs, ciudad, nick, nombre, negocios, sanciones, borrar, com, soporte, repartir = false, puesto = null, turnos = false, dib, negs = {}, tarjetas = null }: {
   dib?: Partial<Record<"pedidos" | "citas" | "boletos" | "guardados" | "resenas" | "empleos" | "mensajes" | "cotizaciones" | "apoyo" | "moto" | "taller", ReactNode>>; negs?: Record<string, { n: string; f: string | null }>; tarjetas?: number | null; // las ilustraciones del dibujo nuevo (solo con cliente.limpio)
   puesto?: { n: number; pendientes: number } | null;
-  es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocios: NegocioMenu[];
+  tz: string; es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocios: NegocioMenu[];
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
   soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean; turnos?: boolean;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
-  const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" });
+  const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: tz });
   const salir = useSalir(es, ui);
   const limpio = useLimpio(), u = useRotulo(), ahora = useAhora();
   const c = r.cnt, city = ciudad ?? "Hazleton, PA";

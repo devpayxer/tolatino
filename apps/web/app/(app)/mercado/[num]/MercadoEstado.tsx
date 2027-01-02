@@ -32,6 +32,7 @@ import { ContactoRepartidor } from "@/app/_llamada/ContactoRepartidor";
 import { usd as money } from "@/lib/dinero-comun";
 import type { AlcoholDelPedido } from "@/lib/alcohol-pedido";
 import { alcoholSinEntregar, AvisoEstadoAlcohol, PasosAlcoholNoEntregado, resumenAlcohol } from "../../pago/EstadoAlcohol";
+import { fechaConSigla, type Zonas } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,7 +40,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null, bajo = false, drive = null, sinCobro = false }: { sinCobro?: boolean /* el banco ya soltó lo retenido: primero otra tarjeta */; drive?: DriveVista | null; bajo?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
+export function MercadoEstado({ z, v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null, bajo = false, drive = null, sinCobro = false }: { z: Zonas; sinCobro?: boolean /* el banco ya soltó lo retenido: primero otra tarjeta */; drive?: DriveVista | null; bajo?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [cx, setCx] = useState(false); // CAT-7 · cancelar pregunta antes, como en mayoreo, citas y apartados
@@ -60,8 +61,8 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     if ("cambio" in r && r.cambio) refrescar(router); // S-48 · cambió lo que veía: la pantalla trae el total de ahora y la persona decide otra vez
     setError(es ? r.msg.es : r.msg.en);
   };
-  const TZ = "America/New_York", cuando = new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(v.cuando)).replace(/\./g, "");
-  const horaDe = (x: string) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(x));
+  const cuando = fechaConSigla(v.cuando, es, z.tz, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, z.yo).replace(/\./g, "");
+  const horaDe = (x: string) => fechaConSigla(x, false, z.tz, { hour: "numeric", minute: "2-digit" }, z.yo);
   const hacer = async (f: () => Promise<{ ok: true; mensaje?: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } }>, ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await f().catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));

@@ -7,6 +7,7 @@ import { RentaEstado } from "./RentaEstado";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { titulo } from "@/lib/titulo";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu renta · To'Latino", "Your rental · To'Latino");
@@ -19,5 +20,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!r) notFound();
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <RentaEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={false} es={lang === "es"} />} r={r} es={lang === "es"} pago={pago} />;
+  return <RentaEstado z={await zonasDeOperacion(num, u.id)} franja={<FranjaSeFue persona={u.id} numero={num} cancela={false} es={lang === "es"} />} r={r} es={lang === "es"} pago={pago} />;
 }

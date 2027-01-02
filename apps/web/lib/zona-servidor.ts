@@ -6,3 +6,7 @@ import { ZONA_CASA } from "./zona";
 type Z = { z: string };
 export const zonaDePersona = async (userId: string | null | undefined) => (userId ? (await db().query<Z>(`select zona_persona($1::uuid) as z`, [userId])).rows[0]?.z ?? ZONA_CASA : ZONA_CASA);
 export const zonaDeNegocio = async (negocio: string | null | undefined) => (negocio ? (await db().query<Z>(`select zona_negocio($1) as z`, [negocio])).rows[0]?.z ?? ZONA_CASA : ZONA_CASA);
+
+/* Las dos zonas de una operación (pedido, renta, viaje…): la del lugar y la de la ciudad de quien la mira. */
+export const zonasDeOperacion = async (numero: string, userId: string): Promise<import("./zona").Zonas> =>
+  (await db().query<import("./zona").Zonas>(`select c.timezone as tz, zona_persona($2::uuid) as yo from operations o join cities c on c.id = o.city_id where o.number = $1`, [numero, userId])).rows[0] ?? { tz: ZONA_CASA, yo: ZONA_CASA };

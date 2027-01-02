@@ -34,6 +34,7 @@ const { Icon, Button, Chip, OrderTracker } = UI as unknown as Record<N, Componen
 import { CampoDinero } from "@tolatino/ui";
 import { usd as dinero, cajaDinero, LIM_NUM } from "@/lib/dinero-comun";
 import { precioCitaL } from "@/lib/oficios-texto";
+import { fechaConSigla } from "@/lib/zona";
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
@@ -165,7 +166,7 @@ export function AyudaCita({ c, v, es, estaba = false, limpio = false }: { limpio
     : rub === "hogar" ? E2("Solo se devuelve lo que se cobró de más o lo que el negocio acepte. La solicitud no borra tu reseña.", "Only what was overcharged or what the business agrees to is refunded. The request does not remove your review.")
     : rub === "auto" ? E2("Nada se hace ni se cobra sin tu OK.", "Nothing is done or charged without your OK.") : c.st === "cx" ? "" : E2("Lo que pagas es el precio publicado.", "You pay the posted price.");
   const svcT = es ? c.svc.es : c.svc.en || c.svc.es;
-  const hora = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "").toUpperCase() : "");
+  const hora = (iso: string | null) => (iso ? fechaConSigla(iso, es, v.tz, { hour: "numeric", minute: "2-digit" }, v.tzYo).replace(/\./g, "").toUpperCase() : "");
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
 
   const cabeza = (sub: string) => (
@@ -204,7 +205,7 @@ export function AyudaCita({ c, v, es, estaba = false, limpio = false }: { limpio
   );
 
   // ── Estado de la solicitud (APP-NEG-CITA-AYUDA-ESTADO) ──
-  const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM") : "");
+  const fecha = (iso: string | null) => (iso ? fechaConSigla(iso, es, v.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, v.tzYo).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM") : "");
   const etiqueta = (k: MotivoCita) => { if (k === "nollego" && rub === "hogar") return E2("Sí estaba en casa", "I was home"); const x = RSN.find((y) => y[0] === k), y = AB[k]; return x ? (es ? x[1] : x[2]) : y ?? motivoAyuda(E2, k, rub); };
   if (v.a && !(amp && v.ampliar)) {
     const a = v.a, sol1 = SOL.find((s) => s[0] === a.wants), ac = a.acuerdo, rebaja = !!ac || media;
