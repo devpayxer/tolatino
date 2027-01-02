@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const RD = 'apps/web/lib/repartidor-dinero.ts', MB = 'apps/web/lib/mandao-barrido.ts', MC = 'apps/web/lib/mandao-cliente.ts', O = 'apps/web/lib/repartidor-ofertas.ts',
   LI = 'apps/web/lib/link-ip.ts', LK = 'apps/web/app/envio/[token]/acciones.ts', CF = 'apps/web/lib/config.ts', AY = 'docs/ayuda/link-de-entrega.md',
-  MIG = 'packages/db/migrations/0297_link_confirmar_tope_dia.sql', RA = 'apps/web/lib/repartidor-admin.ts';
+  MIG = 'packages/db/migrations/0297_link_confirmar_tope_dia.sql', MIG2 = 'packages/db/migrations/1528_el_dia_del_lugar.sql', MIG270 = 'packages/db/migrations/0270_envios_mandao_tramos.sql', RA = 'apps/web/lib/repartidor-admin.ts';
 // [guardián, archivo, texto, defecto, qué es, debe caer]
 const casos = [
   // (1) Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado, y nunca dentro de una transacción.
@@ -37,10 +37,13 @@ const casos = [
   ['linkConfirmarTopeDia', LI, 'ok === null ? null : false', 'false', 'linkConfirmarPasa no distingue el link muerto del tope', true],
   ['linkConfirmarTopeDia', LI, '    return false;\n  }\n}\nexport const ESPERA_DIA', '    return true;\n  }\n}\nexport const ESPERA_DIA', 'sin base, el tope del día se abre', true],
   ['linkConfirmarTopeDia', LI, '[createHash("sha256").update(String(token)).digest("hex")]', '[String(token)]', 'a la base va el token en claro', true],
-  ['linkConfirmarTopeDia', MIG, "  return n <= cfg_int('link_confirmar_dia');", '  return true;', 'la base cuenta pero no compara con Configuración', true],
-  ['linkConfirmarTopeDia', MIG, "declare d date := (now() at time zone 'America/New_York')::date; n integer;", 'declare d date := now()::date; n integer;', 'el día del servidor (UTC), no el de las ciudades', true],
-  ['linkConfirmarTopeDia', MIG, 'confirm_n = case when k.confirm_day = d then k.confirm_n + 1 else 1 end', 'confirm_n = k.confirm_n + 1', 'el día nuevo no vuelve a empezar', true],
-  ['linkConfirmarTopeDia', MIG, ' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null\n', ' and k.revoked_at is null\n', 'cuenta (y escribe) en un link vencido o ya usado', true],
+  ['linkConfirmarTopeDia', MIG2, "  return n <= cfg_int('link_confirmar_dia');", '  return true;', 'la base cuenta pero no compara con Configuración', true],
+  ['linkConfirmarTopeDia', MIG2, 'hoy_en_ciudad(k.city_id) then', 'current_date then', 'el día del servidor, no el de la ciudad del envío', true],
+  ['linkConfirmarTopeDia', MIG2, 'confirm_n = case when k.confirm_day = hoy_en_ciudad(k.city_id) then k.confirm_n + 1 else 1 end', 'confirm_n = k.confirm_n + 1', 'el día nuevo no vuelve a empezar', true],
+  ['linkConfirmarTopeDia', MIG2, ' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null\n', ' and k.revoked_at is null\n', 'cuenta (y escribe) en un link vencido o ya usado', true],
+  ['linkConfirmarTopeDia', MIG2, 'confirm_day = hoy_en_ciudad(k.city_id)\n', "confirm_day = (now() at time zone 'America/New_York')::date\n", 'el día vuelve a ser el del Este escrito a mano', true],
+  ['linkConfirmarTopeDia', MIG270, '    new.city_id := (select city_id from shipments where operation_id = new.operation_id);\n    new.created_at := now();\n    if new.expires_at', '    new.created_at := now();\n    if new.expires_at', 'el link nace diciendo otra ciudad que la de su envío', true],
+  ['linkConfirmarTopeDia', MIG270, '  if (new.operation_id, new.city_id, new.role, new.party_id, new.token_hash, new.created_by, new.created_at)\n     is distinct from (old.operation_id, old.city_id, old.role,', '  if (new.operation_id, new.role, new.party_id, new.token_hash, new.created_by, new.created_at)\n     is distinct from (old.operation_id, old.role,', 'la ciudad de un link ya creado se puede cambiar (el tope volvería a 1)', true],
   ['linkConfirmarTopeDia', MIG, '  new.confirm_n := 0;\n', '', 'el link nace con los intentos que mande quien lo inserta', true],
   ['linkConfirmarTopeDia', MIG, "('link_confirmar_dia', 5, 200, 30,", "('link_confirmar_dia', 5, 99999, 30,", 'el tope de Configuración sin límite', true],
   ['linkConfirmarTopeDia', CF, '  | "link_confirmar_dia";', ';', 'la clave fuera de config.ts', true],

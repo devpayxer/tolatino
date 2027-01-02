@@ -73,8 +73,8 @@ Lo ves igual en el teléfono y en la computadora.
   /64) en `link_ip_counts`, que se purga a las 2 horas (barrido «linksConexion»). La IP es la de nginx (X-Real-IP = CF-Connecting-IP solo desde los rangos
   de Cloudflare). Sin IP (sin nginx delante: desarrollo) no hay tope por conexión; en producción, una petición sin IP comparte una sola huella («sin-ip») y su tope. Guardián `linkTopePorConexion`.
 - 9w-12k1: la IP del tope sale **solo de X-Real-IP** (`ipReal`): nunca de X-Forwarded-For, cuyo primer valor lo escribe quien pide. Y «Confirmar» tiene **tope por
-  link y día** (`link_confirmar_dia`, 30 de fábrica, 5–200, Configuración › Repartidor): lo cuenta la base en la fila del link (`link_confirmar_pasa`, 0297;
-  `shipment_links.confirm_day/confirm_n`, el día de Nueva York), no se purga y no guarda nada de una persona. Si la base no responde, no confirma. Guardián
+  link y día** (`link_confirmar_dia`, 30 de fábrica, 5–200, Configuración › Repartidor): lo cuenta la base en la fila del link (`link_confirmar_pasa`, 1528;
+  `shipment_links.confirm_day/confirm_n`, el día de la ciudad del envío), no se purga y no guarda nada de una persona. Si la base no responde, no confirma. Guardián
   `linkConfirmarTopeDia`.
 
 ## English

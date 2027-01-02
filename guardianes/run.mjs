@@ -36658,7 +36658,7 @@ const guardianes = {
 
   /* 5 dic (9w-12k1; LAUNCH «actuarLink podría usar el tope del día») · linkConfirmarTopeDia: «Confirmar» del link de la otra persona cotiza en el servidor; además
      del tope por minuto (rate_counters, que se purga a los 10 minutos) y del de la conexión, hay un tope POR LINK Y DÍA que no se purga. (1) La base lo cuenta
-     en la fila del link (link_confirmar_pasa, 0297: una sola sentencia, el día de Nueva York, solo un link vivo de la otra persona sin la acción hecha, contra
+     en la fila del link (link_confirmar_pasa, 1528: una sola sentencia, el día de la ciudad del envío, solo un link vivo de la otra persona sin la acción hecha, contra
      Configuración › link_confirmar_dia con sus límites) y el link nace en 0 (shipment_links_confirmar_nace). (2) lib/link-ip.ts › linkConfirmarPasa: por la
      huella del token (nunca el token), cerrado si la base no responde. (3) lkConfirmar lo pregunta DESPUÉS de saber que el link es de este teléfono y antes de
      actuarLink. (4) Su clave en config.ts y su línea en docs/ayuda (ES/EN). Al revés: alreves9w12k1. */
@@ -36667,9 +36667,13 @@ const guardianes = {
     for (const f of [LI, K, CF, AY]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const p = ultimaFn("link_confirmar_pasa").replace(/--.*$/gm, ""), n = ultimaFn("shipment_links_confirmar_nace").replace(/--.*$/gm, "");
     if (!p) return falla(G, MIG, 0, "falta link_confirmar_pasa");
-    if (!/d date := \(now\(\) at time zone 'America\/New_York'\)::date/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: el día de Nueva York");
-    if (!/update shipment_links k set confirm_n = case when k\.confirm_day = d then k\.confirm_n \+ 1 else 1 end, confirm_day = d\s+where k\.token_hash = p_hash and k\.role = 'counterpart' and k\.revoked_at is null and k\.expires_at > now\(\) and k\.acted_at is null\s+returning k\.confirm_n into n;/.test(p))
+    if (/New_York|current_date|current_timestamp|localtimestamp|now\(\)::date|now\(\) at time zone/.test(p) || (p.match(/\bhoy_en_ciudad\(/g) ?? []).length !== 2) falla(G, MIG, 0, "link_confirmar_pasa: el día de la ciudad del envío (hoy_en_ciudad(k.city_id)), nunca uno escrito a mano ni el del servidor");
+    if (!/update shipment_links k set confirm_n = case when k\.confirm_day = hoy_en_ciudad\(k\.city_id\) then k\.confirm_n \+ 1 else 1 end, confirm_day = hoy_en_ciudad\(k\.city_id\)\s+where k\.token_hash = p_hash and k\.role = 'counterpart' and k\.revoked_at is null and k\.expires_at > now\(\) and k\.acted_at is null\s+returning k\.confirm_n into n;/.test(p))
       falla(G, MIG, 0, "link_confirmar_pasa: suma en UNA sentencia (el día nuevo vuelve a 1), solo un link vivo de la otra persona y sin la acción hecha");
+    const la = ultimaFn("shipment_links_antes").replace(/--.*$/gm, ""), hc = ultimaFn("hoy_en_ciudad").replace(/--.*$/gm, "");
+    if (!/new\.city_id := \(select city_id from shipments where operation_id = new\.operation_id\);/.test(la)
+      || !/\(new\.operation_id, new\.city_id,[^)]*\)\s+is distinct from \(old\.operation_id, old\.city_id,/.test(la)) falla(G, MIG, 0, "shipment_links_antes: la ciudad del link es la de su envío y no se edita");
+    if (!/select \(now\(\) at time zone coalesce\(\(select c\.timezone from cities c where c\.id = p_city\), 'America\/New_York'\)\)::date/.test(hc)) falla(G, MIG, 0, "hoy_en_ciudad: el día sale de cities.timezone");
     if (!/if n is null then return null; end if;\s+return n <= cfg_int\('link_confirmar_dia'\);/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: contra Configuración (link_confirmar_dia); un link que no cuenta, no pasa");
     if (!/new\.confirm_day := null;\s+new\.confirm_n := 0;/.test(n)) falla(G, MIG, 0, "shipment_links_confirmar_nace: el link nace sin intentos");
     const k = catalogoConfig().find((x) => x.k === "link_confirmar_dia");
