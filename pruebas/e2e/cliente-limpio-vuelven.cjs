@@ -4,6 +4,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { entrarComo, telLibre } = require('../lib/negocio-nuevo.cjs');
+const { hidratado } = require('../lib/hidratado.cjs');
 const { execSync } = require('child_process');
 const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
@@ -52,6 +53,12 @@ const RUN = Date.now().toString(36);
       ok(true, `${w} · Ajustes: «Solo en la app»`); await ancho(p, `${w} ajustes`);
       await p.context().close();
     }
+
+    // Cambiar de pestaña no deja huella: muro → Hoy → «Conversación» → «atrás» no regresa a Hoy.
+    { const p = await pagina(390), en = (r) => p.waitForURL((u) => u.pathname === r, { timeout: 15000 });
+      await p.goto(`${B}/`); await p.goto(`${B}/comunidad`); const t = p.locator('.lc-cma button', { hasText: 'Hoy en el barrio' }); await hidratado(t); await t.click(); await en('/comunidad/hoy');
+      const c = p.locator('.lc-cmt button', { hasText: 'Conversación' }).filter({ visible: true }); await hidratado(c); await c.click(); await en('/comunidad');
+      await p.goBack(); await en('/'); ok(true, '390 · pestañas: «atrás» después de «Conversación» no regresa a Hoy'); await p.context().close(); }
 
     // La campana con «99+»: el número no tapa el dibujo ni se sale de la cabecera.
     sql(`insert into notifications (user_id, city_id, tpl, title, body) select '${uid}', 'hzl', 'ord_ok', 'Aviso ' || i, 'Cuerpo' from generate_series(1, 120) i`);

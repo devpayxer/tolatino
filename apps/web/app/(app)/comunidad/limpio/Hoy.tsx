@@ -56,7 +56,7 @@ export function HoyVecinoVista({ es, yo, ciudad, cat, d, nuevos, tx, vende, dib 
   const ui = useComUi(yo), router = useRouter();
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-HOY" titulo={es ? "Hoy en el barrio" : "Today nearby"} aside={false}>
-      <Pestanas es={es} al={() => router.push("/comunidad")} />
+      <Pestanas es={es} al={() => volverA(router, "/comunidad")} />
       <CuerpoHoy vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={0} tx={tx} Vista={Cuerpo} />
       <Negocio es={es} dib={dib} />
     </Marco>);
