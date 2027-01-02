@@ -39620,7 +39620,7 @@ const guardianes = {
       "action_keys"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "legal", "alergia", "comprador", "persona_sola", "mercado", "puesto", "puesto_producto", "puesto_invitacion", "puesto_apartado", "puesto_linea", "turno"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo, legal, turno, alergia o una de los puestos)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "clientes", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "legal", "alergia", "comprador", "persona_sola", "mercado", "puesto", "puesto_producto", "puesto_invitacion", "puesto_apartado", "puesto_linea", "turno"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo, legal, turno, alergia o una de los puestos)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -39657,6 +39657,8 @@ const guardianes = {
       // sillas_cobro_estado). Comparación cerrada.
       // Seguridad · S-02 · la cuenta de cobro del negocio (0467): el negocio que declara, lo suyo; comparación cerrada; lee y escribe igual.
       negocio: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      // 2 ene (1524) · las notas de clientes: la persona que declara, si hoy lleva «Clientes» en ese negocio; más estrecha que «negocio».
+      clientes: new RegExp(`^${VT} or coalesce\\(atiende_clientes\\(business_id, ${US}\\), false\\)\\)$`),
       // Seguridad · S-02 (0471) · los cobros: la persona que paga y el negocio que cobra, las dos comparaciones cerradas; lee y escribe igual.
       pago: new RegExp(`^${VT} or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
       silla: new RegExp(`^${VT} or exists \\(select 1 from business_members m where m\\.id = member_payout_accounts\\.member_id and coalesce\\(m\\.user_id = ${US}, false\\)\\)\\)$`),

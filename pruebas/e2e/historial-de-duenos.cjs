@@ -20,10 +20,10 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const v0 = await vende(ana, null);
     const NU = await persona('Nuevo'); await reclama(NU);
     ok((await q1(`select owner_user_id::text as u from businesses where id = $1`, [B])).u === NU, 'otra persona lo reclama');
-    const r = await regla(v1), k = await C.cierreDe(B, null), l = await CL.clientesDe(B, NU, {});
+    const r = await regla(v1), k = await C.cierreDe(B, NU, null), l = await CL.clientesDe(B, NU, {});
     ok((await cambios()).join() === `${DU}>${NU}`, 'el cambio queda en el historial', await cambios()); ok(r.tuvo && r.anterior && r.de === DU && r.tramo === DU && !r.hoy, 'la base sabe de quién era cada venta', r); ok(l.filas.length === 0, 'los clientes son los del dueño de hoy', l); ok(k.cierre.efectivo.local === 0, 'y el efectivo del cierre también', k.cierre.efectivo);
     { const x = await regla(v0); ok(x.anterior && x.de === DU && x.tramo === DU && !x.hoy, 'lo que se vendió sin dueño es del último que lo fue', x); }
-    const v2 = await vende(ana, NU); { const x = await regla(v2), g = await CL.clientesDe(B, NU, {}), z = await C.cierreDe(B, null); ok(!x.anterior && x.de === NU && x.hoy && g.filas.length === 1 && g.filas[0].pedidos === 1 && z.cierre.efectivo.local === (await q1(`select total_cents as t from operations where id = $1::bigint`, [v2])).t, 'lo que vende el de hoy es suyo y se ve', { x, g }); }
+    const v2 = await vende(ana, NU); { const x = await regla(v2), g = await CL.clientesDe(B, NU, {}), z = await C.cierreDe(B, NU, null); ok(!x.anterior && x.de === NU && x.hoy && g.filas.length === 1 && g.filas[0].pedidos === 1 && z.cierre.efectivo.local === (await q1(`select total_cents as t from operations where id = $1::bigint`, [v2])).t, 'lo que vende el de hoy es suyo y se ve', { x, g }); }
 
     console.log('Otra vez, y con cuenta de cobro');
     await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [B, `acct_sim_${B}b`]); await purga(NU);

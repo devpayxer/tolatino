@@ -79,9 +79,9 @@ export async function diaEmpieza(id: string, hora: number): Promise<Res> {
   if (!a) return SIN_ACCESO;
   return cambia(a, (c) => guardarDiaEmpieza(c, a.negocio.id, hora), "cierre.dia_empieza", (r) => [{ hora: r.antes }, { hora: r.v }]);
 }
-/* La nota del equipo sobre un cliente. La auditoría dice que cambió, nunca de quién ni qué dice. */
+/* La nota del equipo sobre un cliente: pide «Clientes». La auditoría dice que cambió, nunca de quién ni qué dice. */
 export async function notaCliente(id: string, cliente: string, texto: string): Promise<Res> {
-  const a = await entrar(id, "ord");
+  const a = await entrar(id, "cli");
   if (!a) return SIN_ACCESO;
   const r = await txAcceso({ negocio: a.negocio.id }, async (c) => {
     const x = await guardarNotaCliente(c, a.negocio.id, a.yo.id, cliente, texto);

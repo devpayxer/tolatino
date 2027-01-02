@@ -4,9 +4,9 @@ import type { PoolClient } from "pg";
 import { mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { dichas, partesDeRenta, type Parte } from "@/lib/equipo-partes";
+import { dichas, partesDeRenta, sinClientes, type Parte } from "@/lib/equipo-partes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { candadoEquipo, partesPedidas, ponerPartes, profesionalEspera, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
+import { candadoEquipo, conClientesGuardada, hayClientes, partesPedidas, ponerPartes, profesionalEspera, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
 import { empezarSalida, esSalida, queTiene, resolverLoSuyo, sinDevolver, soltarLoSuyo, type Hecho, type QueTiene, type Salida, terminarSalidas } from "@/lib/equipo-salida";
 import { semanaValida } from "@/lib/panel-reglas";
 import { desdeFuera } from "@/lib/puerta-aparatos";
@@ -191,10 +191,12 @@ export async function equipoPermisos(id: string, mid: string, pedidas: string[])
   if (!a) return SIN_ACCESO;
   const pide = partesPedidas(pedidas);
   if (!pide || typeof mid !== "string" || !UUID.test(mid)) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
-  let avisa = false, partes: Parte[] = pide;
+  let avisa = false, partes: Parte[] = pide, abre: string[] = pide;
   const r = await cambio(async (c) => {
     const m = exige(await puedeTocar(c, a, mid, partes, ["active", "invited"]));
     if (m.kind === "renter") partes = partesDeRenta(partes); // S-118
+    else partes = await conClientesGuardada(c, a.negocio.id, m.partes, partes);
+    abre = sinClientes(partes, await hayClientes(c, a.negocio.id)); // lo que se le dice: solo lo que hoy abre
     const antes = [...m.partes].sort();
     if (partes.some((x) => !m.partes.includes(x))) await desdeDentro(c, a);
     const igual = antes.join() === partes.join();
@@ -203,7 +205,7 @@ export async function equipoPermisos(id: string, mid: string, pedidas: string[])
     await auditar(c, a, "panel.equipo_permisos", m.id, { antes, partes });
     avisa = !igual && m.status === "active" && !!m.user_id && !m.fuera; // a quien To’Latino le quitó el acceso no se le dice que ya puede abrir
   });
-  if (r.ok && avisa) await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(mid, partes.length ? "equipo_permisos" : "equipo_sin_panel", { partes: { es: dichas(partes, (x, y) => dosIdiomas(true, x, y)), en: dichas(partes, (x, y) => dosIdiomas(false, x, y)) } });
+  if (r.ok && avisa) await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(mid, abre.length ? "equipo_permisos" : "equipo_sin_panel", { partes: { es: dichas(abre, (x, y) => dosIdiomas(true, x, y)), en: dichas(abre, (x, y) => dosIdiomas(false, x, y)) } });
   return r;
 }
 
