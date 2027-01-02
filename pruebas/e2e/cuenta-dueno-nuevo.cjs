@@ -147,9 +147,11 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     ok(fp(cxp) === 2000 && fp(cxe) === 5000, `al cancelar, el nuevo ve cuánto se devuelve de lo suyo; el equipo, todo, menos los $1 que ya volvieron (${fp(cxp)}, ${fp(cxe)})`);
     await crudo(async (k) => { await k.query(`delete from refunds where payment_id = $1::bigint`, [deA.p]); await k.query(`delete from event_cancellations where id = $1::bigint`, [cx]); });
     const DI = cargarApp('apps/web/lib/disputas.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': AV }); mando.length = 0;
-    await DI.avisarDisputa({ id: '1', biz: id, op: deA.op }, 100); await DI.avisarCierreDisputa({ id: '1', biz: id, op: deA.op, st: 'lost' });
-    const deBop = (await q1(`select id::text from operations where business_id = $1 and kind = 'tickets' and total_cents = 700`, [id])).id; await DI.avisarDisputa({ id: '2', biz: id, op: deBop }, 700);
-    ok(mando.map(([u, t]) => `${u === uA ? 'A' : u}:${t}`).join() === 'A:biz_dispute_antes,A:biz_dispute_end_antes,negocio:biz_dispute', 'la disputa de un boleto se le dice a quien lo vendió');
+    const disputa = (op) => crudo(async (k) => (await k.query(`insert into disputes (payment_id, operation_id, stripe_dispute_id, amount_cents, status) select id, operation_id, $2, 100, 'needs_response' from payments where operation_id = $1::bigint limit 1 returning id::text`, [op, `dp_cdn_${hex()}`])).rows[0].id);
+    const dA = await disputa(deA.op); await DI.avisarDisputa({ id: dA, biz: id, op: deA.op }, 100); await DI.avisarCierreDisputa({ id: dA, biz: id, op: deA.op, st: 'lost' });
+    const deBop = (await q1(`select id::text from operations where business_id = $1 and kind = 'tickets' and total_cents = 700`, [id])).id; const dB = await disputa(deBop); await DI.avisarDisputa({ id: dB, biz: id, op: deBop }, 700);
+    ok(mando.map(([u, t]) => `${u === uA ? 'A' : u}:${t}`).join() === 'A:biz_dispute_antes,A:biz_dispute_end_antes,negocio:biz_dispute', `la disputa de un boleto se le dice a quien lo vendió (${mando.map(([u, t]) => `${u === uA ? 'A' : u}:${t}`).join()})`);
+    await crudo((k) => k.query(`delete from disputes where id = any($1::bigint[])`, [[dA, dB]]));
     mando.length = 0; await crudo((k) => k.query(`insert into event_changes (event_id, event_date_id, city_id, kind, before, after, by_kind, at) select event_id, id, city_id, 'moved', '{"dia":"2026-12-01","h0":1200}'::jsonb, '{"dia":"2026-12-05","h0":1200}'::jsonb, 'business', now() - interval '3 minutes' from event_dates where id = $1::bigint`, [futura.f]));
     await EC.barrerCancelaciones(); ok(mando.filter(([u, t]) => u === uA && t === 'evt_movido_antes').length === 1, 'si se mueve la fecha, quien vendió antes sabe que su pago espera');
     const SP = cargarApp('apps/web/lib/su-persona.ts', { 'apps/web/lib/db.ts': D });
