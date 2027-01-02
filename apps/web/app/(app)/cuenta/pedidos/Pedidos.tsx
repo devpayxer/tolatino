@@ -21,6 +21,7 @@ import { comoSePago } from "@/lib/como-se-pago";
 import { diaTexto } from "@/lib/encargos-comun";
 import { useLimpio, useRotulo } from "../limpio/Interruptor";
 import type { ReactNode } from "react";
+import { useRepetir } from "./repetir";
 export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] => {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return st === "curso" ? [E2("EN CURSO", "IN PROGRESS"), "action"] : st === "camino" ? [E2("EN CAMINO", "ON THE WAY"), "action"] : st === "dev" ? [E2("DEVUELTO A LA TIENDA", "RETURNED TO STORE"), "neutral"] : st === "hecho" ? (mode === "delivery" ? [E2("ENTREGADO", "DELIVERED"), "signal"] : [E2("RECOGIDO", "PICKED UP"), "signal"])
@@ -30,7 +31,9 @@ export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] 
 export function Pedidos({ dib, puestos = [], medidas = [], semanas = [], d, f, es, yo, pagina, apartados = [] }: { dib?: ReactNode; puestos?: ApartadoCliente[]; medidas?: MedidaMia[] /* C-7c · los pedidos de precio que siguen abiertos */; semanas?: Awaited<ReturnType<typeof misSemanas>> /* C-10 · sus planes de comida por semana */; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const u = useRotulo(), limpio = useLimpio(), ahora = useAhora();
-  const router = useRouter(), ui = useCuentaUi();
+  const router = useRouter(), ui = useCuentaUi(), rep = useRepetir(es, ui.toast);
+  // R1 · Con el dibujo nuevo, «Volver a pedir» arma el carrito de hoy; si no (o con comida.repetir apagado), abre el menú como siempre. Lo del mercado no es de este motor.
+  const otraVez = (o: MiPedido) => { const hoy = () => router.push(`/n/${o.biz}?tab=menu`); if (limpio && !o.merc) void rep.repite(o.num, hoy); else hoy(); };
   const ir = (q: string) => router.push("/cuenta/pedidos" + q);
   const B: Bloque[] = [];
   B.push({ type: "chips", items: ([["todo", E2("Todos", "All")], ["curso", E2("En curso", "In progress")], ["hechos", E2("Entregados", "Completed")], ["cx", E2("Cancelados", "Canceled")]] as [FiltroPed, string][])
@@ -86,7 +89,7 @@ export function Pedidos({ dib, puestos = [], medidas = [], semanas = [], d, f, e
         s: u(`#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : E2("PARA RECOGER", "PICKUP")} · ${o.para && o.otro ? E2(`PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`),
         x: items.length ? `${items.slice(0, 2).join(", ")}${items.length > 2 ? E2(` y ${items.length - 2} más`, ` and ${items.length - 2} more`) : ""}` : "",
         v: money(o.merc && o.cobro.cob > 0 ? (o.may ? o.cobro.cob : o.cobro.cob - o.cobro.dev) : o.real ?? o.total) /* lo del mercado se cobra por lo que pesó: cobrado, lo neto; pesado, lo real; si no, el estimado */, vs: comoSePago({ c: o.cobro, pm: o.pm, en: vivo ? "vivo" : cx ? "cerrado" : "hecho", delivery: o.mode === "delivery", porPeso: o.merc && o.real === null, encargoAceptado: !!o.para && o.aceptado }, E2), chev: true, on: () => router.push(o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`),
-        acts: o.st === "hecho" ? [[E2("Volver a pedir", "Order again"), "secondary", () => router.push(`/n/${o.biz}?tab=menu`)], ...(!o.rev ? [[E2("Escribir reseña", "Write review"), "primary", () => router.push(`/n/${o.biz}/resena?pedido=${o.num}`)] as [string, string, () => void]] : [])] : undefined,
+        acts: o.st === "hecho" ? [[E2("Volver a pedir", "Order again"), "secondary", () => otraVez(o)], ...(!o.rev ? [[E2("Escribir reseña", "Write review"), "primary", () => router.push(`/n/${o.biz}/resena?pedido=${o.num}`)] as [string, string, () => void]] : [])] : undefined,
       };
     }) });
   }
@@ -120,7 +123,7 @@ export function Pedidos({ dib, puestos = [], medidas = [], semanas = [], d, f, e
       ...puestos.map((a): Fila => ({ key: a.numero, ph: null, ini: a.puesto.nombre.slice(0, 1), t: a.lineas.map((l) => `${l.q} ${nm(l.nombre)}`).join(", "), lin: [`${a.puesto.nombre}, ${a.negocio.nombre}`], tag: [nm(ESTADOS[a.estado]), a.estado === "aceptado" ? "signal" : a.estado === "pendiente" ? "action" : ""],
         pie: [nm(a.dia), usd2(a.total)], pago: E2("pagas en el puesto", "you pay at the stall"), chev: true, on: () => router.push(`/puesto/apartado/${a.numero}`) })),
     ] });
-    return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s="" blocks={L} yo={yo} ui={ui} />;
+    return <><Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s="" blocks={L} yo={yo} ui={ui} />{rep.hoja}</>;
   }
   return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s={`${d.n.todo}${d.n.todo === 1 ? E2(" PEDIDO · RECIBO Y ESTADO", " ORDER · RECEIPT AND STATUS") : E2(" PEDIDOS · RECIBOS Y ESTADO", " ORDERS · RECEIPTS AND STATUS")}`} blocks={B} yo={yo} ui={ui} />;
 }

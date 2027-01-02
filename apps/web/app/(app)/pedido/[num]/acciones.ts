@@ -1,6 +1,8 @@
 "use server";
 import { avisarNegocio } from "@/lib/avisos";
 import { mismoOrigen, yo } from "@/lib/cuenta";
+import { idioma } from "@/lib/idioma";
+import { repetirPedido } from "@/lib/repetir-pedido";
 import { aprobarCambioCliente, cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
 import { avisarAyuda, pedirAyuda, pedirRevisionAyuda, type AyudaIn } from "@/lib/ayuda";
 
@@ -47,6 +49,14 @@ export async function lineasDelPedido(numero: string) {
   const u = await yo();
   if (!u || !/^\d{1,12}$/.test(String(numero))) return [];
   return lineasComoCarrito(u.id, String(numero));
+}
+
+/* R1 · «Volver a pedir» con el dibujo nuevo: el carrito con los precios de hoy y lo que cambió (lib/repetir-pedido.ts, que solo responde por un pedido de quien pregunta). No guarda ni cobra nada. */
+export async function repetirElPedido(numero: string): ReturnType<typeof repetirPedido> {
+  const no = { ok: false as const, msg: { es: "Ese pedido no se puede repetir.", en: "That order can’t be repeated." } };
+  if (!(await mismoOrigen())) return no;
+  const u = await yo();
+  return u ? repetirPedido(u.id, String(numero ?? ""), await idioma()) : no;
 }
 
 /* P-2 · «Volver a pedir» un encargo: qué productos hay que personalizar otra vez (lineasDelPedido no los copia). null = ninguno. */

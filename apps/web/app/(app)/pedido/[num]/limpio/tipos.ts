@@ -5,6 +5,7 @@ import type { TardeCliente } from "@/lib/pedido-tarde-comun";
 import type { PedidoVista } from "@/lib/pedir";
 import type { Peticion } from "@/lib/alergia-pedido";
 import type { AlcoholDelPedido } from "@/lib/alcohol-pedido";
+import type { RecibeVista } from "@/lib/recibe-otra";
 
 type Aviso = { t: string; boton: string; href: string };
 /* Lo que Pedido.tsx le da a la vista nueva: todo ya decidido y dicho; la vista no calcula nada. */
@@ -16,5 +17,7 @@ export type DatosPedido = { calle: string | null; /* a dónde va, ya leída por 
   cambio: { hasta: string | null; ocupado: boolean; error: string | null; aprobar: () => void } | null;
   mapa: boolean; contacto: { chat: string | null; llamar: boolean } | null; drive: DriveVista | null; entrega: PedidoVista["entrega"]; apertura: boolean;
   ayuda: { a: Ayuda | null; puede: boolean } | null; luego: boolean; cancela: { l: string; d: string } | null; yaNo: boolean; sinCopiar: string | null;
+  /* Lo del pedido de comida (Camino.tsx): el título de siempre, qué pasó si se cerró (sin el dinero), quién lo recibe si es para otra persona y mi nombre para enseñar al personal. */
+  camino: { titulo: string; que: string; recibe: RecibeVista | null; persona: string; tz: string | null };
   volver: () => void; ve: (href: string) => void; llamar: (() => void) | null; otraVez: () => void;
 };
