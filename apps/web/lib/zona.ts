@@ -58,6 +58,10 @@ export function desfaseMin(t: string | number | Date, tz: string | null | undefi
 export function sigla(t: string | number | Date, tz: string | null | undefined, respectoA: string = ZONA_CASA): string {
   if ((typeof t === "string" && SOLO_FECHA.test(t)) || Number.isNaN(new Date(t).getTime())) return "";
   if (desfaseMin(t, tz) === desfaseMin(t, respectoA)) return "";
+  return nombreZona(t, tz);
+}
+/* El nombre corto del reloj de un lugar a esa hora, sin comparar: para quien no se sabe en qué reloj vive. */
+export function nombreZona(t: string | number | Date, tz: string | null | undefined): string {
   return formato("en-US", { timeZone: zonaBuena(tz), timeZoneName: "short" }).formatToParts(new Date(t)).find((x) => x.type === "timeZoneName")?.value ?? "";
 }
 /* fechaEn con su sigla detrás cuando hace falta: «3:00 PM PST». Para el Super Admin, que ve sitios de varias zonas. */
@@ -68,6 +72,15 @@ export function fechaConSigla(t: string | number | Date, es: boolean, tz: string
 
 /* Una hora YA escrita («4:00 PM»): le pone detrás la sigla `s` (de `sigla`), una sola vez. Sin sigla o sin texto, igual. */
 export const pegaSigla = <T extends string | null | undefined>(h: T, s: string): T => (h && s && !h.endsWith(` ${s}`) ? (`${h} ${s}` as T) : h);
+/* OA · Lo ya escrito que se manda (aviso, correo, SMS): cada hora («4:00 PM», «7 p. m.») lleva la sigla `s` detrás, una vez; donde ya hay una, no. En un rango
+   («4:00 PM – 6:00 PM», «4:00 PM a 6:00 PM») va solo al final. */
+const HORA = String.raw`\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s?(?:[AP]M\b|[ap]\.\s?m\.)`;
+const HORA_SIN_SIGLA = new RegExp(`${HORA}(?!\\s*(?:AK|[AECMPH])[SD]T\\b)(?!\\s*(?:–|-|a|to|y|and)\\s*(?:las\\s)?${HORA})`, "g");
+const SIGLA_TRAS_HORA = new RegExp(`(${HORA}) (?:AK|[AECMPH])[SD]T\\b`, "g");
+export const siglaEnTexto = (t: string, s: string): string => (s ? t.replace(HORA_SIN_SIGLA, (h) => `${h} ${s}`) : t);
+export const llevaHora = (...t: string[]): boolean => t.some((x) => siglaEnTexto(x, "X") !== x);
+export const sinSiglas = (t: string): string => t.replace(SIGLA_TRAS_HORA, "$1");
+
 /* Los plazos ({h, dias, ymd}: lib/plazo-txt › Limite) que haya dentro de lo que se le manda al cliente salen con la sigla en su hora, cuando los dos relojes no marcan lo mismo. Copia; no toca lo demás. */
 export function conSiglas<T>(valor: T, tz: string, yo: string): T {
   if (Array.isArray(valor)) return valor.map((x) => conSiglas(x, tz, yo)) as T;
@@ -95,3 +108,11 @@ export const fechaCasa = (t: string | number | Date, es: boolean, o: Intl.DateTi
 
 /* Lo que el servidor manda a una pantalla del cliente: la zona del lugar (`tz`) y la de la ciudad de la persona (`yo`), contra la que sale la sigla. */
 export type Zonas = { tz: string; yo: string };
+
+/* En cuántas partes sale (y se cobra) un SMS: GSM-7 160 caracteres (153 si va en varias); con una letra fuera de ese alfabeto, UCS-2 70 (67). */
+const GSM = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà", DOBLES = "^{}\\[~]|€";
+export function partesSms(t: string): number {
+  let n = 0;
+  for (const c of t) { if (GSM.includes(c)) n++; else if (DOBLES.includes(c)) n += 2; else return t.length <= 70 ? 1 : Math.ceil(t.length / 67); }
+  return n <= 160 ? 1 : Math.ceil(n / 153);
+}

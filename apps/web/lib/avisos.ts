@@ -32,13 +32,17 @@ const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}(\.?)/g, (_, k: strin
 });
 const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "object" && x ? (es ? x.es || x.en : x.en || x.es) : x]));
 
+/* OA · Las horas de lo que se manda, con la sigla del lugar cuando quien recibe vive con otro reloj o no se sabe (lib/zona-servidor › conSiglaDeEnvio). Un aviso nunca se pierde por esto. */
+const conSigla = (textos: string[], x: { ref?: [string, string]; negocio?: string | null; userId?: string | null }): Promise<string[]> =>
+  import("./zona-servidor").then((Z) => Z.conSiglaDeEnvio(textos, x)).catch(() => textos);
 /* 9l · El SMS de un aviso sale por EL ÚNICO CAMINO (lib/sms: sms_outbox con reintentos y estado de entrega; guardián smsConReintento). Aquí solo se
    arma el texto («To'Latino: …» y, si la plantilla lo pide, el enlace de seguimiento) y se anota el SMS en su aviso. En el sandbox el aviso sigue
    «en modo pruebas» (el simulador lleva el recorrido en sms_outbox). */
 const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
 const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo", baja: "baja" };
 async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null, fin?: { st?: string }): Promise<void> {
-  const texto = `To'Latino: ${body}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
+  const armar = (b: string) => `To'Latino: ${b}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
+  const texto = await import("./zona-servidor").then((Z) => Z.smsSinParteDeMas(armar(body))).catch(() => armar(body)); // OA · la sigla nunca le suma una parte al SMS
   const r = await enviarSms({ tel, texto, tpl, origen: { kind: tabla === "notifications" ? "aviso" : "telefono", id }, ciudad });
   // 25 nov (revisión de 90170a1) · Anotar el SMS en su aviso se intenta DOS veces: si falla, el aviso quedaría «pendiente» sin su sms_id (lib/sms solo lo
   // refleja por sms_id) aunque el SMS haya salido. Si fallan las dos, lanza (avisar lo deja en el registro; LAUNCH).
@@ -90,7 +94,10 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
     if (!r) return false;
     // 6j · El título también lleva las variables («Tus boletos para {evento}» salía con la llave escrita): guardián avisoTituloLleno.
     v = porIdioma(v, r.lang !== "en"); // AO · los valores en dos idiomas, en el de quien lo recibe
-    const es = r.lang !== "en", title = llenar(es ? r.title.es : r.title.en, v).slice(0, 120), body = llenar(es ? r.body.es : r.body.en, v).slice(0, 480);
+    const es = r.lang !== "en";
+    let title = llenar(es ? r.title.es : r.title.en, v).slice(0, 120), body = llenar(es ? r.body.es : r.body.en, v).slice(0, 480);
+    [title, body] = (await conSigla([title, body], { ref: o.ref, negocio: o.negocio ?? o.deNegocio, userId })) as [string, string];
+    title = title.slice(0, 120); body = body.slice(0, 480);
     const apagado = r.pref ? r.prefs?.[r.pref] === false : false, quiet = r.grp !== "crit" && tpl !== "biz_req" && tpl !== "biz_tarde" && r.silencio && r.prefs?.quiet !== false;
     // 5i · Grupo Comunidad (Mi cuenta › Avisos): apagado = no llega (no tiene SMS); «Un resumen al día» = se guarda para el resumen
     // (no sale en la campana hasta el resumen de la hora de Configuración; lo arma resumenComunidad en el barrido).
@@ -182,7 +189,8 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
          from notif_templates t where t.key = $1`, [tpl, o.city ?? null])).rows[0];
     if (!t?.sms) return null;
     const { cifrar, huella } = await import("./cifrado");
-    const body = llenar(o.en ? t.body.en : t.body.es, porIdioma(v, !o.en)).slice(0, 480);
+    let body = llenar(o.en ? t.body.en : t.body.es, porIdioma(v, !o.en)).slice(0, 480);
+    body = (await conSigla([body], { ref: o.ref }))[0]!.slice(0, 480); // de un teléfono sin cuenta no se sabe la ciudad: la hora va con sigla
     const st0 = t.grp !== "crit" && t.silencio ? "silencio" : MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
     const st = st0 !== "silencio" && (await enBajaSms(tel)) ? "baja" : st0;   // 7h · STOP al número de To'Latino
     const id = (await qAcceso<{ id: string }>({ sistema: "avisos" }, `insert into phone_messages (phone_enc, phone_hash, city_id, tpl, body, ref_kind, ref_id, sms_status) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id::text`,
@@ -248,6 +256,10 @@ export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en
       const com = (t.grp === "community" || t.grp === "events") && !!t.pref, dig = t.grp === "community";
       // 8c · El push de cada persona con las mismas reglas que avisar() (estadoPushSql: plantilla, crecimiento, noche, teléfonos); lo que se guarda
       // para el resumen diario no va por push (el resumen sí).
+      const tx = [llenar(t.title.es, ves).slice(0, 120), llenar(t.title.en, ven).slice(0, 120), llenar(t.body.es, ves).slice(0, 480), llenar(t.body.en, ven).slice(0, 480)];
+      const porSigla = new Map<string, { textos: string[]; ids: string[] }>(); // OA · cada quien con la sigla que le toca
+      for (const u of L.slice(i, i + 1000)) { const textos = await conSigla(tx, { ref: o.ref, negocio: o.deNegocio, userId: u }), k = textos.join("\n"); porSigla.set(k, { textos, ids: [...(porSigla.get(k)?.ids ?? []), u] }); }
+      for (const grupo of porSigla.values()) {
       const ids = (await db().query<{ id: string }>(
         `insert into notifications (user_id, city_id, tpl, title, body, href, ref_kind, ref_id, sms_status, sms_to, actor_user_id, held_digest, push_status)
          select u.id, u.home_city_id, $2, case when u.lang = 'en' then $4 else $3 end, case when u.lang = 'en' then $6 else $5 end, $7, $8, $9, 'no', null, $10::uuid,
@@ -256,8 +268,9 @@ export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en
            from users u join notif_templates tp on tp.key = $2 left join cities ci on ci.id = u.home_city_id
           where u.id = any($1::uuid[]) and not ($11 and coalesce(u.notif_prefs->>$12, '') = 'false')
          returning id::text`,
-        [L.slice(i, i + 1000), tpl, llenar(t.title.es, ves).slice(0, 120), llenar(t.title.en, ven).slice(0, 120), llenar(t.body.es, ves).slice(0, 480), llenar(t.body.en, ven).slice(0, 480), o.href ?? null, o.ref?.[0] ?? null, o.ref?.[1] ?? null, o.actor ?? null, com, t.pref ?? "", dig, await canales()])).rows;
+        [grupo.ids, tpl, ...grupo.textos.map((x, k) => x.slice(0, k < 2 ? 120 : 480)), o.href ?? null, o.ref?.[0] ?? null, o.ref?.[1] ?? null, o.actor ?? null, com, t.pref ?? "", dig, await canales()])).rows;
       await encolar(ids.map((x) => x.id));
+      }
     }
   } catch { /* un aviso nunca rompe la acción que lo dispara */ }
 }

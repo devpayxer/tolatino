@@ -21,6 +21,9 @@ type Tpl = "verify" | "receipt_order" | "receipt_table" | "receipt_pro" | "recei
 export const CORREO_PRIVADO = "privado@tolatino.invalid";
 export async function encolar(x: { userId: string | null; city?: string | null; to: string; tpl: Tpl; subject: string; html: string; text: string; ref?: [string, string]; idem?: string; privado?: boolean }): Promise<{ id: string; status: string } | null> {
   // 24 dic (1229) · Privado: a quién, el asunto y el texto van cifrados (private_enc) y las columnas de siempre, genéricas; al enviarse se vacía.
+  // OA · Las horas del correo, con la sigla del lugar cuando toca (la misma función que los avisos).
+  const [subject, text, html] = await import("../zona-servidor").then((Z) => Z.conSiglaDeEnvio([x.subject, x.text, x.html], { ref: x.ref, userId: x.userId })).catch(() => [x.subject, x.text, x.html]);
+  x = { ...x, subject: subject!, text: text!, html: html! };
   const pv = x.privado ? cifrar(JSON.stringify({ to: x.to, subject: x.subject.slice(0, 200), html: x.html, text: x.text })) : null;
   const m = modoCorreo(), st = m === "pruebas" ? "pruebas" : m === "ses" ? "pendiente" : "sin_proveedor";
   const r = (await db().query<{ id: string; status: string }>(

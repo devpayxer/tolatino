@@ -217,6 +217,10 @@ function noche(c, local, cli, enviada) {
         await ir(p, `/cita/${cita.num}`);
         await hay(p, new RegExp(`(te contesta|Si no contesta)[^.]{0,80}[AP]M ${q}`, 'i'), `cita pendiente ${v.k}: el plazo para contestar, con ${q}`);
         await foto(p, `5-cita-plazo-${v.k}`);
+        // La misma cita como visita de Hogar en su casa: «Tu visita».
+        sql(`update operations set status = 'confirmed', confirmed_at = now(), answered_at = now(), respond_by = null, details = coalesce(details, '{}'::jsonb) || '{"rubro":"hogar","dom":true}'::jsonb where number = '${cita.num}'`);
+        await ir(p, `/cita/${cita.num}`);
+        await hay(p, /Tu visita/, `visita de Hogar ${v.k}: la vista limpia dice «Tu visita»`);
       }
       // Un apartado confirmado: «Hasta el … PST».
       const apt = `A-9${String(Date.now()).slice(-7)}`;
@@ -288,6 +292,15 @@ function noche(c, local, cli, enviada) {
       await ir(p, `/pedido/${pend}`);
       await hay(p, new RegExp(`tiene hasta [^.]{0,40}[AP]M ${q} para contestar`, 'i'), `pedido pendiente: «tiene hasta … ${q} para contestar»`);
       await foto(p, '7-pedido-plazo');
+      // Aceptado (lista a tal hora) y con el aviso de TARDE (ya pasó su hora): las dos con la sigla.
+      for (const [que, listo, re] of [['aceptado', "now() + interval '40 minutes'", new RegExp(`[AP]M ${q}`)], ['tarde', "now() - interval '40 minutes'", new RegExp(`[AP]M ${q}`)]]) {
+        const otro = `${que === 'tarde' ? 6 : 7}${String(Date.now()).slice(-9)}`;
+        sql(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, sent_at, answered_at, confirmed_at, ready_at, client_key, is_test)
+          values ('${otro}', 'order', '${c.id}', '${rest.id}', '${Ana.id}', 'confirmed', 'accepted', 'pickup', 'none', now() - interval '2 hours', now() - interval '2 hours', now() - interval '2 hours', ${listo}, gen_random_uuid(), true)`);
+        await ir(p, `/pedido/${otro}`);
+        await hay(p, re, `pedido ${que}: la hora del negocio con ${q}`);
+        await foto(p, `7-pedido-${que}`);
+      }
     }
     console.log('8 · Transferir boletos de un evento en Los Ángeles');
     {
@@ -309,6 +322,35 @@ function noche(c, local, cli, enviada) {
         ok(new RegExp(`[AP]M ${q}`).test(t), `boletos ${v.k}: la hoja de transferir dice hasta cuándo, con ${q}: ${t.slice(0, 200)}`);
         await foto(p, `8-transferir-${v.k}`);
       }
+    }
+    console.log('9 · Avisos, correo y SMS: la sigla según la ciudad de quien recibe');
+    {
+      process.env.DATABASE_URL = ENT.DBURL; process.env.AUTH_SECRET = process.env.AUTH_SECRET || ENT.AUTH_SECRET;
+      const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg')), { cargarApp } = require('../lib/ts-servidor.cjs');
+      const cx = new Client({ connectionString: ENT.DBURL }); await cx.connect();
+      const enTx = async (f) => { await cx.query('begin'); try { const r = await f(cx); await cx.query('commit'); return r; } catch (e) { await cx.query('rollback'); throw e; } };
+      const base = { 'apps/web/lib/db.ts': { db: () => ({ query: cx.query.bind(cx), connect: async () => cx }), tx: enTx, enTx: (k, f) => (k ? f(k) : enTx(f)), txAuditada: (_g, f) => enTx(f) } };
+      const sms = [], antes = sql(`select coalesce(notif_prefs, '{}'::jsonb) from users where id = '${Ana.id}'`);
+      try {
+        const AV = cargarApp('apps/web/lib/avisos.ts', { ...base, 'apps/web/lib/sms/index.ts': { enviarSms: async (x) => { sms.push(x.texto); return null; }, hayEnvioSms: () => true } });
+        const CO = cargarApp('apps/web/lib/correo/index.ts', base), { partesSms } = cargarApp('apps/web/lib/zona.ts', {});
+        sql(`update users set home_city_id = 'hzl', notif_prefs = '{"quiet":false}'::jsonb where id = '${Ana.id}'`);
+        const lejos = N.zhl ?? N[CIUDADES[2].id], q = partes(new Date(), CIUDADES[2].tz, { timeZoneName: 'short' }).timeZoneName;
+        const manda = async (negocio, nombre) => { sms.length = 0; await AV.avisar(Ana.id, 'rsv_ok', { negocio: nombre, dia: 'hoy', hora: '7:00 PM' }, { negocio }); return sql(`select body from notifications where user_id = '${Ana.id}' and tpl = 'rsv_ok' order by id desc limit 1`); };
+        const deLA = await manda(lejos.bell.id, 'Casa'), s1 = sms[0] ?? '';
+        ok(deLA.includes(`7:00 PM ${q}`), `aviso de un negocio de Los Ángeles a alguien de Hazleton: «${deLA}»`);
+        ok(s1.includes(`7:00 PM ${q}`), `y su SMS, con ${q}: ${s1.length} letras, ${partesSms(s1)} parte(s)`);
+        const local = await manda('la-terraza-night', 'Casa');
+        ok(local.includes('7:00 PM') && !SIGLAS.test(local), `aviso de un negocio local, sin sigla: «${local}»`);
+        const justo = s1.replace(` ${q}`, '').length, relleno = 'Casa' + 'a'.repeat(Math.ceil(justo / 67) * 67 - justo);
+        const largo = await manda(lejos.bell.id, relleno), s2 = sms[0] ?? '';
+        ok(largo.includes(`7:00 PM ${q}`) && !s2.includes(` ${q}`) && partesSms(s2) === Math.ceil(justo / 67), `SMS al límite: sale sin sigla y sin sumar una parte (${s2.length} letras); la campana sí la dice`);
+        for (const [negocio, con] of [[lejos.bell.id, true], ['la-terraza-night', false]]) {
+          await CO.encolar({ userId: Ana.id, to: 'ana.hora@example.com', tpl: 'receipt_table', subject: 'Mesa hoy 7:00 PM', html: '<p>Hoy a las 7:00 PM</p>', text: 'Hoy a las 7:00 PM', ref: ['business', negocio] });
+          const m = sql(`select subject || ' / ' || text_body || ' / ' || html from email_outbox where user_id = '${Ana.id}' and to_email = 'ana.hora@example.com' order by id desc limit 1`);
+          ok(con ? m.split(`7:00 PM ${q}`).length === 4 : !SIGLAS.test(m), `correo de un negocio ${con ? 'de Los Ángeles' : 'local'}: ${con ? `asunto, texto y cuerpo con ${q}` : 'sin sigla'}`);
+        }
+      } finally { sql(`update users set notif_prefs = '${antes}'::jsonb where id = '${Ana.id}'`); await cx.end(); }
     }
     ok(errores.length === 0, `sin errores de página ${errores.slice(0, 3).join(' · ')}`);
     console.log(`LISTO ${n} ✓ · capturas en ${FOTOS}`);
