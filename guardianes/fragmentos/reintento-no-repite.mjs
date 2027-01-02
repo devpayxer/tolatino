@@ -48,7 +48,7 @@ const PANTALLAS = [
 
 /* La llave de lo que cobra, pide o devuelve la da y la guarda el servidor (lib/llave-servidor.ts). [motor de lib/, veces que mira si la llave se cambió, veces que la cierra]: siempre con el cliente
    de la transacción (c); un número solo sube cuando nace otra forma de pedir o cobrar. */
-const MOTORES = [["apartados-encargo", 1, 1], ["apartados", 2, 2], ["citas-pro", 1, 1], ["citas-salud", 1, 1], ["citas", 1, 3], ["cobros", 1, 1], ["envios", 1, 1], ["evento-privado", 2, 2], ["fiestas-reservas", 1, 1], ["inscripciones", 1, 1], ["mayoreo", 1, 1], ["mercado", 1, 1], ["puestos", 1, 1], ["noche-reservas", 1, 1], ["patrocinio-evento", 1, 1], ["patrocinio", 1, 1], ["pedir", 1, 1], ["planes", 1, 1], ["rentas", 2, 2], ["soporte-equipo", 1, 0], ["repartidor-dinero", 2, 3], ["reparto-admin-vivo", 1, 1], ["reparto-envios", 1, 1], ["viajes", 1, 1], ["visitas", 1, 1], ["visita-garantia", 1, 1]];
+const MOTORES = [["apartados-encargo", 1, 1], ["apartados", 2, 2], ["citas-pro", 1, 1], ["citas-salud", 1, 1], ["citas", 1, 3], ["cobros", 1, 1], ["envios", 1, 1], ["evento-privado", 2, 2], ["fiestas-reservas", 1, 1], ["inscripciones", 1, 1], ["mayoreo", 1, 1], ["mercado", 1, 1], ["puestos", 1, 1], ["noche-reservas", 1, 1], ["patrocinio-evento", 1, 1], ["patrocinio", 1, 1], ["pedir", 1, 1], ["planes", 1, 1], ["propina-despues", 1, 1], ["rentas", 2, 2], ["soporte-equipo", 1, 0], ["repartidor-dinero", 2, 3], ["reparto-admin-vivo", 1, 1], ["reparto-envios", 1, 1], ["viajes", 1, 1], ["visitas", 1, 1], ["visita-garantia", 1, 1]];
 // La pantalla la pide, la mira antes de mandar y dice qué contestó: [archivo, clase].
 const DEL_SERVIDOR = [
   [`${N}pagar/Pagar.tsx`, "comida"], [`${N}mercado/PedidoMercado.tsx`, "mercado"], [`${N}apartar/Apartar.tsx`, "apartado"], [`${A}(app)/pre/[num]/apartar/ApartarPieza.tsx`, "pieza"], [`${N}rentar/Rentar.tsx`, "renta"],
@@ -62,6 +62,7 @@ const HOJAS = [
   [`${A}admin/Repartidor360.tsx`, "ajuste_rep", "suya.mandar((llave) => conRedAdm(() => repAjuste("], [`${A}admin/Repartidor360.tsx`, "reclamo_rep", "suya.mandar((llave) => conRedAdm(() => repReclamo("],
   [`${A}admin/Reparto9w.tsx`, "devolucion_tramo", "suya.mandar((llave) => conRedAdm(() => repDevolver("], [`${A}admin/DriveAdmin.tsx`, "devolucion_drive", "llave.mandar((clave) => conRedAdm(() => driveDevolver("], [`${A}admin/Reparto9w.tsx`, "cancelar_envio", "suya.mandar((llave) => conRedAdm(() => envioCancelar("],
   [`${A}panel/Pedidos.tsx`, "devolucion_pedido", "dv.k.mandar((k) => conRed(() => pedidoDevolver("], [`${A}panel/Patrocinio.tsx`, "patrocinio", ".mandar((clave) => conRed(() => patComprar("], [`${A}panel/PatrocinioEvento.tsx`, "patrocinio_evento", ".mandar((clave) => conRed(() => pevComprar("],
+  [`${A}(app)/pedido/[num]/limpio/Propina.tsx`, "propina_despues", "llave.mandar((clave) => conRed(() => dejarPropinaDespues("],
 ];
 // Lo que todavía hace su propia llave en el teléfono (no cobra ni devuelve). Lista cerrada: solo baja.
 const PROPIA = [

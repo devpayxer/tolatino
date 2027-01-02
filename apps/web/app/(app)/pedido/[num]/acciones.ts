@@ -89,3 +89,10 @@ export async function aceptarLugarNuevo(numero: string): Promise<ResCli> {
   if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
   return (await import("@/lib/camion")).aceptarLugar(u.id, String(numero ?? ""));
 }
+/* Conectar Comida, 5 · La propina de después. visto: los centavos que enseñó la pantalla; clave: la del toque (repetirla no cobra otra vez). Cuánto, si se puede y para quién lo decide lib/propina-despues.ts. */
+export async function dejarPropinaDespues(numero: string, x: { k: string; texto?: string; pm: string; clave: string; visto: number }): Promise<{ ok: true; centavos: number } | { ok: false; msg: Bi; tarjeta?: true; verificar?: import("@/lib/pagos/pasarela").Verificar }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
+  return (await import("@/lib/propina-despues")).dejarPropina(u.id, { numero: String(numero ?? ""), propina: { k: String(x?.k ?? ""), ...(typeof x?.texto === "string" ? { texto: x.texto } : {}) }, pm: String(x?.pm ?? ""), clave: String(x?.clave ?? ""), visto: Number(x?.visto) });
+}

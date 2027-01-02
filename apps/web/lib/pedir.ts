@@ -40,7 +40,7 @@ import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaBoton, diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorFranja, franjaPara, franjasHoy, guardarFranja, LLENA_HORA, LLENA_HOY } from "./tope-franja";
 import { envioPara, zonaDe, type Tramo } from "./tramos-envio";
-import { APRUEBA_CASHAPP, carteraVale, type Cartera } from "./pagos/carteras";
+import { APRUEBA_CASHAPP, CARTERAS, carteraVale, type Cartera } from "./pagos/carteras";
 import { errorRecibe, guardarRecibe, leerRecibe, RECIBE_ALCOHOL, RECIBE_APAGADO, RECIBE_DOORDASH } from "./recibe-otra";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
@@ -1049,8 +1049,8 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       where e.operation_id = $1 order by e.at, e.id`, [o.id]);
   const tiempos: Record<string, string> = {};
   for (const e of ev.rows) tiempos[e.kind] = hora(hm2m(e.at));
-  const pg = (await qAcceso<{ fallo: string | null; st: string; amount: number; refunded: number; brand: string | null; l4: string | null }>({ usuario: userId }, 
-    `select failure_code as fallo, status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4 from payments where operation_id = $1 and kind = 'full' and not (status = 'released' and exists (select 1 from operations z where z.id = $1 and z.pay_mode <> 'app'))`, [o.id])).rows[0];
+  const pg = (await qAcceso<{ fallo: string | null; st: string; amount: number; refunded: number; brand: string | null; l4: string | null; cartera: Cartera | null }>({ usuario: userId }, 
+    `select failure_code as fallo, status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4, cartera from payments where operation_id = $1 and kind = 'full' and not (status = 'released' and exists (select 1 from operations z where z.id = $1 and z.pay_mode <> 'app'))`, [o.id])).rows[0];
   const MARCA: Record<string, string> = { visa: "Visa", mc: "Mastercard", mastercard: "Mastercard", amex: "Amex", disc: "Discover", discover: "Discover" };
   // 9n · El código del cliente (se lo dice al repartidor al recibir), la foto de la entrega y lo que le escribió su repartidor. Solo de SU pedido
   // (pedidoDe ya filtró por user_id). El código solo mientras el pedido está en curso.
@@ -1066,7 +1066,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       personal: await (await import("./encargos")).leerPersonalizado(o.id, { usuario: userId }) } : null,
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at, de: m.de })) } : null,
-    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, queda: ["captured", "partially_refunded"].includes(pg.st) && pg.amount > pg.refunded ? money(pg.amount - pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
+    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, queda: ["captured", "partially_refunded"].includes(pg.st) && pg.amount > pg.refunded ? money(pg.amount - pg.refunded) : null, tarjeta: [pg.cartera && CARTERAS[pg.cartera].n, pg.brand && pg.l4 && `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}`].filter(Boolean).join(", ") || null /* «Apple Pay, Visa ·· 4242» */ } : null,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, alConfirmar: o.alConfirmar, zona: o.zona, telefono: o.phone, lat: o.lat, lng: o.lng },
     status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), enviadoDia: o.enviadoDia ? diaLargo(o.enviadoDia)[es ? "es" : "en"] : null, listo: horaO(o.listo), programado: horaO(o.programado),
     respondeHasta: horaO(o.responde), contestaTarde: !!o.tardio, plazo: o.plazo,

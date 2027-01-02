@@ -32,6 +32,7 @@ import { OtraTarjetaLimpia } from "../../pago/limpio/PuertaOtra";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { DibujoCliente } from "@tolatino/ui/limpio-dibujos";
 import { recibeDelCliente } from "@/lib/recibe-otra";
+import { propinaDespuesDe } from "@/lib/propina-despues";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
@@ -80,6 +81,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const esp = !limpio ? null : fog ? fog.titulo[lang === "es" ? "es" : "en"] : pastel && L0 ? [L0.name, L0.sum.split(" · ")[0]].filter(Boolean).join(", ") : null;
   // Para otra persona: los datos de quien recibe solo los lee quien pidió (recibeDelCliente filtra por su cuenta).
   const recibe = limpio && !p.encargo ? await recibeDelCliente(u.id, num) : null;
+  // La propina de después: lo que se puede dejar o lo que ya dejó; con qué tarjetas, solo si se puede.
+  const pv = limpio && !p.encargo && p.status === "done" ? await propinaDespuesDe(u.id, num) : null, modoP = pv?.puede ? await modoDeOperacion(num) : "apagado";
+  const propina = !pv || (!pv.puede && pv.dejada == null) ? null : { ...pv, puede: pv.puede && modoP !== "apagado", modo: modoP === "apagado" ? null : modoP, pk: modoP === "apagado" ? null : await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: modoP === "apagado" ? [] : await misTarjetas(u.id, modoP) };
   const persona = [u.first_name, u.last_name ? `${u.last_name.charAt(0)}.` : null].filter(Boolean).join(" ");
-  return <><Pedido limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo, fecha: antes, esp, venta: !!fog, recibe, persona, tz: tz ?? null } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido limpio={limpio ? { dib: <DibujoCliente k={dibujo} />, codigo, fecha: antes, esp, venta: !!fog, recibe, propina, persona, tz: tz ?? null } : null} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} limpio={limpio} />{otra}{codigo && !limpio ? <CodigoRecoger codigo={codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }
