@@ -1,6 +1,6 @@
 # Para el contador · For the accountant
 
-_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). C-17 a C-20 sumadas el 11 dic 2026 (decisión BN). C-21 y C-22 sumadas el 23 dic 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). C-17 a C-20 sumadas el 11 dic 2026 (decisión BN). C-21 y C-22 sumadas el 23 dic 2026. C-23 a C-25 sumadas el 2 ene 2027. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -27,13 +27,13 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Tema | Preguntas | Bloquean abrir |
 |---|---|---|
 | La empresa y sus registros | 1 (C-01) | 1 |
-| Impuesto de ventas de lo que venden los negocios | 6 (C-02 – C-06 y C-21) | 5 |
+| Impuesto de ventas de lo que venden los negocios | 8 (C-02 – C-06, C-21, C-23 y C-24) | 5 |
 | Lo que cobra To'Latino por sí misma | 1 (C-07) | 1 |
 | Dinero de otros que pasa por To'Latino | 4 (C-08 – C-11) | 3 |
-| Libros y reportes | 2 (C-12 y C-22) | 0 |
+| Libros y reportes | 3 (C-12, C-22 y C-25) | 0 |
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 4 (C-13 – C-16) | 0 |
 | DoorDash Drive de respaldo (decisión BN) | 4 (C-17 – C-20) | 0 |
-| **Total** | **22** | **10** |
+| **Total** | **25** | **10** |
 
 ## Las preguntas
 
@@ -139,6 +139,34 @@ _Para nosotros: LAUNCH «4ic · Tope del cargo del dealer de PA»._
 
 _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
 
+#### C-23 · Catering, chef en casa, barra y camión de comida para un evento
+
+**La pregunta.** ¿Qué partes de un evento privado pagan el 6 %: la comida, el montaje, el servicio del personal, el transporte y el alquiler de equipo, aunque vayan en la misma factura? ¿Se aplica la tasa del lugar del evento o la del negocio? ¿Y cuándo se cobra el impuesto, si primero se paga un depósito y después el resto?
+
+**Qué hace hoy To'Latino.** Construido y apagado. El negocio manda una propuesta por líneas y el cliente paga un depósito al aceptar y el resto más cerca del evento. El impuesto se calcula sobre toda la propuesta, con la tasa de comida preparada del lugar del evento. Si no hay tasa cargada para ese lugar, no se puede proponer.
+
+**Qué asumimos.** Que toda la propuesta paga impuesto. Ejemplo: comida $500, montaje $100 y servicio $200 son $800, y $48 de impuesto al 6 %.
+
+**Qué cambiaría según la respuesta.** Qué líneas llevan impuesto, con qué tasa y en cuál de los dos pagos se cobra. No se enciende hasta su respuesta.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Comida, parte 3», fila NP de DECISIONES._
+
+#### C-24 · Propina obligatoria para grupos
+
+**La pregunta.** Si un restaurante cobra una propina obligatoria a los grupos grandes, ¿paga impuesto de ventas, y es propina o ingreso del negocio?
+
+**Qué hace hoy To'Latino.** No existe. En la app la propina es siempre opcional, va entera al negocio y no lleva impuesto.
+
+**Qué asumimos.** Que la propina opcional no paga impuesto y que la obligatoria podría pagarlo.
+
+**Qué cambiaría según la respuesta.** Si se puede ofrecer esa opción a los restaurantes y cómo se muestra en la cuenta.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Comida, parte 3», fila NP de DECISIONES._
+
 ### Lo que cobra To'Latino por sí misma
 
 #### C-07 · Ingresos propios de To'Latino: Pro, patrocinios y comisiones
@@ -242,6 +270,20 @@ _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía.
 **Bloquea abrir: no.**
 
 _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
+
+#### C-25 · Lo que le decimos al negocio sobre su 1099-K
+
+**La pregunta.** ¿Son correctos estos textos del panel del negocio? (1) «Trae todo lo cobrado con tarjeta, antes de comisiones y devoluciones. Por eso es más que lo que te llegó. Dale también el estado de cada mes a tu contador.» (2) Si Stripe no hizo uno: «No todos los negocios lo reciben. Lo que vendiste se declara igual: dale a tu contador el estado de cada mes.»
+
+**Qué hace hoy To'Latino.** Dibujado y aprobado, sin construir. El formulario lo hace Stripe; la app solo dice dónde está y da un estado de cuenta por mes.
+
+**Qué asumimos.** Que los dos textos son correctos.
+
+**Qué cambiaría según la respuesta.** El texto que ve el negocio. No se enciende hasta su respuesta.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: pregunta nueva; fila NT de DECISIONES._
 
 ### Repartidores independientes, Envíos y Mandao (decisión AZ)
 
@@ -399,6 +441,9 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | C-20 · La factura de DoorDash y su deducción | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 | C-21 · Quién entrega a Pennsylvania el impuesto de un pedido pagado en la app | (sin línea: pregunta nueva) |
 | C-22 · La propina que el negocio le paga a su repartidor | (sin línea: pregunta nueva) |
+| C-23 · Catering, chef en casa, barra y camión de comida para un evento | «Comida, parte 3» |
+| C-24 · Propina obligatoria para grupos | «Comida, parte 3» |
+| C-25 · Lo que le decimos al negocio sobre su 1099-K | (sin línea: pregunta nueva) |
 
 
 ## English
@@ -428,13 +473,13 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Topic | Questions | Block opening |
 |---|---|---|
 | The company and its registrations | 1 (C-01) | 1 |
-| Sales tax on what businesses sell | 6 (C-02 – C-06 and C-21) | 5 |
+| Sales tax on what businesses sell | 8 (C-02 – C-06, C-21, C-23 and C-24) | 5 |
 | What To'Latino charges for itself | 1 (C-07) | 1 |
 | Other people's money that passes through To'Latino | 4 (C-08 – C-11) | 3 |
-| Books and reports | 2 (C-12 and C-22) | 0 |
+| Books and reports | 3 (C-12, C-22 and C-25) | 0 |
 | Independent drivers, Shipments and Mandao (decision AZ) | 4 (C-13 – C-16) | 0 |
 | DoorDash Drive backup (decision BN) | 4 (C-17 – C-20) | 0 |
-| **Total** | **22** | **10** |
+| **Total** | **25** | **10** |
 
 ### The questions
 
@@ -540,6 +585,34 @@ _For us: LAUNCH "4ic · Tope del cargo del dealer de PA" (in Spanish, as in our 
 
 _For us: new question in this document, no LAUNCH line yet._
 
+##### C-23 · Catering, home chef, bar and food truck for an event
+
+**The question.** Which parts of a private event are subject to the 6%: the food, the setup, the staff's service, transportation and equipment rental, even when they are on the same invoice? Does the rate of the event's location apply, or the business's? And when is the tax charged, if a deposit is paid first and the balance later?
+
+**What To'Latino does today.** Built and turned off. The business sends an itemized proposal and the customer pays a deposit on acceptance and the balance closer to the event. Tax is calculated on the whole proposal, at the prepared-food rate of the event's location. If no rate is loaded for that location, no proposal can be sent.
+
+**What we assume.** That the whole proposal is taxable. Example: food $500, setup $100 and service $200 add up to $800, with $48 in tax at 6%.
+
+**What would change depending on the answer.** Which lines are taxed, at what rate and in which of the two payments. It is not turned on until you answer.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Comida, parte 3», DECISIONES row NP (in Spanish)._
+
+##### C-24 · Mandatory gratuity for groups
+
+**The question.** If a restaurant charges a mandatory gratuity to large groups, is it subject to sales tax, and is it a tip or income of the business?
+
+**What To'Latino does today.** It does not exist. In the app the tip is always optional, goes entirely to the business and carries no tax.
+
+**What we assume.** That an optional tip is not taxable and that a mandatory one might be.
+
+**What would change depending on the answer.** Whether that option can be offered to restaurants and how it is shown on the bill.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Comida, parte 3», DECISIONES row NP (in Spanish)._
+
 #### What To'Latino charges for itself
 
 ##### C-07 · To'Latino's own revenue: Pro, sponsorships and commissions
@@ -643,6 +716,20 @@ _For us: a new question in this document, with no LAUNCH line yet._
 **Blocks opening: no.**
 
 _For us: new question in this document, no LAUNCH line yet._
+
+##### C-25 · What we tell the business about its 1099-K
+
+**The question.** Are these dashboard texts correct? (1) "It includes everything charged by card, before fees and refunds. That is why it is more than what you received. Give your accountant each month's statement too." (2) If Stripe did not issue one: "Not every business gets one. What you sold is still reported: give your accountant each month's statement."
+
+**What To'Latino does today.** Designed and approved, not built. Stripe produces the form; the app only says where it is and provides a monthly statement.
+
+**What we assume.** That both texts are correct.
+
+**What would change depending on the answer.** The text the business sees. It is not turned on until you answer.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: new question; DECISIONES row NT (in Spanish)._
 
 #### Independent drivers, Shipments and Mandao (decision AZ)
 
@@ -800,3 +887,6 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | C-20 · The DoorDash invoice and its deduction | (no line: new question; plan doordash-drive.md §4.10) |
 | C-21 · Who remits the tax on an order paid in the app to Pennsylvania | (no line: new question) |
 | C-22 · The tip the business pays to its own driver | (no line: new question) |
+| C-23 · Catering, home chef, bar and food truck for an event | «Comida, parte 3» |
+| C-24 · Mandatory gratuity for groups | «Comida, parte 3» |
+| C-25 · What we tell the business about its 1099-K | (no line: new question) |

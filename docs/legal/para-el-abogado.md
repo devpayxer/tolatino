@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). A-72 el 22 dic 2026 (decisión DE). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). A-72 el 22 dic 2026 (decisión DE). A-73 el 2 ene 2027. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -28,7 +28,7 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 |---|---|---|
 | Términos, privacidad y páginas legales | 7 (A-01 – A-07) | 6 |
 | Contenido de usuarios y moderación | 6 (A-08 – A-13) | 6 |
-| Dinero, cobros y devoluciones | 6 (A-14 – A-19) | 2 |
+| Dinero, cobros y devoluciones | 7 (A-14 – A-19 y A-73) | 2 |
 | Boletos y eventos | 5 (A-20 – A-24) | 4 |
 | Salud | 2 (A-25 – A-26) | 1 |
 | Menores | 3 (A-27 – A-29) | 3 |
@@ -41,7 +41,7 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 12 (A-52 – A-63) | 0 |
 | DoorDash Drive de respaldo (decisiones BN y BP) | 8 (A-64 – A-71) | 0 |
 | Lo que está en curso cuando alguien borra su cuenta (decisión DE) | 1 (A-72) | 0 |
-| **Total** | **72** | **34** |
+| **Total** | **73** | **34** |
 
 ## Las preguntas
 
@@ -316,6 +316,20 @@ _Para nosotros: LAUNCH «Reglas de EE. UU. sobre enlaces a compras externas»._
 **Bloquea abrir: no.**
 
 _Para nosotros: LAUNCH «Pro · cobrar en la app (4l)»._
+
+#### A-73 · Mesa con QR: guardar la tarjeta y cobrarla si alguien se va sin pagar
+
+**La pregunta.** ¿Basta este aviso para guardar la tarjeta y cobrarla después sin la persona delante? «Ahora no se cobra; guardamos tu tarjeta. Pagas al final. Si te vas sin pagar, [el negocio] puede cobrarle lo que pediste, con impuesto y sin propina.» ¿Hace falta una casilla que la persona marque, decir el plazo de 24 horas o un monto máximo?
+
+**Qué hace hoy To'Latino.** Dibujado y aprobado, con el cobro posterior sin construir. En la mesa se pide desde el teléfono y se paga al final. El aviso sale antes de mandar la primera ronda. Si la persona se fue, solo el dueño o el encargado puede cobrarle, hasta 24 horas después de cerrar la cuenta; nunca se cobra solo. Se cobra lo que esa persona pidió, con recibo al momento y con reclamo por Ayuda. Después la tarjeta se olvida. Quien prefiera efectivo pide con el mesero.
+
+**Qué asumimos.** Que el aviso a la vista, antes de mandar, vale como permiso.
+
+**Qué cambiaría según la respuesta.** El texto del aviso, si lleva casilla y qué se guarda como prueba. No se enciende hasta su respuesta.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: pregunta nueva; filas ND y NO de DECISIONES._
 
 ### Boletos y eventos
 
@@ -1180,6 +1194,7 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-70 · Cocinas de casa en la app y con DoorDash Drive | (sin línea: pregunta nueva; plan doordash-drive.md §1.7) |
 | A-71 · DoorDash Drive para Mandao (mandados entre personas) | (sin línea: pregunta nueva; plan doordash-drive.md §1.7) |
 | A-72 · Disputa abierta u operación en curso a los 30 días de pedir el borrado | (sin línea: pregunta nueva; decisión DE) |
+| A-73 · Mesa con QR: guardar la tarjeta y cobrarla si alguien se va sin pagar | (sin línea: pregunta nueva) |
 
 
 ## English
@@ -1210,7 +1225,7 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 |---|---|---|
 | Terms, privacy and legal pages | 7 (A-01 – A-07) | 6 |
 | User content and moderation | 6 (A-08 – A-13) | 6 |
-| Money, payments and refunds | 6 (A-14 – A-19) | 2 |
+| Money, payments and refunds | 7 (A-14 – A-19 and A-73) | 2 |
 | Tickets and events | 5 (A-20 – A-24) | 4 |
 | Health | 2 (A-25 – A-26) | 1 |
 | Minors | 3 (A-27 – A-29) | 3 |
@@ -1223,7 +1238,7 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Independent drivers, Shipments and Mandao (decision AZ) | 12 (A-52 – A-63) | 0 |
 | DoorDash Drive backup (decisions BN and BP) | 8 (A-64 – A-71) | 0 |
 | What is in progress when someone deletes their account (decision DE) | 1 (A-72) | 0 |
-| **Total** | **72** | **34** |
+| **Total** | **73** | **34** |
 
 ### The questions
 
@@ -1498,6 +1513,20 @@ _For us: LAUNCH "Reglas de EE. UU. sobre enlaces a compras externas" (in Spanish
 **Blocks opening: no.**
 
 _For us: LAUNCH "Pro · cobrar en la app (4l)" (in Spanish, as in our checklist)._
+
+##### A-73 · QR table: saving the card and charging it if someone leaves without paying
+
+**The question.** Is this notice enough to save the card and charge it later without the person present? "No charge now; we save your card. You pay at the end. If you leave without paying, [the business] can charge it for what you ordered, with tax and no tip." Is a checkbox needed, or stating the 24-hour limit or a maximum amount?
+
+**What To'Latino does today.** Designed and approved; the later charge is not built. At the table people order from their phone and pay at the end. The notice appears before the first round is sent. If the person left, only the owner or manager can charge them, up to 24 hours after the tab is closed; it is never automatic. The charge is for what that person ordered, with an immediate receipt and a claim through Help. The card is then forgotten. Anyone who prefers cash orders with the server.
+
+**What we assume.** That a visible notice, before sending, counts as permission.
+
+**What would change depending on the answer.** The text of the notice, whether it has a checkbox and what is kept as proof. It is not turned on until you answer.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: new question; DECISIONES rows ND and NO (in Spanish)._
 
 #### Tickets and events
 
@@ -2362,3 +2391,4 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-70 · Home kitchens in the app and with DoorDash Drive | (no line: new question; plan doordash-drive.md §1.7) |
 | A-71 · DoorDash Drive for Mandao (person-to-person errands) | (no line: new question; plan doordash-drive.md §1.7) |
 | A-72 · Open dispute or operation in progress 30 days after a deletion request | (no line: new question; decision DE) |
+| A-73 · QR table: saving the card and charging it if someone leaves without paying | (no line: new question) |
