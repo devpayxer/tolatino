@@ -29,6 +29,7 @@ La sección 3 está decidida entera (NU, NV, NW); el orden de construir lo lleva
 | 8 (después de empezar Belleza, NZ) | Catering, chef y barra, conectar | C-38; N-72 | dinero | apagado hasta el contador |
 | 9 | Lo de la sección 3 | | según la fila | |
 | 10 | Aprobado en 1 y 1b y sin motor: foto de la bolsa; «Ya lo tengo» y «Ya lo recogí» (el cliente cierra el pedido y eso cobra); hora de apertura al repetir | C-56, 71, 79 | dinero y permisos | plan aparte, Opus + revisión |
+| 11 | «Tus carritos» y «Sin terminar» (OB, dibujo aprobado el 2 ene): ícono en la cabecera, pantalla, recordatorio en Inicio y Comida, 7 días, agotado y cambio de precio antes de pagar | C-25 en parte | datos en el teléfono; el servidor manda al pagar | sesión nueva, después de conectar 1 y 1b |
 
 Cada motor de dinero o permisos lleva antes su página de plan, su guardián y su «al revés», y nace apagado.
 
