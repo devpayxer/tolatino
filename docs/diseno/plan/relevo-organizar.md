@@ -109,3 +109,5 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 **2 ene, 06:20 UTC.** Hidratado entregado: 2aec439c8, aprobado. La completa 53254439117 (vía rápida) trae una roja que no es suya: cobro-tardio-panel-ui, 1 píxel en pc; Integración busca la causa. Si no sale nada más, suben juntas vía rápida, hidratado y ese arreglo con una sola completa. La pestaña perdida al volver tiene causa demostrada (entrada sin marca de Next) y arreglo en `claude/carril-volver-cabecera`, sin verificar. Hora: fc88d77 visto; faltan siglas en los plazos y «Tu reserva» en las mesas. Uso de la semana: 33 % a las 05:44.
 
 **2 ene, 06:25 UTC.** Panel de Comida final: 4e24262 (26). Encima irá el cambio de mensajes de la sesión de la ayuda; su sha trae los dos.
+
+**2 ene, 06:46 UTC.** 53254439117 terminó: «al revés» 12/12 en verde; cuatro rojas, todas de pruebas y ya arregladas (1 píxel, dos de planes que dependían del día del mes, y volver-sin-vueltas). Completa única en marcha: **53261884689**, 64cf92b65. Después: espacio de la ficha por vía rápida y completa del 25 (ayuda ya junta). La flecha (claude/carril-volver-cabecera, sin sha final) va en el 26.
