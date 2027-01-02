@@ -45,9 +45,9 @@ export function piezasDe(L: readonly Linea[], estacionDe: ReadonlyMap<string, st
   }
   return out;
 }
-const estacionesDe = async (negocio: string): Promise<Estacion[]> => (await qAcceso<Estacion>({ negocio },
+export const estacionesDe = async (negocio: string): Promise<Estacion[]> => (await qAcceso<Estacion>({ negocio },
   `select e.id::text, e.nombre, (select count(*)::int from item_estacion x join items i on i.id = x.item_id and i.removed_at is null where x.estacion_id = e.id) as platos from cocina_estaciones e where e.business_id = $1 and e.removed_at is null order by e.sort, e.id`, [negocio])).rows;
-const mapa = async (negocio: string): Promise<Map<string, string>> => new Map((await qAcceso<{ i: string; e: string }>({ negocio },
+export const mapa = async (negocio: string): Promise<Map<string, string>> => new Map((await qAcceso<{ i: string; e: string }>({ negocio },
   `select x.item_id::text as i, x.estacion_id::text as e from item_estacion x join cocina_estaciones e on e.id = x.estacion_id and e.removed_at is null where x.business_id = $1`, [negocio])).rows.map((y) => [y.i, y.e]));
 
 /* Lo que está en la cocina ahora, en el orden en que tiene que salir. La pantalla de una estación enseña las piezas de la suya; la final, todas. Solo para quien atiende pedidos ahí. */

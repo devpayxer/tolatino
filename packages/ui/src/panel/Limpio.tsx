@@ -4,7 +4,8 @@
    Aquí no se decide nada: ni permisos, ni qué sale. Este archivo (con sus iconos y su hoja) se carga aparte, solo con el interruptor panel.limpio encendido. */
 import "../limpio.css";
 import type React from "react";
-import { createElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { createElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
 import * as DS from "../ds/index";
 import { fotoCss } from "../foto";
 import { Interruptor, PanelBloque, flechas, foco, llavesDeBloques, llevaAqui, tecla, useFilasDetenidas, toqueDeRebote, type Accion, type Bloque, type Fila } from "./Bloques";
@@ -81,6 +82,37 @@ export function HojaLimpia({ l, cerrarL, onCerrar, children }: { l: string; cerr
       </div>
     </div>);
 }
+/* La hoja, colgada de la raíz del panel: así no queda encerrada en la columna que la abrió, y al imprimir se puede dejar sola. */
+export function HojaAparte(p: { l: string; cerrarL: string; onCerrar: () => void; children: ReactNode }) {
+  const [raiz, setRaiz] = useState<Element | null>(null);
+  useEffect(() => setRaiz(document.querySelector("[data-limpio]")), []);
+  return raiz ? createPortal(<HojaLimpia {...p} />, raiz) : null;
+}
+/* Una pieza de la cocina o del ticket: el plato, de qué combo sale o lo que lleva, y su nota. */
+export type PiezaPapel = { t: string; o?: string; n?: string; v?: string };
+export const PiezaLimpia = ({ p }: { p: PiezaPapel }) => <div className="lm-pz"><p>{p.t}{p.o ? <small>{p.o}</small> : null}{p.n ? <small data-nota="">{p.n}</small> : null}</p>{p.v ? <p>{p.v}</p> : null}</div>;
+export type GrupoPapel = { k: string; t?: string; ps: PiezaPapel[] };
+export const GruposLimpios = ({ gr }: { gr: GrupoPapel[] }) => <>{gr.map((g) => <div key={g.k}>{g.t ? <h2 className="lm-gp">{g.t}</h2> : null}{g.ps.map((p, i) => <PiezaLimpia key={i} p={p} />)}</div>)}</>;
+export const CuentaLimpia = ({ filas }: { filas: [string, string, boolean?][] }) => <div className="lm-cu2">{filas.map(([l, v, b], i) => <div key={i} data-b={b ? "" : undefined}><span>{l}</span><span>{v}</span></div>)}</div>;
+/* La tarjeta de un pedido en la cocina. */
+export function TarjetaCocina({ num, hora, modo, pct, alergia, grupos, nota, hecho, boton }: { num: string; hora: string; modo: string; pct: number; alergia?: string; grupos: GrupoPapel[]; nota?: string | null; hecho?: boolean; boton?: { l: string; v: string; off?: boolean; onClick: () => void } }) {
+  return (
+    <div className="lm-qui" data-ok={hecho ? "" : undefined} data-o={num}>
+      <div className="lm-fl"><b>{num}</b><b>{hora}</b></div><p className="lm-sb">{modo}</p>
+      <AvanceLimpio pct={pct} />
+      {alergia ? <div className="lm-nt" data-t="danger"><span>{alergia}</span></div> : null}
+      <GruposLimpios gr={grupos} />
+      {nota ? <div className="lm-nt" data-t="warn"><span>{nota}</span></div> : null}
+      {boton ? <BotonLimpio v={boton.v} grande disabled={boton.off} onClick={boton.onClick}>{boton.l}</BotonLimpio> : null}
+    </div>);
+}
+export function ChipsLimpios({ items, corre }: { items: { k: string; l: string; n?: number | ""; on: boolean; onClick: () => void }[]; corre?: boolean }) {
+  return <div className="lm-ch" data-corre={corre ? "" : undefined}>{items.map((x) => <button key={x.k} type="button" data-on={x.on ? "" : undefined} aria-pressed={x.on} onClick={x.onClick}>{x.l}{x.n ? <em>{x.n}</em> : null}</button>)}</div>;
+}
+export function CampoLimpio({ l, ...p }: { l: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return <label className="lm-campo"><b>{l}</b><input {...p} /></label>;
+}
+
 export function AvisoCortoLimpio({ t, l, onClick }: { t: string; l?: string; onClick?: () => void }) {
   return <div role="status" className="lm-tst"><Trazo d="listo" n={16} /><span>{t}</span>{l ? <BotonLimpio onClick={onClick}>{l}</BotonLimpio> : null}</div>;
 }

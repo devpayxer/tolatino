@@ -16,6 +16,7 @@ import { hoyMercado } from "../MercadoPanel";
 import { hoyTablero, pedidosEsperan } from "../Pedidos";
 import { tieneCobros } from "../cobros-permiso";
 import { usd2 } from "./nombres";
+import { ChipsCocina, HojaTicket, VistaCocina } from "./Cocina";
 
 type Bs = (Bloque | null)[];
 type De<T extends Bloque["type"]> = Extract<Bloque, { type: T }>;
@@ -122,7 +123,7 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
     // Desde lo que pagó con tarjeta: cada línea resta y la suma da lo que queda (lib/pedidos.ts › quedaDelPedido).
     ...(q ? [...(q.cobrado === x.amt ? [] : [[E2("Cobrado en su tarjeta", "Charged to their card"), usd2(q.cobrado)]]), ...(q.dev ? [[E2("Devuelto", "Refunded"), `−${usd2(q.dev)}`]] : []), ...(q.serv ? [[E2("Cargo de To’Latino, no es tuyo", "To’Latino fee, not yours"), `−${usd2(q.serv)}`]] : []),
       [E2("Comisión", "Commission"), `−${usd2(q.com)}`], [E2("Te queda", "You keep"), usd2(q.neto), true]] as [string, string, boolean?][] : [])];
-  const pieF = de("pieF")[0] as De<"acts"> | undefined, pie = de("pie") as De<"acts">[], links = de("enlace") as De<"acts">[], can = de("cancela") as De<"acts">[], fin = de("fin");
+  const pieF = de("pieF")[0] as De<"acts"> | undefined, pie = de("pie") as De<"acts">[], hayTk = c.comida?.ticket === x.numero, links = de("enlace") as De<"acts">[], can = de("cancela") as De<"acts">[], fin = de("fin");
   const botones: { a: Accion; v: string; ancho?: boolean }[] = pieF ? [{ a: { ...pieF.items[1]!, l: E2("Volver", "Go back") }, v: "secondary" }, { a: pieF.items[0]!, v: "danger", ancho: true }]
     : pie.flatMap((b) => b.items).sort((a, b) => Number(a.v === "primary") - Number(b.v === "primary")).map((a) => ({ a, v: a.v === "primary" && !sinQuien ? "primary" : "secondary", ancho: a.v === "primary" }));
   return (<>
@@ -141,7 +142,8 @@ export function PedidoLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cerr
       <PanelBloquesLimpio bloques={de("dir")} atras={at} />
       <PanelBloquesLimpio bloques={despues} atras={at} />
       <PanelBloquesLimpio bloques={de("form")} atras={at} />
-      {pieF || (!links.length && !can.length) ? null : <div className="lm-lks">{links.flatMap((b) => b.items).map((a) => <button key={a.l} type="button" className="lm-lk" {...clic(a, c)}>{a.l}</button>)}{can.flatMap((b) => b.items).map((a) => <button key={a.l} type="button" className="lm-lk" data-rojo="" {...clic(a, c)}>{a.l}</button>)}</div>}
+      {pieF || (!links.length && !can.length && !hayTk) ? null : <div className="lm-lks">{hayTk ? <button type="button" className="lm-lk" onClick={() => c.setUi({ tk: x.numero })}>{E2("Ver el ticket", "See the ticket")}</button> : null}{links.flatMap((b) => b.items).map((a) => <button key={a.l} type="button" className="lm-lk" {...clic(a, c)}>{a.l}</button>)}{can.flatMap((b) => b.items).map((a) => <button key={a.l} type="button" className="lm-lk" data-rojo="" {...clic(a, c)}>{a.l}</button>)}</div>}
+      {hayTk && c.ui.tk === x.numero ? <HojaTicket c={c} numero={x.numero} cerrar={() => c.setUi({ tk: null })} /> : null}
       {fin.length ? <details><summary className="lm-lk" style={{ listStyle: "none", cursor: "pointer" }}>{E2("Ver el historial", "See the history")}</summary><PanelBloquesLimpio bloques={fin.map((b) => ({ ...b, k: undefined }) as Bloque)} atras={at} /></details> : null}
     </div>
     {botones.length ? <div className="lm-pie">{botones.map(({ a, v: vv, ancho }) => <BotonLimpio key={a.l} v={vv} grande ancho={ancho} {...clic(a, c)}>{a.l.replace(/\$[\d,]+$/, conCentavos)}</BotonLimpio>)}</div> : null}
@@ -155,13 +157,16 @@ export function DetalleLimpio({ c, bloques, cerrar }: { c: Ctx; bloques: Bs; cer
 }
 export function PantallaPedidos({ c, extra, D, tras }: { c: Ctx; extra: Bs; D: Bs | null; tras: ReactNode }) {
   // En computadora se entra con el primer pedido nuevo ya abierto, como en el modelo. Solo se mira: reemplaza la dirección (así «atrás» del navegador sale de Pedidos) y no contesta nada. Buscando o viendo los terminados, y a To'Latino mirando el panel, no.
-  const { det } = c, primero = c.desk && !D && !c.ruta.det && !c.d.soloVer && !BUSCANDO.test(c.consulta ?? "") ? lineas(c).find((x) => x.g === "nuevos")?.det ?? null : null;
+  const { det } = c, cocina = c.comida?.cocina?.on ? c.comida.cocina : null, enCocina = !!cocina && !!c.ui.co;
+  const primero = !enCocina && c.desk && !D && !c.ruta.det && !c.d.soloVer && !BUSCANDO.test(c.consulta ?? "") ? lineas(c).find((x) => x.g === "nuevos")?.det ?? null : null;
   useEffect(() => { if (primero) det(primero, true); }, [primero, det]);
   const { E2 } = c, titulo = E2("Pedidos", "Orders"), puedeAj = abre(c.d, "cat");
   const cerrar = c.desk ? null : <button type="button" className="lm-vol" onClick={c.closeDet}><Trazo d="atras" /> {titulo}</button>;
+  const ajustes = puedeAj ? <button type="button" className="lm-lk" onClick={() => c.go("mod", "pedidos")}>{E2("Ajustes", "Settings")}</button> : null;
+  if (enCocina && !D) return <div className="lm-an"><div className="lm-cb"><div><h1 className="lm-h1">{titulo}</h1></div>{ajustes}</div>{tras}<ChipsCocina c={c} /><VistaCocina c={c} cocina={cocina!} /></div>;
   return (
     <div className="lm-dos">
-      {c.desk || !D ? <div className="lm-iz"><div className="lm-cb"><div><h1 className="lm-h1">{titulo}</h1></div>{puedeAj ? <button type="button" className="lm-lk" onClick={() => c.go("mod", "pedidos")}>{E2("Ajustes", "Settings")}</button> : null}</div>{tras}<ListaPedidos c={c} extra={extra} /></div> : null}
+      {c.desk || !D ? <div className="lm-iz"><div className="lm-cb"><div><h1 className="lm-h1">{titulo}</h1></div>{ajustes}</div>{cocina ? <div className="lm-pad" style={{ paddingBottom: 8 }}><ChipsCocina c={c} /></div> : null}{tras}<ListaPedidos c={c} extra={extra} /></div> : null}
       {D ? <aside className="lm-de" data-screen-label="Panel v2 · detalle"><DetalleLimpio c={c} bloques={D} cerrar={cerrar} /></aside>
         : c.desk ? <div className="lm-de">{primero ? null : <div className="lm-vac" style={{ margin: "auto" }}><IconoLimpio k="pedidos" n={64} /><b>{E2("Escoge un pedido", "Pick an order")}</b><p>{E2("Aquí ves lo que pidió y lo que sigue.", "Here you see what they ordered and what comes next.")}</p></div>}</div> : null}
     </div>);
