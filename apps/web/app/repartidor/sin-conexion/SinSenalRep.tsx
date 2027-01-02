@@ -12,6 +12,7 @@ import { urlComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
+import { fechaEn } from "@/lib/zona";
 const PASO = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { recogi: E2("Recogí", "Picked up"), llegue: E2("Llegué", "Arrived"), tramo: E2("Llegué", "Arrived"), entregado: E2("Entregado", "Delivered") }; };
 
 export function SinSenalRep() {
@@ -23,7 +24,8 @@ export function SinSenalRep() {
   const linea = useSenal() === true;
   const es = t?.es ?? !/^en/i.test(typeof navigator === "undefined" ? "es" : navigator.language ?? "es");
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const hora = (ms: number) => new Date(ms).toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" });
+  /* La zona bajó con el turno guardado (sin señal no se le pregunta al servidor, ni se usa la del teléfono). */
+  const hora = (ms: number) => fechaEn(ms, es, t?.tz, { hour: "numeric", minute: "2-digit" });
   const B: Bloque[] = [{ type: "head", eye: E2("TO’LATINO REPARTIDOR · SIN CONEXIÓN", "TO’LATINO DRIVER · OFFLINE"), t: E2("Tus entregas en este teléfono", "Your deliveries on this phone"),
     s: t ? E2(`Guardadas a las ${hora(t.at)}. Los pasos se marcan con señal; lo que marcaste sin señal se envía solo.`, `Saved at ${hora(t.at)}. Steps are marked with signal; what you marked offline sends on its own.`) : undefined }];
   if (linea) B.push({ type: "note", tone: "ok", icon: "wifi", t: E2("Hay señal.", "There is signal."), cta: E2("Abrir el Repartidor", "Open Driver"), onCta: () => { void irAlServidor("/repartidor"); } });

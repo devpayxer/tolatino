@@ -99,7 +99,7 @@ function PuertaGuardada({ g, es, onOtra, onCerrada }: { g: Guardada; es: boolean
     <div data-pantalla="CHK-SIN-SENAL" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <Cabeza eye={`${E2("PUERTA", "DOOR")} ${puertaNombre(g.puerta, es).toUpperCase()} · ${g.negocio.toUpperCase()}`} t={g.titulo} s={E2("Sin conexión: decide este teléfono con su lista firmada.", "Offline: this phone decides with its signed list.")}>
         <EstadoPuerta x={sc} es={es} />
-        {t === "escanear" && !man ? <Escanear sesion={g.s} es={es} reentrada={g.reentrada} libre={g.libre} local={sc} onBuscar={() => setT("buscar")} onCerrada={() => onCerrada(true)} /> : null}
+        {t === "escanear" && !man ? <Escanear tz={null} sesion={g.s} es={es} reentrada={g.reentrada} libre={g.libre} local={sc} onBuscar={() => setT("buscar")} onCerrada={() => onCerrada(true)} /> : null}
       </Cabeza>
       {B.length ? <Hoja pb={110}><PanelBloques bloques={B} h1={22} /></Hoja> : <span style={{ flex: 1, minHeight: 90 }} />}
       <div style={{ position: "fixed", insetInline: 0, bottom: 0, zIndex: 40 }}>

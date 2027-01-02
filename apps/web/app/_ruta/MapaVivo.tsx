@@ -13,7 +13,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { RadiusMap } = UI as unknown as Record<"RadiusMap", ComponentType<any>>;
-export type VistaRuta = { estado: "vivo"; pos: { lat: number; lng: number; at: string; acc: number | null } | null; desde: string; rastro?: [number, number][]; destino?: [number, number] | null; viejaS: number };
+export type VistaRuta = { estado: "vivo"; pos: { lat: number; lng: number; at: string; acc: number | null } | null; desde: string; rastro?: [number, number][]; destino?: [number, number] | null; viejaS: number; tz: string };
 
 export function useRutaVivo(pedido: string | null, negocio?: string): { v: VistaRuta | null; fin: boolean } {
   const [v, setV] = useState<VistaRuta | null>(null), [fin, setFin] = useState(false);
@@ -56,9 +56,9 @@ export function MapaVivo({ pedido, es, repartidor }: { pedido: string; es: boole
   const vieja = ahora - Date.parse(v.pos.at) > v.viejaS * 1000;
   return (
     <div data-pantalla="APP-PEDIDO-MAPA" data-vieja={vieja ? "1" : "0"} className="rounded-[18px] border border-line bg-white px-4 py-3.5">
-      <RadiusMap label={E2("EN CAMINO · EN VIVO", "ON THE WAY · LIVE")} radius={horaCorta(v.pos.at, es)} tiles={m.tiles} dots={m.dots} circle={0}
+      <RadiusMap label={E2("EN CAMINO · EN VIVO", "ON THE WAY · LIVE")} radius={horaCorta(v.pos.at, es, v.tz)} tiles={m.tiles} dots={m.dots} circle={0}
         place={vieja ? E2(`ÚLTIMA POSICIÓN ${haceCuanto(v.pos.at, true, ahora).toUpperCase()}`, `LAST POSITION ${haceCuanto(v.pos.at, false, ahora).toUpperCase()}`) : E2("EN VIVO", "LIVE")}
-        note={vieja ? E2(`No llega una posición nueva desde las ${horaCorta(v.pos.at, true)}: puede que ${quien} no tenga señal. Se actualiza sola.`, `No new position since ${horaCorta(v.pos.at, false)}: ${quien} may have no signal. It updates on its own.`) : undefined}
+        note={vieja ? E2(`No llega una posición nueva desde las ${horaCorta(v.pos.at, true, v.tz)}: puede que ${quien} no tenga señal. Se actualiza sola.`, `No new position since ${horaCorta(v.pos.at, false, v.tz)}: ${quien} may have no signal. It updates on its own.`) : undefined}
         towns={E2(`El punto morado es ${quien}; el negro, tu dirección. Lo ves hasta que te entregue.`, `The purple dot is ${quien}; the black one, your address. You see it until delivery.`)} />
     </div>);
 }

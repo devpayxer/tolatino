@@ -27,7 +27,7 @@ export type EntregaIsla = {
   numero: string; negocio: string; dirNegocio: string | null; cliente: string; calle: string | null; apto: string | null; zip: string | null;
   indicaciones: string | null; efectivo: number | null; pagado: boolean; cobroPorAclarar?: boolean; stage: string; status: string;
 };
-export type Turno = { k: "turno"; at: number; es: boolean; entregas: EntregaIsla[] };
+export type Turno = { k: "turno"; at: number; es: boolean; tz: string; entregas: EntregaIsla[] };
 const ALM = REPARTIDOR(), VIEJA = "tl-rep-cola-v1";
 
 export async function leerCola(): Promise<Cola> {
@@ -61,14 +61,14 @@ export async function reemplazarPaso(x: Cola[number]): Promise<Cola> {
   for (const y of antes) await quitarPaso(y);
   return leerCola();
 }
-export async function guardarTurno(entregas: EntregaRep[], es: boolean) {
+export async function guardarTurno(entregas: EntregaRep[], es: boolean, tz: string) {
   if (!esApp()) return;
   try {
     const hoy = entregas.map((x): EntregaIsla => ({
       numero: x.numero, negocio: x.negocio.nombre, dirNegocio: x.negocio.direccion, cliente: x.cliente, calle: x.calle, apto: x.apto, zip: x.zip,
       indicaciones: x.entrega?.note?.slice(0, 300) || null, efectivo: x.efectivo, pagado: x.pagado && !x.sinCobrar, cobroPorAclarar: x.cobroPorAclarar, stage: x.stage, status: x.status,
     }));
-    await ALM.poner("turno", { k: "turno", at: Date.now(), es, entregas: hoy } satisfies Turno);
+    await ALM.poner("turno", { k: "turno", at: Date.now(), es, tz, entregas: hoy } satisfies Turno);
   } catch { /* sin almacenamiento */ }
 }
 export async function leerTurno(): Promise<Turno | null> {

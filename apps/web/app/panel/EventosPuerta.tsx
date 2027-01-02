@@ -217,7 +217,7 @@ export function PuertaCamaraPanel({ sesion, es, reentrada, libre, onCerrar }: { 
           <span role="button" tabIndex={0} onClick={() => { onCerrar(); refrescar(router); }} onKeyDown={(e) => { if (e.key === "Enter") { onCerrar(); refrescar(router); } }}
             style={{ height: 44, padding: "0 16px", borderRadius: 13, border: "1px solid var(--tl-dark-line)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "700 13px Manrope,sans-serif", cursor: "pointer" }}>{es ? "Listo" : "Done"}</span>
         </div>
-        <Escanear sesion={sesion} es={es} reentrada={reentrada} libre={libre} onCerrada={() => { onCerrar(); refrescar(router); }} />
+        <Escanear tz={null} sesion={sesion} es={es} reentrada={reentrada} libre={libre} onCerrada={() => { onCerrar(); refrescar(router); }} />
       </div>
     </div>);
 }

@@ -61,7 +61,7 @@ async function bajarPublicas() {
 }
 
 export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string; onCerrada: (revocada: boolean) => void; activo?: boolean }): PuertaLocal {
-  const [st, setSt] = useState<EstadoLocal>({ listo: false, preparando: true, n: 0, lista: null, enLinea: !enIsla(), desde: null, porSubir: 0, avisoMin: 10, sincronizado: null, error: null, tz: "America/New_York", revocada: false });
+  const [st, setSt] = useState<EstadoLocal>({ listo: false, preparando: true, n: 0, lista: null, enLinea: !enIsla(), desde: null, porSubir: 0, avisoMin: 10, sincronizado: null, error: null, tz: "" /* baja con el evento */, revocada: false });
   const est = useRef<L.Estado | null>(null), ocupado = useRef(false), cerrada = useRef(o.onCerrada), vivo = useRef(true), seg = useRef(15);
   cerrada.current = o.onCerrada;
   const pon = useCallback((x: Partial<EstadoLocal>) => { if (vivo.current) setSt((s) => ({ ...s, ...x })); }, []);

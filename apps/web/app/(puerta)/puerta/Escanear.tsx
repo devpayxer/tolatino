@@ -54,7 +54,7 @@ type Err = { msg: Bi; cuerpo?: Record<string, unknown>; mantener?: boolean };
 
 export function Escanear({ sesion, es, reentrada, libre, onCambio, onCerrada, onBuscar, local, marco, puerta, tz, cierre, onReportar }: {
   sesion: string; es: boolean; reentrada: boolean; libre: boolean; onCambio?: () => void; onCerrada?: () => void; onBuscar?: () => void; local?: PuertaLocal | null;
-  marco?: MarcoEscaneo; puerta?: string; tz?: string | null; cierre?: string | null;
+  marco?: MarcoEscaneo; puerta?: string; tz: string | null /* sin conexión manda la que bajó con el evento */; cierre?: string | null;
   /* «Reportar» / «Avisar al organizador» de un veredicto rojo: abre la incidencia de ese tipo con el código del boleto. */
   onReportar?: (kind: "duplicado" | "devolucion" | "otro", code: string | null, boleto: string | null) => void;
 }) {

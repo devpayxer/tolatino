@@ -50,7 +50,8 @@ type Gan = { dia: string; entregas: number; propinas: number; efectivo: number }
 import { cajaDinero, centavosDe, leerDinero, textoDeCentavos, usd as money } from "@/lib/dinero-comun";
 import { bloquesRevisionId, entradaDeRevision, REV_VACIA, type RevForm } from "./alcohol-bloques";
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
-const hoyNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+/* «Hoy» en la ciudad de quien reparte (`tz`, del servidor), nunca la del teléfono. */
+const hoyEnZona = (tz: string) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 const VEH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pie", E2("A pie", "On foot")], ["bici", E2("Bici", "Bike")], ["moto", E2("Moto", "Motorbike")], ["auto", E2("Auto", "Car")], ["camioneta", E2("Camioneta", "Van")]]; };
 const MOT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["noresponde", E2("El cliente no responde", "Customer not answering")], ["direccion", E2("La dirección está mal", "Wrong address")], ["demora", E2("El negocio se está tardando", "The business is running late")], ["incompleto", E2("El pedido está incompleto", "Order is incomplete")], ["accidente", E2("Tuve un accidente o un problema con el vehículo", "Accident or vehicle problem")], ["otro", E2("Otro problema", "Something else")]]; };
 const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { timbre: E2("Toca el timbre", "Ring the bell"), noTimbre: E2("No toques el timbre", "Don't ring the bell"), llamar: E2("Llámame al llegar", "Call me on arrival"), texto: E2("Escríbeme al llegar", "Text me on arrival") }; };
@@ -58,7 +59,7 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pases = [], sinPago = [] }: {
+export function Repartidor({ tz, yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pases = [], sinPago = [] }: { tz: string;
   yo: string; es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
@@ -266,7 +267,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     if (resto.length < c.length) refrescar(router);
   }, [router, iniciar, es, traerCobros]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
-  useEffect(() => { void guardarTurno(entregas, es); }, [entregas, es]);
+  useEffect(() => { void guardarTurno(entregas, es, tz); }, [entregas, es, tz]);
   const alAbrir = useRef(true);
   useEffect(() => {
     void enviarCola(alAbrir.current); alAbrir.current = false;
@@ -519,7 +520,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   const nmB = (b: { es: string; en: string } | null) => (b ? (es ? b.es : b.en || b.es) : "");
   const filaS = (x: SalidaC): Fila => { const n = x.pasajeros.reduce((a, q) => a + q.adultos + q.ninos, 0), sub = x.pasajeros.filter((q) => q.abordo === "boarded").reduce((a, q) => a + q.adultos + q.ninos, 0);
     return { key: x.run, icon: "truck", t: `${hora(x.m)} · ${nmB(x.svc)}`, s: `${x.negocio} · ${n} ${n === 1 ? E2("pasajero", "passenger") : E2("pasajeros", "passengers")}${sub ? E2(` · ${sub} abordaron`, ` · ${sub} boarded`) : ""}`,
-      tag: x.st === "departed" ? E2("EN CAMINO", "ON THE WAY") : x.tarde != null ? E2(`TARDE · ${hora(x.tarde)}`, `LATE · ${hora(x.tarde)}`) : x.dia === hoyNY() ? E2("HOY", "TODAY") : E2("MAÑANA", "TOMORROW"),
+      tag: x.st === "departed" ? E2("EN CAMINO", "ON THE WAY") : x.tarde != null ? E2(`TARDE · ${hora(x.tarde)}`, `LATE · ${hora(x.tarde)}`) : x.dia === hoyEnZona(tz) ? E2("HOY", "TODAY") : E2("MAÑANA", "TOMORROW"),
       tone: x.st === "departed" ? "signal" : x.tarde != null ? "action" : "neutral", chev: true, onClick: () => ir(`?s=${x.run}`) }; };
   // 8i · 9b-1 · Mi cuenta (idioma, privacidad y Borrar mi cuenta), «Reportar un problema de la app» e «Ir a To’Latino»: en Perfil y TAMBIÉN sin
   // equipo (quien todavía no entra a uno, o salió del último, no tiene barra de abajo ni Perfil; sin esto no llegaba a borrar su cuenta desde la
@@ -750,7 +751,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       B.push({ type: "note", tone: "ink", icon: "emergency", t: E2("Si alguien está en peligro, llama al 911 primero.", "If someone is in danger, call 911 first.") });
     }
   } else if (t === "inicio") {
-    const hoy = ganancias[0] && ganancias[0].dia === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
+    const hoy = ganancias[0] && ganancias[0].dia === hoyEnZona(tz) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
     // 9w-7 · R-001 «Desconectado» y «Buscando pedidos»: de dónde recibe, conectarse, lo de hoy. Las ofertas abiertas van ARRIBA de todo (con su cuenta regresiva).
     for (const x of pases) B.push(...bloquesPase({ E2, x, pend, tengo: () => contestarPase(x, true), noPuedo: () => contestarPase(x, false), llamar: x.negocio.tel ? () => { window.location.href = `tel:${x.negocio.tel}`; } : null }));
     if (vistas.length) {
@@ -802,15 +803,15 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
         llaveCobro.current = nuevaLlave(); setToast(E2(`Listo: ${money(r.monto)} va en camino a tu cuenta.`, `Done: ${money(r.monto)} is on its way to your account.`)); irGan(); refrescar(router);
       });
     } }));
-    else if (c === "movs" && movs) B.push(...bloquesMovimientos({ E2, es, filas: [...movs.filas, ...movMas], hayMas: movSig != null, pend, volver: irGan, verMas: () => {
+    else if (c === "movs" && movs) B.push(...bloquesMovimientos({ tz, E2, es, filas: [...movs.filas, ...movMas], hayMas: movSig != null, pend, volver: irGan, verMas: () => {
       if (!movSig) return;
       start(async () => { const r = await repMovimientos(movSig).catch(() => null); if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; } setMovMas((x) => [...x, ...r.filas]); setMovSig(r.siguiente); });
     } }));
-    else if (c === "viajes" && viajesL) B.push(...bloquesViajes({ E2, es, filas: [...viajesL.filas, ...viaMas], total: gan?.viajesTotal ?? null, hayMas: viaSig != null, pend, volver: irGan, verMas: () => {
+    else if (c === "viajes" && viajesL) B.push(...bloquesViajes({ tz, E2, es, filas: [...viajesL.filas, ...viaMas], total: gan?.viajesTotal ?? null, hayMas: viaSig != null, pend, volver: irGan, verMas: () => {
       if (!viaSig) return;
       start(async () => { const r = await repViajes(viaSig).catch(() => null); if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; } setViaMas((x) => [...x, ...r.filas]); setViaSig(r.siguiente); });
     } }));
-    else if (gan) B.push(...bloquesGanancias({ E2, es, g: gan, cobro: cobroAhora, pend, cobrar: () => ir("?t=ganancias&c=cobrar"), verMovs: () => ir("?t=ganancias&c=movs"), verViajes: () => ir("?t=ganancias&c=viajes"), irCobros: () => ir("?t=perfil&c=cobros") }));
+    else if (gan) B.push(...bloquesGanancias({ tz, E2, es, g: gan, cobro: cobroAhora, pend, cobrar: () => ir("?t=ganancias&c=cobrar"), verMovs: () => ir("?t=ganancias&c=movs"), verViajes: () => ir("?t=ganancias&c=viajes"), irCobros: () => ir("?t=perfil&c=cobros") }));
   } else if (t === "perfil" && c === "trabajo") {
     // 9w-8 · Cuenta › Dónde trabajo (con la invitación con términos), Documentos y Cobros: pantallas de dentro.
     B.push(...bloquesTrabajo({ E2, d: cuenta, pend, volver: () => ir("?t=perfil"), unirme: () => setUnir(true),
@@ -819,7 +820,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   } else if (t === "perfil" && c === "docs") {
     B.push(...bloquesDocumentos({ E2, es, papeles, volver: () => ir("?t=perfil"), soporte: () => router.push("/soporte") }));
   } else if (t === "perfil" && c === "cobros") {
-    B.push(...bloquesCobros({ E2, pagos, pend, vuelta, volver: () => ir("?t=perfil"), conectar: () => start(async () => {
+    B.push(...bloquesCobros({ tz, E2, pagos, pend, vuelta, volver: () => ir("?t=perfil"), conectar: () => start(async () => {
       setErr("");
       const r = await repCuentaPagos().catch(() => null);
       if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
@@ -853,8 +854,8 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     : !ruta?.activo ? { type: "note", tone: "ink", icon: "pin", t: E2(`Entrega #${abierta}: tu ubicación todavía no se comparte.`, `Delivery #${abierta}: your location isn’t being shared yet.`) }
     : ruta.sinSenal ? { type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal · se envía al volver${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "posición espera" : "posiciones esperan"}` : ""}`, `No signal · it sends when it’s back${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "position waiting" : "positions waiting"}` : ""}`) }
     : { type: "note", tone: "ok", icon: "pin", t: (() => { const n = ruta.entrega ?? abierta, u = ruta.ultima ? new Date(ruta.ultima).toISOString() : rutas.find((x) => x.numero === n)?.ultima ?? null;
-        return E2(`Compartiendo tu ubicación · Entrega #${n}${u ? ` · última ${horaCorta(u, true)}` : " · esperando la primera posición"}. Al marcar «Entregado» deja de compartirse.`,
-          `Sharing your location · Delivery #${n}${u ? ` · last sent ${horaCorta(u, false)}` : " · waiting for the first position"}. It stops when you mark “Delivered”.`); })() };
+        return E2(`Compartiendo tu ubicación · Entrega #${n}${u ? ` · última ${horaCorta(u, true, tz)}` : " · esperando la primera posición"}. Al marcar «Entregado» deja de compartirse.`,
+          `Sharing your location · Delivery #${n}${u ? ` · last sent ${horaCorta(u, false, tz)}` : " · waiting for the first position"}. It stops when you mark “Delivered”.`); })() };
   return (
     <div className="min-h-dvh bg-paper pb-[110px]">
       {band ? <div data-banda="ubicacion" className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top))] backdrop-blur-[14px]"><div className="mx-auto max-w-[560px]"><PanelBloques bloques={[band]} /></div></div> : null}

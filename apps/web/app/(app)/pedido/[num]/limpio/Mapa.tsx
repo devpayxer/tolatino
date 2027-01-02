@@ -17,7 +17,7 @@ export function MapaLimpio({ pedido, es, repartidor, si }: { pedido: string; es:
   if (!v || fin) return <>{si}</>;
   const quien = repartidor ?? E2("el repartidor", "the driver");
   if (!v.pos) return <div data-pantalla="APP-PEDIDO-MAPA">{si}</div>; // sin posición todavía no hay mapa
-  const c: LL = [v.pos.lat, v.pos.lng], vieja = ahora - Date.parse(v.pos.at) > v.viejaS * 1000, casa = v.destino ? punto(c, v.destino, Z, 1) : null, h = horaCorta(v.pos.at, es);
+  const c: LL = [v.pos.lat, v.pos.lng], vieja = ahora - Date.parse(v.pos.at) > v.viejaS * 1000, casa = v.destino ? punto(c, v.destino, Z, 1) : null, h = horaCorta(v.pos.at, es, v.tz);
   return (
     <div data-pantalla="APP-PEDIDO-MAPA" data-vieja={vieja ? "1" : "0"}>
       <div className="lp-mapa" role="img" aria-label={E2(`Mapa en vivo: el punto morado es ${quien} y el negro, tu dirección.`, `Live map: the purple dot is ${quien} and the black one, your address.`)}><div>
