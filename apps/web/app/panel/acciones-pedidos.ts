@@ -11,6 +11,8 @@ import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
 import { pedirMinutos } from "@/lib/pedido-minutos";
 import type { Res } from "./acciones";
+import { conTelefono } from "@/lib/mensajes";
+import { URL as ENLACE } from "@/lib/compa/verificar";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 import { leerMotivoCxNeg } from "@/lib/pedido-cancelar-comun";
@@ -232,6 +234,23 @@ export type EntregaIn = { delivery: boolean; pickup: boolean; pkNote: string; zo
 /* C-4a (regla 13) · Lo que cobra por llevarlo: cualquier valor de $0 a $15 en centavos enteros. */
 const ENVIO_MAX = 1500, AUTO_MAX = { min: 100, max: 1_000_000 };
 const ZONAS = [1, 3, 5, 10], GRATIS = [0, 2500, 4000, 6000], MINIMOS = [0, 1000, 1500, 2000, 2500], CAMINO = [10, 15, 20], ULTIMO = [0, 30, 60];
+/* La línea para quien viene a recoger: hasta 200 letras, sin teléfonos ni enlaces. */
+const NOTA_MAX = 200;
+const notaRecoger = (t: unknown) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, NOTA_MAX);
+const notaMala = (t: string) => conTelefono(t) || ENLACE.test(t);
+const NOTA_NO = ["Sin teléfonos ni enlaces: para eso tienen el botón de llamarte.", "No phone numbers or links: they have a button to call you."] as const;
+export async function recogidaNota(id: string, texto: string): Promise<Res> {
+  const a = await entrar(id, "dlv");
+  if (!a) return SIN_ACCESO;
+  const nota = notaRecoger(texto);
+  if (notaMala(nota)) return no(...NOTA_NO);
+  await tx(async (c) => {
+    const antes = (await c.query<{ nota: string | null }>(`select pickup_note->>'es' as nota from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0]?.nota ?? "";
+    await c.query(`insert into delivery_settings (business_id, pickup_note) values ($1, $2::jsonb) on conflict (business_id) do update set pickup_note = excluded.pickup_note, updated_at = now()`, [a.negocio.id, nota ? JSON.stringify({ es: nota, en: nota }) : null]);
+    await auditar(c, a, "entrega.ajustes", { nota: antes }, { nota });
+  });
+  return { ok: true };
+}
 export async function entregaAjustes(id: string, p: EntregaIn): Promise<Res> {
   const a = await entrar(id, "dlv");
   if (!a) return SIN_ACCESO;
@@ -240,12 +259,13 @@ export async function entregaAjustes(id: string, p: EntregaIn): Promise<Res> {
   if (!n(p.zone, ZONAS) || !n(p.free, GRATIS) || !n(p.min, MINIMOS) || !n(p.travel, CAMINO) || !n(p.dEnd, ULTIMO) || !["team", "external"].includes(p.who))
     return no("Revisa la zona, el costo y los tiempos.", "Check the area, fee and times.");
   // Lo que ya estaba guardado (de antes, o puesto por el equipo) se puede volver a guardar aunque pase de $15.
-  const ya = (await qAcceso<{ fee: number }>({ negocio: a.negocio.id }, `select fee_cents as fee from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0]?.fee;
+  const guardado = (await qAcceso<{ fee: number; nota: string | null }>({ negocio: a.negocio.id }, `select fee_cents as fee, pickup_note->>'es' as nota from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0], ya = guardado?.fee;
   if (!(Number.isSafeInteger(p.fee) && p.fee >= 0 && (p.fee <= ENVIO_MAX || p.fee === ya))) return no("Lo que cobras por llevarlo va de $0 a $15.", "Your delivery fee goes from $0 to $15.");
   if (p.autoMax !== undefined && !(Number.isSafeInteger(p.autoMax) && p.autoMax >= AUTO_MAX.min && p.autoMax <= AUTO_MAX.max)) return no("El monto para decidir tú va de $1 a $10,000.", "The amount to decide yourself goes from $1 to $10,000.");
   const ext = p.who === "external" && ["doordash", "uber_eats", "other"].includes(String(p.ext)) ? String(p.ext) : null;
   if (p.who === "external" && !ext) return no("Elige cuál app externa lleva tus pedidos.", "Pick which external app delivers your orders.");
-  const nota = String(p.pkNote ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const nota = notaRecoger(p.pkNote);
+  if (notaMala(nota) && nota !== (guardado?.nota ?? "")) return no(...NOTA_NO); // lo que ya estaba guardado no frena los demás cambios
   const usdN = (c: unknown) => (Number(c) ? usd(Number(c)) : "—");
   const L = (x: Record<string, unknown> | null) => x && { pickup: x.pickup ? "Sí" : "No", delivery: x.delivery ? "Sí" : "No", zona: `${x.zone_mi} mi`, envio: usdN(x.fee_cents), gratis_desde: usdN(x.free_over_cents),
     minimo: usdN(x.min_order_cents), camino: `${x.travel_min} min`, quien: x.who === "external" ? `App externa (${x.external_app})` : "Mi equipo", decide_desde: usdN(x.auto_max_cents), nota: x.nota ?? "" };

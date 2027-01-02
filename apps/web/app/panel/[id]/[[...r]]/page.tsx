@@ -247,7 +247,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const C = await import("@/lib/cocina-panel"), K = await import("@/lib/cocina-estaciones"), n = ruta.det?.startsWith("ped:") ? ruta.det.slice(4) : null;
     return { cocina: ord && !acc.soloVer && ruta.sec === "hoy" && ruta.sub === "pedidos" ? await K.cocinaDe(d.id, acc.yo.id) : null,
       menu: ruta.sec === "mod" && ruta.sub === "menu" && puedeParte(acc.partes, "cat") ? await C.cocinaMenu(d.id) : null,
-      ticket: ord && !acc.soloVer && n && (await K.ticketDe(d.id, acc.yo.id, n)) ? n : null };
+      ticket: ord && !acc.soloVer && n && (await K.ticketDe(d.id, acc.yo.id, n)) ? n : null,
+      envio: ruta.sec === "dlv" && puedeParte(acc.partes, "dlv") ? await (await import("@/lib/tramos-panel")).tramosDe(d.id) : null };
   })() : undefined;
   // Reservaciones (Comida): las vivas para Hoy y el módulo, la lista de Clientes (?t=rsv), el detalle y los ajustes.
   // P-2 · Encargos (Comida): la entrada desde Hoy y Lo que vendes, la agenda (con «Hoy y pedidos»), lo que se puede marcar en el detalle y la
