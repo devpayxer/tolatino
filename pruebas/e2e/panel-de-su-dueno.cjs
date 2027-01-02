@@ -90,6 +90,15 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     console.log('Lo que termina quien llega');
     for (const k of Object.keys(C)) { const x = await C[k].n('hoy'); const o = await mira(k, x); ok(si(o), `${k}: lo suyo, como siempre`, o); }
 
+    console.log('Un trabajo de antes con garantía vigente');
+    { await cat('NEG-HOGAR'); const GA = L('garantia-reclamo'), CP = L('citas-panel'), hogar = (meses, dias) => op('appointment', 'antes', { d: { rubro: 'hogar', casa: { tenure: 'own' } }, mas: async (r) => { await nace(`update operations set done_at = now() - make_interval(days => $2), customer_note = 'zznota' where id = $1::bigint`, [r.id, dias]); if (meses) await nace(`insert into operation_warranties (operation_id, business_id, city_id, subcategory_id, months, covers, excludes) select o.id, o.business_id, 'hzl', (select id from subcategories limit 1), $2, '{}', '{}' from operations o where o.id = $1::bigint`, [r.id, meses]); } });
+      const con = await hogar(6, 20), venc = await hogar(1, 60), sin = await hogar(0, 20), g = await GA.garantiaDeAntes(B, con.num), claves = Object.keys(g ?? {}).sort().join();
+      ok(g?.numero === con.num && g.meses === 6 && g.svc.es === 'Servicio' && g.hasta > g.hecho && claves === 'cubre,hasta,hecho,meses,noCubre,numero,svc', 'dice qué se hizo, cuándo y hasta cuándo cubre, y nada más', g);
+      ok((await CP.citaPanel(B, con.num, NU)) === null && !(await GA.garantiaDeAntes(B, venc.num)) && !(await GA.garantiaDeAntes(B, sin.num)) && !(await GA.garantiaDeAntes('barberia-0', con.num)), 'el resto del detalle, no; ni con la garantía vencida, ni sin ella, ni a otro negocio');
+      const F = (await CP.citasLista(B, 'all', '', null)).filas, f = F.find((x) => x.numero === con.num); ok(f && f.who === 'Cliente' && !f.con && !f.dep && !F.some((x) => [venc.num, sin.num].includes(x.numero)), 'sale en la lista, sin decir quién', f);
+      ok((await CP.citasLista(B, 'all', con.num, null)).filas.length === 1 && !(await CP.citasLista(B, 'all', 'Zoraida', null)).filas.some((x) => x.numero === con.num), 'se busca por su número, no por el nombre');
+      const mia = await op('appointment', 'hoy', { d: { rubro: 'hogar' } }); ok((await GA.garantiaDeAntes(B, mia.num)) === null && !!(await CP.citaPanel(B, mia.num, NU)), 'lo suyo se abre como siempre'); await cat('NEG-FOOD'); }
+
     console.log('Lo que se queda con el negocio');
     { await cat('NEG-SALUD'); const s = await op('appointment', 'antes', { d: { rubro: 'salud' } }); ok(!!(await L('citas-panel').citaPanel(B, s.num, NU)), 'la cita de un consultorio: su historia sigue ahí'); await cat('NEG-FOOD'); }
     { const r = await C['una renta'].n('antes'); await nace(`update rentals set damage_status = 'asked', damage_cents = 100, damage_asked_at = now() where operation_id = $1::bigint`, [r.id]); ok(!!(await L('rentas').rentaPanel(B, r.num)), 'una renta devuelta con un daño por decidir'); }

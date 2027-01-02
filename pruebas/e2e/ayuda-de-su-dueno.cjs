@@ -127,8 +127,8 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 
     console.log('El negocio se queda sin dueño');
     { await limpiaTope(); const pv = await vende(); await pideAyuda(pv); await q(`update businesses set owner_user_id = null where id = $1`, [B]);
-      const SQ2 = K.L('de-quien-sql'), L = (await AY.ayudasNegocio(B)).map((x) => x.num), r = (await DBL.db().query(`select ${SQ2.AYUDA_DE_HOY('p')} as si from operations o cross join lateral (select o.business_id, o.id as operation_id, 'otro'::text as reason) p where o.number = $1`, [p2.num])).rows[0];
-      ok(!L.includes(p2.num) && r.si === false, 'lo de quien estaba antes sigue sin ser de nadie más', { L, r }); }
+      const SQ2 = K.L('de-quien-sql'), L = (await AY.ayudasNegocio(B)).map((x) => x.num), r = (await DBL.db().query(`select ${SQ2.AYUDA_DE_HOY('p')} as si from operations o cross join lateral (select o.business_id, o.id as operation_id, 'otro'::text as reason) p where o.number = any($1)`, [[p2.num, c2.num]])).rows;
+      ok(!L.includes(p2.num) && !L.includes(c2.num) && r.length === 2 && r.every((x) => x.si === false), 'lo de quien estaba antes sigue sin ser de nadie más', { L, r }); }
   } catch (e) { fallas++; console.log('✗ se cortó:', e); }
   await K.fin(fallas); console.log(`${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
 })();
