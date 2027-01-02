@@ -1,4 +1,5 @@
 import "server-only";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { alergiasEnCocina } from "./alergia-pedido";
@@ -103,7 +104,7 @@ export async function unaSemana(negocio: string, id: string, persona: string | n
       `select x.id::text as caja, ${QUIEN} as quien, x.dias, o.number as numero, case when o.status = 'done' then 'recogido' when o.cancel_reason = 'no_recogido' then 'no_recogido' when o.status = 'cancelled' then 'devuelto' else 'por_recoger' end as estado,
               '{}'::text[] as alergenos, null::text as nota,
               coalesce((select jsonb_agg(jsonb_build_object('nombre', p.nombre, 'n', z.cantidad) order by p.sort, p.id) from semana_caja_platos z join semana_platos p on p.id = z.plato_id where z.caja_id = x.id and z.cantidad > 0), '[]'::jsonb) as platos
-         from semana_cajas x join semana_clientes k on k.id = x.cliente_id join users u on u.id = k.user_id join operations o on o.id = x.operation_id where x.semana_id = $1::bigint order by (o.status = 'confirmed') desc, 2, x.id limit 500`, [id])).rows : [];
+         from semana_cajas x join semana_clientes k on k.id = x.cliente_id join users u on u.id = k.user_id join operations o on o.id = x.operation_id where x.semana_id = $1::bigint and not ${YA_ERA_DE_OTRO("o.id", "$2")} order by (o.status = 'confirmed') desc, 2, x.id limit 500`, [id, negocio])).rows : [];
     return { ...s, ...x, recibe: s.venta - com(s.venta), lista, quien };
   });
   if (!r?.quien.length || !persona) return r;

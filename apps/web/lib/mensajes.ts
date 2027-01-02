@@ -1,4 +1,5 @@
 import "server-only";
+import { HILO_DE_ANTES } from "./de-quien-sql";
 import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql } from "./config";
@@ -255,7 +256,7 @@ export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "t
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
               ${ISO("t.last_at")} || '|' || t.id as cur
          from chat_threads t join users u on u.id = t.user_id
-        where t.business_id = $1 and t.last_text is not null and ($2 = 'todas' or t.biz_unread > 0)
+        where t.business_id = $1 and t.last_text is not null and not ${HILO_DE_ANTES("t")} and ($2 = 'todas' or t.biz_unread > 0)
           and ($3::text is null or (t.last_at, t.id) < (split_part($3, '|', 1)::timestamptz, split_part($3, '|', 2)::bigint))
         order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura(), conPregunta]),
     qAcceso<{ n: number; auto: boolean }>({ negocio }, `select (select count(*)::int from chat_threads where business_id = $1 and biz_unread > 0) as n, (select chat_auto_reply from businesses where id = $1) as auto`, [negocio]),
@@ -270,7 +271,7 @@ export async function conversacionNegocio(negocio: string, threadId: string, yo?
     `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.user_id::text as uid, t.context as ctx, t.biz_unread as unread,
             t.assigned_user_id::text as "llevaId", (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
             t.blocked_at is not null as bloqueado, t.phone_shared_at is not null as tel, hilo_compa_lee(t.id, t.business_id) is not true as "sinCompa", ${ISO(SE_BORRA)} as borra
-       from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
+       from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return null;
   if (soloLectura()) {
     const k = (await qAcceso<{ n: number; desde: string | null; hasta: string | null }>({ negocio }, `select count(*)::int as n, ${ISO("min(m.created_at)")} as desde, ${ISO("max(m.created_at)")} as hasta from chat_messages m where m.thread_id = $1`, [t.id])).rows[0];
@@ -288,7 +289,7 @@ export async function conversacionNegocio(negocio: string, threadId: string, yo?
   return { id: t.id, quien: t.quien, ctx, msjs: conFoto(M.rows.reverse(), yo ?? null), lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, sinCompa: t.sinCompa, borra: t.borra, equipo: E.rows };
 }
 export async function nuevosNegocio(negocio: string, threadId: string, desde: string, yo?: string | null): Promise<Msj[]> {
-  const t = (await qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
+  const t = (await qAcceso<{ id: string }>({ negocio }, `select t.id::text from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return [];
   const L = conFoto((await qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", "and m.id > $2"), [t.id, Number(desde) || 0])).rows.reverse(), yo ?? null);
   if (L.length) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0, biz_read_at = now() where id = $1`, [t.id]);

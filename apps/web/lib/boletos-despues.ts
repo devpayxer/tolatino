@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
 import { db, tx, type AlGuardar } from "./db";
-import { AYUDA_DE_HOY } from "./de-quien-sql";
+import { AYUDA_DE_HOY, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
@@ -785,7 +785,7 @@ export async function despuesPanel(negocio: string, eventoId: string, cobra: boo
       `select o.number as num, o.details->>'comp_name' as nombre, count(t.id)::int as q, count(t.id) filter (where t.status = 'valid')::int as vivas, count(t.id) filter (where t.status = 'used')::int as usadas,
               (select case x.status when 'pending' then 'pendiente' when 'claimed' then 'recibida' when 'expired' then 'vencida' end from ticket_transfers x where x.operation_id = o.id and x.kind = 'comp' order by x.id desc limit 1) as sms,
               ${ISO("o.sent_at")} as at
-         from operations o join tickets t on t.operation_id = o.id where o.kind = 'tickets' and o.pay_mode = 'none' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint
+         from operations o join tickets t on t.operation_id = o.id where o.kind = 'tickets' and o.pay_mode = 'none' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint and not ${YA_ERA_DE_OTRO("o.id", "$2")}
         group by o.id order by o.id desc limit 60`, [eventoId, negocio]),
     qAcceso<{ num: string; quien: string; monto: number; boletos: number; por: string; estado: string; at: string; que: NotaEquipo | null }>({ negocio }, 
       `select /* pantalla */ o.number as num, ${QUIEN("u")} as quien, r.amount_cents as monto, (select count(*)::int from ticket_refund_lines l where l.refund_id = r.id and l.ticket_id is not null) as boletos,

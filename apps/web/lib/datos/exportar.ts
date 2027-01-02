@@ -1,4 +1,5 @@
 import "server-only";
+import { YA_ERA_DE_OTRO } from "../de-quien-sql";
 import { createHash } from "node:crypto";
 import { closeSync, openSync, writeSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
@@ -241,7 +242,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
                              o.cancelled_at as cancelado, ${siD("case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end", "subtotal_cents")}, ${siX("case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end", "delivery_cents")}, ${si("tip_cents")}, ${siD("case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end", "tax_cents")},
                              ${siD("o.discount_cents", "discount_cents")}, ${siD("case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end", "total_cents")}, ${siD(cargosQuitadosSql("o"), "cargos_que_no_se_cobraron")}, o.pay_mode as pago,
-                             case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente,
+                             case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} and not ${YA_ERA_DE_OTRO()} then o.customer_note end as nota_del_cliente, case when not ${YA_ERA_DE_OTRO()} then ${cliente} end as cliente,
                              case when ${EN_SILLA("o", "m")} then coalesce(m.display_name, 'silla rentada') end as cobra_quien_renta_silla
                         from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
     // S-118 · Lo que cobró quien renta una silla está en su cuenta: no va entre los cobros del negocio ni suma en lo que gastó cada cliente; su cita dice de quién es.
@@ -250,7 +251,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 and not ${PAGO_DE_SILLA("p.operation_id")}
                         and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_otra_persona($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
     L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
-                     from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
+                     from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 and not ${YA_ERA_DE_OTRO()} group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),
   ];

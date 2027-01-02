@@ -1,4 +1,5 @@
 import "server-only";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import type { PoolClient } from "pg";
 import { FOTO_EVENTO } from "./foto-se-ve";
 import { firmarQR, matrizQR } from "./boletos-qr";
@@ -870,7 +871,7 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
     db().query<{ n: Bi; quien: string; num: string }>(
       `select /* pantalla */ et.zone as n, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num
          from tickets t join event_tables et on et.id = t.table_id join operations o on o.id = t.operation_id join users u on u.id = o.user_id
-        where t.event_id = $1::bigint and t.status in ('valid', 'used') and ($2::bigint is null or t.event_date_id = $2::bigint) order by t.id limit 60`, [eventoId, f]),
+        where t.event_id = $1::bigint and t.status in ('valid', 'used') and ($2::bigint is null or t.event_date_id = $2::bigint) and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")} order by t.id limit 60`, [eventoId, f]),
     qAcceso<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; antes: number }>({ negocio }, 
       `select (select count(*)::int from tickets where event_id = $1::bigint and ticket_type_id is not null and status in ('valid', 'used') and kind = 'paid' and ($3::bigint is null or event_date_id = $3::bigint)) as vendidos,
               (select coalesce(sum(s.quantity), 0)::int from ticket_stock s join ticket_types t on t.id = s.ticket_type_id where t.event_id = $1::bigint and not t.off and ($3::bigint is null or s.event_date_id = $3::bigint)) as capacidad,

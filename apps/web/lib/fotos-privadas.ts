@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import sharp from "sharp";
 import { CASO_DELICADO } from "./delicado-equipo";
 import { db } from "./db";
-import { AYUDA_DE_HOY } from "./de-quien-sql";
+import { AYUDA_DE_HOY, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { ANCHOS, cifrasGuardadas, clavesVariantes, leerSiHay, variantesDe } from "./fotos-variantes";
 import { borrarObjeto, existeObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
 import { Fallos, porTandas } from "./barrido-uno";
@@ -152,7 +152,7 @@ const LADOS = `
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
   lado as (
     select o.user_id as cliente, o.business_id as negocio, o.id as op from m join operations o on m.owner_kind in ('appointment', 'trip') and o.id = m.nid
-    union all select o.user_id, case when encargo_foto_negocio(o.id) then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
+    union all select o.user_id, case when encargo_foto_negocio(o.id) and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")} then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
                 from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid join operations o on o.id = l.operation_id
     union all select f.cliente, f.negocio, null::bigint from m cross join lateral medida_foto_de(m.id) f where m.owner_kind = 'medida'
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
@@ -171,7 +171,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select m.uploaded_by::text as subio, m.var_widths as anchos,
             exists (select 1 from lado where lado.cliente = $2::uuid) as cliente,
-            exists (select 1 from equipo_hoy e where e.business_id in (select negocio from lado) and e.user_id = $2::uuid
+            exists (select 1 from equipo_hoy e where e.business_id in (select lado.negocio from lado where lado.op is null or not ${YA_ERA_DE_OTRO("lado.op", "lado.negocio")}) and e.user_id = $2::uuid
                        and e.partes && array['all', 'ord']::text[]) as negocio
        from m`, [id, quien.userId])).rows[0];
   if (!r) return { ok: false };

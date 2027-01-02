@@ -1,3 +1,5 @@
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { soloCobros } from "./aviso-dinero";
 import { leerMotivoCxNeg, motivoCxNegTexto, SOLO_ENTREGA_CX } from "./pedido-cancelar-comun";
 import { VE_LA_CASA } from "./lugar-pedido";
@@ -1018,6 +1020,7 @@ async function deTienda(opId: string, negocio: string): Promise<{ sinCobroTienda
 export async function vistaMercado(numero: string, filtro: { userId?: string; negocio?: string; equipo?: boolean }): Promise<MercadoVista | null> { // equipo = To'Latino mirando el panel: sin la nota de cada línea
   if (!NUM.test(numero)) return null;
   await vencerMercado({ numero });
+  if (filtro.negocio && (await yaEraDeOtro(filtro.negocio, numero))) return null;
   const o = (await db().query<{ id: string; status: string; detail: string | null; mode: string; cuando: string; det: Record<string, unknown>; bid: string; bname: string; addr: string | null; alConfirmar: boolean; tel: string | null; pay: string; nota: string | null; resp: string | null; plazo: PlazoPedido | null; masVence: string | null; cxr: string | null; extra: number }>(
     `select o.cancel_reason as cxr, o.extra_min as extra, o.id::text, o.status, o.status_detail as detail, o.mode, ${ISO("o.scheduled_at + make_interval(mins => o.extra_min)")} as cuando, o.details as det,
             b.id as bid, b.name as bname, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as addr, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, o.pay_mode as pay, o.customer_note as nota, ${ISO("o.respond_by")} as resp,
@@ -1312,7 +1315,7 @@ export async function mercadoHoy(negocio: string): Promise<FilaMerc[]> {
             coalesce((o.details->>'est_cents')::int, o.total_cents) as est, case when o.status = 'pending' then ${ISO("o.respond_by")} end as vence,
             (select d.display_name from delivery_drivers d where d.id = o.driver_id) as rep, o.status = 'confirmed' and o.status_detail = 'preparando' and o.details ? 'corrige' as corrige
        from operations o join users u on u.id = o.user_id join cities ci on ci.id = o.city_id
-      where o.business_id = $1 and o.kind = 'market_order' and not o.mayoreo and (o.status in ('pending', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '12 hours'))
+      where o.business_id = $1 and o.kind = 'market_order' and not o.mayoreo and (o.status in ('pending', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '12 hours' and not ${YA_ERA_DE_OTRO()}))
       order by o.status = 'pending' desc, o.scheduled_at limit 30`, [negocio])).rows;
 }
 

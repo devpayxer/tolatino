@@ -1,4 +1,6 @@
 import "server-only";
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { ES_UNA_SQL, llevaGob } from "./pro-camino";
 import { respuestasPro } from "./citas-pro";
 import { pagoDicho } from "./deposito-comun";
@@ -94,7 +96,7 @@ export async function citasLista(negocio: string, f: FiltroCita, q: string, ante
   };
   const r = await db().query<FilaCita & { id: string }>(
     `select o.id::text, ${COLS(4)} ${DESDE}
-      where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and ($3::bigint is null or o.id < $3::bigint)
+      where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and not ${YA_ERA_DE_OTRO()} and ($3::bigint is null or o.id < $3::bigint)
         and ($2 = '' or o.number ilike '%' || $2 || '%' or u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%')
       order by o.id desc limit 31`, [negocio, q.trim().slice(0, 40), antes && /^\d{1,18}$/.test(antes) ? antes : null, quien]);
   const filas = r.rows.slice(0, 30);
@@ -145,6 +147,7 @@ export type CitaPanel = FilaCita & {
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null; nadie_frena: boolean; cierre: Cierre } & FilaPregunta>({ negocio },

@@ -1,4 +1,5 @@
 import "server-only";
+import { DE_ANTES } from "./de-quien-sql";
 import { valores } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import { cuandoBi, type Bi } from "./evt-comun";
@@ -144,7 +145,7 @@ export async function esperaPanel(negocio: string, eventoId: string, fechaVer: s
       `select /* pantalla */ coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, w.party, w.status as estado,
               case when w.status = 'waiting' then row_number() over (partition by w.status order by w.created_at, w.id)::int end as pos,
               to_char(w.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-         from waitlist w join users u on u.id = w.user_id where w.event_date_id = $1::bigint order by (w.status in ('waiting', 'offered')) desc, w.created_at, w.id limit 100`, [d.fid]),
+         from waitlist w join users u on u.id = w.user_id where w.event_date_id = $1::bigint and not ${DE_ANTES("(select z.ends_at from event_dates z where z.id = w.event_date_id)", "$2")} order by (w.status in ('waiting', 'offered')) desc, w.created_at, w.id limit 100`, [d.fid, negocio]),
     db().query<{ n: number }>(`select coalesce(sum(greatest(0, s.quantity - s.sold_n - s.held_n)), 0)::int as n from ticket_stock s join ticket_types t on t.id = s.ticket_type_id where s.event_date_id = $1::bigint and not t.off`, [d.fid]),
   ]);
   const vivos = F.rows.filter((x) => x.estado === "waiting");

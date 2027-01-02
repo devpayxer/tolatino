@@ -1,3 +1,5 @@
+import { yaEraDeOtro } from "./de-quien";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { cuentaActiva } from "./cuenta-activa";
 import { notaLinea } from "./nota-linea";
@@ -967,7 +969,7 @@ const FILTRO_MESA: Record<FiltroMesa, string> = {
 export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: FiltroMesa; q?: string; antes?: string | null }) {
   void lang;
   await vencerMesas({ negocio });
-  const v: unknown[] = [negocio], w = ["o.business_id = $1"];
+  const v: unknown[] = [negocio], w = ["o.business_id = $1", `not ${YA_ERA_DE_OTRO()}`];
   const busca = (f?.q ?? "").trim().slice(0, 40);
   if (busca) { v.push(`%${busca.toLowerCase()}%`); w.push(`(lower(o.number) like $${v.length} or lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like $${v.length})`); }
   if (f?.antes && /^R-\d{1,10}$/.test(f.antes)) { v.push(f.antes); w.push(`o.id < (select id from operations where number = $${v.length})`); }
@@ -993,7 +995,7 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
   // Cuentas por filtro (con la misma búsqueda), para los chips de Clientes.
   let cuentas: Record<FiltroMesa, number> | null = null;
   if (f) {
-    const vc: unknown[] = [negocio], wc = ["o.business_id = $1"];
+    const vc: unknown[] = [negocio], wc = ["o.business_id = $1", `not ${YA_ERA_DE_OTRO()}`];
     if (busca) { vc.push(`%${busca.toLowerCase()}%`); wc.push(`(lower(o.number) like $2 or lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like $2)`); }
     const k = (await db().query<Record<FiltroMesa, number>>(
       `select ${(Object.keys(FILTRO_MESA) as FiltroMesa[]).map((z) => `count(*) filter (where ${FILTRO_MESA[z]})::int as "${z}"`).join(", ")}
@@ -1003,6 +1005,7 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
   return { filas: filas.slice(0, f ? 30 : 200), mas: f && r.rows.length > 30 ? filas[29]!.numero : null, cuentas, total: cuentas ? cuentas.all : filas.length };
 }
 export async function mesaDetalle(negocio: string, numero: string) {
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const v = await rsvDe(null, numero, negocio);
   if (!v) return null;
   // Lo que escribió y contestó (nota, ocasión, qué necesitan, a nombre de quién): solo mientras el restaurante lo necesita; en la vista del equipo, nunca.
