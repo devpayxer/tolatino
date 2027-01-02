@@ -17,6 +17,7 @@ import { estadoBoleto } from "../../../eventos/orden/[num]/Orden";
 import { useToast } from "../../../eventos/comun";
 import { bolDeshacer } from "../../../eventos/acciones-despues";
 import { fechaHora, HojaNombre, HojaTransferir, type VistasHojas } from "../../../eventos/Despues";
+import { sigla } from "@/lib/zona";
 import { WalletBotones } from "./Wallet";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -25,9 +26,9 @@ type N = "Icon" | "Button" | "TicketQR" | "QrCode";
 const { Icon, Button, TicketQR, QrCode } = UI as unknown as Record<N, ComponentType<any>>;
 
 /* 30 dic (MF) · Con cliente.limpio encendido, eventos/limpio/PuertaBoletos.tsx pone `Vista` y las hojas nuevas: el código, los plazos y lo que se guarda en el teléfono son estos mismos. */
-export type PropsBoleto = { franja?: ReactNode; x: { b: BoletoVista; numero: string; evento: OrdenVista["evento"]; mia: boolean; ventanas: Ventanas }; es: boolean; wallet?: { apple: boolean; google: boolean }; walletNo?: boolean; Vista?: ComponentType<CtxBoleto>; hojasN?: VistasHojas };
+export type PropsBoleto = { franja?: ReactNode; x: { b: BoletoVista; numero: string; evento: OrdenVista["evento"]; mia: boolean; ventanas: Ventanas }; es: boolean; yoTz: string; wallet?: { apple: boolean; google: boolean }; walletNo?: boolean; Vista?: ComponentType<CtxBoleto>; hojasN?: VistasHojas };
 export type CtxBoleto = Pick<PropsBoleto, "x" | "es" | "franja" | "walletNo"> & { grande: boolean; setGrande: (g: boolean) => void; guardable: boolean; volver: () => void; mis: () => void; deshacer: () => void; abrir: (h: "tr" | "nombre") => void; wallet: ReactNode };
-export function Boleto({ x, es, wallet = { apple: false, google: false }, walletNo = false, franja = null, Vista, hojasN }: PropsBoleto) {
+export function Boleto({ x, es, yoTz, wallet = { apple: false, google: false }, walletNo = false, franja = null, Vista, hojasN }: PropsBoleto) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [grande, setGrande] = useState(false);
@@ -87,7 +88,7 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
         <Button variant="secondary" onClick={() => router.push("/cuenta/boletos")}>{E2("Mis boletos", "My tickets")}</Button>
       </div>
       </>}
-      {hoja === "tr" && <HojaTransferir Vista={hojasN?.Tr} es={es} boletos={[{ code: b.code, tipo: b.tipo, hasta: V.transferirHasta }]} horas={V.horasTransferir} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "tr" && <HojaTransferir Vista={hojasN?.Tr} es={es} boletos={[{ code: b.code, tipo: b.tipo, hasta: V.transferirHasta }]} horas={V.horasTransferir} tz={ev.tz} enTz={(iso) => { const s = sigla(iso, ev.tz, yoTz); return s ? ` ${s}` : ""; }} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "nombre" && <HojaNombre Vista={hojasN?.No} es={es} horas={V.horasTransferir} boletos={[{ code: b.code, tipo: b.tipo, nombre: b.nombre }]} onClose={() => setHoja(null)} onDone={listo} />}
       {el}
       {!Vista && grande && b.matriz && (

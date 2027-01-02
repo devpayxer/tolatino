@@ -4,6 +4,8 @@
 //   2 · Pedir cita: las horas libres empiezan cuando abre allá, y la cita queda guardada a esa hora de allá.
 //   3 · La cita del cliente y su detalle en el panel del negocio: la misma hora; en el panel, sin sigla.
 //   4 · El estado de una noche: la hora del lugar, con sigla para quien vive en otra zona y sin ella para quien vive allá.
+//   5 · Antes de cancelar: la mesa con garantía dice hasta qué hora es gratis con su sigla; la hoja de cancelar la cita, la hora de la cita con la suya.
+//   6 · El aviso del cambio de comisión: el mismo instante, otro día en Los Ángeles que en el Este.
 // Las tres ciudades de ejemplo las crea y las QUITA esta prueba (aunque falle). Enciende «cliente.limpio» y lo deja como estaba.
 // Uso: node pruebas/e2e/hora-recorrido.cjs [carpeta de capturas]   (base y app arriba)
 const { chromium } = require('playwright');
@@ -171,6 +173,59 @@ function noche(c, local, cli, enviada) {
         ok(!new RegExp(`${hora} ${q.timeZoneName}`, 'i').test(await texto(p)), `${c.nombre} ${v.k}: y sin sigla`);
         await foto(p, `4-noche-${c.id}-${v.k}-sin-sigla`);
       }
+    }
+    console.log('5 · Antes de cancelar, la hora límite con su sigla');
+    sql(`update users set home_city_id = 'hzl' where id = '${Ana.id}'`);
+    {
+      const c = CIUDADES[2], rest = X.negocio('NEG-FOOD', 'zhlr', Dora);
+      sql(`update businesses set city_id = '${c.id}', geo = st_geogfromtext('POINT(${c.punto})') where id = '${rest.id}'; insert into business_stats_cache (business_id) values ('${rest.id}') on conflict (business_id) do nothing`);
+      const num = `R-9${String(Date.now()).slice(-7)}`, dia = `((now() at time zone '${c.tz}')::date + 2)`;
+      const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, details, pay_mode, sent_at, answered_at, confirmed_at, client_key, is_test)
+        values ('${num}', 'table', '${c.id}', '${rest.id}', '${Ana.id}', 'confirmed', (${dia} + time '19:00') at time zone '${c.tz}', 90, 6, '{"area":"salon"}'::jsonb, 'none', now(), now(), now(), gen_random_uuid(), true) returning id`).split('\n')[0];
+      sql(`insert into reservation_guarantees (operation_id, city_id, business_id, user_id, per_person_cents, party_size, amount_cents, cancel_free_h, free_until, pm, terms)
+        select ${op}, city_id, business_id, user_id, 1000, 6, 6000, 3, scheduled_at - interval '3 hours', 'pm_prueba_${RUN}', '{}'::jsonb from operations where id = ${op}`);
+      const q = partes(new Date(), c.tz, { timeZoneName: 'short' }).timeZoneName, re = new RegExp(`Cancelas gratis hasta[^.]{0,60}4:00 PM ${q}`, 'i');
+      for (const v of VISTAS) {
+        const p = await tab(Ana, v); await ir(p, `/reserva/${num}`);
+        await hay(p, re, `mesa en Los Ángeles ${v.k}: «Cancelas gratis hasta … 4:00 PM ${q}» (3 h antes de las 7 de allá)`);
+        await p.getByText(re).first().scrollIntoViewIfNeeded(); await foto(p, `5-mesa-${v.k}`);
+        const cita = citas.find((x) => x.c.id === c.id && x.v.k === v.k);
+        await ir(p, `/cita/${cita.num}`);
+        await p.getByRole('button', { name: /^Cancelar/ }).filter({ visible: true }).first().click();
+        const hoja = p.getByRole('dialog').last(); await hoja.waitFor();
+        const t = (await hoja.innerText()).replace(/\s+/g, ' ');
+        ok(new RegExp(`${v.hora}[^.]{0,8} ${q}`, 'i').test(t), `cita en Los Ángeles ${v.k}: la hoja de cancelar dice ${v.hora} ${q}: ${t.slice(0, 160)}`);
+        await foto(p, `5-cita-cancelar-${v.k}`);
+      }
+    }
+
+    console.log('6 · El aviso del cambio de comisión, con el día de cada ciudad');
+    {
+      const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg')), { cargar } = require('../lib/ts-servidor.cjs');
+      const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
+      try {
+        await C.query('begin'); // fee_rules es solo inserción: todo esto se deshace
+        const recibidos = [];
+        const AV = cargar('apps/web/lib/comision-aviso.ts', { './db': { db: () => ({ query: (s, v) => C.query(s, v) }) }, './avisos': { avisarNegocio: async (bz, t, v) => { recibidos.push({ bz, v }); return true; } } });
+        const neg = async (suf, ciudad) => {
+          const id = `hora6-${RUN}-${suf}`;
+          await C.query(`insert into businesses (id, city_id, category_id, name, status, modules_on) values ($1, $2, 'NEG-FOOD', $1, 'active', '{pedidos}')`, [id, ciudad]);
+          await C.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [id, `acct_sim_h6${RUN}${suf}`]);
+          return id;
+        };
+        // la del Este: una sin comisión propia en Márgenes (con comisión propia, el cambio de Comisiones no le toca)
+        const este = (await C.query(`select id from cities where timezone = 'America/New_York' and (margen_vigente(id)).comision_bp is null order by id limit 1`)).rows[0]?.id;
+        ok(!!este, `una ciudad del Este sin comisión propia (${este})`);
+        const LA = await neg('la', 'zhl'), HZ = await neg('hz', este);
+        const adm = (await C.query(`select id::text from users where phone = '+15705550199'`)).rows[0].id;
+        const F = (await C.query(`insert into fee_rules (kind, rate_bp, effective_from, created_by, reason)
+          select 'ped', (select rate_bp from fee_rules where kind = 'ped' and effective_from <= now() order by effective_from desc, id desc limit 1) + 150,
+                 (date_trunc('day', (now() + interval '32 days') at time zone 'UTC') + interval '5 hours 30 minutes') at time zone 'UTC', $1::uuid, 'hora: aviso por ciudad' returning id::text, effective_from`, [adm])).rows[0];
+        await AV.avisarCambiosDeComision({ fuente: 'fee', id: F.id });
+        const dia = (id) => recibidos.find((x) => x.bz === id)?.v.fecha.es;
+        const de = (tz) => { const q = partes(new Date(F.effective_from), tz, { day: 'numeric', month: 'numeric', year: 'numeric' }); return `${q.day} ${'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[q.month - 1]} ${q.year}`; };
+        ok(dia(HZ) === de('America/New_York') && dia(LA) === de('America/Los_Angeles') && dia(HZ) !== dia(LA), `el aviso dice «${dia(HZ)}» en el Este y «${dia(LA)}» en Los Ángeles`);
+      } finally { await C.query('rollback'); await C.end(); }
     }
     ok(errores.length === 0, `sin errores de página ${errores.slice(0, 3).join(' · ')}`);
     console.log(`LISTO ${n} ✓ · capturas en ${FOTOS}`);

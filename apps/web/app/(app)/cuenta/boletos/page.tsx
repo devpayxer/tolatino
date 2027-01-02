@@ -4,6 +4,7 @@ import { idioma } from "@/lib/idioma";
 import { misBoletos } from "@/lib/boletos";
 import { yoMarco } from "../yo";
 import { MisBoletos } from "./MisBoletos";
+import { zonaDePersona } from "@/lib/zona-servidor";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { MisBoletosNuevo } from "../../eventos/limpio/PuertaBoletos";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/boletos")}`);
   const es = lang === "es";
-  const [d, me] = await Promise.all([misBoletos(u.id, es), yoMarco(u, es)]);
-  if (await clienteLimpio()) return <MisBoletosNuevo d={d} f={sp.f === "pasados" ? "pasados" : "proximos"} es={es} yo={me} />;
-  return <MisBoletos d={d} f={sp.f === "pasados" ? "pasados" : "proximos"} es={es} yo={me} />;
+  const [d, me, yoTz] = await Promise.all([misBoletos(u.id, es), yoMarco(u, es), zonaDePersona(u.id)]);
+  if (await clienteLimpio()) return <MisBoletosNuevo d={d} f={sp.f === "pasados" ? "pasados" : "proximos"} es={es} yo={me} yoTz={yoTz} />;
+  return <MisBoletos d={d} f={sp.f === "pasados" ? "pasados" : "proximos"} es={es} yo={me} yoTz={yoTz} />;
 }

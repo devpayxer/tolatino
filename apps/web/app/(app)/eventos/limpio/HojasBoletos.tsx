@@ -14,14 +14,14 @@ function Cual({ es, boletos, code, setCode }: { es: boolean; boletos: { code: st
   const id = useId();
   return boletos.length > 1 ? <fieldset className="lc-cual"><legend><b>{es ? "¿Cuál boleto?" : "Which ticket?"}</b></legend>{boletos.map((b) => <label key={b.code} className="lc-opc lc-gdo"><input type="radio" name={id} checked={b.code === code} onChange={() => setCode(b.code)} /><span><b>{b.tipo}</b><small>{b.nombre ? `${b.nombre}, ` : ""}{b.code}</small></span></label>)}</fieldset> : null;
 }
-export function Transferir({ es, boletos, horas, tz, hasta, code, setCode, tel, setTel, error, ocupado, enviar, onClose }: CtxTransferir) {
+export function Transferir({ es, boletos, horas, tz, enTz, hasta, code, setCode, tel, setTel, error, ocupado, enviar, onClose }: CtxTransferir) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return <En><Hoja t={E2("Transferir boletos", "Transfer tickets")} cerrarL={E2("Cerrar", "Close")} onCerrar={onClose} data-screen-label="Orden · transferir" pie={<button type="button" className="lc-gde" disabled={ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : E2("Enviar boleto", "Send ticket")}</button>}>
     <p className="lc-pcam">{E2("Le avisamos a ese teléfono con el enlace para recibir su boleto y su QR en To'Latino. El QR anterior queda anulado.", "We notify that phone with the link to receive the ticket and its QR on To'Latino. The old QR is voided.")}</p>
     <Cual es={es} boletos={boletos} code={code} setCode={setCode} />
     <label className="lc-campo"><b>{E2("Teléfono de la persona", "Their phone number")}</b><input value={tel} onChange={(e) => setTel(e.target.value.replace(/[^\d()+\s-]/g, "").slice(0, 16))} placeholder="(570) 555-0123" inputMode="tel" autoComplete="off" aria-label={E2("Teléfono de la persona", "Their phone number")} /></label>
     {error ? <p className="lc-err" role="alert">{error}</p> : null}
-    <p className="lc-gris lc-leg">{E2(`Puedes transferir hasta ${horas} horas antes del día del boleto${hasta ? ` (${fh(hasta, tz, es)})` : ""}. Lo puedes deshacer mientras nadie lo reciba.`, `You can transfer up to ${horas} hours before the ticket's day${hasta ? ` (${fh(hasta, tz, es)})` : ""}. You can undo it until someone receives it.`)}</p>
+    <p className="lc-gris lc-leg">{E2(`Puedes transferir hasta ${horas} horas antes del día del boleto${hasta ? ` (${fh(hasta, tz, es)}${enTz(hasta)})` : ""}. Lo puedes deshacer mientras nadie lo reciba.`, `You can transfer up to ${horas} hours before the ticket's day${hasta ? ` (${fh(hasta, tz, es)}${enTz(hasta)})` : ""}. You can undo it until someone receives it.`)}</p>
   </Hoja></En>;
 }
 export function Nombre({ es, horas, boletos, code, setCode, n, setN, error, ocupado, guardar, onClose }: CtxNombre) {

@@ -219,7 +219,7 @@ export function Orden({ yoTz, o, es, cambio = null, franja = null, Vista, hojasN
         </div>
       </div>
       </>}
-      {hoja === "tr" && <HojaTransferir Vista={hojasN?.Tr} es={es} boletos={deEste(pasables).map((b) => ({ code: b.code, tipo: b.tipo, hasta: b.v.transferirHasta }))} horas={V?.horasTransferir ?? 0} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "tr" && <HojaTransferir enTz={enTz} Vista={hojasN?.Tr} es={es} boletos={deEste(pasables).map((b) => ({ code: b.code, tipo: b.tipo, hasta: b.v.transferirHasta }))} horas={V?.horasTransferir ?? 0} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "cx" && <HojaCancelar Vista={hojasN?.Cx} es={es} numero={o.numero} tz={ev.tz} enTz={enTz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "nombre" && <HojaNombre Vista={hojasN?.No} es={es} horas={V?.horasTransferir ?? 0} boletos={deEste(pasables).map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "ayuda" && <HojaAyuda Vista={hojasN?.Ay} es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar) && !sinBoletos} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}

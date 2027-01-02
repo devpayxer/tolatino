@@ -13,6 +13,7 @@ import type { CtxMisBoletos } from "../../cuenta/boletos/MisBoletos";
 import type { CtxBoleto } from "../../cuenta/boletos/[codigo]/Boleto";
 import { useToast } from "../comun";
 import { fechaHora, HojaNombre, HojaTransferir } from "../Despues";
+import { sigla } from "@/lib/zona";
 import type { CtxRecibir } from "../recibir/[token]/Recibir";
 import { Afiche, BoletoN, CodigoGrande, cuandoL, mayus } from "./PiezasBoletos";
 
@@ -21,7 +22,7 @@ const ordenAntes = (x: string) => { const L = x.split(" · "), u = L[L.length - 
 
 const TransferirN = dynamic(() => import("./HojasBoletos").then((m) => m.Transferir)), NombreN = dynamic(() => import("./HojasBoletos").then((m) => m.Nombre));
 
-export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos, alDia }: CtxMisBoletos) {
+export function MisBoletosVista({ f, es, yoTz, qr, filas, ver, volver, verEventos, alDia }: CtxMisBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [g, setG] = useState<{ b: BoletoVista; t: string } | null>(null), prox = f === "proximos";
   // «Transferir» y «Cambiar nombre»: las mismas hojas y el mismo plazo que en la orden y en el boleto.
   const [h, setH] = useState<{ k: "tr" | "nombre"; z: CtxMisBoletos["qr"][number] } | null>(null), { toast, el } = useToast(), listo = (m: string) => { setH(null); toast(m); alDia(); };
@@ -39,7 +40,7 @@ export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos, alD
         </section>); })}
       {!filas.length ? <Vacio icono={<Ic n="bol" s={34} />} t={prox ? E2("No tienes boletos próximos", "No upcoming tickets") : E2("Sin boletos pasados", "No past tickets")} d={E2("Cuando compres boletos de un evento, aquí tienes tu QR. Funciona sin señal.", "When you buy event tickets, your QR lives here. It works without signal.")} b={E2("Ver eventos", "See events")} al={verEventos} /> : null}
       {g ? <CodigoGrande b={g.b} title={g.t} es={es} onCerrar={() => setG(null)} /> : null}
-      {h?.k === "tr" ? <HojaTransferir Vista={TransferirN} es={es} boletos={[{ code: h.z.b.code, tipo: h.z.b.tipo, hasta: h.z.ventanas.transferirHasta }]} horas={h.z.ventanas.horasTransferir} tz={h.z.evento.tz} onClose={() => setH(null)} onDone={listo} /> : null}
+      {h?.k === "tr" ? <HojaTransferir Vista={TransferirN} es={es} boletos={[{ code: h.z.b.code, tipo: h.z.b.tipo, hasta: h.z.ventanas.transferirHasta }]} horas={h.z.ventanas.horasTransferir} tz={h.z.evento.tz} enTz={(iso) => { const s = sigla(iso, h.z.evento.tz, yoTz); return s ? ` ${s}` : ""; }} onClose={() => setH(null)} onDone={listo} /> : null}
       {h?.k === "nombre" ? <HojaNombre Vista={NombreN} es={es} horas={h.z.ventanas.horasTransferir} boletos={[{ code: h.z.b.code, tipo: h.z.b.tipo, nombre: h.z.b.nombre }]} onClose={() => setH(null)} onDone={listo} /> : null}
       {el}
     </div></div></div></div>);

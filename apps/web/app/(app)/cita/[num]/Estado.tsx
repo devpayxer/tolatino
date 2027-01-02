@@ -173,7 +173,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // La cita va a donde está el cliente: Hogar siempre, y Auto y Belleza cuando se pidió a domicilio (BEL-4). Belleza va a su hora exacta: la franja es solo de Hogar y Auto.
   const aDom = hogar || c.dom, autoDom = auto && c.dom, bellDom = c.dom && !c.rubro, franja2h = aDom && !bellDom;
   // La hora como la ve el cliente: a domicilio, la franja de 2 h en que llega.
-  const hv = (m: number) => (franja2h ? `${hl(m)}–${hl(m + 120)}` : horaL(m));
+  const hv = (m: number) => `${franja2h ? `${hl(m)}–${hl(m + 120)}` : horaL(m)}${enTz}`;
   const win = franja2h ? `${hl(c.m)}–${hl(c.win ?? c.m + 120)}` : "";
   if (c.rubro && c.st === "ok" && c.paso) {
     const soloV = c.est?.estimado?.st === "answered" && ![...c.est.estimado.lineas, ...c.est.extras].some((l) => l.dec === "ok"); // no aprobó nada: se habla de la visita, no de un trabajo

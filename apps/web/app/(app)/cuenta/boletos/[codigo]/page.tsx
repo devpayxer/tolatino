@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { miBoleto } from "@/lib/boletos";
 import { Boleto } from "./Boleto";
+import { zonaDePersona } from "@/lib/zona-servidor";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
@@ -20,5 +21,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 8g · Qué botones de Wallet salen: lo decide el servidor (boleto vivo, sin transferencia pendiente, interruptor y llaves).
   const wallet = await (await import("@/lib/pases/pases")).disponible(u.id, b.b.code).catch(() => ({ apple: false, google: false }));
   const Pinta = (await clienteLimpio()) ? BoletoNuevo : Boleto;
-  return <Pinta franja={<FranjaSeFue persona={u.id} numero={b.numero} cancela={false} es={lang === "es"} />} x={b} es={lang === "es"} wallet={wallet} walletNo={sp.wallet === "no"} />;
+  return <Pinta franja={<FranjaSeFue persona={u.id} numero={b.numero} cancela={false} es={lang === "es"} />} x={b} es={lang === "es"} yoTz={await zonaDePersona(u.id)} wallet={wallet} walletNo={sp.wallet === "no"} />;
 }

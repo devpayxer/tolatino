@@ -62,7 +62,7 @@ export function ApartadoEstado({ z, x, es, pago = null, cierre = null, guarda = 
       : pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) ? (pg.devuelto ? diceVuelta(pg.monto, pg.devuelto, E2) : `${diceVuelta(pg.monto, 0, E2)} ${E2("La devolución a tu tarjeta está pendiente.", "The refund to your card is pending.")}`)
         : E2("No se cobró nada.", "Nothing was charged.");
   const fH = (iso: string) => { const d = new Date(iso), p = new Intl.DateTimeFormat("en-US", { timeZone: z.tz, weekday: "short", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d), g = (t: string) => p.find((z) => z.type === t)?.value ?? "";
-    const dd = new Date(Date.UTC(Number(g("year")), Number(g("month")) - 1, Number(g("day")), 12)); return es ? `${DIA(es)[dd.getUTCDay()]} ${dd.getUTCDate()} de ${MO(es)[dd.getUTCMonth()]} · ${hora(iso)}` : `${DIA(es)[dd.getUTCDay()]}, ${MO(es)[dd.getUTCMonth()]} ${dd.getUTCDate()} · ${hora(iso)}`; };
+    const dd = new Date(Date.UTC(Number(g("year")), Number(g("month")) - 1, Number(g("day")), 12)); const s = sigla(d, z.tz, z.yo), h = `${hora(iso)}${s ? ` ${s}` : ""}`; return es ? `${DIA(es)[dd.getUTCDay()]} ${dd.getUTCDate()} de ${MO(es)[dd.getUTCMonth()]} · ${h}` : `${DIA(es)[dd.getUTCDay()]}, ${MO(es)[dd.getUTCMonth()]} ${dd.getUTCDate()} · ${h}`; };
   const falta = x.lineas.find((l) => l.st === "out"), otra = falta?.otra ?? null, HH = x.horas;
   // Lo que se paga en la caja no lleva impuesto en la app (lo suma la tienda). Si pasó a la caja porque la tarjeta no pasó, el total ya lo trae.
   // Cómo quedó el cobro (lib/como-se-pago.ts): «Pagaste» y «Se cobraron» solo con el cobro hecho.

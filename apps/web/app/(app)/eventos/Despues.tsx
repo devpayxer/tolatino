@@ -26,7 +26,7 @@ export const fechaHora = (iso: string, tz: string, es: boolean) => {
 const nuevaClave = () => (uuid());
 /* 30 dic (MF) · Con cliente.limpio encendido, cada hoja recibe su `Vista` (limpio/HojasBoletos.tsx): cambia lo que se pinta, no lo que se pide ni lo que se confirma. */
 type BoletoHoja = { code: string; tipo: string; nombre?: string | null; hasta?: string };
-export type CtxTransferir = { es: boolean; boletos: BoletoHoja[]; horas: number; tz: string; hasta?: string; code: string; setCode: (c: string) => void; tel: string; setTel: (t: string) => void; error: string; ocupado: boolean; enviar: () => Promise<void>; onClose: () => void };
+export type CtxTransferir = { enTz: (iso: string) => string; es: boolean; boletos: BoletoHoja[]; horas: number; tz: string; hasta?: string; code: string; setCode: (c: string) => void; tel: string; setTel: (t: string) => void; error: string; ocupado: boolean; enviar: () => Promise<void>; onClose: () => void };
 export type CtxCancelar = { enTz: (iso: string) => string; es: boolean; tz: string; p: PrevioCancelar | null | "cargando"; sel: string[]; setSel: (f: (l: string[]) => string[]) => void; suma: number; total: number; todos: boolean; error: string; ocupado: boolean; cancelar: () => Promise<void>; onClose: () => void };
 export type CtxAyudaOrden = { es: boolean; items: { icon: string; label: string; sub: string; danger?: boolean; onClick: () => void }[]; onClose: () => void };
 export type CtxNombre = { es: boolean; horas: number; boletos: BoletoHoja[]; code: string; setCode: (c: string) => void; n: string; setN: (n: string) => void; error: string; ocupado: boolean; guardar: () => Promise<void>; onClose: () => void };
@@ -50,8 +50,8 @@ export function Hoja({ titulo, label, onClose, children, es, fondo = "bg-white" 
 }
 
 /* Transferir: uno o varios boletos de la orden (se elige cuál) a un teléfono. */
-export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone, Vista }: {
-  Vista?: ComponentType<CtxTransferir>; es: boolean; boletos: { code: string; tipo: string; hasta: string }[]; horas: number; tz: string; onClose: () => void; onDone: (msg: string) => void;
+export function HojaTransferir({ es, boletos, horas, tz, enTz, onClose, onDone, Vista }: {
+  enTz: (iso: string) => string; Vista?: ComponentType<CtxTransferir>; es: boolean; boletos: { code: string; tipo: string; hasta: string }[]; horas: number; tz: string; onClose: () => void; onDone: (msg: string) => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [code, setCode] = useState(boletos[0]?.code ?? ""), hasta = boletos.find((b) => b.code === code)?.hasta, [tel, setTel] = useState(""), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
@@ -64,10 +64,10 @@ export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone, Vista 
     if (r?.ok) { onDone(E2(`Boleto enviado a ${r.a}. Lo puedes deshacer mientras nadie lo reciba.`, `Ticket sent to ${r.a}. You can undo it until someone receives it.`)); return; }
     setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  if (Vista) return <Vista {...{ es, boletos, horas, tz, hasta, code, setCode, tel, setTel, error, ocupado, enviar, onClose }} />;
+  if (Vista) return <Vista {...{ es, boletos, horas, tz, enTz, hasta, code, setCode, tel, setTel, error, ocupado, enviar, onClose }} />;
   return (
     <Hoja titulo={E2("Transferir boletos", "Transfer tickets")} label="Orden · transferir" onClose={onClose} es={es}>
-      <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Le avisamos a ese teléfono con el enlace para recibir su boleto y su QR en To'Latino. Puedes transferir hasta ${horas} h antes del día del boleto${hasta ? ` (${fechaHora(hasta, tz, es)})` : ""}.`, `We notify that phone with the link to receive the ticket and its QR on To'Latino. You can transfer up to ${horas} h before the ticket's day${hasta ? ` (${fechaHora(hasta, tz, es)})` : ""}.`)}</div>
+      <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Le avisamos a ese teléfono con el enlace para recibir su boleto y su QR en To'Latino. Puedes transferir hasta ${horas} h antes del día del boleto${hasta ? ` (${fechaHora(hasta, tz, es)}${enTz(hasta)})` : ""}.`, `We notify that phone with the link to receive the ticket and its QR on To'Latino. You can transfer up to ${horas} h before the ticket's day${hasta ? ` (${fechaHora(hasta, tz, es)}${enTz(hasta)})` : ""}.`)}</div>
       {boletos.length > 1 && (
         <div className="mt-3"><div className={K}>{E2("¿CUÁL BOLETO?", "WHICH TICKET?")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{boletos.map((b) => <Chip key={b.code} variant={b.code === code ? "selected" : "filter"} onClick={() => setCode(b.code)}>{`${b.tipo} · ${b.code}`}</Chip>)}</div></div>
