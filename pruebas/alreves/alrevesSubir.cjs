@@ -350,6 +350,8 @@ const casos = [
   // 2 ene · El ejemplo de los propios casos (pruebas/lib/l.cjs, en una cadena) contaba como archivo que falta y la vía rápida de diseño quedó apagada en silencio.
   [S, '{ faltan.push(f); continue; }', 'return null;', 'vía rápida de diseño con la herramienta de verdad: un cambio solo de diseño → SÍ'],
   [S, '    return no(`no pude cargar la herramienta de origin/main: ', '    return { clases, dirigida }; no(`no pude cargar la herramienta de origin/main: ', 'deMain: falta scripts/ci/tres.mjs en main → null y lo nombra'],
+  [S, '({ show = (f) => git("show", `origin/main:${f}`), porque', '({ show = (f) => readFileSync(join(RAIZ, f), "utf8"), porque', 'deMain lee de origin/main (git show), nunca del árbol de la cabeza'],
+  [S, '    deMain: (porque) => deMain({ porque }),', '    deMain: () => null,', 'ioPlan carga la herramienta de origin/main con deMain'],
   [S, '  if (p.sinMain) io.decir(avisoSinMain(p.sinMain));\n', '', 'decidirSubida: sin la herramienta de origin/main lo dice en su propia línea'],
   [S, '} catch (e) { c2 = null; sinMain = `la herramienta de origin/main falló', '} catch (e) { c2 = c0; sinMain = `la herramienta de origin/main falló', 'planear: la herramienta de origin/main falla → no «codigo»'],
   [S, '  const c = combinar(c0, c2, sinMain);', '  const c = combinar(c0, c2 ?? c0, sinMain);', 'planear: sin la herramienta de origin/main → no «codigo»'],
