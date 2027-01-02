@@ -3,7 +3,7 @@
 //   A · Inicio → lista → negocio → pantalla de dentro; flecha y flecha: se sale a la lista, y el historial no crece ni una entrada.   B · por enlace directo a la de dentro.
 //   C · recargando en la de dentro.   D · el «atrás» del navegador después de la flecha no regresa a la pantalla que se dejó.
 //   H · el teléfono lento: con la CPU frenada, y con un retroceso que tarda más (o casi lo mismo) que la espera, se vuelve igual y a la pestaña pedida.
-//   I · la pestaña pedida aguanta que la vuelta cargue la página entera: tocando con prisa (antes de que Next marque la entrada) y llegando a la de dentro con una carga entera.
+//   I · la pestaña pedida aguanta que la vuelta cargue la página entera: tocando con prisa (la entrada se queda sin la marca de Next) y llegando a la de dentro con una carga entera.
 //   E · la pestaña del negocio que pide la pantalla de dentro (?tab=) sigue.   F · la solicitud enviada (/pre) y una dos niveles adentro.   G · el panel: cerrar un detalle no suma entradas.
 // Uso: node pruebas/e2e/volver-sin-vueltas.cjs   (base y app arriba; MOTOR=webkit la corre en el motor del iPhone; SOLO=nuevo, siempre o panel, una parte; FRENO=10 frena la CPU en toda la prueba).
 const ENT = require('../lib/entorno.cjs');
@@ -93,10 +93,11 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
       // I · 2 ene · La causa de la pestaña perdida (3 de 6 vueltas con la CPU a 4x): al volver, la página se cargaba entera y salía «Resumen».
       const entera = async (como) => {
         const p = await tab(), URG = '/emergencia?r=auto&b=gruas-el-primo', C = `${D} · ${como}`; let cargas = 0; p.on('domcontentloaded', () => cargas++);
-        if (como === 'con prisa') { await frena(p, Math.max(4, FRENO)); await p.addInitScript((u) => { if (sessionStorage.getItem('prisa')) return; const z = setInterval(() => { if (!window.next?.router || history.state?.__NA || ![...document.querySelectorAll('button')].some((e) => Object.keys(e).some((k) => k.startsWith('__reactProps')))) return; clearInterval(z); sessionStorage.setItem('prisa', '1'); window.next.router.push(u); }, 0); }, URG); }
-        await p.goto(B + '/n/gruas-el-primo'); if (como !== 'con prisa') { await viva(p); await p.waitForFunction(() => history.state?.__NA); await Promise.all([p.waitForURL((u) => u.pathname === '/emergencia', { waitUntil: 'load' }), p.evaluate((u) => { location.href = u; }, URG)]); }
-        // Un toque con prisa se puede perder (es otro fallo, no el de la vuelta): se vuelve a intentar desde cero.
-        for (let k = 0; !(await llega(p, (r) => r === '/emergencia', 12000)) && k < 4; k++) { await p.evaluate(() => sessionStorage.clear()); await p.goto(B + '/n/gruas-el-primo'); }
+        if (como === 'con prisa') await frena(p, Math.max(4, FRENO));
+        await p.goto(B + '/n/gruas-el-primo'); await viva(p); await p.waitForFunction(() => history.state?.__NA);
+        // Lo que deja un toque antes de que Next se monte, hecho a propósito para no depender del momento: la entrada del negocio, sin su marca.
+        if (como === 'con prisa') { await p.evaluate(() => { const { __NA, ...s } = history.state; void __NA; History.prototype.replaceState.call(history, s, ''); }); await ir(p, URG); }
+        else await Promise.all([p.waitForURL((u) => u.pathname === '/emergencia', { waitUntil: 'load' }), p.evaluate((u) => { location.href = u; }, URG)]);
         await viva(p); await p.evaluate(() => localStorage.setItem('tl-prueba-escrito', 'sigue'));
         const h = await largo(p), f = await flecha(p), antes = cargas; await f.click(); ok(await llega(p, (r, u) => r === '/n/gruas-el-primo' && u.searchParams.get('tab') === 'svc', 20000), `${C}: vuelve a Servicios (${p.url().replace(B, '')})`);
         // Con la máquina cargada tarda en colocarse en su parte: se espera a que deje el resumen y luego se exige que se quede.
@@ -104,6 +105,7 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         await p.waitForTimeout(1500); await viva(p); for (let k = 0; k < 40 && (await abierta()).some((x) => /resumen/i.test(x)); k++) await p.waitForTimeout(500);
         await p.waitForTimeout(1500); const L = await abierta();
         ok(cargas > antes, `${C}: la vuelta cargó la página entera, que es lo que se prueba`); ok(p.url().includes('tab=svc') && !L.some((t) => /resumen/i.test(t)), `${C}: y se queda en Servicios (${L.join(' / ')})`);
+        ok(await p.evaluate(() => history.scrollRestoration) === 'auto', `${C}: la altura la sigue recordando el navegador`);
         ok((await largo(p)) === h, `${C}: sin sumar entradas`);
         ok(await p.evaluate(() => sessionStorage.getItem('tl.vuelta') === null && localStorage.getItem('tl-prueba-escrito') === 'sigue'), `${C}: la vuelta guardada se usó una vez y lo guardado en el teléfono sigue`);
         // Otra vez seguida, y adelante: la de dentro se abre y su flecha vuelve a Servicios.

@@ -48,9 +48,12 @@ function debida(): string | null {
     return new URL(x.a, location.origin).pathname === location.pathname && x.a !== aqui() ? x.a : null;
   } catch { return null; }
 }
-const corrige = (a: string) => History.prototype.replaceState.call(history, history.state, "", a);
+/* Después de corregirla se recarga, y el navegador devolvería la página a la altura de antes: la pestaña se abría y, al acabar de cargar, subía sola a «Resumen».
+   En esa carga no se le deja; terminada, todo sigue como siempre. */
+const corrige = (a: string) => { History.prototype.replaceState.call(history, history.state, "", a); history.scrollRestoration = "manual"; };
+function alturaComoSiempre() { if (history.scrollRestoration === "manual") window.addEventListener("load", () => setTimeout(() => { history.scrollRestoration = "auto"; }, 500), { once: true }); }
 /* Recién cargada la página en la entrada de la vuelta: se abre en la dirección pedida. Aún no hay nada escrito que perder. */
-function alCargar() { const a = debida(); pendiente(null); if (a) { corrige(a); location.reload(); } }
+function alCargar() { const a = debida(); pendiente(null); alturaComoSiempre(); if (a) { corrige(a); location.reload(); } }
 
 /* Lo carga app/_cascara/Arranque.tsx, en la raíz. Se instala al cargar el código (antes de que Next guarde su copia de pushState y replaceState): cada entrada nace con su número. */
 function instala() {
