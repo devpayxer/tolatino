@@ -58,6 +58,12 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       const d = await COB.devolverPago({ paymentId: pg.id, centavos: 300, por: 'business', actorId: DU, motivo: 'prueba por plato', idem: `prueba-${crypto.randomUUID()}` }), b = await AP.reciboPorPlato(ana, ajeno.num);
       ok(d.ok && a.queda === pg.n && a.sinPlato === 0 && b.sinPlato === 300 && b.queda === pg.n - 300 && b.platos.every((x) => x.devuelto === 0) && (await AP.reciboPorPlato(otra, ajeno.num)) === null, 'lo devuelto sin decir de qué plato va en su renglón, y dice lo que quedó pagando', { a, b, d }); }
 
+    // En efectivo no hay cobro: lo pagado es lo que se paga en persona, sin los cargos de la app.
+    { await q(`update delivery_settings set pay_cash_delivery = true where business_id = $1`, [B]); const cs = [];
+      for (const [m, x] of [['pickup', {}], ['delivery', { modo: 'delivery', direccion: await K.casa(ana) }]]) { const r = await pide(ana, [{ item: arroz, ch: {}, q: 2 }, { item: sopa, ch: {}, q: 1 }], { pago: { tipo: 'efectivo' }, ...x }); if (!r.ok) throw new Error(JSON.stringify(r));
+        const o = await q1(`select subtotal_cents as sub, tax_cents as tax, discount_cents as d, delivery_cents as env, tip_cents as pro, pay_mode as pay, (select count(*)::int from payments p where p.operation_id = operations.id) as cobros from operations where number = $1`, [r.numero]), v = await AP.reciboPorPlato(ana, r.numero); cs.push({ m, o, v, bien: o.pay !== 'app' && o.cobros === 0 && v.pagado === o.sub - o.d + o.tax + o.env + o.pro && v.queda === v.pagado && v.devuelto === 0 && v.sinPlato === 0 && v.platos.reduce((a, z) => a + z.pagado, 0) === o.sub - o.d + o.tax }); }
+      ok(cs.every((x) => x.bien) && cs[1].o.env > 0, 'en efectivo, al recoger y a domicilio: lo que se paga en persona, al centavo, y los platos suman lo suyo', cs); }
+
     console.log('Un negocio que cambió de dueño');
     { const NU = await persona('Nueva'), p = await vende(); const r = await manda(p, [{ linea: p.L[0].id, q: 1, que: 'no_llego' }]); await q(`delete from stripe_accounts where business_id = $1`, [B]); await DBL.tx((c) => K.L('negocio-cambios').ponerDueno(c, B, NU, 'transfer', null));
       const a = await vendeAntes(p), b = (await AP.platosDelNegocio(B, p.num)).length; ok(r.ok && a === 'escalated' && b === 0 && (await AP.platosDelCliente(ana, p.num)).length === 1, 'quien llega no lee los platos de una ayuda de antes; quien la pidió, sí', { r, a, b }); }
