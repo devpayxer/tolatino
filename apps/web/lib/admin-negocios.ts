@@ -139,7 +139,7 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
             coalesce(s.review_count, 0) as reviews, coalesce(s.profile_strength, 0) as perfil, ${ESTADO_SQL} as estado,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days' and not o.is_test) as pedidos30,
             exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra) as stripe,
-            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id)) as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
+            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id)) as licencia, to_char(b.created_at at time zone ci.timezone, 'YYYY-MM-DD') as creado
        from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id
       where ${w.join(" and ")} order by b.city_id, b.name, b.id limit ${CSV_MAX}`, p);
   const cab = ["id", "negocio", "ciudad", "categoria", "plan", "verificado", "calificacion", "resenas", "perfil_pct", "estado", "pedidos_30d", "cobros_stripe", "licencia_verificada", "creado"];
@@ -160,7 +160,7 @@ async function tarjetaEnApp(id: string): Promise<{ tarjeta: boolean; cobra: bool
 export async function negocio360(s: Staff, id: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) return null;
   const b = (await db().query<{
-    id: string; name: string; cat: string; cat_en: string; cat_id: string; city: string; ciudad: string; subs: string | null; subs_en: string | null; status: string; estado: string;
+    id: string; name: string; cat: string; cat_en: string; cat_id: string; city: string; ciudad: string; subs: string | null; subs_en: string | null; status: string; estado: string; tz: string;
     status_reason: string | null; causa: string | null; parada: boolean; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
     phone: string | null; address: string | null; email: string | null; about: { es: string; en: string } | null; amen: string[]; logo: string | null;
     created: string; updated: string; plan: string; verified: boolean; rating: number | null; reviews: number; perfil: number; origin: string;
@@ -169,7 +169,7 @@ export async function negocio360(s: Staff, id: string) {
     items: number; email_ok: boolean; faqs: number; crit: number; itemsw: [string, string] | null;
     lat: number | null; lng: number | null; clat: number; clng: number; geo_fixed: string | null; geo_fixed_reason: string | null; merged_into: string | null; merged_name: string | null;
   }>(
-    `select b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id, b.city_id as city, ci.name as ciudad,
+    `select b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id, b.city_id as city, ci.name as ciudad, ci.timezone as tz,
             (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
             (select string_agg(coalesce(sc.name->>'en', sc.name->>'es'), ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs_en, coalesce(c.name->>'en', c.name->>'es') as cat_en,
             b.status, b.hidden_cause as causa, ${ESTADO_SQL} as estado, b.status_reason, b.safety_stop_at is not null as parada, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
@@ -214,7 +214,7 @@ export async function negocio360(s: Staff, id: string) {
        union all (select '', queue, null, 'open', count(*)::int from c where del and status = 'open' group by queue order by queue)`, [id]),
     db().query<{ status: string; note: string | null; at: string }>(`select status, note, created_at as at from verification_requests where business_id = $1 order by created_at desc limit 1`, [id]),
     db().query<{ v30: number; c30: number }>(
-      `select (select coalesce(sum(n),0)::int from business_views_daily where business_id = $1 and day > (now() at time zone 'America/New_York')::date - 30) as v30,
+      `select (select coalesce(sum(n),0)::int from business_views_daily where business_id = $1 and day > (select (now() at time zone ci.timezone)::date from businesses b join cities ci on ci.id = b.city_id where b.id = $1) - 30) as v30,
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as c30`, [id]),
     licenciasTodas(id),
     // Menú (Comida): los platos con su estado, para ocultar uno con motivo (el dueño lo ve en su panel).

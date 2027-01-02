@@ -11,6 +11,7 @@ import {
 import { COBRO_ABIERTO, cobroPorAclarar, detPanel, KIND_REPARTO } from "./reparto-comun";
 import { CLASE_NOMBRE } from "./drive-clases";
 import { usd } from "./dinero-comun";
+import { sigla } from "./zona";
 
 /* 9dd-3 (BN, BO, BP y BQ, 11 dic; plan docs/diseno/plan/doordash-drive.md §1, §2.2, §3, §4.7 y §4.8) · El DESPACHO de DoorDash Drive: el RESPALDO del
    repartidor del negocio. Todo apagado tras «reparto.drive» (por ciudad) y la regla del negocio (drive_mode). Lo escribe un modelo y lo revisa otro.
@@ -867,10 +868,10 @@ async function aSoporteSinRespuesta(soloEntrega: string | null): Promise<number>
    había a quién, el barrido la vuelve a intentar. Devuelve cuántas avisó. */
 export const SOPORTE_HORAS = 24;
 export async function avisarSoporteAtascado(soloEntrega: string | null = null): Promise<number> {
-  const L = (await db().query<{ id: string; ciudad: string; numero: string; desde: string; huerfana: boolean; razon: string | null }>(
-    `select d.id::text, d.city_id as ciudad, o.number as numero, to_char(d.support_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as desde,
+  const L = (await db().query<{ id: string; ciudad: string; numero: string; desde: string; at: Date; tz: string; huerfana: boolean; razon: string | null }>(
+    `select d.id::text, d.city_id as ciudad, o.number as numero, to_char(d.support_at at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as desde, d.support_at as at, ci.timezone as tz,
             d.support_reason like 'huerfana:%' as huerfana, d.support_reason as razon
-       from drive_deliveries d join operations o on o.id = d.operation_id
+       from drive_deliveries d join operations o on o.id = d.operation_id join cities ci on ci.id = d.city_id
       where d.support_at is not null and ($2::bigint is null or d.id = $2::bigint)
         and ((d.support_at < now() - make_interval(hours => $1::int)
               and (${VIVO.replace("status", "d.status")} or (d.accepted_at is not null and not exists (select 1 from drive_closures k where k.delivery_id = d.id))))
@@ -888,20 +889,22 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
     // 9dd-9 (LAUNCH «menores del aviso» y «aviso doble huerfana() + barrido») · UNA vez por entrega aunque huerfana() y el barrido lleguen a la vez: con el
     // candado de esa entrega se vuelve a mirar la marca (el aviso ya escrito por el otro) y se avisa dentro; el otro espera y ya la ve.
     const marca = x.huerfana ? "drive_huerfana" : "drive_soporte";
+    // OA · La hora de la entrega es la de su ciudad; la sigla, solo si su reloj difiere del de la casa.
+    const s = sigla(x.at, x.tz), desde = s ? `${x.desde} ${s}` : x.desde;
     if (await tx(async (c) => {
       await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [`drive_aviso:${marca}:${x.id}`]);
       if ((await c.query(`select 1 from notifications n where n.ref_kind = $1 and n.ref_id = $2 limit 1`, [marca, x.id])).rowCount) return true;
       await (await import("./avisos")).avisarMuchos(ids, "din_aviso", x.razon === "sin_respuesta"
-      ? { es: { que: "una entrega de DoorDash sin respuesta", detalle: `DoorDash no contesta sobre la entrega del pedido ${x.numero} desde hace más de ${SIN_RESPUESTA_MIN} min (desde ${x.desde}): puede tenerla o no, y el pedido no vuelve solo al panel. Revísala con DoorDash; si contesta que no la tiene, se suelta sola` },
-          en: { que: "a DoorDash delivery with no answer", detalle: `DoorDash has not answered about the delivery for order ${x.numero} for more than ${SIN_RESPUESTA_MIN} min (since ${x.desde}): it may or may not have it, and the order does not go back to the dashboard by itself. Check it with DoorDash; if it answers that it does not have it, it is released by itself` } }
+      ? { es: { que: "una entrega de DoorDash sin respuesta", detalle: `DoorDash no contesta sobre la entrega del pedido ${x.numero} desde hace más de ${SIN_RESPUESTA_MIN} min (desde ${desde}): puede tenerla o no, y el pedido no vuelve solo al panel. Revísala con DoorDash; si contesta que no la tiene, se suelta sola` },
+          en: { que: "a DoorDash delivery with no answer", detalle: `DoorDash has not answered about the delivery for order ${x.numero} for more than ${SIN_RESPUESTA_MIN} min (since ${desde}): it may or may not have it, and the order does not go back to the dashboard by itself. Check it with DoorDash; if it answers that it does not have it, it is released by itself` } }
       : x.razon === "otra_cuenta"
-      ? { es: { que: "una entrega de DoorDash de otra cuenta", detalle: `La entrega del pedido ${x.numero} se aceptó con otra cuenta o llave de DoorDash y la de ahora no la encuentra (desde ${x.desde}): puede seguir viva en la otra. Revísala en esa cuenta antes de mover el pedido` },
-          en: { que: "a DoorDash delivery from another account", detalle: `The delivery for order ${x.numero} was accepted with another DoorDash account or key and the current one cannot find it (since ${x.desde}): it may still be live in the other one. Check it in that account before moving the order` } }
+      ? { es: { que: "una entrega de DoorDash de otra cuenta", detalle: `La entrega del pedido ${x.numero} se aceptó con otra cuenta o llave de DoorDash y la de ahora no la encuentra (desde ${desde}): puede seguir viva en la otra. Revísala en esa cuenta antes de mover el pedido` },
+          en: { que: "a DoorDash delivery from another account", detalle: `The delivery for order ${x.numero} was accepted with another DoorDash account or key and the current one cannot find it (since ${desde}): it may still be live in the other one. Check it in that account before moving the order` } }
       : x.huerfana
-      ? { es: { que: "una entrega de DoorDash cancelada aquí y viva en DoorDash", detalle: `La entrega del pedido ${x.numero} se canceló aquí mientras DoorDash la aceptaba y DoorDash no dejó cancelarla (desde ${x.desde}): puede entregarla y cobrarla. Cancélala con DoorDash por soporte` },
-          en: { que: "a DoorDash delivery cancelled here and live at DoorDash", detalle: `The delivery for order ${x.numero} was cancelled here while DoorDash was accepting it and DoorDash would not let it be cancelled (since ${x.desde}): it may deliver and charge it. Cancel it with DoorDash support` } }
-      : { es: { que: "una entrega de DoorDash atascada en soporte", detalle: `La entrega del pedido ${x.numero} lleva más de ${SOPORTE_HORAS} h en soporte (desde ${x.desde}): DoorDash la tiene y no se resolvió sola. Revísala con DoorDash antes de mover el pedido` },
-          en: { que: "a DoorDash delivery stuck in support", detalle: `The delivery for order ${x.numero} has been in support for more than ${SOPORTE_HORAS} h (since ${x.desde}): DoorDash has it and it did not resolve by itself. Check it with DoorDash before moving the order` } },
+      ? { es: { que: "una entrega de DoorDash cancelada aquí y viva en DoorDash", detalle: `La entrega del pedido ${x.numero} se canceló aquí mientras DoorDash la aceptaba y DoorDash no dejó cancelarla (desde ${desde}): puede entregarla y cobrarla. Cancélala con DoorDash por soporte` },
+          en: { que: "a DoorDash delivery cancelled here and live at DoorDash", detalle: `The delivery for order ${x.numero} was cancelled here while DoorDash was accepting it and DoorDash would not let it be cancelled (since ${desde}): it may deliver and charge it. Cancel it with DoorDash support` } }
+      : { es: { que: "una entrega de DoorDash atascada en soporte", detalle: `La entrega del pedido ${x.numero} lleva más de ${SOPORTE_HORAS} h en soporte (desde ${desde}): DoorDash la tiene y no se resolvió sola. Revísala con DoorDash antes de mover el pedido` },
+          en: { que: "a DoorDash delivery stuck in support", detalle: `The delivery for order ${x.numero} has been in support for more than ${SOPORTE_HORAS} h (since ${desde}): DoorDash has it and it did not resolve by itself. Check it with DoorDash before moving the order` } },
       { href: `/admin/transacciones?q=${encodeURIComponent(x.numero)}`, ref: [x.huerfana ? "drive_huerfana" : "drive_soporte", x.id] });
       return false;
     })) continue;

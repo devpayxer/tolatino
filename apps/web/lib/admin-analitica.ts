@@ -335,10 +335,10 @@ export async function feInmAutos(s: Alcance, dias: number) {
     dbAnalisis().query<{ cat: string; vigentes: number; porvencer: number; vencidas: number; revision: number }>(
       `select k.category_id as cat,
               count(*) filter (where l.status = 'valid' and licencia_vale(l.id))::int as vigentes,
-              count(*) filter (where l.status = 'valid' and licencia_vale(l.id) and coalesce(l.expires_on, l.sin_fecha_hasta) between (now() at time zone 'America/New_York')::date and (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")})::int as porvencer,
+              count(*) filter (where l.status = 'valid' and licencia_vale(l.id) and coalesce(l.expires_on, l.sin_fecha_hasta) between (now() at time zone ci.timezone)::date and (now() at time zone ci.timezone)::date + ${cfgSql("lic_aviso_dias")})::int as porvencer,
               count(*) filter (where l.status = 'expired' or (l.status = 'valid' and not licencia_vale(l.id)))::int as vencidas,
               count(*) filter (where l.status = 'review')::int as revision
-         from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id
+         from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id join cities ci on ci.id = b.city_id
         where k.category_id = any($2::text[]) and b.status = 'active' and ${scope("b.city_id")} group by 1`, [s.cities, CATS_4I]),
     // Iglesias: fechas, catecismo y consejería pedidos por la app y cuántos se respondieron en el plazo de Configuración (fe_responder_h,
     // 48 h de fábrica; 9n-5: la etiqueta dice ese mismo número). Sin denominación ni quién.

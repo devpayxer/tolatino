@@ -192,7 +192,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 7 · respaldosVigilar (en producción; aquí, con el entorno de mentira) ──
     {
-      const DS = cargar('apps/web/lib/sistema/despliegues.ts', { '../db': base, '../admin': {}, '../config': { valores: async () => ({}) }, '../entorno': { ENTORNO: 'produccion' }, '../avisos': AVISOS, '../barrido-uno': UNO,
+      const DS = cargar('apps/web/lib/sistema/despliegues.ts', { '../zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }), '../db': base, '../admin': {}, '../config': { valores: async () => ({}) }, '../entorno': { ENTORNO: 'produccion' }, '../avisos': AVISOS, '../barrido-uno': UNO,
         './respaldos-comun': cargar('apps/web/lib/sistema/respaldos-comun.ts'), '../cms-admin': {} });
       const hayRespaldos = (await q1(`select (select count(*) from restore_drills where not is_test) + (select count(*) from backup_runs where not is_test) as n`)).n;
       if (Number(hayRespaldos)) ok(true, 'respaldosVigilar: la base tiene respaldos de verdad: no se fabrica el caso (sin restaurar + atrasado)');
@@ -472,7 +472,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 23 · despliegues y mantenimientoAviso ──
     {
       let rotaW = null, anunciadas = [];
-      const DS = cargar('apps/web/lib/sistema/despliegues.ts', { '../db': base, '../admin': {}, '../config': { valores: async () => ({}) }, '../entorno': { ENTORNO: 'produccion' }, '../avisos': AVISOS, '../barrido-uno': UNO,
+      const DS = cargar('apps/web/lib/sistema/despliegues.ts', { '../zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }), '../db': base, '../admin': {}, '../config': { valores: async () => ({}) }, '../entorno': { ENTORNO: 'produccion' }, '../avisos': AVISOS, '../barrido-uno': UNO,
         './respaldos-comun': cargar('apps/web/lib/sistema/respaldos-comun.ts'),
         '../cms-admin': { anunciarMantenimiento: async (w) => { if (w.id === rotaW) throw new Error('anuncio roto (prueba)'); anunciadas.push(w.id); return 1; }, retirarAnunciosDeMantenimiento: async () => 0 } });
       const dep = async () => (await q1(`insert into deploy_releases (entorno, commit_sha, started_at, finished_at, result, reason, founder_ok_ref)

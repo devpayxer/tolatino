@@ -3,6 +3,7 @@ import { auditar, type Staff } from "../admin";
 import { valores } from "../config";
 import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
+import { fechaConSigla } from "../zona";
 
 /* 9o · Super Admin › Sistema › Despliegues (fase9-apertura.md §3.5, §4 9o): cada versión que salió, su salud, las vueltas atrás y el OK que la dejó
    pasar; y el registro de incidentes con su caso del manual (docs/incidentes/). Lee deploy_releases e incident_log (solo inserción, 0145). Los escribe
@@ -122,7 +123,8 @@ export async function vigilarRespaldos(): Promise<number> {
 
 /* ── Barrido: el aviso del mantenimiento a los vecinos (un anuncio en el Inicio de cada ciudad, desde «mantenimiento_aviso_h» horas antes hasta que
    termina; una vez por mantenimiento). Si el mantenimiento se cancela, sus anuncios se retiran. ── */
-const hora = (d: Date, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d);
+/* OA · Lo leen los vecinos: cada ciudad en su hora, con sigla si su reloj difiere del de la casa. */
+const hora = (d: Date, en: boolean, tz: string) => fechaConSigla(d, !en, tz, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export async function avisarMantenimiento(): Promise<number> {
   const { anunciarMantenimiento, retirarAnunciosDeMantenimiento } = await import("../cms-admin");
   let n = 0;
@@ -135,7 +137,7 @@ export async function avisarMantenimiento(): Promise<number> {
   const U = await import("../barrido-uno"), B = new U.Fallos("mantenimientoAviso");
   await B.cada(pend, (w) => `ventana ${w.id}`, async (w) => {
     n += await anunciarMantenimiento({ id: w.id, hasta: w.hasta, por: w.por, motivo: w.motivo,
-      es: `${hora(w.desde, false)} – ${hora(w.hasta, false)}. ${w.es}`, en: `${hora(w.desde, true)} – ${hora(w.hasta, true)}. ${w.en}` });
+      texto: (tz) => ({ es: `${hora(w.desde, false, tz)} – ${hora(w.hasta, false, tz)}. ${w.es}`, en: `${hora(w.desde, true, tz)} – ${hora(w.hasta, true, tz)}. ${w.en}` }) });
   });
   n += (await B.uno("retirar", () => retirarAnunciosDeMantenimiento())) ?? 0;
   B.fin();

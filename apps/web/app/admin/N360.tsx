@@ -25,7 +25,7 @@ import { PuntoAdmin } from "./PuntoAdmin";
 import { LIC_SIN_VENC, NOTA_USDOT, tocaComprobar } from "@/lib/licencias-comun";
 import { cambiarEstado, suspenderSalud, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, tipoServicioRevisado, cierreTemporal, editarCampo, especialidadesCambiar, cocinaCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, videoOcultar, videoRetener, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, selloQuitar, selloRevisar, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import { conRedAdm } from "@/lib/con-red";
-import { fechaCasa } from "@/lib/zona";
+import { fechaCasa, fechaEn } from "@/lib/zona";
 import { retenerVideoConf } from "./ColasComunidad";
 import type { ResAdm } from "./acciones-colas";
 import { DEVOLVER_VEL } from "./ColasVelorio";
@@ -67,7 +67,7 @@ import { fotoFondo } from "@tolatino/ui";
 import { horaAdmin, SOLO_HORA } from "@/lib/hora-admin";
 /* 6a · Contenido › Eventos: los eventos del negocio (no los borradores) y su estado de organizador. 6j: liquidaciones y cancelaciones. */
 const LIQ_N = (E2: (a: string, b: string) => string): Record<string, string> => ({ pending: E2("PENDIENTES", "PENDING"), held: E2("RETENIDAS", "HELD"), paid: E2("PAGADAS", "PAID"), reversed: E2("AJUSTADAS", "ADJUSTED"), paying: E2("EN CAMINO", "ON THE WAY") });
-export type Evts360 = { filas: { id: string; t: Bi; st: string; hidden: boolean; pending: string | null; dia: string; h0: number; entrada: string }[]; org: { verificado: boolean; bloqueado: string | null }; puede: { aprobar: boolean; retirar: boolean }; liq: { st: string; n: number; neto: number }[]; cx: { evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }[] };
+export type Evts360 = { filas: { id: string; t: Bi; st: string; hidden: boolean; pending: string | null; dia: string; h0: number; entrada: string }[]; org: { verificado: boolean; bloqueado: string | null }; puede: { aprobar: boolean; retirar: boolean }; liq: { st: string; n: number; neto: number }[]; cx: { evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string; tz: string }[] };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote" | "AdminList" | "AuditLog" | "HBars" | "Icon", ComponentType<any>>;
@@ -145,12 +145,12 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "licencia.no_aparece": E2("no encontró la licencia de", "couldn’t find the license of")
 });
 /* MER-0b · Mercados: si cobra con tarjeta en la app y cómo pesa. Solo se mira: lo cambia el mercado en su panel; lo que el equipo puede hacer es pausar sus pedidos, arriba. */
-const pedidosApp = (m: { pesa: boolean; tarjeta: boolean; cobra: boolean; cambio: { at: string; quien: string | null; a: boolean } | null }, E2: EF, en: boolean) => [
+const pedidosApp = (m: { pesa: boolean; tarjeta: boolean; cobra: boolean; cambio: { at: string; quien: string | null; a: boolean } | null }, E2: EF, en: boolean, tz: string) => [
   { icon: "card", title: E2("Tarjeta en la app", "Card in the app"), tag: m.tarjeta && m.cobra ? E2("SÍ", "YES") : "NO", tone: m.tarjeta && m.cobra ? "signal" : "neutral",
-    sub: `${!m.tarjeta ? E2("Apagada: se paga en el mercado y no ofrece envío", "Off: paid at the market, and it offers no delivery") : m.cobra ? E2("Encendida, con su cuenta de cobro activa", "On, with an active payout account") : E2("Encendida, pero sin una cuenta de cobro activa: no se ofrece", "On, but without an active payout account: it is not offered")}${m.cambio ? ` · ${m.cambio.quien ?? E2("El negocio", "The business")} ${m.cambio.a ? E2("la encendió", "turned it on") : E2("la apagó", "turned it off")}: ${fecha(m.cambio.at, en)}` : ""}` },
+    sub: `${!m.tarjeta ? E2("Apagada: se paga en el mercado y no ofrece envío", "Off: paid at the market, and it offers no delivery") : m.cobra ? E2("Encendida, con su cuenta de cobro activa", "On, with an active payout account") : E2("Encendida, pero sin una cuenta de cobro activa: no se ofrece", "On, but without an active payout account: it is not offered")}${m.cambio ? ` · ${m.cambio.quien ?? E2("El negocio", "The business")} ${m.cambio.a ? E2("la encendió", "turned it on") : E2("la apagó", "turned it off")}: ${fecha(m.cambio.at, en, tz)}` : ""}` },
   { icon: "scale", title: E2("Quién ve la balanza", "Who sees the scale"), sub: m.pesa ? E2("En la tienda pesan delante del cliente", "In store, they weigh in front of the customer") : E2("En la tienda no pesan delante del cliente", "In store, they do not weigh in front of the customer") }];
 const DIAS = (E2: EF) => [E2("Lunes", "Monday"), E2("Martes", "Tuesday"), E2("Miércoles", "Wednesday"), E2("Jueves", "Thursday"), E2("Viernes", "Friday"), E2("Sábado", "Saturday"), E2("Domingo", "Sunday")];
-const fecha = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fecha = (iso: string | null, en: boolean, tz: string) => (iso ? fechaEn(iso, !en, tz, { day: "numeric", month: "short", year: "numeric" }) : "—"); // tz: la de la ciudad del negocio (OA)
 const hace = (iso: string, ahora: number, en = false) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return en ? (h < 1 ? "just now" : h < 24 ? `${Math.floor(h)} h ago` : `${Math.floor(h / 24)} d ago`) : h < 1 ? "hace un momento" : h < 24 ? `hace ${Math.floor(h)} h` : `hace ${Math.floor(h / 24)} d`; };
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 
@@ -169,8 +169,8 @@ const feL = (i: { k: string | null; cents: number; a: Record<string, unknown> },
   : i.a?.fe === "pcaja" ? E2(`Precio de caja ${usd(i.cents)}`, `Register price ${usd(i.cents)}`) : i.a?.fe === "pieza" ? E2(`Pieza suelta ${usd(i.cents)}`, `Single item ${usd(i.cents)}`)
   : `${i.k === "curso" ? E2(`Curso · ${Number(i.a?.sem ?? 0)} semanas · `, `Course · ${Number(i.a?.sem ?? 0)} weeks · `) : ""}${i.cents ? E2(`Donativo sugerido ${usdN(i.cents)}`, `Suggested donation ${usdN(i.cents)}`) : E2("Gratis", "Free")}`;
 /* CTA-2 · Un traspaso en Equipo: de quién a quién, cuándo se pidió, se aceptó y terminó, y quién decidió. Sin teléfonos (el servidor no los manda). */
-const filaTraspaso = (t: Traspaso360, E2: EF, en: boolean) => {
-  const f = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" });
+const filaTraspaso = (t: Traspaso360, E2: EF, en: boolean, tz: string) => {
+  const f = (iso: string) => fechaEn(iso, !en, tz, { day: "numeric", month: "short", year: "numeric" });
   const EST: Record<Traspaso360["estado"], [string, string]> = { offered: [E2("ESPERA QUE LO ACEPTEN", "WAITING FOR AN ANSWER"), "action"], accepted: [E2("EN REVISIÓN", "UNDER REVIEW"), "action"], applied: [E2("APLICADO", "APPLIED"), "signal"], rejected: [E2("RECHAZADO", "REJECTED"), "danger"], declined: [E2("NO LO ACEPTARON", "DECLINED"), "neutral"], canceled: [E2("CANCELADO", "CANCELED"), "neutral"], expired: [E2("VENCIDO", "EXPIRED"), "neutral"] };
   const POR: Record<string, string> = { cambio_de_dueno: E2("Se cerró porque cambió el dueño por otra vía", "Closed because the owner changed another way"), fusion: E2("Se cerró al unir el negocio con otro", "Closed when the business was merged into another"), cuenta_fusionada: E2("Se cerró al unir una de las dos cuentas con otra", "Closed when one of the two accounts was merged"), cuenta_borrada: E2("Se cerró porque una de las dos cuentas se borró", "Closed because one of the two accounts was deleted") };
   const d = t.decidio, quien = !d ? null : d.quien === "equipo" ? E2(`Lo decidió ${d.nombre ?? "el equipo"}`, `Decided by ${d.nombre ?? "the team"}`) : d.quien === "dueno" ? E2("Lo canceló el dueño", "Canceled by the owner") : d.quien === "recibe" ? E2("Lo rechazó quien lo recibía", "Declined by the person receiving it") : POR[t.razon ?? ""] ?? null;
@@ -237,7 +237,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
     {E2(`Fusionado con ${n.merged_name ?? "otro negocio"}: sus reseñas, seguidores y guardados pasaron allá y su página lleva a ese negocio. Sus pedidos y cobros se quedan aquí.`,
       `Merged into ${n.merged_name ?? "another business"}: its reviews, followers and saves moved there and its page points to that business. Its orders and payments stay here.`)}</A.AdminNote>);
   else if (n.temp_until && new Date(n.temp_until).getTime() > Date.now()) notasEstado.push(<A.AdminNote key="t" tone="warn" icon="clock" cta={P.editar ? E2("Reabrir", "Reopen") : undefined} onCta={() => setConf({ titulo: E2("¿Por qué se reabre?", "Why is it reopening?"), nota: "interna", hacer: (m) => reabrir(n.id, m) })}>
-    {E2(`Cerrado temporalmente hasta el ${fecha(n.temp_until)}: ${n.temp_reason ?? ""}. La ficha dice «Cerrado temporalmente».`, `Temporarily closed until ${fecha(n.temp_until, true)}: ${n.temp_reason ?? ""}. The page says “Temporarily closed.”`)}</A.AdminNote>);
+    {E2(`Cerrado temporalmente hasta el ${fecha(n.temp_until, false, n.tz)}: ${n.temp_reason ?? ""}. La ficha dice «Cerrado temporalmente».`, `Temporarily closed until ${fecha(n.temp_until, true, n.tz)}: ${n.temp_reason ?? ""}. The page says “Temporarily closed.”`)}</A.AdminNote>);
   // 9n-8 · Lo que espera en Cambios sensibles sobre este negocio.
   const CAMBIO_N: Record<string, string> = { mergeBiz: E2("Una fusión", "A merge"), changeCategory: E2("Un cambio de categoría", "A category change"), transferOwner: E2("Una transferencia de dueño", "An owner transfer") };
   for (const c of cambios) notasEstado.push(<A.AdminNote key={`cs-${c.id}`} tone="warn" icon="lock" cta={c.caso ? E2("Ver en Colas", "See in Queues") : undefined} onCta={() => router.push(`/admin/colas?caso=${c.caso}`)}>
@@ -443,7 +443,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
           icon: k === "menu" ? "grid" : k === "svc" ? "scissors" : k === "citas" ? "calendar" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
             : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: E2("El dueño ve el motivo en su panel; lo que ya pidieron sigue.", "The owner sees the reason in their dashboard; existing orders continue."), peligro: true, plantillas: PLR, previo: conReservas(k) ? previoVivas(n.id, E2, "pausar", k) : undefined, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m, conReservas(k) ? VISTO[n.id] : null).then(trasNo(n.id)) }) }] : undefined }; })} />
-        {n.herramientaRetail?.merc ? <A.AdminList label={E2("CÓMO COBRA Y PESA · SOLO LECTURA", "HOW IT CHARGES AND WEIGHS · READ ONLY")} rows={pedidosApp(n.herramientaRetail.merc, E2, en)} /> : null}
+        {n.herramientaRetail?.merc ? <A.AdminList label={E2("CÓMO COBRA Y PESA · SOLO LECTURA", "HOW IT CHARGES AND WEIGHS · READ ONLY")} rows={pedidosApp(n.herramientaRetail.merc, E2, en, n.tz)} /> : null}
         {n.productos.length ? <A.AdminList label={E2(`PRODUCTOS · ${n.productos.length}${ocultos ? ` · ${ocultos} OCULTOS` : ""}`, `PRODUCTS · ${n.productos.length}${ocultos ? ` · ${ocultos} HIDDEN` : ""}`)} rows={n.productos.map((i) => ({
           icon: i.sk === "peso" ? "scale" : "bag", title: i.name, sub: `${i.sec ?? E2("Sin sección", "No section")} · $${(i.cents / 100).toFixed(2)}${i.sk === "peso" ? "/lb" : ""} · ${SK[i.sk ?? ""] ?? E2("Producto", "Product")}${i.tallas ? ` · ${i.tallas}` : ""}${i.edad ? E2(" · 21+ · solo en la tienda", " · 21+ · in store only") : i.tienda ? E2(" · solo en la tienda", " · in store only") : ""}${i.hidden ? E2(` · Oculto: ${i.reason ?? ""}`, ` · Hidden: ${i.reason ?? ""}`) : ""}`, tag: i.hidden ? E2("OCULTO", "HIDDEN") : undefined, tone: "danger",
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
@@ -553,7 +553,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined },
           // Quien entra de verdad: activa, con cuenta y con alguna parte. Con el acceso quitado sale también, marcada: se devuelve más abajo, en Staff.
           ...staff.filter((m) => m.status === "active" && m.panel && n.status !== "merged").map((m) => ({ icon: "users", title: m.name,
-            sub: `${dichas(m.partes, E2)} · ${m.visto ? E2(`entró por última vez el ${fecha(m.visto, en)}`, `last entered on ${fecha(m.visto, en)}`) : E2("sin entradas anotadas", "no visits recorded")}`,
+            sub: `${dichas(m.partes, E2)} · ${m.visto ? E2(`entró por última vez el ${fecha(m.visto, en, n.tz)}`, `last entered on ${fecha(m.visto, en, n.tz)}`) : E2("sin entradas anotadas", "no visits recorded")}`,
             tag: m.panel_off ? E2("SIN ACCESO", "NO ACCESS") : E2("EQUIPO", "TEAM"), tone: m.panel_off ? "danger" : "neutral", chevron: !!m.uid, onClick: m.uid ? () => router.push(`/admin/usuarios/${m.uid}`) : undefined }))]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
         {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number, ok = n.cobraActiva) => (c ? `${E2(`depósito $${c / 100}`, `$${c / 100} deposit`)}${ok ? "" : E2(" (en espera de la cuenta de cobro)", " (waiting for the payout account)")}` : E2("sin depósito", "no deposit"));
@@ -564,7 +564,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
               E2(`cancelar gratis hasta ${t.cxh} h antes`, `free cancellation up to ${t.cxh} h before`), E2(`${t.tol} min de tolerancia`, `${t.tol} min grace`)].join(" · ") },
             ...(silla ? n.equipo.filter((m) => m.status === "active").map((m) => ({ icon: "scissors", title: `${m.seat != null ? E2(`Silla ${m.seat} · `, `Chair ${m.seat} · `) : ""}${m.name}`,
               sub: [m.cauto ? E2("confirma al instante", "instant approval") : E2("confirma a mano", "approves by hand"), dep(m.cdep ?? t.dep)].join(" · ") })) : [])]} />; })() : null}
-        {traspasos.length ? <A.AdminList label={E2(`TRASPASOS · ${traspasos.length}`, `HANDOVERS · ${traspasos.length}`)} rows={traspasos.map((t) => filaTraspaso(t, E2, en))} /> : null}
+        {traspasos.length ? <A.AdminList label={E2(`TRASPASOS · ${traspasos.length}`, `HANDOVERS · ${traspasos.length}`)} rows={traspasos.map((t) => filaTraspaso(t, E2, en, n.tz))} /> : null}
         {/* 9n · Staff: la pausa del módulo (la misma que el Catálogo pone por ciudad). Pausado, su página no presenta al equipo; reservar sigue igual. */}
         <A.AdminList label={E2("MÓDULO", "MODULE")} rows={[(() => { const off = n.modsOff.staff as { reason?: string } | undefined; return {
           icon: "users", title: "Staff", sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : E2("La pestaña y el riel del equipo en su página (reservar con quién sigue igual)", "The team tab and rail on their page (choosing who to book with stays the same)"), tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
@@ -641,7 +641,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
           {/* 6j · Liquidaciones del martes (por estado) y cancelaciones del organizador. */}
           {evts.liq.length ? <PanelBloques bloques={[{ type: "kv", cols: 3, items: evts.liq.map((x) => ({ k: `${E2("LIQUIDACIONES", "SETTLEMENTS")} · ${LIQ_N(E2)[x.st] ?? x.st.toUpperCase()}`, v: `${x.n} · $${(x.neto / 100).toFixed(2)}` })) }]} /> : null}
           {evts.cx.length ? <A.AdminList label={E2(`CANCELACIONES · ${evts.cx.length}`, `CANCELLATIONS · ${evts.cx.length}`)} rows={evts.cx.map((x) => ({ icon: "ban", title: `${bi(x.evento)} · ${x.scope === "date" ? E2("una fecha", "one date") : E2("el evento", "the event")}`,
-            sub: `${x.by === "admin" ? "To’Latino" : E2("El organizador", "The organizer")} · ${new Date(x.at).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" })} · ${E2(`${x.ordenes} órdenes · devuelto`, `${x.ordenes} orders · refunded`)} $${(x.devuelto / 100).toFixed(2)}` }))} /> : null}
+            sub: `${x.by === "admin" ? "To’Latino" : E2("El organizador", "The organizer")} · ${fechaEn(x.at, !en, x.tz, { day: "numeric", month: "short", year: "numeric" })} · ${E2(`${x.ordenes} órdenes · devuelto`, `${x.ordenes} orders · refunded`)} $${(x.devuelto / 100).toFixed(2)}` }))} /> : null}
           {evts.org.bloqueado ? <A.AdminNote tone="bad" icon="ban">{E2(`Bloqueado para publicar eventos: ${evts.org.bloqueado}`, `Blocked from publishing events: ${evts.org.bloqueado}`)}</A.AdminNote> : null}
           {(() => { const L = accionesOrg({ id: n.id, name: n.name, verificado: evts.org.verificado, bloqueado: evts.org.bloqueado }, { setConf, puede: evts.puede, E2 }); return L.length ? <PanelBloques bloques={[{ type: "acts", items: L }]} /> : null; })()}
           {/* 6b · Pausar el módulo Eventos de este negocio: ninguno de sus eventos sale; el dueño ve el motivo en su panel. */}
@@ -760,13 +760,13 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
           { k: E2("SELLO", "BADGE"), v: selloL, fg: n.verified ? "var(--tl-open-text)" : undefined },
           { k: E2("TELÉFONO", "PHONE"), v: n.phone || "—" },
           { k: E2("DIRECCIÓN", "ADDRESS"), v: n.address ?? (n.op === "casa" ? E2("A domicilio · zona", "At-home service · area") : "—") },
-          { k: E2("EN TO’LATINO DESDE", "ON TO’LATINO SINCE"), v: fecha(n.created, en) },
-          { k: E2("ÚLTIMA ACTIVIDAD", "LAST ACTIVITY"), v: fecha(n.updated, en), fg: viejo ? "var(--tl-pro-ink)" : undefined },
+          { k: E2("EN TO’LATINO DESDE", "ON TO’LATINO SINCE"), v: fecha(n.created, en, n.tz) },
+          { k: E2("ÚLTIMA ACTIVIDAD", "LAST ACTIVITY"), v: fecha(n.updated, en, n.tz), fg: viejo ? "var(--tl-pro-ink)" : undefined },
         ] }]} />
         <A.HBars label={E2("FUERZA DEL PERFIL", "PROFILE STRENGTH")} help={`${n.fuerza.sc} %`} items={n.fuerza.todas.map((t) => ({ label: t.t[en ? 1 : 0], width: t.ok ? "100%" : "6%", color: t.ok ? "var(--tl-open)" : "var(--tl-pro)", value: t.ok ? E2("Sí", "Yes") : E2("Falta", "Missing") }))} />
         {nAbiertos ? <A.AdminNote tone="warn" cta={E2("Ver", "See")} onCta={() => ir("confianza")}>{E2(`${nAbiertos} ${nAbiertos === 1 ? "caso abierto" : "casos abiertos"} sobre este negocio.`, `${nAbiertos} open ${nAbiertos === 1 ? "case" : "cases"} about this business.`)}</A.AdminNote> : null}
         <PanelBloques bloques={[{ type: "group", k: E2("NOTAS INTERNAS", "INTERNAL NOTES"), link: P.editar ? E2("Agregar nota", "Add note") : undefined, onLink: () => setConf({ titulo: E2(`Nota sobre ${n.name}`, `Note about ${n.name}`), sub: E2("Solo la ve el equipo. El negocio nunca la ve.", "Only the team sees it. The business never does."), cta: E2("Guardar", "Save"), nota: "interna", hacer: (m) => nota(n.id, m) }) }]} />
-        {n.notas.length ? <A.AdminList rows={n.notas.map((x) => ({ icon: "edit", title: x.text, sub: `${x.quien ?? E2("Equipo", "Team")} · ${fecha(x.at, en)}` }))} /> : <A.AdminNote tone="info">{E2("Sin notas.", "No notes.")}</A.AdminNote>}
+        {n.notas.length ? <A.AdminList rows={n.notas.map((x) => ({ icon: "edit", title: x.text, sub: `${x.quien ?? E2("Equipo", "Team")} · ${x.at ? fechaCasa(x.at, !en, { day: "numeric", month: "short", year: "numeric" }) : "—"}` }))} /> : <A.AdminNote tone="info">{E2("Sin notas.", "No notes.")}</A.AdminNote>}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}
       </>);
   }

@@ -302,15 +302,18 @@ export async function retirarAnuncio(s: Staff, id: string, motivo: string): Prom
 
 // ─── 9o · El aviso del mantenimiento programado a los vecinos ───
 /* Lo llama el barrido (lib/sistema/despliegues.ts · avisarMantenimiento): un anuncio por ciudad, de ahora hasta el fin de la ventana, con el texto del
-   mantenimiento (ES/EN, 160 como máximo). El autor es quien programó el mantenimiento y queda en la auditoría con su motivo; una vez por ventana (la base
+   mantenimiento (ES/EN, 160 como máximo) y su hora en la de cada ciudad. El autor es quien programó el mantenimiento y queda en la auditoría con su motivo; una vez por ventana (la base
    lo marca en notice_at en la MISMA transacción). Si el mantenimiento se cancela, sus anuncios se retiran con el motivo de la cancelación. */
-export async function anunciarMantenimiento(w: { id: string; hasta: Date; es: string; en: string; por: string; motivo: string }): Promise<number> {
+export async function anunciarMantenimiento(w: { id: string; hasta: Date; por: string; motivo: string; texto: (tz: string) => { es: string; en: string } }): Promise<number> {
   return tx(async (c) => {
     const marcado = (await c.query(`update maintenance_windows set notice_at = now() where id = $1 and notice_at is null and cancelled_at is null`, [w.id])).rowCount ?? 0;
     if (!marcado) return 0;
+    // OA · Un anuncio por ciudad, con la hora escrita en la suya: un texto por zona y cada fila toma el de la de su ciudad.
+    const zonas = (await c.query<{ tz: string }>(`select distinct timezone as tz from cities`)).rows;
+    const textos = Object.fromEntries(zonas.map(({ tz }) => { const t = w.texto(tz); return [tz, { es: limpio(t.es, 160), en: limpio(t.en, 160) }]; }));
     const r = await c.query<{ id: string; city_id: string }>(
-      `insert into announcements (city_id, audience, text, from_at, to_at, by_staff_id, maintenance_id) select id, 'todos', $1::jsonb, now(), $2, $3::uuid, $4 from cities returning id::text, city_id`,
-      [JSON.stringify({ es: limpio(w.es, 160), en: limpio(w.en, 160) }), w.hasta, w.por, w.id]);
+      `insert into announcements (city_id, audience, text, from_at, to_at, by_staff_id, maintenance_id) select id, 'todos', $1::jsonb -> timezone, now(), $2, $3::uuid, $4 from cities returning id::text, city_id`,
+      [JSON.stringify(textos), w.hasta, w.por, w.id]);
     for (const a of r.rows) await auditar(c, { actor: w.por, action: "cms.anuncio.mantenimiento", targetKind: "announcement", targetId: a.id, city: a.city_id, after: { mantenimiento: w.id }, reason: w.motivo });
     return r.rowCount ?? 0;
   });
