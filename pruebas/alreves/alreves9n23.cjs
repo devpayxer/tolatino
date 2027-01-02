@@ -33,8 +33,8 @@ const casos = [
   ['apps/web/lib/citas-panel.ts', 'motivo: !soloLectura() ? p?.reason ?? null : null,', 'motivo: p?.reason ?? null,'],
   // 23 dic (S-73) · el texto de Mensajes y de lo que contestó El Compa, en la vista del equipo
   ['apps/web/lib/mensajes.ts', 'case when $4::boolean or not $5::boolean then null', 'case when not $5::boolean then null', 'la pregunta del cliente en Inicio'],
-  ['apps/web/lib/mensajes.ts', "m.sender = 'user' and m.hidden_at is null order by m.id desc limit 1) end as pregunta", "m.sender = 'user' order by m.id desc limit 1) end as pregunta", 'la pregunta del cliente en Inicio'],
-  ['apps/web/lib/mensajes.ts', 'case when $4::boolean then null else t.last_text end as last', 't.last_text as last', 'la lista de Mensajes sale sin el texto'],
+  ['apps/web/lib/mensajes.ts', "m.sender = 'user' and m.hidden_at is null and not ${MSJ_DE_ANTES(\"m\", \"$1\", \"t.id\")} order", "m.sender = 'user' and not ${MSJ_DE_ANTES(\"m\", \"$1\", \"t.id\")} order", 'la pregunta del cliente en Inicio'],
+  ['apps/web/lib/mensajes.ts', 'case when $4::boolean then null when ua.si is true', 'case when ua.si is true', 'la lista de Mensajes sale sin el texto'],
   ['apps/web/lib/mensajes.ts', 'antes : null, soloLectura(), conPregunta]', 'antes : null, false, conPregunta]', 'la lista de Mensajes sale sin el texto'],
   ['apps/web/lib/mensajes.ts', '  if (soloLectura()) {\n    const k = ', '  if (!t.id) {\n    const k = ', 'sin leer el texto'],
   ['apps/web/lib/compa/respuesta-auto.ts', 'const conTexto = puede && !(await import("../vista-equipo")).soloLectura();', 'const conTexto = puede;', 'lo que contestó El Compa no sale'],
