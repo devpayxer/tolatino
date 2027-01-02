@@ -3,7 +3,7 @@ const L = 'apps/web/lib/recibe-otra.ts', PE = 'apps/web/lib/pedir.ts', RT = 'app
 const bien = require('../lib/alreves-casos.cjs')('recibePrivado', [
   [PD, 'import ', 'export const espia = "select nombre from operation_recibe";\nimport ', 'solo lo hace lib/recibe-otra.ts'],
   [L, 'case when ${VE_TELEFONO("o")} then r.telefono end as telefono', 'r.telefono', 'mientras vería el del cliente'],
-  [L, 'select 1 from operation_recibe r where r.operation_id = $1::bigint', 'select r.nombre from operation_recibe r where r.operation_id = $1::bigint', 'nunca sus datos'],
+  [L, 'select recibe_hay($1::bigint) as n', 'select r.nombre as n from operation_recibe r where r.operation_id = $1::bigint', 'nunca sus datos'],
   [L, 'soloLectura() || ', '', 'solo a quien los atiende'],
   [L, ' and atiende_pedidos(o.business_id, $3::uuid)', '', 'solo a quien los atiende'],
   [L, 'where o.user_id = $1::uuid and o.number = $2`', 'where $1::uuid is not null and o.number = $2`', 'solo sus pedidos'],

@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { menuPublico, millasDeMisDirecciones } from "@/lib/pedir";
+import { valor } from "@/lib/config";
+import { carterasDe } from "@/lib/pagos/carteras";
 import { envioPara } from "@/lib/tramos-envio";
 import { conUnidades } from "@/lib/unidades-menu";
 import { misTarjetas, tarjetaDe } from "@/lib/cobros";
@@ -37,7 +39,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const nuevo = await clienteLimpio(), D = m.estado.dlv, Z = nuevo && D?.tramos?.length ? D : null; // el envío según la distancia: solo con su interruptor y los tramos del negocio
   const millas = Z ? await millasDeMisDirecciones(db(), u.id, id) : null;
   const entregaDe = (dirId: string) => { const mi = millas?.get(dirId); return Z && mi != null ? { mi, fuera: mi > Z.zone, ...envioPara({ fee: Z.fee, min: Z.min, tramos: Z.tramos }, mi) } : null; };
-  const limpio = nuevo ? { dirs: (await misDirecciones(u.id)).map((d): DirPagar => ({ entrega: entregaDe(d.id), id: d.id, label: d.label, street: d.street, apt: d.apt, sitio: d.ciudad ? `${d.ciudad.nombre} ${d.zip}` : d.lugar ? `${d.lugar}, ${d.estado ?? ""} ${d.zip}` : d.zip,
+  const carteras = nuevo && pago ? await carterasDe(id, { hoy: true, alcohol: false }) : []; // Apple Pay, Google Pay y Cash App encendidas en su ciudad; al enviar se decide otra vez para ese pedido
+  const limpio = nuevo ? { carteras, borraRecibe: await valor("retener_recibe_dias"), dirs: (await misDirecciones(u.id)).map((d): DirPagar => ({ entrega: entregaDe(d.id), id: d.id, label: d.label, street: d.street, apt: d.apt, sitio: d.ciudad ? `${d.ciudad.nombre} ${d.zip}` : d.lugar ? `${d.lugar}, ${d.estado ?? ""} ${d.zip}` : d.zip,
     aviso: !d.ubicada ? { es: "No la encontramos en el mapa: sirve para recoger", en: "We couldn’t find it on the map: fine for pickup" } : !d.ciudad ? { es: "Fuera de la zona de entrega", en: "Outside the delivery area" } : null })) } : null;
   return <Pagar limpio={limpio} alergias={al.on ? { atiende: al.atiende } : null} tz={tz} zona={zona} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
 }

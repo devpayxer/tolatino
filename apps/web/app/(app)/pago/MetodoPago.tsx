@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import { guardarTarjeta, tarjetasQuitadas, type TarjetaG } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
-import type { EfectivoHoja, VistaTarjetas } from "./limpio/Tarjetas";
+import type { CarterasHoja, EfectivoHoja, VistaTarjetas } from "./limpio/Tarjetas";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,16 +64,16 @@ export function cargarStripe(pk: string, idioma: "es" | "en" = "es"): Promise<St
 type CampoS = { ok: boolean; err: string };
 const SE0 = { n: { ok: false, err: "" }, e: { ok: false, err: "" }, c: { ok: false, err: "" }, brand: "" } as { n: CampoS; e: CampoS; c: CampoS; brand: string };
 
-export function MetodoPago({ es, tarjetas: todas, sel, declinada, nota, modo, pk, onUsar, onClose, guardarSiempre, Vista, efectivo }: {
+export function MetodoPago({ es, tarjetas: todas, sel, declinada, nota, modo, pk, onUsar, onClose, guardarSiempre, Vista, efectivo, carteras }: {
   es: boolean; tarjetas: Tarjeta[]; sel: string | null; declinada: string | null; nota: string; modo: ModoTarjeta; pk: string | null;
-  Vista?: ComponentType<VistaTarjetas>; efectivo?: EfectivoHoja; // 30 dic (LV) · la misma hoja con el dibujo nuevo (la trae quien la abre, solo con cliente.limpio); ahí el efectivo es una opción más
+  Vista?: ComponentType<VistaTarjetas>; efectivo?: EfectivoHoja; carteras?: CarterasHoja; // 30 dic (LV) · la misma hoja con el dibujo nuevo (la trae quien la abre, solo con cliente.limpio); ahí el efectivo es una opción más
   onUsar: (t: Tarjeta, nueva?: Tarjeta) => void; onClose: () => void; guardarSiempre?: boolean; // Pro: la tarjeta queda guardada para cobrar cada mes
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   // 23 dic (TAR-1) · Al abrirse, la hoja saca las que la persona ya quitó en otra pestaña (el servidor tampoco las cobra: lib/tarjeta-viva.ts).
   const [quitadas, setQuitadas] = useState<string[]>([]), tarjetas = todas.filter((t) => !quitadas.includes(t.pm));
-  const [paso, setPaso] = useState<"list" | "add">(tarjetas.length || efectivo ? "list" : "add");
+  const [paso, setPaso] = useState<"list" | "add">(tarjetas.length || efectivo || carteras?.ops.length ? "list" : "add");
   const [elegida, setElegida] = useState(sel ?? tarjetas[0]?.pm ?? null);
   const [f, setF] = useState({ n: "", e: "", c: "", z: "", nm: "", save: true });
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState("");
@@ -85,7 +85,7 @@ export function MetodoPago({ es, tarjetas: todas, sel, declinada, nota, modo, pk
     void tarjetasQuitadas(pms).then((q) => {
       if (!vivoM.current || !q.length) return;
       setQuitadas(q); setElegida((x) => (x && q.includes(x) ? null : x));
-      if (todas.every((t) => q.includes(t.pm)) && !efectivo) setPaso("add");
+      if (todas.every((t) => q.includes(t.pm)) && !efectivo && !carteras?.ops.length) setPaso("add");
     }).catch(() => undefined); // sin red, la lista se queda como estaba: el servidor decide al pagar
     // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez, al abrirse la hoja
   }, []);
@@ -173,7 +173,7 @@ export function MetodoPago({ es, tarjetas: todas, sel, declinada, nota, modo, pk
   const cargando = stripe && st === "cargando";
   const chip = (b: string, grande = false) => <span className={`grid flex-none place-items-center bg-ink font-mono font-extrabold tracking-[0.04em] text-white ${grande ? "h-[30px] w-[44px] rounded-[7px] text-[9.5px]" : "rounded-[5px] px-1.5 py-[3px] text-[8.5px]"}`}>{marcaB(b)}</span>;
   const marcaVista = stripe ? se.brand : br ?? "";
-  if (Vista) return <Vista {...{ es, paso, tarjetas, elegida, declinada, nota, efectivo, f, uf, stripe, rN, rE, rC, estado: st, reintentar, conLlave: !!pk, errBloque, error, ok, falta, ocupado, cerrar: onClose }} irA={setPaso} elegir={setElegida} guardarSiempre={!!guardarSiempre}
+  if (Vista) return <Vista {...{ es, paso, tarjetas, elegida, declinada, nota, efectivo, carteras, f, uf, stripe, rN, rE, rC, estado: st, reintentar, conLlave: !!pk, errBloque, error, ok, falta, ocupado, cerrar: onClose }} irA={setPaso} elegir={setElegida} guardarSiempre={!!guardarSiempre}
     escribeN={(x) => { const d = dg(x); uf({ n: fmtN(d.slice(0, brandOf(d) === "amex" ? 15 : 16)) }); }} escribeE={(x) => uf({ e: fmtE(dg(x).slice(0, 4)) })} soloNum={(x, k) => dg(x).slice(0, k)} usarNueva={() => void usarNueva()} usar={(t) => onUsar(t)} prueba={modo === "simulador" ? "simulador" : sbStripe ? "stripe" : null} />;
   const cuerpo = (
     <div className="flex flex-col gap-[18px]">

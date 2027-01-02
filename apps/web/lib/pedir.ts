@@ -864,7 +864,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // Tarjeta: se retiene el total antes de guardar el pedido (si el banco la rechaza, no hay pedido).
     let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null, cartera: Cartera | null = null;
     if (conTarjeta && T?.cuenta && pm) {
-      if (p.pago?.cartera != null) { const w = await carteraVale(b.id, p.pago.cartera, pm, { hoy: !E && !AP && !PCM, alcohol: conAlcohol }); if (!w.ok) { await c.query("rollback"); return no(w.msg.es, w.msg.en, { tarjeta: true }); } cartera = w.cartera; }
+      const w = await carteraVale(b.id, p.pago?.cartera, pm, { hoy: !E && !AP && !PCM, alcohol: conAlcohol }); // C-7b · con qué se paga lo dice la pasarela
+      if (!w.ok) { await c.query("rollback"); return no(w.msg.es, w.msg.en, { tarjeta: true }); }
+      cartera = w.cartera;
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, cartera, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }

@@ -18,10 +18,12 @@ type N = "Icon" | "Button" | "Tag" | "Chip" | "MenuItemRow" | "MenuTile" | "Opti
 const { Icon, Button, Tag, Chip, MenuItemRow, MenuTile, OptionGroup, QtyStepper, CartLine, OrderBar } = UI as unknown as Record<N, ComponentType<any>>;
 
 export type Linea = { id: string; ch: Record<string, number[]>; q: number; nt: string; k: Record<string, string[]>;
+  lb?: number; // C-6 · las libras de lo que va por libra (lo repetido las conserva)
   c?: Record<string, string> }; // P-2 · lo personalizado de un producto por encargo, por campo (el texto, o el id de la foto)
 const CLAVE = "tl-carrito-v1", VIDA = 24 * 3600 * 1000;
 import { impuestoDeGrupo, sinTasa, usd as money } from "@/lib/dinero-comun";
-import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
+import { cuentaLinea, LB_MAX } from "@/lib/linea-menu";
+import { enLibras, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
 import type { MenuFicha } from "@/lib/unidades-menu";
 import { Lleva } from "./Lleva";
 import { BuscaMenu, type BuscaMn } from "./BuscaMenu";
@@ -94,14 +96,25 @@ export function limpiar(m: MenuPublico, lines: Linea[]) {
 }
 
 /* ── Cálculos del pedido (los mismos del servidor, solo para mostrar) ── */
+/* C-6 · Lo que va por libra: sus libras solo donde se cobran así (it.lb lo pone el servidor con comida.cobro_completo), el precio con la función que cobra (lib/linea-menu.ts), lo que gasta del
+   contador hacia arriba (lib/linea-pedido.ts) y más o menos de a un paso. Lo demás, por unidades. */
+type PorLb = Pick<PItem, "lb"> | undefined;
+export const lbDe = (it: PorLb, l: Linea): number | null => (it?.lb && l.lb ? l.lb : null);
+export const unidades = (it: PorLb, l: Linea) => { const lb = lbDe(it, l); return lb ? Math.ceil(lb) : l.q; };
+export function masMenos(it: PorLb, l: Linea, d: 1 | -1): Linea {
+  const lb = lbDe(it, l); if (!lb) return { ...l, q: l.q + d };
+  const n = lb + d * it!.lb!; return n > LB_MAX ? l : n > 0 ? { ...l, lb: n } : { ...l, q: 0 };
+}
+const unitDe = (m: Pick<MenuPublico, "grps">, it: PItem, ch: Record<string, number[]>) => it.cents + it.grp.reduce((a, gk) => a + (ch[gk] || []).reduce((x, i) => x + (m.grps[gk]?.o[i]?.cents ?? 0), 0), 0);
+export const precioLinea = (m: Pick<MenuPublico, "items" | "grps">, l: Linea): number => { const it = m.items[l.id]!, lb = lbDe(it, l); return lb ? cuentaLinea(it, m.grps, { ch: l.ch, k: l.k, q: l.q, lb }).total : unitDe(m, it, l.ch) * l.q; };
 export function calc(m: MenuPublico, lines: Linea[]) {
-  const unit = (it: PItem, ch: Record<string, number[]>) => it.cents + it.grp.reduce((a, gk) => a + (ch[gk] || []).reduce((x, i) => x + (m.grps[gk]?.o[i]?.cents ?? 0), 0), 0);
+  const unit = (it: PItem, ch: Record<string, number[]>) => unitDe(m, it, ch);
   let sub = 0, count = 0, extra = 0, subAlc = 0, sin: PItem | null = null;
   const pcts = new Set<number>(), G: { c: number; pct: number }[] = [], A: { c: number; pct: number }[] = [];
   for (const l of lines) {
     const it = m.items[l.id];
     if (!it) continue;
-    const t = unit(it, l.ch) * l.q;
+    const t = precioLinea(m, l);
     sub += t; count += l.q; extra = Math.max(extra, it.extra);
     // Porción C (regla 12) · Sin tasa no entra a la cuenta como 0: `sin` lo dice y el pedido no se envía hasta quitarlo.
     if (it.tax === null) { sin ??= it; continue; }
@@ -225,17 +238,17 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const miss = (it: PItem, c: Record<string, number[]>) => it.grp.filter((gk) => m.grps[gk]!.req && !(c[gk] || []).length);
   const sumTxt = (it: PItem, c: Record<string, number[]>) => it.grp.flatMap((gk) => (c[gk] || []).map((i) => m.grps[gk]!.o[i]?.l ?? "")).join(" · ");
   const capOf = (it: PItem) => Math.min(it.left ?? 99, it.maxQ || 99);
-  const qOf = (id: string) => cart.filter((l) => l.id === id).reduce((a, l) => a + l.q, 0);
+  const qOf = (id: string) => cart.filter((l) => l.id === id).reduce((a, l) => a + unidades(m.items[id], l), 0);
   const linesOf = (id: string) => cart.map((l, i) => [l, i] as const).filter(([l]) => l.id === id);
   const keysOf = (c: Record<string, number[]>) => Object.fromEntries(Object.entries(c).map(([gk, ix]) => [gk, ix.map((i) => m.grps[gk]?.o[i]?.k ?? "")]));
   const push = (c0: Linea[], id: string, c: Record<string, number[]>, q: number, nt = "", cp?: Record<string, string>) => {
-    const it = m.items[id]!, cap = capOf(it), had = c0.filter((l) => l.id === id).reduce((a, l) => a + l.q, 0);
+    const it = m.items[id]!, cap = capOf(it), had = c0.filter((l) => l.id === id).reduce((a, l) => a + unidades(it, l), 0);
     if (had + q > cap) {
       setTimeout(() => flash(it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${it.maxQ} por pedido.`, `Up to ${it.maxQ} per order.`) : quedan(it, cap, es)), 0);
       q = cap - had; if (q <= 0) return c0;
     }
     const clave = (l: { id: string; ch: Record<string, number[]>; nt: string; c?: Record<string, string> }) => l.id + JSON.stringify(l.ch) + l.nt + JSON.stringify(l.c ?? {});
-    const key = clave({ id, ch: c, nt, c: cp }), c1 = c0.map((l) => ({ ...l })), f = c1.find((l) => clave(l) === key);
+    const key = clave({ id, ch: c, nt, c: cp }), c1 = c0.map((l) => ({ ...l })), f = c1.find((l) => !l.lb && clave(l) === key);
     if (f) f.q += q; else c1.push({ id, ch: c, q, nt, k: keysOf(c), ...(cp && Object.keys(cp).length ? { c: cp } : {}) });
     return c1;
   };
@@ -262,7 +275,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     const it = m.items[id]!, LL = linesOf(id), q = qOf(id); if (!q) return;
     if (q === 1 || (it.encargo && q <= it.encargo.min)) { const antes = cart; setCart(cart.filter((l) => l.id !== id)); setAbierto(null); flash(E2(`Quitaste ${it.name}`, `Removed ${it.name}`), antes); return; }
     if (LL.length > 1) return setAsk({ kind: "which", id, desk });
-    const c = cart.map((l) => ({ ...l })); c[LL[0]![1]]!.q -= 1; setCart(c); expand(id, desk);
+    const c = cart.map((l) => ({ ...l })); c[LL[0]![1]] = masMenos(m.items[id], c[LL[0]![1]]!, -1); setCart(c.filter((l) => l.q > 0)); expand(id, desk);
   };
   const tagsOf = (it: PItem) => [
     est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO RECOGER", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
@@ -326,7 +339,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       cp = Object.fromEntries(v.campos.map((x) => [x.k, x.texto ?? x.foto ?? ""]));
     }
     if (edit != null && cart[edit]) {
-      const c = cart.map((l) => ({ ...l })); c[edit] = { id: it.id, ch, q: qty, nt, k: keysOf(ch), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; setCart(c);
+      const c = cart.map((l) => ({ ...l })); c[edit] = { id: it.id, ch, q: qty, nt, k: keysOf(ch), ...(qty === 1 && cart[edit]!.lb ? { lb: cart[edit]!.lb } : {}), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; setCart(c);
       setVista(""); setEdit(null); setCartOpen(backCart); flash(E2("Plato actualizado", "Dish updated")); return;
     }
     const had = qOf(it.id); setCart(push(cart, it.id, ch, qty, nt, cp)); setVista(""); setCustom(false);
@@ -375,13 +388,13 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const lines = cart.map((l, i) => {
     const li = m.items[l.id]; if (!li) return null;
     return {
-      i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [nombreUnidad(E2, m.mas?.[l.id]?.u), sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
+      i, name: li.name, img: li.img, q: l.q, price: money(precioLinea(m, l)), sum: [lbDe(li, l) ? enLibras(E2, lbDe(li, l)!) : nombreUnidad(E2, m.mas?.[l.id]?.u), sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
       onEdit: (desk = false) => { setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setCampos(l.c ?? {}); setCampoErr(null); setSubiendo(false); setOtraVez(false); setEdit(i); setBackCart(cartOpen); setCartOpen(false); setVista(desk ? "dlg" : "sheet"); },
-      onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(quedan(it2, capOf(it2), es)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
+      onInc: () => { const it2 = m.items[l.id]!; const n = masMenos(it2, l, 1); if (n === l || qOf(l.id) - unidades(it2, l) + unidades(it2, n) > capOf(it2)) return flash(quedan(it2, capOf(it2), es)); setCart(cart.map((x, j) => (j === i ? n : x))); },
       // P-2 · Por debajo del mínimo no se queda: se quita la línea (con «Deshacer»).
       onDec: () => {
         if (li.encargo && qOf(l.id) <= li.encargo.min && linesOf(l.id).length === 1) { setCart(cart.filter((_, j) => j !== i)); flash(E2(`Quitaste ${li.name}`, `Removed ${li.name}`), cart); return; }
-        setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q - 1 } : x)).filter((x) => x.q > 0));
+        setCart(cart.map((x, j) => (j === i ? masMenos(li, x, -1) : x)).filter((x) => x.q > 0));
       },
     };
   }).filter(Boolean) as { i: number; name: string; img: string | null; q: number; price: string; sum: string; onEdit: (d?: boolean) => void; onInc: () => void; onDec: () => void }[];
@@ -408,9 +421,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
         inL: (AL.length > 1 ? (k === 0 ? E2("LA ÚLTIMA · ", "LAST ONE · ") : "") : E2("IGUAL A LA ANTERIOR · ", "SAME AS BEFORE · ")) + E2(`TIENES ${l.q}`, `YOU HAVE ${l.q}`),
         onAdd: () => { setCart(push(cart, A.id, l.ch, 1, l.nt)); setAsk(null); expand(A.id, A.desk); flash(E2(`Otra igual · ${aq + 1} en tu pedido`, `One more · ${aq + 1} in your order`)); },
       })) : AL.map(([l, i]) => ({
-        sum: sm(l), price: money(unit(ai, l.ch) * l.q), q: l.q,
-        onMinus: () => { const c = cart.map((x) => ({ ...x })); if (c[i]!.q === 1) { c.splice(i, 1); if (AL.length <= 2) setAsk(null); } else c[i]!.q -= 1; setCart(c); },
-        onPlus: () => { if (aq + 1 > capOf(ai)) return flash(quedan(ai, capOf(ai), es)); const c = cart.map((x) => ({ ...x })); c[i]!.q += 1; setCart(c); },
+        sum: sm(l), price: money(precioLinea(m, l)), q: l.q,
+        onMinus: () => { const c = cart.map((x) => ({ ...x })); c[i] = masMenos(ai, c[i]!, -1); if (c[i]!.q < 1) { c.splice(i, 1); if (AL.length <= 2) setAsk(null); } setCart(c); },
+        onPlus: () => { const n = masMenos(ai, l, 1); if (n === l || aq - unidades(ai, l) + unidades(ai, n) > capOf(ai)) return flash(quedan(ai, capOf(ai), es)); setCart(cart.map((x, j) => (j === i ? n : x))); },
       })),
       onCustom: () => { const last = AL[AL.length - 1]![0]; setAsk(null); setSel(A.id); setCh(JSON.parse(JSON.stringify(last.ch))); setQty(1); setNote(last.nt); setEdit(null); setCustom(true); setVista(A.desk ? "dlg" : "sheet"); },
       sameK: AL.length > 1 ? E2("REPETIR UNA DE ESTAS", "REPEAT ONE OF THESE") : E2("OTRA IGUAL", "SAME AGAIN"),

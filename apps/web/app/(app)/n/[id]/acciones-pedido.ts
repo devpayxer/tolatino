@@ -50,11 +50,11 @@ export async function fechasDelEncargo(negocio: string, lineas: { item: string; 
 }
 
 /* F-1 · Los días y las horas de un carrito para otro día (vacío: los del negocio, para la ficha). Sin cuenta también: no dice nada de nadie. Al enviar se decide otra vez, con candado. */
-export async function fechasParaOtroDia(negocio: string, lineas: { item: string; q: number }[], modo?: "pickup" | "delivery"): Promise<FechasOtroDia> {
+export async function fechasParaOtroDia(negocio: string, lineas: { item: string; q: number; lb?: number }[], modo?: "pickup" | "delivery"): Promise<FechasOtroDia> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "Recarga la página.", en: "Reload the page." } };
   const L = Array.isArray(lineas) ? lineas.slice(0, 41) : [];
   if (L.length > 40) return { ok: false, msg: { es: "Revisa tu pedido.", en: "Check your order." } };
-  return fechasOtroDia(String(negocio ?? ""), L.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })), modo === "delivery" ? "delivery" : "pickup");
+  return fechasOtroDia(String(negocio ?? ""), L.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q), ...(l?.lb ? { lb: Number(l.lb) } : {}) })), modo === "delivery" ? "delivery" : "pickup");
 }
 
 /* C-9 · Las horas de una parada para este carrito; si ya no recibe, cuál sigue. Sin cuenta también: no dice nada de nadie. */

@@ -36,7 +36,7 @@ const casos = [
   ['tresDSecure', PE, 'const v = (await import("./pagos/verificacion")).pideVerificar(ret);', 'const v = null as null | { verificar: never };'],
   ['tresDSecure', PG, '      {V.hoja}\n', ''],
   // 31 dic · … la vista nueva de pagar, o la de hoy o la nueva del Fogón, se queda sin la hoja del banco
-  ['tresDSecure', PG, 'hojas: <>{V.hoja}{llave.hoja}</>', 'hojas: <>{llave.hoja}</>'],
+  ['tresDSecure', PG, 'hojas: <>{V.hoja}{llave.hoja}', 'hojas: <>{llave.hoja}'],
   ['tresDSecure', 'apps/web/app/(app)/venta/[enlace]/pagar/PagarFogon.tsx', '      {V.hoja}\n', ''],
   // … otra persona podría completar la verificación, o el servidor le cree a la pantalla
   ['tresDSecure', VE, 'if (!a || a.user_id !== userId) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." }, fin: true };', 'if (!a) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." }, fin: true };'],

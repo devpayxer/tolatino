@@ -12,3 +12,7 @@
 [data-lc] .pg-arriba{margin-top:12px}
 [data-lc] .lf-barra>[data-precio-cambio]{margin:0 0 8px}
 [data-lc] .lf-solo-c>[data-precio-cambio]{margin:10px 0}
+/* Apple Pay, Google Pay y Cash App: los dos botones en columna, el oficial con el alto que pide su marca. */
+[data-lc] .pg-cart{display:grid;gap:10px;width:100%}[data-lc] .pg-cart[hidden]{display:none}[data-lc] .pg-oficial{min-height:50px}
+[data-lc] .pg-espera{padding:20px 12px}[data-lc] .pg-espera .lf-cir{width:84px;height:84px;border-radius:42px}
+[data-lc] h2 .lf-op{font-weight:400;font-size:15px;margin-left:2px}

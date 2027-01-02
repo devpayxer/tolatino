@@ -10,6 +10,8 @@ import type { Tramo } from "@/lib/tramos-envio";
 import type { ModoTarjeta, Tarjeta } from "../../../../pago/MetodoPago";
 import type { Linea, Modo } from "../../MenuCliente";
 import type { AlergiaEscrita } from "../AlergiaPedido";
+import type { Cartera } from "@/lib/pagos/carteras";
+import type { OtraEscrita } from "./Otra";
 
 export type DirPagar = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; sitio: string; aviso: Bi | null; entrega: { mi: number; fee: number; min: number; fuera: boolean } | null /* con el envío según la distancia */ };
 export type DiaPagar = { fecha: string; dia: { es: string; en: string }; lleno: boolean; quedan: number | null; horas: string[] };
@@ -29,7 +31,10 @@ export type DatosPagar = {
   llenas: { l: string; v: string }[] /* las horas de hoy sin sitio en la cocina */; cocina: "corre" | "nada" | null /* «lo antes posible»: se corre o ya no queda sitio */; horaMal: string | null;
   fuera: string | null; bloqueo: string; aviso: string | null; pct: string | null;
   drop: DropPref["drop"]; setDrop: (d: DropPref["drop"]) => void; at: string[]; togAt: (k: string) => void; AT: { k: string; l: string }[]; nota: string; setNota: (s: string) => void; guardar: boolean; setGuardar: (b: boolean) => void;
-  propina: { ops: { k: string; l: string; c: number }[]; k: string; c: number; elegir: (k: string) => void; otra: string; ponerOtra: (t: string) => void; mal: (t: string) => string | null; dd: boolean } | null;
+  propina: { ops: { k: string; l: string; c: number }[]; k: string; c: number; elegir: (k: string) => void; otra: string; ponerOtra: (t: string) => void; mal: (t: string) => string | null; dd: boolean } | null; // al recoger, nada viene marcado
+  lbDe: (l: Linea) => number | null; // C-6 · las libras de una línea que va por libra
+  otra: { v: OtraEscrita | null; poner: (v: OtraEscrita | null) => void; no: string /* con alcohol o con DoorDash no se puede: por qué */; err: string | null; borra: number /* a los cuántos días se borran esos datos (Configuración) */ } | null;
+  cartera: { k: Cartera; n: string } | null /* la elegida */; carteras: { k: Cartera; n: string }[] /* las que este teléfono tiene y valen para este pedido */; elegirCartera: (k: Cartera) => void; errPago: string | null;
   drive: { acepta: boolean; cambia: () => void; err: boolean } | null;
   alergias: { atiende: boolean } | null; alergia: AlergiaEscrita; setAlergia: (v: AlergiaEscrita) => void;
   edad: { vigente: boolean | null; fecha: string; setFecha: (v: string) => void; confirma: boolean; setConfirma: (v: boolean) => void; err: string | null; pagoAlc: boolean; quitar: () => void } | null;

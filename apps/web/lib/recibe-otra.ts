@@ -51,11 +51,11 @@ export async function recibeDelCliente(userId: string, numero: string): Promise<
   if (!uuidONulo(userId) || !/^\d{1,12}$/.test(numero)) return null;
   return vista((await qAcceso<Fila>({ usuario: userId }, `select r.nombre, r.telefono, r.nota from operation_recibe r join operations o on o.id = r.operation_id where o.user_id = $1::uuid and o.number = $2`, [userId, numero])).rows[0]);
 }
-/* Los pedidos de un negocio (los que ya puede ver quien atiende): el nombre y la nota van a la cocina y al ticket; el teléfono, solo mientras vería el del cliente. El equipo que mira el panel no los recibe. */
+/* Los pedidos de un negocio (los que ya puede ver quien atiende; recibe_de_negocio lo comprueba en la base con la persona que entró, 1520): el nombre y la nota van a la cocina y al ticket; el teléfono, solo mientras vería el del cliente. El equipo que mira el panel no los recibe. */
 export async function recibeDelNegocio(negocio: string, persona: string, numeros: string[]): Promise<Map<string, RecibeVista>> {
   if (soloLectura() || !uuidONulo(persona) || !numeros.length) return new Map();
-  const r = await qAcceso<Fila & { num: string }>({ negocio },
-    `select o.number as num, r.nombre, case when ${VE_TELEFONO("o")} then r.telefono end as telefono, r.nota from operation_recibe r join operations o on o.id = r.operation_id
+  const r = await qAcceso<Fila & { num: string }>({ usuario: persona },
+    `select o.number as num, r.nombre, case when ${VE_TELEFONO("o")} then r.telefono end as telefono, r.nota from recibe_de_negocio($1, $3::uuid, $2::text[]) r join operations o on o.id = r.operation_id
       where o.business_id = $1 and o.number = any ($2::text[]) and atiende_pedidos(o.business_id, $3::uuid)`, [negocio, numeros, persona]);
   return new Map(r.rows.map((x) => [x.num, vista(x)!]));
 }
@@ -66,6 +66,6 @@ export async function recibeDelReparto(userId: string): Promise<Map<string, Reci
   return new Map(r.rows.map((x) => [x.num, { nombre: x.nombre, telefono: x.telefono, nota: x.nota }]));
 }
 /* Para el Super Admin: solo si lo hay y cuántos, nunca de quién. */
-export const esParaOtra = async (equipo: string, opId: string): Promise<boolean> => !!(await qAcceso({ equipo }, `select 1 from operation_recibe r where r.operation_id = $1::bigint`, [enteroONulo(opId)])).rowCount;
+export const esParaOtra = async (equipo: string, opId: string): Promise<boolean> => (await qAcceso<{ n: boolean }>({ equipo }, `select recibe_hay($1::bigint) as n`, [enteroONulo(opId)])).rows[0]!.n;
 export const cuantosParaOtra = async (equipo: string, negocio: string): Promise<number> =>
-  (await qAcceso<{ n: number }>({ equipo }, `select count(*)::int as n from operation_recibe r join operations o on o.id = r.operation_id where r.business_id = $1 and o.kind = 'order' and o.sent_at > now() - interval '30 days'`, [negocio])).rows[0]!.n;
+  (await qAcceso<{ n: number }>({ equipo }, `select recibe_cuantos($1) as n`, [negocio])).rows[0]!.n;

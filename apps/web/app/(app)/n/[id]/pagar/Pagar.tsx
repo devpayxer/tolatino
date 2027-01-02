@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DropPref } from "@/lib/pedir";
 import type { MenuFicha } from "@/lib/unidades-menu";
 import { nombreUnidad } from "@/lib/unidad-venta";
-import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, resumenCampos, SoloRecoger, type Linea, type Modo } from "../MenuCliente";
+import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, lbDe, limpiar, masMenos, modoDe, modoGuardado, Modos, precioLinea, resumenCampos, SoloRecoger, unidades, type Linea, type Modo } from "../MenuCliente";
 import { pedirAbrir, unidad } from "../encargo";
 import { franjaTexto, horaPared, leerCampos, masDias, momentoTexto } from "@/lib/encargos-comun";
 import type { FechasEncargo, FechasOtroDia } from "@/lib/pedir";
@@ -40,7 +40,12 @@ import dynamic from "next/dynamic";
 import { dirPredeterminada } from "../../../cuenta/acciones";
 import type { DatosPagar, DirPagar } from "./limpio/tipos";
 import { conCentavos } from "../../../limpio/dinero";
+import type { Cartera } from "@/lib/pagos/carteras";
+import { enLibras } from "@/lib/unidad-venta";
+import type { VerificarT } from "../../../pago/Verificacion";
+import type { OtraEscrita } from "./limpio/Otra";
 
+const CarteraHoja = dynamic(() => import("./limpio/Cartera").then((m) => m.CarteraHoja), { loading: () => null });
 const PagarNuevo = dynamic(() => import("./limpio/Vista").then((m) => m.PagarNuevo), { loading: () => null }); // 30 dic (LV) · solo se baja con cliente.limpio encendido
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,7 +66,7 @@ const AT = [["timbre", "Toca el timbre", "Ring the bell"], ["noTimbre", "No toqu
 const LB = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { casa: E2("Casa", "Home"), trabajo: E2("Trabajo", "Work"), otra: E2("Otra", "Other") }; };
 
 export type PagoCheckout = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = false, limpio = null }: { alergias?: { atiende: boolean } | null; m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; zona?: string /* la ciudad del negocio: lo que se ve de una cocina en casa antes de que acepte */; acepta?: boolean; limpio?: { dirs: DirPagar[] } | null /* 30 dic (LV) · con cliente.limpio: la vista nueva y las direcciones de la persona */ }) {
+export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = false, limpio = null }: { alergias?: { atiende: boolean } | null; m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; zona?: string /* la ciudad del negocio: lo que se ve de una cocina en casa antes de que acepte */; acepta?: boolean; limpio?: { dirs: DirPagar[]; borraRecibe: number; carteras: { k: Cartera; n: string }[] } | null /* 30 dic (LV) · con cliente.limpio: la vista nueva y las direcciones de la persona */ }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const biz = m.negocio.id, est = m.estado, D = est.dlv, dir = m.dir;
@@ -95,11 +100,11 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     }).catch(() => { if (vivo) setFe({ ok: false, msg: { es: "No se pudieron cargar los días. Recarga la página.", en: "Could not load the days. Reload the page." } }); });
     return () => { vivo = false; };
   }, [kEnc, vueltaF]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kOtro = paraOtro || (miraDias && !conF && !!est.otroDia) ? `${modo}|${(cart ?? []).map((l) => `${l.id}x${l.q}`).join(",")}` : "";
+  const kOtro = paraOtro || (miraDias && !conF && !!est.otroDia) ? `${modo}|${(cart ?? []).map((l) => `${l.id}x${l.lb ?? l.q}`).join(",")}` : "";
   useEffect(() => {
     if (!kOtro) { setFo(null); return; }
     let vivo = true;
-    fechasParaOtroDia(biz, (cart ?? []).map((l) => ({ item: l.id, q: l.q })), modo === "delivery" ? "delivery" : "pickup").then((r) => {
+    fechasParaOtroDia(biz, (cart ?? []).map((l) => ({ item: l.id, q: l.q, ...(l.lb ? { lb: l.lb } : {}) })), modo === "delivery" ? "delivery" : "pickup").then((r) => {
       if (!vivo) return;
       if (r.ok && r.modo !== modo && paraOtro) setModoG(r.modo);
       setFo(r);
@@ -135,12 +140,14 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   const [nota, setNota] = useState(dp0.note);
   const [guardar, setGuardar] = useState(true);
   const [alergia, setAlergia] = useState<AlergiaEscrita>(ALERGIA_VACIA); // C-6 · solo en la memoria de esta pantalla
-  const [tip, setTip] = useState("p18");
+  const [tipE, setTipE] = useState("p18"), [tipR, setTipR] = useState(""); // a domicilio, 18 % de entrada; al recoger nada viene marcado (P1)
+  const tip = dl ? tipE : tipR, setTip = dl ? setTipE : setTipR;
+  const [otra, setOtra] = useState<OtraEscrita | null>(null), [errOtra, setErrOtra] = useState<string | null>(null); // «Es para otra persona»: solo en la memoria de esta pantalla
   const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
   const [driveR, setDriveR] = useState<{ k: string; o: OfertaDrive | null } | null>(null); // 9dd-7 · lo que el servidor dice de DoorDash para ESTE pedido (9dd-4: o «solo pickup»)
   const [avisosDD, setAvisosDD] = useState(false), [errDD, setErrDD] = useState(false);              // 9dd-7 · aceptó los avisos de DoorDash (TCPA)
   const [vueltaDD, setVueltaDD] = useState(0);                  // 9dd-7 · el servidor dijo que el cargo cambió: se vuelve a preguntar (si no, la clave vieja se reenvía sin fin)
-  const [tipAmt, setTipAmt] = useState("");
+  const [tipAmtE, setTipAmtE] = useState(""), [tipAmtR, setTipAmtR] = useState(""), tipAmt = dl ? tipAmtE : tipAmtR, setTipAmt = dl ? setTipAmtE : setTipAmtR;
   // 9al-8 · Alcohol (plan alcohol §4.2): la edad se pide aquí (la fecha vive solo mientras se escribe y se manda una vez), el rechazo de la base se dice con su
   // motivo y lo que se puede hacer. Todo detrás de las banderas del servidor: sin alcohol vendible no hay artículos 21+ en el menú y esta parte no sale.
   const [fechaN, setFechaN] = useState(""), [confirmaE, setConfirmaE] = useState(false), [vigenteE, setVigenteE] = useState<boolean | null>(null), [errEdad, setErrEdad] = useState<string | null>(null);
@@ -158,6 +165,11 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   // P-2 · Cómo se puede pagar un encargo lo dice el servidor: tarjeta (si el negocio cobra con ella) y efectivo solo si lo acepta para encargos.
   const conPm = !!pago && (!conF || !fe?.ok || fe.tarjeta), conEf = conF ? !!fe?.ok && fe.efectivo : !pago || m.efectivo === "siempre" || m.efectivo === (modo === "delivery" ? "entrega" : "recoger"); // COM-25 · el efectivo que el negocio tiene apagado en esta forma de entrega no se ofrece
   const conTarjeta = conPm && (payK === "card" || !conEf);
+  // Apple Pay, Google Pay y Cash App (solo la vista nueva): cuáles hay las dice el servidor; cuáles tiene este teléfono, el navegador. El pm vale para ese pago: se pide al pagar y se olvida cuando el servidor contesta.
+  const ofrece = limpio?.carteras ?? [], [mias, setMias] = useState<Cartera[]>([]), [carE, setCarE] = useState<Cartera | null>(null), [hojaC, setHojaC] = useState(false), [verC, setVerC] = useState<VerificarT | null>(null), [errPago, setErrPago] = useState<string | null>(null);
+  const pmC = useRef<{ k: Cartera; pm: string } | null>(null), cartera = conTarjeta && carE ? ofrece.find((x) => x.k === carE) ?? null : null;
+  const kOfrece = ofrece.map((x) => x.k).join(",");
+  useEffect(() => { if (!hoja || !kOfrece || !pago) return; let vivo = true; void import("./limpio/Cartera").then((c) => c.lasDelTelefono(kOfrece.split(",") as Cartera[], pago.modo, pago.pk, es)).then((x) => { if (vivo) setMias(x); }).catch(() => undefined); return () => { vivo = false; }; }, [hoja, kOfrece]); // eslint-disable-line react-hooks/exhaustive-deps
   // 9dd-10 · La clave del intento va con el monto que se mandó: el reintento de la hoja del banco (V.pide) manda la MISMA clave y el mismo monto; si el
   // total cambió (el servidor dijo que el precio cambió y la persona ve el nuevo), sale una clave NUEVA y se manda la anterior para que el servidor suelte
   // la verificación que quedó retenida con el monto viejo (pedir.ts › soltarVerificacionVieja). Con la misma clave y otro monto, Stripe contesta
@@ -192,10 +204,10 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   // P-2b · Con encargo y entrega mandan la dirección y el «no se llega» que dice el servidor.
   const entE = hayEnc && fe?.ok ? fe.entrega : null, dirV = hayEnc && dl ? entE?.dir ?? dir : dir;
   const dirNoE = dl && entE?.dirNo ? (es ? entE.dirNo.es : entE.dirNo.en) : "";
-  const tipOn = dl && !!D?.tip;
+  const tipOn = dl ? !!D?.tip : !!limpio && est.propinaRecoger && conTarjeta; // al recoger: con tarjeta y su interruptor, y es del negocio
   // La propina escrita: lo mal escrito o de más de $100 se dice al lado y no se envía (nunca se recorta); el servidor la lee igual (lib/pedir.ts).
   const leePropina = (t: unknown) => leerDinero(t, LIM_NUM.propina), malPropina = tipOn && tip === "otro" ? malEscrito(E2, tipAmt, leePropina) : undefined;
-  const tipC = !tipOn ? 0 : tip === "otro" ? numeroDe(tipAmt, leePropina, 0) || 0 : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
+  const tipC = !tipOn ? 0 : tip === "otro" ? numeroDe(tipAmt, leePropina, 0) || 0 : tip === "p0" || !tip ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
   // Con cupón: el descuento sale del subtotal y el impuesto va sobre lo que queda (como en el servidor: lib/cupon-seguidores.ts).
   // El cupón y su descuento son solo de lo que no es alcohol (C.subCupon); el impuesto del alcohol va entero.
   const cupOff = cup ? Math.min(cup.off, C.subCupon) : 0, taxCup = impuestoConDescuento(C.taxBase, C.subCupon, cupOff) + C.taxAlc;
@@ -208,6 +220,10 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   if (errDD && !OD) setErrDD(false); // sin su recuadro (efectivo, recoger, otra cotización) el error se olvida: al volver no sale solo
   // 9dd-4 · DoorDash no lleva lo que trae este pedido y el negocio no tiene equipo: solo pickup, con el motivo que da el servidor (pedir.ts lo vuelve a exigir).
   const soloP = OR && "soloPickup" in OR ? (es ? OR.soloPickup.es : OR.soloPickup.en) : "";
+  // «Es para otra persona»: con alcohol o con DoorDash no se puede, y se dice antes de pagar (el servidor lo vuelve a decidir).
+  const otraOn = !!limpio && est.otraPersona, otraNo = !otraOn ? "" : conAlcohol ? E2("Un pedido con alcohol se entrega a quien lo pidió, con su identificación. Quita el alcohol o recíbelo tú.", "An order with alcohol is handed to the person who placed it, with their ID. Remove the alcohol or receive it yourself.")
+    : OD ? E2("Este pedido lo entrega DoorDash a tu nombre: por ahora no puede ser para otra persona.", "DoorDash delivers this order in your name: for now it can't be for someone else.") : "", recibe = otraOn ? otra : null;
+  const valeCartera = (k: Cartera) => k !== "cashapp" || (!conF && !conAlcohol); // Cash App: solo para hoy y sin alcohol (lib/pagos/carteras.ts)
   const buscaDrive = !conF && dl && conTarjeta && !!dir && !!cart?.length && (!driveR || driveR.k !== kDrive); // todavía no se sabe: no se envía con un cargo que puede cambiar
   // C-7a · Con el envío según la distancia, la vista nueva dice cuánto cuesta, cuánto falta para el mínimo de esa distancia y si hasta ahí no llegan (entonces no hay envío que sumar).
   const conTramos = !!limpio && dl && !!D?.tramos?.length && dirV?.mi != null && !soloP, lejos = conTramos && dirV!.mi! > D!.zone;
@@ -248,7 +264,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   const bloqueo = dirNoE || sinTarjetaE || sinTarjetaO || ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide para recoger.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
   const cta = enP && !faltaFecha ? `${E2("Pagar · ", "Pay · ")}${money(total)}` : enP ? E2("Elige la hora", "Pick the time") : sinDir ? E2("Agrega tu dirección", "Add your address") : dirNoE ? E2("No llega a tu dirección", "Does not reach your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : faltaFecha ? E2("Elige el día y la hora", "Pick the day and time") : hayEnc ? `${E2("Enviar encargo · ", "Send special order · ")}${money(total)}` : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
   const conAlergia = !!alergias?.atiende && (alergia.alergenos.length > 0 || !!alergia.nota.trim()); // C-6 · la contesta una persona: no se acepta solo
-  const auto = decideAceptarSolo({ enciende: !!m.estado.auto && !conAlergia, encargo: conF, programado: cuando !== "asap", cantidades: [...(cart ?? []).reduce((a, l) => a.set(l.id, (a.get(l.id) ?? 0) + l.q), new Map<string, number>()).values()], sub: calc(m, cart ?? []).sub, tope: m.estado.autoTope }).auto; // C-4a · programado o grande: lo acepta el negocio
+  const auto = decideAceptarSolo({ enciende: !!m.estado.auto && !conAlergia, encargo: conF, programado: cuando !== "asap", cantidades: [...(cart ?? []).reduce((a, l) => a.set(l.id, (a.get(l.id) ?? 0) + unidades(m.items[l.id], l)), new Map<string, number>()).values()], sub: calc(m, cart ?? []).sub, tope: m.estado.autoTope }).auto; // C-4a · programado o grande: lo acepta el negocio
   // Hasta cuándo contesta el negocio si se envía ahora: lo calcula la base (con el local abierto) y se vuelve a preguntar cada minuto.
   const extraMin = Math.max(0, ...(cart ?? []).map((l) => m.items[l.id]?.extra ?? 0));
   const [plazo, setPlazo] = useState<PlazoPedido | null>(null);
@@ -318,12 +334,23 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     if (pagoAlc) { setAlcErr({ motivo: "pago", dato: null, msg: null, items: [] }); return; }
     if (faltaEdad) { setError(null); setErrEdad(!confirmaE && (vigenteE === true || estadoFecha(fechaN) === "ok") ? E2("Marca la casilla para confirmar tu edad.", "Check the box to confirm your age.") : E2("Escribe tu fecha de nacimiento para confirmar tu edad.", "Enter your date of birth to confirm your age.")); return; }
     if (OD && !avisosDD) { setError(null); setErrDD(true); return; }
-    if (conTarjeta && !tarjeta) { setHoja(true); return; }
+    if (recibe && otraNo) { verCampo("[data-otra]"); return; }
+    if (recibe && dl && !recibe.telefono) { setErrOtra(E2("Escribe el teléfono de quien lo recibe, para poder encontrarlo en la puerta.", "Enter the recipient's phone number, so they can be reached at the door.")); verCampo("[data-otra]"); return; }
+    setErrPago(null); setErrOtra(null);
+    if (cartera) {
+      if (!valeCartera(cartera.k)) { setErrPago(E2(`${cartera.n} no está disponible para este pedido. Elige otra forma de pago.`, `${cartera.n} is not available for this order. Choose another way to pay.`)); verCampo("[data-pago-err]"); return; }
+      if (pmC.current?.k !== cartera.k) {
+        if (cartera.k !== "cashapp") { setError(null); setHojaC(true); return; }
+        setEnviando(true); const pm = await import("./limpio/Cartera").then((c) => c.pmDeCashApp(pago!.modo, pago!.pk, es)).catch(() => null);
+        if (!pm) { setErrPago(E2("No se pudo cargar el pago seguro. Revisa tu conexión y vuelve a intentarlo.", "Could not load secure payment. Check your connection and try again.")); setEnviando(false); verCampo("[data-pago-err]"); return; }
+        pmC.current = { k: cartera.k, pm };
+      }
+    } else if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setHoraMal(null);
     setEnviando(true); setError(null); setAlcErr(null); setErrEdad(null); setArreglar(null); setErrF(null);
     // Seguridad · S-65
     const sinLlave = await llave.lista(); if (sinLlave) { setError({ msg: llave.dice(sinLlave), menu: false }); setEnviando(false); return; }
-    const contenido = lines.map((l) => [l.id, l.ch, l.k, l.q, l.nt, l.c ?? null]), previo = intento.current.total === null ? leerIntento("comida", biz, contenido) : null;
+    const contenido = lines.map((l) => [l.id, l.ch, l.k, l.q, l.nt, l.c ?? null, ...(l.lb ? [l.lb] : [])]), previo = intento.current.total === null ? leerIntento("comida", biz, contenido) : null;
     if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
     if (contestado.current && !previo && intento.current.clave !== llave.clave.current) { anterior = intento.current.clave; intento.current.clave = llave.clave.current; }
@@ -339,20 +366,26 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     guardarIntento("comida", biz, contenido, { clave, total, sin: sinRespuesta.current });
     try {
       const r = await enviarPedido({
-        negocio: biz, cuando: conF ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), ...(paraOtro && diaOk && horaOk ? { apertura: { fecha: diaOk.fecha, hora: horaOk } } : {}), ...(par && horaOk ? { parada: { id: par.id, hora: horaOk, lugar: par.lugar } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
-        pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
+        negocio: biz, cuando: conF ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), ...(paraOtro && diaOk && horaOk ? { apertura: { fecha: diaOk.fecha, hora: horaOk } } : {}), ...(par && horaOk ? { parada: { id: par.id, hora: horaOk, lugar: par.lugar } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, ...(l.lb ? { lb: l.lb } : {}), nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
+        pago: cartera && pmC.current ? { tipo: "tarjeta", pm: pmC.current.pm, cartera: cartera.k } : conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(cuando === "asap" && !conF && listo0 ? { listo: listo0 } : {}),
         ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
         ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, ...(tip === "otro" ? { texto: tipAmt } : {}) } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
+        ...(!dl && tipOn && tip ? { propina: { k: tip, ...(tip === "otro" ? { texto: tipAmt } : {}) } } : {}),
+        ...(recibe ? { recibe: { nombre: recibe.nombre, telefono: recibe.telefono, nota: recibe.nota } } : {}),
         ...(conAlergia ? { alergia } : {}),
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
+      if (r.ok || !r.verificar) pmC.current = null;
       sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento("comida", biz);
       if (!(await llave.contesto(r, r.ok ? `/pedido/${r.numero}` : null))) { setEnviando(false); return; }
       contestado.current = !r.ok && !r.verificar;
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); guardarParadaElegida(biz, null); router.push(`/pedido/${r.numero}${r.sinAlergia ? "?alergia=no" : ""}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
+      if (cartera?.k === "cashapp" && r.verificar) { setVerC(r.verificar); setEnviando(false); return; }
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
+      if (r.tarjeta && cartera) { setErrPago(es ? r.msg.es : r.msg.en); setEnviando(false); verCampo("[data-pago-err]"); return; }
+      if (r.recibe) { setErrOtra(es ? r.msg.es : r.msg.en); setEnviando(false); verCampo("[data-otra]"); return; }
       if (r.tarjeta && tarjeta) setDeclinada(tarjeta.pm);
       if (r.cupon) { setCup(null); setCupErr(es ? r.msg.es : r.msg.en); }
       if (r.cargos) { refrescar(router); setVueltaDD((x) => x + 1); } // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
@@ -387,7 +420,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     }
     setEnviando(false);
   };
-  const cambiaModo = (k: Modo) => { setModoG(k); guardarModo(biz, k); setError(null); setHoraMal(null); };
+  const cambiaModo = (k: Modo) => { setModoG(k); guardarModo(biz, k); setError(null); setHoraMal(null); setErrPago(null); setErrOtra(null); };
 
   /* P-2 · El día y la hora: solo los que el servidor da. Un día sin cupo sale apagado y dicho. */
   const DOW = es ? ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -453,12 +486,12 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
           const sum = resumenDe(l);
           return (
             <div key={i} className={`flex gap-2.5 py-2.5 ${i ? "border-t border-ink/[.07]" : ""}`}>
-              <span className="min-w-5 flex-none font-display text-[12px] font-extrabold leading-[1.4]">{l.q}×</span>
+              <span className="min-w-5 flex-none font-display text-[12px] font-extrabold leading-[1.4]">{lbDe(it, l) ? enLibras(E2, lbDe(it, l)!) : `${l.q}×`}</span>
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-bold leading-[1.35]">{it.name}</div>
                 {sum && <div className="mt-0.5 text-[11.5px] font-medium leading-[1.4] text-ink/60">{sum}</div>}
               </div>
-              <span className="flex-none font-mono text-[12.5px] font-bold">{money(C.unit(it, l.ch) * l.q)}</span>
+              <span className="flex-none font-mono text-[12.5px] font-bold">{money(precioLinea(m, l))}</span>
             </div>
           );
         })}
@@ -499,25 +532,25 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
     const hayTarjeta = conPm, hayEfectivo = conEf && !(pago && conAlcohol), min = (a: number, b: number) => (a === b ? `${a} min` : E2(`${a} a ${b} min`, `${a} to ${b} min`)), ya = !conF && !est.later;
     // La cantidad se cambia aquí con el mismo tope y el mismo mínimo del menú. Después de un intento de envío, solo desde el menú: la llave del envío va con lo que se mandó.
     const cantidad = (i: number, d: 1 | -1): string | null => {
-      const l = lines[i]!, it = m.items[l.id]!, q = lines.filter((x) => x.id === l.id).reduce((a, x) => a + x.q, 0), cap = Math.min(it.left ?? 99, it.maxQ || 99);
-      if (d > 0 && q + 1 > cap) return cap >= 99 ? E2("Hasta 99 por pedido.", "Up to 99 per order.") : it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${cap} por pedido.`, `Up to ${cap} per order.`) : E2(`Solo quedan ${cap}.`, `Only ${cap} left.`);
+      const l = lines[i]!, it = m.items[l.id]!, otras = lines.filter((x, j) => x.id === l.id && j !== i).reduce((a, x) => a + unidades(it, x), 0), q = otras + unidades(it, l), nueva = masMenos(it, l, d), cap = Math.min(it.left ?? 99, it.maxQ || 99);
+      if (d > 0 && (nueva === l || otras + unidades(it, nueva) > cap)) return cap >= 99 ? E2("Hasta 99 por pedido.", "Up to 99 per order.") : it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${cap} por pedido.`, `Up to ${cap} per order.`) : E2(`Solo quedan ${cap}.`, `Only ${cap} left.`);
       const fuera = d < 0 && !!it.encargo && q <= it.encargo.min && lines.filter((x) => x.id === l.id).length === 1;
-      const n = lines.map((x, j) => (j === i ? { ...x, q: fuera ? 0 : x.q + d } : x)).filter((x) => x.q > 0);
+      const n = lines.map((x, j) => (j === i ? (fuera ? { ...x, q: 0 } : nueva) : x)).filter((x) => x.q > 0);
       setCart(n); guardarCarrito(biz, n); setError(null); setArreglar(null);
       if (cup) { const code = cup.code; setCup(null); setCupErr(""); if (n.length) { setCupBusy(true); void cuponPago(biz, code, calc(m, n).subCupon).then((r) => { if (r.ok) setCup({ code: r.code, off: r.off }); else setCupErr(es ? r.msg.es : r.msg.en); }).catch(() => setCupErr(E2("No se pudo revisar el cupón. Ponlo otra vez.", "Could not check the coupon. Add it again."))).finally(() => setCupBusy(false)); } }
       return n.some((x) => x.id === l.id) ? null : E2(`Quitaste ${it.name}`, `Removed ${it.name}`);
     };
     const rz = alcErr ? { t: textoAlcohol(alcErr.motivo, alcErr.dato, alcErr.msg), s: salidaDeMotivo(alcErr.motivo, alcErr.dato), ids: alcErr.items.length ? alcErr.items : alcIds } : null, conPick = est.modes.includes("pickup");
     // Lo que el dibujo nuevo dice con sus palabras (la vista de siempre sigue con «hold» y «cta»): los montos, los plazos y cuándo se cobra son los mismos.
-    const quien = m.negocio.nombre, apartado = E2(`${money(total)} quedan apartados en tu tarjeta`, `${money(total)} is held on your card`), sueltan = E2("se sueltan solos", "it is released on its own");
+    const quien = m.negocio.nombre, apartado = cartera ? E2(`${money(total)} quedan apartados en ${cartera.n}`, `${money(total)} is held on ${cartera.n}`) : E2(`${money(total)} quedan apartados en tu tarjeta`, `${money(total)} is held on your card`), sueltan = E2("se sueltan solos", "it is released on its own");
     const antesDel = hayEnc ? (contesta ? E2(` antes del ${cuandoT(contesta)}`, ` before ${cuandoT(contesta)}`) : E2(" a tiempo", " in time")) : plazo && !conF ? ` ${antesDe(plazo.abre && plazo.abre.ymd === plazo.hasta.ymd ? { ...plazo.hasta, dias: plazo.abre.dias } : plazo.hasta, es)}` : E2(" a tiempo", " in time");
     const cobraL = conAlergia ? E2("Se cobra cuando el negocio diga que sí.", "You are charged when the business says yes.") : E2("Se cobra cuando el negocio acepte.", "You are charged when the business accepts.");
     const holdL = !conTarjeta ? (dl ? E2(`Pagas ${money(total)} en efectivo.`, `You pay ${money(total)} in cash.`) : E2(`Pagas ${money(total)} en el local.`, `You pay ${money(total)} at the store.`)) : (enP && !conAlergia) || (auto && !conF) ? hold
       : `${apartado}${hayEnc && dl ? E2(", con el envío y la propina", ", delivery fee and tip included") : ""}. ${cobraL} ${E2(`Si no ${enP || hayEnc || conAlergia ? "contesta" : "acepta"}${antesDel}, ${sueltan}.`, `If they don’t ${enP || hayEnc || conAlergia ? "answer" : "accept"}${antesDel}, ${sueltan}.`)}`;
     const falta = conTramos && !lejos && ENT.blk.startsWith(E2("Delivery desde ", "Delivery from ")) ? D!.min - C.sub : 0; // lo único que impide enviar es el mínimo de esa distancia
-    const ctaL = lejos ? E2("No llegan a esa dirección", "They don't deliver there") : falta ? E2(`Te faltan ${conCentavos(money(falta))}`, `Add ${conCentavos(money(falta))} more`) : conAlergia || conF && !paraOtro ? cta : cta.replace(/^Enviar pedido/, "Hacer pedido");
+    const ctaL = lejos ? E2("No llegan a esa dirección", "They don't deliver there") : falta ? E2(`Te faltan ${conCentavos(money(falta))}`, `Add ${conCentavos(money(falta))} more`) : conAlergia || conF && !paraOtro ? cta : cartera ? cta.replace(/^Enviar pedido/, `Pagar con ${cartera.n}`).replace(/^Place order/, `Pay with ${cartera.n}`) : cta.replace(/^Enviar pedido/, "Hacer pedido");
     const D2: DatosPagar = {
-      es, m, vacio: !!cart && !lines.length, lines, volver, aqui, cantidad: intento.current.total === null && !enviando ? cantidad : null, precioDe: (l) => C.unit(m.items[l.id]!, l.ch) * l.q, resumenDe,
+      es, m, vacio: !!cart && !lines.length, lines, volver, aqui, cantidad: intento.current.total === null && !enviando ? cantidad : null, precioDe: (l) => precioLinea(m, l), lbDe: (l) => lbDe(m.items[l.id], l), resumenDe,
       dl, modo, hayEnc, paraOtro, enP, conF, conAlcohol, canOrd: est.canOrd,
       modos: hayEnc ? (encDlv && encPick && !sinRecoger && (!fe?.ok || fe.entrega?.ofrece !== false) ? ["delivery", "pickup"] : []) : paraOtro ? modosO : est.modes, elegirModo: (k) => { cambiaModo(k); if (conF) { setHoraE(null); setErrF(null); } },
       minutos: { delivery: ya && D ? min(D.d1 + C.extra, D.d2 + C.extra) : null, pickup: ya ? min(est.readyMin + C.extra, est.readyMin + C.extra) : null },
@@ -528,7 +561,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
         d: alConf && paraOtro ? E2("La dirección se ve cuando el negocio acepte.", "The address shows once the business accepts.") : m.negocio.pickupNote || E2("Di tu número de pedido.", "Give your order number."),
         mapa: !alConf && m.negocio.lat != null && m.negocio.lng != null ? { lat: m.negocio.lat, lng: m.negocio.lng } : null, llegar: !alConf && m.negocio.lat != null && m.negocio.lng != null ? () => abrirComoLlegar({ lat: m.negocio.lat, lng: m.negocio.lng }) : null },
       cuando, whenL: cuando === "asap" ? E2("Lo antes posible", "As soon as possible") : `${E2("Hoy, ", "Today, ")}${hora(hm2m(cuando))}${dl ? ` ${E2("a", "to")} ${hora(hm2m(cuando) + 10)}` : ""}`,
-      whenSub: est.later ? whenSub : cuando === "asap" ? `${dl ? E2("Llega entre ", "Arrives ") : E2("Listo a las ", "Ready at ")}${dl ? E2(`${hora(llega[0]!)} y ${hora(llega[1]!)}`, `between ${hora(llega[0]!)} and ${hora(llega[1]!)}`) : hora(listo)}` : dl ? E2("Te llega a esa hora", "It arrives at that time") : E2("Lo recoges a esa hora", "You pick it up at that time"),
+      whenSub: est.later ? whenSub : cuando === "asap" ? `${dl ? E2("Llega entre ", "Arrives ") : E2("Listo a las ", "Ready at ")}${dl ? E2(`${hora(llega[0]!)} y ${hora(llega[1]!)}`, `between ${hora(llega[0]!)} and ${hora(llega[1]!)}`) : hora(listo)}` : recibe ? (dl ? E2("Llega a esa hora", "It arrives at that time") : E2("Se recoge a esa hora", "Pickup is at that time")) : dl ? E2("Te llega a esa hora", "It arrives at that time") : E2("Lo recoges a esa hora", "You pick it up at that time"),
       chips, llenas: ((dl ? est.llenas?.dlv : est.llenas?.pick) ?? []).filter((s) => hm2m(s.v) <= hasta - 30).map((s) => ({ l: s.l, v: s.v })), cocina: conF || !est.canOrd ? null : est.demora === null ? "nada" : est.demora ? "corre" : null, horaMal, elegirCuando: (v) => { setCuando(v); setHoraMal(null); }, hastaL: hasta < 99999 ? E2(`Tu pedido tiene platos que se sirven hasta las ${hora(hasta)}: puedes programar hasta las ${hora(hasta - 30)}.`, `Your order has dishes served until ${hora(hasta)}: you can schedule up to ${hora(hasta - 30)}.`) : null, otroDia: !!est.otroDia,
       elegirOtro: (on) => { setHoraMal(null); if (on === otroP) return; if (on && fo?.ok && fo.modo !== modo) setModoG(fo.modo); setOtroP(on); setHoraE(null); setErrF(null); setError(null); },
       hoyF: new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()), mirarDias: setMiraDias, soloAntes: !est.canOrd, millas: dir?.mi ?? null,
@@ -539,17 +572,21 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
       fuera: hayEnc && dirNoE && !lejos ? dirNoE : null, bloqueo, aviso: lejos || falta ? null : bloqueo && !soloP ? bloqueo : ENT.hasFree && dl && !OD && !soloP ? ENT.freeNote : null, pct: ENT.hasFree && !lejos && !falta ? ENT.freePct : null,
       drop: dropE, setDrop, at, togAt, AT: AT.map(([k, a, b]) => ({ k, l: es ? a : b })), nota, setNota, guardar, setGuardar,
       propina: tipOn ? { ops: ["0", "15", "18", "20"].map((x) => ({ k: `p${x}`, l: x === "0" ? E2("Nada", "None") : `${x}%`, c: Math.round((C.sub * Number(x)) / 100) })), k: tip, c: tipC, elegir: setTip, otra: tipAmt, ponerOtra: (t) => { setTipAmt(t); setTip("otro"); }, mal: (t) => malEscrito(E2, t, leePropina) ?? null, dd: !!OD } : null,
+      otra: otraOn ? { v: otra, poner: (v) => { setOtra(v); setErrOtra(null); setError(null); }, no: otraNo, err: errOtra, borra: limpio.borraRecibe } : null,
+      cartera, carteras: ofrece.filter((x) => mias.includes(x.k) && valeCartera(x.k)), elegirCartera: (k) => { setPayK("card"); setCarE(k); pmC.current = null; setErrPago(null); setError(null); }, errPago,
       drive: OD ? { acepta: avisosDD, cambia: () => { setAvisosDD(!avisosDD); setErrDD(false); setError(null); }, err: errDD } : null,
       alergias, alergia, setAlergia: (v) => { setAlergia(v); setError(null); },
       edad: conAlcohol ? { vigente: vigenteE, fecha: fechaN, setFecha: (v) => { setFechaN(v); setErrEdad(null); }, confirma: confirmaE, setConfirma: (v) => { setConfirmaE(v); setError(null); setErrEdad(null); }, err: errEdad, pagoAlc, quitar: () => quitarAlcohol([]) } : null,
       rechazo: rz && alcErr ? { t: es ? rz.t.es : rz.t.en, nombres: rz.ids.map((id) => m.items[id]?.name ?? "").filter(Boolean), recoger: rz.s === "pickup" && dl && conPick ? () => { cambiaModo("pickup"); setAlcErr(null); } : null, tarjeta: rz.s === "tarjeta" && pago ? () => { setPayK("card"); setAlcErr(null); } : null,
         quitar: (rz.s === "quitar" || rz.s === "pickup" || (rz.s === "tarjeta" && !pago)) && rz.ids.length ? () => quitarAlcohol(alcErr.items) : null } : null,
       error, sinPedidos, cerrado: { t: est.closedT || E2("Este negocio no toma más pedidos en línea este mes.", "This business takes no more online orders this month."), s: est.closedS || null }, corregir: error && arreglar ? corregir : null, soloP, aRecoger: conPick ? () => cambiaModo("pickup") : null,
-      pago: pago ? { modo: pago.modo, pk: pago.pk } : null, conTarjeta, hayTarjeta, hayEfectivo, elegirPago: (k) => { setPayK(k); setError(null); }, tarjetas, tarjeta, declinada, hoja, setHoja,
-      usar: (t, nueva) => { setPayK("card"); usarTarjeta(t, nueva); }, notaTarjeta: auto || (enP && !conAlergia) ? E2("Se cobra al enviar", "Charged when you order") : E2("Se cobra cuando el negocio acepta", "Charged when the business accepts"),
+      pago: pago ? { modo: pago.modo, pk: pago.pk } : null, conTarjeta, hayTarjeta, hayEfectivo, elegirPago: (k) => { setPayK(k); setCarE(null); setErrPago(null); setError(null); }, tarjetas, tarjeta, declinada, hoja, setHoja,
+      usar: (t, nueva) => { setPayK("card"); setCarE(null); setErrPago(null); usarTarjeta(t, nueva); }, notaTarjeta: auto || (enP && !conAlergia) ? E2("Se cobra al enviar", "Charged when you order") : E2("Se cobra cuando el negocio acepta", "Charged when the business accepts"),
       cupon: { puesto: cup ? { code: cup.code, off: cupOff } : null, en: cupIn, escribe: escribeCupon, err: cupErr, busca: cupBusy, aplicar: () => aplicarCupon(), quitar: () => { setCup(null); setCupErr(""); } },
       k: { sub: C.sub, envio: envioC, propina: tipOn ? tipC : null, imp: taxCup, servicio: KC.servicio, pequeno: KC.pequeno, total, explica: explicaCargos },
-      hold: holdL, sinRecogerNadie: !dl && conTarjeta ? noRecogido : null, cta: ctaL, enviando, quieto: enviando || sinPedidos || buscaDrive || cupBusy || lejos || falta > 0, enviar: () => void enviar(), acepta, hojas: <>{V.hoja}{llave.hoja}</>,
+      hold: holdL, sinRecogerNadie: !dl && conTarjeta ? noRecogido : null, cta: ctaL, enviando, quieto: enviando || sinPedidos || buscaDrive || cupBusy || lejos || falta > 0, enviar: () => void enviar(), acepta, hojas: <>{V.hoja}{llave.hoja}{cartera && pago && (hojaC || verC) ? <CarteraHoja es={es} k={cartera.k} n={cartera.n} monto={verC?.monto ?? total} modo={pago.modo} pk={pago.pk} verificar={verC}
+        conPm={async (pm) => { pmC.current = { k: cartera.k, pm }; await enviar(); setHojaC(false); }} aprobado={async () => { const v = verC; await enviar(); setVerC((x) => (x === v ? null : x)); }}
+        no={(msg) => { pmC.current = null; setHojaC(false); setVerC(null); setErrPago(msg); verCampo("[data-pago-err]"); }} /> : null}</>,
     };
     return cart ? <PagarNuevo {...D2} /> : <div data-pantalla="APP-NEG-CHECKOUT" className="min-h-dvh" />;
   }

@@ -28,15 +28,16 @@ export async function carterasDe(negocio: string, p: Para): Promise<{ k: Cartera
   return (Object.keys(CARTERAS) as Cartera[]).filter((k) => f?.[k] === true && cabe(k, p)).map((k) => ({ k, n: CARTERAS[k].n }));
 }
 
-/* Antes de retener: la que dice la pantalla está encendida, sirve para este pedido y es de verdad la del método de pago. */
-export async function carteraVale(negocio: string, dicha: unknown, pm: string, p: Para): Promise<{ ok: true; cartera: Cartera } | { ok: false; msg: Bi }> {
+/* Antes de retener: con qué se paga lo dice la pasarela (el método de pago). Si es una cartera, está encendida y sirve para este pedido, la haya dicho la pantalla o no; si la pantalla dijo una,
+   es esa. Devuelve la de verdad, que es la que queda en el cobro; nula = una tarjeta. */
+export async function carteraVale(negocio: string, dicha: unknown, pm: string, p: Para): Promise<{ ok: true; cartera: Cartera | null } | { ok: false; msg: Bi }> {
   const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
-  if (!esCartera(dicha)) return no("Elige con qué pagas.", "Choose how you pay.");
-  const n = CARTERAS[dicha].n;
-  if (!(await carterasDe(negocio, p)).some((x) => x.k === dicha)) return no(`${n} no está disponible para este pedido. Elige otra forma de pago.`, `${n} is not available for this order. Choose another way to pay.`);
+  if (dicha != null && !esCartera(dicha)) return no("Elige con qué pagas.", "Choose how you pay.");
   const real = await pasarela.carteraDe(pm);
   if (real === "sin_respuesta") return no("No pudimos comprobar el pago. Prueba de nuevo en un momento.", "We could not check the payment. Try again in a moment.");
-  if (real !== dicha) return no("Ese pago no es válido. Vuelve a elegir con qué pagas.", "That payment is not valid. Choose how you pay again.");
-  return { ok: true, cartera: dicha };
+  const mira = real ?? (esCartera(dicha) ? dicha : null);
+  if (mira && !(await carterasDe(negocio, p)).some((x) => x.k === mira)) return no(`${CARTERAS[mira].n} no está disponible para este pedido. Elige otra forma de pago.`, `${CARTERAS[mira].n} is not available for this order. Choose another way to pay.`);
+  if (dicha != null) { if (real !== dicha) return no("Ese pago no es válido. Vuelve a elegir con qué pagas.", "That payment is not valid. Choose how you pay again."); }
+  return { ok: true, cartera: real };
 }
 export const APRUEBA_CASHAPP: Bi = { es: "Aprueba el pago en Cash App y seguimos; no se cobró nada todavía.", en: "Approve the payment in Cash App and we continue; nothing was charged yet." };

@@ -965,7 +965,7 @@ export const pasarela = {
       const x = await stripe<{ type?: string; card?: { wallet?: { type?: string } | null } }>("GET", `/v1/payment_methods/${encodeURIComponent(pm)}`);
       const w = x.card?.wallet?.type;
       return x.type === "cashapp" ? "cashapp" : w === "apple_pay" ? "apple" : w === "google_pay" ? "google" : null;
-    } catch (e) { return e instanceof ErrorStripe && e.estado >= 400 && e.estado < 500 && e.estado !== 429 ? null : "sin_respuesta"; }
+    } catch (e) { return e instanceof ErrorStripe && (e.estado === 400 || e.estado === 404) ? null : "sin_respuesta"; } // ese método no existe: lo dice el cobro
   },
   /* Sandbox: el «banco» del simulador contesta la verificación (la hoja la muestra como la de un banco). Solo pasa de requires_action a retenido
      (o cobrado, si era un cobro automático) o a rechazado; nunca en producción ni con Stripe de verdad. */

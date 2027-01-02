@@ -10,7 +10,7 @@ const B = `c7car-${crypto.randomBytes(4).toString('hex')}`;
 const DBM = cargarApp('apps/web/lib/db.ts'), db = DBM.db(), q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
 const S = { 'apps/web/lib/db.ts': DBM }, L = (n) => cargarApp(`apps/web/lib/${n}.ts`, S);
 const PEDIR = L('pedir'), COB = L('cobros'), PED = L('pedidos'), CAR = L('pagos/carteras'), VER = L('pagos/verificacion'), PAS = L('pagos/pasarela'), MARG = L('margenes'), MC = L('margenes-calculo');
-const FL = ['pagos.apple_pay', 'pagos.google_pay', 'pagos.cash_app'], VISA = 'pm_sim_visa_4242', APPLE = 'pm_sim_apple_visa_4242', GOOGLE = 'pm_sim_google_mc_4444', CASH = 'pm_sim_cashapp_0000';
+const FL = ['pagos.apple_pay', 'pagos.google_pay', 'pagos.cash_app'], VISA = 'pm_sim_visa_4242', APPLE = 'pm_sim_apple_visa_4242', GOOGLE = 'pm_sim_google_mc_4444', CASH = 'pm_sim_cashapp_0000', CARD = `pm_cardX1${B.slice(-8)}`; // la guardada es única en la base: una por corrida
 const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Cartera') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
 const flag = (k, cities) => q(`update feature_flags set enabled = $2, scope = 'city', cities = $3::text[] where key = $1`, [k, !!cities, cities ?? []]);
 const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents as cap from sim_intents where id like 'pi_sim_ord-' || $1 || '%' order by id`, [cl]);
@@ -39,6 +39,7 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     console.log('Interruptores');
     let U = await persona('Paga'), r = await manda(U, APPLE, 'apple');
     ok(!r.ok && /Apple Pay no está disponible/.test(r.msg.es) && (await hay()) === '' && (await pedidos(U)) === 0, 'apagadas: no se ofrecen ni se aceptan', r);
+    { const cl = crypto.randomUUID(); r = await manda(U, APPLE, undefined, cl); ok(!r.ok && /Apple Pay no está disponible/.test(r.msg.es) && !(await intentos(cl)).length, 'el método es Apple Pay y la pantalla no lo dice: la misma regla', r); }
     for (const k of FL) await flag(k, ['abe']); ok((await hay()) === '', 'encendidas en otra ciudad: aquí no');
     await flag(FL[0], ['hzl']); ok((await hay()) === 'apple', 'cada una con el suyo');
     for (const k of FL) await flag(k, ['hzl']); ok((await hay()) === 'apple,google,cashapp', 'las tres');
@@ -58,7 +59,7 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     }
     ok((await q1(`select count(*)::int as n from payment_methods where stripe_pm_id = any($1)`, [[APPLE, GOOGLE, CASH]])).n === 0, 'ninguna queda guardada');
     U = await persona('Paga');
-    for (const [pm, k, m] of [[VISA, 'apple', 'una tarjeta escrita que dice ser Apple Pay'], [GOOGLE, 'apple', 'una cartera que dice ser otra'], [APPLE, 'cashapp', 'Apple Pay que dice ser Cash App'], [APPLE, 'venmo', 'una que no existe'], [APPLE, undefined, 'una cartera sin decirlo']]) {
+    for (const [pm, k, m] of [[VISA, 'apple', 'una tarjeta escrita que dice ser Apple Pay'], [GOOGLE, 'apple', 'una cartera que dice ser otra'], [APPLE, 'cashapp', 'Apple Pay que dice ser Cash App'], [APPLE, 'venmo', 'una que no existe']]) {
       const cl = crypto.randomUUID(); r = await manda(U, pm, k, cl); ok(!r.ok && (await intentos(cl)).length === 0, `${m}: no se retiene nada`, r); }
     { const cl = crypto.randomUUID(); r = await manda(U, 'pm_sim_apple_visa_0002', 'apple', cl); ok(!r.ok && (await intentos(cl)).every((i) => i.status === 'failed') && (await pedidos(U)) === 0, 'la tarjeta de detrás rechazada: no hay pedido', r); }
 
@@ -73,6 +74,14 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     // Si el negocio dice que no
     cl = crypto.randomUUID(); U = await persona('Paga'); r = await manda(U, CASH, 'cashapp', cl); await VER.simularBanco(U, r.verificar.pi, true); r = await manda(U, CASH, 'cashapp', cl);
     x = await pago(r.numero); await COB.liberarOperacion(x.op); ok((await pago(r.numero)).status === 'released' && (await intentos(cl))[0].status === 'canceled', 'si el pedido no sigue, se suelta entero', await pago(r.numero));
+
+    console.log('Manda el método de verdad');
+    for (const [pm, k] of [[APPLE, 'apple'], [GOOGLE, 'google']]) { r = await manda(await persona('Paga'), pm); const z = r.ok && await pago(r.numero); ok(r.ok && z.cartera === k && z.status === 'held' && z.fee === T.fee, `${k} sin decirlo: entra por sus reglas y queda anotada`, { r, z }); }
+    cl = crypto.randomUUID(); U = await persona('Paga'); r = await manda(U, CASH, undefined, cl); ok(!r.ok && r.verificar && /Cash App/.test(r.msg.es), 'Cash App sin decirlo: también se aprueba en su app', r);
+    if (r.verificar) { await VER.simularBanco(U, r.verificar.pi, true); r = await manda(U, CASH, undefined, cl); ok(r.ok && (await pago(r.numero)).cartera === 'cashapp', '…y queda anotada', r); }
+    for (const [x, m] of [[{ hoy: false, alcohol: false }, 'para otro día'], [{ hoy: true, alcohol: true }, 'con alcohol']]) { const w = await CAR.carteraVale(B, undefined, CASH, x); ok(!w.ok && /Cash App no está disponible/.test(w.msg.es), `Cash App sin decirlo, ${m}: no`, w); }
+    { const w = await CAR.carteraVale(B, undefined, VISA, { hoy: false, alcohol: true }); ok(w.ok && w.cartera === null, 'una tarjeta sigue igual', w); }
+    await flag(FL[1], ['abe']); { const c2 = crypto.randomUUID(); r = await manda(await persona('Paga'), GOOGLE, undefined, c2); ok(!r.ok && /Google Pay no está disponible/.test(r.msg.es) && !(await intentos(c2)).length, 'apagada aquí: no se retiene nada', r); } await flag(FL[1], ['hzl']);
 
     console.log('Cerrar a mitad');
     cl = crypto.randomUUID(); U = await persona('Paga'); r = await manda(U, CASH, 'cashapp', cl); const pi = r.verificar.pi;
@@ -101,13 +110,13 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     // Un Stripe de mentira en este proceso (STRIPE_API_BASE): se mira lo que le llega. Cash App, con su método y a dónde volver; las otras, como una tarjeta.
     const llego = [], rutas = [], srv = require('http').createServer((rq, rs) => { const c = []; rq.on('data', (d) => c.push(d)); rq.on('end', () => {
       const p = new URLSearchParams(Buffer.concat(c).toString('utf8')), u = rq.url.split('?')[0], fin = (j, st = 200) => { rs.writeHead(st, { 'content-type': 'application/json' }); rs.end(JSON.stringify(j)); };
-      if (rq.method === 'GET') { const id = u.split('/').pop(); return id.startsWith('pm_err') ? fin({ error: { type: 'api_error' } }, 500) : fin(id.startsWith('pm_cash') ? { id, type: 'cashapp' } : { id, type: 'card', card: { brand: 'visa', last4: '4242', wallet: id.startsWith('pm_apple') ? { type: 'apple_pay' } : id.startsWith('pm_google') ? { type: 'google_pay' } : null } }); }
+      if (rq.method === 'GET') { const id = u.split('/').pop(); return id.startsWith('pm_per') ? fin({ error: { type: 'invalid_request_error' } }, 403) : id.startsWith('pm_err') ? fin({ error: { type: 'api_error' } }, 500) : fin(id.startsWith('pm_cash') ? { id, type: 'cashapp' } : { id, type: 'card', card: { brand: 'visa', last4: '4242', wallet: id.startsWith('pm_apple') ? { type: 'apple_pay' } : id.startsWith('pm_google') ? { type: 'google_pay' } : null } }); }
       rutas.push(u); if (/\/customers$/.test(u)) return fin({ id: `cus_${B.replace('-', '')}` }); if (/\/attach$/.test(u)) return fin({ id: u.split('/').at(-2), card: { brand: 'visa', last4: '1881', exp_month: 5, exp_year: 2031, fingerprint: null } });
       llego.push(p); fin({ id: `pi_${B.replace('-', '')}${llego.length}`, status: p.get('payment_method').startsWith('pm_cash') ? 'requires_action' : 'requires_capture', amount: Number(p.get('amount')), client_secret: 'x', payment_method: { card: null } }); }); });
     await new Promise((z) => srv.listen(0, '127.0.0.1', z));
     Object.assign(process.env, { TOLATINO_ENTORNO: 'pruebas', STRIPE_SECRET_KEY: `sk_test_${crypto.randomBytes(9).toString('hex')}`, STRIPE_API_BASE: `http://127.0.0.1:${srv.address().port}` });
-    const de = async (pm) => PAS.pasarela.carteraDe(pm), cual = [await de('pm_appleX1'), await de('pm_googleX1'), await de('pm_cashX1'), await de('pm_cardX1'), await de('pm_errX1')];
-    ok(cual.join() === 'apple,google,cashapp,,sin_respuesta', 'con cuál se pagó lo dice Stripe; sin respuesta, no se da por buena', cual);
+    const de = async (pm) => PAS.pasarela.carteraDe(pm), cual = [await de('pm_appleX1'), await de('pm_googleX1'), await de('pm_cashX1'), await de(CARD), await de('pm_errX1'), await de('pm_perX1')];
+    ok(cual.join() === 'apple,google,cashapp,,sin_respuesta,sin_respuesta', 'con cuál se pagó lo dice Stripe; sin respuesta, no se da por buena', cual);
     const ret = (pm, cartera) => PAS.pasarela.retener({ centavos: 2000, comision: 200, destino: 'acct_1C7', pm, cartera, idem: `c7-${crypto.randomUUID()}`, meta: { order: 'X' } });
     const a = await ret('pm_appleX1', 'apple'), c = await ret('pm_cashX1', 'cashapp');
     ok(a.ok && a.estado === 'retenido' && llego[0].get('automatic_payment_methods[allow_redirects]') === 'never' && !llego[0].has('return_url'), 'Apple Pay: como una tarjeta, sin salir de la app', { a, p: String(llego[0]) });
@@ -115,7 +124,7 @@ const intentos = (cl) => q(`select id, status, amount_cents as n, captured_cents
     ok(llego.length === 2 && llego.every((p) => p.get('capture_method') === 'manual' && p.get('application_fee_amount') === '200' && p.get('transfer_data[destination]') === 'acct_1C7' && !p.has('setup_future_usage')), 'las dos se retienen, con la comisión, para el negocio y sin guardarse');
     rutas.length = 0; const gs = []; for (const x of ['pm_appleX1', 'pm_googleX1', 'pm_cashX1', 'pm_errX1']) gs.push(await ACC.guardarTarjeta(x, ''));
     ok(gs.every((x) => !x.ok) && /otra vez/.test(gs[3].msg.es) && !rutas.length && (await guardadas()).length === 1, 'guardar una cartera: Stripe dice qué es y no se adjunta nada; sin respuesta, tampoco', { gs, rutas });
-    const gt = await ACC.guardarTarjeta('pm_cardX1', ''); ok(gt.ok && gt.tarjeta.ultimos4 === '1881' && rutas.some((x) => x.endsWith('/pm_cardX1/attach')) && (await guardadas()).length === 2, '…y una tarjeta de verdad sí se adjunta y se guarda', { gt, rutas });
+    const gt = await ACC.guardarTarjeta(CARD, ''); ok(gt.ok && gt.tarjeta.ultimos4 === '1881' && rutas.some((x) => x.endsWith(`/${CARD}/attach`)) && (await guardadas()).length === 2, '…y una tarjeta de verdad sí se adjunta y se guarda', { gt, rutas });
     srv.close();
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); }
   finally {

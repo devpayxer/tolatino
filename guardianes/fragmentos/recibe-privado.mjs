@@ -4,17 +4,18 @@ import { readdirSync } from "node:fs";
 const G = "recibePrivado";
 export const NOMBRE = G;
 const W = "apps/web", L = `${W}/lib/recibe-otra.ts`, PE = `${W}/lib/pedir.ts`, RT = `${W}/lib/datos/retener.ts`, MD = "packages/db/migrations", M = `${MD}/1502_pedir_para_otra_persona.sql`;
+const M2 = `${MD}/1520_recibe_quien_lo_ve.sql`; // quién los ve, en la base: la revisa recibeEnLaBase
 const DEJA = new Set([L, `${W}/lib/datos/fusionar.ts`]);
 export function recibePrivado({ existsSync, falla, sinComent, ultimaFn, readFileSync }) {
   for (const f of [L, PE, RT, M]) if (!existsSync(f)) return falla(G, f, 0, "ya no está: el guardián se quedó sin qué mirar");
   const no = (f, m) => falla(G, f, 0, m), l = sinComent(L), pe = sinComent(PE), m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
   const anda = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name === ".next" ? [] : e.isDirectory() ? anda(`${d}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${d}/${e.name}`] : []));
   for (const f of [...anda(`${W}/lib`), ...anda(`${W}/app`)]) { const t = readFileSync(f, "utf8"); if (!DEJA.has(f) && /\boperation_recibe\b|\brecibe_de_reparto\b/.test(t) && /\boperation_recibe\b|\brecibe_de_reparto\b/.test(sinComent(f))) no(f, "lee los datos de quien recibe: eso solo lo hace lib/recibe-otra.ts"); }
-  for (const f of readdirSync(MD)) if (f.endsWith(".sql") && `${MD}/${f}` !== M && /\boperation_recibe\b/.test(readFileSync(`${MD}/${f}`, "utf8").replace(/--.*$/gm, ""))) no(`${MD}/${f}`, "otra migración toca operation_recibe: si es a propósito, este guardián la revisa y la nombra");
+  for (const f of readdirSync(MD)) if (f.endsWith(".sql") && `${MD}/${f}` !== M && `${MD}/${f}` !== M2 && /\boperation_recibe\b/.test(readFileSync(`${MD}/${f}`, "utf8").replace(/--.*$/gm, ""))) no(`${MD}/${f}`, "otra migración toca operation_recibe: si es a propósito, este guardián la revisa y la nombra");
   if (/avisar|audit_entries|console\.|operation_events|\{ ?equipo:/.test(l)) no(L, "los datos de quien recibe no van a avisos, registros, auditoría ni al equipo");
   // El equipo solo sabe si lo hay y cuántos: sus dos consultas no leen ni una columna de la persona.
   const deEquipo = [...l.matchAll(/qAcceso(?:<[^(]*>)?\(\{ equipo \}, `([^`]*)`/g)].map((x) => x[1]);
-  if (deEquipo.length !== (l.match(/\(\{ ?equipo\b/g) ?? []).length || deEquipo.some((x) => !/^select (?:1|count\(\*\)::int as n) from operation_recibe r /.test(x) || /nombre|telefono|nota|r\.\*/.test(x))) no(L, "al equipo solo se le dice si es para otra persona y cuántos, nunca sus datos");
+  if (deEquipo.length !== (l.match(/\(\{ ?equipo\b/g) ?? []).length || deEquipo.some((x) => !/^select recibe_(?:hay\(\$1::bigint\)|cuantos\(\$1\)) as n$/.test(x) || /nombre|telefono|nota|r\.\*/.test(x))) no(L, "al equipo solo se le dice si es para otra persona y cuántos, nunca sus datos");
   if (!l.includes("case when ${VE_TELEFONO(\"o\")} then r.telefono end as telefono") || !l.includes("if (soloLectura() || !uuidONulo(persona) || !numeros.length) return new Map();") || !l.includes("o.business_id = $1 and o.number = any ($2::text[]) and atiende_pedidos(o.business_id, $3::uuid)"))
     no(L, "al negocio: solo sus pedidos, solo a quien los atiende, y el teléfono solo mientras vería el del cliente");
   if (!l.includes("where o.user_id = $1::uuid and o.number = $2`") || /db\(\)/.test(l)) no(L, "a quien pidió: solo sus pedidos, declarando quién pide");
