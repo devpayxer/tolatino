@@ -27,7 +27,9 @@ const no = (es: string, en: string): ResA => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyuda[]; wants: Quiere; body: string | null; status: "open" | "answered" | "escalated" | "resolved"; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; at: string; vence: string; porUsuario: boolean; plazoH: number;
   foto?: string | null; // P-2b · la foto privada de lo que llegó mal en un encargo (la ruta con permiso decide otra vez quién la abre)
-  encargo: boolean; tz?: string; tzYo?: string }; // P-2b · de un encargo con fecha (F-1: nunca un pedido para otro día): se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
+  encargo: boolean }; // P-2b · de un encargo con fecha (F-1: nunca un pedido para otro día): se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
+/* La solicitud con la zona del pedido y la de la ciudad de quien la mira (para decir hasta cuándo responden). */
+export type AyudaConZonas = Ayuda & { tz: string; tzYo: string };
 const COLS = `h.id::text, h.number, h.reason, h.items, h.wants, h.body, h.status, h.reply, ${ISO("h.reply_at")} as "replyAt", h.resolution, ${ISO("h.resolved_at")} as "resolvedAt", ${ISO("h.created_at")} as at,
   ${ISO(AYUDA_VENCE("h."))} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${AYUDA_HORAS("h.")} as "plazoH",
   exists (select 1 from operation_encargos ee where ee.operation_id = h.operation_id and ee.clase = 'encargo') as encargo`;
@@ -78,7 +80,7 @@ export async function ayudaDePedido(userId: string, numero: string) {
   // consta entregado: al cerrarlo su dinero vuelve, y reponerlo además sería pagarlo dos veces).
   // noEntregado: el negocio lo cerró sin entregarlo: no le llegó, el pago u otra cosa.
   const abierta = !r.puede && !r.noent && !r.norec; // S-89 · solo los motivos de uno que sigue abierto
-  return { puede: (r.puede || r.nollego || r.noent || r.nolisto) && !a, soloNoListo: abierta && r.nolisto, tambienNoLlego: abierta && r.nollego, noRecogido: r.norec, noEntregado: r.noent, soloNoLlego: r.nollego && abierta && !r.nolisto, repone: r.delivery && !r.encargo && r.hecho, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: a ? a.plazoH : await horasAyudaAhora(r.negocio) };
+  return { puede: (r.puede || r.nollego || r.noent || r.nolisto) && !a, soloNoListo: abierta && r.nolisto, tambienNoLlego: abierta && r.nollego, noRecogido: r.norec, noEntregado: r.noent, soloNoLlego: r.nollego && abierta && !r.nolisto, repone: r.delivery && !r.encargo && r.hecho, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a: a ? ({ ...a, tz: r.tz, tzYo: r.tzYo } as AyudaConZonas) : a, plazoH: a ? a.plazoH : await horasAyudaAhora(r.negocio) };
 }
 export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string; foto?: string | null };
 const POR_PLATO = new Set(["falta", "equivocado", "frio", "danado"]);

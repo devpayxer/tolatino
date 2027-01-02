@@ -6,7 +6,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
-import type { Ayuda } from "@/lib/ayuda";
+import type { AyudaConZonas as Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
 import { ayudaRevision } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";

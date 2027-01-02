@@ -15,7 +15,7 @@ import { dichoDelPago } from "@/lib/como-se-pago";
 import type { DatosPedido } from "./limpio/tipos";
 import type { PedidoVista } from "@/lib/pedir";
 import type { DriveVista } from "@/lib/drive-cliente";
-import type { Ayuda } from "@/lib/ayuda";
+import type { AyudaConZonas as Ayuda } from "@/lib/ayuda";
 import { AyudaEstado } from "./AyudaEstado";
 import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 import { AvisoAyuda } from "../AvisoAyuda";
