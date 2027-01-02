@@ -4,7 +4,7 @@
 const ENT = require('../lib/entorno.cjs'), path = require('path'), { chromium, devices } = require('playwright');
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ` · ${JSON.stringify(d).slice(0, 500)}`}`); } };
-const U = ENT.B, CAP = path.join(ENT.S, 'cap', ''), CIUDAD = 'prueba-il', TZ = 'America/Chicago';
+const U = ENT.B, CAP = path.join(ENT.S, 'cap') + path.sep, CIUDAD = 'prueba-il', TZ = 'America/Chicago';
 const FL = ['panel.limpio', 'comida.clientes', 'comida.cierre', 'comida.informes'];
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const vis = (p, t) => p.getByText(t).locator('visible=true').first(), boton = (p, n) => p.getByRole('button', { name: n, exact: true }).locator('visible=true').first();
@@ -56,7 +56,7 @@ const texto = async (pg) => (await pg.locator('main').first().innerText()).repla
     const dia = new Intl.DateTimeFormat('es-US', { timeZone: TZ, day: 'numeric' }).format(new Date(Date.now() - 4 * 3600e3));
     ok(/1 pedido entregado\./.test(t) && new RegExp(` ${dia} de `).test(t) && t.includes('Con tarjeta') && !/\bPA\b|Pennsylvania/.test(t), 'lo vendido, con la fecha de la ciudad del negocio', t); await foto(tel1, 'cierre-panel-tel');
     await tel1.getByLabel('A qué hora empieza tu día').selectOption('5'); await hasta(async () => (await q(`select 1 from menu_settings where business_id = $1 and dia_empieza = 5`, [B])).length, 'no guardó la hora'); ok(true, 'se cambia la hora en que empieza el día');
-    await boton(tel1, 'Otro día').click(); await tel1.getByLabel('Día').fill('2026-01-05'); await boton(tel1, 'Ver el cierre').click(); await vis(tel1, /Ese día no vendiste\./).waitFor(); ok(true, 'otro día, sin ventas');
+    await boton(tel1, 'Otro día').click(); await tel1.getByLabel('Día', { exact: true }).fill('2026-01-05'); await boton(tel1, 'Ver el cierre').click(); await vis(tel1, /Ese día no vendiste\./).waitFor(); ok(true, 'otro día, sin ventas');
 
     console.log('Informes'); await comp.goto(`${P}/cobros/informes`); await vis(comp, 'When and how people order').waitFor(); await vis(comp, /1 order, .* each on average\./).waitFor(); ok(true, '7 días'); await foto(comp, 'cierre-panel-informes-comp');
     await boton(comp, '90 days').click(); await comp.waitForURL(/rango=90/); await boton(comp, 'Pickup or delivery').click(); ok(!(await comp.getByRole('button', { name: 'By day', exact: true }).count()), '90 días: sin «por día»');

@@ -25,13 +25,13 @@ const NOTA = 'Entra por la puerta de atrás y pregunta en la caja.', NO = 'Sin t
       const t = dueno.tel.replace(/^\+1/, ''), a = await api(pg, '/api/cuenta/codigo', { telefono: t }); await api(pg, '/api/cuenta/verificar', { telefono: t, codigo: a.codigoPrueba }); return pg; };
     const foto = async (pg, n) => { await pg.waitForTimeout(400); await pg.screenshot({ path: `${CAP}${n}.png`, fullPage: true }); };
     const tel = await abre(true, 'es'), comp = await abre(false, 'en'), P = `${U}/panel/${B}/entrega`;
-    const llena = async (pg, mi, fee, min) => { await pg.getByLabel('¿Hasta cuántas millas?').fill(mi); await pg.getByLabel('Lo que cobras por llevarlo').fill(fee); await pg.getByLabel('Pedido mínimo').fill(min); await boton(pg, 'Guardar').click(); };
+    const llena = async (pg, mi, fee, min) => { await pg.getByLabel('¿Hasta cuántas millas?').fill(mi); await pg.getByLabel('Lo que cobras por llevarlo').fill(fee); await pg.getByLabel('Pedido mínimo').fill(min); await pg.getByRole('dialog').getByRole('button', { name: 'Guardar', exact: true }).click(); };
 
     console.log('Envío por distancia'); await tel.goto(P); const sw = tel.getByRole('switch', { name: 'Cobrar según la distancia' }); await sw.waitFor(); await vis(tel, 'Hasta dónde llevas').waitFor();
     await sw.click(); await hasta(async () => (await fila()).tramos?.length === 1, 'no encendió'); await vis(tel, 'Hasta 5 millas').waitFor();
     ok(!(await tel.getByText('Hasta dónde llevas').locator('visible=true').count()), 'encendido: un tramo con lo de antes; la zona y el costo de un solo precio ya no salen');
     await boton(tel, 'Agregar tramo').click(); await llena(tel, '4', '4.99', '15'); await vis(tel, 'Tramo 2: tiene que llegar más lejos que el anterior.').waitFor(); ok((await fila()).tramos.length === 1, 'un tramo más corto que el anterior se dice en la hoja y no se guarda');
-    await llena(tel, '7', '4.99', '15'); await hasta(async () => (await fila()).tramos.length === 2, 'no agregó'); await vis(tel, 'De 5 a 7 millas').waitFor(); await vis(tel, /de \$3\.00 a \$4\.99 de delivery según la distancia/).waitFor(); ok(true, 'agregado, y «Así lo ve el cliente» lo dice'); await foto(tel, 'tramos-tel');
+    await llena(tel, '7', '4.99', '15'); await hasta(async () => (await fila()).tramos.length === 2, 'no agregó'); await vis(tel, 'De 5 a 7 millas').waitFor(); await vis(tel, /de \$3 a \$4\.99 de delivery según la distancia/).waitFor(); ok(true, 'agregado, y «Así lo ve el cliente» lo dice'); await foto(tel, 'tramos-tel');
     for (const mi of ['8', '9', '10']) { await boton(tel, 'Agregar tramo').click(); await llena(tel, mi, '5.99', '20'); await vis(tel, `a ${mi} millas`).waitFor(); }
     await vis(tel, 'Ya tienes los 5 tramos.').waitFor(); ok(!(await tel.getByRole('button', { name: 'Agregar tramo' }).count()), 'con cinco no caben más');
     await comp.goto(P); await vis(comp, 'Up to 5 ranges, in a straight line from your restaurant.').waitFor(); await vis(comp, '9 to 10 miles').waitFor(); ok(true, 'computadora, en inglés'); await foto(comp, 'tramos-comp');
