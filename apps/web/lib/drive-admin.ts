@@ -204,7 +204,8 @@ export async function cambiarCocinasCasa(s: Staff, ciudad: string, permitir: boo
 }
 
 /* Seguridad · S-99 · Una entrega de una operación reservada: ni el número del pedido ni la hora. Se identifica por la referencia de su entrega. */
-const sinNumero = <T extends { reservado: boolean; numero: string | null; cuando?: string }>(x: T): T => (x.reservado ? { ...x, numero: "", ...(x.cuando ? { cuando: alDia(x.cuando) } : {}) } : x);
+/* `dia`: el de `cuando` en la ciudad de la fila (lo pone la consulta); no sale hacia la pantalla. */
+const sinNumero = <T extends { reservado: boolean; numero: string | null; cuando?: string; dia?: string | null }>({ dia, ...y }: T): T => { const x = y as unknown as T; return x.reservado ? { ...x, numero: "", ...(x.cuando && dia ? { cuando: alDia(dia) } : {}) } : x; };
 /* ── Operación en vivo ── */
 export type EstadoVivo = "activas" | "soporte" | "terminadas" | "todas";
 export type FilaVivo = {
@@ -233,11 +234,12 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
   if (f.ciudad && !cs.length) return null;
   const despues = f.despues && ID.test(f.despues) ? f.despues : null;
   const [L, C] = await Promise.all([
-    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver" | "puedeLiberar" | "puedeResolver" | "puedeDevolver" | "puedeCreditar" | "cuentas" | "firmantes" | "firma"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean; recogida: boolean; detalle: string | null; como: string | null; devCierre: number; ayuda: number; credito: number }>(
+    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver" | "puedeLiberar" | "puedeResolver" | "puedeDevolver" | "puedeCreditar" | "cuentas" | "firmantes" | "firma"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean; recogida: boolean; detalle: string | null; como: string | null; devCierre: number; ayuda: number; credito: number; creadaDia: string; cambioDia: string; soporteDia: string | null }>(
       `select d.id::text, ${OPERACION_DELICADA("o")} as reservado, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, zona_ciudad(d.city_id) as tz, d.status as estado, d.attempt as intento,
               d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguir, ${ISO("d.pickup_eta")} as recoge, ${ISO("d.dropoff_eta")} as entrega,
               d.support_reason as soporte, ${ISO("d.support_at")} as "soporteDesde", d.cancelled_by as cancelo, d.cancel_reason as "motivoCancel",
               case when d.accepted_at is not null then d.fee_cents + d.tax_cents end as costo, d.tip_cents as propina, ${ISO("d.created_at")} as creada, ${ISO("d.updated_at")} as cambio,
+              to_char(d.created_at at time zone zona_ciudad(d.city_id), 'YYYY-MM-DD') as "creadaDia", to_char(d.updated_at at time zone zona_ciudad(d.city_id), 'YYYY-MM-DD') as "cambioDia", to_char(d.support_at at time zone zona_ciudad(d.city_id), 'YYYY-MM-DD') as "soporteDia",
               o.status_detail as detalle, k.closing as como, coalesce(k.customer_refund_cents, 0) as "devCierre",
               coalesce((select sum(l.amount_cents) from drive_ledger l where l.delivery_id = d.id and l.kind = 'absorbed' and l.idem_key like 'drive-ayuda-%'), 0)::int as ayuda,
               coalesce((select sum(l.amount_cents) from drive_ledger l where l.delivery_id = d.id and l.kind = 'credit'), 0)::int as credito,
@@ -264,7 +266,7 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
   ]) : [null, null];
   const nombreDe = new Map((FM?.rows ?? []).map((m) => [m.id, m.nombre]));
   const firmaDe = new Map((FR?.rows ?? []).map((f) => [f.entrega, f]));
-  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, recogida, detalle, como, devCierre, ayuda, credito, ...x }): FilaVivo => {
+  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, recogida, detalle, como, devCierre, ayuda, credito, creadaDia, cambioDia, soporteDia, ...x }): FilaVivo => {
     const mia = puede && enRol(s, x.ciudad) && !mios.has(x.negocioId), decidido = CULPA_DE[detalle ?? ""];
     // Lo que salió por culpa de DoorDash: todo lo de un pedido perdido, y lo que el equipo devolvió de uno entregado.
     const porDoorDash = (como === "lost" ? devCierre : 0) + ayuda;
@@ -273,7 +275,7 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
     const liberable = puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !!x.soporte && !recogida && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado);
     return {
       // Resuelto: ya no pide que lo resuelvan (la fila guarda por qué estuvo en soporte).
-      ...(x.reservado ? { ...sinNumero(x), seguir: null, recoge: null, entrega: null, creada: alDia(x.creada), cambio: alDia(x.cambio), soporteDesde: x.soporteDesde && alDia(x.soporteDesde) } : x), soporte: x.soporte === "cancelada_tras_recoger" && (como || decidido) ? null : x.soporte, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
+      ...(x.reservado ? { ...sinNumero(x), seguir: null, recoge: null, entrega: null, creada: alDia(creadaDia), cambio: alDia(cambioDia), soporteDesde: soporteDia && alDia(soporteDia) } : x), soporte: x.soporte === "cancelada_tras_recoger" && (como || decidido) ? null : x.soporte, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
       // «Volver a pedir Dasher»: la última entrega del pedido terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
       puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed" && !recogida,
       puedeResolver: mia && recogida && ultimo && !vivoOtro && !como && ["cancelled", "returned"].includes(x.estado) && opEstado === "confirmed",
@@ -315,8 +317,8 @@ export async function libroDrive(s: Staff, f: { ciudad: string | null; tab: TabL
     return { ...base, libro: [], recobros: [], soporteFilas: v?.filas ?? [], mas: v?.mas ?? null };
   }
   if (f.tab === "recobros") {
-    const R = (await db().query<FilaRecobro & { ultimo: string | null; hecho: boolean }>(
-      `select r.id::text, ${OPERACION_DELICADA("o")} as reservado, r.kind, r.amount_cents as centavos, r.reason as motivo, ${ISO("r.created_at")} as cuando, o.number as numero, r.operation_id::text as "opId", b.name as negocio, r.city_id as ciudad,
+    const R = (await db().query<FilaRecobro & { ultimo: string | null; hecho: boolean; dia: string }>(
+      `select r.id::text, ${OPERACION_DELICADA("o")} as reservado, r.kind, r.amount_cents as centavos, r.reason as motivo, ${ISO("r.created_at")} as cuando, to_char(r.created_at at time zone zona_ciudad(r.city_id), 'YYYY-MM-DD') as dia, o.number as numero, r.operation_id::text as "opId", b.name as negocio, r.city_id as ciudad,
               exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') as hecho,
               (select x.code from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'failed' order by x.id desc limit 1) as ultimo
          from drive_recoveries r join operations o on o.id = r.operation_id join businesses b on b.id = r.business_id
@@ -326,8 +328,8 @@ export async function libroDrive(s: Staff, f: { ciudad: string | null; tab: TabL
       estado: x.kind === "carry" || x.kind === "carry_settled" ? "hecho" : hecho ? "hecho" : ultimo ? "fallo" : "espera" }));
     return { ...base, libro: [], recobros: filas, soporteFilas: [], mas: R.length > POR_PAGINA_DRIVE ? filas[filas.length - 1]!.id : null };
   }
-  const L = (await db().query<FilaLibro>(
-    `select l.id::text, coalesce(${OPERACION_DELICADA("o")}, false) as reservado, l.kind, l.amount_cents as centavos, l.source as fuente, l.note as nota, ${ISO("l.created_at")} as cuando, o.number as numero, l.operation_id::text as "opId", b.name as negocio,
+  const L = (await db().query<FilaLibro & { dia: string }>(
+    `select l.id::text, coalesce(${OPERACION_DELICADA("o")}, false) as reservado, l.kind, l.amount_cents as centavos, l.source as fuente, l.note as nota, ${ISO("l.created_at")} as cuando, to_char(l.created_at at time zone zona_ciudad(l.city_id), 'YYYY-MM-DD') as dia, o.number as numero, l.operation_id::text as "opId", b.name as negocio,
             ${QUIEN("u")} as quien, l.city_id as ciudad
        from drive_ledger l left join operations o on o.id = l.operation_id left join businesses b on b.id = l.business_id left join users u on u.id = l.created_by
       where ($1::text[] = '{}' or l.city_id = any ($1::text[])) and ($2::text is null or l.kind = $2) and ($3::bigint is null or l.id < $3::bigint) order by l.id desc limit $4::int`,
@@ -350,9 +352,9 @@ export async function driveDeNegocio(s: Staff, negocio: string): Promise<DriveNe
   const pausa = await pausaDe(negocio);
   // Sin Drive en su ciudad, sin regla, sin pedidos con Drive y sin pausa: la pestaña queda como era.
   if (!b || !enAlcance(s, b.ciudad) || (!b.on && !b.hay && (!b.modo || b.modo === "off") && !pausa)) return null;
-  const F = (await db().query<{ reservado: boolean; ref: string; numero: string; estado: string; costo: number; cliente: number; cubierto: number; recobrado: number; pendiente: number; cuando: string; hay: boolean }>(
+  const F = (await db().query<{ reservado: boolean; ref: string; numero: string; estado: string; costo: number; cliente: number; cubierto: number; recobrado: number; pendiente: number; cuando: string; dia: string; hay: boolean }>(
     `select ${OPERACION_DELICADA("o")} as reservado, d.id::text as ref, o.number as numero, d.status as estado, d.fee_cents + d.tax_cents as costo, sp.customer_cents as cliente, greatest(0, d.fee_cents + d.tax_cents - sp.customer_cents) as cubierto,
-            coalesce(r.hecho, 0)::int as recobrado, coalesce(r.pend, 0)::int as pendiente, ${ISO("d.accepted_at")} as cuando, true as hay
+            coalesce(r.hecho, 0)::int as recobrado, coalesce(r.pend, 0)::int as pendiente, ${ISO("d.accepted_at")} as cuando, to_char(d.accepted_at at time zone zona_ciudad(d.city_id), 'YYYY-MM-DD') as dia, true as hay
        from drive_deliveries d join operations o on o.id = d.operation_id join operation_drive_splits sp on sp.operation_id = d.operation_id
        left join lateral (select coalesce(sum(case when x.kind = 'reverse' and ok.id is not null then x.amount_cents when x.kind = 'return' and ok.id is not null then -x.amount_cents else 0 end), 0) as hecho,
                                  coalesce(sum(case when x.kind = 'reverse' and ok.id is null then x.amount_cents when x.kind = 'carry' then x.amount_cents when x.kind = 'carry_settled' then -x.amount_cents else 0 end), 0) as pend

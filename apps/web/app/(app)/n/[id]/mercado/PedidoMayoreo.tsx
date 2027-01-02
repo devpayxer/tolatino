@@ -15,6 +15,8 @@ import { diaTexto, franjaTexto, horaPared, momentoTexto } from "@/lib/encargos-c
 import { opcionesTexto } from "@/lib/merc-texto";
 import { sinTasa, usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { hoyEn } from "@/lib/fecha-local";
+import { instanteEn, minutoEn } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { mayoreoEnviar, mayoreoMiNegocio, mayoreoQuitarMiNegocio } from "../../../mercado/acciones-mayoreo";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
@@ -30,8 +32,11 @@ const { Icon, Button, DateStrip, TimeSlots } = UI as unknown as Record<"Icon" | 
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const input = "box-border min-h-11 w-full min-w-0 rounded-[14px] border border-ink/[.12] bg-white px-3.5 text-[14px] font-medium text-ink outline-none";
-/* La hora de pared de la franja menos unas horas, para decir hasta cuándo (el servidor guarda el instante exacto). */
-const antes = (fecha: string, hora: string, h: number) => new Date(Date.parse(`${fecha}T${hora}:00Z`) - h * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+/* Hasta cuándo se cancela: el instante de la franja en la zona del negocio menos las horas (como lo guarda el servidor), dicho como «AAAA-MM-DD HH:MM» de allí. */
+const antes = (fecha: string, hora: string, h: number, tz: string) => {
+  const d = new Date(instanteEn(fecha, Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5)), tz).getTime() - h * 3600_000), m = minutoEn(d, tz);
+  return `${hoyEn(tz, d)} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
 
 const MayoreoL = dynamic(() => import("./MayoreoL").then((m) => m.MayoreoL), { loading: () => null }); // el diseño nuevo solo se baja con cliente.limpio; la lógica es la misma (usePedidoMayoreo)
 export type PropsPedidoMayoreo = Parameters<typeof usePedidoMayoreo>[0];
@@ -121,7 +126,7 @@ export function usePedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: Catalo
   const condiciones: [string, string][] = [[dl ? E2("Te lo entregan", "Delivered") : E2("Lo recoges", "Pickup"), cuando],
     [E2("Se cobra", "You’re charged"), conTarjeta ? E2("Cuando el mayorista acepte", "When the wholesaler accepts") : E2("En el local, al recoger", "At the store, at pickup")],
     [E2("El mayorista contesta en", "The wholesaler answers within"), E2(`${cat.responderH} h con el local abierto como mucho, y al menos 2 h antes de tu hora`, `${cat.responderH} open hours at most, and at least 2 h before your time`)],
-    [E2("Cancelas gratis", "Free cancellation"), dia && horaOk ? E2(`Hasta ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH)).es}, o hasta que empiece a armarse`, `Until ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH)).en}, or until packing starts`) : E2(`Hasta ${cat.cancelarH} h antes de tu hora`, `Until ${cat.cancelarH} h before your time`)]];
+    [E2("Cancelas gratis", "Free cancellation"), dia && horaOk ? E2(`Hasta ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH, cat.tz)).es}, o hasta que empiece a armarse`, `Until ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH, cat.tz)).en}, or until packing starts`) : E2(`Hasta ${cat.cancelarH} h antes de tu hora`, `Until ${cat.cancelarH} h before your time`)]];
   const notaT = `${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${E2("Se retiene al enviar.", "Held when you order.")}`;
   return { cat, es, yo, pago, comprador, E2, nm, router, biz, lines, setModo, modo, dl, fecha, setFecha, setHora, payK, setPayK, tarjetas, setTarjetas, tarjeta, setTarjeta, hojaT, setHojaT, declinada, setDeclinada, orden, setOrden, nota, setNota, comp, setComp, hojaN, setHojaN, error, setError, cambios, ocupado, V, llave, C, total, local, conTarjeta, dias, dia, horas, horaOk, franja, DOW, miss, falta, minimo, faltaNegocio, notaT, cambiar, enviar, cuando, filas, condiciones, KC, tax, sub, envio };
 }

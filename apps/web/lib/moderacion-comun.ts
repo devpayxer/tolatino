@@ -90,5 +90,6 @@ export type RevisionVista = { ficha: string | null; numero: string | null; estad
 /* En las puertas cortas (la hoja para pedir, publicar un negocio, la lista de espera): dónde se pide. */
 export const REVISION_DONDE = { es: "No pudimos usar este número. Si es tuyo, ve a «Entrar» con él y toca «Pedir que lo revisen».", en: "We couldn’t use this number. If it’s yours, go to “Sign in” with it and tap “Ask for a review”." };
 export const REVISION_ESPERA = { es: "Recibimos tu petición. Una persona del equipo la revisa en 72 h. Vuelve a intentarlo con este número para ver la respuesta.", en: "We received your request. A person on the team reviews it within 72 h. Try again with this number to see the answer." };
+/* `otra` es un día «AAAA-MM-DD» que el servidor ya calculó en la zona de la persona (lib/huella-baneo › vistaDe): aquí UTC solo evita correrlo. */
 export const revisionNo = (otra: string | null) => { const f = (l: string) => (otra ? new Date(otra).toLocaleDateString(l, { day: "numeric", month: "long", timeZone: "UTC" }) : "");
   return { es: `Lo revisamos y por ahora este número no se puede usar.${otra ? ` Puedes volver a pedirlo el ${f("es-US")}.` : ""}`, en: `We reviewed it and this number can’t be used for now.${otra ? ` You can ask again on ${f("en-US")}.` : ""}` }; };

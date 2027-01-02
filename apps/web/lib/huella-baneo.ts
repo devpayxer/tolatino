@@ -4,8 +4,10 @@ import type { PoolClient } from "pg";
 import { llaveDerivada } from "./cifrado";
 import { txAcceso } from "./acceso-db";
 import { db } from "./db";
+import { hoyEn } from "./fecha-local";
 import { secretoAuth } from "./entorno";
 import { MAX_APELACION, MIN_APELACION, type RevisionVista } from "./moderacion-comun";
+import { zonaBuena } from "./zona";
 
 /* 24 dic (decisión KR) · La huella del teléfono de una cuenta borrada que estaba baneada por fraude o seguridad. Es un HMAC con una llave propia (HKDF de la del servidor, con su
    etiqueta): sin la llave no dice de qué número es. La guarda solo la purga, al salir el teléfono, y se pregunta por UNA en las dos puertas donde un número entra a To'Latino
@@ -32,7 +34,8 @@ export const NUMERO = (id: string) => `RN-${id}`;
 
 /* Lo que lee la persona: neutral, igual en las dos puertas. */
 export const TEXTO_NUMERO: Bi = { es: "No pudimos usar este número. Si es tuyo, pide que lo revisemos.", en: "We couldn’t use this number. If it’s yours, ask us to review it." };
-export const vistaDe = (h: Coincide, dev: string | null): RevisionVista => ({ ficha: dev && h.estado !== "open" && !h.otra ? fichaDe(h.id, dev) : null, numero: h.numero, estado: h.estado, otra: h.otra });
+/* `otra` sale como el DÍA en la zona de la persona (`zona`; sin ciudad segura, la casa): la pantalla lo escribe tal cual. */
+export const vistaDe = (h: Coincide, dev: string | null, zona?: string): RevisionVista => ({ ficha: dev && h.estado !== "open" && !h.otra ? fichaDe(h.id, dev) : null, numero: h.numero, estado: h.estado, otra: h.otra ? hoyEn(zonaBuena(zona), new Date(h.otra)) : null });
 
 /* La ficha: la da el servidor a quien acaba de probar ese número, 30 min y solo en ese aparato. */
 const firma = (cuerpo: string, dev: string) => createHmac("sha256", secretoAuth()).update(`revisar-numero:${cuerpo}:${dev}`).digest("base64url");

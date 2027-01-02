@@ -46,7 +46,7 @@ export const RESERVADO = { es: "Reservado", en: "Private" } as const;
 export async function rotuloReservado(): Promise<string> { try { return RESERVADO[await idioma()]; } catch { return RESERVADO.es; } }
 
 /* La fila sin lo reservado: a cada campo nombrado, lo que lo reemplaza. Lo que no se nombra se queda. */
-/* La fecha de lo reservado va al día: la hora sola ya dice cuál es. */
+/* La fecha de lo reservado va al día: la hora sola ya dice cuál es. Quien llama pasa el día YA en la ciudad de la fila (sin ciudad, la casa): «AAAA-MM-DD», no el instante en UTC. */
 export const alDia = (at: string) => `${at.slice(0, 10)}T12:00:00Z`;
 export function taparFila<T extends object>(x: T, con: Partial<T>): T & { reservado: true } { return { ...x, ...con, reservado: true }; }
 
