@@ -58,15 +58,16 @@ const rechaza = async (f) => { try { await f(); return null; } catch (e) { retur
     const hecho = async (o = {}) => { const u = await persona('Come'), z = await manda(u, o); if (!z.ok) throw new Error(z.msg.es);
       const a = await PED.cambiarPaso(B, z.numero, 'aceptar', DU); if (!a.ok) throw new Error(a.msg.es); const id = (await op(z.numero)).id; if (!o.efectivo) await COB.cobrarOperacion(id);
       if (!o.vivo) await mueve(id, `update operations set status = 'done', done_at = now() where id = $1::bigint`); return { u, num: z.numero, id }; };
-    const deja = (p, o = {}) => PD.dejarPropina(o.u ?? p.u, { numero: p.num, propina: o.propina ?? { k: 'p15' }, pm: o.pm ?? VISA, clave: o.clave ?? crypto.randomUUID(), visto: o.visto ?? 300 });
+    const deja = (p, o = {}) => PD.dejarPropina(o.u ?? p.u, { numero: p.num, propina: o.propina ?? { k: 'otro', texto: '3' }, pm: o.pm ?? VISA, clave: o.clave ?? crypto.randomUUID(), visto: o.visto ?? 300 });
     let p = await hecho(), v = await PD.propinaDespuesDe(p.u, p.num);
     ok(v && !v.puede, 'apagado: no se ofrece', v); r = await deja(p); ok(!r.ok && (await tips(p.id)).length === 0, 'apagado: tampoco se cobra', r);
     await flag('comida.propina_despues', ['hzl']); v = await PD.propinaDespuesDe(p.u, p.num);
-    ok(v.puede && v.opciones.map((z) => z.centavos).join() === '300,360,400' && v.dejada === null, 'encendido: 15, 18 y 20 % de lo que pidió', v);
+    ok(v.puede && v.opciones.map((z) => z.centavos).join() === '100,200,500' && v.dejada === null, 'encendido: $1, $2 y $5 (NM)', v);
     ok((await PD.propinaDespuesDe(OTRA, p.num)) === null, 'otra persona no ve nada de ese pedido');
     r = await deja(p, { u: OTRA }); ok(!r.ok && (await tips(p.id)).length === 0, 'ni puede dejarla', r);
     r = await deja(p, { visto: 250 }); ok(!r.ok && /\$3\b/.test(r.msg.es), 'si la pantalla decía otro monto, se dice y no se cobra', r);
     for (const [t, vv] of [['0.50', 50], ['100.01', 10001], ['', 0]]) { r = await deja(p, { propina: { k: 'otro', texto: t }, visto: vv }); ok(!r.ok && !!r.msg.en, `«${t || 'nada'}» no vale: ${r.msg?.es}`, r); }
+    for (const z of ['p15', 's300', 's-100', 's100.5']) { r = await deja(p, { propina: { k: z }, visto: 300 }); ok(!r.ok && (await tips(p.id)).length === 0, `un botón que no existe («${z}») no cobra`, r); }
     r = await deja(p, { pm: 'pm_sim_visa_0002' }); ok(!r.ok && (await tips(p.id)).length === 0, 'el banco la rechaza: no queda nada', r);
     const total0 = (await op(p.num)).total, cinco = await Promise.all([0, 1, 2, 3, 4].map(() => deja(p)));
     let t = await tips(p.id); ok(cinco.some((z) => z.ok) && t.filter((z) => z.status === 'captured').length === 1 && t.length === 1, 'cinco toques a la vez: una sola', { cinco, t });
@@ -75,7 +76,7 @@ const rechaza = async (f) => { try { await f(); return null; } catch (e) { retur
     ok((await q1(`select count(*)::int as n from sim_intents where status = 'requires_capture' and id = any(select stripe_payment_intent from payments where operation_id = $1::bigint)`, [p.id])).n === 0, 'y no quedó nada retenido');
     x = await op(p.num); ok(x.total === total0 && x.tip === 0, 'el total del pedido no cambia', x);
     let a = await avisos(p.num, 'biz_propina'); ok(a.length === 1 && a[0].uid === DU && /Come dejó \$3\b/.test(a[0].body), `el negocio se entera una vez: «${a[0]?.body}»`, a);
-    r = await deja(p, { propina: { k: 'p20' }, visto: 400 }); ok(!r.ok && /Ya dejaste \$3\b/.test(r.msg.es), 'una segunda: se dice que ya dejó', r);
+    r = await deja(p, { propina: { k: 's500' }, visto: 500 }); ok(!r.ok && /Ya dejaste \$3\b/.test(r.msg.es), 'una segunda: se dice que ya dejó', r);
     v = await PD.propinaDespuesDe(p.u, p.num); ok(!v.puede && v.dejada === 300, 'la pantalla enseña lo que dejó', v);
 
     const vivo = await hecho({ vivo: true }); ok(!(await deja(vivo)).ok, 'antes de recibirlo, no'); const ef = await hecho({ efectivo: true }); ok(!(await deja(ef)).ok, 'pagado en el local, no');

@@ -5,6 +5,7 @@ import { Foto, fotoFondo } from "@tolatino/ui";
 import { EtiquetaLc, PasosIconoLc, PinLc, VivoLc, type PasoLv } from "@tolatino/ui/limpio-camino";
 import { Hoja, useAvisoCorto } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, BarraLf, CodigoLf, FilaLf, Ico, PasosLf } from "@tolatino/ui/limpio-formas";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useAhora, useRutaVivo, type VistaRuta } from "@/app/_ruta/MapaVivo";
@@ -17,11 +18,15 @@ import { verAviso } from "@/lib/ver-aviso";
 import { fechaEn } from "@/lib/zona";
 import { resumenAlcohol } from "../../../pago/EstadoAlcohol";
 import { Contacto, Quien, SoloLlamar } from "./Contacto";
-import { CuentaPedido } from "./Cuenta";
+import { CuentaPedido, TrasPropina } from "./Cuenta";
 import { TardeLimpia } from "./Tarde";
 import type { DatosPedido } from "./tipos";
 import { Califica, MiAlergia, MiAyuda } from "./Vista";
 import "@tolatino/ui/limpio-camino.css";
+
+/* Solo se baja cuando hay propina que dejar o que enseñar. */
+const PropinaDespues = dynamic(() => import("./Propina").then((m) => m.PropinaDespues), { loading: () => null });
+const BotonPropina = dynamic(() => import("./Propina").then((m) => m.BotonPropina), { loading: () => null });
 
 /* «Ya está cerca»: por la distancia entre la última posición y la dirección. */
 const CERCA_MI = 0.3;
@@ -124,6 +129,8 @@ export function Camino(d: DatosPedido) {
       {llegar ? <button type="button" className="lc-b2 lp-anc" onClick={llegar}><Ico n="giro" s={18} />{E2("Cómo llegar", "Directions")}</button> : null}</div>
   </>);
 
+  // Recién entregado, la propina va con quien lo lleva (un botón y su hoja); después, o si no lo llevó un repartidor, en la página.
+  const tip = fin ? c.propina : null, tipQuien = tip && !tip.devuelta && tip.recien && tip.repartidor && p.repartidor && !DD ? tip : null, datosTip = { numero: p.numero, es, negocio: n.nombre, otra: !!recibe, alPedir: p.propina, conPedido: p.pago?.estado === "refunded", avisar };
   const quienD = E2(`Repartidor de ${n.nombre}`, `${n.nombre}’s driver`);
   const lleva = !dl || cerrado || falloDD ? null : DD ? (
     <div className="lf-caja lv-q" data-drive-lleva="">
@@ -135,13 +142,14 @@ export function Camino(d: DatosPedido) {
     <div className="lf-caja lv-q">
       {d.contacto ? (d.contacto.chat != null ? <Contacto caja numero={p.numero} es={es} llamar={d.contacto.llamar} nombre={d.contacto.chat} d={quienD} /> : <SoloLlamar caja numero={p.numero} es={es} nombre={p.repartidor.nombre} d={quienD} />) : <Quien t={p.repartidor.nombre} d={quienD} />}
       {paso < 2 ? <p className="lf-leg">{E2(`${q} te lo lleva cuando esté listo.`, `${q} brings it when it is ready.`)}</p> : null}
+      {tipQuien ? <div className="lv-b"><BotonPropina x={tipQuien} {...datosTip} califica={(x) => d.ve(`/n/${n.id}/resena?pedido=${encodeURIComponent(p.numero)}&e=${x}`)} /></div> : null}
     </div>) : null;
 
   const detalle = (
     <div className="lf-acc lv-d">
       {dl && !fin && !cerrado ? <FilaLf i="pin" t={d.calle ?? "—"} d={[ENT?.drop && (puerta ? E2("En la puerta", "At the door") : E2("En la mano", "Hand it to me")), ENT?.drop?.note].filter(Boolean).join(". ")} /> : null}
       <button type="button" className="lf-fila" data-tu-pedido="" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}><span className="lf-cir"><Ico n="bolsa" /></span><span className="lf-ft"><b>{E2("Tu pedido", "Your order")}</b><small>{p.count === 1 ? E2(`1 plato, ${p.total}`, `1 item, ${p.total}`) : E2(`${p.count} platos, ${p.total}`, `${p.count} items, ${p.total}`)}</small></span><span className="lv-ab"><Ico n="abajo" s={20} /></span></button>
-      {abierto ? <div className="lv-de">{p.nota ? <p className="lc-gris">{E2("Tu nota: ", "Your note: ")}«{p.nota}»</p> : null}<CuentaPedido p={p} es={es} /><p data-dinero="" className="lf-leg">{d.pagoL}</p></div> : null}
+      {abierto ? <div className="lv-de">{p.nota ? <p className="lc-gris">{E2("Tu nota: ", "Your note: ")}«{p.nota}»</p> : null}<CuentaPedido p={p} es={es} /><TrasPropina x={tip} es={es} /><p data-dinero="" className="lf-leg">{d.pagoL}</p></div> : null}
       {(!!p.pago && ["captured", "partially_refunded", "refunded"].includes(p.pago.estado)) || (!p.pago && fin && !p.noEntregado) ? <FilaLf i="reci" t={E2("Ver recibo", "View receipt")} onClick={() => setRecibo(true)} /> : null}
       <FilaLf i="msj" t={E2(`Escribir a ${n.nombre}`, `Message ${n.nombre}`)} onClick={() => d.ve(`/cuenta/mensajes/${n.id}?op=${encodeURIComponent(p.numero)}`)} />
       {d.llamar ? <FilaLf i="tel" t={E2(`Llamar a ${n.nombre}`, `Call ${n.nombre}`)} onClick={d.llamar} /> : null}
@@ -173,6 +181,7 @@ export function Camino(d: DatosPedido) {
     {d.luego ? <p data-si-algo-sale-mal="" className="lf-leg">{dl ? E2("¿No llegó o algo vino mal? Pide ayuda aquí mismo, en tu pedido: el botón sale cuando pase tu hora o cuando lo recibas. Tienes 7 días.", "It didn’t arrive or something was wrong? Ask for help right here, in your order: the button shows once your time passes or when you get it. You have 7 days.")
       : E2("¿No estaba listo o algo salió mal? Pide ayuda aquí mismo, en tu pedido: el botón sale desde tu hora. Tienes 7 días.", "It wasn’t ready or something went wrong? Ask for help right here, in your order: the button shows from your pickup time. You have 7 days.")}</p> : null}
     {p.status === "done" ? <Califica es={es} manda={(x) => d.ve(`/n/${n.id}/resena?pedido=${encodeURIComponent(p.numero)}&e=${x}`)} /> : null}
+    {tip && !tipQuien ? <PropinaDespues x={tip} {...datosTip} /> : null}
     {fin || cerrado ? <button type="button" className={cerrado || p.status === "done" ? "lc-b2 lp-anc" : "lc-gde lp-otra"} onClick={d.otraVez}>{E2("Volver a pedir", "Order again")}</button> : null}
     {d.sinCopiar ? <p role="alert" ref={verAviso} className="lf-err">{d.sinCopiar}</p> : null}
     {recibe ? <div className="lf-caja lv-q" data-recibe={recibe.borrado ? "borrado" : ""}><Quien t={recibe.borrado ? E2("Fue para otra persona", "It was for someone else") : E2(`Lo recibe ${recibe.nombre}`, `${recibe.nombre} receives it`)}
@@ -187,7 +196,7 @@ export function Camino(d: DatosPedido) {
         fondo={(tapa) => (conMapa && v ? <Mapa v={v} tapa={tapa} quien={q} es={es} vieja={vieja} /> : <div className="lv-ilu" style={{ paddingBottom: tapa }}>{d.dib}</div>)}
         etiqueta={E2("Tu pedido", "Your order")} subir={E2("Subir la hoja", "Pull the sheet up")} bajar={E2("Bajar la hoja", "Pull the sheet down")} cab={cab}>{cuerpo}</VivoLc>
       {recibo ? <Hoja t={E2(`Recibo #${p.numero}`, `Receipt #${p.numero}`)} cerrarL={E2("Cerrar", "Close")} onCerrar={() => setRecibo(false)}><div className="lp-rec"><b>{n.nombre}</b>{n.direccion ? <small>{n.direccion}</small> : null}{p.enviadoDia ? <small>{p.enviadoDia.charAt(0).toUpperCase() + p.enviadoDia.slice(1)}</small> : null}{p.tiempos.sent ?? p.enviado ? <small>{E2(`Enviado a ${aL((p.tiempos.sent ?? p.enviado)!)}`, `Sent at ${p.tiempos.sent ?? p.enviado}`)}</small> : null}{fin && entregadoA ? <small>{dl ? E2(`Entregado a ${aL(entregadoA)}`, `Delivered at ${entregadoA}`) : E2(`Recogido a ${aL(entregadoA)}`, `Picked up at ${entregadoA}`)}</small> : null}</div>
-        <div><CuentaPedido p={p} es={es} /></div><p className="lf-leg">{d.pagoL}</p></Hoja> : null}
+        <div><CuentaPedido p={p} es={es} /><TrasPropina x={tip} es={es} /></div><p className="lf-leg">{d.pagoL}</p></Hoja> : null}
       {ensena ? <Hoja t={n.nombre} cerrarL={E2("Cerrar", "Close")} onCerrar={() => setEnsena(false)} pie={<button type="button" className="lc-gde" onClick={() => setEnsena(false)}>{E2("Cerrar", "Close")}</button>}>
         <div className="lv-e" data-ensena=""><h2>{P ? recibe!.nombre : c.persona}</h2><div className="lv-e2"><div><small>{E2("Pedido", "Order")}</small><b>#{p.numero}</b></div>{d.codigo ? <div><small>{E2("Código", "Code")}</small><b>{d.codigo}</b></div> : null}</div>
           {/* Sin precios, teléfono ni alergias: de cada línea, la cantidad, el plato y sus opciones (la nota escrita no va). */}

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { PedidoVista } from "@/lib/pedir";
-import { conCentavos } from "../../../limpio/dinero";
+import { conCentavos, plata, sinPuntos } from "../../../limpio/dinero";
+import type { PropinaPedido } from "./tipos";
 
 /* Las líneas y los cargos: los mismos en la columna, en el recibo y al cancelar. */
 export function CuentaPedido({ p, es, lineas = true }: { p: PedidoVista; es: boolean; lineas?: boolean }) {
@@ -18,4 +19,9 @@ export function CuentaPedido({ p, es, lineas = true }: { p: PedidoVista; es: boo
     {ver && (p.servicio || p.pequeno) ? <p data-cargos-info className="lf-leg">{E2("El cargo de servicio y el de pedido pequeño son de To’Latino (no del negocio): pagan el cobro seguro con tarjeta, la app y la ayuda. Solo se cobran con tarjeta. Si te devolvemos todo el pedido, también se devuelven.",
       "The service fee and the small order fee are To’Latino’s (not the business’s): they pay for secure card payments, the app and support. They are only charged when you pay by card. If we refund the whole order, they are refunded too.")}</p> : null}
     <Kv total k="Total" v={m(p.total)} /></>);
+}
+/* La propina de después, debajo del total: es otro cobro, con su tarjeta. */
+export function TrasPropina({ x, es }: { x: PropinaPedido | null; es: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return x?.dejada == null ? null : <><hr className="lf-kvl" /><Kv data-propina-despues="" k={<>{x.devuelta ? E2("Propina después, devuelta", "Tip afterwards, refunded") : E2("Propina después", "Tip afterwards")}{x.tarjeta ? <small>{E2(`${sinPuntos(x.tarjeta)}, cobro aparte`, `${sinPuntos(x.tarjeta)}, separate charge`)}</small> : null}</>} v={plata(x.dejada)} /></>;
 }

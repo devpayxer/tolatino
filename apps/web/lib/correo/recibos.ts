@@ -21,7 +21,8 @@ async function destino(userId: string): Promise<Dest | null> {
   return u?.email && u.verif && u.recibos ? u : null;
 }
 
-export async function reciboPedido(opId: string) {
+/* propina: el cobro de la propina de después; su recibo es el del pedido otra vez, con ella (uno por propina). */
+export async function reciboPedido(opId: string, propina?: string) {
   try {
     const o = (await db().query<{ user: string; num: string }>(`select o.user_id::text as user, o.number as num from operations o where o.id = $1::bigint and o.kind = 'order'
         and (o.status = 'done' or o.status = 'confirmed' and o.pay_status = 'captured' and exists (select 1 from operation_encargos e where e.operation_id = o.id))`, [opId])).rows[0];
@@ -40,6 +41,8 @@ export async function reciboPedido(opId: string) {
     if (p.servicio) filas.push([p.servicioL, p.servicio]);
     if (p.pequeno) filas.push([p.pequenoL, p.pequeno]);
     filas.push(["Total", p.total, true]);
+    const tip = await (await import("../propina-despues")).propinaDespuesDe(o.user, o.num);
+    if (tip?.dejada != null) filas.push([`${tip.devuelta ? (es ? "Propina después, devuelta" : "Tip afterwards, refunded") : es ? "Propina después" : "Tip afterwards"}${tip.tarjeta ? ` (${tip.tarjeta.replace(" ·· ", " ")}, ${es ? "cobro aparte" : "separate charge"})` : ""}`, usd(tip.dejada)]);
     if (p.encargo) filas.push([es ? "Para el" : "For", p.encargo.para]); // P-2 · un encargo se cobra al aceptar: su recibo sale entonces, con la fecha
     if (p.pago?.devuelto) filas.push([es ? "Devuelto" : "Refunded", p.pago.devuelto]);
     const pago = p.pago?.tarjeta ? (es ? `Pagado con ${p.pago.tarjeta}.` : `Paid with ${p.pago.tarjeta}.`) : es ? "Pagado en el local o al recibir." : "Paid at the store or on delivery.";
@@ -48,7 +51,7 @@ export async function reciboPedido(opId: string) {
       titulo: es ? `Recibo · pedido #${p.numero}` : `Receipt · order #${p.numero}`,
       intro: es ? `${u.nombre ? `${u.nombre}, gracias` : "Gracias"} por pedir en ${p.negocio.nombre}${donde}.` : `${u.nombre ? `${u.nombre}, thanks` : "Thanks"} for ordering at ${p.negocio.nombre}${donde}.`,
       filas, nota: pago, cta: { l: es ? "Ver mi pedido" : "See my order", href: `${BASE_URL()}/pedido/${encodeURIComponent(p.numero)}` } });
-    await encolar({ userId: u.id, city: u.city, to: u.email, tpl: "receipt_order", subject: es ? `Recibo de tu pedido #${p.numero} · ${p.negocio.nombre}` : `Receipt for order #${p.numero} · ${p.negocio.nombre}`, html, text, ref: ["operation", opId], idem: `rcpt-ord-${opId}` });
+    await encolar({ userId: u.id, city: u.city, to: u.email, tpl: "receipt_order", subject: es ? `Recibo de tu pedido #${p.numero} · ${p.negocio.nombre}` : `Receipt for order #${p.numero} · ${p.negocio.nombre}`, html, text, ref: ["operation", opId], idem: propina ? `rcpt-prop-${propina}` : `rcpt-ord-${opId}` });
   } catch { /* el recibo nunca rompe el pedido */ }
 }
 

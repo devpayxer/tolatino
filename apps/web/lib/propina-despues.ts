@@ -11,8 +11,11 @@ import { alertarOtroMontoPago } from "./dinero-alertas";
 import { guardia } from "./guardia-retencion";
 import { montoVisto } from "./monto-visto";
 import { pasarela, type Verificar } from "./pagos/pasarela";
-import { dePorcentaje, PORCENTAJES, PROPINA_DESPUES, propinaElegida, type PropinaIn } from "./propina-comun";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor";
+import { horaPared } from "./encargos-comun";
+import { PROPINA_DESPUES, propinaDespues, SUMAS_DESPUES, type PropinaIn } from "./propina-comun";
 import { noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
+import { fechaEn } from "./zona";
 
 /* C-7a (docs/diseno/plan/comida-parte-4.md, P2 a P5; 1501) · Propina después: una por pedido, ya entregado o recogido y pagado en la app. Es otro cobro del mismo pedido (payments.kind 'tip'),
    sin comisión: entero al negocio, y si lo llevó un repartidor, marcada como suya (Ganancias la suma). Se retiene y se cobra enseguida; si el proceso muere en medio, el barrido la termina con la
@@ -21,27 +24,31 @@ type Bi = { es: string; en: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, PM = /^pm_[A-Za-z0-9_]{3,200}$/;
 type No = { ok: false; msg: Bi; tarjeta?: true; verificar?: Verificar };
 const no = (es: string, en: string, x: Partial<No> = {}): No => ({ ok: false, msg: { es, en }, ...x });
+const NO_BANCO = no("Tu banco no dejó cobrar la propina. No se cobró nada: prueba con otra tarjeta.", "Your bank declined the tip. Nothing was charged: try another card.", { tarjeta: true });
 const NO_TOCA = no("En este pedido ya no se puede dejar propina.", "You can no longer leave a tip on this order.");
 
-type Fila = { id: string; negocio: string; nombre: string; city: string; sub: number; puede: boolean; hasta: string; monto: number | null; estado: string | null; reparto: string | null };
-const FILA = `select o.id::text, o.business_id as negocio, b.name as nombre, o.city_id as city, o.subtotal_cents - o.discount_cents as sub, t.monto, t.estado, d.display_name as reparto,
-       to_char(o.done_at + make_interval(days => ${cfgSql("propina_despues_dias")}::int), 'YYYY-MM-DD"T"HH24:MI:SSOF') as hasta,
+type Fila = { id: string; negocio: string; nombre: string; city: string; puede: boolean; hasta: string | null; recien: boolean; monto: number | null; estado: string | null; marca: string | null; l4: string | null; reparto: string | null };
+const FILA = `select o.id::text, o.business_id as negocio, b.name as nombre, o.city_id as city, t.monto, t.estado, t.marca, t.l4, split_part(d.display_name, ' ', 1) as reparto, coalesce(o.done_at > now() - interval '12 hours', false) as recien,
+       to_char((o.done_at + make_interval(days => ${cfgSql("propina_despues_dias")}::int)) at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as hasta,
        (o.status = 'done' and o.pay_mode = 'app' and clock_timestamp() <= o.done_at + make_interval(days => ${cfgSql("propina_despues_dias")}::int) and flag_en_ciudad('comida.propina_despues', o.city_id) and not operacion_de_banco_anterior(o.business_id, o.id)
          and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and not cobro_en_disputa(p.id))
          and not exists (select 1 from drive_deliveries x where x.operation_id = o.id and x.accepted_at is not null)) as puede
-  from operations o join businesses b on b.id = o.business_id left join delivery_drivers d on d.id = o.driver_id
-  left join lateral (select p.amount_cents as monto, p.status as estado from payments p where p.operation_id = o.id and p.kind = 'tip' and p.status not in ('released', 'failed') limit 1) t on true
+  from operations o join businesses b on b.id = o.business_id left join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
+  left join lateral (select p.amount_cents as monto, p.status as estado, p.card_brand as marca, p.card_last4 as l4 from payments p where p.operation_id = o.id and p.kind = 'tip' and p.status not in ('released', 'failed') limit 1) t on true
  where o.user_id = $1::uuid and o.number = $2 and o.kind = 'order'`;
 
-/* Para la pantalla del pedido: si se puede dejar, los montos de cada porcentaje, hasta cuándo, para quién es, y lo que ya dejó. null = ese pedido no es suyo. */
-export type PropinaVista = { puede: boolean; hasta: string; negocio: string; repartidor: string | null; opciones: { k: string; pct: number; centavos: number }[]; dejada: number | null; devuelta: boolean };
+/* Para la pantalla del pedido: si se puede dejar, los montos que se ofrecen, hasta cuándo (en la hora de su ciudad), si acaba de recibirlo, para quién es, y lo que ya dejó, con qué tarjeta. null = ese pedido no es suyo. */
+export type PropinaVista = { puede: boolean; hasta: Bi | null; recien: boolean; negocio: string; repartidor: string | null; opciones: { k: string; centavos: number }[]; dejada: number | null; tarjeta: string | null; devuelta: boolean };
+const MARCA: Record<string, string> = { visa: "Visa", mc: "Mastercard", mastercard: "Mastercard", amex: "Amex", disc: "Discover", discover: "Discover" };
+/* «lunes 4, 1:14 PM», ya en la hora del negocio. */
+const plazo = (x: string): Bi => { const [dia, h] = x.split(" ") as [string, string], t = (es: boolean) => `${fechaEn(dia, es, null, { weekday: "long" })} ${Number(dia.slice(8))}, ${horaPared(h)}`; return { es: t(true), en: t(false) }; };
 export async function propinaDespuesDe(userId: string, numero: string): Promise<PropinaVista | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   const f = (await qAcceso<Fila>({ usuario: userId }, FILA, [userId, numero])).rows[0];
   if (!f) return null;
   const cobra = f.puede && f.monto == null && (await tarjetaDe(f.negocio)).on;
-  return { puede: cobra, hasta: f.hasta, negocio: f.nombre, repartidor: f.reparto, dejada: f.monto, devuelta: f.estado === "refunded",
-    opciones: PORCENTAJES.map((pct) => ({ k: `p${pct}`, pct, centavos: dePorcentaje(f.sub, pct) })).filter((x) => x.centavos >= PROPINA_DESPUES.min && x.centavos <= PROPINA_DESPUES.max) };
+  return { puede: cobra, hasta: f.hasta ? plazo(f.hasta) : null, recien: f.recien, negocio: f.nombre, repartidor: f.reparto || null, dejada: f.monto, tarjeta: f.marca && f.l4 ? `${MARCA[f.marca] ?? f.marca} ·· ${f.l4}` : null, devuelta: f.estado === "refunded",
+    opciones: SUMAS_DESPUES.map((n) => ({ k: `s${n}`, centavos: n })) };
 }
 
 /* `visto` = los centavos que enseñó la pantalla: solo se comparan. `clave` = la del toque: repetirla no retiene otra vez. */
@@ -61,8 +68,10 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
     if (!f) return await sale(NO_TOCA);
     if (f.estado === "refunded") return await sale(NO_TOCA);
     if (f.monto != null) return await sale(f.monto === x.visto ? { ok: true, centavos: f.monto } : no(`Ya dejaste ${usd(f.monto)} de propina en este pedido.`, `You already left a ${usd(f.monto)} tip on this order.`));
+    const cambia = await llaveCambiada(c, userId, x.clave, "propina_despues", `${x.numero}-${x.visto}`); // la da el servidor, una por pedido y monto
+    if (cambia) return await sale({ ok: false, msg: cambia });
     if (!f.puede) return await sale(NO_TOCA);
-    const e = propinaElegida(x.propina, f.sub);
+    const e = propinaDespues(x.propina);
     if (!e.ok) return await sale({ ok: false, msg: e.msg });
     centavos = e.v;
     if (centavos < PROPINA_DESPUES.min || centavos > PROPINA_DESPUES.max) return await sale(no(`La propina va de ${usd(PROPINA_DESPUES.min)} a ${usd(PROPINA_DESPUES.max)}.`, `Tips go from ${usd(PROPINA_DESPUES.min)} to ${usd(PROPINA_DESPUES.max)}.`));
@@ -74,7 +83,7 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
     const cliente = await pasarela.cliente(userId, x.pm).catch(() => null);
     const r = await pasarela.retener({ centavos, comision: 0, destino: T.cuenta, pm: x.pm, cliente, idem: `prop-${x.clave}-${x.pm.slice(-24)}`, meta: { order: x.numero, business_id: f.negocio, tipo: "propina" }, ...(obo ? { aNombreDe: obo } : {}), usuario: { id: userId, negocio: f.negocio } });
     if (!r.ok) {
-      const s = await sale({ ok: false, msg: r.mensaje, ...(noEstaGuardada(r.codigo) ? {} : { tarjeta: true as const }) });
+      const s = await sale("definitivo" in r && r.definitivo && !noEstaGuardada(r.codigo) ? NO_BANCO : { ok: false, msg: r.mensaje, ...(noEstaGuardada(r.codigo) ? {} : { tarjeta: true as const }) });
       if ("definitivo" in r && r.definitivo) await tarjetaRechazada(userId, x.pm);
       return s;
     }
@@ -90,6 +99,7 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
       `insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, stripe_on_behalf_of)
        values ($1::bigint, $2::uuid, $3, $4, 'tip', 1 + (select count(*) from payments z where z.operation_id = $1::bigint and z.kind = 'tip'), 'card', $5, $6, $6, 0, 'held', $7, $8, now(), $9, $10, $11) returning id::text`,
       [f.id, userId, f.negocio, f.city, r.pi, centavos, r.marca, r.ultimos4, r.pi.startsWith("pi_sim_"), x.pm, r.aNombreDe ?? null])).rows[0]!.id;
+    await cerrarLlave(c, userId, x.clave, "propina_despues", `${x.numero}-${x.visto}`, { ref: `payments:${pago}`, monto: centavos });
     await dinero.guardar();
   } catch (e) {
     await dinero.fallo();
@@ -98,7 +108,7 @@ export async function dejarPropina(userId: string, x: { numero: string; propina:
     throw e;
   } finally { c.release(); }
   const q = await cobrarPropina(pago);
-  return q === "no" ? no("Tu banco no dejó cobrar la propina. No se cobró nada: prueba con otra tarjeta.", "Your bank did not allow the tip. Nothing was charged: try another card.", { tarjeta: true }) : { ok: true, centavos };
+  return q === "no" ? NO_BANCO : { ok: true, centavos };
 }
 
 /* Cobra una propina retenida. «espera»: la pasarela no contestó; la termina el barrido. «no»: ese intento ya no se deja cobrar y queda libre para otro. */
@@ -124,6 +134,7 @@ export async function cobrarPropina(pago: string): Promise<"cobrada" | "espera" 
   if (!hecha) return "cobrada";
   await alertarOtroMontoPago(pago, p.n, r.cobrado);
   await avisarNegocio(p.negocio, "biz_propina", { cliente: p.cliente ?? { es: "Cliente", en: "Customer" }, num: p.num, monto: soloCobros(usd(p.n), { es: "una propina", en: "a tip" }), rep: p.rep ? { es: ` Es de ${p.rep}, que lo llevó.`, en: ` It belongs to ${p.rep}, who delivered it.` } : "" }, { href: `/panel/${p.negocio}/hoy?det=ped:${p.num}`, ref: ["order", p.num], unaVez: `propina:${pago}` }).catch(() => undefined);
+  await (await import("./correo/recibos")).reciboPedido(p.op, pago).catch(() => undefined); // el recibo otra vez, ahora con la propina (uno por propina)
   if (p.drv) await avisar(p.drv, "drv_propina", { monto: usd(p.n), num: p.num, negocio: p.nombre }, { href: "/repartidor", ref: ["order", p.num], unaVez: `propina_rep:${pago}` }).catch(() => undefined);
   return "cobrada";
 }
