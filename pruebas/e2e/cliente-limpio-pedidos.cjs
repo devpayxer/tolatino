@@ -165,7 +165,7 @@ const dosToques = async (l) => { const x = l.locator('visible=true').first(); aw
       const o = await X.op(n), g = await cobros(n); ok(await intentos() === i0 + 1 && g.n === 1 && g.st === 'captured' && g.monto === t && o.total_cents === t, 'dos toques: un pedido y un cobro por ese total');
       ok((await X.cuentas(V.v)).p.Flan === '0/1', 'y la venta cuenta una pieza vendida'); await p.context().close(); });
 
-    await parte('11 · La cita', async () => { const p = await pagina(390); await p.goto(`${B}/cita/${cita}`); await p.locator('.lf-raiz [data-screen-label="Cita · estado"]').filter({ visible: true }).waitFor(); ok((await p.locator('.ci-dinero').first().innerText()).includes('$20'), 'la cita enseña su depósito'); await toca(p.getByRole('button', { name: /^Cancelar la cita/ }));
+    await parte('11 · La cita', async () => { const p = await pagina(390); await p.goto(`${B}/cita/${cita}`); await p.locator('.lf-raiz [data-screen-label="Cita · estado"]').waitFor(); ok((await p.locator('.ci-dinero').first().innerText()).includes('$20'), 'la cita enseña su depósito'); await toca(p.getByRole('button', { name: /^Cancelar la cita/ }));
       const h = p.locator('[data-screen-label="Cita · cancelar"]'); await h.waitFor(); ok(CI.op(cita, 'status') === 'confirmed', 'el primer toque pregunta, no cancela'); await dosToques(h.getByRole('button', { name: 'Sí, cancelar' })); await hasta(() => CI.op(cita, 'status') === 'cancelled', 'la cita cancelada');
       await hasta(() => CI.pago(cita) === 'refunded|2000', 'el depósito devuelto'); ok(CI.salio(cita) === '1|2000', 'cancelada, y el depósito vuelve entero una sola vez'); await p.context().close(); });
 
