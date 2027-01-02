@@ -28,7 +28,7 @@ const lugar = (quien: TramoVisto["recogida"]["quien"], nombre: string | null, ca
 const tramo = (id: string, seq: number, estado: TramoVisto["estado"], pasos: [TramoVisto["estado"], string][], rep: boolean, precio: number): TramoVisto => ({ id, seq, estado, desde: ahora, recogida: seq === 1 ? lugar("negocio", "Costura Lupita", "214 N Wyoming St") : lugar("otra", "Marisol Peña", "68 E Broad St"), entrega: seq === 1 ? lugar("otra", "Marisol Peña", "68 E Broad St") : lugar("negocio", "Costura Lupita", "214 N Wyoming St"),
   codigo: null, precioCents: precio, millas: 1.4, repartidor: rep ? { nombre: "Luis O.", vehiculo: "Moto" } : null, pasos: pasos.map(([e, h]) => ({ estado: e, at: h })) });
 const envio = (estado: string, tramos: TramoVisto[], tipo: EnvioVisto["tipo"] = "round"): EnvioVisto => ({ numero: "EN-4821", servicio: "envio", tipo, vuelta: tipo === "round", que: "Vestido para arreglar", categoria: "ropa", tamano: "bag", marcas: ["hanger"], valorCents: 6000, cuando: "asap", ventana: null,
-  paga: "business", cobro: { cents: 3500, rotulo: "Arreglo del dobladillo" }, estado, otra: { nombre: "Marisol Peña", tel: "(570) 555-0123", laPone: false }, tramos });
+  paga: "business", cobro: { cents: 3500, rotulo: "Arreglo del dobladillo" }, estado, otra: { nombre: "Marisol Peña", tel: "(570) 555-0123", laPone: false }, tramos, tz: "America/New_York" });
 const filasEnv: FilaEnvio[] = [
   { numero: "EN-4821", tipo: "round", que: "Vestido para arreglar", para: "Marisol Peña", estado: "searching", cuando: "Hoy 10:12 AM", total: 1840 },
   { numero: "EN-4818", tipo: "deliver", que: "Pastel de tres leches", para: "Rosa Almonte", estado: "picked_up", cuando: "Hoy 9:40 AM", total: 920 },

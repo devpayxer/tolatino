@@ -13,7 +13,7 @@ export type Lista = { id: string; items: { k: string; es: string; en: string }[]
 export type Tarjeta = { pm: string; marca: string; ultimos4: string; vence: string; def?: boolean };
 export type Inicio = {
   gente: Gente[]; enCurso: FilaMandao[]; anteriores: FilaMandao[]; siguiente: string | null; semanas: Semana[]; lista: Lista | null;
-  miDireccion: { id: string; calle: string } | null; ciudad: string; ciudadId: string; encendido: boolean;
+  miDireccion: { id: string; calle: string } | null; ciudad: string; ciudadId: string; tz: string; /* la zona de esa ciudad: «hoy», «mañana» y la hora de ahora son de allí */ encendido: boolean;
   pronto?: boolean;   // 9dd-5 · la etapa del reparto no abre Mandao: la pantalla dice «llega pronto» y nada más
   pago: { modo: "stripe" | "simulador"; pk: string | null; tarjetas: Tarjeta[] } | null;
   cancelGratisMin: number;   // 9w-12i2 · Configuración › Repartidor (mandao_cancelar_gratis_min): los minutos gratis para cancelar tras aceptar
@@ -38,7 +38,7 @@ export type Entrada = {
 // linkNo (9w-12i2): pedido, pero su link no salió. verificar (9w-12j1): el banco pide confirmar (la hoja del banco; se vuelve a pedir con la misma clave).
 export type Pedido = { ok: true; numero: string; linkNo?: Bi; verificar?: unknown } | { ok: false; msg: Bi; precioCambio?: Cot };
 export type Seguimiento = {
-  numero: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
+  numero: string; tz: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
   paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean; cuando: Bi | null; pagado: string | null; propina: string | null;
   propinas: Bi | null;   // 9w-12c · tras calificar: la propina de al pedir y la de después, cada una por su nombre (la que no pasó no sale aquí)
   codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null; calif?: number | null } | null; tramoId: string | null; llamar: boolean;

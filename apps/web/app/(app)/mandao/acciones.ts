@@ -9,6 +9,7 @@ import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
 import { uuid } from "@/lib/uuid";
 import type { Bi, Cot, Entrada, Pedido } from "./tipos";
+import { zonaDeCiudad } from "@/lib/zona-servidor";
 
 /* 9w-11 · Las acciones de quien pide un Mandao. Cada una toma la sesión del servidor (nunca un id que mande la pantalla), llama a lib/mandao-cliente.ts y
    devuelve lo que enseña la pantalla. Aquí no se calcula ningún precio: lo dice la cotización del servidor (guardián mandaoPrecioDelServidor). */
@@ -93,7 +94,7 @@ export async function mPedir(e: Entrada): Promise<Pedido> {
   const b = await borrador(u.id, e);
   if (!b.ok) return b;
   if (!/^\d{1,18}$/.test(String(e.lista ?? ""))) return no("Acepta la lista de lo que no se manda.", "Accept the list of items that can't be sent.");
-  const ventana = e.cuando === "later" ? ventanaISO(e.dia, e.hora) : null;
+  const ventana = e.cuando === "later" ? ventanaISO(e.dia, e.hora, 120, await zonaDeCiudad(b.b.ciudad)) : null;
   if (e.cuando === "later" && !ventana) return no("Escoge el día y la hora.", "Pick the day and time.");
   const p: PedidoMandao = { ...b.b, que: String(e.que ?? ""), categoria: e.categoria as PedidoMandao["categoria"], tamano: e.tamano, cuando: e.cuando, ventana, acepto: e.acepto === true, lista: e.lista,
     fotoId: e.tipo === "send" && UU.test(String(e.fotoId ?? "")) ? e.fotoId : null, propinaCents: PROP(e.propinaCents), pm: String(e.pm ?? ""), cotizaciones: (e.cotizaciones ?? []).map(String), totalVistoCents: Number(e.totalVistoCents) || 0,

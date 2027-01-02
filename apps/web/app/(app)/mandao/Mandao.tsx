@@ -53,10 +53,11 @@ type W = {
 const dirVacia: ValorDir = { calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null };
 const w0 = (tipo: Tipo | null, para: string | null): W => ({ paso: tipo ? 1 : 0, tipo: tipo ?? "send", para, nuevoOn: false, nuevo: null, de: null, direccion: "guardada", dirVal: dirVacia, categoria: "", que: "", tamano: "bag",
   fotoId: null, acepto: false, cuando: "asap", dia: "", hora: 12, vuelta: false, semana: false, propinaCents: 300, pm: null, nota: "" });
-const fmtDia = (d: Date, es: boolean, i: number) => i === 0 ? (es ? "Hoy" : "Today") : i === 1 ? (es ? "Mañana" : "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: "America/New_York" }).format(d);
+const fmtDia = (d: Date, es: boolean, i: number, tz: string) => i === 0 ? (es ? "Hoy" : "Today") : i === 1 ? (es ? "Mañana" : "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: tz }).format(d);
 const diaLargo = (iso: string, es: boolean) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`)) : "");
-const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
-const horaNY = () => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(new Date())) % 24;
+/* «Hoy», «Mañana» y la hora de ahora son de la ciudad del viaje (`tz`, del servidor), nunca del teléfono. */
+const isoEn = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
+const horaEn = (tz: string) => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: tz }).format(new Date())) % 24;
 // Revisión de 9w-12j1 · `min`: el largo de la ventana (2 horas; «Programarlo» lo trae del servidor con su tope de Configuración).
 const ventana = (h: number, min = 120) => { const f = h * 60 + min, fh = Math.floor(f / 60), fm = f % 60; return `${h % 12 || 12}${h < 12 ? " AM" : ""}–${fh % 12 || 12}${fm ? `:${String(fm).padStart(2, "0")}` : ""} ${fh < 12 ? "AM" : "PM"}`; };
 const ini = (n: string) => n.split(/\s+/).map((x) => x[0] ?? "").join("").slice(0, 2).toUpperCase();
@@ -271,8 +272,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const cuandoTxt = !w ? "" : w.cuando === "asap" ? E2("Ahora", "Now") : w.cuando === "counterpart" ? E2(`${f} escoge la hora`, `${f} picks the time`) : `${diaLargo(w.dia, es)} · ${ventana(w.hora)}`;
   const asistente = () => {
     if (!w) return null;
-    const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; });
-    const hoyIso = dias[0]!.iso, ahora = horaNY();
+    const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoEn(d, inicio.tz), l: fmtDia(d, es, i, inicio.tz) }; });
+    const hoyIso = dias[0]!.iso, ahora = horaEn(inicio.tz);
     // QA4 · Solo ventanas que todavía no pasaron: hoy, las de después de ahora; si hoy ya no queda ninguna, «Programar» empieza mañana (antes proponía «hoy 12–2 PM» ya pasada).
     const validas = (iso: string) => VENTANAS.filter((h) => iso !== hoyIso || h > ahora);
     const gentePara = gente.filter((g) => g.id !== (w.tipo === "between" ? w.de : null));
@@ -371,8 +372,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   /* 9w-12i2 · «Programarlo» (nadie lo tomó): el día y la hora con las mismas piezas del paso 4 (Chip), hasta el día que deja el servidor; el precio, el suyo. */
   const programarHoja = (s: Seguimiento, ov: { cents: number; precio: string; hastaDia: string; ventanaMin: number }) => {
     if (!prog) return null;
-    const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; }).filter((d) => d.iso <= ov.hastaDia);
-    const hoyIso = isoNY(new Date()), ahora = horaNY();
+    const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoEn(d, (seguir?.tz ?? inicio.tz)), l: fmtDia(d, es, i, (seguir?.tz ?? inicio.tz)) }; }).filter((d) => d.iso <= ov.hastaDia);
+    const hoyIso = isoEn(new Date(), (seguir?.tz ?? inicio.tz)), ahora = horaEn((seguir?.tz ?? inicio.tz));
     const vale = (dia: string, h: number) => dia !== hoyIso || h > ahora;
     const enviar = () => start(async () => { setErrOtra(null); const r = await mProgramar(s.numero, prog.dia, prog.hora, ov.cents); if (V.pide(r, enviar)) return; if (r.ok) { setProg(null); toast(E2("Quedó programado", "It's scheduled")); } else { setProg(null); setErrOtra(es ? r.msg.es : r.msg.en); } refrescar(router); });
     return (
@@ -493,7 +494,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   return (
     <div data-pantalla={`mandao-${modo}${w ? `-${w.paso + 1}` : ""}`} style={{ background: "var(--tl-paper)", color: "var(--tl-ink)", minHeight: "100%", fontFamily: "Manrope,sans-serif", display: "flex", flexDirection: "column" }}>
       <div style={{ background: "var(--tl-white)", borderBottom: LINE, padding: desk ? "16px 24px 14px" : "14px 16px 12px" }}>
-        <Titulo es={es} atras={atras} t={w ? E2("Nuevo Mandao", "New Mandao") : seguir ? `Mandao ${seguir.numero}` : "Mandao"} s={w ? E2(`PASO ${w.paso + 1} DE 5`, `STEP ${w.paso + 1} OF 5`) : seguir ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }).format(new Date(seguir.creado)).toUpperCase() : E2("LO LLEVAMOS POR TI", "WE CARRY IT FOR YOU")} />
+        <Titulo es={es} atras={atras} t={w ? E2("Nuevo Mandao", "New Mandao") : seguir ? `Mandao ${seguir.numero}` : "Mandao"} s={w ? E2(`PASO ${w.paso + 1} DE 5`, `STEP ${w.paso + 1} OF 5`) : seguir ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: seguir.tz }).format(new Date(seguir.creado)).toUpperCase() : E2("LO LLEVAMOS POR TI", "WE CARRY IT FOR YOU")} />
         {w ? <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 4 }}>{[0, 1, 2, 3, 4].map((i) => <span key={i} style={{ height: 4, borderRadius: 9, background: i <= w.paso ? "var(--tl-ink)" : "var(--tl-line-strong)" }} />)}</div> : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: desk && modo !== "asistente" ? "minmax(0,1fr) 360px" : "minmax(0,1fr)", justifyContent: "center", maxWidth: desk ? 1120 : undefined, width: "100%", margin: "0 auto" }}>
