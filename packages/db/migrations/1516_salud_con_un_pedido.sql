@@ -237,5 +237,11 @@ end $$;
 revoke execute on function caso_partes(bigint) from public;
 grant execute on function caso_partes(bigint) to tolatino_app;
 revoke execute on function health_reports_antes() from public;
+-- La foto de un reporte de salud no sirve para otra cosa (así no la ve el negocio). Solo dice si lo es.
+create or replace function foto_de_salud(foto uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from health_reports h where h.photo_id = foto)
+$$;
+revoke execute on function foto_de_salud(uuid) from public;
+grant execute on function foto_de_salud(uuid) to tolatino_app;
 select tolatino_privilegios();
 commit;

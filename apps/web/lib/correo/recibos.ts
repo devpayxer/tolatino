@@ -41,7 +41,7 @@ export async function reciboPedido(opId: string) {
     if (p.pequeno) filas.push([p.pequenoL, p.pequeno]);
     filas.push(["Total", p.total, true]);
     if (p.encargo) filas.push([es ? "Para el" : "For", p.encargo.para]); // P-2 · un encargo se cobra al aceptar: su recibo sale entonces, con la fecha
-    if (p.pago?.devuelto) filas.push([es ? "Devuelto" : "Refunded", p.pago.devuelto]);
+    if (p.pago?.otroDevuelto) filas.push([es ? "Devuelto" : "Refunded", p.pago.otroDevuelto]); // 1517 · el envío y la propina de quien pasó a recoger ya no están en el total
     const pago = p.pago?.tarjeta ? (es ? `Pagado con ${p.pago.tarjeta}.` : `Paid with ${p.pago.tarjeta}.`) : es ? "Pagado en el local o al recibir." : "Paid at the store or on delivery.";
     const donde = p.negocio.direccion ? ` (${p.negocio.direccion})` : "";
     const { html, text } = marco({ es, pre: es ? `Tu pedido #${p.numero} en ${p.negocio.nombre}` : `Your order #${p.numero} at ${p.negocio.nombre}`,

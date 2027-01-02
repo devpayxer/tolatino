@@ -3,7 +3,7 @@
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d).slice(0, 700)}`); } };
 (async () => {
-  const FL = ['comida.pasar_a_recoger', 'comida.cierre', 'comida.clientes'], K = await require('../lib/comida-local.cjs')('parec', 'Cocina para recoger', FL), { B, DU, q, q1, persona, crypto } = K;
+  const FL = ['comida.pasar_a_recoger', 'comida.cierre', 'comida.clientes', 'comida.ticket'], K = await require('../lib/comida-local.cjs')('parec', 'Cocina para recoger', FL), { B, DU, q, q1, persona, crypto } = K;
   const PAS = K.S['apps/web/lib/pagos/pasarela.ts'] = K.L('pagos/pasarela');
   const PR = K.L('pasar-a-recoger'), PED = K.L('pedidos'), COB = K.L('cobros'), OF = K.L('repartidor-ofertas'), CI = K.L('cierre-dia'), VH = K.L('vendido-hoy'), AL = K.L('dinero-alertas'), OT = K.L('otra-tarjeta');
   const espera = async (fn, n = 20) => { for (let i = 0; i < n; i++) { const r = await fn(); if (r) return r; await new Promise((z) => setTimeout(z, 100)); } return null; };
@@ -51,6 +51,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     { const v = await PR.recogerDelCliente(b.u, b.num), r = await PR.pasarARecoger(b.u, b.num, { paga: v.paga }), y = await mira(b);
       ok(v.como === 'cobrado' && r.ok && y.how === 'cobrado' && y.dev.length === 1 && y.dev[0].n === 700 && y.dev[0].status === 'done' && y.dev[0].k === `prc-${b.id}-p${y.pg.id}` && y.pg.dev === 700, 'vuelven el envío y la propina, con su llave, una vez', { v, r, y });
       const C = await cliente(b); ok(cent(C.total) === v.paga && !C.propina && cent(C.pago.queda) === v.paga, 'quien pidió ve lo que queda pagado', { t: C.total, p: C.pago });
+      ok(cent(C.pago.devuelto) === 700 && C.pago.otroDevuelto === null, 'y el recibo no resta dos veces lo que volvió', C.pago);
       ok((await PR.barrerRecoger()) === 0 && (await mira(b)).dev.length === 1, 'el barrido no devuelve otra vez'); }
 
     console.log('El cobro que se cruza con el cambio');
@@ -62,11 +63,15 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     { const c = await vende('Caro', { pendiente: true }), v = await PR.recogerDelCliente(c.u, c.num); await PR.pasarARecoger(c.u, c.num, { paga: v.paga }); const x = await mira(c);
       await K.mueve(x.pg.id, `update payments set status = 'captured', amount_cents = ${v.antes}, captured_at = now() where id = $1::bigint`); await K.mueve(c.id, `update operations set status = 'confirmed', stage = 'accepted' where id = $1::bigint`); await q(`update sim_intents set status = 'succeeded', captured_cents = $2 where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [x.pg.id, v.antes]);
       const n = await PR.barrerRecoger(), y = await mira(c); ok(n === 1 && y.how === 'cobrado' && y.dev.length === 1 && y.dev[0].n === 700 && (await PR.barrerRecoger()) === 0, 'si se cortó a la mitad, lo termina el barrido, una vez', { n, y }); }
+    { const c = await vende('Celia', { pendiente: true }), v = await PR.recogerDelCliente(c.u, c.num); await PR.pasarARecoger(c.u, c.num, { paga: v.paga }); const x = await mira(c);
+      await K.mueve(x.pg.id, `update payments set status = 'captured', amount_cents = ${v.antes}, captured_at = now() where id = $1::bigint`); await K.mueve(c.id, `update operations set status = 'cancelled', stage = null, cancelled_at = now(), cancel_reason = 'no_recogido' where id = $1::bigint`); await q(`update sim_intents set status = 'succeeded', captured_cents = $2 where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [x.pg.id, v.antes]);
+      await PR.barrerRecoger(); const y = await mira(c); ok(y.dev.length === 1 && y.dev[0].n === 700 && y.dev[0].status === 'done', 'y si nadie pasó por él, lo de más vuelve igual', y); }
 
     console.log('En efectivo');
     const f = await vende('Fito', { efectivo: true });
     { const x = await mira(f), v = await PR.recogerDelCliente(f.u, f.num); ok(x.pay === 'entrega' && v.puede && v.como === 'persona' && v.vuelve === 300 && v.antes === x.total - x.car, 'paga menos en el local', { x, v });
       const r = await PR.pasarARecoger(f.u, f.num, { paga: v.paga }), y = await mira(f), N = await panel(f); ok(r.ok && y.pay === 'local' && y.mode === 'pickup' && !y.pg && N.amt === v.paga, 'se paga al recoger, el total de ahora', { r, y, t: N.amt });
+      { await K.flag('comida.ticket', ['hzl']); await K.mueve(f.id, `update operations set status = 'confirmed' where id = $1::bigint`); const t = await K.L('cocina-estaciones').ticketDe(B, DU, f.num); ok(t && t.total === v.paga && t.envio === 0 && t.propina === 0 && t.cargos === 0 && !t.pagado, 'el ticket que va con la bolsa pide el total de ahora', { t, paga: v.paga }); }
       await q(`update delivery_settings set pay_cash_pickup = false where business_id = $1`, [B]); const g = await vende('Gil', { efectivo: true }), w = await PR.recogerDelCliente(g.u, g.num); ok(w.puede === false && /efectivo/.test(w.msg.es), 'si el negocio no cobra efectivo al recoger, se dice', w); await q(`update delivery_settings set pay_cash_pickup = true where business_id = $1`, [B]); }
 
     console.log('Cuándo no se puede');

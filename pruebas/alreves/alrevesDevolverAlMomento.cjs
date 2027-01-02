@@ -8,6 +8,7 @@ const bien = require('../lib/alreves-casos.cjs')('devolverAlMomento', [
   [M, "where h.id = $1::bigint and flag_en_ciudad('comida.devolver_al_momento', o.city_id)", 'where h.id = $1::bigint', 'apagado no sale ninguna'],
   [M, 'idem: `aym-${help}-p${d.pago}`', 'idem: `aym-${help}-${Date.now()}`', 'su llave fija'],
   [M, 'i.amount_cents as n, i.state as st from instant_refunds i join operations', 'i.amount_cents as n, i.why, i.state as st from instant_refunds i join operations', 'la causa ni la huella'],
+  [P, ' and not foto_de_salud(media.id)', '', 'reporte de salud'],
   [P, '    await candadoTarjeta(c, userId, numero);\n', '', 'persona, tarjeta, cobros'],
   [C, ' ?? AL_MOMENTO.exec(idem);', ';', 'antes que el cobro'],
   [C, '  await parteDeFallida(h);\n  if (AL_MOMENTO.test(h.idem ?? "")) await avisaMomento(h.id);', '  await parteDeFallida(h);', 'días después'],

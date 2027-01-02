@@ -5,7 +5,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 (async () => {
   const FL = ['comida.ayuda_por_plato', 'comida.devolver_al_momento'], K = await require('../lib/comida-local.cjs')('aymom', 'Cocina al momento', FL), { B, DU, q, q1, persona, pide, crypto } = K;
   const PAS = K.S['apps/web/lib/pagos/pasarela.ts'] = K.L('pagos/pasarela');
-  const AY = K.L('ayuda'), AP = K.L('ayuda-platos'), AM = K.L('ayuda-momento'), PED = K.L('pedidos'), COB = K.L('cobros'), AD = K.L('acceso-db');
+  const AY = K.L('ayuda'), AP = K.L('ayuda-platos'), AM = K.L('ayuda-momento'), PED = K.L('pedidos'), COB = K.L('cobros'), AD = K.L('acceso-db'), CFG = K.L('config');
   const espera = async (fn, n = 20) => { for (let i = 0; i < n; i++) { const r = await fn(); if (r) return r; await new Promise((z) => setTimeout(z, 100)); } return null; };
   try {
     await q(`delete from stripe_accounts where business_id = $1`, [B]); await q(`update businesses set owner_user_id = $2::uuid where id = $1`, [B, DU]);
@@ -28,6 +28,9 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     { const A = await espera(async () => { const r = await q(`select tpl, body from notifications where user_id in ($1::uuid, $2::uuid) and ref_id is not null and tpl in ('biz_ayuda_momento', 'biz_help', 'pay_refund') order by id`, [DU, ana]); return r.some((x) => x.tpl === 'biz_ayuda_momento') ? r : null; });
       ok(!!A && /Puedes reclamar hasta/.test(A.find((x) => x.tpl === 'biz_ayuda_momento').body) && !A.some((x) => x.tpl === 'biz_help') && A.some((x) => x.tpl === 'pay_refund'), 'el negocio recibe un aviso con lo que le costó, y no «responde»; la persona, el de su dinero', A); }
 
+    { const r = await AY.pedirAyuda(ana, o1.num, { reason: '', platos: [{ linea: o1.L[0], q: 1, que: 'no_llego', foto: await foto(ana) }] }), z = await AY.pedirAyuda(ana, o1.num, { reason: '', platos: [{ linea: o1.L[0], q: 2, que: 'no_llego', foto: await foto(ana) }] }), n = (await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [o1.pg])).n;
+      ok(r.ok && r.alMomento === true && r.numero === c1.r.numero && r.monto === c1.r.monto && !z.ok && n === 1, 'el mismo toque otra vez recibe lo mismo, sin otra devolución; pedir otra cosa, no', { r, z, n }); }
+
     console.log('Lo que contesta el negocio, con la misma respuesta');
     const causa = async (m, why, n, prepara = async () => {}, x = {}, L) => { const u = await nueva(n), o = await vende(u, L); await prepara(u, o); const c = await caso(u, o, typeof x === 'function' ? await x(u, o) : x);
       ok(c.r.ok && c.r.alMomento === false && c.d.state === 'no' && c.d.why === why && c.d.st === 'open' && c.d.dv === 0 && !(await q1(`select 1 as x from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.idem_key like 'aym-%'`, [o.id])), m, c); return { u, o, c }; };
@@ -36,6 +39,8 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     await causa('«le falta algo» no lleva monto', 'sin_monto', 'Falta', undefined, (u, o) => ({ platos: [{ linea: o.L[0], q: 1, que: 'falta_algo', cual: 'salsa' }] }));
     const sha = crypto.randomBytes(32).toString('hex'); await foto(ana, sha);
     await causa('la misma imagen que ya subió otra persona', 'foto', 'Copia', undefined, async (u) => ({ foto: await foto(u, sha) }));
+    await causa('la misma imagen de un reporte de salud', 'foto', 'Salud', undefined, async (u, o) => { const h = crypto.randomBytes(32).toString('hex'), f = await foto(u, h); await q(`insert into health_reports (operation_id, business_id, city_id, user_id, kind, body, photo_id) select o.id, o.business_id, o.city_id, o.user_id, 'objeto', 'prueba de la foto', $2::uuid from operations o where o.id = $1::bigint`, [o.id, f]);
+      const r = await AY.pedirAyuda(u, o.num, { reason: '', platos: [{ linea: o.L[0], q: 1, que: 'no_llego', foto: f }] }); if (r.ok) throw new Error('la foto de un reporte de salud sirvió para otra cosa'); return { foto: await foto(u, h) }; });
     await causa('ya hubo otra devolución', 'otra_devolucion', 'Otra', async (u, o) => { const r = await COB.devolverPago({ paymentId: o.pg, centavos: 50, por: 'business', actorId: DU, motivo: 'prueba', idem: `prueba-${crypto.randomUUID()}` }); if (!r.ok) throw new Error(JSON.stringify(r)); });
     await causa('la cuenta está suspendida', 'cuenta', 'Susp', (u) => q(`update users set status = 'suspended', status_until = now() + interval '3 days', status_reason = '{"es":"prueba","en":"test"}' where id = $1::uuid`, [u]));
     await causa('es del equipo del negocio', 'su_negocio', 'Equipo', (u) => q(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'staff', 'active', 'Equipo')`, [B, u]));
@@ -72,6 +77,14 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     console.log('¿Se resolvió?');
     { const u = await nueva('Resuelta'), o = await vende(u); await caso(u, o); const otra = await AM.seResolvio(ana, o.num, true), si = await AM.seResolvio(u, o.num, true), dos = await AM.seResolvio(u, o.num, false); ok(!otra.ok && si.ok && !dos.ok && (await ir(o)).st === 'answered', '«sí», una vez y solo quien pidió', { otra, si, dos });
       const o2 = await vende(u); await caso(u, o2); const n = await AM.seResolvio(u, o2.num, false), d = await ir(o2), cola = await q1(`select count(*)::int as n from queue_items where subject_kind = 'help_request' and subject_id = $1 and status = 'open'`, [d.h]); ok(n.ok && d.st === 'escalated' && cola.n === 1 && d.state === 'done', '«no» la pasa al equipo', { n, d, cola }); }
+
+    { const u = await nueva('Dice que no'), o = await vende(u); PAS.pasarela.devolver = async () => ({ ok: false, codigo: 'red' }); const c = await caso(u, o); await AM.seResolvio(u, o.num, false); PAS.pasarela.devolver = async () => ({ ok: false, codigo: 'charge_already_refunded' });
+      await COB.ejecutarDevolucionPago(c.d.dev, { barrido: true, nadieMira: true }); PAS.pasarela.devolver = falso; const d = await ir(o), al = await espera(() => q1(`select kind from money_alerts where subject_id like '%' || $1 and kind in ('refund_stuck', 'refund_failed')`, [c.d.dev])); ok(d.state === 'failed' && d.st === 'escalated' && !!al, 'si ya la tenía el equipo cuando el banco dijo que no, el equipo de dinero se entera', { d, al }); }
+
+    console.log('Configuración');
+    { const pon = (v) => q(`insert into platform_config (key, value) values ('ayuda_momento_cents', $1::jsonb), ('ayuda_reclamo_dias', $2::jsonb) on conflict (key) do update set value = excluded.value`, v), era = await q(`select key, value from platform_config where key in ('ayuda_momento_cents', 'ayuda_reclamo_dias')`), dias = (o) => q1(`select claim_days as n from instant_refunds where operation_id = $1::bigint`, [o.id]);
+      try { await pon(['100', '5']); CFG.olvidarConfig?.(); await causa('con el tope más bajo, contesta el negocio', 'monto', 'Tope'); await pon(['5000', '5']); CFG.olvidarConfig?.(); const u = await nueva('Cinco'), o = await vende(u), c = await caso(u, o); ok(c.d.state === 'done' && (await dias(o)).n === 5 && (await dias(o1)).n === 14, 'el plazo nuevo vale para las nuevas; las de antes siguen con el suyo', { c, antes: await dias(o1) }); }
+      finally { await q(`delete from platform_config where key in ('ayuda_momento_cents', 'ayuda_reclamo_dias')`); for (const x of era) await q(`insert into platform_config (key, value) values ($1, $2::jsonb)`, [x.key, JSON.stringify(x.value)]); CFG.olvidarConfig?.(); } }
 
     console.log('La base');
     { const e1 = await AD.qAcceso({ sistema: 'prueba' }, `update instant_refunds set amount_cents = 1 where refund_id = $1::bigint`, [c1.d.dev]).catch((x) => x), n = async (a) => (await AD.qAcceso(a, `select count(*)::int as n from instant_refunds`)).rows[0].n; ok(e1?.hint === 'momento_fijo' && (await n({ usuario: ana })) === 0 && (await n({ negocio: B })) === 0 && (await n({ sistema: 'prueba' })) > 0, 'lo decidido no se cambia, y ni la persona ni el negocio leen la tabla', e1?.message); }

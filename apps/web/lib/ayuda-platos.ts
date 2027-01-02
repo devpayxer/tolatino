@@ -2,12 +2,13 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { pasarLoDeAntes } from "./ayuda-de-quien";
-import { candadoTarjeta, decidirAlMomento, mandarAlMomento } from "./ayuda-momento";
+import { alMomentoDelCliente, candadoTarjeta, decidirAlMomento, mandarAlMomento } from "./ayuda-momento";
 import { AYUDA_DE_HOY } from "./de-quien-sql";
 import { pagadoPorLinea, pagadoPorUnidades } from "./ayuda-platos-cuenta";
 import { tapar } from "./compa/tapar";
 import { cfgSql } from "./config";
 import { FOTO_AYUDA_NEGOCIO } from "./fotos-privadas";
+import { totalPagaSql } from "./reparto-comun";
 import { soloLectura } from "./vista-equipo";
 
 /* 1 ene 2027 · Comida, la ayuda plato por plato (docs/diseno/plan/comida-ayuda-motor.md, A1 a A4 y F2; 1513) · Cada plato se pide por su línea del pedido, con qué pasó y cuántos, y el servidor dice
@@ -87,6 +88,11 @@ export async function pedirPorPlatos(userId: string, numero: string, p: PlatosIn
       `select o.id::text, o.business_id as biz, o.city_id as city, ${ABIERTA} as abierta, ${A_TIEMPO} as ok from operations o where o.number = $1 and o.user_id = $2::uuid and o.kind = 'order' for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
     if (!o.abierta) return APAGADA();
+    // El mismo toque otra vez (o desde otro teléfono): la misma solicitud, con el mismo resultado. Si pide otra cosa, ya tiene una.
+    const ya = (await c.query<{ id: string; numero: string; monto: number | null; igual: boolean }>(
+      `select h.id::text, h.number as numero, sum(i.amount_cents)::int as monto, coalesce(jsonb_agg(jsonb_build_array(i.line_id::text, i.qty, i.what) order by i.line_id) filter (where i.id is not null), '[]') = $2::jsonb as igual
+         from help_requests h left join help_request_items i on i.help_id = h.id where h.operation_id = $1::bigint group by h.id`, [o.id, JSON.stringify([...P].sort((a, b) => (BigInt(a.linea) < BigInt(b.linea) ? -1 : 1)).map((x) => [x.linea, x.q, x.que]))])).rows[0];
+    if (ya) return ya.igual ? { ok: true as const, dev: null, ya: ya.id, numero: ya.numero, monto: ya.monto } : no("Ya tienes una solicitud para este pedido.", "You already have a request for this order.");
     if (!o.ok) return no("La ayuda con un pedido se pide hasta 7 días después de recibirlo.", "Order help can be asked up to 7 days after you got it.");
     const L = new Map((await lineasPagadas(c, o.id)).map((l) => [l.id, l])), T: (Plato & { l: LineaPagada; monto: number | null })[] = [];
     for (const x of P) {
@@ -99,10 +105,9 @@ export async function pedirPorPlatos(userId: string, numero: string, p: PlatosIn
     const F = T.map((x) => x.foto).filter((f): f is string => !!f).sort();
     if (F.length && (await c.query(
       `select 1 from media where id = any($1::uuid[]) and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text
-          and not exists (select 1 from rentals r where r.damage_photo = media.id or r.said_photo = media.id) order by id for update`, [F, userId])).rowCount !== F.length) return no("Sube la foto otra vez.", "Upload the photo again.");
+          and not exists (select 1 from rentals r where r.damage_photo = media.id or r.said_photo = media.id) and not foto_de_salud(media.id) order by id for update`, [F, userId])).rowCount !== F.length) return no("Sube la foto otra vez.", "Upload the photo again.");
     const { n, tope } = (await c.query<{ n: number; tope: number }>(`select count(*)::int as n, ${cfgSql("ayuda_tope_dia")} as tope from help_requests where user_id = $1::uuid and created_at > now() - interval '1 day'`, [userId])).rows[0]!;
     if (n >= tope) return no("Abriste muchas solicitudes hoy. Prueba mañana.", "You opened many requests today. Try tomorrow.");
-    if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint`, [o.id])).rowCount) return no("Ya tienes una solicitud para este pedido.", "You already have a request for this order.");
     const motivo = ORDEN.find((m) => T.some((x) => MOTIVO[x.que] === m))!;
     const h = (await c.query<{ id: string; number: string }>(
       `insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, items, wants, body) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, $3, $4::uuid, $5, $6::jsonb, $7, $8)
@@ -114,11 +119,11 @@ export async function pedirPorPlatos(userId: string, numero: string, p: PlatosIn
     }
     const dev = await decidirAlMomento(c, h.id);
     await pasarLoDeAntes(c, o.biz, o.id);
-    return { ok: true as const, dev, numero: h.number, monto: T.some((x) => x.monto !== null) ? T.reduce((a, x) => a + (x.monto ?? 0), 0) : null };
+    return { ok: true as const, dev, ya: null, numero: h.number, monto: T.some((x) => x.monto !== null) ? T.reduce((a, x) => a + (x.monto ?? 0), 0) : null };
   });
   if (!r.ok) return r;
-  const { dev, ...si } = r;
-  return { ...si, alMomento: dev ? await mandarAlMomento(dev) : false };
+  const { dev, ya, ...si } = r;
+  return { ...si, alMomento: ya ? !!(await alMomentoDelCliente(userId, numero)) : dev ? await mandarAlMomento(dev) : false };
 }
 
 /* Los platos de una ayuda, para quien la puede leer: quien pidió, el negocio (solo si la ayuda es suya, sin la foto cuando no le toca) y el equipo con su caso. */
@@ -143,7 +148,7 @@ export async function reciboPorPlato(userId: string, numero: string): Promise<Re
   if (!/^\d{1,12}$/.test(numero)) return null;
   return txAcceso({ usuario: userId }, async (c) => {
     const o = (await c.query<{ id: string; cobrado: number; devuelto: number }>(
-      `select o.id::text, coalesce(p.cobrado, case when o.pay_mode = 'local' then o.total_cents end, 0)::int as cobrado, coalesce(p.devuelto, 0)::int as devuelto
+      `select o.id::text, coalesce(p.cobrado, case when o.pay_mode <> 'app' then ${totalPagaSql("o")} end, 0)::int as cobrado, coalesce(p.devuelto, 0)::int as devuelto
          from operations o left join lateral (select sum(z.amount_cents) as cobrado, sum(z.refunded_cents) as devuelto from payments z where z.operation_id = o.id and z.kind = 'full' and z.status in ('captured', 'partially_refunded', 'refunded')) p on true
         where o.number = $1 and o.user_id = $2::uuid and ${PEDIDO_DEL_DIA}`, [numero, userId])).rows[0];
     if (!o) return null;

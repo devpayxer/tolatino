@@ -127,7 +127,7 @@ export async function devolverLoDeRecoger(op: string): Promise<boolean> {
   await ejecutarDevolucionPago(dev, { barrido: true, nadieMira: true });
   return true;
 }
-const DE_MAS = `s.how = 'retenido' and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents = s.before_cents and s.before_cents > s.pays_cents and o.status in ('confirmed', 'done')`;
+const DE_MAS = `s.how = 'retenido' and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents = s.before_cents and s.before_cents > s.pays_cents and (o.status in ('confirmed', 'done') or (o.status = 'cancelled' and o.cancel_reason = 'no_recogido'))`;
 const deMas = async (c: PoolClient, op: string) => (await c.query<{ pago: string; mas: number }>(`select p.id::text as pago, s.before_cents - s.pays_cents as mas from pickup_switches s join operations o on o.id = s.operation_id join payments p on p.operation_id = o.id where s.operation_id = $1::bigint and ${DE_MAS} limit 1`, [op])).rows[0] ?? null;
 
 export async function barrerRecoger(): Promise<number> {

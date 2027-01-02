@@ -15,10 +15,11 @@ export function devolverAlMomento({ existsSync, falla, sinComent, ultimaFn, read
   const dec = m.slice(m.indexOf("export async function decidirAlMomento("), m.indexOf("export async function mandarAlMomento("));
   if (!/flag_en_ciudad\('comida\.devolver_al_momento', o\.city_id\)`, \[help\]\)\)\.rowCount\) return null;/.test(dec)) no(M, "con el interruptor apagado no sale ninguna");
   if (!dec.includes("idem: `aym-${help}-p${d.pago}`") || !dec.includes("centavos: d.total, por: \"policy\", actorId: null") || /ejecutarDevolucionPago|pasarela/.test(dec)) no(M, "se anota con su llave fija y el monto de la base, y aquí no se llama al banco");
+  if (!causa.includes('or foto_de_salud(g.id)') || !p.includes('and not foto_de_salud(media.id) order by id for update')) no(P, "la foto de un reporte de salud no sirve para otra cosa");
   if (!/await volverAcceso\(c, antes\)/.test(dec)) no(M, "devuelve la declaración de quien pide");
   const pide = p.slice(p.indexOf("export async function pedirPorPlatos("), p.indexOf("export type PlatoAyuda"));
   const o = ["pg_advisory_xact_lock(hashtext('persona:'", "await candadoTarjeta(c, userId, numero);", "for update of p`", "for update of o`", "await decidirAlMomento(c, h.id);", "await pasarLoDeAntes(", "mandarAlMomento(dev)"].map((x) => pide.indexOf(x));
-  if (o.some((x, i) => x < 0 || (i && x < o[i - 1])) || !pide.includes("const { dev, ...si } = r;")) no(P, "persona, tarjeta, cobros, pedido, decidir y, después del commit, mandar; la respuesta solo dice si salió al momento");
+  if (o.some((x, i) => x < 0 || (i && x < o[i - 1])) || !pide.includes("const { dev, ya, ...si } = r;") || !pide.includes("return ya.igual ? { ok: true as const, dev: null, ya: ya.id,")) no(P, "persona, tarjeta, cobros, pedido, decidir y, después del commit, mandar; la respuesta solo dice si salió al momento");
   const cli = m.slice(m.indexOf("export async function alMomentoDelCliente("), m.indexOf("export const salioAlMomento"));
   if (!cli || /\bwhy\b|huella|card_fingerprint/.test(cli)) no(M, "ni la persona ni el negocio leen la causa ni la huella");
   if (!/i\.state in \('pending', 'done', 'fuera'\)`, \[numero, userId\]/.test(cli) || !cli.includes("i.state <> 'no' and ${AYUDA_DE_HOY()}`")) no(M, "cada quien lee lo suyo, y solo lo que salió");

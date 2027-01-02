@@ -1003,7 +1003,7 @@ export type PedidoVista = {
   cupon: { code: string; monto: string } | null; // 9n-21 · cupón para seguidores aplicado
   entrega: { to: { label: string; street: string; apt: string | null; zip: string } | null; drop: DropPref | null; ext: string | null; seguimiento: string | null; llega: string | null } | null;
   // Tarjeta en la app: el estado del dinero (retenido, cobrado, liberado, devuelto) y con qué tarjeta.
-  pago: { estado: string; monto: string; devuelto: string | null; queda: string | null /* lo cobrado menos lo ya devuelto: lo más que puede volver */; tarjeta: string | null } | null;
+  pago: { estado: string; monto: string; devuelto: string | null; queda: string | null /* lo cobrado menos lo ya devuelto: lo más que puede volver */; tarjeta: string | null; otroDevuelto: string | null /* 1517 · lo devuelto sin contar el envío y la propina de un pedido que pasó a recoger: esos ya no están en el total */ } | null;
   repartidor: { nombre: string; llego: boolean } | null; // delivery con el equipo del negocio
   rep9n: { codigo: string | null; foto: string | null; mensajes: { t: string; at: string; de: string | null }[] } | null; // 9n · código del cliente, foto de la entrega, mensajes de quien lo llevó en ese momento
 };
@@ -1067,7 +1067,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       personal: await (await import("./encargos")).leerPersonalizado(o.id, { usuario: userId }) } : null,
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at, de: m.de })) } : null,
-    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, queda: ["captured", "partially_refunded"].includes(pg.st) && pg.amount > pg.refunded ? money(pg.amount - pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
+    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, otroDevuelto: pg.refunded > o.rec_vuelve ? money(pg.refunded - o.rec_vuelve) : null, queda: ["captured", "partially_refunded"].includes(pg.st) && pg.amount > pg.refunded ? money(pg.amount - pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, alConfirmar: o.alConfirmar, zona: o.zona, telefono: o.phone, lat: o.lat, lng: o.lng },
     status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), enviadoDia: o.enviadoDia ? diaLargo(o.enviadoDia)[es ? "es" : "en"] : null, listo: horaO(o.listo), programado: horaO(o.programado),
     respondeHasta: horaO(o.responde), contestaTarde: !!o.tardio, plazo: o.plazo,

@@ -1349,7 +1349,7 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
     await reabrirOtraVez(f.otra, r.id).catch(() => false);
     if (alerta === "stuck" || alerta === "fallida") return true;
   }
-  if (f && AL_MOMENTO.test(r.idem)) { await avisaMomento(r.id); return true; } // 1514 · la contesta el negocio, con plazo nuevo: nadie más tiene que volver a hacerla
+  if (f && AL_MOMENTO.test(r.idem)) { await avisaMomento(r.id); if (await (await import("./ayuda-momento")).volvioAlNegocio(r.id).catch(() => false)) return true; } // 1514 · la contesta el negocio, con plazo nuevo; si no volvió a él, sigue la alerta al equipo
   // Desde el barrido, o en una devolución por política (cancelar a tiempo: la hace el sistema), nadie está mirando la pantalla: el equipo de dinero
   // lo sabe (una vez por devolución).
   if (f && alerta === "stuck") await (await import("./dinero-alertas")).alertar("refund_stuck", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city,

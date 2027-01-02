@@ -249,6 +249,11 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 and not ${PAGO_DE_SILLA("p.operation_id")}
                         and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_otra_persona($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
+    // 1515 · Lo que reclamó, lo que se le contestó y lo que se le repuso. Lo de un dueño anterior no va.
+    L("reclamos", `select o.number as pedido, i.amount_cents as devuelto_al_momento_cents, k.reason as motivo, k.created_at as fecha, k.status as estado, k.outcome as quien_la_paga, k.reply as respuesta, k.decided_at as contestado, p.amount_cents as repuesto_cents,
+                          (select min(z.at) from refund_claim_payout_sends z where z.payout_id = p.id and z.outcome = 'done') as repuesto_el
+                     from refund_claims k join instant_refunds i on i.id = k.instant_id join operations o on o.id = k.operation_id left join refund_claim_payouts p on p.claim_id = k.id
+                    where k.business_id = $1 and not coalesce(operacion_de_dueno_anterior($1, k.operation_id), false) order by k.created_at desc, k.id`),
     L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
                      from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente

@@ -82,7 +82,7 @@ export async function cierreDe(negocio: string, dia: string | null): Promise<{ o
     efectivoDecidido(negocio, d, true),
     // Lo repuesto cuenta el día en que salió la transferencia. Solo el equipo y el sistema leen esas tablas: de aquí salen dos números, y solo de lo suyo de hoy.
     qAcceso<{ n: number; c: number }>({ sistema: "cierre-dia" }, `select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as c from refund_claim_payouts p join operations o on o.id = p.operation_id
-        join lateral (select z.at from refund_claim_payout_sends z where z.payout_id = p.id and z.outcome = 'done' order by z.id limit 1) x on true where p.business_id = $1 and ${MIO} and ${ENTRE("x.at")}`, v),
+        join lateral (select z.at from refund_claim_payout_sends z where z.payout_id = p.id and z.outcome = 'done' order by z.id limit 1) x on true where o.kind = 'order' and ${MIO} and p.business_id = $1 and ${ENTRE("x.at")}`, v),
   ]);
   const p = ped.rows[0]!, t = tar.rows[0]!, r = dev.rows[0]!, tip = tips.rows[0]!.c, x = per.rows[0]!, a = abi.rows[0]!;
   const rep = new Map(efe.map((y) => [y.id, { nombre: y.nombre, cents: y.c }]));

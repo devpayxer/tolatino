@@ -52,7 +52,7 @@ const CAUSA = `select case
       or z.cards && array(select m.card_fingerprint from payment_methods m where m.card_fingerprint is not null and m.user_id::text = any (sus_cuentas(h.user_id)) union select p.card_fingerprint where p.card_fingerprint is not null)) limit 1) b on true
   cross join lateral (select count(*)::int as n, coalesce(sum(t.amount_cents), 0)::int as total, count(*) filter (where t.amount_cents is null)::int as sin_monto, count(*) filter (where t.photo_id is null)::int as sin_foto,
       count(*) filter (where f.id is not null and (f.sha256 is null or f.created_at < o.sent_at or retencion_viva(f.id)
-        or exists (select 1 from media g where g.sha256 = f.sha256 and g.id <> f.id and (g.owner_kind <> 'user' or g.uploaded_by is distinct from f.uploaded_by))))::int as mala_foto
+        or exists (select 1 from media g where g.sha256 = f.sha256 and g.id <> f.id and (g.owner_kind <> 'user' or g.uploaded_by is distinct from f.uploaded_by or foto_de_salud(g.id)))))::int as mala_foto
       from help_request_items t left join media f on f.id = t.photo_id where t.help_id = h.id) i
  where h.id = $1::bigint`;
 
@@ -106,6 +106,9 @@ export async function avisarAlMomento(devolucion: string): Promise<void> {
   else if (x.st === "failed" && x.open) await avisarNegocio(x.biz, "biz_ayuda_vuelve", { cliente, num: x.num, horas: { es: horasTxt(x.h, true), en: horasTxt(x.h, false) } }, { ...o, unaVez: `aym:${devolucion}:no` });
 }
 
+/* ¿La que no salió volvió a alguien que la va a mirar sabiendo que no salió? Si la persona ya la había pasado al equipo, no: lo dice la alerta de dinero. */
+export const volvioAlNegocio = async (devolucion: string): Promise<boolean> => !!(await qAcceso(SISTEMA, `select 1 from instant_refunds i join help_requests h on h.id = i.help_id where i.refund_id = $1::bigint and h.status = 'open'`, [devolucion])).rowCount;
+
 /* Lo que ve la persona: nada si la contesta el negocio; si no, cuánto y en qué va. */
 export type AlMomento = { monto: number; e: "camino" | "hecha" };
 export async function alMomentoDelCliente(userId: string, numero: string): Promise<AlMomento | null> {
@@ -156,7 +159,7 @@ export async function quitarAlMomento(s: Staff, uid: string, motivo: string): Pr
     if (!b) return no("Ya la tenía quitada, o no es de tus ciudades.", "It was already removed, or it is not in your cities.");
     await c.query(
       `insert into instant_blocks (user_id, city_id, cards, reason, created_by)
-       select u.id, u.home_city_id, array(select m.card_fingerprint from payment_methods m where m.user_id::text = any (sus_cuentas(u.id)) and m.card_fingerprint is not null union select i.card_fingerprint from instant_refunds i where i.user_id::text = any (sus_cuentas(u.id)) and i.card_fingerprint is not null), $2, $3::uuid
+       select u.id, u.home_city_id, array(select m.card_fingerprint from payment_methods m where m.user_id::text = any (sus_cuentas(u.id)) and m.card_fingerprint is not null union select i.card_fingerprint from instant_refunds i where i.user_id::text = any (sus_cuentas(u.id)) and i.card_fingerprint is not null union select y.card_fingerprint from payments y where y.user_id::text = any (sus_cuentas(u.id)) and y.card_fingerprint is not null), $2, $3::uuid
          from users u where u.id = $1::uuid`, [uid, t, s.id]);
     await auditar(c, { actor: s.id, action: "ayuda.al_momento.quitar", targetKind: "user", targetId: uid, city: b.city, after: { al_momento: "quitada" }, reason: t });
     return { ok: true as const };
@@ -171,7 +174,7 @@ export async function devolverleAlMomento(s: Staff, uid: string, motivo: string)
     const b = (await c.query<{ city: string }>(
       `select city_id as city from instant_blocks where lifted_at is null and user_id::text = any (sus_cuentas($1::uuid)) and (cardinality($2::text[]) = 0 or city_id = any ($2::text[])) for update`, [uid, s.cities])).rows[0];
     if (!b) return no("No la tenía quitada, o no es de tus ciudades.", "It was not removed, or it is not in your cities.");
-    await c.query(`update instant_blocks set lifted_at = now(), lifted_by = $3::uuid, lifted_reason = $2 where lifted_at is null and user_id::text = any (sus_cuentas($1::uuid))`, [uid, t, s.id]);
+    await c.query(`update instant_blocks set lifted_at = now(), lifted_by = $3::uuid, lifted_reason = $2 where lifted_at is null and user_id::text = any (sus_cuentas($1::uuid)) and (cardinality($4::text[]) = 0 or city_id = any ($4::text[]))`, [uid, t, s.id, s.cities]);
     await auditar(c, { actor: s.id, action: "ayuda.al_momento.devolver", targetKind: "user", targetId: uid, city: b.city, after: { al_momento: "puesta" }, reason: t });
     return { ok: true as const };
   });

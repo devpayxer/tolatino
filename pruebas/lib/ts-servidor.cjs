@@ -132,6 +132,8 @@ function cargar(rel, stubs = {}) {
     // 1 ene · De quién es una ayuda (lib/de-quien-sql.ts): puro texto, la real. Lo que pasa al equipo lo de antes (lib/ayuda-de-quien.ts): aquí no hay nada de antes; lo prueba ayuda-de-su-dueno con la real.
     if (/(^|\/)de-quien-sql$/.test(m)) return cargar('apps/web/lib/de-quien-sql.ts');
     if (/(^|\/)ayuda-de-quien$/.test(m)) return { pasarLoDeAntes: async () => 0 };
+    // 1 ene 2027 · Pasar a recoger (lib/pasar-a-recoger.ts): estas pruebas no tienen ningún pedido que haya cambiado; lo prueba pasar-a-recoger con la real.
+    if (/(^|\/)pasar-a-recoger$/.test(m)) return { devolverLoDeRecoger: async () => false, loExplicaRecoger: async () => false, barrerRecoger: async () => 0 };
     if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
     if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
