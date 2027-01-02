@@ -7,7 +7,7 @@ const bien = require('../lib/alreves-casos.cjs')('terminadoDeSuDueno', [
   [M, "(t.last_from = 'user' or ", '(', 'hilo_sin_contestar'],
   [Q, 'select ${YA_ERA_DE_OTRO()} as si', 'select false as si', 'preguntan lo mismo que las listas'],
   [M, '<> negocio_dueno_al(p_negocio, now()), true)', '<> negocio_dueno_al(p_negocio, now()), false)', 'quién tenía el negocio en ese momento'],
-  [M, 'coalesce(o.done_at, o.cancelled_at, case when o.status_detail = 'sinmarcar' then o.scheduled_at end, o.answered_at, o.respond_by, o.sent_at)', 'o.created_at', 'por la hora en que terminó'],
+  [M, "coalesce(o.done_at, o.cancelled_at, case when o.status_detail = 'sinmarcar' then o.scheduled_at end, o.answered_at, o.respond_by, o.sent_at)", 'o.created_at', 'por la hora en que terminó'],
   [M, "antes_del_dueno(o.business_id, (select max(d.ends_at)", "antes_del_dueno(o.business_id, (select max(d.starts_at)", 'un boleto termina con su fecha'],
   [`${W}/lib/garantia-reclamo.ts`, 'select o.number as numero,', 'select o.number as numero, o.customer_note as nota,', 'nada de quién lo pidió'],
   [`${W}/lib/garantia-reclamo.ts`, 'o.number = $2 and ${YA_ERA_DE_OTRO()} and ${CON_GARANTIA_VIVA}', 'o.number = $2 and ${YA_ERA_DE_OTRO()}', 'con la garantía viva'],
