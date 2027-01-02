@@ -119,3 +119,5 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 **2 ene, 08:18 UTC.** Completa 53261884689 en VERDE. 64cf92b65 entregado a Productos para main y pruebas; detrás, el espacio de la ficha (ccd6a25d7) por vía rápida. 25: 243 de 244 directas en verde y la roja era de la prueba; recorrido hecho; sale en cuanto el hueco esté en main. Para el 26, además: un solo caso de Soporte por pedido y motivo (sesión de la ayuda). Inestables a mirar: beta8f, tx-devolver-queda, urgencia-otra.
 
 **2 ene, 08:56 UTC.** Servido ccd6a25d7 (espacio de la ficha, primera subida por vía rápida desde el 4 dic). Flecha 174f557d7 aprobada: al 25 si aún no salió, si no al 26.
+
+**2 ene, 09:00 UTC.** Hora de cada ciudad: 26116fc aprobado para el 26; añadido corto en marcha (sigla en correos y avisos). Aviso a Integración: plazo-citas-ui puede salir roja en el 25; el arreglo de la prueba está en ese commit.
