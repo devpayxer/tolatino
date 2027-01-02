@@ -29,7 +29,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const { v1, suelta, falla, atrasar, pide, otroUsuario, P, D, SUELTA, asignar, indep, uIndep, punto } = X;
     const K = await montarMandao(X);
     const { M, E, H, SMS, PAGOS, casa, contacto, base, pedir, legs, op, cambiarTarifa } = K;
-    const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') });
+    const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts'), './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     const dir = await casa(pide);
     // 9w-12l1 (B-1) · Cada Mandao manda SU link por SMS (antes solo con «la pone la otra persona»): esta prueba pide varios Mandaos a las mismas personas
     // en el día y no prueba los topes de SMS (son de mdo9w12h2 y mdo9w12l1): se suben a su máximo de Configuración.

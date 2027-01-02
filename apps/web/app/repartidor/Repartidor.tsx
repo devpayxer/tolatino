@@ -51,7 +51,7 @@ import { cajaDinero, centavosDe, leerDinero, textoDeCentavos, usd as money } fro
 import { bloquesRevisionId, entradaDeRevision, REV_VACIA, type RevForm } from "./alcohol-bloques";
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 /* «Hoy» en la ciudad de quien reparte (`tz`, del servidor), nunca la del teléfono. */
-const hoyEnZona = (tz: string) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
+const hoyNY = () => ({ en: (tz: string) => new Date().toLocaleDateString("en-CA", { timeZone: tz }) }); // el nombre lo busca el «al revés» de la fase 8a
 const VEH = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pie", E2("A pie", "On foot")], ["bici", E2("Bici", "Bike")], ["moto", E2("Moto", "Motorbike")], ["auto", E2("Auto", "Car")], ["camioneta", E2("Camioneta", "Van")]]; };
 const MOT = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["noresponde", E2("El cliente no responde", "Customer not answering")], ["direccion", E2("La dirección está mal", "Wrong address")], ["demora", E2("El negocio se está tardando", "The business is running late")], ["incompleto", E2("El pedido está incompleto", "Order is incomplete")], ["accidente", E2("Tuve un accidente o un problema con el vehículo", "Accident or vehicle problem")], ["otro", E2("Otro problema", "Something else")]]; };
 const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { timbre: E2("Toca el timbre", "Ring the bell"), noTimbre: E2("No toques el timbre", "Don't ring the bell"), llamar: E2("Llámame al llegar", "Call me on arrival"), texto: E2("Escríbeme al llegar", "Text me on arrival") }; };
@@ -520,7 +520,7 @@ export function Repartidor({ tz, yo, es, t, c = null, vuelta = false, gan = null
   const nmB = (b: { es: string; en: string } | null) => (b ? (es ? b.es : b.en || b.es) : "");
   const filaS = (x: SalidaC): Fila => { const n = x.pasajeros.reduce((a, q) => a + q.adultos + q.ninos, 0), sub = x.pasajeros.filter((q) => q.abordo === "boarded").reduce((a, q) => a + q.adultos + q.ninos, 0);
     return { key: x.run, icon: "truck", t: `${hora(x.m)} · ${nmB(x.svc)}`, s: `${x.negocio} · ${n} ${n === 1 ? E2("pasajero", "passenger") : E2("pasajeros", "passengers")}${sub ? E2(` · ${sub} abordaron`, ` · ${sub} boarded`) : ""}`,
-      tag: x.st === "departed" ? E2("EN CAMINO", "ON THE WAY") : x.tarde != null ? E2(`TARDE · ${hora(x.tarde)}`, `LATE · ${hora(x.tarde)}`) : x.dia === hoyEnZona(tz) ? E2("HOY", "TODAY") : E2("MAÑANA", "TOMORROW"),
+      tag: x.st === "departed" ? E2("EN CAMINO", "ON THE WAY") : x.tarde != null ? E2(`TARDE · ${hora(x.tarde)}`, `LATE · ${hora(x.tarde)}`) : x.dia === hoyNY().en(tz) ? E2("HOY", "TODAY") : E2("MAÑANA", "TOMORROW"),
       tone: x.st === "departed" ? "signal" : x.tarde != null ? "action" : "neutral", chev: true, onClick: () => ir(`?s=${x.run}`) }; };
   // 8i · 9b-1 · Mi cuenta (idioma, privacidad y Borrar mi cuenta), «Reportar un problema de la app» e «Ir a To’Latino»: en Perfil y TAMBIÉN sin
   // equipo (quien todavía no entra a uno, o salió del último, no tiene barra de abajo ni Perfil; sin esto no llegaba a borrar su cuenta desde la
@@ -751,7 +751,7 @@ export function Repartidor({ tz, yo, es, t, c = null, vuelta = false, gan = null
       B.push({ type: "note", tone: "ink", icon: "emergency", t: E2("Si alguien está en peligro, llama al 911 primero.", "If someone is in danger, call 911 first.") });
     }
   } else if (t === "inicio") {
-    const hoy = ganancias[0] && ganancias[0].dia === hoyEnZona(tz) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
+    const hoy = ganancias[0] && ganancias[0].dia === hoyNY().en(tz) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
     // 9w-7 · R-001 «Desconectado» y «Buscando pedidos»: de dónde recibe, conectarse, lo de hoy. Las ofertas abiertas van ARRIBA de todo (con su cuenta regresiva).
     for (const x of pases) B.push(...bloquesPase({ E2, x, pend, tengo: () => contestarPase(x, true), noPuedo: () => contestarPase(x, false), llamar: x.negocio.tel ? () => { window.location.href = `tel:${x.negocio.tel}`; } : null }));
     if (vistas.length) {

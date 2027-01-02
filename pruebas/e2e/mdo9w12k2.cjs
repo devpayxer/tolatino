@@ -21,7 +21,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const { v1, suelta, falla, atrasar, pide, P, D, asignar, indep, uIndep, punto } = X;
     const K = await montarMandao(X);
     const { M, MB, E, H, PAGOS, AVISOS, ALERTAS, CERRADAS, casa, contacto, base, pedir, legs, op } = K;
-    const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') });
+    const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts'), './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     const VU = cargar('apps/web/lib/mandao-vuelta.ts', { './db': X.B });
     const dir = await casa(pide);
     const cfg = (k, v) => suelta(`insert into platform_config (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value`, [k, JSON.stringify(v)]);

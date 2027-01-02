@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
     // Si el barrido ya no la suelta («trabada»), dice lo de lo retenido: el equipo lo revisa (hay alerta), no «en unos minutos».
     const vu = s?.estado === "sin_repartidor" && s.vuelta && !s.retenido ? await vueltaRetenida(u.id, n) : null, soltando = vu === "soltando";
     const vacio = await inicio(u.id, loc.c.id, loc.c.name, loc.c.tz);
-    return <Mandao es={lang === "es"} nombre={u.first_name} inicio={vacio} seguir={s ? vistaSeg(vu === "trabada" ? { ...s, retenido: true } : s, e, { mandao: [], llamar, soltando, zonas: { tz: e?.tz ?? loc.c.tz, yo: await zonaDePersona(u.id) } }) : null} noExiste={!s} />;
+    return <Mandao es={lang === "es"} nombre={u.first_name} inicio={vacio} seguir={s ? vistaSeg(vu === "trabada" ? { ...s, retenido: true } : s, e, { mandao: [], zonas: { tz: e?.tz ?? loc.c.tz, yo: await zonaDePersona(u.id) }, llamar, soltando }) : null} noExiste={!s} />;
   }
   const antes = typeof sp.antes === "string" ? sp.antes.slice(0, 200) : null;
   return <Mandao es={lang === "es"} nombre={u.first_name} inicio={await inicio(u.id, loc.c.id, loc.c.name, loc.c.tz, antes)} seguir={null} noExiste={false} />;
