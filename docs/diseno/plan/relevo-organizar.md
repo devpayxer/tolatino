@@ -104,4 +104,4 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 
 **2 ene, 05:55 UTC.** Motor de la ayuda de Comida terminado: a8f0983, migraciones 1513–1519, aprobado y pasado a Integración (25), conectar, panel y hora. El 25 ya no espera a nadie; sale después de hidratado y del espacio de la ficha.
 
-**2 ene, 06:00 UTC.** Panel de Comida cerrado en 3f41364; solo le falta juntar a8f0983 (sha final al 26). La sesión de la ayuda sigue con `claude/carril-mensajes-del-dueno` (mensajes con la regla OC), también al 26. Conectar A: entrega prevista hacia las 07:30. Los 8 casos del panel (quién viene, calificaciones) van en una sesión nueva cuando esté conectar B.
+**2 ene, 06:00 UTC.** Panel de Comida cerrado en 3f41364; solo le falta juntar a8f0983 (sha final al 26). La sesión de la ayuda sigue en `claude/carril-comida-ayuda`, encima de a8f0983 (mensajes con la regla OC), también al 26; el 25 toma a8f0983 por sha, no la punta. Conectar A: entrega prevista hacia las 07:30. Los 8 casos del panel (quién viene, calificaciones) van en una sesión nueva cuando esté conectar B.
