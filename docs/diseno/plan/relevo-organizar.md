@@ -121,3 +121,5 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 **2 ene, 08:56 UTC.** Servido ccd6a25d7 (espacio de la ficha, primera subida por vía rápida desde el 4 dic). Flecha 174f557d7 aprobada: al 25 si aún no salió, si no al 26.
 
 **2 ene, 09:00 UTC.** Hora de cada ciudad: 26116fc aprobado para el 26; añadido corto en marcha (sigla en correos y avisos). Aviso a Integración: plazo-citas-ui puede salir roja en el 25; el arreglo de la prueba está en ese commit.
+
+**2 ene, 09:56 UTC.** Hora de cada ciudad cerrada: 947dd90 (26). El 26: hora, panel + mensajes + Soporte (sha de la ayuda hacia las 11:10), enlaces d87e2c050, y conectar A si llega a tiempo. La flecha entró en el 25.
