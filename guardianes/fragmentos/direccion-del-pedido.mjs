@@ -15,7 +15,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   if (!existsSync(L)) return falla(G, L, 0, "falta el lugar único de la regla");
   const l = sinComent(L), DIA = "${o}.status = 'done' and ${o}.done_at > now() - interval '24 hours'";
   if (!l.includes("const UN_DIA_MAS = (o: string) => `" + DIA + "`;")) falla(G, L, 0, "entregado se ve un día más, no más (24 horas desde done_at)");
-  if (!l.includes("`coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`"))
+  if (!l.includes("`coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}) or (${o}.status = 'done' and exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and ${AYUDA_DE_HOY(\"hr\")} and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours')))), false)`"))
     falla(G, L, 0, "VE_AL_CLIENTE: aceptado, un día más, o con una ayuda sin contestar (un día más tras contestarla); un nulo es «no»");
   if (!l.includes("export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;")) falla(G, L, 0, "VE_LA_CASA: aceptado y un día más; un nulo es «no»");
   if (!l.includes("`case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`"))
@@ -24,7 +24,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   for (const [t, m] of [
     ["${o}.status in ('pending', 'change_proposed') or (${enMarcha}) or (${UN_DIA_MAS(o)}) or (${SIN_PAGAR(o)}), false) or ${CASO_ABIERTO(o)}`;", "sin contestar, en marcha, un día más, sin pagar o con un caso abierto; un nulo es «no»"],
     ["`${o}.status = 'done' and ${o}.local_paid = 'unpaid' and ${o}.done_at > now() - interval '30 days'`", "lo que el negocio anotó sin pagar, hasta 30 días"],
-    ["hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and dp.status in ('needs_response', 'under_review'))`", "una ayuda abierta (un día más tras contestarla) o una disputa sin cerrar"],
+    ["hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and ${DISPUTA_DE_HOY(\"dp\", o)} and dp.status in ('needs_response', 'under_review'))`", "una ayuda abierta (un día más tras contestarla) o una disputa sin cerrar"],
     ["export const VE_LA_NOTA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed'`)})`;", "en marcha es confirmado"],
     ["export const VE_LA_NOTA_FECHA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed' and ${o}.scheduled_at > now() - interval '48 hours'`)})`;", "lo que nadie cierra, hasta dos días después de su hora"],
   ]) if (!l.includes(t)) falla(G, L, 0, `VE_LA_NOTA: ${m}`);
@@ -39,7 +39,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   const rs = sinComent(RS);
   if (!rs.includes('const NOTA = soloLectura() ? "false" : VE_LA_NOTA_FECHA("o");') || !rs.includes("case when ${NOTA} then o.customer_note end as nota,")) falla(G, RS, 0, "la nota de una mesa sale al restaurante solo con VE_LA_NOTA_FECHA (la lista)");
   if (!/const lee = !soloLectura\(\) && !!\(await qAcceso\(\{ negocio \}, `select 1 [^`]*and \$\{VE_LA_NOTA_FECHA\("o"\)\}`/.test(rs) || !rs.includes("...(lee ? {} : { nota: null, occ: null, needs: [], otro: null })")) falla(G, RS, 0, "la nota de una mesa sale al restaurante solo con VE_LA_NOTA_FECHA (el detalle)");
-  if (!sinComent("apps/web/lib/datos/exportar.ts").includes('case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente')) falla(G, "apps/web/lib/datos/exportar.ts", 0, "el archivo del negocio lleva la nota de la persona solo con VE_LA_NOTA");
+  if (!sinComent("apps/web/lib/datos/exportar.ts").includes('case when not ${YA_ERA_DE_OTRO()} and not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente')) falla(G, "apps/web/lib/datos/exportar.ts", 0, "el archivo del negocio lleva la nota de la persona solo con VE_LA_NOTA");
   if (!/pedidoNegocio\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a pedidoNegocio que es la vista de solo lectura del equipo");
   // (4)
   for (const f of ["pedir", "mercado", "apartados", "evento-privado", "rentas", "reservas", "correo/recibos", "citas", "fiestas-reservas", "noche-reservas", "viajes", "inscripciones"].map((x) => `apps/web/lib/${x}.ts`)) {

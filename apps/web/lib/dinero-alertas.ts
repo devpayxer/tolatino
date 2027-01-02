@@ -221,6 +221,7 @@ export async function alertarOtroMonto(tabla: "payments" | "sponsorships" | "eve
 export async function alertarOtroMontoPago(pid: string, pedido: number, cobrado: number | null | undefined): Promise<void> {
   if (cobrado == null || cobrado === pedido) return;
   try {
+    if (await (await import("./pasar-a-recoger")).loExplicaRecoger(pid, cobrado)) return; // 1517 · lo de más ya vuelve solo
     const p = (await qAcceso<{ num: string | null; biz: string | null; city: string | null }>({ sistema: "dinero-alertas" }, 
       `select o.number as num, p.business_id as biz, p.city_id as city from payments p left join operations o on o.id = p.operation_id where p.id = $1::bigint`, [pid])).rows[0];
     await alertarOtroMonto("payments", pid, pedido, cobrado, { negocio: p?.biz ?? null, ciudad: p?.city ?? null,

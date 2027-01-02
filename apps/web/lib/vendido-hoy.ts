@@ -2,6 +2,7 @@ import "server-only";
 import { qAcceso } from "./acceso-db";
 import { DETENIDO_SQL } from "./ayuda-etapa";
 import { DEV_NEGOCIO } from "./cobros";
+import { recogerQuitaSql } from "./reparto-comun";
 
 /* 23 dic (revisión de Comida: dinero-4 y admin-avisos-2) · «Vendido hoy», una sola cuenta para todo negocio, con pedidos o con citas.
    Entra lo que se CERRÓ hoy, en la hora de su ciudad: el pedido entregado o recogido y la cita o visita terminada, con su total final (lo cobrado en la app si fue más, por un extra).
@@ -22,7 +23,7 @@ const SUYO = "(not (select negocio_tuvo_otro_dueno($1)) or not coalesce(operacio
 /* S-104 y S-134 · Un depósito detenido todavía no es una venta (la regla entera, en ayuda-etapa › DETENIDO_SQL). */
 export const VENDIDO_SQL = `
   select coalesce(sum(greatest(0, x.total - x.dev - case when x.pagado > 0 then round(x.cargos::numeric * greatest(0, x.pagado - x.dev) / x.pagado) else x.cargos end)), 0)::int as cents, count(*)::int as n
-    from (select case when ${SIN_VENTA} or o.status = 'cancelled' then p.pagado when o.status_detail = 'devuelto' and p.pagado = 0 then greatest(0, o.total_cents - ${ALCOHOL_NO_COBRADO}) else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
+    from (select case when ${SIN_VENTA} or o.status = 'cancelled' then p.pagado when o.status_detail = 'devuelto' and p.pagado = 0 then greatest(0, o.total_cents - ${ALCOHOL_NO_COBRADO}) else greatest(o.total_cents - ${recogerQuitaSql("o")}, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
             from operations o join cities c on c.id = o.city_id
             cross join lateral (select coalesce(sum(y.amount_cents), 0)::int as pagado,
                                        coalesce(sum(${DEV_NEGOCIO("y")}), 0)::int as dev

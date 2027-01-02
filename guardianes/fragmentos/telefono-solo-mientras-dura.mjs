@@ -52,6 +52,7 @@ const OTROS = new Set([
   "apps/web/app/(app)/publica/acciones.ts",
   "apps/web/lib/retencion-legal.ts", // S-36 · copia cifrada para la conservación legal; ningún negocio la lee
   "apps/web/lib/fiestas-dia.ts", // FI-1a · «Llamar al cliente» el día de la fiesta: solo mientras dura (puedeEl().llamar, comprobado abajo) y queda en el historial
+  "apps/web/lib/salud-pedido.ts", // 1516 · el equipo llama a quien reportó algo de salud, con el caso abierto con motivo; ningún negocio lo lee (guardián saludSoloDelEquipo)
   "apps/web/lib/no-pude-entrar.ts", // 24 dic · «Llamar» desde una visita: solo con VE_TELEFONO (comprobado abajo), y queda en el historial
 ]);
 export function telefonoSoloMientrasDura({ falla, sinComent, archivos }) {

@@ -7,6 +7,7 @@ import { NUEVE } from "./dieta";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { notaLinea } from "./nota-linea";
 import { soloLectura } from "./vista-equipo";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 
 /* C-6, pieza 7 (docs/diseno/plan/c6-menu-y-alergias.md, reglas 12 y 13; base 0855) · La petición de alergia de un pedido: un dato de salud. ÚNICO archivo de la app que lee o escribe
    operation_allergies (además de exportar, purgar y retener, que van por el mapa de datos). La ven el cliente, quien atiende pedidos en ese negocio y el equipo con un caso abierto;
@@ -81,7 +82,7 @@ export async function peticionDe(opId: string, l: LectorAlergia): Promise<Petici
   } else if ("negocio" in l) {
     if (soloLectura() || !uuidONulo(l.persona)) return null;
     f = (await qAcceso<Fila>({ negocio: l.negocio },
-      `select ${COLS} from operation_allergies a join operations o on o.id = a.operation_id where a.operation_id = $1::bigint and o.business_id = $2 and atiende_pedidos(o.business_id, $3::uuid)`, [op, l.negocio, l.persona])).rows[0];
+      `select ${COLS} from operation_allergies a join operations o on o.id = a.operation_id where a.operation_id = $1::bigint and not ${YA_ERA_DE_OTRO("o.id", "$2")} and o.business_id = $2 and atiende_pedidos(o.business_id, $3::uuid)`, [op, l.negocio, l.persona])).rows[0];
   } else {
     if (!uuidONulo(l.equipo)) return null;
     f = (await qAcceso<Fila>({ equipo: l.equipo },

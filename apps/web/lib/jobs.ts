@@ -1,3 +1,4 @@
+import { DE_ANTES } from "./de-quien-sql";
 import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 import "server-only";
@@ -159,6 +160,8 @@ export type VacPanel = Awaited<ReturnType<typeof vacantesPanel>>;
 export type AppPanel = { id: string; number: string; name: string; phone: string | null; vencida: boolean; exp: Exp; days: number[]; langs: string[]; note: string | null; st: EstApp; iv: string | null; ivOk: boolean; at: string };
 const APP_SQL = `a.id::text, a.number, ${SOLICITANTE_SQL}, a.experience as exp, a.days, a.languages as langs, ${ESTADO_SOL} as st,
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
+/* Una solicitud que ya se cerró (o de una vacante que ya no busca a nadie) cuando el negocio era de otra persona. La que sigue viva es de quien lo tiene hoy. */
+const SOL_DE_ANTES = (neg: string) => `((a.status not in ('sent', 'seen', 'contact', 'interview') and ${DE_ANTES("coalesce(a.answered_at, a.withdrawn_at, a.created_at)", neg)}) or (j.status not in ('live', 'paused') and ${DE_ANTES("coalesce(j.filled_at, a.created_at)", neg)}))`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
   const lang = await lenguaDe();
@@ -167,7 +170,7 @@ export async function vacantePanel(negocio: string, id: string) {
        from job_postings j join cities ci on ci.id = j.city_id where j.business_id = $1 and j.id = $2::bigint and j.status <> 'removed'`, [negocio, id])).rows[0];
   if (!j) return null;
   const [apps, ivDias] = await Promise.all([
-    db().query<AppPanel & { contratada: boolean }>(`select ${APP_SQL} from job_applications a join job_postings j on j.id = a.job_id where a.job_id = $1::bigint order by a.id desc limit 200`, [id]),
+    db().query<AppPanel & { contratada: boolean }>(`select ${APP_SQL} from job_applications a join job_postings j on j.id = a.job_id where a.job_id = $1::bigint and not ${SOL_DE_ANTES("$2")} order by a.id desc limit 200`, [id, negocio]),
     diasEntrevista(db(), negocio, j.tz),
   ]);
   return { ...j, solicitudes: apps.rows.map((a) => { const x = paraNegocio(a); return { ...x, phone: x.phone && telBonito(x.phone) }; }), ivDias };
@@ -177,14 +180,14 @@ export type VacPanelDet = NonNullable<Awaited<ReturnType<typeof vacantePanel>>>;
 /* Abrir una solicitud nueva la marca «vista» (la persona lo ve en su estado). */
 export async function verSolicitud(negocio: string, appId: string) {
   if (!/^\d{1,18}$/.test(appId)) return;
-  await db().query(`update job_applications set status = 'seen', seen_at = now(), updated_at = now() where id = $1::bigint and business_id = $2 and status = 'sent'`, [appId, negocio]);
+  await db().query(`update job_applications a set status = 'seen', seen_at = now(), updated_at = now() from job_postings j where j.id = a.job_id and a.id = $1::bigint and a.business_id = $2 and a.status = 'sent' and not ${SOL_DE_ANTES("$2")}`, [appId, negocio]);
 }
 
 /* Hoy: solicitudes nuevas. */
 export async function solicitudesNuevas(negocio: string) {
   return (await db().query<{ id: string; job: string; name: string; phone: string | null; note: string | null; vencida: boolean; contratada: boolean; title: Bi; at: string }>(
     `select a.id::text, a.job_id::text as job, ${SOLICITANTE_SQL}, j.title, to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-       from job_applications a join job_postings j on j.id = a.job_id where a.business_id = $1 and a.status = 'sent' order by a.id desc limit 6`, [negocio])).rows
+       from job_applications a join job_postings j on j.id = a.job_id where a.business_id = $1 and a.status = 'sent' and not ${SOL_DE_ANTES("$1")} order by a.id desc limit 6`, [negocio])).rows
     .map((a) => { const { id, job, name, title, at } = paraNegocio(a); return { id, job, name, title, at }; });
 }
 

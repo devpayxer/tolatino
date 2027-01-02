@@ -1,4 +1,5 @@
 import "server-only";
+import { yaEraDeOtro } from "./de-quien";
 import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
@@ -1126,6 +1127,7 @@ export type InscDetalle = InscVista & { tapada: boolean; dicho: string | null /*
 export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
   if (!NUM_I.test(numero)) return null;
   await vencerInsc({ negocio, numero });
+  if (await yaEraDeOtro(negocio, numero)) return null;
   const o = await leerInscComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const v = await vista(o, false);
