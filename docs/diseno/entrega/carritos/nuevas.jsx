@@ -1,7 +1,8 @@
-/* OB: «Tus carritos» y «Sin terminar». Todo con piezas del modelo aprobado; lo único dibujado de nuevo es el ícono de carrito. */
+/* OB: «Tus carritos» y «Sin terminar». Todo con piezas del modelo aprobado: la cabecera usa su bolsa (el juego de línea no trae carrito). */
 import React, { useEffect, useRef } from 'react';
-import { Ic, Img, Hoja, Ata, neg, $$, subt } from './app.jsx';
-import { Ren } from './cuenta.jsx';
+import { Ic, Img, Hoja, Ata, neg, $$, subt, ancho } from './app.jsx';
+import CARRITO from './cart.gen.js';
+import { Ren, Pil } from './cuenta.jsx';
 import { ev } from './even.js';
 
 /* ---------- Lo de ejemplo ---------- */
@@ -44,7 +45,7 @@ export const activa = (x, id) => { const c = x.carros.find((y) => y.neg === id);
 
 export function Icono({ a }) {
   const n = carritos(a.s).length; if (!hay(a.s)) return null;
-  return <button className="red cam" onClick={() => a.r.v !== 'carritos' && a.ve('carritos')} aria-label={n ? `Tus carritos, ${n}` : 'Tus carritos'}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2.2l2.3 11h10l2.5-8H6M9 19.5v.01M17 19.5v.01" /></svg>{n > 0 && <i>{n}</i>}</button>;
+  return <button className="red cam" onClick={() => (ancho() ? a.abre('carritosh') : a.r.v !== 'carritos' && a.ve('carritos'))} aria-label={n ? `Tus carritos, ${n}` : 'Tus carritos'}><Ic n="bolsa" />{n > 0 && <i>{n}</i>}</button>;
 }
 
 const abrePend = (a, p) => {
@@ -67,7 +68,7 @@ function Carrito({ a, c }) {
     a.p((x) => (c.it ? { bol: null } : x.neg === c.neg ? { carro: [] } : { carros: x.carros.filter((y) => y.neg !== c.neg) }));
     a.avisa(`Borraste el carrito de ${n.n}`, 'Deshacer', () => a.p((x) => (c.it ? { bol: c } : { carros: [...x.carros.filter((y) => y.neg !== c.neg), { neg: c.neg, carro: c.carro, t: c.t }] })));
   };
-  return <div className="ob-uno"><article className="renc"><button className="rct" onClick={() => sigue(a, c)}><Img n={n.f} /><span><b>{n.n}</b><small>{l.map((x) => (x.q > 1 ? `${x.q} ` : '') + x.p.n).join(', ')}</small>
+  return <div className="ob-uno"><article className="renc"><button className="rct" onClick={() => sigue(a, c)}><Img n={n.f} /><span>{ago && <Pil c="ro">Agotado</Pil>}<b>{n.n}</b><small>{l.map((x) => (x.q > 1 ? `${x.q} ` : '') + x.p.n).join(', ')}</small>
     <small className={no ? 'cer' : n.ab ? 'abi' : 'cer'}>{no ? 'Ya no recibe pedidos en To’Latino' : n.ab ? 'Abierto, c' + n.h.slice(1) : 'Cerrado, a' + n.h.slice(1)}</small></span><Ic n="sig" s={20} /></button>
     {!no && <div className="kv"><span>{`Subtotal, ${pal}`}</span><b>{$$(total)}</b></div>}
     {ago && <p className="err">{`Se agotó: ${ago.p.n}. No cuenta en el subtotal.`}</p>}
@@ -78,13 +79,20 @@ function Pendiente({ a, p }) {
   const borra = () => { a.p((x) => ({ pend: x.pend.filter((y) => y.k !== p.k) })); a.avisa(`Borraste lo de ${nombre(p)}`, 'Deshacer', () => a.p((x) => ({ pend: [...x.pend.filter((y) => y.k !== p.k), p] }))); };
   return <Ren img={foto(p)} t={nombre(p)} d={TIT[p.ty]} d2={p.d} al={() => abrePend(a, p)}><button className="b1" onClick={() => abrePend(a, p)}>Terminar</button><button className="b2" onClick={borra}>Borrar</button></Ren>;
 }
-export function Carritos({ a }) {
+export function Carritos({ a, panel }) {
+  const cab = (t) => (panel ? null : <Ata a={a} t={t} />), cl = panel ? 'ob-lista' : 'pag ob-lista';
   const cs = carritos(a.s), ps = [...a.s.pend].sort((x, y) => y.t - x.t);
-  if (!cs.length && !ps.length) return <div className="pag ob-lista"><Ata a={a} t="Tus carritos" /><div className="nada"><Img n="k-pedidos" /><h2>No tienes nada empezado</h2><p>Lo que agregues o dejes a medias te espera aquí.</p><button className="gde" onClick={() => a.tab('cats')}>Ver negocios</button></div></div>;
-  return <div className="pag ob-lista"><Ata a={a} t={cs.length ? 'Tus carritos' : 'Sin terminar'} />
+  if (!cs.length && !ps.length) return <div className={cl}>{cab('Tus carritos')}<div className="nada"><svg className="ob-dib" viewBox="0 0 192 192" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CARRITO }} /><h2>No tienes nada empezado</h2><p>Lo que agregues o dejes a medias te espera aquí.</p><button className="gde" onClick={() => a.tab('cats')}>Ver negocios</button></div></div>;
+  return <div className={cl}>{cab(cs.length ? 'Tus carritos' : 'Sin terminar')}
     {cs.length > 0 && <><p className="gris">Cada negocio se paga por separado. Los carritos se guardan 7 días.</p>{cs.map((c) => <Carrito key={c.neg} a={a} c={c} />)}</>}
     {ps.length > 0 && <>{cs.length > 0 && <h2>Sin terminar</h2>}<p className="gris">No está apartado. Al abrir ves lo que queda libre.</p>{ps.map((p) => <Pendiente key={p.k} a={a} p={p} />)}</>}
   </div>;
+}
+
+/* En computadora: el panel de la derecha que ya tiene «Limpio», sin salir de la página */
+export function Panel({ a, cerrar }) {
+  const sal = (f) => (...x) => { cerrar(); f(...x); }, b = { ...a, ve: sal(a.ve), tab: sal(a.tab) };
+  return <Hoja t={carritos(a.s).length || !a.s.pend.length ? 'Tus carritos' : 'Sin terminar'} cerrar={cerrar} lado><Carritos a={b} panel /></Hoja>;
 }
 
 /* ---------- El recordatorio: lo último que dejó ---------- */

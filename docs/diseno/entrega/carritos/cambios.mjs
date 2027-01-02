@@ -6,8 +6,10 @@ export const CAMBIOS = {
   ],
   'app.jsx': [
     ["import * as Es from './esp.jsx';", "import * as Es from './esp.jsx';\nimport * as N from './nuevas.jsx';"],
+    ['function Hoja({ t, cerrar, pie, children, atras })', 'function Hoja({ t, cerrar, pie, children, atras, lado })'],
+    ['<div className="velo" onClick', "<div className={'velo' + (lado ? ' k7v' : '')} onClick"],
     ['const PAGS = { inicio: Inicio,', 'const PAGS = { carritos: N.Carritos, inicio: Inicio,'],
-    ['propina: G.Propina,', 'propina: G.Propina, estados: N.Selector,'],
+    ['propina: G.Propina,', 'propina: G.Propina, estados: N.Selector, carritosh: N.Panel,'],
     ['if (a.s.carro.length && a.s.neg !== n.id && !limpia) return sc(true); ', ''],
     /* Fallo del modelo aprobado: «dura» local tapa a la función y la hoja de cita sin servicio se queda en blanco */
     ['const dura = min >= 60', 'const durac = min >= 60'], ['<small>{dura}. {tot', '<small>{durac}. {tot'],

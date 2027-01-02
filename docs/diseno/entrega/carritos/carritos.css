@@ -14,6 +14,6 @@
 /* OB: tus carritos. Lo demás son las piezas del modelo (.renc, .pil, .anun, .nada, .gde). */
 .renc .rct>img{object-fit:cover}.ob-uno small.abi,.ob-uno small.cer{font-weight:600}.ob-uno .kv{padding:10px 0 2px}.ob-uno .err{margin:8px 0 0}
 .recu{background:var(--s);margin:18px 0 0;padding:8px 4px 8px 8px}.recu>button:first-child{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:52px}.recu img{width:52px;height:52px;border-radius:14px;object-fit:cover;flex:none}.recu span{flex:1;min-width:0}.recu small{line-height:1.3}
-.lado .gde.bar+h2{margin-top:26px}.ob-lista{max-width:720px}.ob-lista h2{margin:28px 0 4px}.recu+*{margin-top:12px}
+.lado .gde.bar+h2{margin-top:26px}.ob-dib{width:150px;height:150px}.ob-lista{max-width:720px}.ob-lista h2{margin:28px 0 4px}.recu+*{margin-top:12px}
 @media(max-width:413px){.topd{gap:2px;padding-left:12px;padding-right:12px}.entb{padding:0 12px}.logo{gap:6px;font-size:21px}.logo svg{width:24px;height:24px}}
 @media(max-width:374px){.logo{font-size:19px}.logo svg{width:22px;height:22px}}

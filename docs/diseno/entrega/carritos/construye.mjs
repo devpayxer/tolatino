@@ -9,6 +9,9 @@ const { build } = createRequire(path.join(H, 'x.js'))('esbuild');
 fs.rmSync(src, { recursive: true, force: true }); fs.mkdirSync(src, { recursive: true }); fs.mkdirSync(S, { recursive: true });
 for (const d of [path.join(aqui, '../cliente-limpio'), aqui]) for (const f of fs.readdirSync(d)) if (!/\.(md|mjs)$/.test(f)) fs.copyFileSync(path.join(d, f), path.join(src, f));
 fs.writeFileSync(path.join(src, 'img.gen.js'), 'export default globalThis.IMGS;\n');
+/* La ilustración «cart» (Creattie, ya en el repo): se lee de packages/ui, no se copia */
+const dib = fs.readFileSync(path.join(aqui, '../../../../packages/ui/src/core/iconos-categoria-datos.ts'), 'utf8').match(/^ *"cart": ("(?:[^"\\]|\\.)*")/m);
+fs.writeFileSync(path.join(src, 'cart.gen.js'), `export default ${dib[1]};\n`);
 const LOGO = fs.readFileSync(path.join(aqui, 'logo.txt'), 'utf8').trim();
 for (const [f, L] of Object.entries(CAMBIOS)) {
   const p = path.join(src, f); let s = fs.readFileSync(p, 'utf8');
