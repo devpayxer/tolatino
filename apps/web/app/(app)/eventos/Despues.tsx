@@ -27,7 +27,7 @@ const nuevaClave = () => (uuid());
 /* 30 dic (MF) · Con cliente.limpio encendido, cada hoja recibe su `Vista` (limpio/HojasBoletos.tsx): cambia lo que se pinta, no lo que se pide ni lo que se confirma. */
 type BoletoHoja = { code: string; tipo: string; nombre?: string | null; hasta?: string };
 export type CtxTransferir = { es: boolean; boletos: BoletoHoja[]; horas: number; tz: string; hasta?: string; code: string; setCode: (c: string) => void; tel: string; setTel: (t: string) => void; error: string; ocupado: boolean; enviar: () => Promise<void>; onClose: () => void };
-export type CtxCancelar = { es: boolean; tz: string; p: PrevioCancelar | null | "cargando"; sel: string[]; setSel: (f: (l: string[]) => string[]) => void; suma: number; total: number; todos: boolean; error: string; ocupado: boolean; cancelar: () => Promise<void>; onClose: () => void };
+export type CtxCancelar = { enTz: (iso: string) => string; es: boolean; tz: string; p: PrevioCancelar | null | "cargando"; sel: string[]; setSel: (f: (l: string[]) => string[]) => void; suma: number; total: number; todos: boolean; error: string; ocupado: boolean; cancelar: () => Promise<void>; onClose: () => void };
 export type CtxAyudaOrden = { es: boolean; items: { icon: string; label: string; sub: string; danger?: boolean; onClick: () => void }[]; onClose: () => void };
 export type CtxNombre = { es: boolean; horas: number; boletos: BoletoHoja[]; code: string; setCode: (c: string) => void; n: string; setN: (n: string) => void; error: string; ocupado: boolean; guardar: () => Promise<void>; onClose: () => void };
 export type VistasHojas = { Tr: ComponentType<CtxTransferir>; Cx: ComponentType<CtxCancelar>; Ay: ComponentType<CtxAyudaOrden>; No: ComponentType<CtxNombre> };
@@ -83,7 +83,7 @@ export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone, Vista 
 }
 
 /* Cancelar mis boletos: lo que se devuelve (precio − cargo de servicio) y hasta cuándo, según el servidor; confirmar = el servidor lo vuelve a calcular. */
-export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista?: ComponentType<CtxCancelar>; es: boolean; numero: string; tz: string; onClose: () => void; onDone: (msg: string) => void }) {
+export function HojaCancelar({ es, numero, tz, enTz, onClose, onDone, Vista }: { enTz: (iso: string) => string; Vista?: ComponentType<CtxCancelar>; es: boolean; numero: string; tz: string; onClose: () => void; onDone: (msg: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [p, setP] = useState<PrevioCancelar | null | "cargando">("cargando"), [sel, setSel] = useState<string[]>([]), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
@@ -96,7 +96,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista
   // 23 dic (S-61) · Los que pasaron su plazo, con su fecha y si todavía se transfieren.
   const tardeL = p && p !== "cargando" ? p.tarde.map((b) => (
     <div key={b.code} data-tarde={b.code} className="rounded-[14px] bg-paper px-3.5 py-3"><span className="block text-[13.5px] font-bold">{`${b.tipo} · ${b.code}`}</span>
-      <span className="mt-0.5 block text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Era hasta ${fechaHora(b.hasta, tz, es)}.`, `It was until ${fechaHora(b.hasta, tz, es)}.`)}{b.transferirHasta ? ` ${E2(`Todavía puedes transferirlo hasta ${fechaHora(b.transferirHasta, tz, es)}.`, `You can still transfer it until ${fechaHora(b.transferirHasta, tz, es)}.`)}` : ""}</span></div>)) : null;
+      <span className="mt-0.5 block text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Era hasta ${fechaHora(b.hasta, tz, es)}${enTz(b.hasta)}.`, `It was until ${fechaHora(b.hasta, tz, es)}${enTz(b.hasta)}.`)}{b.transferirHasta ? ` ${E2(`Todavía puedes transferirlo hasta ${fechaHora(b.transferirHasta, tz, es)}${enTz(b.transferirHasta)}.`, `You can still transfer it until ${fechaHora(b.transferirHasta, tz, es)}${enTz(b.transferirHasta)}.`)}` : ""}</span></div>)) : null;
   const cancelar = async () => {
     if (ocupado || !sel.length) return;
     setOcupado(true); setError("");
@@ -108,7 +108,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone, Vista }: { Vista
       : E2(`Listo, tus boletos quedaron cancelados. La devolución de ${dinero(r.monto)} va en camino a tu tarjeta: la seguimos mandando sola.`, `Done, your tickets are cancelled. The ${dinero(r.monto)} refund is on its way to your card: we keep sending it automatically.`)); return; }
     setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  if (Vista) return <Vista {...{ es, tz, p, sel, setSel, suma, total, todos: !!todos, error, ocupado, cancelar, onClose }} />;
+  if (Vista) return <Vista {...{ es, tz, enTz, p, sel, setSel, suma, total, todos: !!todos, error, ocupado, cancelar, onClose }} />;
   return (
     <Hoja titulo={E2("Cancelar mis boletos", "Cancel my tickets")} label="Orden · cancelar" onClose={onClose} es={es}>
       {p === "cargando" ? <div className="mt-4 text-[13px] text-ink/60">{E2("Calculando lo que se devuelve…", "Working out the refund…")}</div>
