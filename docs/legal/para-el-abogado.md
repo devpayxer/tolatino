@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). A-72 el 22 dic 2026 (decisión DE). A-73 el 2 ene 2027. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). A-72 el 22 dic 2026 (decisión DE). A-73 el 2 ene 2027. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -8,6 +8,7 @@ _Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-5
 - Reúne negocios (17 categorías: comida, belleza, salud, hogar, autos, bienes raíces, iglesias, niños, eventos y más), una comunidad de vecinos y eventos con boletos.
 - Los pagos con tarjeta los procesa Stripe: cada negocio cobra en su propia cuenta conectada y To'Latino se queda una comisión. Se entra con el teléfono y un código por mensaje de texto; no hay contraseña.
 - Hay un sitio web, cuatro apps (vecinos, negocios, repartidores y puerta de eventos) y un asistente de inteligencia artificial llamado El Compa.
+- **Es para todo Estados Unidos, no para un solo estado.** Empieza en esas cinco ciudades y sigue por el resto del país. Por eso, en cada pregunta que nombre Pennsylvania se pide lo mismo para todos: qué vale en todo el país, qué cambia según el estado o la ciudad y cuáles son los estados más estrictos. En la app, lo que cambia por estado es un dato que se carga; un estado sin su regla deja esa función apagada. Si usted solo atiende un estado, dígalo y buscamos quién cubra los demás.
 - Todavía no está abierta al público. Todo lo que sigue se construyó y se probó en un entorno de pruebas con datos de ejemplo; producción nace vacía.
 
 ## Qué se le pide
@@ -319,7 +320,7 @@ _Para nosotros: LAUNCH «Pro · cobrar en la app (4l)»._
 
 #### A-73 · Mesa con QR: guardar la tarjeta y cobrarla si alguien se va sin pagar
 
-**La pregunta.** ¿Basta este aviso para guardar la tarjeta y cobrarla después sin la persona delante? «Ahora no se cobra; guardamos tu tarjeta. Pagas al final. Si te vas sin pagar, [el negocio] puede cobrarle lo que pediste, con impuesto y sin propina.» ¿Hace falta una casilla que la persona marque, decir el plazo de 24 horas o un monto máximo?
+**La pregunta.** ¿Basta este aviso para guardar la tarjeta y cobrarla después sin la persona delante? «Ahora no se cobra; guardamos tu tarjeta. Pagas al final. Si te vas sin pagar, [el negocio] puede cobrarle lo que pediste, con impuesto y sin propina.» ¿Hace falta una casilla que la persona marque, decir el plazo de 24 horas o un monto máximo? ¿Sirve el mismo texto en todos los estados o cuáles piden algo más?
 
 **Qué hace hoy To'Latino.** Dibujado y aprobado, con el cobro posterior sin construir. En la mesa se pide desde el teléfono y se paga al final. El aviso sale antes de mandar la primera ronda. Si la persona se fue, solo el dueño o el encargado puede cobrarle, hasta 24 horas después de cerrar la cuenta; nunca se cobra solo. Se cobra lo que esa persona pidió, con recibo al momento y con reclamo por Ayuda. Después la tarjeta se olvida. Quien prefiera efectivo pide con el mesero.
 
@@ -1205,6 +1206,7 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 - It brings together businesses (17 categories: food, beauty, health, home, cars, real estate, churches, children, events and more), a neighbor community and ticketed events.
 - Card payments are processed by Stripe: each business is paid into its own connected account and To'Latino keeps a commission. People sign in with their phone and a code by text message; there is no password.
 - There is a website, four apps (neighbors, businesses, delivery drivers and event door staff) and an artificial-intelligence assistant called El Compa.
+- **It is for the whole United States, not a single state.** It starts in those five cities and continues across the country. So every question that names Pennsylvania is asked for all states: what applies nationwide, what changes by state or city, and which states are the strictest. In the app, whatever changes by state is data we load; a state without its rule keeps that feature off. If you only practice in one state, say so and we will find someone to cover the others.
 - It is not yet open to the public. Everything below was built and tested in a test environment with sample data; production starts empty.
 
 ### What we ask of you
@@ -1516,7 +1518,7 @@ _For us: LAUNCH "Pro · cobrar en la app (4l)" (in Spanish, as in our checklist)
 
 ##### A-73 · QR table: saving the card and charging it if someone leaves without paying
 
-**The question.** Is this notice enough to save the card and charge it later without the person present? "No charge now; we save your card. You pay at the end. If you leave without paying, [the business] can charge it for what you ordered, with tax and no tip." Is a checkbox needed, or stating the 24-hour limit or a maximum amount?
+**The question.** Is this notice enough to save the card and charge it later without the person present? "No charge now; we save your card. You pay at the end. If you leave without paying, [the business] can charge it for what you ordered, with tax and no tip." Is a checkbox needed, or stating the 24-hour limit or a maximum amount? Does the same text work in every state, or which ones require more?
 
 **What To'Latino does today.** Designed and approved; the later charge is not built. At the table people order from their phone and pay at the end. The notice appears before the first round is sent. If the person left, only the owner or manager can charge them, up to 24 hours after the tab is closed; it is never automatic. The charge is for what that person ordered, with an immediate receipt and a claim through Help. The card is then forgotten. Anyone who prefers cash orders with the server.
 

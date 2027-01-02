@@ -3,6 +3,7 @@
 Junta lo que falta de `comida-completa.md` con los dos inventarios (`docs/diseno/referencia/inventario-comida-cliente.md`, C-nº; `inventario-comida-negocio.md`, N-nº).
 La sección 3 está decidida entera (NU, NV, NW); el orden de construir lo lleva la sesión que organiza. «Está» sale de leer el código, no de recorrerlo: cada encargo lo comprueba antes de construir.
 **Lo que espera a otros va después (NZ):** catering, chef, barra (contador) y la mesa con QR (abogado) se terminan después de empezar Belleza y antes de abrir; no frenan este cierre.
+**Todo Estados Unidos (DG):** impuesto, permisos, edades y hora salen del estado y la ciudad del negocio (o del evento), nunca escritos en el código; el recorrido final incluye un negocio de prueba en otro estado y otra hora.
 **Cerrada** (NL) = cada fila de los inventarios hecha o con decisión escrita, en cliente, panel y Super Admin; recorrida en teléfono y computadora; con su ayuda; y el OK del fundador.
 
 ## 1. Dibujos (carril `carril-comida-pantallas`, en serie)

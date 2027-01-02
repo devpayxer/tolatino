@@ -8,6 +8,7 @@ _Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumada
 - Reúne negocios (17 categorías: comida, belleza, salud, hogar, autos, bienes raíces, iglesias, niños, eventos y más), una comunidad de vecinos y eventos con boletos.
 - Los pagos con tarjeta los procesa Stripe: cada negocio cobra en su propia cuenta conectada y To'Latino se queda una comisión; los boletos de eventos se cobran en la cuenta de To'Latino y se transfieren al organizador. Los negocios pagan además una suscripción mensual opcional (Pro).
 - Hay un sitio web, cuatro apps y un asistente de inteligencia artificial llamado El Compa.
+- **Es para todo Estados Unidos, no para un solo estado.** Empieza en esas cinco ciudades y sigue por el resto del país. Por eso, en cada pregunta que nombre Pennsylvania se pide lo mismo para todos: qué vale en todo el país, qué cambia según el estado o la ciudad y cuáles son los estados más estrictos. En la app, lo que cambia por estado es un dato que se carga; un estado sin su regla deja esa función apagada. Si usted solo atiende un estado, dígalo y buscamos quién cubra los demás.
 - Todavía no está abierta al público. Todo lo que sigue se construyó y se probó en un entorno de pruebas con datos de ejemplo; producción nace vacía.
 
 ## Qué se le pide
@@ -141,11 +142,11 @@ _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía.
 
 #### C-23 · Catering, chef en casa, barra y camión de comida para un evento
 
-**La pregunta.** ¿Qué partes de un evento privado pagan el 6 %: la comida, el montaje, el servicio del personal, el transporte y el alquiler de equipo, aunque vayan en la misma factura? ¿Se aplica la tasa del lugar del evento o la del negocio? ¿Y cuándo se cobra el impuesto, si primero se paga un depósito y después el resto?
+**La pregunta.** En cada estado, ¿qué partes de un evento privado pagan impuesto de ventas: la comida, el montaje, el servicio del personal, el transporte y el alquiler de equipo, aunque vayan en la misma factura? ¿Se aplica la tasa del lugar del evento o la del negocio? ¿Y cuándo se cobra el impuesto, si primero se paga un depósito y después el resto? ¿Qué pasa si el negocio es de un estado y el evento es en otro?
 
 **Qué hace hoy To'Latino.** Construido y apagado. El negocio manda una propuesta por líneas y el cliente paga un depósito al aceptar y el resto más cerca del evento. El impuesto se calcula sobre toda la propuesta, con la tasa de comida preparada del lugar del evento. Si no hay tasa cargada para ese lugar, no se puede proponer.
 
-**Qué asumimos.** Que toda la propuesta paga impuesto. Ejemplo: comida $500, montaje $100 y servicio $200 son $800, y $48 de impuesto al 6 %.
+**Qué asumimos.** Que toda la propuesta paga impuesto. Ejemplo: comida $500, montaje $100 y servicio $200 son $800, y con una tasa del 6 % el impuesto sería $48; la tasa cambia según el lugar.
 
 **Qué cambiaría según la respuesta.** Qué líneas llevan impuesto, con qué tasa y en cuál de los dos pagos se cobra. No se enciende hasta su respuesta.
 
@@ -155,7 +156,7 @@ _Para nosotros: LAUNCH «Comida, parte 3», fila NP de DECISIONES._
 
 #### C-24 · Propina obligatoria para grupos
 
-**La pregunta.** Si un restaurante cobra una propina obligatoria a los grupos grandes, ¿paga impuesto de ventas, y es propina o ingreso del negocio?
+**La pregunta.** Si un restaurante cobra una propina obligatoria a los grupos grandes, ¿paga impuesto de ventas en cada estado, y es propina o ingreso del negocio?
 
 **Qué hace hoy To'Latino.** No existe. En la app la propina es siempre opcional, va entera al negocio y no lleva impuesto.
 
@@ -454,6 +455,7 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 - It brings together businesses (17 categories: food, beauty, health, home, cars, real estate, churches, children, events and more), a neighbor community and ticketed events.
 - Card payments are processed by Stripe: each business is paid into its own connected account and To'Latino keeps a commission; event tickets are charged in To'Latino's account and transferred to the organizer. Businesses also pay an optional monthly subscription (Pro).
 - There is a website, four apps and an artificial-intelligence assistant called El Compa.
+- **It is for the whole United States, not a single state.** It starts in those five cities and continues across the country. So every question that names Pennsylvania is asked for all states: what applies nationwide, what changes by state or city, and which states are the strictest. In the app, whatever changes by state is data we load; a state without its rule keeps that feature off. If you only practice in one state, say so and we will find someone to cover the others.
 - It is not yet open to the public. Everything below was built and tested in a test environment with sample data; production starts empty.
 
 ### What we ask of you
@@ -587,11 +589,11 @@ _For us: new question in this document, no LAUNCH line yet._
 
 ##### C-23 · Catering, home chef, bar and food truck for an event
 
-**The question.** Which parts of a private event are subject to the 6%: the food, the setup, the staff's service, transportation and equipment rental, even when they are on the same invoice? Does the rate of the event's location apply, or the business's? And when is the tax charged, if a deposit is paid first and the balance later?
+**The question.** In each state, which parts of a private event are subject to sales tax: the food, the setup, the staff's service, transportation and equipment rental, even when they are on the same invoice? Does the rate of the event's location apply, or the business's? And when is the tax charged, if a deposit is paid first and the balance later? What if the business is in one state and the event in another?
 
 **What To'Latino does today.** Built and turned off. The business sends an itemized proposal and the customer pays a deposit on acceptance and the balance closer to the event. Tax is calculated on the whole proposal, at the prepared-food rate of the event's location. If no rate is loaded for that location, no proposal can be sent.
 
-**What we assume.** That the whole proposal is taxable. Example: food $500, setup $100 and service $200 add up to $800, with $48 in tax at 6%.
+**What we assume.** That the whole proposal is taxable. Example: food $500, setup $100 and service $200 add up to $800, and at a 6% rate the tax would be $48; the rate depends on the location.
 
 **What would change depending on the answer.** Which lines are taxed, at what rate and in which of the two payments. It is not turned on until you answer.
 
@@ -601,7 +603,7 @@ _For us: LAUNCH «Comida, parte 3», DECISIONES row NP (in Spanish)._
 
 ##### C-24 · Mandatory gratuity for groups
 
-**The question.** If a restaurant charges a mandatory gratuity to large groups, is it subject to sales tax, and is it a tip or income of the business?
+**The question.** If a restaurant charges a mandatory gratuity to large groups, is it subject to sales tax in each state, and is it a tip or income of the business?
 
 **What To'Latino does today.** It does not exist. In the app the tip is always optional, goes entirely to the business and carries no tax.
 
