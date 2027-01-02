@@ -22,7 +22,7 @@ const ST_A = (c: Ctx, ivOk = false): Record<string, [string, string]> => ({
   interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"], cut: [c.E2("CERRADA", "CLOSED"), "neutral"],
 });
 const SIEMPRE = (c: Ctx): Bloque => ({ type: "note", tone: "ink", icon: "shield", t: c.E2("Siempre igual: el pago por hora se ve completo, la gente aplica sin CV y nunca se pide estatus migratorio, SSN ni pago para aplicar.", "Always the same: hourly pay is shown in full, people apply without a resume, and immigration status, SSN or a fee to apply are never asked.") });
-const fechaL = (c: Ctx, iso: string, tz?: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { ...(tz ? { timeZone: tz } : {}), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const fechaL = (c: Ctx, iso: string, tz: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 const ymdL = (c: Ctx, ymd: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${ymd}T12:00:00Z`)).replace(/\./g, "");
 
 /* Lo que vendes › Jobs: resumen, abiertas, cerradas y borradores. */

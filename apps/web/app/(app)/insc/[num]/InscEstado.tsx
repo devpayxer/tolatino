@@ -20,13 +20,15 @@ import { BorrarNino } from "../../BorrarNino";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
+import { fechaConSigla, type Zonas } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
-const fechaHora = (t: string, es: boolean) => new Date(t).toLocaleString(es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const fechaHoraZ = (t: string, es: boolean, z: Zonas) => fechaConSigla(t, es, z.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, z.yo);
 
-export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: boolean; franja?: ReactNode; x: InscVista; es: boolean }) {
+export function InscEstado({ z, x, es, franja = null, bajo = false }: { z: Zonas; bajo?: boolean; franja?: ReactNode; x: InscVista; es: boolean }) {
+  const fechaHora = (t: string, es: boolean) => fechaHoraZ(t, es, z);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string } | null) => (b ? (es ? b.es : b.en || b.es) : "");
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false), [aviso, setAviso] = useState<string | null>(null);
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {

@@ -16,7 +16,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const fecha = (c: Ctx, ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`), m = MES(c.es)[d.getUTCMonth()]!; return c.es ? `mar ${d.getUTCDate()} ${m}` : `Tue ${m} ${d.getUTCDate()}`; };
 const soloDia = (c: Ctx, ymd: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${ymd}T12:00:00Z`)).replace(/\./g, "");
-const cuando = (c: Ctx, iso: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuando = (c: Ctx, iso: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 
 /* IV (POR-7) · Cada cobro con su nombre y su pantalla: Cobros es de todas las categorías, no solo de pedidos. Sin `det`, no abre nada (un plan, un boleto). */
 const QUE: Record<string, { t: [string, string]; det?: string }> = {

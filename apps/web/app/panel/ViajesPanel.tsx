@@ -152,7 +152,7 @@ export function viajeDetalle(c: Ctx): Sec {
   if (x.cambio) out.push({ type: "note", tone: "info", icon: "clock", t: x.cambio.cents != null ? E2(`Le pediste bajar el precio a ${money(x.cambio.cents)}. Hasta que acepte, manda lo acordado.`, `You asked to lower the price to ${money(x.cambio.cents)}. Until they accept, what was agreed stands.`) : E2(`Le pediste cambiar a ${dia(x.cambio.ymd ?? x.ymd, es)} a las ${horaL(x.cambio.m ?? x.m)}. Hasta que acepte, manda lo acordado.`, `You asked to change to ${dia(x.cambio.ymd ?? x.ymd, es)} at ${horaL(x.cambio.m ?? x.m)}. Until they accept, what was agreed stands.`) });
   out.push(...cambiarOCancelar(c, x));
   out.push(...ayudaCita(c, x.numero, x.who));
-  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note) : verbo(e.kind, es), s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
+  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note) : verbo(e.kind, es), s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
   return { blocks: out, ed: null };
 }
 /* 23 dic (TR-1, reglas 1 y 9) · Lo confirmado: pedir otra hora o bajar el precio (decide el cliente) y cancelar con motivo (vuelve todo). */

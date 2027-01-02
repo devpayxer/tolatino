@@ -89,8 +89,8 @@ const iniciales = (s: string) => s.split(/\s+/).map((w) => w[0] ?? "").join("").
 /* Columnas de una tarjeta. $2 = la persona que mira (o null). */
 const TARJETA_SQL = `
   r.id::text, r.user_id = $2::uuid as mine, u.first_name, u.last_name, r.src, r.stars, r.answers, r.facts, b.cat, r.body, r.lang, coalesce(r.reply_lang, 'es') as reply_lang, r.rec,
-  ((now() at time zone 'America/New_York')::date - (r.created_at at time zone 'America/New_York')::date) as d, r.edited_at is not null as editada, r.helpful_count as help,
-  case when b.pro then r.reply end as reply, case when b.pro and r.reply_at is not null then ((now() at time zone 'America/New_York')::date - (r.reply_at at time zone 'America/New_York')::date) end as reply_d, r.reply_offer, r.reply_edited_at is not null as reply_ed,
+  ((now() at time zone b.tz)::date - (r.created_at at time zone b.tz)::date) as d, r.edited_at is not null as editada, r.helpful_count as help,
+  case when b.pro then r.reply end as reply, case when b.pro and r.reply_at is not null then ((now() at time zone b.tz)::date - (r.reply_at at time zone b.tz)::date) end as reply_d, r.reply_offer, r.reply_edited_at is not null as reply_ed,
   (select count(*)::int from reviews x where x.user_id = r.user_id and x.status = 'visible') as cnt,
   (select coalesce(array_agg(m.url order by m.sort, m.created_at), '{}') from media m where m.owner_kind = 'review' and m.owner_id = r.id::text and m.status = 'visible') as fotos,
   coalesce($2::uuid is not null and exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = $2::uuid), false) as help_on,
@@ -114,7 +114,7 @@ const tarjeta = (x: FilaT, edita: boolean): Tarjeta => {
     rango: x.rango && x.rango.n >= 4 ? x.rango : null, pts: x.pts > 0 ? x.pts : 0,
   };
 };
-const NEG_SQL = `(select b.id, b.name, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active') b`;
+const NEG_SQL = `(select b.id, b.name, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, (select c.timezone from cities c where c.id = b.city_id) as tz from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active') b`;
 
 /* La operación terminada que hace verificada una reseña: pedido entregado/recogido o mesa terminada (no «no llegaron»),
    de esa persona en ese negocio, de los últimos 30 días y sin reseña. Con número, esa; sin número, la más reciente. */
@@ -728,7 +728,7 @@ export type MiResena = NonNullable<Awaited<ReturnType<typeof miResena>>>;
 /* ── Panel del negocio (Panel v2 · sub resenas y det rev:) ───────────────────────────────────────────────────────── */
 export type FiltroPanel = "all" | "norep" | "5" | "low";
 export type FilaPanel = { id: string; stars: number; who: string; text: string; d: number; src: Src; extra: Bi | null; replied: boolean; estado: "disp" | "kept" | null };
-const PANEL_SQL = `r.id::text, r.stars, u.first_name, u.last_name, r.body, ((now() at time zone 'America/New_York')::date - (r.created_at at time zone 'America/New_York')::date) as d, r.src, r.facts, r.answers, r.reply is not null as replied, r.review_state as estado`;
+const PANEL_SQL = `r.id::text, r.stars, u.first_name, u.last_name, r.body, ((now() at time zone c.timezone)::date - (r.created_at at time zone c.timezone)::date) as d, r.src, r.facts, r.answers, r.reply is not null as replied, r.review_state as estado`;
 type FilaPanelDb = { id: string; stars: number; first_name: string | null; last_name: string | null; body: string; d: number; src: Src; facts: Hechos; answers: Respuestas; replied: boolean; estado: "disp" | "kept" | null };
 /* «Dato del pedido · no se edita» en una línea (Llegó caliente · A tiempo · Vale lo que cuesta). */
 function extraDe(x: { src: Src; facts: Hechos; answers: Respuestas }): Bi | null {
@@ -750,7 +750,7 @@ export async function resenasPanel(negocio: string, f: FiltroPanel) {
       `select count(*)::int as n, round(avg(stars)::numeric, 1)::float as avg, count(*) filter (where reply is null)::int as norep,
               count(*) filter (where stars >= 4)::int as pos, count(*) filter (where src <> 'vis')::int as ver, count(*) filter (where reply is null and stars <= 3)::int as crit
          from reviews where business_id = $1 and status = 'visible'`, [negocio]),
-    db().query<FilaPanelDb>(`select ${PANEL_SQL} from reviews r join users u on u.id = r.user_id where r.business_id = $1 and r.status = 'visible' and ${w[f] ?? "true"} order by r.created_at desc limit 100`, [negocio]),
+    db().query<FilaPanelDb>(`select ${PANEL_SQL} from reviews r join users u on u.id = r.user_id join cities c on c.id = r.city_id where r.business_id = $1 and r.status = 'visible' and ${w[f] ?? "true"} order by r.created_at desc limit 100`, [negocio]),
   ]);
   return { k: k.rows[0]!, filas: filas.rows.map(filaPanel) };
 }
@@ -758,14 +758,14 @@ export type ResenasPanel = Awaited<ReturnType<typeof resenasPanel>>;
 
 /* Hoy: las que esperan respuesta (solo Pro las responde). */
 export async function resenasSinResponder(negocio: string) {
-  const r = await db().query<FilaPanelDb>(`select ${PANEL_SQL} from reviews r join users u on u.id = r.user_id where r.business_id = $1 and r.status = 'visible' and r.reply is null order by r.created_at desc limit 5`, [negocio]);
+  const r = await db().query<FilaPanelDb>(`select ${PANEL_SQL} from reviews r join users u on u.id = r.user_id join cities c on c.id = r.city_id where r.business_id = $1 and r.status = 'visible' and r.reply is null order by r.created_at desc limit 5`, [negocio]);
   return r.rows.map(filaPanel);
 }
 
 export async function resenaPanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
   const x = (await db().query<FilaPanelDb & { reply: string | null; offer: boolean; edits: number; editable: boolean }>(`select ${PANEL_SQL}, r.reply, r.reply_offer as offer, r.reply_edits as edits,
-            (r.reply is not null and r.reply_edits < ${MAX_EDITS_RESP} and r.reply_at > now() - interval '${DIAS_EDITAR_RESP} days') as editable from reviews r join users u on u.id = r.user_id where r.business_id = $1 and r.id = $2::bigint and r.status = 'visible'`, [negocio, id])).rows[0];
+            (r.reply is not null and r.reply_edits < ${MAX_EDITS_RESP} and r.reply_at > now() - interval '${DIAS_EDITAR_RESP} days') as editable from reviews r join users u on u.id = r.user_id join cities c on c.id = r.city_id where r.business_id = $1 and r.id = $2::bigint and r.status = 'visible'`, [negocio, id])).rows[0];
   return x ? { ...filaPanel(x), reply: x.reply, offer: x.offer, edits: x.edits, editable: x.editable } : null;
 }
 export type ResenaPanelDet = NonNullable<Awaited<ReturnType<typeof resenaPanel>>>;

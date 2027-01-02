@@ -15,7 +15,7 @@ import { usd as money } from "@/lib/dinero-comun";
 type Tr = (a: string, b: string) => string;
 type Fn = () => void;
 const sgn = (c: number) => (c > 0 ? `+${money(c)}` : money(c));
-const fecha = (iso: string, es: boolean, conAnio = false) => new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", ...(conAnio ? { year: "numeric" } : {}), timeZone: "America/New_York" }).replace(/\./g, "");
+const fecha = (iso: string, es: boolean, tz: string, conAnio = false) => new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", ...(conAnio ? { year: "numeric" } : {}), timeZone: tz }).replace(/\./g, "");
 const fechaDia = (dia: string, es: boolean) => new Date(`${dia}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/\./g, "");
 const letra = (dia: string, es: boolean) => new Date(`${dia}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "narrow", timeZone: "UTC" }).toUpperCase();
 const PERIODO = (E2: Tr): Record<string, string> => ({ weekly: E2("se paga cada semana", "paid every week"), biweekly: E2("se paga cada dos semanas", "paid every two weeks"), monthly: E2("se paga cada mes", "paid every month") });
@@ -27,18 +27,18 @@ const MOV = (E2: Tr): Record<string, string> => ({
   delivery_pay: E2("Entrega", "Delivery"), tip: E2("Propina", "Tip"), return_pay: E2("Vuelta de un envío", "Return trip"), cancel_pay: E2("Cancelación con el pedido en camino", "Cancellation with the order on the way"),
   adjustment: E2("Ajuste de To'Latino", "To'Latino adjustment"), clawback: E2("Reclamo", "Claim"), payout: E2("Pago a tu banco", "Payout to your bank"),
   cashout_fee: E2("Cargo de cobrar ahora", "Cash out now fee"), cashout_fee_back: E2("Cargo de cobrar ahora, devuelto", "Cash out now fee, returned"), payout_failed: E2("Pago devuelto a tu saldo", "Payout returned to your balance") });
-export const filaMov = (E2: Tr, es: boolean, m: Movimiento): Fila => ({ key: m.id, icon: m.monto > 0 ? "dollar" : "wallet", t: MOV(E2)[m.clase] ?? m.clase, s: fecha(m.at, es), r: sgn(m.monto), chev: false });
+export const filaMov = (E2: Tr, es: boolean, m: Movimiento, tz: string): Fila => ({ key: m.id, icon: m.monto > 0 ? "dollar" : "wallet", t: MOV(E2)[m.clase] ?? m.clase, s: fecha(m.at, es, tz), r: sgn(m.monto), chev: false });
 
-const filaViaje = (E2: Tr, es: boolean, v: ViajeG): Fila => {
+const filaViaje = (E2: Tr, es: boolean, v: ViajeG, tz: string): Fila => {
   const prop = `${v.propinaCents > 0 ? ` · ${E2("propina", "tip")} ${money(v.propinaCents)}` : ""}${v.reclamoCents > 0 ? ` · ${E2("reclamo", "claim")} -${money(v.reclamoCents)}` : ""}`;
   return { key: v.id, icon: v.estado === "returned" ? "truck" : "check", t: `#${v.numero}`,
-    s: `${fecha(v.cuando, es)} · ${v.estado === "returned" ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered")} · ${v.fuente === "negocio" ? (v.negocio ?? E2("Tu negocio", "Your business")) : "To'Latino"}${prop}`,
+    s: `${fecha(v.cuando, es, tz)} · ${v.estado === "returned" ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered")} · ${v.fuente === "negocio" ? (v.negocio ?? E2("Tu negocio", "Your business")) : "To'Latino"}${prop}`,
     r: v.fuente === "negocio" ? undefined : v.pagoCents != null ? money(v.pagoCents) : E2("Por confirmar", "To confirm"),
     tag: v.fuente === "negocio" ? E2("TE PAGA EL NEGOCIO", "YOUR BUSINESS PAYS") : undefined, tone: "neutral", chev: false };
 };
 
 /* ════════ Ganancias (3a) ════════ */
-export function bloquesGanancias(a: { E2: Tr; es: boolean; g: Ganancias; cobro: VistaCobro | null; pend: boolean; cobrar: Fn; verMovs: Fn; verViajes: Fn; irCobros: Fn }): Bloque[] {
+export function bloquesGanancias(a: { tz: string; E2: Tr; es: boolean; g: Ganancias; cobro: VistaCobro | null; pend: boolean; cobrar: Fn; verMovs: Fn; verViajes: Fn; irCobros: Fn }): Bloque[] {
   const { E2, es, g, cobro } = a, B: Bloque[] = [], s = g.saldo;
   B.push({ type: "head", t: E2("Ganancias", "Earnings"), s: g.conLibro ? E2("Lo que ganas con To'Latino y lo de tu negocio.", "What you earn with To'Latino and with your business.") : E2("Tu negocio te paga directo; aquí queda el registro.", "Your business pays you directly; this is the record.") });
   if (g.fallido) B.push({ type: "note", tone: "danger", icon: "warning", t: E2(`Tu pago de ${money(g.fallido.monto)} no llegó a tu banco. El dinero volvió a tu saldo. Revisa tu cuenta de pagos.`, `Your ${money(g.fallido.monto)} payout did not reach your bank. The money is back in your balance. Check your payout account.`), cta: E2("Revisar", "Check"), onCta: a.irCobros });
@@ -47,7 +47,7 @@ export function bloquesGanancias(a: { E2: Tr; es: boolean; g: Ganancias; cobro: 
       { k: E2("SALDO", "BALANCE"), v: money(s.saldo), bg: "var(--tl-ink)", fg: "var(--tl-white)", s: E2("lo que To'Latino te debe", "what To'Latino owes you") },
       { k: E2("DISPONIBLE", "AVAILABLE"), v: money(s.disponible), s: s.retenido > 0 ? E2(`${money(s.retenido)} en espera`, `${money(s.retenido)} on hold`) : E2("lo que puedes cobrar", "what you can cash out") }] });
     if (g.enCamino.length) B.push({ type: "rows", k: E2("EN CAMINO A TU BANCO", "ON ITS WAY TO YOUR BANK"), items: g.enCamino.map((p): Fila => ({ key: p.id, icon: "clock",
-      t: p.clase === "instant" ? E2("Cobrar ahora", "Cash out now") : E2("Pago del lunes", "Monday payout"), s: `${fecha(p.desde, es)}${p.banco ? ` · ${E2("banco", "bank")} ${p.banco}` : ""}${p.cargo > 0 ? ` · ${E2("cargo", "fee")} ${money(p.cargo)}` : ""}`,
+      t: p.clase === "instant" ? E2("Cobrar ahora", "Cash out now") : E2("Pago del lunes", "Monday payout"), s: `${fecha(p.desde, es, a.tz)}${p.banco ? ` · ${E2("banco", "bank")} ${p.banco}` : ""}${p.cargo > 0 ? ` · ${E2("cargo", "fee")} ${money(p.cargo)}` : ""}`,
       r: money(p.monto), tag: p.estado === "in_transit" ? E2("EN CAMINO", "ON THE WAY") : E2("POR SALIR", "ABOUT TO LEAVE"), tone: "action", chev: false })) });
     // «Cobrar ahora»: lo dice la base (vistaCobrarAhora: la misma regla que al pedirlo). Apagado en su ciudad: no se ofrece.
     if (cobro && !(!cobro.ok && cobro.razon === "apagado")) {
@@ -84,9 +84,9 @@ export function bloquesGanancias(a: { E2: Tr; es: boolean; g: Ganancias; cobro: 
   if (por.length) B.push({ type: "rows", k: E2("POR NEGOCIO", "BY BUSINESS"), items: por });
   // QA5 · «Viajes» son los tramos (Envío y Mandao): un repartidor FIJO que ya entregó pedidos de su negocio no tiene ninguno, y «Todavía no hay viajes» junto a «2 entregas esta semana» se contradecía.
   const soloNegocio = !g.conLibro && g.negocios.some((n) => n.entregas > 0);
-  if (!(soloNegocio && !g.viajes.length)) B.push(g.viajes.length ? { type: "rows", k: `${E2("VIAJES", "TRIPS")} · ${g.viajesTotal}`, ...(g.viajesTotal > g.viajes.length ? { link: E2("Ver todos", "See all"), onLink: a.verViajes } : {}), items: g.viajes.map((v) => filaViaje(E2, es, v)) }
+  if (!(soloNegocio && !g.viajes.length)) B.push(g.viajes.length ? { type: "rows", k: `${E2("VIAJES", "TRIPS")} · ${g.viajesTotal}`, ...(g.viajesTotal > g.viajes.length ? { link: E2("Ver todos", "See all"), onLink: a.verViajes } : {}), items: g.viajes.map((v) => filaViaje(E2, es, v, a.tz)) }
     : { type: "empty", icon: "truck", t: E2("Todavía no hay viajes", "No trips yet"), s: E2("Aquí ves cada viaje que llevas y lo que ganaste por él.", "Here you see each trip you carry and what you earned for it.") });
-  if (g.conLibro) B.push(g.movs.filas.length ? { type: "rows", k: E2("MOVIMIENTOS", "ACTIVITY"), link: E2("Ver todos", "See all"), onLink: a.verMovs, items: g.movs.filas.map((m) => filaMov(E2, es, m)) }
+  if (g.conLibro) B.push(g.movs.filas.length ? { type: "rows", k: E2("MOVIMIENTOS", "ACTIVITY"), link: E2("Ver todos", "See all"), onLink: a.verMovs, items: g.movs.filas.map((m) => filaMov(E2, es, m, a.tz)) }
     : { type: "empty", icon: "wallet", t: E2("Sin movimientos todavía", "No activity yet"), s: E2("Cada entrega, propina y pago aparece aquí y nunca se borra.", "Every delivery, tip and payout shows here and is never deleted.") });
   return B;
 }
@@ -108,19 +108,19 @@ export function bloquesCobrar(a: { E2: Tr; cobro: VistaCobro; pend: boolean; con
 }
 
 /* ════════ Viajes (todos los de 90 días, con «Ver más»; 9w-12j4) ════════ */
-export function bloquesViajes(a: { E2: Tr; es: boolean; filas: ViajeG[]; total: number | null; hayMas: boolean; pend: boolean; verMas: Fn; volver: Fn }): Bloque[] {
+export function bloquesViajes(a: { tz: string; E2: Tr; es: boolean; filas: ViajeG[]; total: number | null; hayMas: boolean; pend: boolean; verMas: Fn; volver: Fn }): Bloque[] {
   const { E2, es } = a, B: Bloque[] = [];
   B.push({ type: "head", t: E2("Viajes", "Trips"), s: E2(`Cada viaje que llevaste en los últimos 90 días${a.total != null ? ` (${a.total})` : ""} y lo que ganaste por él.`, `Every trip you carried in the last 90 days${a.total != null ? ` (${a.total})` : ""} and what you earned for it.`), onBack: a.volver });
-  B.push(a.filas.length ? { type: "rows", items: a.filas.map((v) => filaViaje(E2, es, v)) } : { type: "empty", icon: "truck", t: E2("Todavía no hay viajes", "No trips yet"), s: E2("Aquí ves cada viaje que llevas y lo que ganaste por él.", "Here you see each trip you carry and what you earned for it.") });
+  B.push(a.filas.length ? { type: "rows", items: a.filas.map((v) => filaViaje(E2, es, v, a.tz)) } : { type: "empty", icon: "truck", t: E2("Todavía no hay viajes", "No trips yet"), s: E2("Aquí ves cada viaje que llevas y lo que ganaste por él.", "Here you see each trip you carry and what you earned for it.") });
   if (a.hayMas) B.push({ type: "acts", items: [{ l: a.pend ? E2("Cargando…", "Loading…") : E2("Ver más", "See more"), v: "secondary", off: a.pend, onClick: a.verMas }] });
   return B;
 }
 
 /* ════════ Movimientos (todos, con «Ver más») ════════ */
-export function bloquesMovimientos(a: { E2: Tr; es: boolean; filas: Movimiento[]; hayMas: boolean; pend: boolean; verMas: Fn; volver: Fn }): Bloque[] {
+export function bloquesMovimientos(a: { tz: string; E2: Tr; es: boolean; filas: Movimiento[]; hayMas: boolean; pend: boolean; verMas: Fn; volver: Fn }): Bloque[] {
   const { E2, es } = a, B: Bloque[] = [];
   B.push({ type: "head", t: E2("Movimientos", "Activity"), s: E2("Cada entrega, propina y pago. Nunca se borran: un error se corrige con otro movimiento.", "Every delivery, tip and payout. They are never deleted: a mistake is fixed with another entry."), onBack: a.volver });
-  B.push(a.filas.length ? { type: "rows", items: a.filas.map((m) => filaMov(E2, es, m)) } : { type: "empty", icon: "wallet", t: E2("Sin movimientos todavía", "No activity yet"), s: E2("Cada entrega, propina y pago aparece aquí.", "Every delivery, tip and payout shows here.") });
+  B.push(a.filas.length ? { type: "rows", items: a.filas.map((m) => filaMov(E2, es, m, a.tz)) } : { type: "empty", icon: "wallet", t: E2("Sin movimientos todavía", "No activity yet"), s: E2("Cada entrega, propina y pago aparece aquí.", "Every delivery, tip and payout shows here.") });
   if (a.hayMas) B.push({ type: "acts", items: [{ l: a.pend ? E2("Cargando…", "Loading…") : E2("Ver más", "See more"), v: "secondary", off: a.pend, onClick: a.verMas }] });
   return B;
 }
@@ -205,10 +205,10 @@ export function bloquesDocumentos(a: { E2: Tr; es: boolean; papeles: MisPapeles 
 }
 
 /* Cobros: el estado de su cuenta de pagos (Stripe, a su nombre) y cómo conectarla. */
-export function bloquesCobros(a: { E2: Tr; pagos: Saldo | null; pend: boolean; vuelta: boolean; conectar: Fn; volver: Fn }): Bloque[] {
+export function bloquesCobros(a: { tz: string; E2: Tr; pagos: Saldo | null; pend: boolean; vuelta: boolean; conectar: Fn; volver: Fn }): Bloque[] {
   const { E2 } = a, B: Bloque[] = [], c = a.pagos?.cuenta ?? null;
   B.push({ type: "head", t: E2("Cobros", "Payouts"), s: E2("La cuenta a donde te mandamos lo que ganas.", "The account we send what you earn to."), onBack: a.volver });
-  const rev = a.pagos?.revision ?? null, hasta = (es: boolean) => fecha(rev!, es);
+  const rev = a.pagos?.revision ?? null, hasta = (es: boolean) => fecha(rev!, es, a.tz);
   if (rev) B.push({ type: "note", tone: "danger", icon: "clock", t: new Date(rev) > new Date()
     ? E2(`Revisamos tus pagos. La fecha para decidir es el ${hasta(true)}. Mientras tanto no sale ninguno. Lo que trabajaste se te paga siempre: nada se pierde. Escríbenos desde Ayuda si tienes dudas.`, `We are reviewing your payouts. The date to decide is ${hasta(false)}. None go out meanwhile. What you worked is always paid: nothing is lost. Write to us from Help with any questions.`)
     : E2("La revisión de tus pagos se está tardando más de lo que te dijimos. El equipo lo vuelve a mirar cada día. Lo que trabajaste se te paga siempre: nada se pierde.", "The review of your payouts is taking longer than we told you. The team looks at it again every day. What you worked is always paid: nothing is lost.") });

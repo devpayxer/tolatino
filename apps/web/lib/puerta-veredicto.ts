@@ -1,6 +1,7 @@
 import type { AccionVeredicto, VeredictoProps } from "@tolatino/ui";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { hora12, puertaNombre, QUE_HACER, RESULTADO, type Pregunta, type VistaEscaneo } from "@/lib/puerta-comun";
+import { fechaEn } from "./zona";
 
 /* La app del portero · lo que dice cada veredicto (las pantallas aprobadas 07 a 21 de /diseno-puerta). Función pura: recibe lo que decidió el servidor
    (VistaEscaneo o Pregunta, de lib/puerta.ts) y devuelve las props de la pieza «Veredicto» de @tolatino/ui, con todo texto ES/EN.
@@ -9,8 +10,8 @@ import { hora12, puertaNombre, QUE_HACER, RESULTADO, type Pregunta, type VistaEs
 export type CtxVeredicto = {
   /* Nombre de la puerta en la que está («Principal»). */
   puerta: string;
-  /* Zona horaria de la ciudad del evento (para la hora de la cabecera); sin ella, la del teléfono. */
-  tz?: string | null;
+  /* Zona horaria de la ciudad del evento (para la hora de la cabecera); la manda el servidor con el evento. */
+  tz: string | null;
   /* «HH:MM» en que cierra la puerta (puerta_cierre_at), y el aforo de hoy con lo que hay adentro. */
   cierre?: string | null;
   adentro?: number; aforo?: number;
@@ -35,7 +36,7 @@ export type AccionesVeredicto = {
 const ult4 = (code: string | null) => (code ? `··${code.slice(-4)}` : null);
 /* La hora de ahora, 12 h, en la ciudad del evento. */
 export function horaAhora(tz: string | null | undefined, ahora: number): string {
-  try { return new Intl.DateTimeFormat("en-US", { timeZone: tz || undefined, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ahora)); } catch { return ""; }
+  return fechaEn(ahora, false, tz, { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 const pieDe = (c: CtxVeredicto, es: boolean) => [c.puerta ? `${dosIdiomas(es, "PUERTA", "DOOR")} ${puertaNombre(c.puerta, es).toUpperCase()}` : null, horaAhora(c.tz, c.ahora)].filter(Boolean).join(" · ");

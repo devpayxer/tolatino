@@ -1067,7 +1067,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
       ...(!memb || o.status === "done" ? [{ k: "terminada", t: { es: "Terminada", en: "Finished" }, hecho: o.status === "done" }] : []),
     ],
     resena: x.resena, hoy: o.hoy, fecha: !!o.det.fecha, franja: (o.det.franja as string) ?? null, neutro: !!o.det.neutro, altFranja: alt?.franja ?? null,
-    plazos: await plazosInsc(), sigue: o.status === "confirmed" && o.detail !== "cancel_req" && o.det.sigue_q ? await (await import("./ninos-sigue")).sigueHasta(String(o.det.sigue_q)) : null,
+    plazos: await plazosInsc(), sigue: o.status === "confirmed" && o.detail !== "cancel_req" && o.det.sigue_q ? await (await import("./ninos-sigue")).sigueHasta(String(o.det.sigue_q), await (await import("./zona-servidor")).zonaDeNegocio(o.biz)) : null,
   };
 }
 

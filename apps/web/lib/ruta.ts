@@ -168,10 +168,10 @@ export async function guardarPosiciones(token: string, cuerpo: unknown, fuente: 
 }
 
 /* ── Quién la ve ── */
-type Vista = { estado: "vivo"; pos: Pos | null; desde: string; rastro?: [number, number][]; destino?: [number, number] | null; viejaS: number } | { estado: "fin" };
+type Vista = { estado: "vivo"; pos: Pos | null; desde: string; rastro?: [number, number][]; destino?: [number, number] | null; viejaS: number; tz: string } | { estado: "fin" };
 async function vista(op: string, conRastro: boolean, desdeCliente: boolean): Promise<Vista | null> {
-  const t = (await db().query<{ id: string; abierta: boolean; desde: string; cliente: string | null; lat: number | null; lng: number | null; at: string | null; acc: number | null; dlat: number | null; dlng: number | null }>(
-    `select t.id::text, t.sharing_until is null as abierta, ${ISO("t.sharing_from")} as desde, ${ISO("t.customer_from")} as cliente,
+  const t = (await db().query<{ tz: string; id: string; abierta: boolean; desde: string; cliente: string | null; lat: number | null; lng: number | null; at: string | null; acc: number | null; dlat: number | null; dlng: number | null }>(
+    `select t.id::text, (select c.timezone from operations ot join cities c on c.id = ot.city_id where ot.id = t.operation_id) as tz, t.sharing_until is null as abierta, ${ISO("t.sharing_from")} as desde, ${ISO("t.customer_from")} as cliente,
             st_y(t.last_geom::geometry) as lat, st_x(t.last_geom::geometry) as lng, ${ISO("t.last_position_at")} as at, t.last_accuracy_m as acc,
             st_y(a.geo::geometry) as dlat, st_x(a.geo::geometry) as dlng
        from delivery_tracks t join operations o on o.id = t.operation_id
@@ -183,11 +183,11 @@ async function vista(op: string, conRastro: boolean, desdeCliente: boolean): Pro
   const viejaS = (await valores("ubic_vieja_s")).ubic_vieja_s;
   const pos = t.lat != null && t.lng != null && t.at ? { lat: Number(t.lat), lng: Number(t.lng), at: t.at, acc: t.acc == null ? null : Math.round(Number(t.acc)) } : null;
   const destino: [number, number] | null = t.dlat != null && t.dlng != null ? [Number(t.dlat), Number(t.dlng)] : null;
-  if (!conRastro) return { estado: "vivo", pos, desde: t.cliente ?? t.desde, destino, viejaS };
+  if (!conRastro) return { estado: "vivo", pos, desde: t.cliente ?? t.desde, destino, viejaS, tz: t.tz };
   const r = await db().query<{ lat: number; lng: number }>(
     `select st_y(geom::geometry) as lat, st_x(geom::geometry) as lng from (select geom, at from delivery_positions where operation_id = $1::bigint and at >= $2::timestamptz order by at desc limit 120) x order by at`,
     [op, t.desde]);
-  return { estado: "vivo", pos, desde: t.desde, rastro: r.rows.map((x) => [Number(x.lat), Number(x.lng)] as [number, number]), destino, viejaS };
+  return { estado: "vivo", pos, desde: t.desde, rastro: r.rows.map((x) => [Number(x.lat), Number(x.lng)] as [number, number]), destino, viejaS, tz: t.tz };
 }
 
 /* El cliente de ESE pedido: solo la última posición, desde «Recogí» (ubic_cliente_desde = 1). null = no la ve (el SSE contesta 404). */

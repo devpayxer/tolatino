@@ -26,11 +26,13 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 import { usd as dinero } from "@/lib/dinero-comun";
 import { AvisoAyuda } from "../../pedido/AvisoAyuda";
 import type { CierreCliente } from "@/lib/cierre-cliente";
-const hora = (t: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
+import { fechaConSigla, type Zonas } from "@/lib/zona";
+const horaZ = (t: string | null, z: Zonas) => (t ? fechaConSigla(t, false, z.tz, { hour: "numeric", minute: "2-digit" }, z.yo) : "");
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = null, ayuda = null, franja = null, otraTarjeta = false }: { otraTarjeta?: boolean; guarda?: import("@/lib/sin-recoger").Guarda | null; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function ApartadoEstado({ z, x, es, pago = null, cierre = null, guarda = null, ayuda = null, franja = null, otraTarjeta = false }: { z: Zonas; otraTarjeta?: boolean; guarda?: import("@/lib/sin-recoger").Guarda | null; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+  const hora = (t: string | null) => horaZ(t, z);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   useEffect(() => { if (x.bajo && x.st === "pending") verAlerta("bajo"); }, [x.bajo, x.st]);
@@ -59,7 +61,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
     : pg?.st === "held" ? E2(`No se cobró nada, pero la retención de ${dinero(pg.monto)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${dinero(pg.monto)} hold has not come off your card yet: we keep releasing it automatically.`)
       : pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) ? (pg.devuelto ? diceVuelta(pg.monto, pg.devuelto, E2) : `${diceVuelta(pg.monto, 0, E2)} ${E2("La devolución a tu tarjeta está pendiente.", "The refund to your card is pending.")}`)
         : E2("No se cobró nada.", "Nothing was charged.");
-  const fH = (iso: string) => { const d = new Date(iso), p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d), g = (t: string) => p.find((z) => z.type === t)?.value ?? "";
+  const fH = (iso: string) => { const d = new Date(iso), p = new Intl.DateTimeFormat("en-US", { timeZone: z.tz, weekday: "short", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d), g = (t: string) => p.find((z) => z.type === t)?.value ?? "";
     const dd = new Date(Date.UTC(Number(g("year")), Number(g("month")) - 1, Number(g("day")), 12)); return es ? `${DIA(es)[dd.getUTCDay()]} ${dd.getUTCDate()} de ${MO(es)[dd.getUTCMonth()]} · ${hora(iso)}` : `${DIA(es)[dd.getUTCDay()]}, ${MO(es)[dd.getUTCMonth()]} ${dd.getUTCDate()} · ${hora(iso)}`; };
   const falta = x.lineas.find((l) => l.st === "out"), otra = falta?.otra ?? null, HH = x.horas;
   // Lo que se paga en la caja no lleva impuesto en la app (lo suma la tienda). Si pasó a la caja porque la tarjeta no pasó, el total ya lo trae.
@@ -110,7 +112,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
   // Layaway (4r): plan por confirmar, vivo (pagos), atrasado, pagado (listo para recoger) y cancelado (lo devuelto).
   const P = x.plan, vivo = !!P && (P.st === "active" || P.st === "late"), cobrandose = !!P && P.st === "pending" && x.st === "confirmed"; // cobrandose: la tienda confirmó y el abono todavía se cobra
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hojaT, setHojaT] = useState(false);
-  const fD = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }) : "—");
+  const fD = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: z.tz, weekday: "short", day: "numeric", month: "short" }) : "—");
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo pago otra vez (la misma clave del plan y la cuota).
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   // S-48 · Se paga la cuota que se ve (su número y su monto), nunca «la que siga». Mientras se vuelve a leer el plan no se puede tocar otra vez.  // Seguridad · S-65

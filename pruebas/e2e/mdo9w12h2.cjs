@@ -128,7 +128,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     ok(cE.ok && cE.cot.sinPrecio && cE.cot.topeCents === tope1 && cE.cot.topeConPropinaCents === tope1 + 300 && cE.cot.totalConPropinaCents === 300, `el tope del servidor: ${tope1} ¢ (con propina ${cE.ok ? cE.cot.topeConPropinaCents : '—'})`);
     const cEv = await M.cotizarMandao(pide, { ...bE, vuelta: true });
     ok(cEv.ok && cEv.cot.topeCents === 2 * tope1, 'con vuelta, el tope de los dos tramos');
-    const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') });
+    const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts'), './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     const vc = V.vistaCot(cE.cot);
     ok(vc.tope?.cents === tope1 && vc.lineas.some((l) => l.k === 'tope' && l.cents === tope1 && /como máximo/.test(l.es)) && vc.lineas.some((l) => l.k === 'total' && l.cents === tope1 + 300 && /como máximo/.test(l.es)),
       'la pantalla enseña «Viaje · como máximo» y «Total · como máximo» (las cifras del servidor)');

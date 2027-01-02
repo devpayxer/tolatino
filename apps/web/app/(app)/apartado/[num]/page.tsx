@@ -13,6 +13,7 @@ import { guardaDe } from "@/lib/sin-recoger";
 import { OtraTarjeta } from "../../pago/OtraTarjeta";
 import { faltaTarjeta } from "@/lib/otra-tarjeta";
 import { titulo } from "@/lib/titulo";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu apartado · To'Latino", "Your hold · To'Latino");
@@ -32,5 +33,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
   const falta = modo !== "apagado" ? await faltaTarjeta({ usuario: u.id }, num) : 0; // el banco ya soltó lo retenido y sigue en pie
   const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} cobrado={x.cobro.cob} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
-  return <ApartadoEstado otraTarjeta={falta > 0} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaApartado(x)} es={lang === "es"} />{otra}</>} cierre={cierre} guarda={guarda} ayuda={ayuda} x={x} es={lang === "es"} pago={pago} />;
+  return <ApartadoEstado otraTarjeta={falta > 0} z={await zonasDeOperacion(num, u.id)} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaApartado(x)} es={lang === "es"} />{otra}</>} cierre={cierre} guarda={guarda} ayuda={ayuda} x={x} es={lang === "es"} pago={pago} />;
 }

@@ -81,3 +81,6 @@ export function minutoEn(t: string | number | Date, tz: string): number {
 
 /* Un acto de To'Latino (quién del equipo lo hizo y cuándo, una tarea global, una conciliación): la hora de la casa. Solo en el Super Admin, y solo si la fila no es de un lugar. */
 export const fechaCasa = (t: string | number | Date, es: boolean, o: Intl.DateTimeFormatOptions): string => fechaEn(t, es, ZONA_CASA, o);
+
+/* Lo que el servidor manda a una pantalla del cliente: la zona del lugar (`tz`) y la de la ciudad de la persona (`yo`), contra la que sale la sigla. */
+export type Zonas = { tz: string; yo: string };

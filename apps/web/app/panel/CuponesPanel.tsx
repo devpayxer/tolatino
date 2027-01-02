@@ -13,7 +13,7 @@ import type { Ctx, Editor } from "./Panel";
 
 export type CupData = { lista?: CuponesPanel };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
-const fechaHora = (iso: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso)).replace(/\./g, "");
+const fechaHora = (iso: string, es: boolean, tz: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(iso)).replace(/\./g, "");
 
 const ESTADO = (c: Ctx, x: CuponNegocio): [string, string, string] => {
   const E2 = c.E2;
@@ -85,7 +85,7 @@ export function cupBloques(c: Ctx): Sec {
       tag, tone, dim: x.estado === "ended", acts,
     }] });
   }
-  if (L.usados.length) out.push({ type: "group", k: E2("ÚLTIMOS CÓDIGOS USADOS", "LAST CODES USED") }, { type: "rows", items: L.usados.map((u) => ({ key: u.codigo, icon: "check", t: u.codigo, s: c.es ? u.titulo.es : u.titulo.en || u.titulo.es, r: fechaHora(u.at, c.es), compact: true })) });
+  if (L.usados.length) out.push({ type: "group", k: E2("ÚLTIMOS CÓDIGOS USADOS", "LAST CODES USED") }, { type: "rows", items: L.usados.map((u) => ({ key: u.codigo, icon: "check", t: u.codigo, s: c.es ? u.titulo.es : u.titulo.en || u.titulo.es, r: fechaHora(u.at, c.es, c.d.hoy.tz), compact: true })) });
   return { blocks: out, ed: null };
 }
 

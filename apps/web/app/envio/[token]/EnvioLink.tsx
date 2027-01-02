@@ -24,8 +24,9 @@ const input: CSSProperties = { height: 46, minHeight: 44, borderRadius: 13, bord
 const TERMINAL: Estado[] = ["delivered", "returned", "cancelled"];
 const VENTANAS = [10, 12, 14, 16];
 const ventana = (h: number) => `${h % 12 || 12}${h < 12 ? " AM" : ""}–${(h + 2) % 12 || 12} ${h + 2 < 12 ? "AM" : "PM"}`;
-const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
-const horaNY = (d: Date = new Date()) => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(d)) % 24;
+/* El día y la hora son los de la ciudad del envío (v.tz, del servidor). */
+const isoEn = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
+const horaEn = (tz: string, d: Date = new Date()) => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: tz }).format(d)) % 24;
 const ini = (n: string) => n.split(/\s+/).map((x) => x[0] ?? "").join("").slice(0, 2).toUpperCase();
 
 export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = null }: { es: boolean; token: string; v: VistaLink | null; porAbrir?: boolean; llamarEn: string[]; espera?: { es: string; en: string } | null }) {
@@ -137,13 +138,13 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
   const puedeAdir = v.puedoActuar && esperando, faltaDir = puedeAdir && !propio.completa && !propio.calle ? true : puedeAdir && !tramo.entrega.completa && !tramo.recogida.completa;
   const faltaHora = puedeAdir && v.cuando === "counterpart" && !v.ventana;
   // 9w-12h2 (M3) · Solo los días hasta donde llega la hora de un Mandao (ventanaHasta, del servidor: 6 días desde que se pidió); el último, solo sus horas antes.
-  const tope = v.ventanaHasta ? new Date(v.ventanaHasta) : null, topeDia = tope ? isoNY(tope) : null, topeH = tope ? horaNY(tope) : 24;
-  const dias = Array.from({ length: 4 }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { iso: isoNY(d), l: i === 0 ? E2("Hoy", "Today") : i === 1 ? E2("Mañana", "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: "America/New_York" }).format(d) }; })
+  const tope = v.ventanaHasta ? new Date(v.ventanaHasta) : null, topeDia = tope ? isoEn(tope, v.tz) : null, topeH = tope ? horaEn(v.tz, tope) : 24;
+  const dias = Array.from({ length: 4 }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { iso: isoEn(d, v.tz), l: i === 0 ? E2("Hoy", "Today") : i === 1 ? E2("Mañana", "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: v.tz }).format(d) }; })
     .filter((d) => !topeDia || d.iso <= topeDia);
-  const ahora = horaNY();
+  const ahora = horaEn(v.tz);
   // QA4 · Solo ventanas que todavía se pueden escoger (hoy, las de después de ahora; el último día, las de antes del tope): un día sin ninguna no se ofrece
   // (antes «Hoy» a las 10 PM dejaba cuatro horas que no hacían nada al tocarlas).
-  const hoyIso = isoNY(new Date()), horas = (iso: string) => VENTANAS.filter((h) => (iso !== hoyIso || h > ahora) && (iso !== topeDia || h < topeH)), diasOk = dias.filter((d) => horas(d.iso).length);
+  const hoyIso = isoEn(new Date(), v.tz), horas = (iso: string) => VENTANAS.filter((h) => (iso !== hoyIso || h > ahora) && (iso !== topeDia || h < topeH)), diasOk = dias.filter((d) => horas(d.iso).length);
   const lugarOk = !faltaDir || (!!dir.calle && !!(dir.pin ?? dir.origen));
   const listo = lugarOk && (!faltaHora || (!!dia && !!hora));
   const confirmar = () => {
@@ -156,7 +157,7 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
       if (r.ok) { toast(E2("¡Listo! Te avisamos", "All set! We'll let you know")); refrescar(router); } else setErr(es ? r.msg.es : r.msg.en);
     });
   };
-  const cuandoVa = v.ventana ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(v.ventana.desde)) : v.cuando === "counterpart" ? (sigo ? E2("Por confirmar", "To be confirmed") : E2("Tú escoges", "You choose")) : E2("Lo antes posible", "As soon as possible");
+  const cuandoVa = v.ventana ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: v.tz }).format(new Date(v.ventana.desde)) : v.cuando === "counterpart" ? (sigo ? E2("Por confirmar", "To be confirmed") : E2("Tú escoges", "You choose")) : E2("Lo antes posible", "As soon as possible");
   // Quien solo sigue ve la ventana y nada más de lo que va ni de dónde (el servidor ya no se lo manda: vistaSeguir).
   const filas = sigo ? [["clock", E2("Cuándo", "When"), cuandoVa]] : ([["pin", entrego ? E2("Recoger en", "Pick up at") : E2("Entregar en", "Deliver to"), propio.completa ? `${propio.completa.calle}${propio.completa.apto ? `, ${propio.completa.apto}` : ""}` : propio.calle ?? "—"],
     ["clock", E2("Cuándo", "When"), cuandoVa],

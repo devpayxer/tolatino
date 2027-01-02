@@ -487,6 +487,10 @@ export async function fotoRecogidaDelLink(token: string, dispositivo: string, se
 }
 
 /* La acción del link (una vez): la otra persona pone su dirección y, si se la dejaron, su hora. Después el link solo sigue el envío. */
+/* La zona de la ciudad del envío de un link (para armar la hora que escoge la otra persona). */
+export async function zonaDelLink(token: string): Promise<string | undefined> {
+  return (await db().query<{ tz: string }>(`select c.timezone as tz from shipment_links k join shipments s on s.operation_id = k.operation_id join cities c on c.id = s.city_id where k.token_hash = $1`, [sha(token)])).rows[0]?.tz;
+}
 export async function actuarLink(token: string, dispositivo: string, d: { lugar?: Lugar | null; ventana?: { desde: string; hasta: string } | null }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return no("Este link ya no sirve.", "This link no longer works.");
   if (d.lugar && lugarOk(d.lugar) !== null) return no("Revisa tu dirección.", "Check your address.");
@@ -614,7 +618,7 @@ export const BLOQUEO_SQL = (leg: string) => `(select case when k.verified_at is 
 export type EnvioVisto = {
   numero: string; servicio: Servicio; tipo: TipoEnvio; vuelta: boolean; que: string; categoria: string; tamano: string; marcas: string[]; valorCents: number;
   cuando: string; ventana: { desde: string; hasta: string } | null; paga: string; cobro: { cents: number; rotulo: string } | null; estado: string;
-  otra: { nombre: string; tel: string; laPone: boolean } ; tramos: TramoVisto[];
+  otra: { nombre: string; tel: string; laPone: boolean } ; tramos: TramoVisto[]; tz: string;
 };
 export type VistaLink = Omit<EnvioVisto, "otra" | "valorCents"> & { de: string; soyQuienPaga: boolean; puedoActuar: boolean;
   // 9w-12l1 (C-7; plan §5.3 «la foto de la recogida») · Los tramos (seq) con foto al recoger: el link de la otra persona o de quien entrega la ve (por su
@@ -663,7 +667,8 @@ const TRAMOS = (completa: string, codigo: string, precio: string) => TRAMOS_DE(L
 const TRAMOS_LINK = (codigo: string, precio: string) => TRAMOS_DE(LUGAR_LINK("l.pickup_kind", "l.pickup_party_id"), LUGAR_LINK("l.dropoff_kind", "l.dropoff_party_id"), codigo, precio);
 const COMUN = `o.number as numero, s.service as servicio, s.type as tipo, s.back as vuelta, s.what as que, s.category as categoria, s.size as tamano, s.marks as marcas,
   s.when_mode as cuando, case when s.window_start is null then null else jsonb_build_object('desde', ${ISO("s.window_start")}, 'hasta', ${ISO("s.window_end")}) end as ventana,
-  s.payer as paga, case when s.charge_cents > 0 then jsonb_build_object('cents', s.charge_cents, 'rotulo', s.charge_label) end as cobro, o.status as estado`;
+  s.payer as paga, case when s.charge_cents > 0 then jsonb_build_object('cents', s.charge_cents, 'rotulo', s.charge_label) end as cobro, o.status as estado,
+  (select c.timezone from cities c where c.id = s.city_id) as tz`;
 
 /* Quien pidió un Mandao. Ve lo suyo y lo que escribió; de la otra persona, el nombre y «••23»; la dirección que ella puso, solo la calle. */
 export async function envioDeQuienPide(userId: string, numero: string): Promise<EnvioVisto | null> {
@@ -753,7 +758,7 @@ async function vistaSeguir(c: Q, linkId: string): Promise<VistaLink | null> {
   return (await c.query<VistaLink>(
     `select '' as numero, s.service as servicio, s.type as tipo, s.back as vuelta, '' as que, '' as categoria, '' as tamano, '{}'::text[] as marcas,
             s.when_mode as cuando, case when s.window_start is null then null else jsonb_build_object('desde', ${ISO("s.window_start")}, 'hasta', ${ISO("s.window_end")}) end as ventana,
-            '' as paga, null::jsonb as cobro, o.status as estado,
+            '' as paga, null::jsonb as cobro, o.status as estado, (select c.timezone from cities c where c.id = s.city_id) as tz,
             coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
             false as "soyQuienPaga", false as "puedoActuar", null::text as "ventanaHasta", 'follow' as papel, '[]'::jsonb as fotos,
             ${TRAMOS_SEGUIR} as tramos

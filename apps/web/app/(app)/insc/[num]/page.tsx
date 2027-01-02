@@ -6,6 +6,7 @@ import { InscEstado } from "./InscEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaInsc } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu inscripción · To'Latino", "Your enrollment · To'Latino");
@@ -16,5 +17,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/insc/${num}`)}`);
   const x = await inscVista(u.id, num);
   if (!x) notFound();
-  return <InscEstado bajo={(await searchParams)?.bajo === "1"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaInsc(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
+  return <InscEstado z={await zonasDeOperacion(num, u.id)} bajo={(await searchParams)?.bajo === "1"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaInsc(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
 }

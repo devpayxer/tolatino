@@ -11,6 +11,7 @@ import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaViaje } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu viaje · To'Latino", "Your trip · To'Latino");
@@ -25,5 +26,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = x.k === "cotiza" && x.precio?.st === "sent" && modo !== "apagado" && !enLugar("viajes") ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   const limpio = await clienteLimpio();
-  return <ViajeEstado dib={limpio ? <DibujoCliente k={x.k === "cotiza" && x.precio?.st === "sent" ? "k-recibo" : x.status === "done" && x.k === "caja" ? "z-llego" : "i-truck"} n={92} /> : null} bajo={sp?.bajo === "1"} franja={<FranjaSeFue persona={u.id} numero={num} limpio={limpio} cancela={cancelaViaje(x)} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} enLugar={enLugar("viajes")} />;
+  return <ViajeEstado z={await zonasDeOperacion(num, u.id)} dib={limpio ? <DibujoCliente k={x.k === "cotiza" && x.precio?.st === "sent" ? "k-recibo" : x.status === "done" && x.k === "caja" ? "z-llego" : "i-truck"} n={92} /> : null} bajo={sp?.bajo === "1"} franja={<FranjaSeFue persona={u.id} numero={num} limpio={limpio} cancela={cancelaViaje(x)} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} enLugar={enLugar("viajes")} />;
 }

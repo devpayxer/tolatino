@@ -6,11 +6,12 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
-import type { Ayuda } from "@/lib/ayuda";
+import type { AyudaConZonas as Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
 import { ayudaRevision } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
+import { fechaConSigla } from "@/lib/zona";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,7 +25,7 @@ export function useAyudaEstado(numero: string, negocio: string, a: Ayuda | null,
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const revisar = async () => { setBusy(true); setErr(""); const r = await ayudaRevision(numero).catch(() => null); setBusy(false); if (r?.ok) refrescar(router); else setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
   if (!a) return { busy, err, revisar, x: null };
-  const hora = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const hora = (iso: string) => fechaConSigla(iso, es, a?.tz, { weekday: "short", hour: "numeric", minute: "2-digit" }, a?.tzYo).replace(/\./g, "");
   const mot = MOT(es)[a.reason] ?? MOT(es).otro!;
   const [tono, ic, t, s] = a.status === "resolved" ? ["ok", "check", E2("Solicitud resuelta por To’Latino", "Request resolved by To’Latino"), a.resolution ?? ""]
     : a.status === "escalated" ? ["warn", "shield", E2("To’Latino está revisando tu solicitud", "To’Latino is reviewing your request"), a.porUsuario ? E2("Pediste que la revisemos. Te respondemos aquí.", "You asked us to review it. We reply here.") : E2(`${negocio} no respondió en ${horasTxt(a.plazoH, true)}. Te respondemos aquí.`, `${negocio} did not reply within ${horasTxt(a.plazoH, false)}. We reply here.`)]

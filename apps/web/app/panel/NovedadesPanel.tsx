@@ -267,7 +267,7 @@ function editor(c: Ctx, id: string): Sec {
     out.push({ type: "note", tone: "info", icon: "bell", t: E2("A tus seguidores les avisamos solo la primera vez, para no cansarlos. Cada vez sale en tu página y en Hoy en el barrio.", "Followers are notified only the first time, so they do not tire of it. Each time it shows on your page and in Today nearby.") });
   }
   if (x.when === "once") {
-    const dias = Array.from({ length: 7 }, (_, i) => { const t = new Date(Date.now() + i * 86_400_000); return [i, i === 0 ? E2("Hoy", "Today") : i === 1 ? E2("Mañana", "Tomorrow") : new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { weekday: "short", day: "numeric" }).format(t).replace(/\./g, "")] as [number, string]; });
+    const dias = Array.from({ length: 7 }, (_, i) => { const t = new Date(Date.now() + i * 86_400_000); return [i, i === 0 ? E2("Hoy", "Today") : i === 1 ? E2("Mañana", "Tomorrow") : new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: c.d.hoy.tz }).format(t).replace(/\./g, "")] as [number, string]; });
     out.push({ type: "chips", k: E2("QUÉ DÍA", "WHICH DAY"), items: dias.map(([i, l]) => ({ l, v: x.sD === i ? "selected" : "filter", onClick: () => F.set({ sD: i }) })) },
       { type: "step", t: E2("A qué hora", "At what time"), v: horaL(x.sM), onM: () => F.set({ sM: Math.max(0, x.sM - 30) }), onP: () => F.set({ sM: Math.min(1410, x.sM + 30) }) });
   }

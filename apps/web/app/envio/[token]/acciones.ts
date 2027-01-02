@@ -6,7 +6,7 @@ import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { dentroDelTope } from "@/lib/topes";
 import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION, ESPERA_DIA, linkConfirmarPasa } from "@/lib/link-ip";
 import { headers } from "next/headers";
-import { actuarLink, mirarLink, verLink, type Lugar } from "@/lib/reparto-envios";
+import { actuarLink, mirarLink, verLink, type Lugar, zonaDelLink } from "@/lib/reparto-envios";
 
 /* 9w-11 · Las acciones del link de la otra persona (R-002, Envio-Link.dc.html). SIN SESIÓN: la persona se reconoce por su token y por el dispositivo que lo
    abrió primero (la cookie tl_dev); nada de esto lee ni escribe una cuenta (guardián linkSinSesion). La dirección y la hora valen UNA vez; después el link
@@ -55,7 +55,7 @@ export async function lkConfirmar(token: string, d: { calle?: string; apto?: str
   if (!pasa) return { ok: false, msg: ESPERA_DIA };
   const lugar: Lugar | null = d.calle && Number.isFinite(d.lat) && Number.isFinite(d.lng)
     ? { calle: String(d.calle).slice(0, 120), apto: d.apto ? String(d.apto).slice(0, 20) : null, zip: String(d.zip ?? ""), notas: d.notas ? String(d.notas).slice(0, 160) : null, punto: { lat: Number(d.lat), lng: Number(d.lng) } } : null;
-  const ventana = d.dia ? ventanaISO(String(d.dia), Number(d.hora)) : null;
+  const ventana = d.dia ? ventanaISO(String(d.dia), Number(d.hora), 120, await zonaDelLink(String(token))) : null;
   if (d.dia && !ventana) return no("Escoge el día y la hora.", "Pick the day and time.");
   return actuarLink(String(token), disp, { lugar, ventana });
 }

@@ -2,6 +2,7 @@
    (2ag, el mapa de Ciudad) con las teselas propias (/teselas, lib/mapa-geo.ts). El centro del mapa es la última posición del repartidor (el pin
    de RadiusMap); los puntos son el destino (tinta) y, solo para el negocio y el Super Admin, el rastro (Action, tenue). Pura: sin red ni datos. */
 import { punto, teselas, type LL } from "./mapa-geo";
+import { fechaEn } from "./zona";
 
 export type MapaRuta = { tiles: { src: string; left: number; top: number }[]; dots: { x: number; y: number; color: string }[] };
 const W = 720, H = 260;
@@ -31,4 +32,4 @@ export function haceCuanto(iso: string, es: boolean, ahora: number): string {
   return es ? `hace ${h} h` : `${h} h ago`;
 }
 // La hora como en el resto de la app («8:42 AM» en los dos idiomas).
-export const horaCorta = (iso: string, _es: boolean) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/New_York" }).format(new Date(iso));
+export const horaCorta = (iso: string, _es: boolean, tz: string) => fechaEn(iso, false, tz, { hour: "numeric", minute: "2-digit", hour12: true });

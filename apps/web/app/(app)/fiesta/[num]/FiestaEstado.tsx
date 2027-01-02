@@ -23,11 +23,13 @@ type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 import { usd as dinero } from "@/lib/dinero-comun";
+import { fechaConSigla, type Zonas } from "@/lib/zona";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
-const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
+const horaZ = (t: number | undefined, z: Zonas) => (t ? fechaConSigla(t, false, z.tz, { hour: "numeric", minute: "2-digit" }, z.yo) : "");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function FiestaEstado({ x, es, bajo = false, franja = null }: { bajo?: boolean; franja?: ReactNode; x: FiestaVista; es: boolean }) {
+export function FiestaEstado({ z, x, es, bajo = false, franja = null }: { z: Zonas; bajo?: boolean; franja?: ReactNode; x: FiestaVista; es: boolean }) {
+  const hora = (t: number | undefined) => horaZ(t, z);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_FIESTA);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(bajo ? E2("El precio bajó mientras pedías: se guardó el menor.", "The price dropped while you were requesting: the lower one was saved.") : null), [confirmar, setConfirmar] = useState(false);
   // Seguridad · S-62 · Lo que la hoja dice que se pierde al cancelar, en centavos (0 = gratis): la misma cuenta que reglaCx y que el servidor.

@@ -3,6 +3,7 @@ import { usd } from "./dinero-comun";
 import type { CadaSemana, Contacto, CotizacionMandao, EstadoMandao, FilaMandao as FilaSrv, SeguimientoMandao } from "./mandao-cliente";
 import type { EnvioVisto } from "./reparto-envios";
 import type { Bi, Cot, Fase, FilaMandao, Gente, Linea, Semana, Seguimiento } from "@/app/(app)/mandao/tipos";
+import { fechaEn, instanteEn, sigla, zonaBuena, type Zonas } from "./zona";
 
 /* 9w-11 · De lo que dice el servidor (lib/mandao-cliente.ts) a lo que enseña la pantalla: solo ARMA palabras y da formato; no decide ningún precio ni ningún
    estado (eso ya viene del servidor). 9w-12c · Ni siquiera el total con propina: lo dice la cotización (totalConPropinaCents) y se manda de vuelta tal cual
@@ -11,11 +12,13 @@ const DIAS = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"],
 const hh = (t: string) => { const [h = "0", m = "0"] = t.split(":"); const n = Number(h); return `${n % 12 || 12}${m !== "00" ? `:${m}` : ""}`; };
 const ampm = (t: string) => (Number(t.split(":")[0]) < 12 ? "AM" : "PM");
 export const ventanaTxt = (d: string, h: string) => (ampm(d) === ampm(h) ? `${hh(d)}–${hh(h)} ${ampm(h)}` : `${hh(d)} ${ampm(d)}–${hh(h)} ${ampm(h)}`);
-const NY = (iso: string, o: Intl.DateTimeFormatOptions, loc: string) => new Intl.DateTimeFormat(loc, { timeZone: "America/New_York", ...o }).format(new Date(iso));
-export const cuandoVentana = (v: { desde: string; hasta: string }) => {
-  const h = (loc: string) => NY(v.desde, { hour: "numeric", minute: "2-digit", hour12: true }, loc).replace(":00", "");
-  return { es: `${NY(v.desde, { weekday: "short", day: "numeric", month: "short" }, "es-US")} · ${h("es-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "es-US").replace(":00", "")}`,
-    en: `${NY(v.desde, { weekday: "short", month: "short", day: "numeric" }, "en-US")} · ${h("en-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "en-US").replace(":00", "")}` };
+/* La hora es la de la ciudad del viaje; la sigla sale solo si el reloj de quien mira (`yo`) marca otra. */
+const EN = (iso: string, o: Intl.DateTimeFormatOptions, loc: string, z: Zonas) => fechaEn(iso, loc === "es-US", z.tz, o);
+const conSigla = (iso: string, z: Zonas) => { const s = sigla(iso, z.tz, z.yo); return s ? ` ${s}` : ""; };
+export const cuandoVentana = (v: { desde: string; hasta: string }, z: Zonas) => {
+  const h = (loc: string) => EN(v.desde, { hour: "numeric", minute: "2-digit", hour12: true }, loc, z).replace(":00", "");
+  return { es: `${EN(v.desde, { weekday: "short", day: "numeric", month: "short" }, "es-US", z)} · ${h("es-US")}–${EN(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "es-US", z).replace(":00", "")}${conSigla(v.desde, z)}`,
+    en: `${EN(v.desde, { weekday: "short", month: "short", day: "numeric" }, "en-US", z)} · ${h("en-US")}–${EN(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "en-US", z).replace(":00", "")}${conSigla(v.desde, z)}` };
 };
 
 export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, comoLeDices: c.comoLeDices ?? "", tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos,
@@ -67,13 +70,15 @@ function propinasTxt(pedir: number, despues: number, nombre: string | null): Bi 
     : { es: `${q.es} recibe completa la propina de ${usd(despues)} que agregaste al calificar.`, en: `${q.en} gets the full ${usd(despues)} tip you added when rating.` };
 }
 
-export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean; soltando?: boolean }): Seguimiento {
+export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean; soltando?: boolean; zonas?: Zonas }): Seguimiento {
+  // Las manda la página. Vacías, fechaEn y zonaBuena caen en la hora de la casa.
+  const zonas: Zonas = o.zonas ?? { tz: e?.tz ?? "", yo: e?.tz ?? "" };
   const t = e?.tramos[s.tramo.seq - 1] ?? null;
   // Cada nombre y lugar en los dos idiomas (la pantalla elige): «Tú / You», «tu casa / your place», «casa de Rosa / Rosa's place».
   const nom = (x: SeguimientoMandao["de"]): Bi => (x.quien === "tu" ? { es: "Tú", en: "You" } : { es: x.primero, en: x.primero });
-  const cuando = s.ventana ? cuandoVentana(s.ventana) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
+  const cuando = s.ventana ? cuandoVentana(s.ventana, zonas) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
   void o.mandao;
-  return { numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: s.nota,
+  return { tz: zonaBuena(zonas.tz), numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: s.nota,
     paraQuien: nom(s.para), deQuien: nom(s.de), paraTi: s.para.quien === "tu",
     deDonde: s.de.quien === "tu" ? { es: "tu casa", en: "your place" } : { es: `casa de ${s.de.primero}`, en: `${s.de.primero}’s place` },
     haciaDonde: s.para.quien === "tu" ? { es: "ti", en: "you" } : { es: s.para.primero, en: s.para.primero },
@@ -84,19 +89,19 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
     semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, soltando: !!o.soltando, puedeSemana: s.estado === "programado" && !s.cadaSemana,
-    cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.linkNo, linkSms: s.esperaLink ? s.linkSms : null,
+    cancelarPorQue: porQueGratis(s.cancelar, zonas), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.linkNo, linkSms: s.esperaLink ? s.linkSms : null,
     // 9w-12m2 · La línea buena: el link de quien entrega SÍ le llegó (el proveedor lo confirmó y el link sigue vivo). Solo lo que el servidor confirmó; nunca un «salió» sin confirmar.
     bloqueo: s.bloqueo, cancelo: s.cancelo,
     origenLlego: s.linkOrigen != null && s.linkOrigen.link === "vivo" && s.linkOrigen.linkSms === "entregado",
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
-      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };
+      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: zonaBuena(zonas.tz) }).format(new Date(s.sinRepartidor.hastaDia)) } };
 }
 /* 9w-12i2 (B5) · Por qué cancelar es gratis ahora y lo que costará después (las cifras y la hora, del servidor). */
-function porQueGratis(c: SeguimientoMandao["cancelar"]): Bi | null {
+function porQueGratis(c: SeguimientoMandao["cancelar"], z: Zonas): Bi | null {
   if (!c.se || c.cargoCents || !c.gratis || !c.cargoLuegoCents) return null;
   const luego = usd(c.cargoLuegoCents);
   if (c.gratis === "minutos" && c.gratisHasta) {
-    const h = (loc: string) => NY(c.gratisHasta!, { hour: "numeric", minute: "2-digit", hour12: true }, loc);
+    const h = (loc: string) => EN(c.gratisHasta!, { hour: "numeric", minute: "2-digit", hour12: true }, loc, z) + conSigla(c.gratisHasta!, z);
     return { es: `Un repartidor ya lo aceptó. Cancelar es gratis hasta las ${h("es-US")}; después cuesta ${luego}, entero para el repartidor.`,
       en: `A driver already accepted. Canceling is free until ${h("en-US")}; after that it costs ${luego}, all for the driver.` };
   }
@@ -104,16 +109,12 @@ function porQueGratis(c: SeguimientoMandao["cancelar"]): Bi | null {
     en: `A driver already accepted, but isn't heading to the pickup yet: canceling is free. Once they're on the way, it costs ${luego}, all for the driver.` };
 }
 
-/* La hora de Nueva York (las cinco ciudades están en el Este): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día, en UTC. Sirve a la app y al link. */
+/* La hora de la ciudad del viaje (`tz`, del servidor): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día allí, en UTC. Sirve a la app y al link.
+   Sin `tz` vale la de la casa (hoy solo «Programarlo»: su llamada la fija un guardián). */
 /* Revisión de 9w-12j1 · `minutos`: el largo de la ventana (de fábrica 2 horas). «Programarlo» lo pasa con su tope de Configuración
    (mandao_programar_ventana_max_min): con el tope por debajo de 120 la hoja mandaba siempre 2 horas y la base las rechazaba todas (no se podía programar). */
-export function ventanaISO(dia: string, hora: number, minutos = 120): { desde: string; hasta: string } | null {
+export function ventanaISO(dia: string, hora: number, minutos = 120, tz?: string): { desde: string; hasta: string } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || hora < 6 || hora > 20 || !Number.isInteger(minutos) || minutos < 15 || minutos > 120) return null;
-  const aUtc = (h: number, mi = 0) => {
-    const g = new Date(`${dia}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:00Z`);
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(g).map((x) => [x.type, Number(x.value)]));
-    const local = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!);
-    return new Date(g.getTime() - (local - g.getTime())).toISOString();
-  };
+  const aUtc = (h: number, mi = 0) => instanteEn(dia, h * 60 + mi, zonaBuena(tz)).toISOString();
   return { desde: aUtc(hora), hasta: aUtc(hora + Math.floor(minutos / 60), minutos % 60) };
 }

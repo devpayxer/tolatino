@@ -28,7 +28,7 @@ function hace(c: Ctx, iso: string, ahora: number) {
   if (min < 1) return E2("AHORA", "NOW");
   if (min < 60) return E2(`HACE ${min} MIN`, `${min} MIN AGO`);
   if (min < 1440) return E2(`HACE ${Math.floor(min / 60)} H`, `${Math.floor(min / 60)} H AGO`);
-  return new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
+  return new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
 }
 /* Los avisos del sistema se guardan en los dos idiomas («es · en»): se muestra el de la pantalla. */
 const sistema = (t: string, es: boolean) => (es ? t.split(" · ")[0]! : t.split(" · ")[1] ?? t);

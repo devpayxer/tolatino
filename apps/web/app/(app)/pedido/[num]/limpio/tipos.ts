@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Ayuda } from "@/lib/ayuda";
+import type { AyudaConZonas as Ayuda } from "@/lib/ayuda";
 import type { DriveVista } from "@/lib/drive-cliente";
 import type { TardeCliente } from "@/lib/pedido-tarde-comun";
 import type { PedidoVista } from "@/lib/pedir";

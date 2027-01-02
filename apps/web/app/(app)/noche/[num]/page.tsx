@@ -6,6 +6,7 @@ import { NocheEstado } from "./NocheEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaNoche } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu noche · To'Latino", "Your night · To'Latino");
@@ -16,5 +17,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/noche/${num}`)}`);
   const x = await nocheVista(u.id, num);
   if (!x) notFound();
-  return <NocheEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaNoche(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
+  return <NocheEstado z={await zonasDeOperacion(num, u.id)} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaNoche(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
 }

@@ -213,7 +213,7 @@ export async function recalcularProximo(c: PoolClient, userId: string, vehiculo:
                        case when p.miles is not null then least(150::float8, greatest(0::float8, (l.miles - p.miles) / greatest(1::float8, extract(epoch from l.at - p.at) / 86400))) end as ritmo
                   from (select 1) uno left join l on true left join p on true)
      update vehicle_reminders x set next_check_on = greatest(least(x.due_on,
-              case when x.due_miles is null or r.lm is null then null when x.due_miles <= r.lm then (now() at time zone 'America/New_York')::date
+              case when x.due_miles is null or r.lm is null then null when x.due_miles <= r.lm then (now() at time zone zona_persona($2::uuid))::date
                    when r.ritmo > 0 then (r.la::date + ceil((x.due_miles - r.lm) / r.ritmo)::int) end), x.snooze_until), updated_at = now()
        from r where x.vehicle_id = $1::uuid and x.user_id = $2 and x.status = 'activo' and x.removed_at is null
         and (x.notified_cycle is distinct from x.cycle or x.notified_snooze is distinct from x.snooze_until)`, [vehiculo, userId]);

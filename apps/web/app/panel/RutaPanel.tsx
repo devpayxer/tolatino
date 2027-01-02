@@ -24,8 +24,8 @@ export function rutaBloque(r: RutaUi | undefined, numero: string, es: boolean, r
     towns: E2(`${quien} empezó la entrega. El mapa aparece con su primera posición.`, `${quien} started the delivery. The map shows up with their first position.`) };
   const m = mapaRuta([v.pos.lat, v.pos.lng], { rastro: v.rastro ?? [], destino: v.destino ?? null, zoom: 15 });
   const vieja = r.at - Date.parse(v.pos.at) > v.viejaS * 1000;
-  return { type: "mapa", k: E2("REPARTIDOR · EN VIVO", "DRIVER · LIVE"), r: horaCorta(v.pos.at, es), tiles: m.tiles, dots: m.dots,
+  return { type: "mapa", k: E2("REPARTIDOR · EN VIVO", "DRIVER · LIVE"), r: horaCorta(v.pos.at, es, v.tz), tiles: m.tiles, dots: m.dots,
     place: vieja ? E2(`ÚLTIMA POSICIÓN ${haceCuanto(v.pos.at, true, r.at).toUpperCase()}`, `LAST POSITION ${haceCuanto(v.pos.at, false, r.at).toUpperCase()}`) : E2("EN VIVO", "LIVE"),
-    note: vieja ? E2(`Sin posición nueva desde las ${horaCorta(v.pos.at, true)}: puede que ${quien} no tenga señal.`, `No new position since ${horaCorta(v.pos.at, false)}: ${quien} may have no signal.`) : undefined,
+    note: vieja ? E2(`Sin posición nueva desde las ${horaCorta(v.pos.at, true, v.tz)}: puede que ${quien} no tenga señal.`, `No new position since ${horaCorta(v.pos.at, false, v.tz)}: ${quien} may have no signal.`) : undefined,
     towns: E2(`El punto grande es ${quien}; los tenues, por dónde pasó desde que empezó; el negro, el cliente. Desaparece al entregar.`, `The big dot is ${quien}; the faint ones, where they went since starting; the black one, the client. It disappears on delivery.`) };
 }

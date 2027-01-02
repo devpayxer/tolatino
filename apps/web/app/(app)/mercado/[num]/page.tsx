@@ -20,6 +20,7 @@ import { cancelaMercado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 import { titulo } from "@/lib/titulo";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Your market order · To'Latino");
@@ -53,5 +54,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const drive = v.modo === "delivery" ? await (await import("@/lib/drive-cliente")).driveDelPedido(u.id, num).catch(() => null) : null;
   const falta = !v.local && modo !== "apagado" ? await faltaTarjeta({ usuario: u.id }, num) : 0; // el banco ya soltó lo retenido y sigue en pie
   const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} cobrado={v.t.cobrado} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
-  return <MercadoEstado sinCobro={falta > 0} drive={drive} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />{otra}</>} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  return <MercadoEstado z={await zonasDeOperacion(num, u.id)} sinCobro={falta > 0} drive={drive} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />{otra}</>} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

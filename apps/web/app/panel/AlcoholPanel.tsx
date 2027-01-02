@@ -21,7 +21,7 @@ import type { Ctx } from "./Panel";
 type Tr = [number, number] | null;
 const tramo = (c: Ctx, t: Tr) => (t ? `${horaDeMinuto(t[0])} – ${horaDeMinuto(t[1])}` : c.E2("Cerrado", "Closed"));
 const dia = (c: Ctx, iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString(c.es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/\./g, "") : "—");
-const cuando = (c: Ctx, iso: string) => new Date(iso).toLocaleString(c.es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).replace(/\./g, "");
+const cuando = (c: Ctx, iso: string) => new Date(iso).toLocaleString(c.es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: c.d.hoy.tz }).replace(/\./g, "");
 const bi = (c: Ctx, x: { es: string; en: string }) => (c.es ? x.es : x.en);
 const puedeLic = (c: Ctx) => !c.d.soloVer && (c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("page"));
 
