@@ -84,3 +84,4 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 - Pedir para otra persona: no se le escribe, y sus datos se borran a los 30 días de cerrado el pedido.
 - Cash App: hecha y apagada; no se enciende sin probarla con la cuenta real de Stripe y si sirve con el reparto al negocio.
 - Cierre de Comida (`comida.cierre`, apagada): un pedido que sigue en cocina justo antes de las 4 AM y va a estar listo después cae en el cierre del día siguiente; el de esa noche no lo avisa. Hallado el 1 ene; decidir con las pantallas de Comida 3 y 4.
+- **OB, «Tus carritos» y «Sin terminar»:** dibujo en `claude/carril-dibujo-carritos` (2 ene), todas las categorías en una pantalla. Con el OK del fundador se conecta en Comida, después de conectar 1 y 1b (tocan las mismas pantallas, CF). El ícono toca la cabecera: va después del arreglo del hueco de la ficha.
