@@ -2,6 +2,7 @@
 /* P-3 (plan docs/diseno/plan/productos-p3.md) · Tu pedido al por mayor: en qué va, «El negocio tiene menos» y tu respuesta, cancelar y la factura. Lo que se puede
    y lo que se cobra lo dice el servidor (lib/mayoreo.ts › vistaMayoreo); aquí se muestra. Compuesto con las piezas del seguimiento del mercado. */
 import { volverA } from "@/lib/volver-atras";
+import { sigla } from "@/lib/zona";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -22,7 +23,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<"Icon" | "Button"
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
-export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null, guarda = null }: { v: MayoreoVista; es: boolean; tz: string; tarde?: TardeCliente | null; cierre?: CierreTarde | null; guarda?: { es: string; en: string } | null }) {
+export function MayoreoEstado({ v, es, tz, yo, tarde = null, cierre = null, guarda = null }: { v: MayoreoVista; es: boolean; tz: string; yo: string; tarde?: TardeCliente | null; cierre?: CierreTarde | null; guarda?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState(""), [flash, setFlash] = useState(""), [cx, setCx] = useState(false);
@@ -35,10 +36,11 @@ export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null, guarda =
     setCx(false); setOcupado(false); refrescar(router);
   };
   const del = v.modo === "delivery", st = v.estado, g = v.pago;
-  const cuando = `${nm(diaTexto(v.fecha))}, ${del ? franjaTexto(v.hora) : horaPared(v.hora)}`;
+  const enTz = (t: string) => { const s = sigla(t, tz, yo); return s ? ` ${s}` : ""; }; // OA · la hora es la del mayorista
+  const cuando = `${nm(diaTexto(v.fecha))}, ${del ? franjaTexto(v.hora) : horaPared(v.hora)}${enTz(`${v.fecha}T12:00:00Z`)}`;
   const local = g.forma === "local";
   /* Los plazos, con el reloj del negocio (como el día y la hora del pedido). */
-  const pared = (iso: string) => nm(momentoTexto(new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))));
+  const pared = (iso: string) => nm(momentoTexto(new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)))) + enTz(iso);
   const responde = v.responde ? pared(v.responde) : "";
   const tt = cierre ? textoCierreTarde(cierre, v.negocio.nombre, es) : tarde ? textoTarde(tarde, v.negocio.nombre, es) : null; // S-89
   const H: [string, string, string, string, string] =

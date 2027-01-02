@@ -87,7 +87,7 @@ export function CitaNueva(p: DatosCita) {
         {p.ok && !!c.late && <AvisoLf tono="av" t={partir(T.tardeT)[0]} d={partir(T.tardeT)[1]} />}
         {c.chg && (p.ok || p.pend) && <AvisoLf tono="vi" t={partir(T.chgT.replace(/ · /g, ", "))[0]} d={partir(T.chgT.replace(/ · /g, ", "))[1]} />}
         {(p.alt || p.ok) && c.alt && <div data-screen-label="Cita · otra hora propuesta" className="lf-caja ci-prop">
-          <Kv k={p.ok ? E2("Tu cita", "Your booking") : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}${p.enTz}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}`} />
+          <Kv k={p.ok ? E2("Tu cita", "Your booking") : E2("Pediste", "You asked for")} v={`${dia12(c.ymd, c.i, es)}, ${hora(c.m)}${p.enTz}`} /><Kv k={E2("Proponen", "They propose")} v={`${dia12(c.alt.ymd, c.alt.i, es)}, ${hora(c.alt.m)}${p.enTz}`} />
           {boton(E2("Me sirve", "Works for me"), () => hacer("aceptar", p.ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Cita confirmada", "Booking confirmed")), { off: p.ocupado })}
           {p.alt && <button type="button" className="lc-b2 ci-anc" disabled={p.ocupado} onClick={() => hacer("nogracias", "", undefined, () => p.ir(p.otra))}>{E2("Pedir otra hora", "Ask for another time")}</button>}
           {p.ok && <button type="button" className="lc-b2 ci-anc" disabled={p.ocupado} onClick={() => hacer("nogracias", E2("Listo: tu cita sigue como estaba", "Done: your booking stays as it was"))}>{E2("No, gracias", "No, thanks")}</button>}

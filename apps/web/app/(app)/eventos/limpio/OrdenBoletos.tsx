@@ -12,9 +12,9 @@ import type { CtxOrden } from "../orden/[num]/Orden";
 import { fechaHora } from "../Despues";
 import { Afiche, BoletoN, CodigoGrande, cuandoL, Kv, mayus, sinPunto, tarjetaN, tipoL } from "./PiezasBoletos";
 
-export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, conPlazos, textoDev, textoFallida, estadoRecibo, elige, elegir, deshacer, abrir, calendario, llegar }: CtxOrden) {
+export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, enTz, conPlazos, textoDev, textoFallida, estadoRecibo, elige, elegir, deshacer, abrir, calendario, llegar }: CtxOrden) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [g, setG] = useState<BoletoVista | null>(null), ev = o.evento, cuando = cuandoL(ev, es);
-  const mov = cambio?.movido, elegible = !!mov?.puede && !cancelada && !cx, tuyos = o.boletos.filter((b) => !b.envio), fh = (iso: string) => fechaHora(iso, ev.tz, es).replace(" · ", ", "), H = o.boletos[0]?.v;
+  const mov = cambio?.movido, elegible = !!mov?.puede && !cancelada && !cx, tuyos = o.boletos.filter((b) => !b.envio), fh = (iso: string) => fechaHora(iso, ev.tz, es).replace(" · ", ", ") + enTz(iso), H = o.boletos[0]?.v;
   const todoDevuelto = o.boletos.length > 0 && o.boletos.every((b) => b.estado === "refunded" || b.estado === "void" || b.estado === "replaced");
   const [t, s] = cancelada ? [E2("No se completó", "Not completed"), `${E2("Orden", "Order")} ${o.numero}`] : cx ? [E2("El evento se canceló", "The event was cancelled"), ev.title] : sinBoletos ? [E2("Orden pagada", "Order paid"), ev.title]
     : noVas ? [E2("Transferiste tus boletos", "You transferred your tickets"), ev.title] : elegible ? [E2("El evento cambió de fecha", "The event changed its date"), E2("Tus boletos valen para la nueva fecha, o te devolvemos todo.", "Your tickets are good for the new date, or we refund everything.")]

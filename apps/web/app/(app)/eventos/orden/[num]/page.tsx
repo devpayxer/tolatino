@@ -9,6 +9,7 @@ import { cancelaBoletos } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
 import { OrdenNueva } from "../../limpio/PuertaBoletos";
+import { zonaDePersona } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu orden · To'Latino", "Your order · To'Latino", { robots: { index: false } });
@@ -23,5 +24,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const cambio = await (await import("@/lib/evt-cambios")).cambioOrden(u.id, o.numero);
   // 8c · El primer boleto: el momento útil para ofrecer los avisos (cambios del evento, recordatorios).
   const Pinta = (await clienteLimpio()) ? OrdenNueva : Orden;
-  return <><Pinta franja={<FranjaSeFue persona={u.id} numero={o.numero} cancela={cancelaBoletos(o)} es={lang === "es"} />} o={o} es={lang === "es"} cambio={cambio} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pinta yoTz={await zonaDePersona(u.id)} franja={<FranjaSeFue persona={u.id} numero={o.numero} cancela={cancelaBoletos(o)} es={lang === "es"} />} o={o} es={lang === "es"} cambio={cambio} /><MomentoAvisos es={lang === "es"} /></>;
 }

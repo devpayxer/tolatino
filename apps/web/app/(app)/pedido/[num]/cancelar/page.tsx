@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { pedidoDe } from "@/lib/pedir";
 import { Cancelar } from "./Cancelar";
+import { zonasDeOperacion } from "@/lib/zona-servidor";
 import Operacion from "../page";
 import { titulo } from "@/lib/titulo";
 import { clienteLimpio } from "@/lib/cliente-limpio";
@@ -17,5 +18,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const p = await pedidoDe(u.id, num, lang);
   if (!p) notFound();
   // Con el dibujo nuevo es una hoja: el pedido, detrás.
-  return <>{limpio ? <Operacion params={params} /> : null}<Cancelar p={p} es={lang === "es"} limpio={limpio} /></>;
+  return <>{limpio ? <Operacion params={params} /> : null}<Cancelar z={await zonasDeOperacion(num, u.id)} p={p} es={lang === "es"} limpio={limpio} /></>;
 }
