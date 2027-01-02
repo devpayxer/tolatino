@@ -233,15 +233,15 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
               and status not in ('resolved', 'merged') and (not $4::boolean or priority = 'alta') order by created_at desc limit 1 for update`, [q.userId, op, tema, alta])).rows[0];
         if (k) {
           const dicho = (await c.query<{ body: string }>(`select body from support_messages where case_id = $1::bigint and sender = 'user' and body is not null`, [k.id])).rows.map((m) => m.body);
-          const nuevo = tapar([...new Set((o.trozos ?? [crudo]).map((z) => tapar(limpio(z, 800)).texto).filter((z) => z && !dicho.some((d) => d.includes(z))))].join(" ").slice(0, 800));
-          if (nuevo.texto || foto) {
+          const nuevo = [...new Set((o.trozos ?? [crudo]).map((z) => tapar(limpio(z, 800)).texto).filter((z) => z && !dicho.some((d) => d.includes(z))))].join(" ").slice(0, 800);
+          if (nuevo || foto) {
             const h = (await c.query<{ n: number }>(`select count(*)::int as n from support_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 hour'`, [q.userId])).rows[0]!.n;
             if (h >= 30) return no("Escribiste muchos mensajes seguidos. Espera un rato: el equipo ya los tiene.", "You wrote many messages in a row. Wait a bit: the team has them.");
             if (foto) {
               const u = await c.query(`update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible' and private and url like 'privado/a/%'`, [k.id, foto, q.userId]);
               if (!u.rowCount) throw new FotoPerdida();
             }
-            await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city, q.userId, nuevo.texto || null, foto]);
+            await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city, q.userId, tapar(nuevo).texto || null, foto]);
             if (k.status === "waiting") await c.query(`update support_cases set status = 'in_progress' where id = $1`, [k.id]);
             else await c.query(`update support_cases set updated_at = now() where id = $1`, [k.id]);
           }
