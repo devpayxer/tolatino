@@ -56,7 +56,7 @@ const TAX0 = `case when p.transfer_group like 'fog-%' and p.kind = 'full' and im
 const COBRADO = `p.status in ('captured', 'partially_refunded', 'refunded')`;
 
 /* duenoNuevo: el primer día (del negocio) de su dueño de hoy; null si no cambió de dueño. */
-export async function cierreDe(negocio: string, persona: string, dia: string | null): Promise<{ on: false } | { on: true; empieza: number; dia: string; antes: string | null; despues: string | null; duenoNuevo: string | null; cierre: Cierre } | null> {
+export async function cierreDe(negocio: string, persona: string, dia: string | null): Promise<{ on: false } | { on: true; hoy: string /* el día de hoy del negocio */; empieza: number; dia: string; antes: string | null; despues: string | null; duenoNuevo: string | null; cierre: Cierre } | null> {
   const b = await base(negocio, persona, "comida.cierre");
   if (!b) return null;
   if (!b.on) return { on: false };
@@ -90,7 +90,7 @@ export async function cierreDe(negocio: string, persona: string, dia: string | n
   const sinNombre = [...rep].filter(([, y]) => !y.nombre).map(([id]) => id);
   if (sinNombre.length) for (const y of (await qAcceso<{ id: string; n: string }>({ negocio }, `select id::text, display_name as n from delivery_drivers where business_id = $1 and id = any($2::bigint[])`, [negocio, sinNombre])).rows) rep.get(y.id)!.nombre = y.n;
   const dias = (n: number) => { const y = new Date(`${d}T12:00:00Z`); y.setUTCDate(y.getUTCDate() + n); return y.toISOString().slice(0, 10); };
-  return { on: true, empieza: b.empieza, dia: d, antes: b.desde && dias(-1) < b.desde ? null : dias(-1), despues: d < b.hoy ? dias(1) : null, duenoNuevo: b.desde, cierre: {
+  return { on: true, hoy: b.hoy, empieza: b.empieza, dia: d, antes: b.desde && dias(-1) < b.desde ? null : dias(-1), despues: d < b.hoy ? dias(1) : null, duenoNuevo: b.desde, cierre: {
     dia: d, empieza: b.empieza, hoy: d === b.hoy, pedidos: p.n, platos: p.platos, descuentos: p.des, impuesto: p.imp, envios: p.env, propinas: p.pro, vendido: p.platos - p.des + p.imp + p.env + p.pro, noRecogidos: { n: p.nn, cents: p.nc }, propinasDespues: tip,
     tarjeta: { cobrado: t.cob + tip, comision: t.com, impuestoPorTi: t.tax, devuelto: r.dev, vuelve: r.vuelve, tuyo: t.cob + tip - t.com - t.tax - r.dev + r.vuelve },
     efectivo: { local: p.local, repartidores: [...rep.values()].filter((y) => y.cents).sort((m, n) => m.nombre.localeCompare(n.nombre, "es")) },
@@ -110,12 +110,12 @@ export type Tramo = { pedidos: number; cents: number };
 export type Informe = { desde: string; hasta: string; total: Tramo; anterior: Tramo; promedio: number; devuelto: number; porHora: (Tramo & { hora: number })[] /* la hora en que se pidió */; porDiaSemana: (Tramo & { dia: number /* 0 = domingo */ })[]; porDia: (Tramo & { dia: string })[]; porCanal: (Tramo & { canal: Canal })[] };
 export const DIAS_INFORME = 92;
 const CANAL = `coalesce((select case e.clase when 'apertura' then 'otro_dia' when 'parada' then 'camion' else e.clase end from operation_encargos e where e.operation_id = o.id), case when o.mode = 'delivery' then 'domicilio' else 'recoger' end)`;
-export async function informeDe(negocio: string, persona: string, x: { desde?: string | null; hasta?: string | null }): Promise<{ on: boolean; pro: boolean; informe: Informe | null } | null> {
+export async function informeDe(negocio: string, persona: string, x: { desde?: string | null; hasta?: string | null; dias?: number /* sin «desde»: los últimos N días */ }): Promise<{ on: boolean; pro: boolean; informe: Informe | null } | null> {
   const b = await base(negocio, persona, "comida.informes");
   if (!b) return null;
   if (!b.on || !b.pro) return { on: b.on, pro: b.pro, informe: null };
   const mas = (d: string, n: number) => { const y = new Date(`${d}T12:00:00Z`); y.setUTCDate(y.getUTCDate() + n); return y.toISOString().slice(0, 10); };
-  const hasta = vale(x.hasta) && x.hasta <= b.hoy ? x.hasta : b.hoy; let desde = vale(x.desde) && x.desde <= hasta ? x.desde : mas(hasta, -6);
+  const hasta = vale(x.hasta) && x.hasta <= b.hoy ? x.hasta : b.hoy; let desde = vale(x.desde) && x.desde <= hasta ? x.desde : mas(hasta, 1 - (x.dias ?? 7));
   if (desde < mas(hasta, 1 - DIAS_INFORME)) desde = mas(hasta, 1 - DIAS_INFORME);
   if (b.desde && desde < b.desde) desde = b.desde > hasta ? hasta : b.desde;
   const largo = Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5) + 1;

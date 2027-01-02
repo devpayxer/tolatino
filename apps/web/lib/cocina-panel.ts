@@ -6,7 +6,14 @@ import { topePanel, type TopePanel } from "./tope-franja";
 /* Comida en el panel nuevo: lo que pinta «Menú › Cocina» (y la estación dentro del plato). Quien llama ya comprobó que lleva «Lo que vendes».
    Aparte de cocinaDe, que es de quien atiende pedidos. `mapa`: plato → estación; `combos`: se reparten por sus partes, no van a ninguna. */
 export type CocinaMenu = { on: boolean; pro: boolean; estaciones: Estacion[]; mapa: Record<string, string>; combos: string[]; tope: TopePanel | null };
-export type ComidaPanel = { cocina: Cocina | null; menu: CocinaMenu | null; ticket: string | null /* el número del pedido abierto, si tiene ticket */; envio?: import("./tramos-panel").TramosPanel | null /* Delivery, por distancia */ };
+export type ComidaPanel = { cocina: Cocina | null; menu: CocinaMenu | null; ticket: string | null /* el número del pedido abierto, si tiene ticket */; envio?: import("./tramos-panel").TramosPanel | null /* Delivery, por distancia */; clientes?: ClientesPanel | null; dinero?: DineroPanel | null };
+/* Clientes: null = esta persona no lleva «Clientes» aquí; lista null = está en otra pestaña (solicitudes). */
+export type ListaClientes = NonNullable<Awaited<ReturnType<typeof import("./clientes-comida").clientesDe>>>;
+export type ClientesPanel = { lista: ListaClientes | null };
+/* Cierre del día e Informes, solo para quien lleva Cobros: qué está encendido en la ciudad y, en su pantalla, sus datos. */
+export type CierreVista = Extract<NonNullable<Awaited<ReturnType<typeof import("./cierre-dia").cierreDe>>>, { on: true }>;
+export type InformeVista = NonNullable<Awaited<ReturnType<typeof import("./cierre-dia").informeDe>>> & { rango: number };
+export type DineroPanel = { cierre: boolean; informes: boolean; dia?: CierreVista; inf?: InformeVista };
 
 export async function cocinaMenu(negocio: string): Promise<CocinaMenu | null> {
   const b = (await qAcceso<{ on: boolean; pro: boolean }>({ negocio },

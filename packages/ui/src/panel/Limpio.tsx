@@ -62,8 +62,8 @@ export function AtrasLimpio({ onClick, l }: { onClick: () => void; l: string }) 
 export function PasosLimpio({ pasos, ya, l }: { pasos: string[]; ya: number; l: string }) {
   return <ol className="lm-ps" aria-label={l}>{pasos.map((p, i) => <li key={p} data-on={i <= ya ? "" : undefined} aria-current={i === ya ? "step" : undefined}><i />{p}</li>)}</ol>;
 }
-export function AvanceLimpio({ t, pct, ambar }: { t?: string; pct: number; ambar?: boolean }) {
-  return <div className="lm-pro" data-am={ambar ? "" : undefined}>{t ? <b>{t}</b> : null}<i aria-hidden="true"><u style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} /></i></div>;
+export function AvanceLimpio({ t, pct, ambar, quieto }: { t?: string; pct: number; ambar?: boolean; quieto?: boolean /* una barra de cuenta, no de avance: sin brillo */ }) {
+  return <div className="lm-pro" data-am={ambar ? "" : undefined} data-q={quieto ? "" : undefined}>{t ? <b>{t}</b> : null}<i aria-hidden="true"><u style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} /></i></div>;
 }
 /* La hoja: a la derecha en computadora, desde abajo en el teléfono. Escape la cierra y el foco entra en ella. */
 export function HojaLimpia({ l, cerrarL, onCerrar, children }: { l: string; cerrarL: string; onCerrar: () => void; children: ReactNode }) {

@@ -208,12 +208,14 @@ function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): B
 }
 
 /* Clientes · pestañas Pedidos / Reservaciones (con cuántas esperan respuesta). */
-export function clientesTabs(c: Ctx, on: "ped" | "rsv"): Bloque | null {
-  const { E2 } = c, R = c.rsv;
+export function clientesTabs(c: Ctx, on: "ped" | "rsv" | "cli"): Bloque | null {
+  const { E2 } = c, R = c.rsv, fichas = !!c.comida?.clientes;
   if (!R || R.pendRsv === undefined) return null;
   const n = (k: number | undefined) => (k ? String(k) : undefined);
   return { type: "tabs", items: [
-    { l: E2("Pedidos", "Orders"), n: n(on === "ped" ? c.ped?.lista?.pend : R.pendPed), on: on === "ped", onClick: () => c.nav(`/panel/${c.d.id}/clientes`) },
+    // Comida, panel nuevo: quien lleva «Clientes» tiene sus fichas primero; las solicitudes quedan a un toque.
+    ...(fichas ? [{ l: E2("Clientes", "Clients"), on: on === "cli", onClick: () => c.nav(`/panel/${c.d.id}/clientes`) }] : []),
+    { l: E2("Pedidos", "Orders"), n: n(on === "rsv" ? R.pendPed : c.ped?.lista?.pend), on: on === "ped", onClick: () => c.nav(`/panel/${c.d.id}/clientes${fichas ? "?t=ped" : ""}`) },
     { l: E2("Reservaciones", "Reservations"), n: n(R.pendRsv), on: on === "rsv", onClick: () => c.nav(`/panel/${c.d.id}/clientes?t=rsv`) },
   ] };
 }

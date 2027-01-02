@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { txAcceso } from "@/lib/acceso-db";
 import { guardarDiaEmpieza } from "@/lib/cierre-dia";
-import { guardarNotaCliente } from "@/lib/clientes-comida";
+import { clienteDe, clientesDe, clienteValido, guardarNotaCliente, type ClienteFicha } from "@/lib/clientes-comida";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { estacionHecha, guardarEstacion, platosAEstacion, quitarEstacion } from "@/lib/cocina-estaciones";
@@ -78,6 +78,15 @@ export async function diaEmpieza(id: string, hora: number): Promise<Res> {
   const a = await entrar(id, "pay");
   if (!a) return SIN_ACCESO;
   return cambia(a, (c) => guardarDiaEmpieza(c, a.negocio.id, hora), "cierre.dia_empieza", (r) => [{ hora: r.antes }, { hora: r.v }]);
+}
+/* Clientes: buscar, ordenar y seguir la lista, y abrir una ficha. Piden «Clientes»; lo demás (interruptor, dueño de hoy, nota) lo decide lib/clientes-comida.ts. */
+export async function clientesLeer(id: string, x: { q?: string; orden?: string; antes?: string | null }) {
+  const a = await entrar(id, "cli");
+  return a ? clientesDe(a.negocio.id, a.yo.id, { q: String(x?.q ?? ""), orden: String(x?.orden ?? ""), antes: typeof x?.antes === "string" ? x.antes : null }) : null;
+}
+export async function clienteLeer(id: string, cliente: string): Promise<ClienteFicha | null> {
+  const a = await entrar(id, "cli"), de = clienteValido(cliente);
+  return a && de ? clienteDe(a.negocio.id, a.yo.id, de) : null;
 }
 /* La nota del equipo sobre un cliente: pide «Clientes». La auditoría dice que cambió, nunca de quién ni qué dice. */
 export async function notaCliente(id: string, cliente: string, texto: string): Promise<Res> {

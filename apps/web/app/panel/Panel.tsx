@@ -47,7 +47,7 @@ import { filaSemana, semanaBloques, type SemData } from "./Semana";
 import { camionBloques, filaCamion, type CamData } from "./Camion";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
-import { clientesMesas, hoyMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
+import { clientesMesas, clientesTabs, hoyMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
 import { hoyFila } from "./FilaSalud";
 import { citaDetalle, citasProximas, clientesCitas, hoyAyudasCitas, hoyCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
@@ -125,6 +125,8 @@ import { confirmaPrecio, type CambioPrecio } from "@/lib/dinero-comun";
 const Icon = UI.Icon as ComponentType<any>;
 const Button = UI.Button as ComponentType<any>;
 const MONO = "'JetBrains Mono',monospace";
+// Comida, panel nuevo · las fichas de Clientes, el cierre del día y los informes (cada uno se baja solo en su pantalla).
+const ClientesLimpio = dynamic(() => import("./limpio/Clientes")), CierreLimpio = dynamic(() => import("./limpio/Dinero").then((m) => m.CierreDia)), InformesLimpio = dynamic(() => import("./limpio/Dinero").then((m) => m.Informes));
 const MarcoLimpio = dynamic(() => import("./limpio/Marco")); // 28 dic (LU) · con su letra, sus iconos y su hoja: solo se baja con el interruptor encendido
 
 export type Ruta = { sec: "pag" | "hoy" | "cli" | "msg" | "mod" | "dlv" | "mas" | "pay" | "evt" | "cpa" | "env" | "citas"; sub: string | null; det: string | null; ver?: "renta" /* panel nuevo · /vendes?ver=renta */ };
@@ -650,12 +652,17 @@ function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
   if (c.ruta.sec === "citas") return misCitasBloques(c); // E-6
   if (c.ruta.sec === "msg") return mensajesBloques(c);
+  if (c.ruta.sec === "cli" && c.comida?.clientes?.lista) return { blocks: [{ type: "pieza", el: <ClientesLimpio c={c} lista={c.comida.clientes.lista} tabs={clientesTabs(c, "cli")} /> }], ed: null };
   if (c.ruta.sec === "cli") return { blocks: c.citas?.lista ? clientesCitas(c) : c.rsv?.lista ? clientesMesas(c) : clientesBloques(c), ed: null };
   if (c.ruta.sec === "env") return enviosSeccion(c);
   if (c.ruta.sec === "dlv") return c.d.cat === "NEG-MERC" ? entregaMercado(c) : entregaBloques(c);
   if (c.ruta.sec === "pay") {
     // C-002 · Patrocinio: tercera pestaña de Cobros y plan (también se entra desde Tu página).
     const E2 = c.E2, d = c.d, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, ...(d.cobro.aplica || d.cobro.tiene ? [{ l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }] : []), { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
+    const din = c.comida?.dinero; // Comida, panel nuevo: solo viaja a quien lleva Cobros (page.tsx)
+    if (din && tabs.type === "tabs") tabs.items.splice(tabs.items.length - 1, 0, ...(din.cierre ? [{ l: E2("Cierre del día", "End of day"), on: c.ruta.sub === "cierre", onClick: () => c.go("pay", "cierre") }] : []), ...(din.informes ? [{ l: E2("Informes", "Reports"), on: c.ruta.sub === "informes", onClick: () => c.go("pay", "informes") }] : []));
+    const pantalla = c.ruta.sub === "cierre" && din?.dia ? <CierreLimpio c={c} v={din.dia} /> : c.ruta.sub === "informes" && din?.inf ? <InformesLimpio c={c} v={din.inf} /> : null;
+    if (pantalla) return { blocks: [{ type: "head", t: E2("Cobros", "Payouts") }, tabs, { type: "pieza", el: pantalla }], ed: null };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }
     if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...pausaTraspaso(c, true), ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
     const cb = cobrosBloques(c, c.cob);
