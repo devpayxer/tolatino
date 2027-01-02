@@ -97,11 +97,28 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
         await p.goto(B + '/n/gruas-el-primo'); if (como !== 'con prisa') { await viva(p); await p.waitForFunction(() => history.state?.__NA); await Promise.all([p.waitForURL((u) => u.pathname === '/emergencia', { waitUntil: 'load' }), p.evaluate((u) => { location.href = u; }, URG)]); }
         // Un toque con prisa se puede perder (es otro fallo, no el de la vuelta): se vuelve a intentar desde cero.
         for (let k = 0; !(await llega(p, (r) => r === '/emergencia', 12000)) && k < 4; k++) { await p.evaluate(() => sessionStorage.clear()); await p.goto(B + '/n/gruas-el-primo'); }
-        await viva(p);
+        await viva(p); await p.evaluate(() => localStorage.setItem('tl-prueba-escrito', 'sigue'));
         const h = await largo(p), f = await flecha(p), antes = cargas; await f.click(); ok(await llega(p, (r, u) => r === '/n/gruas-el-primo' && u.searchParams.get('tab') === 'svc', 20000), `${C}: vuelve a Servicios (${p.url().replace(B, '')})`);
         await p.waitForTimeout(1500); await viva(p); await p.waitForTimeout(1500); const L = await p.locator('[role=tab][aria-selected=true]:visible, [aria-current=true]:visible').allInnerTexts();
         ok(cargas > antes, `${C}: la vuelta cargó la página entera, que es lo que se prueba`); ok(p.url().includes('tab=svc') && !L.some((t) => /resumen/i.test(t)), `${C}: y se queda en Servicios (${L.join(' / ')})`);
-        ok((await largo(p)) === h, `${C}: sin sumar entradas`); const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'], `${C}: y la siguiente flecha sale a la lista (${r2})`); await p.context().close();
+        ok((await largo(p)) === h, `${C}: sin sumar entradas`);
+        ok(await p.evaluate(() => sessionStorage.getItem('tl.vuelta') === null && localStorage.getItem('tl-prueba-escrito') === 'sigue'), `${C}: la vuelta guardada se usó una vez y lo guardado en el teléfono sigue`);
+        // Otra vez seguida, y adelante: la de dentro se abre y su flecha vuelve a Servicios.
+        for (const paso of ['otra vez', 'adelante']) {
+          if (paso === 'otra vez') await ir(p, URG); else { await p.goForward(); await llega(p, (r) => r === '/emergencia'); await flecha(p); }
+          ok((await vuelve(p)) === '/n/gruas-el-primo' && await llega(p, (r, u) => u.searchParams.get('tab') === 'svc', 20000), `${C}: ${paso}, vuelve a Servicios (${p.url().replace(B, '')})`);
+        }
+        const r2 = await vuelve(p); ok(r2 === slugs['gruas-el-primo'], `${C}: y la siguiente flecha sale a la lista (${r2})`); await p.context().close();
+      };
+      // Una vuelta que no llegó a hacerse porque la persona tocó otra cosa se olvida: no cambia la pantalla a la que vaya después.
+      const olvida = async () => {
+        const p = await tab(); await p.addInitScript(() => { const g = History.prototype.go; History.prototype.go = function (k) { if (!window.__sordo) g.call(this, k); }; });
+        await p.goto(B + '/n/gruas-el-primo'); await viva(p); await p.waitForFunction(() => history.state?.__NA); await ir(p, '/emergencia?r=auto&b=gruas-el-primo');
+        await p.evaluate(() => { window.__sordo = true; }); await (await flecha(p)).click(); await p.waitForTimeout(300); const hubo = await p.evaluate(() => sessionStorage.getItem('tl.vuelta') !== null);
+        await p.evaluate(() => window.next.router.push('/negocios')); await llega(p, (r) => r === '/negocios'); await p.waitForTimeout(500);
+        ok(hubo && await p.evaluate(() => sessionStorage.getItem('tl.vuelta') === null), `${D} · olvida: al tocar otra cosa, la vuelta guardada se descarta`);
+        await p.evaluate(() => { window.__sordo = false; history.go(-2); }); await llega(p, (r) => r === '/n/gruas-el-primo'); await p.waitForTimeout(1500); ok(!p.url().includes('tab='), `${D} · olvida: y el negocio se abre como estaba (${p.url().replace(B, '')})`);
+        await p.context().close();
       };
       // H · 2 ene (main en rojo, 53236567822) · El teléfono lento. El retroceso de la flecha tarda lo que se pide; la CPU, frenada 6 veces.
       const lento = async (tarda) => {
@@ -116,6 +133,7 @@ const slugs = Object.fromEntries(sql(`select b.id || '|' || (c.short->>'es') fro
       };
       await Promise.all([obra(), obra(), pestana().catch((e) => ok(false, `${D} · pestaña: ${e.message.split('\n')[0]}`))]);
       for (const como of ['con prisa', 'por otra carga']) await entera(como).catch((e) => ok(false, `${D} · ${como}: ${e.message.split('\n')[0]}`));
+      await olvida().catch((e) => ok(false, `${D} · olvida: ${e.message.split('\n')[0]}`));
       for (const ms of [2500, 6000]) await lento(ms).catch((e) => ok(false, `${D} · lento ${ms}: ${e.message.split('\n')[0]}`));
     })); }
     // G · el panel, en el teléfono: la flecha de una herramienta vuelve a la lista sin sumar entradas.
