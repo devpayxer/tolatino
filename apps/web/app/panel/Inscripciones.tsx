@@ -118,7 +118,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   const pay = rotuloPago(x.estado, x.dicho, E2, true) ?? "—";
   const out: (Bloque | null)[] = [
     cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet }),
-    x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
+    x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: c.d.hoy.tz, weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: c.d.hoy.tz, weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
     x.noRecibe ? { type: "note", tone: "warn", icon: "shield", t: nm(c, x.noRecibe), cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : null,
     x.tapada ? { type: "note", tone: "info", icon: "lock", t: E2("Lo que se pidió en esta inscripción es privado: aquí solo lo ve el negocio.", "What was requested in this enrollment is private: only the business sees it here.") } : null,
     { type: "kv", items: x.tapada ? [{ k: E2("PERSONA", "PERSON"), v: x.cliente }] : [
@@ -181,7 +181,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   // 4ef: la ayuda con la inscripción (responder en 24 h: aceptar, proponer otra cosa o no aceptar).
   out.push(...ayudaCita(c, x.numero, x.cliente));
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.historial.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(c, e.note) : verbo(e.kind, es),
-    s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
+    s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
   return { blocks: out, ed: null };
 }
 function verbo(k: string, es: boolean) {

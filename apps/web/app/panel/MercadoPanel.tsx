@@ -134,7 +134,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   // Lo que contestó el servidor manda: «Mandar» o «Listo» sobre un pedido del que no quedó nada lo cierra, y se dice eso.
   const dicho = (t: string) => (r: { mensaje?: Bi } | null) => (r?.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : t);
   const out: (Bloque | null)[] = [
-    cabezaDe(c, c.mped?.hoy?.find((z) => z.numero === x.numero)?.who ?? "", x.numero, { type: "head", eye: `${E2("PEDIDO DEL MERCADO", "MARKET ORDER")} · ${stL}`, t: x.numero, s: `${x.modo === "delivery" ? E2("Envío", "Delivery") : E2("Recoger", "Pickup")} · ${new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.cuando)).replace(/\./g, "")}`, onBack: c.closeDet }),
+    cabezaDe(c, c.mped?.hoy?.find((z) => z.numero === x.numero)?.who ?? "", x.numero, { type: "head", eye: `${E2("PEDIDO DEL MERCADO", "MARKET ORDER")} · ${stL}`, t: x.numero, s: `${x.modo === "delivery" ? E2("Envío", "Delivery") : E2("Recoger", "Pickup")} · ${new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.cuando)).replace(/\./g, "")}`, onBack: c.closeDet }),
     { type: "kv", items: [{ k: E2("ESTIMADO", "ESTIMATE"), v: money(t.est) }, faltan ? { k: E2("TOTAL", "TOTAL"), v: E2("Por pesar", "To weigh") } : { k: conPeso ? E2("PESO REAL", "REAL TOTAL") : E2("TOTAL", "TOTAL"), v: money(t.real) }, x.sinCobro && tieneCobros(c) ? (t.cobrado ? { k: E2("COBRADO", "CHARGED"), v: money(t.cobrado) } : { k: E2("PAGO", "PAYMENT"), v: rotuloPago("confirmed", "failed", E2)! }) : { k: x.local || !tieneCobros(c) ? E2("PAGA", "PAYS") : E2("RETENIDO", "HELD"), v: x.local ? E2("En el mercado", "At the market") : segunCobros(c, money(t.ret), E2("En la app", "In the app")) }, { k: E2("SI ALGO NO HAY", "IF SOMETHING IS OUT"), v: subL }] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
@@ -216,6 +216,6 @@ export function mercadoDetalle(c: Ctx): Sec {
   out.push(...cancelarMerc(c, x));
   out.push(...ayudaCita(c, x.numero, E2("el cliente", "the client")));
   if (cerrar) out.push(...noEnt);
-  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.filter((e) => e.t.es).map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: nm(e.t), s: new Date(e.at).toLocaleTimeString(es ? "es-US" : "en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
+  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.filter((e) => e.t.es).map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: nm(e.t), s: new Date(e.at).toLocaleTimeString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
   return { blocks: out, ed: null };
 }

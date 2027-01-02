@@ -108,7 +108,7 @@ export function visDetalleBloques(c: Ctx): Sec {
   const cambio = x.historial.filter((e) => e.kind === "vis_cambio").pop()?.note; // AUT-53 · la persona cambió la hora: lo nuevo y lo de antes, arriba
   const out: (Bloque | null)[] = [
     cabezaDe(c, x.cliente, x.numero, { type: "head", eye: `${nm(c, Q.t).toUpperCase()} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.item)}`, onBack: c.closeDet }),
-    x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Si no, vence y la hora vuelve a quedar libre.`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Otherwise it expires and the time is free again.`).replace(/\.\./g, ".") } : null,
+    x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: c.d.hoy.tz, weekday: "short", hour: "numeric", minute: "2-digit" })}. Si no, vence y la hora vuelve a quedar libre.`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: c.d.hoy.tz, weekday: "short", hour: "numeric", minute: "2-digit" })}. Otherwise it expires and the time is free again.`).replace(/\.\./g, ".") } : null,
     x.estado === "pending" && cambio ? { type: "note", tone: "info", icon: "calendar", t: nm(c, cambio) } : null,
     x.enPausa ? { type: "note", tone: "info", icon: "clock", t: c.citas?.revisa ? E2("La solicitud espera: ya se lo dijimos a la persona. No la atiendas hasta que te avisemos.", "The request is on hold: we already told the person. Do not attend it until we let you know.") : E2("Este anuncio está en pausa mientras To'Latino lo revisa. La solicitud espera: ya se lo dijimos a la persona. El motivo está en tu lista de lo que vendes.", "This listing is paused while To'Latino reviews it. The request is on hold: we already told the person. The reason is in your listings.") } : null,
     { type: "kv", items: [
@@ -172,7 +172,7 @@ export function visDetalleBloques(c: Ctx): Sec {
   // 4if: la ayuda con la visita o la prueba (responder en 24 h; si aceptas devolver, lo devuelves fuera de la app y la persona lo confirma).
   out.push(...ayudaCita(c, x.numero, x.cliente));
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.historial.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(c, e.note) : verbo(e.kind, es),
-    s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
+    s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
   return { blocks: out, ed: null };
 }
 /* Br-2 · Vivienda justa: por qué no, sin texto libre. «Ya se rentó» la saca para todos, y se dice antes de tocarlo. */

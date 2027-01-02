@@ -153,7 +153,7 @@ export function nocheDetalle(c: Ctx): Sec {
   if (x.motivoNeg) out.push({ type: "note", tone: "ink", icon: "close", t: E2(`Cancelaste: «${x.motivoNeg}».`, `You cancelled: “${x.motivoNeg}”.`) });
   out.push(...ayudaCita(c, x.numero, x.who));
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.linea.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note) : verbo(e.kind, es),
-    s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
+    s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
   return { blocks: out, ed: null };
 }
 function verbo(k: string, es: boolean) {
