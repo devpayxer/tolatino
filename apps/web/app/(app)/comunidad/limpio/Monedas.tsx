@@ -5,6 +5,7 @@ import * as UI from "@tolatino/ui";
 import { Foto } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { Grupo, Vacio } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import { matrizTexto } from "@/lib/qr/matriz";
@@ -31,7 +32,7 @@ export function MonedasVista({ es, yo, d, ahora, ui, saldo, cups, mios, log, can
           <p className="lc-gris">{E2("Código", "Code")} <b data-codigo={m.codigo} className={usado ? "lc-tach" : "lc-cod"}>{m.codigo}</b>. {usado ? E2("Ya lo usaste.", "You already used it.")
             : E2(`Muéstralo en el local antes del ${dia(m.vence, true, yo.tz)}. Si vence, te devolvemos las monedas.`, `Show it in store before ${dia(m.vence, false, yo.tz)}. If it expires, we return your coins.`)}</p>
         </div>
-        <button type="button" className="lc-gde" onClick={() => { ui.setHoja(null); router.push(`/n/${c.negocio.id}`); }}>{E2("Ver el negocio", "See the business")}</button>
+        <Link href={`/n/${c.negocio.id}`} prefetch={false} className="lc-gde" onClick={() => ui.setHoja(null)}>{E2("Ver el negocio", "See the business")}</Link>
       </>) });
   };
   const abrir = (c: CuponVecino) => {

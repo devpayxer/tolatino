@@ -1,7 +1,7 @@
 "use client";
 /* «Limpio» para el cliente (30 dic, DECISIONES LV y MF): las piezas del dibujo aprobado. Trae su hoja (cliente.css); se carga aparte, solo con cliente.limpio encendido. */
 import "./cliente.css";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 
 import { ofertaCorta } from "./frase";
 export * from "./frase";
@@ -31,8 +31,8 @@ export const Verificado = ({ l }: { l: string }) => <svg className="lc-ver" widt
 /* La nota de un negocio: «4.8 ★ (212)», «3 reseñas» o «Nuevo». Cómo se dice lo decide el servidor (lib/tarjeta.ts, resenas). */
 export const Nota = ({ r, n }: { r: string; n: number }) => (/^\d(\.\d)?$/.test(r) ? <span className="lc-nt"><b>{r}</b><Estrella /> ({n})</span> : <span className="lc-nt"><b>{r}</b></span>);
 
-export function Seccion({ t, ver, onVer, id, extra, children, ...p }: { t: string; ver?: string; onVer?: () => void; id?: string; extra?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | undefined }) {
-  return <section className="lc-sec" id={id} {...p}><div className="lc-st"><h2>{t}</h2>{extra}{onVer && ver ? <button type="button" className="lc-lnk" aria-label={`${ver}: ${t}`} onClick={onVer}>{ver}</button> : null}</div>{children}</section>;
+export function Seccion({ t, ver, href, Enlace, id, extra, children, ...p }: { t: string; ver?: string; /* a dónde lleva «Ver todo», con el enlace de la app */ href?: string; Enlace?: ComponentType<{ href: string; className?: string; "aria-label"?: string; children?: ReactNode }>; id?: string; extra?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | undefined }) {
+  return <section className="lc-sec" id={id} {...p}><div className="lc-st"><h2>{t}</h2>{extra}{href && Enlace && ver ? <Enlace href={href} className="lc-lnk" aria-label={`${ver}: ${t}`}>{ver}</Enlace> : null}</div>{children}</section>;
 }
 
 /* Una fila que se corre con el dedo; en la computadora, con flechas a los lados, que solo salen si hay más de ese lado. */

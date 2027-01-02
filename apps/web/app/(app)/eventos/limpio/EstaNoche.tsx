@@ -7,12 +7,14 @@ import { Ic } from "@tolatino/ui/limpio-cliente";
 import { diaLargo, enFrase } from "./frase";
 import { dinero, hora } from "@/lib/evt-comun";
 import { Vacio } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxNoche } from "../esta-noche/EstaNoche";
+import { Enlace } from "../../comunidad/limpio/Enlace";
 import { AficheE } from "./TarjetaEvento";
 
-export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, aviso, cerrar, compartir, cta, vas, ir }: CtxNoche) {
+export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, aviso, cerrar, compartir, cta, vas }: CtxNoche) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = Math.min(i, slides.length - 1), s = slides[k];
   const mover = (n: number) => setI(Math.max(0, Math.min(slides.length - 1, k + n)));
   useEffect(() => {
@@ -24,7 +26,7 @@ export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, avis
   if (!s) return (
     <div data-lc=""><div className="lc-pag lc-evp" data-pantalla="APP-EVT-NOCHE">
       <h1 className="lc-oculto">{E2("Eventos de esta noche", "Tonight's events")}</h1>
-      <Vacio chico={false} icono={<Ic n="cal" s={44} />} t={E2(`Hoy no hay eventos en ${ciudad}`, `No events in ${ciudad} today`)} d={E2("Mira lo que viene este fin de semana y más adelante.", "See what is coming this weekend and later.")} b={E2("Ver todos los eventos", "See all events")} al={cerrar} />
+      <Vacio chico={false} icono={<Ic n="cal" s={44} />} t={E2(`Hoy no hay eventos en ${ciudad}`, `No events in ${ciudad} today`)} d={E2("Mira lo que viene este fin de semana y más adelante.", "See what is coming this weekend and later.")} b={E2("Ver todos los eventos", "See all events")} href="/eventos" Enlace={Enlace} />
       {aviso}
     </div></div>);
   const g = !!on[s.id], rep = s.serie ? enFrase(s.serie.split(" · ")[0]) : "";
@@ -43,11 +45,11 @@ export function EstaNocheLimpia({ es, ciudad, slides, i, setI, on, guardar, avis
         {donde ? <p className="lc-vig">{donde}</p> : null}
         {s.free ? null : <p className="lc-vig">{enFrase(s.precioT)}</p>}
         <div className="lc-viac">
-          <button type="button" className="lc-gde" onClick={() => cta(s)}>{boton}</button>
+          {!s.ctaRsvp || vas[s.fecha] ? <Link href={s.href} prefetch={false} className="lc-gde">{boton}</Link> : <button type="button" className="lc-gde" onClick={() => cta(s)}>{boton}</button>}
           <button type="button" className="lc-red" aria-label={g ? E2("Quitar de guardados", "Remove from saved") : E2("Guardar", "Save")} aria-pressed={g} onClick={() => guardar(s.id)}><Ic n="cor" lleno={g} /></button>
           <button type="button" className="lc-red" aria-label={E2("Compartir", "Share")} onClick={() => compartir(s)}><Ic n="comp" /></button>
         </div>
-        {s.ctaRsvp && !vas[s.fecha] ? <button type="button" className="lc-b2 lc-vmas" onClick={() => ir(s.href)}>{E2("Ver el evento", "See the event")}</button> : null}
+        {s.ctaRsvp && !vas[s.fecha] ? <Link href={s.href} prefetch={false} className="lc-b2 lc-vmas">{E2("Ver el evento", "See the event")}</Link> : null}
       </div>
     </div></div>{aviso}</div>);
 }

@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Iglesias, ayuda y funerarias en la página nueva: la pregunta de cada tipo, los horarios al día, las filas, la hoja y «Pedir información». El gancho (useFe) es el de Fe.tsx. */
+import Link from "next/link";
 import { mayu } from "@tolatino/ui/limpio-cliente";
 import { ayudaDiasTexto, ayudaHoyTexto, DIA_FE, fechaFeTexto, horaFe, LANG_FE, PAGO_ALLA, REGLAS_FUN, respuestaFe, serviciosPorFecha, type ServicioFe } from "@/lib/fe-comun";
 import { fechaCorta, usdI } from "@/lib/inscripciones-comun";
@@ -21,9 +22,10 @@ function Botones({ v }: { v: FeV }) {
   const { E2 } = v;
   if (!v.transmision && !v.fp.velorios) return null;
   return <div className="lcs-ops">
-    {v.transmision ? <button type="button" className="lc-b2" onClick={() => window.open(v.transmision!, "_blank", "noopener,noreferrer")}>{E2("Ver la transmisión", "Watch the livestream")}</button> : null}
+    {!v.transmision ? null : /^https?:\/\//i.test(v.transmision) ? <a className="lc-b2" href={v.transmision} target="_blank" rel="noopener noreferrer">{E2("Ver la transmisión", "Watch the livestream")}</a>
+      : <button type="button" className="lc-b2" onClick={() => window.open(v.transmision!, "_blank", "noopener,noreferrer")}>{E2("Ver la transmisión", "Watch the livestream")}</button>}
     {/* Ig-7 · Solo el enlace: ningún nombre queda en el HTML de la ficha. */}
-    {v.fp.velorios ? <button type="button" className="lc-b2" onClick={() => window.location.assign(`/aviso/negocio/${v.fp.negocio.id}`)}>{E2("Avisos de velorio", "Funeral notices")}</button> : null}
+    {v.fp.velorios ? <Link className="lc-b2" href={`/aviso/negocio/${v.fp.negocio.id}`} prefetch={false}>{E2("Avisos de velorio", "Funeral notices")}</Link> : null}
   </div>;
 }
 function Misas({ v }: { v: FeV }) {

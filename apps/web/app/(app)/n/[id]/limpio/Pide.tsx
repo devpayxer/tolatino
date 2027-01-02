@@ -75,4 +75,4 @@ export function DatoL({ es, auto, veh, casa, cp, fijo, vacio, al }: { es: boolea
     onClick={fijo ? undefined : al} der={fijo ? null : <span className="lc-b2">{x ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>} />;
 }
 /* Cuando no se puede desde aquí: llamar o escribir. */
-export const HablarL = ({ es, tel, mensaje }: { es: boolean; tel: string | null; mensaje: () => void }) => <>{tel ? <button type="button" className="lc-b2" onClick={() => { location.href = `tel:${tel}`; }}><Ic n="tel" s={18} />{dosIdiomas(es, "Llamar", "Call")}</button> : null}<button type="button" className="lc-b2" onClick={mensaje}><Ic n="msj" s={18} />{dosIdiomas(es, "Mensaje", "Message")}</button></>;
+export const HablarL = ({ es, tel, mensaje }: { es: boolean; tel: string | null; mensaje: () => void }) => <>{tel ? <a className="lc-b2" href={`tel:${tel}`}><Ic n="tel" s={18} />{dosIdiomas(es, "Llamar", "Call")}</a> : null}<button type="button" className="lc-b2" onClick={mensaje}><Ic n="msj" s={18} />{dosIdiomas(es, "Mensaje", "Message")}</button></>;

@@ -7,7 +7,7 @@ import { CampoCantidad, CampoDinero } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { diaLargo } from "./frase";
 import { BarraAtras } from "@tolatino/ui/limpio-mas";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { verAviso, verLista } from "@/lib/ver-aviso";
 import { bi, hora, sumarDias } from "@/lib/evt-comun";
 import { cajaCantidad, cajaDinero, centavosDe, LIM_NUM, usd } from "@/lib/dinero-comun";
@@ -23,7 +23,7 @@ const FALTA: Record<string, string> = {
 };
 
 export function PublicarLimpio(c: CtxPublicar) {
-  const { v, es, f, up, O, Fs, F, hoy, ages, miss, error, enviando, subiendo, sent } = c, E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
+  const { v, es, f, up, O, Fs, F, hoy, ages, miss, error, enviando, subiendo, sent } = c, E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const boton = <button type="button" className="lc-gde" disabled={enviando || subiendo} onClick={c.enviar}>{enviando ? E2("Enviando…", "Sending…") : c.ctaL}</button>;
   const tarjeta = (x: typeof f, donde: string) => (
     <article className="lc-crt lc-vis">
@@ -54,7 +54,7 @@ export function PublicarLimpio(c: CtxPublicar) {
           <li className={sent.publicado ? "lc-si" : undefined}><b>{E2("Sale en Eventos", "It shows in Events")}</b><small>{E2("Lo manejas desde tu panel", "You manage it from your dashboard")}</small></li>
         </ol>
         <button type="button" className="lc-gde lc-mt" onClick={c.atras}>{E2("Volver a Eventos", "Back to Events")}</button>
-        <button type="button" className="lc-b2 lc-anc" onClick={() => router.push(`/panel/${sent.org}/eventos?det=evt:${sent.id}`)}>{E2("Ver en el panel", "See in the panel")}</button>
+        <Link href={`/panel/${sent.org}/eventos?det=evt:${sent.id}`} prefetch={false} className="lc-b2 lc-anc">{E2("Ver en el panel", "See in the panel")}</Link>
       </div>
     ) : (
       <div className="lc-dosc">
@@ -64,7 +64,7 @@ export function PublicarLimpio(c: CtxPublicar) {
             <h2 className="lc-h2c">{E2("Quién lo organiza", "Who is hosting")}</h2>
             {v.orgs.map((o) => <div key={o.id}>{opc(f.org === o.id, o.name, `${repetido(o.name) ? `${o.addr ?? o.ciudad}. ` : ""}${o.bloqueado ? E2("No puede publicar", "Cannot publish") : o.pro ? E2("Plan Pro", "Pro plan") : E2("Los eventos vienen con Pro", "Events come with Pro")}`, () => up({ org: o.id, fmt: o.formatos.some((x) => x.key === f.fmt) ? f.fmt : null }), "org")}</div>)}
             {!v.yo ? <p className="lc-gris">{E2("Entra para publicar. Así sabemos qué negocio lo organiza.", "Sign in to publish. That way we know which business is hosting.")}</p> : null}
-            <button type="button" className="lc-lnk" onClick={() => router.push("/publica")}>{E2("Mi negocio no está aquí", "My business isn't here")}</button>
+            <Link href="/publica" prefetch={false} className="lc-lnk">{E2("Mi negocio no está aquí", "My business isn't here")}</Link>
           </section>
 
           <section data-screen-label="Publica tu evento · el evento">

@@ -161,6 +161,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
     cp, es, E2, w, silla, sillaFija, modo, setModo: (m: "svc" | "pro") => { setModo(m); setFijo(null); }, fijo, persona, quitarFijo: () => setFijo(null),
     porPersona: (id: string) => { setFijo(id); setModo("svc"); window.scrollTo({ top: 0 }); },
     verSilla: (n: number) => router.push(`/n/${cp.negocio.id}/silla/${n}`),
+    hrefSilla: (n: number) => `/n/${cp.negocio.id}/silla/${n}`,
     escribir: cp.off === "radio" && mensajes ? () => router.push(`/cuenta/mensajes/${cp.negocio.id}`) : null, // BEL-4 · va a domicilio y no puso su radio: en lugar de reservar, se le escribe
     secs, notes, pros, mia, abrir, hoja, setHoja, cerrar: () => setHoja(null), prx, nxL, nm, g,
     top: lista.slice(0, tope).map(item), total: lista.length, desde, riel, nota,

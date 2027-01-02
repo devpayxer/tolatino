@@ -103,12 +103,13 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   const sinTecho = limpio && !desk && ruta === "/negocios", sinBusca = !desk && /^\/(cuenta|comunidad|eventos)$/.test(ruta);
   const compacto = !desk && /^\/(mapa|n\/|pedido\/|reserva\/|cita\/|pre\/|plan\/|renta\/|apartado\/|mercado\/|fiesta\/|viaje\/|noche\/|insc\/|vis\/|privado\/|pastel\/|semana\/|solicitud\/|emergencia|cuenta\/|comunidad\/|recomendar|publica|recuperar|eventos\/|soporte|compa\/|aviso\/|venta\/|camiones)/.test(ruta);
   const cabFija = limpio && !desk && !CAB_PROPIA.test(ruta), sinCab = (pantallaCompleta || sinTecho) && !cabFija;
-  const ir = (id: string) => router.push(id === "me" && !yo ? "/entrar" : RUTAS[id] ?? "/");
+  const rutas: Record<string, string> = { ...RUTAS, me: yo ? "/cuenta" : "/entrar", buscar: "/buscar", campana: yo ? "/avisos" : "/entrar?volver=%2Favisos", vuelta: miPagina ? vueltaDe(miPagina.id) : "/" };
+  const ir = (id: string) => router.push(rutas[id] ?? "/");
   const irBuscar = () => { abrirTeclado(bp?.ph ?? t.searchIn); router.push(bp?.href ?? "/buscar"); };
   const cambiaIdioma = () => pasar(async () => { const r = await conRed(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); return { ok: true as const }; }); if (esFallo(r)) decir(r.msg[lang]); else refrescar(router); });
   const publicar = () => (miPagina ? router.push(vueltaDe(miPagina.id)) : mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"));
   const publicarL = miPagina ? (lang === "es" ? "Volver al panel" : "Back to dashboard") : mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish;
-  const alAvatar = () => (negocios.length ? setMenu(true) : router.push("/cuenta")), aLaCampana = () => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos"), sinLeer = yo && ruta !== "/avisos" ? avisos : 0;
+  const alAvatar = () => (negocios.length ? setMenu(true) : router.push("/cuenta")), aLaCampana = () => router.push(rutas.campana!), sinLeer = yo && ruta !== "/avisos" ? avisos : 0;
   // 9h · Con el interruptor growth.landing (producción en acceso anticipado, 9t), «/» es la landing: trae su propio encabezado y su pie.
   if (landing && ruta === "/") return <>{children}</>;
   return (
@@ -121,9 +122,9 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
         onClickCapture={(e) => { let el = e.target as HTMLElement | null; while (el && !(el.tagName === "SPAN" && el.style.padding === "7px 11px")) el = el.parentElement; clic.current = el ? el.getBoundingClientRect() : null;
           // 9t · El campo de búsqueda del encabezado (escritorio): el desplegable se pone encima, con su mismo borde izquierdo.
           let f = e.target as HTMLElement | null; while (f && f.style?.padding !== "12px 14px 12px 16px") f = f.parentElement; clicBuscar.current = f ? f.getBoundingClientRect() : null; }}>
-        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto || sinBusca || cabFija} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={desk ? t.searchDesk : t.searchIn} entrar={t.login} vuelta={miPagina ? publicarL : null} tabs={t.tabs} iniciales={yo?.iniciales} miembro={!!yo} avisos={sinLeer} onIr={ir} onIdioma={() => setIdi(true)} onEntrar={() => router.push("/entrar")} onAvatar={() => setMenu(true)} onCampana={aLaCampana} onVuelta={publicar}
+        {limpio ? <CabeceraNueva es={lang === "es"} desk={desk} compacto={compacto || sinBusca || cabFija} activo={activo} ciudad={ciudad.nombre} corto={ciudad.corto} radio={ciudad.radio} ph={desk ? t.searchDesk : t.searchIn} entrar={t.login} vuelta={miPagina ? publicarL : null} tabs={t.tabs} iniciales={yo?.iniciales} miembro={!!yo} avisos={sinLeer} rutas={rutas} onIdioma={() => setIdi(true)} onAvatar={() => setMenu(true)}
           onCiudad={(r) => { clic.current = r; abrir(); }}
-          onBuscar={() => { abrirTeclado(t.searchIn); router.push("/buscar"); }} /> : <SiteHeader
+          onBuscar={() => abrirTeclado(t.searchIn)} /> : <SiteHeader
           variant={desk ? "desktop" : "mobile"}
           compact={compacto || sinBuscador}
           city={ciudad.nombre}
@@ -166,7 +167,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
       {limpio && menu && yo ? <MenuNuevo es={lang === "es"} nombre={yo.nombre ?? ""} negocios={negocios} onIdioma={() => { setMenu(false); setIdi(true); }} onClose={cerrarMenu} /> : null}
       {!limpio && menu && negocios.length ? <MenuCuenta es={lang === "es"} desk={desk} negocios={negocios} onClose={cerrarMenu} /> : null}
       {fallo}
-      {!desk && !pantallaCompleta && !compacto && (limpio ? <BarraNueva es={lang === "es"} items={t.nav} activo={activo || (ruta === "/cuenta" ? "me" : "")} onIr={ir} /> :
+      {!desk && !pantallaCompleta && !compacto && (limpio ? <BarraNueva es={lang === "es"} items={t.nav} activo={activo || (ruta === "/cuenta" ? "me" : "")} rutas={rutas} /> :
         <div className="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]">
           <BottomNav items={t.nav.map((label, i) => ({ id: ["home", "neg", "com", "evt", "me"][i], label, icon: ICONOS[i] }))} active={activo} onChange={ir} homeIndicator={false} />
         </div>

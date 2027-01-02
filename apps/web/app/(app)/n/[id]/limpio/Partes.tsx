@@ -2,7 +2,7 @@
 /* 30 dic (MG) · Las pestañas de la página nueva que no venden: Equipo, Horario, Antes de ir y Relacionados. Los datos son los de lib/ficha.ts. */
 import { Foto } from "@tolatino/ui";
 import { bajito, Estrella, Ic, mayu, Verificado } from "@tolatino/ui/limpio-cliente";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
 import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -14,10 +14,10 @@ import { Cara, enFrase } from "./Comun";
 export type F = NonNullable<Awaited<ReturnType<typeof ficha>>> & { guardado: boolean };
 export type Persona = { id: string; name: string; short: string; role: string; prox: string; como: string; foto: string | null; owner: boolean; silla: number | null; desde?: string; nada?: string };
 
-export function Equipo({ gente, es, cita, silla }: { gente: Persona[]; es: boolean; cita: ((id: string) => void) | null; silla: ((n: number) => void) | null }) {
+export function Equipo({ gente, es, cita, silla }: { gente: Persona[]; es: boolean; cita: ((id: string) => void) | null; silla: ((n: number) => string) | null /* la dirección de su página */ }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return <div data-screen-label="Ficha · equipo">{gente.map((p) => <div key={p.id} className="lcn-eqf" data-persona={p.id}><Cara foto={p.foto} nombre={p.name} /><span><b>{p.name}</b>{p.role ? <small>{p.role}</small> : null}{p.nada ? <small>{p.nada}</small> : null}{p.prox ? <small className="lc-abi" style={{ color: "var(--tl-lim-verde-tinta)" }}>{p.prox}</small> : null}</span>
-    {cita || (silla && p.silla != null) ? <span className="lcn-eqb">{cita ? <button type="button" className="lc-b2" aria-label={`${E2("Hacer cita con", "Book with")} ${p.short}`} onClick={() => cita(p.id)}>{E2("Hacer cita", "Book")}</button> : null}{silla && p.silla != null ? <button type="button" className="lc-lnk" style={{ justifyContent: "center" }} aria-label={`${E2("Ver la página de", "See the page of")} ${p.short}`} onClick={() => silla(p.silla!)}>{E2("Ver su página", "See profile")}</button> : null}</span> : null}</div>)}</div>;
+    {cita || (silla && p.silla != null) ? <span className="lcn-eqb">{cita ? <button type="button" className="lc-b2" aria-label={`${E2("Hacer cita con", "Book with")} ${p.short}`} onClick={() => cita(p.id)}>{E2("Hacer cita", "Book")}</button> : null}{silla && p.silla != null ? <Link className="lc-lnk" style={{ justifyContent: "center" }} aria-label={`${E2("Ver la página de", "See the page of")} ${p.short}`} href={silla(p.silla!)} prefetch={false}>{E2("Ver su página", "See profile")}</Link> : null}</span> : null}</div>)}</div>;
 }
 
 const DIAS = (E2: (a: string, b: string) => string) => [E2("Lunes", "Monday"), E2("Martes", "Tuesday"), E2("Miércoles", "Wednesday"), E2("Jueves", "Thursday"), E2("Viernes", "Friday"), E2("Sábado", "Saturday"), E2("Domingo", "Sunday")];
@@ -48,10 +48,10 @@ export function Antes({ f, es, dep, cxh, bueno, mas }: { f: F; es: boolean; dep:
 
 /* Los otros locales y lo del mismo dueño: la fila entera lleva a su página. */
 export function Relacionados({ f, es }: { f: F; es: boolean }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), G = [[true, E2("Sus otros locales", "Their other locations")], [false, E2("Del mismo dueño", "Same owner")]] as const;
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), G = [[true, E2("Sus otros locales", "Their other locations")], [false, E2("Del mismo dueño", "Same owner")]] as const;
   const suc = (x: F["relacionados"][number]) => /^(SUCURSALES|LOCATIONS)$/.test(x.grupo);
   return <div data-screen-label="Ficha · relacionados">{G.map(([s, t]) => { const l = f.relacionados.filter((x) => suc(x) === s); return l.length ? <section key={t}><h3>{t}</h3><div className="lcn-relp">{l.map((x) => {
     const [nota = "", mi = "", ...resto] = x.meta.split(" · "), m = /★ ([\d.]+) \((\d+)\)/.exec(nota), linea = (s ? "" : x.nota) || enFrase(resto.join(", "));
-    return <button key={x.id} type="button" className="lcn-rel" data-relacionado={x.id} onClick={() => router.push(`/n/${x.id}`)}><span data-f="">{x.foto ? <Foto src={x.foto} alt="" ancho={96} /> : <Ic n="tienda" s={34} />}</span><span><span className="lc-tn"><b>{x.nombre}</b>{x.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span>
-      <span className="lc-td"><span className="lc-nt">{m ? <><b>{m[1]}</b><Estrella /> ({m[2]})</> : E2("Nuevo", "New")}</span>{x.movil ? `, ${enFrase(resto.length && /MI/.test(resto[0]!) ? `${mi} ${resto[0]}` : mi).toLowerCase()}` : /\d/.test(mi) ? `, ${E2("a", "")}${es ? " " : ""}${mi.toLowerCase()}${es ? "" : " away"}` : ""}</span>{linea ? <span className="lc-td">{linea}</span> : null}</span></button>; })}</div></section> : null; })}</div>;
+    return <Link key={x.id} className="lcn-rel" data-relacionado={x.id} href={`/n/${x.id}`} prefetch={false}><span data-f="">{x.foto ? <Foto src={x.foto} alt="" ancho={96} /> : <Ic n="tienda" s={34} />}</span><span><span className="lc-tn"><b>{x.nombre}</b>{x.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span>
+      <span className="lc-td"><span className="lc-nt">{m ? <><b>{m[1]}</b><Estrella /> ({m[2]})</> : E2("Nuevo", "New")}</span>{x.movil ? `, ${enFrase(resto.length && /MI/.test(resto[0]!) ? `${mi} ${resto[0]}` : mi).toLowerCase()}` : /\d/.test(mi) ? `, ${E2("a", "")}${es ? " " : ""}${mi.toLowerCase()}${es ? "" : " away"}` : ""}</span>{linea ? <span className="lc-td">{linea}</span> : null}</span></Link>; })}</div></section> : null; })}</div>;
 }

@@ -3,12 +3,13 @@
 import "@tolatino/ui/limpio-vecino.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { Grupo, Pildora, Renglon } from "@tolatino/ui/limpio-mas";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
 import { rango } from "@/lib/comunidad-comun";
 import { CUANDO_PATIO } from "@/lib/puntos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxRango } from "../rango/Rango";
+import { Enlace } from "./Enlace";
 import { haceL, Marco, numL } from "./Marco";
 import { delDibujo, delPunto, sinMas } from "./textos";
 
@@ -22,7 +23,7 @@ function ahi(es: boolean, u: { es: string; en: string }) {
 const barra = (a: number, b: number, l: string) => <div className="lc-barp" role="progressbar" aria-label={l} aria-valuemin={0} aria-valuemax={b} aria-valuenow={Math.min(a, b)}><i style={{ width: `${b ? Math.min(100, Math.round((100 * a) / b)) : 0}%` }} /></div>;
 
 export function RangoVista({ es, yo, d, ahora, ui, dib }: CtxRango) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), [todos, setTodos] = useState(false);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [todos, setTodos] = useState(false);
   const rk = rango(d.n), sig = d.siguiente, R = d.rangos, nx = sig ? R.find((x) => x.n === sig.n) ?? null : null, desde = Math.max(0, Math.min(d.n - 2, R.length - 4));
   const escalera = todos ? R : R.slice(desde, desde + 4);
   const noGana = <ul className="lc-regl lc-pun">{[E2(`Máximo ${d.tope} puntos al día.`, `Up to ${d.tope} points a day.`), E2("Estar conectado o tener seguidores no da puntos.", "Being online or having followers earns no points."),
@@ -40,7 +41,7 @@ export function RangoVista({ es, yo, d, ahora, ui, dib }: CtxRango) {
           <p className="lc-gris lc-mt">{ahi(es, nx.unl)}{nx.patio ? E2(", cuando abra El Patio", ", when El Patio opens") : ""}.</p>
         </div> : null}
         {d.n === 10 ? <p className="lc-gris lc-mt">{E2("Eres una de las 3 plazas de General del Barrio de tu ciudad hasta el próximo cierre de la Tabla.", "You hold one of the 3 Neighborhood General seats of your city until the next Table close.")}</p> : null}
-        <div className="lc-dosb2"><button type="button" className="lc-gde" onClick={() => router.push("/comunidad/nuevo?k=recomendacion")}>{E2("Recomendar un negocio", "Recommend a business")}</button><button type="button" className="lc-b2" onClick={() => router.push("/comunidad/nuevo")}>{E2("Publicar algo", "Post something")}</button></div>
+        <div className="lc-dosb2"><Link href="/comunidad/nuevo?k=recomendacion" prefetch={false} className="lc-gde">{E2("Recomendar un negocio", "Recommend a business")}</Link><Link href="/comunidad/nuevo" prefetch={false} className="lc-b2">{E2("Publicar algo", "Post something")}</Link></div>
       </div>
       <Grupo t={E2("Cómo se ganan los puntos", "How points are earned")} data-screen-label="Rango · puntos">
         {d.reglas.filter((x) => x.on).map((x) => <div className="lc-kv lc-ry" key={x.key}><span>{delDibujo(es ? x.label.es : x.label.en)}</span><b>+{x.v}</b></div>)}
@@ -59,8 +60,8 @@ export function RangoVista({ es, yo, d, ahora, ui, dib }: CtxRango) {
         {d.insignias.map((b) => <Renglon key={b.k} ic="estr" t={es ? b.t.es : b.t.en} d={es ? b.s.es : b.s.en} />)}
       </Grupo> : null}
       <Grupo>
-        <Renglon ic="cup2" t={E2("Tabla del Barrio", "Leaderboard")} d={yo.tabla5?.yo ? E2(`Vas en el puesto ${numL(yo.tabla5.yo.pos, es)} este mes`, `You are in place ${numL(yo.tabla5.yo.pos, es)} this month`) : E2("Quién va primero este mes", "Who is ahead this month")} al={() => router.push("/comunidad/tabla")} />
-        <Renglon ic="mon" t={E2("Mis monedas", "My coins")} d={E2("Para cupones del barrio", "For neighborhood coupons")} al={() => router.push("/comunidad/monedas")} />
+        <Renglon ic="cup2" t={E2("Tabla del Barrio", "Leaderboard")} d={yo.tabla5?.yo ? E2(`Vas en el puesto ${numL(yo.tabla5.yo.pos, es)} este mes`, `You are in place ${numL(yo.tabla5.yo.pos, es)} this month`) : E2("Quién va primero este mes", "Who is ahead this month")} href="/comunidad/tabla" Enlace={Enlace} />
+        <Renglon ic="mon" t={E2("Mis monedas", "My coins")} d={E2("Para cupones del barrio", "For neighborhood coupons")} href="/comunidad/monedas" Enlace={Enlace} />
       </Grupo>
     </Marco>);
 }

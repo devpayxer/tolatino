@@ -49,7 +49,7 @@
 .lc-num{position:absolute;top:3px;right:2px;min-width:19px;height:19px;border-radius:10px;background:var(--v);color:var(--b);font-weight:700;font-size:12px;line-height:19px;text-align:center;padding:0 5px;box-sizing:border-box}
 .lc-men{display:none}
 .lc-nav{position:fixed;inset:auto 0 0;background:var(--b);border-top:1px solid var(--l);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + var(--ab));z-index:40}
-[data-lc] .lc-nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:50px;justify-content:center;font-size:12.5px;font-weight:600;color:var(--g);min-width:0}[data-lc] .lc-nav [aria-current]{color:var(--t)}.lc-nav [aria-current] svg{fill:var(--t)}
+[data-lc] .lc-nav a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:50px;justify-content:center;font-size:12.5px;font-weight:600;color:var(--g);min-width:0}[data-lc] .lc-nav [aria-current]{color:var(--t)}.lc-nav [aria-current] svg{fill:var(--t)}
 
 /* Página */
 .lc-pag{padding:0 16px 40px;max-width:1240px;margin:0 auto;box-sizing:border-box;background:var(--b)}
@@ -110,7 +110,7 @@
 
 /* Cerca de ti y Publica */
 .lc-resto{min-width:0}
-.lc-cerm{display:grid;gap:16px}[data-lc] .lc-cermm{position:relative;display:block;height:230px;border-radius:22px;overflow:hidden;background:var(--s);width:100%}[data-lc] .lc-cerab{position:absolute;inset:0;width:100%;overflow:hidden}[data-lc] button.lc-pin{text-align:center}.lc-pin::before{content:"";position:absolute;inset:-6px}
+.lc-cerm{display:grid;gap:16px}[data-lc] .lc-cermm{position:relative;display:block;height:230px;border-radius:22px;overflow:hidden;background:var(--s);width:100%}[data-lc] .lc-cerab{position:absolute;inset:0;width:100%;overflow:hidden}[data-lc] a.lc-pin{text-align:center}.lc-pin::before{content:"";position:absolute;inset:-6px}
 .lc-pin{position:absolute;transform:translate(-50%,-50%);min-width:46px;padding:0 9px;height:34px;border-radius:17px;background:var(--b);box-shadow:0 2px 8px rgba(16,18,20,.26);font-weight:700;font-size:14.5px;line-height:34px;text-align:center;box-sizing:border-box;white-space:nowrap}.lc-pin[data-mudo]{min-width:18px;width:18px;height:18px;padding:0;background:var(--t);border:3px solid var(--b)}
 .lc-yo{position:absolute;width:18px;height:18px;margin:-9px;border-radius:9px;background:var(--v);border:3px solid var(--b);box-shadow:0 0 0 8px rgba(95,67,238,.18);box-sizing:border-box}
 .lc-publi{display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;background:var(--vs);box-sizing:border-box}.lc-publi p{color:var(--t);opacity:.82;font-size:15.5px;margin:4px 0 12px}[data-lc] .lc-publi h2{font-size:19px}
@@ -125,7 +125,7 @@
 @media(min-width:700px) and (max-width:1023px){.lc-topd{padding:10px 24px 12px}.lc-pag{padding-left:24px;padding-right:24px}.lc-riel{margin:0 -24px;padding:0 24px 4px;scroll-padding:24px}}
 @media(min-width:1024px){
   .lc-top{border-bottom:1px solid var(--l)}.lc-topd{flex-wrap:nowrap;max-width:1240px;margin:0 auto;padding:12px 24px;gap:8px}[data-lc] .lc-logo{margin:0 6px 0 0}.lc-busq{order:0;flex:1;min-width:0}
-  .lc-men{display:flex;gap:2px}[data-lc] .lc-men button{min-height:44px;padding:0 13px;border-radius:22px;font-weight:600;font-size:15.5px;white-space:nowrap}[data-lc] .lc-men button:hover,[data-lc] .lc-men [aria-current]{background:var(--s)}
+  .lc-men{display:flex;gap:2px}[data-lc] .lc-men a{display:flex;align-items:center;min-height:44px;padding:0 13px;border-radius:22px;font-weight:600;font-size:15.5px;white-space:nowrap}[data-lc] .lc-men a:hover,[data-lc] .lc-men [aria-current]{background:var(--s)}
   .lc-pag{padding:0 24px 40px}[data-lc] h2{font-size:25px}[data-lc] .lc-hola{font-size:30px;padding-top:22px}.lc-cats:not([data-en4]){grid-template-columns:repeat(8,1fr);padding:28px 0 8px}.lc-cats a>span{width:92px;height:92px;border-radius:28px}.lc-cats a>span svg{width:70px;height:70px}[data-lc] .lc-cats a{font-size:15.5px}.lc-sec{margin-top:44px}
   .lc-riel{margin:0;padding:0 0 4px}.lc-riel .lc-tarj{width:288px}[data-lc] .lc-hoy{width:226px}.lc-hoyr{gap:16px}.lc-reja{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px;overflow:visible}.lc-reja .lc-tarj{width:auto}
   .lc-anun{margin-top:18px}.lc-semn{display:grid;grid-template-columns:1.1fr 1.4fr;gap:22px;align-items:start}.lc-semn[data-sin]{grid-template-columns:1fr}[data-lc] .lc-hoyn{height:300px;margin:0}.lc-afis{gap:16px}[data-lc] .lc-afi{width:calc((100% - 48px)/4)}[data-lc] .lc-semn[data-sin] .lc-afi{width:calc((100% - 80px)/6)}

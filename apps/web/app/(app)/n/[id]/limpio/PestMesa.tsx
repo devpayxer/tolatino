@@ -49,7 +49,7 @@ export function PestMesa({ v, desk }: { v: Rsv; desk: boolean }) {
           <b>{E2(`Para ${r.max + 1} o más personas`, `For ${r.max + 1} or more guests`)}</b>
           {E2(`${r.negocio.nombre} atiende los grupos grandes como evento privado: menú, horario y depósito se acuerdan con ellos.`, `${r.negocio.nombre} handles large groups as a private event: menu, time and deposit are agreed with them.`)}
           {r.evp ? <><button type="button" className="lc-b1" onClick={v.onEvp}>{E2("Pedir evento privado", "Request private event")}</button><small>{E2("Nada se cobra hasta que aceptes su propuesta.", "Nothing is charged until you accept their proposal.")}</small></>
-            : r.negocio.telefono ? <button type="button" className="lc-b2" onClick={() => { location.href = `tel:${r.negocio.telefono}`; }}><Ic n="tel" s={18} />{E2(`Llamar a ${r.negocio.nombre}`, `Call ${r.negocio.nombre}`)}</button> : null}
+            : r.negocio.telefono ? <a className="lc-b2" href={`tel:${r.negocio.telefono}`}><Ic n="tel" s={18} />{E2(`Llamar a ${r.negocio.nombre}`, `Call ${r.negocio.nombre}`)}</a> : null}
         </span></div>
       )}
       {!v.big && (

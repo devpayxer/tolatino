@@ -64,7 +64,7 @@ export function BuscarNuevo({ v, iconos, gente }: BuscarNuevoProps) {
             <button type="button" className="lc-b2" onClick={cancelarVoz}>{voz === "aviso" ? E2("Ahora no", "Not now") : t.cancel}</button></div>
           : verSugerencias && sug ? (
           <div data-screen-label="APP-BUSCAR · sugerencias" onMouseDown={(e) => e.preventDefault()}>
-            {sug.peligro ? <PeligroLimpio p={sug.peligro} es={es} onIr={ir} /> : null}
+            {sug.peligro ? <PeligroLimpio p={sug.peligro} es={es} /> : null}
             {sug.intenciones.length > 0 ? <div className="lc-bq-ente"><span>{llano(t.und)}</span>{sug.intenciones.map((l) => <i key={l} className="lc-chip">{enFrase(l)}</i>)}</div> : null}
             <div id={lista} role="listbox" aria-label={E2("Sugerencias", "Suggestions")}>
             <button type="button" className="lc-bq-fp" {...opcion(0)} onClick={() => buscar(q)}>

@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Reseñas en la página nueva del negocio: la pestaña, las primeras (dos; tres en Free, como las manda el servidor) del Resumen, «Reportar reseña», el visor de fotos y el aviso. Las reglas son las de
    Resenas.tsx (useResenas y v.card): aquí solo se pinta con la forma del dibujo. */
+import Link from "next/link";
 import "./resenas.css";
 import { bajito, Estrella, Hoja, Ic, mayu } from "@tolatino/ui/limpio-cliente";
 import { useEffect, useState } from "react";
@@ -71,7 +72,7 @@ function Pide({ v }: { v: CtlResenas }) {
       <div className="lcr-cinco">{[1, 2, 3, 4, 5].map((i) => <button key={i} type="button" aria-label={`${i} ★`} onClick={() => v.porEstrellas(i)}><Estrella s={24} /></button>)}</div></div>
   );
 }
-const Escribir = ({ v }: { v: CtlResenas }) => v.r.propio ? null : <button type="button" className="lc-b2 lcr-anc" onClick={v.escribir}>{v.r.tengo ? E(v.es)("Ver tu reseña", "See your review") : E(v.es)("Escribir una reseña", "Write a review")}</button>;
+const Escribir = ({ v }: { v: CtlResenas }) => v.r.propio ? null : <Link className="lc-b2 lcr-anc" href={v.hrefEscribir} prefetch={false}>{v.r.tengo ? E(v.es)("Ver tu reseña", "See your review") : E(v.es)("Escribir una reseña", "Write a review")}</Link>;
 
 /* En el Resumen, debajo de las notas: «tu pedido de hoy», las primeras (dos; tres en Free, como las manda el servidor). Escribir una está en su pestaña; sin reseñas, el botón lo pone la página. */
 export function ResenasDeResumen({ v }: { v: CtlResenas }) {

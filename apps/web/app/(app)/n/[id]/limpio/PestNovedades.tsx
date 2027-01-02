@@ -4,6 +4,7 @@
 import "./resenas.css";
 import { bajito, Hoja, Ic, mayu } from "@tolatino/ui/limpio-cliente";
 import { fotoFondo } from "@tolatino/ui";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { NovedadesFicha, Post } from "@/lib/novedades";
@@ -71,14 +72,19 @@ export function PestNovedades({ v, logo, sesion, es, onItem, onHoras }: { v: Nov
         {P.aparato ? <small>{E2("Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.", "Someone already voted from this phone. A poll counts one vote per device.")}</small> : null}</div>;
     }
     if ((p.kind === "novedad" || p.kind === "hoy") && p.link !== "none") {
-      let L: { t: string; s: string; tz: "menu" | "tel" | "msj" | "bol" | "mal" | "flecha"; cta: string; on: () => void } | null = null;
+      let L: { t: string; s: string; tz: "menu" | "tel" | "msj" | "bol" | "mal" | "flecha"; cta: string; on?: () => void; href?: string; fuera?: boolean /* sale de la app */ } | null = null;
       if (p.link === "menu") L = { t: E2("Menú", "Menu"), s: "", tz: "menu", cta: E2("Ver", "See"), on: () => onItem("") };
-      else if (p.link === "tel" && v.negocio.tel) L = { t: E2(`Llama a ${v.negocio.name}`, `Call ${v.negocio.name}`), s: "", tz: "tel", cta: E2("Llamar", "Call"), on: () => { location.href = `tel:${v.negocio.tel}`; } };
-      else if (p.link === "msg" && v.negocio.chat) L = { t: E2(`Escríbele a ${v.negocio.name}`, `Message ${v.negocio.name}`), s: "", tz: "msj", cta: E2("Escribir", "Message"), on: () => { contarToque(v.negocio.id, "message", "novedad"); router.push(`/cuenta/mensajes/${v.negocio.id}`); } };
-      else if (p.link === "event" && p.evento) { const ev = p.evento; L = { t: es ? ev.t.es : ev.t.en || ev.t.es, s: mayu(bajito(diaCorto(ev.dia, es))), tz: "bol", cta: E2("Ver evento", "See event"), on: () => router.push(ev.href) }; }
-      else if (p.link === "job" && p.vacante) { const vc = p.vacante; L = { t: es ? vc.t.es : vc.t.en || vc.t.es, s: E2("Vacante abierta", "Open position"), tz: "mal", cta: E2("Ver vacante", "See opening"), on: () => router.push(vc.href) }; }
-      else if (p.link === "web" && p.url) { let h = p.url; try { h = new URL(p.url).host.replace(/^www\./, ""); } catch { /* enlace raro: se muestra entero */ } L = { t: h, s: E2("Sale de To’Latino", "Leaves To’Latino"), tz: "flecha", cta: E2("Abrir", "Open"), on: () => window.open(p.url!, "_blank", "noopener,noreferrer") }; }
-      if (L) return <div className="lcr-acc"><button type="button" className="lcr-liga" onClick={L.on}><span className="lcn-cir"><Ic n={L.tz} /></span><span><b>{L.t}</b>{L.s ? <small>{L.s}</small> : null}</span><span className="lc-b2">{L.cta}</span></button></div>;
+      else if (p.link === "tel" && v.negocio.tel) L = { t: E2(`Llama a ${v.negocio.name}`, `Call ${v.negocio.name}`), s: "", tz: "tel", cta: E2("Llamar", "Call"), href: `tel:${v.negocio.tel}`, fuera: true };
+      else if (p.link === "msg" && v.negocio.chat) L = { t: E2(`Escríbele a ${v.negocio.name}`, `Message ${v.negocio.name}`), s: "", tz: "msj", cta: E2("Escribir", "Message"), href: `/cuenta/mensajes/${v.negocio.id}`, on: () => contarToque(v.negocio.id, "message", "novedad") };
+      else if (p.link === "event" && p.evento) { const ev = p.evento; L = { t: es ? ev.t.es : ev.t.en || ev.t.es, s: mayu(bajito(diaCorto(ev.dia, es))), tz: "bol", cta: E2("Ver evento", "See event"), href: ev.href }; }
+      else if (p.link === "job" && p.vacante) { const vc = p.vacante; L = { t: es ? vc.t.es : vc.t.en || vc.t.es, s: E2("Vacante abierta", "Open position"), tz: "mal", cta: E2("Ver vacante", "See opening"), href: vc.href }; }
+      else if (p.link === "web" && p.url) { let h = p.url; try { h = new URL(p.url).host.replace(/^www\./, ""); } catch { /* enlace raro: se muestra entero */ } L = { t: h, s: E2("Sale de To’Latino", "Leaves To’Latino"), tz: "flecha", cta: E2("Abrir", "Open"), ...(/^https?:\/\//i.test(p.url) ? { href: p.url, fuera: true } : { on: () => window.open(p.url!, "_blank", "noopener,noreferrer") }) }; }
+      if (L) {
+        const x = <><span className="lcn-cir"><Ic n={L.tz} /></span><span><b>{L.t}</b>{L.s ? <small>{L.s}</small> : null}</span><span className="lc-b2">{L.cta}</span></>;
+        return <div className="lcr-acc">{!L.href ? <button type="button" className="lcr-liga" onClick={L.on}>{x}</button>
+          : L.fuera ? <a className="lcr-liga" href={L.href} {...(L.href.startsWith("tel:") ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{x}</a>
+            : <Link className="lcr-liga" href={L.href} prefetch={false} onClick={L.on}>{x}</Link>}</div>;
+      }
     }
     return null;
   };

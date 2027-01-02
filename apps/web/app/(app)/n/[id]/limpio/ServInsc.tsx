@@ -3,6 +3,7 @@
    Aquí viven también las piezas que comparten Noche, Inscripciones e Iglesias (Kaj, Gru, Qa, Lista, Leg). */
 import "./propio-a.css";
 import { Ic, mayu } from "@tolatino/ui/limpio-cliente";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { fechaCorta, horaInsc, planTexto, precioInsc, usdI } from "@/lib/inscripciones-comun";
@@ -17,9 +18,9 @@ export const punto = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /* «11 de enero» / «January 11». */
 export const fechaLarga = (ymd: string, es: boolean) => { const d = new Date(`${ymd}T12:00:00Z`), m = new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", month: "long" }).format(d); return es ? `${d.getUTCDate()} de ${m}` : `${m} ${d.getUTCDate()}`; };
 export const Kaj = ({ t, x, pantalla, children }: { t: string; x?: string; pantalla: string; children?: ReactNode }) => <section className="lcs-kaj" data-screen-label={pantalla}><h2>{t}</h2>{x ? <p className="lc-gris">{x}</p> : null}{children}</section>;
-export const Gru = ({ t, s, ojo, mas, b, al, fuerte }: { t: string; s?: string; ojo?: boolean; mas?: string; b?: ReactNode; al?: () => void; fuerte?: boolean }) => {
+export const Gru = ({ t, s, ojo, mas, b, al, href, fuerte }: { t: string; s?: string; ojo?: boolean; mas?: string; b?: ReactNode; al?: () => void; href?: string; fuerte?: boolean }) => {
   const x = <><span><b>{t}</b>{s ? <small data-ojo={ojo ? "" : undefined}>{s}</small> : null}{mas ? <small>{mas}</small> : null}</span>{typeof b === "string" ? <span className={fuerte ? "lc-b1" : "lc-b2"}>{b}</span> : b}</>;
-  return al ? <button type="button" className="lcs-agru" onClick={al}>{x}</button> : <div className="lcs-agru">{x}</div>;
+  return href ? <Link className="lcs-agru" href={href} prefetch={false}>{x}</Link> : al ? <button type="button" className="lcs-agru" onClick={al}>{x}</button> : <div className="lcs-agru">{x}</div>;
 };
 export const Pil = ({ ok, children }: { ok?: boolean; children: ReactNode }) => <span className="lcs-apil" data-ok={ok ? "" : undefined}>{children}</span>;
 export const Qa = ({ q, a }: { q: string; a: string }) => <div className="lcs-qa"><b>{q}</b><p>{a}</p></div>;
@@ -77,13 +78,13 @@ export function barraInsc(v: In): string {
   return g ? E2(`Empieza el ${fechaLarga(g.inicio, true)}`, `Starts ${fechaLarga(g.inicio, es)}`) : ip.rubro === "edu" ? "" : hoyInsc(v);
 }
 export function GruposDeInsc({ v }: { v: In; ir: (tab: string) => void }) {
-  const { ip, E2, es, nm, pro } = v, router = useRouter(), c = ip.rubro === "dep" ? null : ip.cursos.find((x) => x.grupos.length && !cierraCupo(v, x)), Q = preguntas(v), ninos = ip.rubro === "ninos";
+  const { ip, E2, es, nm, pro } = v, c = ip.rubro === "dep" ? null : ip.cursos.find((x) => x.grupos.length && !cierraCupo(v, x)), Q = preguntas(v), ninos = ip.rubro === "ninos";
   if (!c && !Q.length) return null;
-  const va = () => (ip.booking ? router.push(`/n/${ip.negocio.id}/inscribirme?svc=${c!.id}`) : v.abrir(c!.id));
+  const va = () => v.abrir(c!.id), pagina = ip.booking && c ? `/n/${ip.negocio.id}/inscribirme?svc=${c.id}` : undefined;
   return <>
     {c ? <Kaj t={ninos ? E2("¿Hay cupo?", "Any openings?") : E2("Próximos grupos", "Upcoming groups")} x={coma(nm(c.name))} pantalla="Resumen · grupos">{c.grupos.map((g) => {
       const l = nm(g.label), n = g.libres, dia = l.includes(fechaCorta(g.inicio, es)) ? "" : E2(`Empieza el ${fechaLarga(g.inicio, true)}`, `Starts ${fechaLarga(g.inicio, false)}`), q = n ? (n === 1 ? E2("queda 1 cupo", "1 spot left") : E2(`quedan ${n} cupos`, `${n} spots left`)) : E2("lista de espera", "waitlist");
-      return <Gru key={g.id} t={coma(l) + (g.min != null && !l.includes(horaInsc(g.min)) ? `, ${horaInsc(g.min)}` : "")} s={mayu([dia, q].filter(Boolean).join(", "))} ojo={!n} b={ip.booking || pro ? verboIn(v, !n) : undefined} al={ip.booking || pro ? va : undefined} />; })}</Kaj> : null}
+      return <Gru key={g.id} t={coma(l) + (g.min != null && !l.includes(horaInsc(g.min)) ? `, ${horaInsc(g.min)}` : "")} s={mayu([dia, q].filter(Boolean).join(", "))} ojo={!n} b={ip.booking || pro ? verboIn(v, !n) : undefined} href={pagina} al={!ip.booking && pro ? va : undefined} />; })}</Kaj> : null}
     {Q.map(([q, a]) => <Qa key={q} q={q} a={a} />)}
   </>;
 }

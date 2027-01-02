@@ -3,6 +3,7 @@
 import { volverA } from "@/lib/volver-atras";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { BarraAtras, Renglon } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { dinero } from "@/lib/evt-comun";
@@ -10,6 +11,7 @@ import type { BoletoVista } from "@/lib/boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { CtxOrden } from "../orden/[num]/Orden";
 import { fechaHora } from "../Despues";
+import { Enlace } from "../../comunidad/limpio/Enlace";
 import { Afiche, BoletoN, CodigoGrande, cuandoL, Kv, mayus, sinPunto, tarjetaN, tipoL } from "./PiezasBoletos";
 
 export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, noVas, vivos, pasables, enviando, plazosV, conPlazos, textoDev, textoFallida, estadoRecibo, elige, elegir, deshacer, abrir, calendario, llegar }: CtxOrden) {
@@ -40,7 +42,7 @@ export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, 
           : <section data-screen-label="Orden · boletos"><h2 className="lc-h2c">{E2("Tus boletos", "Your tickets")}</h2>
             {tuyos.length ? <div className={`lc-riel lc-tkr${tuyos.length === 1 ? " lc-uno" : ""}`}>{tuyos.map((b, i) => <BoletoN key={b.code} b={b} es={es} title={ev.title} img={ev.img} cuando={b.suDia ? cuandoL(b.suDia, es) : cuando} i={i} tot={tuyos.length} onGrande={() => setG(b)}>
               {pasables.some((x) => x.code === b.code) ? <><button type="button" className="lc-b2" onClick={() => abrir("tr", b.code)}>{E2("Transferir", "Transfer")}</button><button type="button" className="lc-b2" onClick={() => abrir("nombre", b.code)}>{E2("Cambiar nombre", "Change name")}</button></> : null}
-              <a className="lc-b2" href={`/cuenta/boletos/${b.code}`} onClick={(e) => { e.preventDefault(); router.push(`/cuenta/boletos/${b.code}`); }}>{E2("Ver boleto", "See ticket")}</a></BoletoN>)}</div> : null}
+              <Link href={`/cuenta/boletos/${b.code}`} prefetch={false} className="lc-b2">{E2("Ver boleto", "See ticket")}</Link></BoletoN>)}</div> : null}
             {vivos > 0 && !ev.pasado && !cx ? <p className="lc-gris lc-baj">{E2("Toca el código para verlo grande.", "Tap the code to see it big.")}</p> : null}
             {enviando.length ? <div data-screen-label="Orden · enviados"><h2 className="lc-h2c">{E2("Enviados, esperando que los reciban", "Sent, waiting to be received")}</h2>{enviando.map((b) => <div key={b.code} data-enviado={b.code} className="lc-fcon"><span className="lc-cir"><Ic n="env2" /></span><span className="lc-fct"><b>{tipoL(b, es)}, {b.code}</b><small>{E2(`A ${b.envio!.a}. Lo puede recibir hasta ${fh(b.envio!.hasta)}. El QR anterior queda anulado.`, `To ${b.envio!.a}. They can receive it until ${fh(b.envio!.hasta)}. The old QR is voided.`)}</small></span><button type="button" className="lc-b2" onClick={() => deshacer(b.code)}>{E2("Deshacer", "Undo")}</button></div>)}</div> : null}</section>}
         <div className="lc-gru lc-mt" data-screen-label="Orden · acciones">
@@ -48,7 +50,7 @@ export function OrdenVistaN({ o, es, cambio, franja, cancelada, cx, sinBoletos, 
           {!cx ? <Renglon ic="cal" t={E2("Agregar a mi calendario", "Add to my calendar")} al={calendario} /> : null}
           {llegar && !cx ? <Renglon ic="pin" t={E2("Cómo llegar", "Directions")} d={[ev.venue, ev.addr].filter(Boolean).join(", ")} al={llegar} /> : null}
           {!cancelada ? <Renglon ic="ayu" t={E2("Ayuda", "Help")} al={() => abrir("ayuda")} /> : null}
-          <Renglon ic="bol" t={E2("Ver el evento", "See the event")} al={() => router.push(`/eventos/${ev.slug}?fecha=${ev.fecha}`)} />
+          <Renglon ic="bol" t={E2("Ver el evento", "See the event")} href={`/eventos/${ev.slug}?fecha=${ev.fecha}`} Enlace={Enlace} />
         </div>
       </div>
       <aside className="lc-lado lc-sal lc-lsi" data-screen-label="Orden · recibo"><h2>{E2("Recibo", "Receipt")} <em className="lc-ln">{estadoRecibo}</em></h2>

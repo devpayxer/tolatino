@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · La portada de la página del negocio: una foto en el teléfono y hasta cinco en la computadora; con video (Pro), el video va primero, sin sonido y en bucle, con su pausa.
    Las reglas del video son las de VideoPortada (VideoNegocio.tsx): no se mueve solo con ahorro de datos ni con menos movimiento, y para al salir de la pantalla. */
+import Link from "next/link";
 import { Foto } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { useEffect, useRef, useState } from "react";
@@ -26,10 +27,10 @@ export function VideoFicha({ src, poster, es, alTocar }: { src: string; poster: 
   </div>;
 }
 
-export function Fotos({ fotos, hero, video, desk, es, ver }: { fotos: string[]; hero: string | null; video: { src: string; poster: string } | null; desk: boolean; es: boolean; ver: (i?: number) => void }) {
+export function Fotos({ fotos, hero, video, desk, es, ver, href }: { fotos: string[]; hero: string | null; video: { src: string; poster: string } | null; desk: boolean; es: boolean; ver: (i?: number) => void; href: (i?: number) => string }) {
   const l = dosIdiomas(es, "Ver las fotos", "See the photos"), L = desk ? fotos.slice(0, 5) : [hero ?? fotos[0]].filter(Boolean) as string[], celdas = desk && (L.length === 3 || L.length === 4) ? L.slice(0, 3) : L;
   return <>{video ? <VideoFicha src={video.src} poster={video.poster} es={es} alTocar={() => ver(0)} /> : null}
-    {(video ? celdas.slice(1) : celdas).map((u, i) => <button key={u + i} type="button" data-f="" aria-label={l} onClick={() => ver(video ? i + 1 : i)}><Foto src={i || video ? u : hero ?? u} alt="" ancho={desk && !(i || video) ? 800 : desk ? 360 : 540} urgente={!i} /></button>)}
+    {(video ? celdas.slice(1) : celdas).map((u, i) => <Link key={u + i} data-f="" aria-label={l} href={href(video ? i + 1 : i)} prefetch={false}><Foto src={i || video ? u : hero ?? u} alt="" ancho={desk && !(i || video) ? 800 : desk ? 360 : 540} urgente={!i} /></Link>)}
     {!celdas.length && !video ? <span className="lcn-sinf"><Ic n="tienda" s={56} /></span> : null}</>;
 }
 export const celdasDe = (n: number, video: boolean) => { const x = Math.max(Math.min(n, 5), video ? 1 : 0); return x === 4 ? 3 : x; };

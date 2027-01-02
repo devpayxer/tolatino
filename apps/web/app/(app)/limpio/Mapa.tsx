@@ -5,6 +5,7 @@ import { volverAntes } from "@/lib/volver-atras";
 import { Foto, fotoFondo } from "@tolatino/ui";
 import { enFrase, Ic, lineaNegocio, Nota, seguido, Verificado, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { Pin } from "@/lib/mapa";
@@ -23,12 +24,13 @@ function useLienzo(v: VistaMapa) {
   }, [caja, m.dw]);
   return { med, m };
 }
-function Fila({ b, v, m, on, alTocar }: { b: Pin; v: VistaMapa; m: M; on?: boolean; alTocar: () => void }) {
+/* Sin `alTocar` lleva a la página del negocio (un enlace); con él, escoge su pin en el mapa (un botón). */
+function Fila({ b, v, m, on, alTocar }: { b: Pin; v: VistaMapa; m: M; on?: boolean; alTocar?: () => void }) {
   const { E2, conPin } = m;
   const donde = (b: Pin) => (conPin(b) ? (b.mi == null ? "" : E2(`a ${b.mi} mi`, `${b.mi} mi`)) : b.domicilio ? E2("va a tu casa", "comes to you") : E2("sin local", "no venue"));
-  return (
-    <button type="button" className="lc-filn" data-negocio={b.id} data-on={on ? "" : undefined} onClick={alTocar}><span className="lc-rf0"><SinFoto s={30} />{b.photo ? <Foto src={b.photo} alt="" ancho={192} /> : null}</span>
-      <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{b.reviews >= 5 && b.rating ? <><Nota r={b.rating.toFixed(1)} n={b.reviews} />, </> : null}{[donde(b), seguido(b.sub ?? "", v.lang === "es")].filter(Boolean).join(", ")}</small>{b.eta ? <small>{lineaNegocio([enFrase(b.eta)], v.lang === "es")}</small> : null}{b.pro ? <small className="lc-abi">{E2("Destacado", "Featured")}</small> : null}</span></button>);
+  const c = { className: "lc-filn", "data-negocio": b.id, "data-on": on ? "" : undefined }, dentro = <><span className="lc-rf0"><SinFoto s={30} />{b.photo ? <Foto src={b.photo} alt="" ancho={192} /> : null}</span>
+      <span><span className="lc-tn"><b>{b.name}</b>{b.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</span><small>{b.reviews >= 5 && b.rating ? <><Nota r={b.rating.toFixed(1)} n={b.reviews} />, </> : null}{[donde(b), seguido(b.sub ?? "", v.lang === "es")].filter(Boolean).join(", ")}</small>{b.eta ? <small>{lineaNegocio([enFrase(b.eta)], v.lang === "es")}</small> : null}{b.pro ? <small className="lc-abi">{E2("Destacado", "Featured")}</small> : null}</span></>;
+  return alTocar ? <button type="button" {...c} onClick={alTocar}>{dentro}</button> : <Link href={`/n/${b.id}`} prefetch={false} {...c}>{dentro}</Link>;
 }
 function Lienzo({ v, m, med }: { v: VistaMapa; m: M; med: { W: number; H: number } }) {
   const { E2, caja, seleccion } = m;
@@ -50,7 +52,7 @@ function Lienzo({ v, m, med }: { v: VistaMapa; m: M; med: { W: number; H: number
             <div className="lc-mbt" onPointerDown={m.parar} onClick={m.parar}><button type="button" aria-label={E2("Acercar", "Zoom in")} onClick={() => m.setDz(Math.min(6, m.d + 1))}><Ic n="mas" s={20} /></button><button type="button" aria-label={E2("Alejar", "Zoom out")} onClick={() => m.setDz(Math.max(-2, m.d - 1))}><Ic n="menos" s={20} /></button>
               <button type="button" aria-label={E2("Volver a mi punto", "Back to my point")} onClick={() => { m.setDz(null); m.setCen(null); }}><Ic n="mira" s={20} /></button></div>
             <span className="lc-osm">© OpenMapTiles, © OpenStreetMap</span>
-            {seleccion ? <div className="lc-mpc" onClick={m.parar} onPointerDown={m.parar}><Fila b={seleccion} v={v} m={m} alTocar={() => m.abrir(seleccion.id)} />
+            {seleccion ? <div className="lc-mpc" onClick={m.parar} onPointerDown={m.parar}><Fila b={seleccion} v={v} m={m} />
               {seleccion.casa ? <p className="lc-gris">{E2("Trabaja desde casa: el pin es la zona. La dirección exacta te llega al confirmar.", "Works from home: the pin is the area. The exact address arrives on confirmation.")}</p> : null}</div> : null}
           </div>);
 }
@@ -77,7 +79,7 @@ export function MapaNuevo({ v }: { v: VistaMapa }) {
         <div className="lc-mapl">
           <div className="lc-st"><p className="lc-gris">{v.total} {v.total === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}, {E2("el más cerca primero", "nearest first")}{v.ctx ? E2(", con tus filtros", ", with your filters") : ""}</p>{m.hayFiltros ? <button type="button" className="lc-lnk" onClick={sinFiltros}>{E2("Quitar filtros", "Clear filters")}</button> : null}</div>
           {v.pins.length ? null : <div className="lc-nada"><h2>{E2("Nada con ese filtro", "Nothing with that filter")}</h2><p>{E2("Quita un filtro o amplía el radio.", "Remove a filter or widen the radius.")}</p></div>}
-          {v.pins.slice(0, m.n).map((b) => <div key={b.id} onMouseEnter={m.wide ? () => m.setHov(b.id) : undefined} onMouseLeave={m.wide ? () => m.setHov(null) : undefined}><Fila b={b} v={v} m={m} on={m.hot === b.id} alTocar={m.wide ? () => { m.setSel(b.id); if (conPin(b)) m.setCen([b.lat, b.lng]); } : () => m.abrir(b.id)} /></div>)}
+          {v.pins.slice(0, m.n).map((b) => <div key={b.id} onMouseEnter={m.wide ? () => m.setHov(b.id) : undefined} onMouseLeave={m.wide ? () => m.setHov(null) : undefined}><Fila b={b} v={v} m={m} on={m.hot === b.id} alTocar={m.wide ? () => { m.setSel(b.id); if (conPin(b)) m.setCen([b.lat, b.lng]); } : undefined} /></div>)}
           {mas > 0 ? <button type="button" className="lc-b2" style={{ width: "100%", marginTop: 16 }} onClick={() => m.setN(m.n + 20)}>{E2(`Ver ${mas} más`, `See ${mas} more`)}</button> : null}
           {v.sinPin > 0 ? <p className="lc-mnota"><Ic n="ale" s={20} />{v.sinPin === 1 ? E2("1 negocio no tiene local (va a domicilio o atiende por teléfono): sale en la lista, no en el mapa.", "1 business has no venue (comes to you or works by phone): it is listed, not pinned.")
             : E2(`${v.sinPin} negocios no tienen local (van a domicilio o atienden por teléfono): salen en la lista, no en el mapa.`, `${v.sinPin} businesses have no venue (they come to you or work by phone): they are listed, not pinned.`)}</p> : null}

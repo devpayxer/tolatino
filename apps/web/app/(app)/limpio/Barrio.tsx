@@ -2,7 +2,7 @@
 /* 30 dic (MF) · «El barrio está hablando» en el Inicio nuevo. Mismos datos y acciones que ComunidadViva.tsx: tocar una conversación la abre aquí; sin cuenta se lee la más votada y se
    entra (al volver, ?com= la deja abierta); con cuenta se lee todo, se vota y se responde. El servidor decide cada paso. */
 import { Hoja, Ic } from "@tolatino/ui/limpio-cliente";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAhora } from "@/lib/ahora";
 import { hace, marcaAnfitrion } from "@/lib/comunidad-comun";
@@ -18,7 +18,7 @@ import { HojaEntrar } from "../HojaEntrar";
 const con = (s: string | undefined, v: Record<string, string | number>) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(String(x)), s ?? "");
 
 export function BarrioLimpio({ d, h, es, conSesion, abrir, irCom, ver: verL }: { d: BarrioHablando; h: Record<string, string>; es: boolean; conSesion: boolean; abrir: string | null; irCom: string; ver: string }) {
-  const router = useRouter(), ahora = useAhora(), num = (n: number) => n.toLocaleString(es ? "es-US" : "en-US");
+  const ahora = useAhora(), num = (n: number) => n.toLocaleString(es ? "es-US" : "en-US");
   const [ver, setVer] = useState<string | null>(abrir && d.hilos.some((x) => x.id === abrir) ? abrir : null), [hoja, setHoja] = useState<string | null>(null);
   const activos = d.activosSemana ? (d.activos === 1 ? h.barrioActivoSem1 : con(h.barrioActivosSem, { n: num(d.activos) })) : d.activos === 1 ? h.barrioActivo1 : con(h.barrioActivos, { n: num(d.activos) });
   const resp = d.respSemana ? (d.respHoy === 1 ? h.barrioRespSem1 : con(h.barrioRespSem, { n: num(d.respHoy) })) : d.respHoy === 1 ? h.barrioRespHoy1 : con(h.barrioRespHoy, { n: num(d.respHoy) });
@@ -28,7 +28,7 @@ export function BarrioLimpio({ d, h, es, conSesion, abrir, irCom, ver: verL }: {
   const hilo = d.hilos.find((x) => x.id === ver) ?? null;
   return (
     <section className="lc-sec" data-screen-label="APP-HOME · El barrio está hablando">
-      <div className="lc-st"><h2>{h.barrioTitulo}</h2><button type="button" className="lc-lnk" aria-label={`${verL}: ${h.barrioTitulo}`} onClick={() => router.push("/comunidad")}>{verL}</button></div>
+      <div className="lc-st"><h2>{h.barrioTitulo}</h2><Link href="/comunidad" prefetch={false} className="lc-lnk" aria-label={`${verL}: ${h.barrioTitulo}`}>{verL}</Link></div>
       <div className="lc-envi">{d.caras.length ? <span className="lc-caras">{d.caras.slice(0, 4).map((c, i) => <Avatar key={i} foto={c.foto} ini={c.ini} size={36} />)}</span> : null}
         <p><b data-activos={d.activos}>{activos}</b><small data-resp-hoy={d.respHoy}><i className="lc-pto" />{enFrase(h.barrioVivo)}, {bajito(resp ?? "")}</small></p></div>
       {d.hilos.length ? <div className="lc-convs">{d.hilos.map((x) => (
@@ -36,7 +36,7 @@ export function BarrioLimpio({ d, h, es, conSesion, abrir, irCom, ver: verL }: {
           <span className="lc-cvq"><Avatar foto={x.autor.foto} ini={x.autor.ini} size={40} /><span><small>{x.autor.nombre}, {haceRato(x.at)}</small><b>{x.texto}</b></span></span>
           <span className="lc-cvr">{x.top ? <><small>{enFrase(con(x.top.votos === 1 ? h.barrioMasVotada1 : h.barrioMasVotada, { n: x.top.votos }))}</small><span><Avatar foto={x.top.foto} ini={x.top.ini} size={26} /><em><b>{x.top.nombre.split(" ")[0]}:</b> {x.top.texto}</em></span></> : <small>{h.barrioSinResp}</small>}</span>
         </button>))}</div> : <p className="lc-gris" data-barrio-vacio="">{h.barrioVacio}</p>}
-      <div className="lc-unete">{conSesion ? <button type="button" className="lc-b1" onClick={() => router.push("/comunidad/nuevo")}>{h.barrioPreguntar}</button>
+      <div className="lc-unete">{conSesion ? <Link href="/comunidad/nuevo" prefetch={false} className="lc-b1">{h.barrioPreguntar}</Link>
         : <><p><b>{h.barrioUnete}</b><small>{d.monedas > 0 ? dosIdiomas(es, `Te damos ${d.monedas} monedas de bienvenida.`, `You get ${d.monedas} welcome coins.`) : enFrase(bienvenida).split(", ")[0]!.replace("{r}", es ? r0.es : r0.en)}</small></p><button type="button" className="lc-b1" onClick={() => setHoja("/")}>{dosIdiomas(es, "Unirme", "Join")}</button></>}</div>
       {hilo && !hoja ? <Conversacion x={hilo} d={d} h={h} es={es} conSesion={conSesion} irCom={irCom} onCerrar={cerrar} onEntrar={() => setHoja(`/?com=${hilo.id}`)} /> : null}
       {hoja ? <HojaEntrar es={es} destino={hoja} titulo={h.barrioUnete} sub={h.barrioHojaSub} onClose={() => setHoja(null)} /> : null}
@@ -47,7 +47,7 @@ function Resp({ a, texto, pie }: { a: { nombre: string; ini: string; foto: strin
   return <div className="lc-cvx"><Avatar foto={a.foto} ini={a.ini} size={38} /><div><header><b>{a.nombre}</b><small>{a.r}</small></header><p>{texto}</p>{pie}</div></div>;
 }
 function Conversacion({ x, d, h, es, conSesion, irCom, onCerrar, onEntrar }: { x: HiloBarrio; d: BarrioHablando; h: Record<string, string>; es: boolean; conSesion: boolean; irCom: string; onCerrar: () => void; onEntrar: () => void }) {
-  const router = useRouter(), ahora = useAhora();
+  const ahora = useAhora();
   const [cms, setCms] = useState<Cm[] | null>(null), [error, setError] = useState<string | null>(null), [borrador, setBorrador] = useState(""), [ocupado, setOcupado] = useState(false);
   const msg = (m?: { es: string; en: string }) => (m ? (es ? m.es : m.en) : h.barrioFalla ?? "");
   const cargar = useCallback(async () => {
@@ -69,9 +69,9 @@ function Conversacion({ x, d, h, es, conSesion, irCom, onCerrar, onEntrar }: { x
       {!conSesion ? (x.top ? <Resp a={de(x.top)} texto={x.top.texto} /> : <p className="lc-gris">{h.barrioSinResp}</p>) : null}
       {!conSesion ? <div className="lc-candado"><b>{faltan > 0 ? (faltan === 1 ? h.barrioFalta1 : con(h.barrioFaltan, { n: faltan })) : h.barrioSoloCuenta}</b>{faltan > 0 ? <small>{h.barrioSoloCuenta}</small> : null}<button type="button" className="lc-gde" onClick={onEntrar}>{h.barrioEntrarLeer}</button></div> : null}
       {conSesion && cms === null && !error ? <p className="lc-gris">{h.barrioCargando}</p> : null}
-      {conSesion && error ? <div role="alert" ref={verAviso} className="lc-candado"><span>{error}</span><button type="button" className="lc-b2" onClick={() => router.push(`/comunidad/p/${x.id}`)}>{irCom}</button></div> : null}
+      {conSesion && error ? <div role="alert" ref={verAviso} className="lc-candado"><span>{error}</span><Link href={`/comunidad/p/${x.id}`} prefetch={false} className="lc-b2">{irCom}</Link></div> : null}
       {conSesion ? cms?.map((c) => <Resp key={c.id} a={{ nombre: c.autor.nombre, ini: c.autor.ini, foto: c.autor.foto, r: marcaAnfitrion(c.autor.anfitrion, es) ?? rango(c.autor.rango) }} texto={c.body} pie={<>
-        {c.negocio ? <button type="button" className="lc-b2" style={{ marginTop: 8, maxWidth: "100%" }} aria-label={`${h.barrioVerNegocio} ${c.negocio.nombre}`} onClick={() => router.push(`/n/${c.negocio!.id}`)}><Ic n="tienda" s={18} />{c.negocio.nombre}</button> : null}
+        {c.negocio ? <Link href={`/n/${c.negocio.id}`} prefetch={false} className="lc-b2" style={{ marginTop: 8, maxWidth: "100%" }} aria-label={`${h.barrioVerNegocio} ${c.negocio.nombre}`}><Ic n="tienda" s={18} />{c.negocio.nombre}</Link> : null}
         {!c.mia ? <div><button type="button" className="lc-util" aria-pressed={c.miVoto === 1} onClick={() => void votar(c)}><Ic n="gus" s={19} lleno={c.miVoto === 1} />{h.barrioMeSirvio} ({c.up})</button></div> : null}</>} />) : null}
     </Hoja>);
 }

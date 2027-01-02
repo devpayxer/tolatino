@@ -295,7 +295,7 @@ const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => Str
         const cb = w.locator('[data-pieza="contactar-ficha"] [role="button"], button[data-pieza="contactar-ficha"]'); // el nuevo: el botón lleva la marca
         if (await cb.count() !== 1) malas.push(`${u}: sin el botón «Contactar»`);
         else { await cb.click(); const hj = w.locator('[data-screen-label="Ficha · contactar"]'); await hj.waitFor();
-          if (await hj.locator('button, [role=button]').filter({ hasText: /Llamar|Escribir|Cómo llegar/ }).count() !== 3) malas.push(`${u}: la hoja «Contactar» no tiene sus tres renglones`);
+          if (await hj.locator('button, a, [role=button]').filter({ hasText: /Llamar|Escribir|Cómo llegar/ }).count() !== 3) malas.push(`${u}: la hoja «Contactar» no tiene sus tres renglones`);
           const nh = await botonesQueNoCaben(w); if (nh.length) malas.push(`${u}: la hoja «Contactar» abierta, botones que no caben: ${nh.slice(0, 4).join(' ; ')}`);
           if (await w.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) > 1) malas.push(`${u}: la hoja «Contactar» mueve la página de lado`);
           await w.keyboard.press('Escape'); await hj.waitFor({ state: 'detached' }); }

@@ -75,7 +75,7 @@ export function FichaLimpia(c: CtxFicha) {
             <Link href={`/n/${f.org.id}`} className="lc-lnk lc-evo">{f.org.name}{f.org.verified ? <Verificado l={E2("Verificado", "Verified")} /> : null}</Link>
           </div>
           {estado ? <div className="lc-anun lc-yap" data-screen-label="Ficha del evento · estado" role="status"><p><b>{estado[0]}.</b> {estado[1]}</p></div> : null}
-          {mio ? <div className="lc-ofer lc-yap" data-screen-label={mw ? "Ficha del evento · lista de espera" : "Ficha del evento · lo tuyo"} role="status"><p><b>{mio[0]}</b> {mio[1]}</p>{f.mios.n && tix && barra.alt ? <button type="button" className="lc-b2" aria-label={barra.alt.t} onClick={barra.alt.on}>{E2("Ver", "View")}</button> : null}</div> : null}
+          {mio ? <div className="lc-ofer lc-yap" data-screen-label={mw ? "Ficha del evento · lista de espera" : "Ficha del evento · lo tuyo"} role="status"><p><b>{mio[0]}</b> {mio[1]}</p>{f.mios.n && tix && barra.alt ? <Link href={f.mios.numero ? `/eventos/orden/${f.mios.numero}` : `/cuenta/boletos/${f.mios.codigo}`} prefetch={false} className="lc-b2" aria-label={barra.alt.t}>{E2("Ver", "View")}</Link> : null}</div> : null}
           <div className="lc-gru">
             {c.rows.filter((r) => r.ic !== "info").map((r) => {
               const [t, s] = r.ic === "calendar" ? [cuando, f.doors != null ? `${horas}. ${r.s}` : horas] : r.ic === "pin" ? [r.t, f.mi != null ? `${r.s}, ${E2(`a ${f.mi} mi`, `${f.mi} mi away`)}` : r.s] : [f.edad ? E2(`Desde ${f.edad} años`, `${f.edad} and over`) : E2("Todas las edades", "All ages"), edadS];

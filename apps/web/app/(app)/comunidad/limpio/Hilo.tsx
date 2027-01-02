@@ -5,6 +5,7 @@ import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-hilo.css";
 import { Ic, salta, Verificado } from "@tolatino/ui/limpio-cliente";
 import { Grupo, Pildora, Vacio } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { MAX_COMENTARIO } from "@/lib/comunidad-filtro";
@@ -41,14 +42,14 @@ export function PublicacionVista({ es, yo, pub, h, borrada, orden, nueva, crisis
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={es ? TIPO[pub.kind].es : TIPO[pub.kind].en} back="/comunidad" barra={abierto}>
       {crisis ? <div className="lc-ofer lc-yap" role="note" data-screen-label="Comunidad · línea 988"><Ic n="ayu" s={22} /><p><b>{E2("Aquí estamos.", "We're here.")}</b> {es ? LINEA988.es : LINEA988.en}</p></div> : null}
       {nueva ? <div className="lc-ofer lc-yap" role="status" data-screen-label="Publicación · publicada"><Ic n="ok" s={20} /><p><b>{E2("Publicado.", "Posted.")}</b> {E2("Los puntos llegan cuando otros votan o te responden.", "Points come when others vote or reply to you.")}</p></div> : null}
-      <Publicacion p={pub} es={es} tr={tr} full onMenu={() => acc.menu(pub)} onAuthor={a.id && !a.oficial ? () => router.push(`/comunidad/v/${a.id}`) : undefined} onVote={puede ? (v) => void acc.votar(pub, v) : undefined} onPoll={puede ? (i) => void acc.encuesta(pub, i) : undefined}
-        onSave={() => void acc.guardar(pub)} onShare={() => void acc.compartir(pub)} onBiz={(id) => router.push(`/n/${id}`)} />
+      <Publicacion p={pub} es={es} tr={tr} full onMenu={() => acc.menu(pub)} autor onVote={puede ? (v) => void acc.votar(pub, v) : undefined} onPoll={puede ? (i) => void acc.encuesta(pub, i) : undefined}
+        onSave={() => void acc.guardar(pub)} onShare={() => void acc.compartir(pub)} />
       {pub.estado === "visible" ? <Hilo es={es} yo={yo} pub={pub} h0={h} orden={orden} ui={ui} D={D} tr={tr} alPub={alPub} Vista={Conversacion} hojas={hojasDe(es)} /> : <p className="lc-caja lc-gris" role="note">{E2("Los comentarios están cerrados.", "Comments are closed.")}</p>}
     </Marco>);
 }
 
 function Conversacion(x: CtxHilo) {
-  const { es, yo, pub, h, orden, ui, ahora, puede, busy, destacada: T, resp, cajaOn, san } = x, E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
+  const { es, yo, pub, h, orden, ui, ahora, puede, busy, destacada: T, resp, cajaOn, san } = x, E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const raices = T ? [T, ...x.raices.filter((c) => c.id !== T.id)] : x.raices, n = pub.comentarios;
 
   /* Un comentario (raíz o respuesta); `hijos` = lo que va debajo, sangrado. */
@@ -61,13 +62,13 @@ function Conversacion(x: CtxHilo) {
     const mejor = !hija && c.mejor, top = !hija && T?.id === c.id && !mejor, cara = <Cara foto={c.autor.foto} ini={c.autor.ini} s={hija ? 30 : 38} />;
     return (
       <div key={c.id} id={`c${c.id}`} data-tl="FilaComentario" className={`lc-com${hija ? " lc-hij" : ""}${hh === "Ahora" || hh === "Now" ? " lc-rec1" : ""}`} data-hilo={una ? "" : undefined} data-destacada={mejor || top ? "" : undefined}>
-        {c.autor.id ? <button type="button" className="lc-ccar" aria-label={E2(`Ver a ${nom}`, `See ${nom}`)} onClick={() => router.push(`/comunidad/v/${c.mia ? "yo" : c.autor.id}`)}>{cara}</button> : <span className="lc-ccar">{cara}</span>}
+        {c.autor.id ? <Link href={`/comunidad/v/${c.mia ? "yo" : c.autor.id}`} prefetch={false} className="lc-ccar" aria-label={E2(`Ver a ${nom}`, `See ${nom}`)}>{cara}</Link> : <span className="lc-ccar">{cara}</span>}
         <div>
           {mejor ? <Pildora c="ok">{pub.mia ? E2("Te sirvió", "Helped you") : E2("Le sirvió a quien preguntó", "Helped the person who asked")}</Pildora> : top ? <Pildora>{E2("Más votada", "Top voted")}</Pildora> : null}
           <p className="lc-cno"><b>{nom}</b>{anf ? <Pildora c="vi">{anf}</Pildora> : c.autor.rango >= 4 ? <small>{es ? rango(c.autor.rango).es : rango(c.autor.rango).en}</small> : null}</p>
           {men || texto ? <p className="lc-ctx">{men ? <b className="lc-mnc">{men}</b> : null}{men && texto ? " " : ""}{texto}</p> : null}
           {u.translate ? <div className="lc-trd">{u.translate.label}</div> : null}
-          {c.negocio ? <NegocioRec n={{ ...c.negocio, meta: metaDe(es ? c.negocio.meta.es : c.negocio.meta.en) }} es={es} onBiz={(id) => router.push(`/n/${id}`)} /> : null}
+          {c.negocio ? <NegocioRec n={{ ...c.negocio, meta: metaDe(es ? c.negocio.meta.es : c.negocio.meta.en) }} es={es} /> : null}
           <div className="lc-cac"><small>{hh}</small>
             {puede ? <button type="button" aria-label={E2("Me gusta", "Like")} aria-pressed={on} className={on ? "lc-si" : undefined} onClick={(e) => { salta(e.currentTarget.firstElementChild); void x.votar(c, 1); }}><Ic n="gus" s={17} lleno={on} />{c.up || E2("Me gusta", "Like")}</button> : <span className="lc-cgu"><Ic n="gus" s={17} />{c.up}</span>}
             {c.up > 0 ? <span className="lc-oculto" role="img" aria-label={E2(`${c.up} Me gusta`, `${c.up} likes`)} /> : null}
@@ -109,11 +110,11 @@ function Conversacion(x: CtxHilo) {
 
 /* Un negocio recomendado en la conversación: se toca para verlo, con el voto a la derecha. */
 function Recomendado({ b, x }: { b: Rec; x: CtxHilo }) {
-  const { es, puede } = x, router = useRouter(), n = b.negocio, si = b.miVoto === 1 || b.mia, meta = metaDe(es ? n.meta.es : n.meta.en);
+  const { es, puede } = x, n = b.negocio, si = b.miVoto === 1 || b.mia, meta = metaDe(es ? n.meta.es : n.meta.en);
   const cuenta = <><Ic n="env" s={17} />{numL(b.votos, es)}</>;
   return (
-    <div className="lc-fcon lc-neb"><button type="button" className="lc-nebt" onClick={() => router.push(`/n/${n.id}`)}><CaraNegocio foto={n.foto} /><span><span className="lc-tn2"><b>{n.nombre}</b>{n.verificado ? <Verificado l={es ? "Verificado" : "Verified"} /> : null}</span>
-      <small>{meta || (es ? `${b.recomiendan} ${b.recomiendan === 1 ? "vecino lo recomienda" : "vecinos lo recomiendan"}` : `${b.recomiendan} ${b.recomiendan === 1 ? "neighbor recommends it" : "neighbors recommend it"}`)}</small></span></button>
+    <div className="lc-fcon lc-neb"><Link href={`/n/${n.id}`} prefetch={false} className="lc-nebt"><CaraNegocio foto={n.foto} /><span><span className="lc-tn2"><b>{n.nombre}</b>{n.verificado ? <Verificado l={es ? "Verificado" : "Verified"} /> : null}</span>
+      <small>{meta || (es ? `${b.recomiendan} ${b.recomiendan === 1 ? "vecino lo recomienda" : "vecinos lo recomiendan"}` : `${b.recomiendan} ${b.recomiendan === 1 ? "neighbor recommends it" : "neighbors recommend it"}`)}</small></span></Link>
       {puede ? <button type="button" className={`lc-b2 lc-sum${si ? " lc-si" : ""}`} aria-pressed={b.miVoto === 1} aria-label={es ? `Votar por ${n.nombre}: ${b.votos} ${b.votos === 1 ? "voto" : "votos"}` : `Vote for ${n.nombre}: ${b.votos} ${b.votos === 1 ? "vote" : "votes"}`} onClick={() => void x.votarRec(b)}>{cuenta}</button> : <span className={`lc-b2 lc-sum${si ? " lc-si" : ""}`}>{cuenta}</span>}</div>);
 }
 

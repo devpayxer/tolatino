@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Salud en la página nueva: «Tu seguro», las filas con el precio según tu seguro, la hoja del servicio y la de los seguros. El gancho (useSalud), la compatibilidad y las acciones
    son los de Salud.tsx; el servidor decide al pedir la cita. */
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { refrescar } from "@/lib/nativo/senal";
@@ -47,7 +48,7 @@ export function SeguroDeSalud({ v }: { v: Sa; ir: (tab: string) => void }) {
       {v.insL.length || grat ? <p className="lc-gris">{[v.insL.length ? E2(`Aceptan ${v.insL.join(", ")}.`, `They take ${v.insL.join(", ")}.`) : "", grat].filter(Boolean).join(" ")}</p> : null}</> : null}
     {esp || fila ? <div className="lcs-res" data-screen-label="Resumen · sin cita ahora"><p><b>{fila?.mio != null ? E2(`Tienes el número ${fila.mio}`, `You have number ${fila.mio}`) : esp ? E2(`Sin cita, espera de ${esp.min} min`, `Walk-in, ${esp.min} min wait`) : E2("Aparta tu lugar antes de salir", "Save your spot before you leave")}</b>
       <small>{juntar(fila?.mio != null && esp ? E2(`Sin cita, espera de ${esp.min} min`, `Walk-in, ${esp.min} min wait`) : "", esp ? E2(`Lo dijeron hace ${esp.hace} min`, `Updated ${esp.hace} min ago`) : fila!.mio != null ? E2("Mira cuántos van antes que tú", "See how many are ahead of you") : E2("No es una cita", "It is not an appointment"), esp ? idi : "")}</small></p>
-      {fila ? <button type="button" className={fila.mio != null ? "lc-b2" : "lc-b1"} onClick={() => v.router.push(`/n/${sp.negocio.id}/fila`)}>{fila.mio != null ? E2("Ver", "See") : E2("Apartar lugar", "Save a spot")}</button> : null}</div> : null}
+      {fila ? <Link className={fila.mio != null ? "lc-b2" : "lc-b1"} href={`/n/${sp.negocio.id}/fila`} prefetch={false}>{fila.mio != null ? E2("Ver", "See") : E2("Apartar lugar", "Save a spot")}</Link> : null}</div> : null}
     {trae.length ? <><h3>{E2("Qué llevar", "What to bring")}</h3><Lista L={trae} /></> : null}
     <p className="lc-gris lcs-leg">{conSeg ? E2("Si es una emergencia, llama al 911. To’Latino no da consejo médico.", "If it is an emergency, call 911. To’Latino does not give medical advice.") : saDatos(v).ley}</p>
   </Kaj></div>;

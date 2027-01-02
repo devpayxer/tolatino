@@ -6,6 +6,7 @@ import "@tolatino/ui/limpio-vecino.css";
 import "@tolatino/ui/limpio-lista.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { BarraAtras, Grupo, Vacio } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { finHoy, HOY_CATS, type PaginaHoy } from "@/lib/hoy-comun";
@@ -39,10 +40,10 @@ function Cuerpo({ es, ciudad, cat, nuevos, historias, mas, cargando, verMas }: C
     </div>);
 }
 function Negocio({ es, dib }: { es: boolean; dib?: Dib }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return <section className="lc-publi lc-sec" data-screen-label="Hoy en el barrio · para negocios"><span aria-hidden="true">{dib?.pagina ?? <Ic n="tienda" />}</span><div><h2>{E2("¿Tienes un negocio?", "Have a business?")}</h2>
     <p>{E2("Publica tus novedades y salen aquí 24 horas.", "Post your updates and they show here for 24 hours.")}</p>
-    <button type="button" role="link" className="lc-b1" onClick={() => router.push("/publica")}>{E2("Publicar mi negocio", "List my business")}</button></div></section>;
+    <Link href="/publica" prefetch={false} className="lc-b1">{E2("Publicar mi negocio", "List my business")}</Link></div></section>;
 }
 
 export function HoyVecinoVista({ es, yo, ciudad, cat, d, nuevos, tx, vende, dib }: Base & { yo: YoCom }) {
@@ -56,14 +57,14 @@ export function HoyVecinoVista({ es, yo, ciudad, cat, d, nuevos, tx, vende, dib 
 
 export function HoyPublicoVista({ es, ciudad, cat, d, nuevos, conSesion, tx, vende, dib }: Base & { estado: string; conSesion: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), D = useAncho() >= 1024;
-  const entrar = () => router.push(conSesion ? "/comunidad" : `/entrar?volver=${encodeURIComponent("/comunidad")}`);
+  const entrar = conSesion ? "/comunidad" : `/entrar?volver=${encodeURIComponent("/comunidad")}`;
   return (
     <div data-lc="" data-comunidad-nueva="" data-screen-label={`APP-COM-HOY · ${D ? "desktop" : "móvil"} · público`}><div className="lc-pag lc-cmp">
       <BarraAtras t={E2("Hoy en el barrio", "Today nearby")} volver={E2("Volver", "Back")} al={() => volverA(router, "/comunidad")} />
       <CuerpoHoy vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={0} tx={tx} Vista={Cuerpo} />
       <section className="lc-publi lc-sec" data-screen-label="Hoy en el barrio · la conversación"><span aria-hidden="true">{dib?.gente}</span><div><h2>{E2("La conversación es para vecinos", "The conversation is for neighbors")}</h2>
         <p>{E2("Entra para leer las respuestas y recomendar.", "Sign in to read the answers and recommend.")}</p>
-        <button type="button" className="lc-b1" onClick={entrar}>{conSesion ? E2("Ir a la comunidad", "Go to community") : E2("Entrar", "Sign in")}</button></div></section>
+        <Link href={entrar} prefetch={false} className="lc-b1">{conSesion ? E2("Ir a la comunidad", "Go to community") : E2("Entrar", "Sign in")}</Link></div></section>
       <Negocio es={es} dib={dib} />
     </div></div>);
 }

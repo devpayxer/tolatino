@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Transporte en la página nueva: precio cerrado con lo que incluye, la próxima salida y la licencia. El gancho (useViaje) es el de Viaje.tsx; el servidor decide. */
+import Link from "next/link";
 import { metaTrans, precioTrans } from "@/lib/transporte-comun";
 import { usd } from "@/lib/dinero-comun";
 import { fechaEn } from "@/lib/zona";
@@ -18,7 +19,7 @@ export function SalidasDeViaje({ v }: { v: Vi; ir: (tab: string) => void }) {
   if (!L.length && !lic.length && !rev && v.pro) return null;
   return <div className="lcs-pz">{L.length ? <Kaj pantalla="Resumen · próximas salidas" t={uno ? E2(`Próximas salidas a ${uno}`, `Next departures to ${uno}`) : E2("Próximas salidas", "Next departures")} x={x ? `${x}.` : undefined}>
     {L.map((s) => { const p = s.prox!, app = tp.booking && s.permiso === "ok", q = p.quedan === 1 ? E2("Queda 1 asiento", "1 seat left") : E2(`Quedan ${p.quedan} asientos`, `${p.quedan} seats left`), y = <><span><b>{`${p.hoy ? E2("Hoy", "Today") : E2("Mañana", "Tomorrow")}, ${hora(p.m)}`}</b>{uno ? null : <small>{s.to ? nm(s.to) : nm(s.name)}</small>}<small data-cer={p.quedan < 3 ? "" : undefined}>{q}</small></span></>;
-      return app || tp.negocio.telefono ? <button key={s.id} type="button" className="lcs-gru" onClick={() => (app ? v.router.push(`/n/${tp.negocio.id}/viaje?s=${s.id}`) : v.llamar())}>{y}<span className="lc-b2">{app ? E2("Reservar", "Book") : E2("Llamar", "Call")}</span></button> : <div key={s.id} className="lcs-gru">{y}</div>; })}</Kaj> : null}
+      return app ? <Link key={s.id} className="lcs-gru" href={`/n/${tp.negocio.id}/viaje?s=${s.id}`} prefetch={false}>{y}<span className="lc-b2">{E2("Reservar", "Book")}</span></Link> : tp.negocio.telefono ? <button key={s.id} type="button" className="lcs-gru" onClick={() => v.llamar()}>{y}<span className="lc-b2">{E2("Llamar", "Call")}</span></button> : <div key={s.id} className="lcs-gru">{y}</div>; })}</Kaj> : null}
     {lic.length || rev || !v.pro ? <p className="lc-gris" data-screen-label="Resumen · licencia">{[lic.length === 1 ? E2(`Licencia verificada por To’Latino: ${lic[0]}.`, `License verified by To’Latino: ${lic[0]}.`) : lic.length ? E2(`Licencias verificadas por To’Latino: ${lic.join("; ")}.`, `Licenses verified by To’Latino: ${lic.join("; ")}.`) : "", rev, v.pro ? "" : viNota(v)].filter(Boolean).join(" ")}</p> : null}</div>;
 }
 /* Una fila como el modelo: qué es y «$35 por persona»; toda la fila abre la hoja. */

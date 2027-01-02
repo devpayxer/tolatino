@@ -197,6 +197,7 @@ export function useResenas(r: ResumenResenas | null, negocioId: string, sesion: 
     onHelp: () => help(c), onRep: () => abrirRep(c), onEdit: () => router.push(`/n/${negocioId}/resena/tuya`), onPhoto: (i) => setPv({ c, i }), tr,
   });
   return { r, es, negocioId, card, escribir, rep, setRep, enviarRep, pv, setPv, aviso,
+    hrefEscribir: r.tengo ? `/n/${negocioId}/resena/tuya` : `/n/${negocioId}/resena`,
     porEstrellas: (n: number) => router.push(`/n/${negocioId}/resena?pedido=${encodeURIComponent(r.prompt?.numero ?? "")}&e=${n}`) };
 }
 export type CtlResenas = NonNullable<ReturnType<typeof useResenas>>;

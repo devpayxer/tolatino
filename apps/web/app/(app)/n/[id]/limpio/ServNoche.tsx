@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Noche en la página nueva: el cover de esta noche, la fila, la semana, las filas y la hoja (lista, mesa, entrada). El gancho (useNoche) es el de Noche.tsx. */
+import Link from "next/link";
 import { mayu } from "@tolatino/ui/limpio-cliente";
 import { useState } from "react";
 import { masDias } from "@/lib/fe-comun";
@@ -37,10 +38,10 @@ export function SemanaDeNoche({ v }: { v: No; ir: (tab: string) => void }) {
   const bol = n?.boletos ? (ev ? E2(`Boletos desde ${usdN(ev.evDesde!)} en Eventos`, `Tickets from ${usdN(ev.evDesde!)} in Events`) : E2("Boletos en Eventos", "Tickets in Events")) : "";
   const t = !n ? E2("No abre", "Closed") : n.artista ? nm(n.artista) : e?.fecha === f0 && np.nota ? nm(np.nota) : E2("Abierto", "Open"), s = !n ? (sig ? E2(`Vuelven el ${diaNoche(dowDe(sig.fecha), true)}`, `Back on ${diaNoche(dowDe(sig.fecha), false)}`) : "") : [bol, cover, conL, n.nota ? nm(n.nota) : ""].filter(Boolean).join(". ");
   /* La misma puerta que la hoja: con la app, a su página de pedir; si el local no toma listas aquí, la hoja lo dice. */
-  const b = !n ? null : n.href ? { l: n.boletos ? E2("Boletos", "Tickets") : E2("Ver evento", "See event"), al: () => v.acc.ir(n.href!) } : lista && v.pro ? { l: E2("Anotarme", "Join the list"), al: () => (np.booking ? v.acc.reservar(lista.id, Math.min(v.pax, 10, lista.pax ?? 10)) : v.abrir(lista.id, "hoja")) } : null;
+  const b = !n ? null : n.href ? { l: n.boletos ? E2("Boletos", "Tickets") : E2("Ver evento", "See event"), href: n.href } : lista && v.pro ? { l: E2("Anotarme", "Join the list"), al: () => (np.booking ? v.acc.reservar(lista.id, Math.min(v.pax, 10, lista.pax ?? 10)) : v.abrir(lista.id, "hoja")) } : null;
   return <Kaj t={E2("Esta semana", "This week")} pantalla="Ficha · Noche · esta semana">
     <div className="lcs-noc">{D.map((f) => <button key={f} type="button" data-noche={f} aria-pressed={f === f0} onClick={() => setSel(f)}><small>{f === hoy ? E2("Hoy", "Today") : mayu(dia3Noche(dowDe(f), es))}</small><b>{Number(f.slice(8))}</b></button>)}</div>
-    <div className="lcs-res2" role="status"><p><b>{coma(t)}</b>{s ? <small>{s}</small> : null}</p>{b ? <button type="button" className="lc-b1" onClick={b.al}>{b.l}</button> : null}</div>
+    <div className="lcs-res2" role="status"><p><b>{coma(t)}</b>{s ? <small>{s}</small> : null}</p>{!b ? null : "href" in b ? <Link className="lc-b1" href={b.href!} prefetch={false}>{b.l}</Link> : <button type="button" className="lc-b1" onClick={b.al}>{b.l}</button>}</div>
   </Kaj>;
 }
 const precioNo = (t: string) => t.replace(/\/hora$/, " la hora").replace(/\/hr$/, " an hour");

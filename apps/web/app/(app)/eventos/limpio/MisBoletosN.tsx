@@ -4,10 +4,12 @@ import { Ic } from "@tolatino/ui/limpio-cliente";
 import { enFrase } from "./frase";
 import { BarraAtras, Pildora, Vacio } from "@tolatino/ui/limpio-mas";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState } from "react";
 import type { BoletoVista } from "@/lib/boletos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
+import { Enlace } from "../../comunidad/limpio/Enlace";
 import { MenuCuenta } from "../../cuenta/limpio/MenuCuenta";
 import type { CtxMisBoletos } from "../../cuenta/boletos/MisBoletos";
 import type { CtxBoleto } from "../../cuenta/boletos/[codigo]/Boleto";
@@ -21,7 +23,7 @@ const ordenAntes = (x: string) => { const L = x.split(" · "), u = L[L.length - 
 
 const TransferirN = dynamic(() => import("./HojasBoletos").then((m) => m.Transferir)), NombreN = dynamic(() => import("./HojasBoletos").then((m) => m.Nombre));
 
-export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos, alDia }: CtxMisBoletos) {
+export function MisBoletosVista({ f, es, qr, filas, ver, volver, alDia }: CtxMisBoletos) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [g, setG] = useState<{ b: BoletoVista; t: string } | null>(null), prox = f === "proximos";
   // «Transferir» y «Cambiar nombre»: las mismas hojas y el mismo plazo que en la orden y en el boleto.
   const [h, setH] = useState<{ k: "tr" | "nombre"; z: CtxMisBoletos["qr"][number] } | null>(null), { toast, el } = useToast(), listo = (m: string) => { setH(null); toast(m); alDia(); };
@@ -32,12 +34,12 @@ export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos, alD
       <BarraAtras t={E2("Boletos", "Tickets")} volver={E2("Mi cuenta", "My account")} al={volver} />
       <div className="lc-chips" role="group" aria-label={E2("Qué boletos ver", "Which tickets to see")}>{ficha("proximos", E2("Próximos", "Upcoming"))}{ficha("pasados", E2("Pasados", "Past"))}</div>
       {prox && qr.length ? <p className="lc-gris lc-baj">{E2("Muestra el código en la puerta. Funciona sin señal.", "Show the code at the door. It works without signal.")}</p> : null}
-      {filas.map(({ g: o, x, tag, abrir }) => { const T = prox ? qr.filter((z) => o.codigos.includes(z.b.code)) : [], bien = o.vivos > 0 && prox && o.porUsar > 0; return (
+      {filas.map(({ g: o, x, tag }) => { const T = prox ? qr.filter((z) => o.codigos.includes(z.b.code)) : [], bien = o.vivos > 0 && prox && o.porUsar > 0; return (
         <section key={`${o.numero}${o.codigos[0]}`} className="lc-ordg" data-orden={o.numero}>
-          <button type="button" className="lc-ordt" onClick={abrir}>{T.length ? null : <span className="lc-ordi"><Afiche src={o.img} n={22} ancho={120} /></span>}<span><b>{o.title}</b>{T.length ? null : <small>{cuandoL(o, es)}, {o.venue}</small>}<small>{ordenAntes(x)}</small>{bien && !o.recibido ? null : <Pildora c={bien ? "vi" : undefined}>{bien ? E2("Recibido", "Received") : enFrase(tag)}</Pildora>}</span><span className="lc-b2">{o.recibido ? E2("Ver boleto", "See ticket") : E2("Ver orden", "See order")}</span></button>
+          <Link href={o.recibido ? `/cuenta/boletos/${o.codigos[0]}` : `/eventos/orden/${o.numero}`} prefetch={false} className="lc-ordt">{T.length ? null : <span className="lc-ordi"><Afiche src={o.img} n={22} ancho={120} /></span>}<span><b>{o.title}</b>{T.length ? null : <small>{cuandoL(o, es)}, {o.venue}</small>}<small>{ordenAntes(x)}</small>{bien && !o.recibido ? null : <Pildora c={bien ? "vi" : undefined}>{bien ? E2("Recibido", "Received") : enFrase(tag)}</Pildora>}</span><span className="lc-b2">{o.recibido ? E2("Ver boleto", "See ticket") : E2("Ver orden", "See order")}</span></Link>
           {T.length ? <div className="lc-bols">{T.map((z, i) => { const { b, evento: ev } = z; return <BoletoN key={b.code} b={b} es={es} title={ev.title} img={ev.img} cuando={cuandoL(b.suDia ?? ev, es)} i={i} tot={T.length} onGrande={() => setG({ b, t: ev.title })}>{z.ventanas.transferir && b.estado === "valid" ? <><button type="button" className="lc-b2" onClick={() => setH({ k: "tr", z })}>{E2("Transferir", "Transfer")}</button><button type="button" className="lc-b2" onClick={() => setH({ k: "nombre", z })}>{E2("Cambiar nombre", "Change name")}</button></> : null}</BoletoN>; })}</div> : null}
         </section>); })}
-      {!filas.length ? <Vacio icono={<Ic n="bol" s={34} />} t={prox ? E2("No tienes boletos próximos", "No upcoming tickets") : E2("Sin boletos pasados", "No past tickets")} d={E2("Cuando compres boletos de un evento, aquí tienes tu QR. Funciona sin señal.", "When you buy event tickets, your QR lives here. It works without signal.")} b={E2("Ver eventos", "See events")} al={verEventos} /> : null}
+      {!filas.length ? <Vacio icono={<Ic n="bol" s={34} />} t={prox ? E2("No tienes boletos próximos", "No upcoming tickets") : E2("Sin boletos pasados", "No past tickets")} d={E2("Cuando compres boletos de un evento, aquí tienes tu QR. Funciona sin señal.", "When you buy event tickets, your QR lives here. It works without signal.")} b={E2("Ver eventos", "See events")} href="/eventos" Enlace={Enlace} /> : null}
       {g ? <CodigoGrande b={g.b} title={g.t} es={es} onCerrar={() => setG(null)} /> : null}
       {h?.k === "tr" ? <HojaTransferir Vista={TransferirN} es={es} boletos={[{ code: h.z.b.code, tipo: h.z.b.tipo, hasta: h.z.ventanas.transferirHasta }]} horas={h.z.ventanas.horasTransferir} tz={h.z.evento.tz} onClose={() => setH(null)} onDone={listo} /> : null}
       {h?.k === "nombre" ? <HojaNombre Vista={NombreN} es={es} horas={h.z.ventanas.horasTransferir} boletos={[{ code: h.z.b.code, tipo: h.z.b.tipo, nombre: h.z.b.nombre }]} onClose={() => setH(null)} onDone={listo} /> : null}
@@ -45,7 +47,7 @@ export function MisBoletosVista({ f, es, qr, filas, ver, volver, verEventos, alD
     </div></div></div></div>);
 }
 
-export function BoletoVistaN({ x, es, franja, walletNo, grande, setGrande, guardable, volver, mis, deshacer, abrir, wallet }: CtxBoleto) {
+export function BoletoVistaN({ x, es, franja, walletNo, grande, setGrande, guardable, volver, deshacer, abrir, wallet }: CtxBoleto) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), { b, evento: ev, ventanas: V } = x;
   return (
     <div data-lc="" data-eventos-nuevo="" data-screen-label="USR-BOLETO"><div className="lc-pag lc-pagr">
@@ -64,7 +66,7 @@ export function BoletoVistaN({ x, es, franja, walletNo, grande, setGrande, guard
           {guardable ? <li>{E2("Guardado en este teléfono: se abre sin señal. Al salir de tu cuenta se borra.", "Saved on this phone: it opens without signal. Signing out erases it.")}</li> : null}
           <li>{E2(`Si la persona de la puerta no puede leerlo, dile el código ${b.code}.`, `If the door staff cannot scan it, tell them the code ${b.code}.`)}</li></ul>
         {wallet}
-        <button type="button" className="lc-b2 lc-anc" onClick={mis}>{E2("Mis boletos", "My tickets")}</button>
+        <Link href="/cuenta/boletos" prefetch={false} className="lc-b2 lc-anc">{E2("Mis boletos", "My tickets")}</Link>
       </div></div>
       {grande ? <CodigoGrande b={b} title={ev.title} es={es} onCerrar={() => setGrande(false)} /> : null}
     </div></div>);
@@ -82,7 +84,7 @@ export function RecibirVista({ x, es, e, error, ocupado, verEvento }: CtxRecibir
         {error ? <p className="lc-err" role="alert">{error}</p> : null}
         <ul className="lc-regl lc-pun"><li>{comp ? E2("Tu código es la entrada. No hace falta imprimir.", "Your code is your entry. No need to print.") : E2("Solo lo recibe el teléfono al que te lo mandaron.", "Only the phone it was sent to can get it.")}</li>
           {ev.edad >= 18 ? <li>{E2(`Es desde ${ev.edad} años: sin identificación no entras.`, `It is ${ev.edad} and over: without ID you do not get in.`)}</li> : null}</ul>
-        {e.cta ? <button type="button" className="lc-gde" disabled={ocupado} onClick={e.cta[1]}>{ocupado ? E2("Recibiendo…", "Receiving…") : e.cta[0]}</button> : null}
-        <button type="button" className="lc-b2 lc-anc" onClick={verEvento}>{E2("Ver el evento", "See the event")}</button>
+        {e.cta ? x.estado === "recibida" ? <Link href={`/cuenta/boletos/${x.codigo}`} prefetch={false} className="lc-gde">{e.cta[0]}</Link> : <button type="button" className="lc-gde" disabled={ocupado} onClick={e.cta[1]}>{ocupado ? E2("Recibiendo…", "Receiving…") : e.cta[0]}</button> : null}
+        <Link href={`/eventos/${ev.slug}?fecha=${ev.fecha}`} prefetch={false} className="lc-b2 lc-anc">{E2("Ver el evento", "See the event")}</Link>
       </div></div></div>);
 }

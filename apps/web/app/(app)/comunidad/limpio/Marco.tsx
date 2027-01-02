@@ -6,6 +6,7 @@ import "@tolatino/ui/limpio-comunidad.css";
 import { fotoFondo } from "@tolatino/ui";
 import { Hoja, Ic, enFrase, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { BarraAtras, Renglon } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { LINEA_FIJA, reglas } from "@/lib/comunidad-filtro";
@@ -47,9 +48,9 @@ export function Marco({ es, yo, ui, titulo, back, der, children, aside, code, ca
     <div data-lc="" data-comunidad-nueva="" data-screen-label={code}><div className="lc-pag lc-cmp" data-barra={barra ? "" : undefined}>
       <div className={`lc-cmg${aside === false ? " lc-sin" : ""}`}>
         <nav className="lc-cmn lc-solo-c" aria-label={E2("Comunidad", "Community")} data-screen-label="Comunidad · navegación">
-          <button type="button" className={`lc-cmy${code === "APP-COM-VECINO · yo" ? " lc-si" : ""}`} aria-label={E2("Mi perfil", "My profile")} aria-current={code === "APP-COM-VECINO · yo" ? "page" : undefined} onClick={() => router.push("/comunidad/v/yo")}><Cara foto={yo.foto} ini={yo.ini} s={44} /><span><b>{yo.primer}</b><small>{es ? rk.es : rk.en}</small></span></button>
-          {MENU.map(([h, ic, l, on, n]) => <button key={h} type="button" className={on ? "lc-si" : undefined} aria-current={on ? "page" : undefined} aria-label={n ? E2(`${l}, ${n} sin leer`, `${l}, ${n} unread`) : undefined} onClick={() => router.push(h)}><Ic n={ic} s={21} />{l}{n > 0 ? <i className="lc-pto lc-vi" aria-hidden="true" /> : null}</button>)}
-          {code !== "APP-COM-NUEVO" ? <button type="button" className="lc-gde" onClick={() => router.push("/comunidad/nuevo")}>{E2("Publicar", "Post")}</button> : null}
+          <Link href="/comunidad/v/yo" prefetch={false} className={`lc-cmy${code === "APP-COM-VECINO · yo" ? " lc-si" : ""}`} aria-label={E2("Mi perfil", "My profile")} aria-current={code === "APP-COM-VECINO · yo" ? "page" : undefined}><Cara foto={yo.foto} ini={yo.ini} s={44} /><span><b>{yo.primer}</b><small>{es ? rk.es : rk.en}</small></span></Link>
+          {MENU.map(([h, ic, l, on, n]) => <Link key={h} href={h} prefetch={false} className={on ? "lc-si" : undefined} aria-current={on ? "page" : undefined} aria-label={n ? E2(`${l}, ${n} sin leer`, `${l}, ${n} unread`) : undefined}><Ic n={ic} s={21} />{l}{n > 0 ? <i className="lc-pto lc-vi" aria-hidden="true" /> : null}</Link>)}
+          {code !== "APP-COM-NUEVO" ? <Link href="/comunidad/nuevo" prefetch={false} className="lc-gde">{E2("Publicar", "Post")}</Link> : null}
         </nav>
         <div className="lc-cmc">{cabeza ?? <BarraAtras t={titulo} volver={E2("Volver", "Back")} al={() => volverA(router, back ?? "/comunidad")}>{der}</BarraAtras>}{children}</div>
         {aside === false ? null : <aside className="lc-cml lc-solo-c">{aside ?? <>{antes}<MiRango es={es} yo={yo} />{yo.tabla5 ? <TablaCorta es={es} t={yo.tabla5} /> : null}<div className="lc-caja" data-screen-label="Publicación · reglas"><h2>{E2("Reglas del barrio", "Neighborhood rules")}</h2><Reglas es={es} ciudad={yo.ciudad} /></div></>}</aside>}
@@ -80,19 +81,19 @@ export const abrirReglas = (ui: ComUi, es: boolean, ciudad: string) => ui.setHoj
   <p className="lc-gris">{es ? "Un voto por persona. Lo tuyo lo votan los demás. Un voto en contra baja la publicación, no el rango de quien la escribió. En una encuesta cuenta un voto por teléfono." : "One vote per person. Others vote on yours. A downvote lowers the post, not the rank of who wrote it. In a poll, one vote counts per phone."}</p></> });
 
 function MiRango({ es, yo }: { es: boolean; yo: YoCom }) {
-  const router = useRouter(), rk = rango(yo.rango), p = yo.prog, falta = p ? Math.max(0, p.tot - p.cur) : 0;
+  const rk = rango(yo.rango), p = yo.prog, falta = p ? Math.max(0, p.tot - p.cur) : 0;
   return (
-    <button type="button" className="lc-caja lc-mrg" data-screen-label="Comunidad · tu rango" onClick={() => router.push("/comunidad/rango")}>
+    <Link href="/comunidad/rango" prefetch={false} className="lc-caja lc-mrg" data-screen-label="Comunidad · tu rango">
       <small>{es ? "Tu rango" : "Your rank"}</small><b>{es ? rk.es : rk.en}</b>
       {p && p.tot > 0 ? <span className="lc-barp" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((100 * p.cur) / p.tot))}%` }} /></span> : null}
       <small>{p ? (p.tot > 0 && falta > 0 ? (es ? `${falta === 1 ? "Te falta 1 punto" : `Te faltan ${numL(falta, es)} puntos`} para ${p.l.es}` : `You need ${numL(falta, es)} more ${falta === 1 ? "point" : "points"} for ${p.l.en}`) : es ? `Para ${p.l.es}: ${p.req.es.toLowerCase()}` : `To ${p.l.en}: ${p.req.en.toLowerCase()}`) : es ? "El rango más alto del barrio" : "The top rank in the neighborhood"}</small>
-    </button>);
+    </Link>);
 }
 function TablaCorta({ es, t }: { es: boolean; t: NonNullable<YoCom["tabla5"]> }) {
-  const router = useRouter(), mes = nombreMes(t.mes, es);
+  const mes = nombreMes(t.mes, es);
   return (
-    <div className="lc-caja" data-screen-label="Comunidad · tabla"><div className="lc-st"><h2>{es ? `Tabla de ${mes.toLowerCase()}` : `${enFrase(mes)} board`}</h2><button type="button" className="lc-lnk" aria-label={es ? "Ver la tabla" : "See the board"} onClick={() => router.push("/comunidad/tabla")}>{es ? "Ver" : "See"}</button></div>
-      {t.filas.length ? t.filas.map((x) => <button key={x.id} type="button" className="lc-tbl" onClick={() => router.push(`/comunidad/v/${x.yo ? "yo" : x.id}`)}><i>{x.pos}</i><Cara foto={x.foto} ini={x.ini} s={34} /><b>{x.nombre}{x.yo ? (es ? ", tú" : ", you") : ""}</b><span>{numL(x.v, es)}</span></button>)
+    <div className="lc-caja" data-screen-label="Comunidad · tabla"><div className="lc-st"><h2>{es ? `Tabla de ${mes.toLowerCase()}` : `${enFrase(mes)} board`}</h2><Link href="/comunidad/tabla" prefetch={false} className="lc-lnk" aria-label={es ? "Ver la tabla" : "See the board"}>{es ? "Ver" : "See"}</Link></div>
+      {t.filas.length ? t.filas.map((x) => <Link key={x.id} href={`/comunidad/v/${x.yo ? "yo" : x.id}`} prefetch={false} className="lc-tbl"><i>{x.pos}</i><Cara foto={x.foto} ini={x.ini} s={34} /><b>{x.nombre}{x.yo ? (es ? ", tú" : ", you") : ""}</b><span>{numL(x.v, es)}</span></Link>)
         : <p className="lc-gris">{es ? "Todavía nadie suma puntos este mes." : "Nobody has points this month yet."}</p>}
     </div>);
 }

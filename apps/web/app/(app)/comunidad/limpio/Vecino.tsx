@@ -4,6 +4,7 @@ import { volverA } from "@/lib/volver-atras";
 import "@tolatino/ui/limpio-vecino.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { Grupo, Interruptor, Pildora, Renglon, Vacio } from "@tolatino/ui/limpio-mas";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MAX_APODO, MAX_BIO } from "@/lib/comunidad-filtro";
@@ -13,6 +14,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { vecPerfil } from "../acciones";
 import type { ComUi } from "../Marco";
 import { Editar, type CtxEditar, type CtxVecino } from "../v/[id]/Vecino";
+import { Enlace } from "./Enlace";
 import { Cara, Marco, numL } from "./Marco";
 import { Publicacion } from "./Publicacion";
 
@@ -36,7 +38,7 @@ export function VecinoVista(p: CtxVecino) {
   const lugar = [v.zona ? (es ? v.zona.es : v.zona.en) : null, v.ciudad?.split(",")[0]].filter(Boolean).join(", ");
   const meta = v.desde && v.ciudad ? E2(`En ${pueblo} desde ${v.desde}`, `In ${pueblo} since ${v.desde}`) : lugar;
   const editar = () => ui.setHoja({ title: E2("Editar mi perfil", "Edit my profile"), extra: <Editar es={es} v={v} ui={ui} Vista={EditarVista} /> });
-  const lista = (l: string) => () => router.push(`/cuenta/vecinos?l=${l}`);
+  const lista = (l: string) => `/cuenta/vecinos?l=${l}`;
   const cifras = v.cuentas && !(v.yo && v.ocultar) ? ([[v.cuentas.publicaciones, v.cuentas.publicaciones === 1 ? E2("Publicación", "Post") : E2("Publicaciones", "Posts"), null],
     [v.cuentas.seguidores, v.cuentas.seguidores === 1 ? E2("Seguidor", "Follower") : E2("Seguidores", "Followers"), v.yo ? lista("seguidores") : null],
     [v.cuentas.siguiendo, E2("Siguiendo", "Following"), v.yo ? lista("siguiendo") : null]] as const) : null;
@@ -46,30 +48,30 @@ export function VecinoVista(p: CtxVecino) {
       <div data-screen-label="APP-COM-VECINO · perfil">
         <div className="lc-vcab"><Cara foto={v.foto} ini={v.ini} s={84} /><div><h2>{v.nombre}</h2>{v.apodo ? <p>{E2(`Le dicen «${v.apodo}»`, `Goes by «${v.apodo}»`)}</p> : null}{anf ? <p className="lc-gris" data-anfitrion="1">{anf}</p> : meta ? <p className="lc-gris">{meta}</p> : null}</div></div>
         <div className="lc-opps lc-vin">
-          {anf ? null : v.yo ? <button type="button" className="lc-pil lc-vi lc-pbt" onClick={() => router.push("/comunidad/rango")}>{es ? rk.es : rk.en}</button> : <Pildora c="vi">{es ? rk.es : rk.en}</Pildora>}
+          {anf ? null : v.yo ? <Link href="/comunidad/rango" prefetch={false} className="lc-pil lc-vi lc-pbt">{es ? rk.es : rk.en}</Link> : <Pildora c="vi">{es ? rk.es : rk.en}</Pildora>}
           {v.fundador && !v.insignias.some((b) => b.k === "fund") ? <Pildora>{E2("Fundador", "Founder")}</Pildora> : null}
           {v.insignias.length ? <span className="lc-ins" data-screen-label="APP-COM-VECINO · insignias">{v.insignias.map((b) => <button key={b.k} type="button" className="lc-pil lc-pbt" onClick={() => ui.setHoja({ title: es ? b.t.es : b.t.en, sub: es ? b.s.es : b.s.en, listo: E2("Entendido", "Got it") })}>{es ? b.t.es : b.t.en}</button>)}</span> : null}
         </div>
         {anf ? <p className="lc-bio" data-screen-label="APP-COM-VECINO · voz de la casa">{es ? PERFIL_ANF.es : PERFIL_ANF.en}</p> : v.bio ? <p className="lc-bio lc-pre">{v.bio}</p> : null}
-        {cifras ? <div className="lc-trio">{cifras.map(([n, l, on]) => { const x = <><b>{numL(n, es)}</b><small>{l}</small></>; return on ? <button key={l} type="button" role="link" onClick={on}>{x}</button> : <div key={l}>{x}</div>; })}</div> : null}
+        {cifras ? <div className="lc-trio">{cifras.map(([n, l, on]) => { const x = <><b>{numL(n, es)}</b><small>{l}</small></>; return on ? <Link key={l} href={on} prefetch={false}>{x}</Link> : <div key={l}>{x}</div>; })}</div> : null}
         {v.yo ? <button type="button" className="lc-b2 lc-anc lc-edi" onClick={editar}>{E2("Editar mi perfil", "Edit my profile")}</button> : (
           <>
             <div className="lc-vbt"><button type="button" className={sigo ? "lc-b2" : "lc-b1"} disabled={busy} onClick={() => void seguir()}>{sigo ? E2("Siguiendo", "Following") : E2("Seguir", "Follow")}</button>
-              {anf ? null : <button type="button" className="lc-b2" onClick={() => (v.puedeEscribir ? router.push(`/comunidad/mensajes/${v.id}`) : ui.setHoja({ title: E2(`Todavía no le puedes escribir a ${primero(v.nombre)}`, `You can't message ${primero(v.nombre)} yet`), sub: E2(`Solo puedes escribirle si ${primero(v.nombre)} te sigue.`, `You can only message ${primero(v.nombre)} if they follow you.`) }))}>{E2("Mensaje", "Message")}</button>}</div>
+              {anf ? null : v.puedeEscribir ? <Link href={`/comunidad/mensajes/${v.id}`} prefetch={false} className="lc-b2">{E2("Mensaje", "Message")}</Link> : <button type="button" className="lc-b2" onClick={() => ui.setHoja({ title: E2(`Todavía no le puedes escribir a ${primero(v.nombre)}`, `You can't message ${primero(v.nombre)} yet`), sub: E2(`Solo puedes escribirle si ${primero(v.nombre)} te sigue.`, `You can only message ${primero(v.nombre)} if they follow you.`) })}>{E2("Mensaje", "Message")}</button>}</div>
           </>)}
       </div>
       {v.silenciado ? <div className="lc-anun lc-mt" role="note" data-screen-label="APP-COM-VECINO · silenciado"><p>{E2(`Silenciaste a ${v.nombre}: no ves lo que publica.`, `You muted ${v.nombre}: you don't see their posts.`)}</p><button type="button" className="lc-b2" onClick={() => void vec.deshacer(v.id, "mute")()}>{E2("Quitar", "Undo")}</button></div> : <div data-screen-label="APP-COM-VECINO · publicaciones">
         <Grupo t={v.yo ? E2("Lo que publicaste", "What you posted") : E2("Lo que publicó", "What they posted")}>
-          {pubs.map((x) => <Publicacion key={x.id} p={x} es={es} tr={tr} onOpen={() => router.push(`/comunidad/p/${x.id}`)} onMenu={() => acc.menu(x)} onVote={yo.participa.includes(x.ciudad) ? (n) => void acc.votar(x, n) : undefined}
-            onPoll={yo.participa.includes(x.ciudad) ? (i) => void acc.encuesta(x, i) : undefined} onSave={() => void acc.guardar(x)} onShare={() => void acc.compartir(x)} onBiz={(id) => router.push(`/n/${id}`)} />)}
+          {pubs.map((x) => <Publicacion key={x.id} p={x} es={es} tr={tr} abre onMenu={() => acc.menu(x)} onVote={yo.participa.includes(x.ciudad) ? (n) => void acc.votar(x, n) : undefined}
+            onPoll={yo.participa.includes(x.ciudad) ? (i) => void acc.encuesta(x, i) : undefined} onSave={() => void acc.guardar(x)} onShare={() => void acc.compartir(x)} />)}
           {pubs.length ? null : <p className="lc-gris">{v.yo ? E2("Todavía no has publicado.", "You have not posted yet.") : E2(`${sinPunto(v.nombre)} todavía no ha publicado.`, `${sinPunto(v.nombre)} has not posted yet.`)}</p>}
           {mas ? <button type="button" className="lc-b2 lc-anc" disabled={busy} onClick={() => void verMas()}>{busy ? E2("Cargando…", "Loading…") : E2("Ver más", "See more")}</button> : null}
         </Grupo>
       </div>}
       {v.yo ? <Grupo t={E2("Tu Comunidad", "Your Community")} data-screen-label="APP-COM-VECINO · lo mío">
-        <Renglon ic="gente" t={E2("Siguiendo y seguidores", "Following and followers")} d={E2("Y a quién bloqueaste", "And who you blocked")} al={lista("siguiendo")} />
-        <Renglon ic="env2" t={E2("Mensajes con vecinos", "Messages with neighbors")} d={E2("Solo con quien te sigue", "Only with people who follow you")} al={() => router.push("/comunidad/mensajes")} />
-        <Renglon ic="comp" t={E2("Invita vecinos", "Invite neighbors")} d={E2("Cuenta para Capitán", "Counts toward Captain")} al={() => router.push("/cuenta/invitar")} />
+        <Renglon ic="gente" t={E2("Siguiendo y seguidores", "Following and followers")} d={E2("Y a quién bloqueaste", "And who you blocked")} href={lista("siguiendo")} Enlace={Enlace} />
+        <Renglon ic="env2" t={E2("Mensajes con vecinos", "Messages with neighbors")} d={E2("Solo con quien te sigue", "Only with people who follow you")} href="/comunidad/mensajes" Enlace={Enlace} />
+        <Renglon ic="comp" t={E2("Invita vecinos", "Invite neighbors")} d={E2("Cuenta para Capitán", "Counts toward Captain")} href="/cuenta/invitar" Enlace={Enlace} />
         <Ocultar key={String(v.ocultar)} es={es} v={v} ui={ui} />
       </Grupo> : null}
     </Marco>);

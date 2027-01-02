@@ -5,10 +5,10 @@
 [data-lc] .lc-rgh span svg{display:block}
 [data-lc] .lc-vfun{display:flex;flex:none;border-radius:50%;padding:2px;border:2.5px solid var(--v)}
 [data-lc] .lc-ins{display:contents}
-[data-lc] button.lc-pbt{position:relative;cursor:pointer;min-height:0;line-height:1.35}
-[data-lc] button.lc-pbt::after{content:"";position:absolute;inset:-8px -3px}
+[data-lc] :is(button,a).lc-pbt{position:relative;cursor:pointer;min-height:0;line-height:1.35}
+[data-lc] :is(button,a).lc-pbt::after{content:"";position:absolute;inset:-8px -3px}
 [data-lc] .lc-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-[data-lc] .lc-trio>button small,[data-lc] .lc-trio>div small{display:block}
+[data-lc] .lc-trio>:is(button,a) small,[data-lc] .lc-trio>div small{display:block}
 [data-lc] .lc-edi{margin-top:12px}
 [data-lc] .lc-vbt button:disabled{opacity:.45;cursor:default}
 [data-lc] .lc-vno{margin-top:6px;font-size:14px}
@@ -28,7 +28,7 @@
 [data-lc] .lc-kvb>b{flex:none}
 [data-lc] .lc-dosb button{text-align:left}
 [data-lc] .lc-dosb small{display:block}
-[data-lc] .lc-podio button b,[data-lc] .lc-podio button small{max-width:100%;overflow-wrap:anywhere}
+[data-lc] .lc-podio :is(button,a) b,[data-lc] .lc-podio :is(button,a) small{max-width:100%;overflow-wrap:anywhere}
 [data-lc] .lc-podio .lc-p1 i{height:84px;background:var(--v);color:var(--b)}
 [data-lc] .lc-podio .lc-p2 i{height:66px;background:var(--tl-lim-destello);color:var(--tl-lim-morado-tinta)}
 [data-lc] .lc-tbl>span small{display:block;color:var(--g)}
@@ -59,7 +59,7 @@
 [data-lc] .lc-chq{display:flex;align-items:center;gap:10px}
 /* «Nuevos en el barrio» de Hoy: la misma tarjeta de negocio de la app. */
 [data-lc] .lc-nvo+.lc-nvo{margin-top:24px}@media(min-width:700px){[data-lc] .lc-nvo{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}
-[data-lc] .lc-opps button.lc-pbt{min-height:0;height:auto}
+[data-lc] .lc-opps :is(button,a).lc-pbt{min-height:0;height:auto}
 [data-lc] .lc-podio+.lc-tbl{margin-top:4px}
 [data-lc] div[data-screen-label="Tabla · tu lugar"]{margin-top:14px}
 [data-lc] .lc-kv>b{flex:none;max-width:60%}

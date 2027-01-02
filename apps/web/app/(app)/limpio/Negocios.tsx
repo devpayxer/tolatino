@@ -5,7 +5,6 @@ import { Foto } from "@tolatino/ui";
 import { aMillas, bajito, enFrase, Ic, Riel, Seccion, seguido, Verificado, type TrazoLc, SinFoto } from "@tolatino/ui/limpio-cliente";
 import "@tolatino/ui/limpio-lista.css";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import type { Recomendado } from "@/lib/comunidad-portada";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -19,7 +18,7 @@ export type NegociosNuevoProps = { titulo: string; es: boolean; intenciones: { l
   t: { cats: string; dest: string; nuevos: string; seeAll: string; publica: { allCats: string; openNow: string; seeAll: string; publishTitle: string; publishBody: string; publishCta: string } } };
 
 export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevos, recs, iconoPublica, t }: NegociosNuevoProps) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), antes = E2("Anterior", "Previous"), despues = E2("Siguiente", "Next");
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), antes = E2("Anterior", "Previous"), despues = E2("Siguiente", "Next");
   const fila = (T: string, L: TarjetaL[], k: string) => (L.length ? <Seccion t={T} data-bloque={k}><Riel className="lc-reja" antes={antes} despues={despues}>{L.map((b) => <TarjetaLimpia key={b.id} b={b} es={es} origen="negocios" />)}</Riel></Seccion> : null);
   return (
     <div data-lc="" data-pantalla="APP-NEG-HOME" className="lc-pag lc-catp">
@@ -30,10 +29,10 @@ export function NegociosNuevo({ titulo, es, intenciones, cats, destacados, nuevo
       {fila(t.dest, destacados, "destacados")}
       {recs.length ? <Seccion t={E2("Recomendados por vecinos", "Recommended by neighbors")} data-screen-label="APP-NEG-HOME · Recomendados por vecinos">
         <p className="lc-gris">{E2("Aquí nada se compra: el orden lo ponen los votos de los vecinos.", "Nothing here is bought: neighbors’ votes set the order.")}</p>
-        <ol className="lc-reco">{recs.map((x, i) => <li key={x.id}><button type="button" onClick={() => router.push(`/n/${x.id}`)}><i>{i + 1}</i><span className="lc-rf0"><SinFoto s={28} />{x.foto ? <Foto src={x.foto} alt="" ancho={160} /> : null}</span>
+        <ol className="lc-reco">{recs.map((x, i) => <li key={x.id}><Link href={`/n/${x.id}`} prefetch={false}><i>{i + 1}</i><span className="lc-rf0"><SinFoto s={28} />{x.foto ? <Foto src={x.foto} alt="" ancho={160} /> : null}</span>
           <span><span className="lc-tn"><b>{x.nombre}</b>{x.verificado ? <Verificado l={E2("Verificado", "Verified")} /> : null}{x.destacada ? <span className="lc-sello">{E2("Destacada", "Featured")}</span> : null}</span>
             <small>{[x.que, aMillas(bajito(x.donde), es)].filter(Boolean).join(", ")}</small>
-            <small className="lc-vot">{x.vecinos} {x.vecinos === 1 ? E2("vecino lo recomienda", "neighbor recommends it") : E2("vecinos lo recomiendan", "neighbors recommend it")}</small></span></button></li>)}</ol></Seccion> : null}
+            <small className="lc-vot">{x.vecinos} {x.vecinos === 1 ? E2("vecino lo recomienda", "neighbor recommends it") : E2("vecinos lo recomiendan", "neighbors recommend it")}</small></span></Link></li>)}</ol></Seccion> : null}
       {fila(t.nuevos, nuevos, "nuevos")}
       <div className="lc-sec"><PublicaLimpia t={t.publica} icono={iconoPublica} fila /></div>
     </div>);

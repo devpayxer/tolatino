@@ -3,6 +3,7 @@
    Lo que se puede y lo que queda lo dice el servidor (lib/puestos.ts); apartar es el mismo gancho de Puestos.tsx. */
 import { Foto } from "@tolatino/ui";
 import { Hoja, Ic, mayu } from "@tolatino/ui/limpio-cliente";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { usd } from "@/lib/dinero-comun";
@@ -36,7 +37,7 @@ export function PestPuestos({ m, es, sesion }: { m: MercadoPuestos; es: boolean;
     {fs.length ? <div className="lcn-chips" role="group" aria-label={E2("Filtrar puestos", "Filter stalls")}>{[["todos", E2("Todos", "All")], ...fs].map(([k, l]) => <button key={k} type="button" className="lcn-chip" aria-pressed={f === k || (k === "todos" && L === m.puestos)} onClick={() => setF(k!)}>{l}</button>)}</div> : null}
     {!L.length ? <p className="lc-gris">{E2("Todavía no hay puestos publicados.", "No stalls posted yet.")}</p> : null}
     <div className="lct-dos lct-pus">{L.map((p) => { const d = p.proximo; return <article key={p.id} className="lct-pu" data-puesto={p.id}>
-      <div className="lct-puc"><Cara foto={p.foto} nombre={p.nombre} /><div><h3>{p.nombre}</h3><small>{[p.lugar, nm(p.vende)].filter(Boolean).join(". ")}</small><small>{d ? `${E2("Viene el", "Coming")} ${nm(d.dia)}` : E2("Sin próxima fecha", "No upcoming date")}</small>{p.pagina ? <button type="button" className="lc-lnk" onClick={() => router.push(`/n/${p.pagina!.id}`)}>{E2("Ver su página", "See their page")}</button> : null}</div></div>
+      <div className="lct-puc"><Cara foto={p.foto} nombre={p.nombre} /><div><h3>{p.nombre}</h3><small>{[p.lugar, nm(p.vende)].filter(Boolean).join(". ")}</small><small>{d ? `${E2("Viene el", "Coming")} ${nm(d.dia)}` : E2("Sin próxima fecha", "No upcoming date")}</small>{p.pagina ? <Link className="lc-lnk" href={`/n/${p.pagina!.id}`} prefetch={false}>{E2("Ver su página", "See their page")}</Link> : null}</div></div>
       {d && p.semana.length ? <h4 className="lct-has">{E2(`Esta semana, hasta el ${nm(d.dia)}`, `This week, until ${nm(d.dia)}`)}</h4> : null}
       {d ? p.semana.map((x) => <div key={x.id} className="lcn-sv"><span><b>{nm(x.nombre)}</b><small>{[nm(x.detalle), `${usd(x.cents)} ${nm(POR[x.por] ?? POR.unidad!)}`].filter(Boolean).join(", ")}</small>{quedanT(x, es) ? <small className="lc-cer">{quedanT(x, es)}</small> : null}</span>{m.apartar && d.apartar && x.quedan !== 0 ? <button type="button" className="lc-b2" aria-label={`${E2("Apartar", "Reserve")}: ${nm(x.nombre)}`} onClick={() => setAb({ p: p.id, x: x.id })}>{E2("Apartar", "Reserve")}</button> : null}</div>) : null}
       {p.suele.length ? <p className="lc-gris">{E2("Suele traer", "Usually has")}: {p.suele.map((x) => nm(x.nombre)).join(", ")}</p> : null}{p.pagos.length ? <p className="lc-gris">{E2("Pagas con", "Pay with")}: {pagos(p.pagos)}</p> : null}{p.programas ? <p className="lc-gris">{sinP(nm(programasTexto(p.programas, "puesto")))}</p> : null}

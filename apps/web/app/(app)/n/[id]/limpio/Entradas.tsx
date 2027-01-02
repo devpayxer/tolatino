@@ -4,6 +4,7 @@
 import "./menu.css";
 import { fotoFondo } from "@tolatino/ui";
 import { Ic } from "@tolatino/ui/limpio-cliente";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ParadaVista } from "@/lib/camion-comun";
@@ -21,7 +22,6 @@ const fondo = (u: string | null | undefined, w: number) => (u ? { backgroundImag
 
 export function FogonEntrada({ f, es }: { f: FogonFicha; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const router = useRouter();
   // Los días salen de la venta. Dentro de una semana basta el día («viernes»); más lejos, con su fecha.
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: f.tz }).format(new Date());
   const dia = (ymd: string) => {
@@ -39,18 +39,18 @@ export function FogonEntrada({ f, es }: { f: FogonFicha; es: boolean }) {
       <span aria-hidden="true" style={fondo(f.foto, 104)} />
       <span><em><Ic n="rayo" s={16} lleno />{E2("Fogón prendido", "Fogón is on")}</em><b>{es ? f.titulo.es : f.titulo.en || f.titulo.es}</b><small suppressHydrationWarning>{frase}</small>
         <small>{f.quedan > 0 ? E2(`${f.quedan === 1 ? "Queda" : "Quedan"} ${f.quedan}`, `${f.quedan} left`) : E2("Agotado", "Sold out")}</small></span>
-      <button type="button" className="lc-b2" onClick={() => router.push(`/venta/${f.enlace}`)}>{E2("Ver y pedir", "See and order")}</button>
+      <Link className="lc-b2" href={`/venta/${f.enlace}`} prefetch={false}>{E2("Ver y pedir", "See and order")}</Link>
     </div>
   );
 }
 
 export function PastelesEntrada({ L, es }: { L: Pastel[]; es: boolean }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), t = E2("Pasteles a la medida", "Custom cakes");
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), t = E2("Pasteles a la medida", "Custom cakes");
   return (
     <section data-pasteles-medida="" aria-label={t}><h2>{t}</h2>
       <div className="lcm-filas">{L.map((p) => (
         <div key={p.id} className="lcm-pl">
-          <button type="button" className="lcm-plt" onClick={() => router.push(`/pastel/${p.id}`)}><b>{es ? p.nombre.es : p.nombre.en || p.nombre.es}</b><small>{E2(`De ${p.min} a ${p.max} porciones. Pide con ${p.lead} ${p.lead === 1 ? "día" : "días"}.`, `${p.min} to ${p.max} servings. Order ${p.lead} ${p.lead === 1 ? "day" : "days"} ahead.`)}</small><em>{E2(`Desde ${usd(p.desde)}`, `From ${usd(p.desde)}`)}</em></button>
+          <Link className="lcm-plt" href={`/pastel/${p.id}`} prefetch={false}><b>{es ? p.nombre.es : p.nombre.en || p.nombre.es}</b><small>{E2(`De ${p.min} a ${p.max} porciones. Pide con ${p.lead} ${p.lead === 1 ? "día" : "días"}.`, `${p.min} to ${p.max} servings. Order ${p.lead} ${p.lead === 1 ? "day" : "days"} ahead.`)}</small><em>{E2(`Desde ${usd(p.desde)}`, `From ${usd(p.desde)}`)}</em></Link>
           <span className="lcm-ph" aria-hidden="true"><span style={fondo(p.fotos[0], 118)} /></span>
         </div>))}</div>
     </section>
@@ -58,7 +58,7 @@ export function PastelesEntrada({ L, es }: { L: Pastel[]; es: boolean }) {
 }
 
 export function SemanaEntrada({ negocio, s, es }: { negocio: string; s: { desde: number; tamanos: number[]; dow: number }; es: boolean }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), ir = () => router.push(`/semana/${negocio}`);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), ir = `/semana/${negocio}`;
   const lista = (o: string) => (s.tamanos.length < 2 ? String(s.tamanos[0]) : `${s.tamanos.slice(0, -1).join(", ")} ${o} ${s.tamanos[s.tamanos.length - 1]}`);
   const dia = [E2("los domingos", "Sundays"), E2("los lunes", "Mondays"), E2("los martes", "Tuesdays"), E2("los miércoles", "Wednesdays"), E2("los jueves", "Thursdays"), E2("los viernes", "Fridays"), E2("los sábados", "Saturdays")][s.dow];
   const t = E2("Comida por semana", "Weekly meals");
@@ -67,7 +67,7 @@ export function SemanaEntrada({ negocio, s, es }: { negocio: string; s: { desde:
       <div className="lcm-fogc" data-semana="">
         <span aria-hidden="true" style={fondo("/paginas/food-formato-comida-preparada-por-semana.10000e1c.webp", 104)} />
         <span><b>{E2(`${lista("o")} platos a la semana`, `${lista("or")} meals a week`)}</b><small>{E2(`Recoges ${dia}. Saltas o terminas cuando quieras.`, `Pick up on ${dia}. Skip or end anytime.`)}</small></span>
-        <button type="button" className="lc-b1" onClick={ir}>{E2(`Desde ${usd(s.desde)}`, `From ${usd(s.desde)}`)}</button>
+        <Link className="lc-b1" href={ir} prefetch={false}>{E2(`Desde ${usd(s.desde)}`, `From ${usd(s.desde)}`)}</Link>
       </div>
     </section>
   );

@@ -2,7 +2,7 @@
 /* 30 dic (MF) · Más piezas comunes del dibujo aprobado (las usa quien las necesite: Comunidad, Eventos, boletos…). Traen su hoja, mas.css, y solo se bajan con las pantallas nuevas. */
 import "./cliente.css";
 import "./mas.css";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Ic, type TrazoLc } from "./Cliente";
 
 /* Una etiqueta corta: gris, «vi» (morada), «ok» (verde), «av» (ámbar), «ro» (roja). */
@@ -13,9 +13,12 @@ export function Interruptor({ t, d, si, al, fijo, off }: { t: string; d?: string
   return <button type="button" className="lc-fsw" role="switch" aria-checked={si} aria-label={t} disabled={!!fijo || off} onClick={al}><span>{t}{d ? <small>{d}</small> : null}</span>{fijo ? <Pildora>{fijo}</Pildora> : <i className={`lc-sw${si ? " lc-si" : ""}`} />}</button>;
 }
 
+/* El enlace de la app (las pantallas pasan el suyo): lo que solo lleva a otra pantalla abre aunque la app todavía no haya arrancado. */
+type EnlaceMas = ComponentType<{ href: string; className?: string; onClick?: () => void; "aria-label"?: string; children?: ReactNode }>;
+
 /* Un vacío: el dibujo, qué pasa y qué hacer. */
-export function Vacio({ icono, t, d, b, al, chico, ...p }: { icono?: ReactNode; t: string; d?: ReactNode; b?: string; al?: () => void; chico?: boolean; [k: `data-${string}`]: string | undefined }) {
-  return <div className={`lc-nada${chico === false ? "" : " lc-chi"}`} {...p}>{icono ? <span className="lc-nai" aria-hidden="true">{icono}</span> : null}<h2>{t}</h2>{d ? <p>{d}</p> : null}{b && al ? <button type="button" className="lc-gde" onClick={al}>{b}</button> : null}</div>;
+export function Vacio({ icono, t, d, b, al, href, Enlace, chico, ...p }: { icono?: ReactNode; t: string; d?: ReactNode; b?: string; al?: () => void; href?: string; Enlace?: EnlaceMas; chico?: boolean; [k: `data-${string}`]: string | undefined }) {
+  return <div className={`lc-nada${chico === false ? "" : " lc-chi"}`} {...p}>{icono ? <span className="lc-nai" aria-hidden="true">{icono}</span> : null}<h2>{t}</h2>{d ? <p>{d}</p> : null}{b && href && Enlace ? <Enlace href={href} className="lc-gde">{b}</Enlace> : b && al ? <button type="button" className="lc-gde" onClick={al}>{b}</button> : null}</div>;
 }
 
 /* Un grupo con su título y, si hay más, «Ver». */
@@ -24,8 +27,9 @@ export function Grupo({ t, ver, al, id, children, ...p }: { t?: string; ver?: st
 }
 
 /* Un renglón que se toca: icono (o lo que venga en `cara`), título, detalle y a la derecha una flecha u otra cosa. Con `href` es un enlace. */
-export function Renglon({ ic, cara, t, d, der, al, href, k, peligro, off, ...p }: { ic?: TrazoLc; cara?: ReactNode; t: ReactNode; d?: ReactNode; der?: ReactNode; al?: () => void; href?: string; k?: string; peligro?: boolean; off?: boolean; [k: `data-${string}`]: string | undefined; "aria-label"?: string }) {
+export function Renglon({ ic, cara, t, d, der, al, href, Enlace, k, peligro, off, ...p }: { ic?: TrazoLc; cara?: ReactNode; t: ReactNode; d?: ReactNode; der?: ReactNode; al?: () => void; href?: string; Enlace?: EnlaceMas; k?: string; peligro?: boolean; off?: boolean; [k: `data-${string}`]: string | undefined; "aria-label"?: string }) {
   const c = `lc-fcon${k ? ` ${k}` : ""}${peligro ? " lc-peli2" : ""}`, x = <>{cara ?? (ic ? <span className="lc-cir"><Ic n={ic} /></span> : null)}<span className="lc-fct"><b>{t}</b>{d ? <small>{d}</small> : null}</span>{der !== undefined ? der : al || href ? <Ic n="sig" s={20} /> : null}</>;
+  if (href && Enlace) return <Enlace className={c} href={href} onClick={al} {...p}>{x}</Enlace>;
   if (href) return <a className={c} href={href} onClick={al} {...p}>{x}</a>;
   return al ? <button type="button" className={c} disabled={off} onClick={al} {...p}>{x}</button> : <div className={c} {...p}>{x}</div>;
 }

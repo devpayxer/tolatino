@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Talleres y servicios del hogar en la página nueva. El gancho (useOficio), las reglas del botón (modoDe, etiquetaBase), el total y el depósito son los de Oficios.tsx;
    aquí solo cambia el dibujo. El servidor recalcula todo al enviar. */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Ic } from "@tolatino/ui/limpio-cliente";
@@ -50,19 +51,19 @@ export function OfTabL({ v, desk, dib }: { v: Of; desk: boolean; dib?: DibujosPr
 /* «Sabe el precio antes» y la emergencia, como en el dibujo. Cada entrada sale solo si algún servicio la admite (las mismas reglas de su hoja) y abre su página con ese servicio. */
 export type DibujosPrecio = Partial<Record<"fotos" | "compara" | "pieza" | "mover" | "compra", ReactNode>>;
 export function SabePrecio({ v, dib }: { v: Of; dib?: DibujosPrecio }) {
-  const router = useRouter(), { op, E2, auto } = v, S = op.servicios.map((s) => ({ s, m: modoDe(op, s, !!v.tienda) })), b = op.negocio.id;
+  const { op, E2, auto } = v, S = op.servicios.map((s) => ({ s, m: modoDe(op, s, !!v.tienda) })), b = op.negocio.id;
   const urge = S.find((x) => x.m.emer || x.m.desp), abre = op.can && !op.cotOff;
   const pre = abre ? S.find(({ s, m }) => (PRE_K[op.rubro] ?? []).includes(s.k) && !m.nodom && !m.pm) : undefined;
   const pq = abre && !op.solOff.pq ? S.find(({ s, m }) => admitePq(op.rubro, s.k, { cta: s.cta }) && !m.nodom) : undefined;
   const pz = abre && auto && !op.solOff.pz ? S.find(({ s }) => admitePz({ cta: s.cta })) : undefined;
   if (!urge && !pre && !pq && !pz) return null;
-  const F = ({ d, t, x, al }: { d: ReactNode; t: string; x: string; al: () => void }) => <button type="button" className="lcn-con lcs-antes" onClick={al}><span aria-hidden="true">{d}</span><span><b>{t}</b><small>{x}</small></span><Ic n="sig" s={20} /></button>;
+  const F = ({ d, t, x, href }: { d: ReactNode; t: string; x: string; href: string }) => <Link className="lcn-con lcs-antes" href={href} prefetch={false}><span aria-hidden="true">{d}</span><span><b>{t}</b><small>{x}</small></span><Ic n="sig" s={20} /></Link>;
   return <section className="lcn-blq" data-screen-label="Resumen · sabe el precio antes">
-    {urge ? <button type="button" className="lcs-emer" onClick={() => router.push(auto ? `/emergencia?r=auto&b=${b}` : `/emergencia?b=${b}`)}><Ic n="rayo" s={24} lleno /><span><b>{auto ? E2("¿Te quedaste en la carretera?", "Stuck on the road?") : E2("¿Es una emergencia?", "Is it an emergency?")}</b><small>{E2("Pide ayuda ahora, a toda hora", "Get help now, any time")}</small></span><Ic n="sig" s={20} /></button> : null}
+    {urge ? <Link className="lcs-emer" href={auto ? `/emergencia?r=auto&b=${b}` : `/emergencia?b=${b}`} prefetch={false}><Ic n="rayo" s={24} lleno /><span><b>{auto ? E2("¿Te quedaste en la carretera?", "Stuck on the road?") : E2("¿Es una emergencia?", "Is it an emergency?")}</b><small>{E2("Pide ayuda ahora, a toda hora", "Get help now, any time")}</small></span><Ic n="sig" s={20} /></Link> : null}
     {pre || pq || pz ? <><div className="lc-st"><h2>{E2("Sabe el precio antes", "Know the price first")}</h2></div>
-      {pre ? <F d={dib?.fotos} t={E2("Manda fotos", "Send photos")} x={E2("Te dan un precio, gratis", "They give you a price, free")} al={() => router.push(`/n/${b}/preestimado?s=${pre.s.id}`)} /> : null}
-      {pq ? <F d={dib?.compara} t={E2("Compara", "Compare")} x={auto ? E2("La misma pregunta a hasta tres talleres", "The same question to up to three shops") : E2("La misma pregunta a hasta tres negocios", "The same question to up to three businesses")} al={() => router.push(`/n/${b}/presupuestos?s=${pq.s.id}`)} /> : null}
-      {pz ? <F d={dib?.pieza} t={E2("Pregunta por una pieza", "Ask about a part")} x={E2("Te dicen si la tienen y te la guardan", "They tell you if they have it and hold it")} al={() => router.push(`/n/${b}/pieza?s=${pz.s.id}`)} /> : null}</> : null}
+      {pre ? <F d={dib?.fotos} t={E2("Manda fotos", "Send photos")} x={E2("Te dan un precio, gratis", "They give you a price, free")} href={`/n/${b}/preestimado?s=${pre.s.id}`} /> : null}
+      {pq ? <F d={dib?.compara} t={E2("Compara", "Compare")} x={auto ? E2("La misma pregunta a hasta tres talleres", "The same question to up to three shops") : E2("La misma pregunta a hasta tres negocios", "The same question to up to three businesses")} href={`/n/${b}/presupuestos?s=${pq.s.id}`} /> : null}
+      {pz ? <F d={dib?.pieza} t={E2("Pregunta por una pieza", "Ask about a part")} x={E2("Te dicen si la tienen y te la guardan", "They tell you if they have it and hold it")} href={`/n/${b}/pieza?s=${pz.s.id}`} /> : null}</> : null}
   </section>;
 }
 
@@ -115,7 +116,7 @@ export function OfHojaL({ v }: { v: Of }) {
   };
   const depT = dep && !total && !siNoDe(s, total) && cero.largo !== cero.corto ? `${cero.largo}. ${E2(`Se retiene al enviar y se cobra cuando confirman. Si ${op.negocio.nombre} no confirma, se libera completo.`, `Held when you send and charged once confirmed. If ${op.negocio.nombre} does not confirm, it is fully released.`)}` : dep ? E2(`Depósito de ${dinero(dep)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si ${op.negocio.nombre} no confirma, se libera completo.`, `${dinero(dep)} deposit: held when you send, charged once confirmed and taken off the total. If ${op.negocio.nombre} does not confirm, it is fully released.`) : "";
   const nom = op.negocio.nombre, apagado = (nodom && !op.negocio.telefono && !op.negocio.direccion) || (!emer && !desp && !plan && !llamar && !a.walk && !tiendaGo && !cotizarSolo && !pmGo && !sinDato && (bad || !!pend));
-  const compara = (pantalla: string, t: string, txt: string, b: string, al: () => void) => <div className="lcs-compara" data-screen-label={pantalla}><div><b>{t}</b><small>{txt}</small></div><button type="button" className="lc-b2" onClick={al}>{b}</button></div>;
+  const compara = (pantalla: string, t: string, txt: string, b: string, href: string) => <div className="lcs-compara" data-screen-label={pantalla}><div><b>{t}</b><small>{txt}</small></div><Link className="lc-b2" href={href} prefetch={false}>{b}</Link></div>;
   return (
     <HojaSvc es={es} pantalla="Servicio · opciones" t={v.nm(s.name)} foto={s.foto ?? op.negocio.foto} cerrar={v.cerrar}
       pie={{ k: E2("Total", "Total"), v: pm ? E2("Pregunta el precio", "Ask for the price") : totalL, cta, al: go, ic: emer || desp ? "warning" : nodom && !op.negocio.telefono ? "pin" : llamar ? "phone" : cotizarSolo ? "image" : pmGo ? "search" : undefined, rojo: emer || desp, off: apagado }}>
@@ -137,12 +138,12 @@ export function OfHojaL({ v }: { v: Of }) {
       {extras.length > 0 && !llamar && !desp ? <Elegir t="Extras" nombre="extras" varios s={E2("Opcional", "Optional")} L={extras.map((x, i) => ({ id: String(i), t: `${v.nm(x.n)}${x.m ? `, +${x.m} min` : ""}`, d: `+${dinero(x.p)}`, on: q.adds.includes(i), al: () => up({ adds: q.adds.includes(i) ? q.adds.filter((z) => z !== i) : [...q.adds, i] }) }))} /> : null}
       {!conPre && admitePq(op.rubro, s.k, { cta: s.cta }) && op.can && !op.cotOff && !op.solOff.pq ? compara("Servicio · presupuesto a hasta 3", E2("¿Quieres comparar?", "Want to compare?"),
         auto ? E2("Manda lo mismo a hasta 3 talleres y compara precio, qué incluye y cuánto tardan, en la app.", "Send the same request to up to 3 shops and compare price, what is included and how long it takes, in the app.") : E2("Manda la misma solicitud a hasta 3 negocios y compara los presupuestos en la app.", "Send the same request to up to 3 businesses and compare estimates in the app."),
-        E2("Pedir a hasta 3", "Ask up to 3"), () => router.push(`/n/${op.negocio.id}/presupuestos?s=${s.id}`)) : null}
+        E2("Pedir a hasta 3", "Ask up to 3"), `/n/${op.negocio.id}/presupuestos?s=${s.id}`) : null}
       {auto && admitePz({ cta: s.cta }) && op.can && !op.cotOff && !op.solOff.pz ? compara("Servicio · preguntar por una pieza", E2("¿Buscas una pieza?", "Looking for a part?"),
         E2("Pregunta por tu vehículo a hasta 3 negocios de piezas. Te dicen si la tienen, el precio y la garantía, y la apartas.", "Ask up to 3 parts businesses about your vehicle. They tell you if they have it, the price and the warranty, and you hold it."),
-        E2("Preguntar por una pieza", "Ask about a part"), () => router.push(`/n/${op.negocio.id}/pieza?s=${s.id}`)) : null}
+        E2("Preguntar por una pieza", "Ask about a part"), `/n/${op.negocio.id}/pieza?s=${s.id}`) : null}
       {(PRE_K[op.rubro] ?? []).includes(s.k) && op.can && !op.cotOff && !cotizarSolo && !conPre && !nodom ? compara("Servicio · pre-estimado", E2("¿No sabes cuánto va a salir?", "Not sure what it will cost?"), // la misma lista de la regla común del servidor (puedePre)
-        E2(`Manda fotos y ${nom} te da un rango antes de reservar. No te compromete.`, `Send photos and ${nom} gives you a range before you book. No commitment.`), E2("Pedir pre-estimado", "Ask for a pre-estimate"), () => router.push(`/n/${op.negocio.id}/preestimado?s=${s.id}`)) : null}
+        E2(`Manda fotos y ${nom} te da un rango antes de reservar. No te compromete.`, `Send photos and ${nom} gives you a range before you book. No commitment.`), E2("Pedir pre-estimado", "Ask for a pre-estimate"), `/n/${op.negocio.id}/preestimado?s=${s.id}`) : null}
       {depT && !llamar ? <Aviso ic="lock" t={depT} tono="aviso" /> : null}
     </HojaSvc>
   );

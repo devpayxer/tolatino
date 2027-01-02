@@ -81,7 +81,7 @@ export function useBuscar(v: VistaBuscar, inRef: RefObject<HTMLInputElement | nu
     sug?.conteos?.evts ? `${sug.conteos.evts} ${sug.conteos.evts === 1 ? E2("EVENTO", "EVENT") : E2("EVENTOS", "EVENTS")}` : ""].filter(Boolean).join(" · ") || t.irMeta;
   const secciones = sug ? [...new Set(sug.filas.map((x) => x.seccion))] : [];
 
-  const preguntar = () => router.push(`/comunidad/nuevo?k=pregunta${v.q ? `&q=${encodeURIComponent(v.q)}` : ""}`);
+  const aPreguntar = `/comunidad/nuevo?k=pregunta${v.q ? `&q=${encodeURIComponent(v.q)}` : ""}`, preguntar = () => router.push(aPreguntar);
   const vecinosMasCargar = async () => {
     if (!vecMas || vecCarga) return; setVecCarga(true);
     try { const r = await vecinosMas(v.q, vecMas); setVecL((l) => [...l, ...r.items.filter((y) => !l.some((z) => z.id === y.id))]); setVecMas(r.mas); } catch { /* sin red */ } finally { setVecCarga(false); }
@@ -96,5 +96,5 @@ export function useBuscar(v: VistaBuscar, inRef: RefObject<HTMLInputElement | nu
   };
 
   return { router, ruta, t, f, q, setQ, foco, setFoco, sug, rec, quitarReciente, borrarRecientes, alerta, vecL, vecMas, vecCarga, vecinosMasCargar, buscar, ir, recomendar, fallo, pedirAlerta,
-    voz, mic, hablar, aceptarVoz, cancelarVoz, placeholder, verSugerencias, R, es, E2, conteoGo, secciones, preguntar, alertaVac, avisame };
+    voz, mic, hablar, aceptarVoz, cancelarVoz, placeholder, verSugerencias, R, es, E2, conteoGo, secciones, aPreguntar, preguntar, alertaVac, avisame };
 }

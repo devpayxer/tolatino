@@ -109,8 +109,8 @@ const PAG = [['/', 'APP-HOME'], ['/negocios', 'APP-NEG-HOME'], ['/c/comida', 'AP
     await ve(m, '/mapa'); await m.locator('.lc-flot').click(); ok(await m.locator('.lc-filn').first().isVisible() && !(await m.locator('.lc-mapa').isVisible()), 'mapa de toda la ciudad: «Lista» cambia a la lista'); await m.locator('.lc-flot').click(); ok(await m.locator('.lc-mapa').isVisible(), 'mapa: y «Mapa» vuelve');
     // 5b · Cómo se navega (el modelo aprobado): entrar, volver a donde estabas, del filtro al mapa y otra vez a la lista con el filtro, y las hojas de idioma y de la cuenta.
     await m.addInitScript(() => { const o = Element.prototype.animate; window.__pasos = []; Element.prototype.animate = function (k, x) { window.__pasos.push(String(k?.[0]?.transform)); return o.call(this, k, x); }; });
-    await ve(m, '/'); await hidratado(m.locator('.lc-nav button').first()); const pasos = () => m.evaluate(() => window.__pasos.join(' '));
-    await m.locator('.lc-nav button').nth(1).click(); await m.waitForURL('**/negocios'); await m.locator('.lc-catg a').first().waitFor(); ok(await pasos() === '', 'navegar: la barra cambia de sección sin deslizar');
+    await ve(m, '/'); await hidratado(m.locator('.lc-nav a').first()); const pasos = () => m.evaluate(() => window.__pasos.join(' '));
+    await m.locator('.lc-nav a').nth(1).click(); await m.waitForURL('**/negocios'); await m.locator('.lc-catg a').first().waitFor(); ok(await pasos() === '', 'navegar: la barra cambia de sección sin deslizar');
     await m.evaluate(() => scrollTo(0, 500)); await m.waitForFunction(() => scrollY === 500); await m.locator('.lc-catg a').nth(8).click(); await m.waitForURL('**/c/**'); await m.locator('.lc-ata h1').waitFor();
     await m.waitForFunction(() => window.__pasos.length === 1); ok(await pasos() === 'translateX(26px)', 'navegar: la categoría entra desde la derecha'); await m.locator('.lc-ata .lc-red').first().click(); await m.waitForURL('**/negocios');
     await m.waitForFunction(() => scrollY === 500 && window.__pasos.length === 2); ok(/-26px\)$/.test(await pasos()), 'navegar: «Volver» regresa por la izquierda y a donde estabas');

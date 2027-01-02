@@ -110,7 +110,7 @@
 [data-lc] .lc-fts img{width:88px;height:88px;border-radius:16px;object-fit:cover}
 [data-lc] .lc-fts span button{position:absolute;right:-6px;top:-6px;width:34px;height:34px;border-radius:17px;background:var(--t);color:var(--b);display:grid;place-items:center;border:2px solid var(--b)}
 [data-lc] .lc-fta{width:88px;height:88px;border:2px dashed var(--tl-lim-pildora);border-radius:16px;display:grid;place-items:center;align-content:center;gap:4px;font-weight:600;font-size:14px;color:var(--g)}
-[data-lc] button.lc-pil{min-height:34px}
+[data-lc] :is(button,a).lc-pil{min-height:34px}
 [data-lc] .lc-mt{margin-top:14px}
 [data-lc] .lc-kv.lc-ry{padding:12px 0;border-bottom:1px solid var(--l)}
 [data-lc] .lc-kv.lc-ry>span{flex:1;padding-right:12px}

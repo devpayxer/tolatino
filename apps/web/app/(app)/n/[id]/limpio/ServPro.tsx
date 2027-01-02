@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Profesionales en la página nueva. El precio dice el total: honorario y gobierno aparte. El gancho (usePro) y las reglas son los de Pro.tsx. */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Ic } from "@tolatino/ui/limpio-cliente";
@@ -18,7 +19,7 @@ type Ley = ComponentProps<typeof FichaNueva>["f"]["ley"];
 const frases = (t: string) => t.split(/(?<=[\p{Ll}\d)%]\.)\s+(?=\p{Lu})/u).map((x) => x.replace(/\.\s*$/, "").trim()).filter(Boolean);
 /* Lo primero del Resumen: lo que puede hacer por ti, lo que no puede y sus licencias, con la página de la licencia a un toque. */
 export function PuedePro({ v, ley }: { v: Pr; ley: Ley; ir: (tab: string) => void }) {
-  const { E2, pp, nm } = v, router = useRouter();
+  const { E2, pp, nm } = v;
   /* Con `ley.rev`, el servidor dice primero «Por verificar: …»: va de subtítulo, no como algo que puede hacer. */
   const L = frases(ley ? ley.texto ?? "" : pp.lic ? nm(pp.lic.puede) : ""), aviso = L.filter((x) => /^(Por verificar|To be verified):/.test(x)), puede = L.filter((x) => !aviso.includes(x));
   const no = frases(ley ? ley.cant ?? (ley.enlace ? "" : ley.titulo) : pp.cant ? nm(pp.cant) : "");
@@ -32,7 +33,7 @@ export function PuedePro({ v, ley }: { v: Pr; ley: Ley; ir: (tab: string) => voi
       {puede.length ? <Lista L={puede} /> : null}{puede.length && no.length ? <h3>{E2("Lo que no puede", "What they cannot do")}</h3> : null}{no.length ? <Lista L={no} no /> : null}</Kaj> : null}
     {lic.length || v.legal ? <Kaj t={lic.length ? E2("Sus licencias", "Their licenses") : undefined}>
       {lic.map((x) => { const y = <><span><b>{x.t}</b>{x.s ? <small>{x.s}</small> : null}</span><Pil ok={x.ok}>{x.ok ? E2("Verificada", "Verified") : E2("En revisión", "Under review")}</Pil></>;
-        return ley?.enlace ? <button key={x.t + x.s} type="button" className="lcs-gru" onClick={() => router.push(`/n/${pp.negocio.id}/licencia`)}>{y}<Ic n="sig" s={20} /></button> : <div key={x.t + x.s} className="lcs-gru">{y}</div>; })}
+        return ley?.enlace ? <Link key={x.t + x.s} className="lcs-gru" href={`/n/${pp.negocio.id}/licencia`} prefetch={false}>{y}<Ic n="sig" s={20} /></Link> : <div key={x.t + x.s} className="lcs-gru">{y}</div>; })}
       {v.legal ? <p className="lc-gris lcs-leg">{juntar(lic.length ? "" : nm(licenciaDice(pp).dice), E2("Nadie te garantiza un resultado.", "No one can guarantee a result."))}</p> : null}</Kaj> : null}
   </div>;
 }

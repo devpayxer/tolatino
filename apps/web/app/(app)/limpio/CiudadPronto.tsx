@@ -3,6 +3,7 @@
    usePronto (../CiudadPronto.tsx), lo mismo que la pantalla de siempre. */
 import "@tolatino/ui/limpio-ciudad.css";
 import { Ic, Tesela } from "@tolatino/ui/limpio-cliente";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { usePronto, type PropsPronto } from "../CiudadPronto";
 
@@ -31,8 +32,8 @@ export function ProntoNuevo({ arte, ...props }: PropsPronto & { arte?: ReactNode
       </div>
       <div className="lc-pracc">
         <button type="button" className={soon.join.variant === "primary" ? "lc-gde" : "lc-gde lc-gde2"} data-avisame="" onClick={soon.join.onClick}><Ic n="camp" s={20} />{soon.join.label.replace(/\s*·\s*/g, ", ")}</button>
-        <button type="button" className="lc-fila" onClick={soon.publish.onClick}><span className="lc-cir"><Ic n="tienda" /></span><span><b>{soon.publish.label}</b></span><Ic n="sig" s={20} /></button>
-        <button type="button" className="lc-fila" onClick={soon.recommend.onClick}><span className="lc-cir"><Ic n="gus" /></span><span><b>{soon.recommend.label}</b></span><Ic n="sig" s={20} /></button>
+        <Link href={soon.publish.href} prefetch={false} className="lc-fila"><span className="lc-cir"><Ic n="tienda" /></span><span><b>{soon.publish.label}</b></span><Ic n="sig" s={20} /></Link>
+        <Link href={soon.recommend.href} prefetch={false} className="lc-fila"><span className="lc-cir"><Ic n="gus" /></span><span><b>{soon.recommend.label}</b></span><Ic n="sig" s={20} /></Link>
         {soon.meanwhile ? (
           <div className="lc-prmien"><small>{f.mientras}</small><h2>{soon.meanwhile.title}</h2><p>{soon.meanwhile.sub.replace(/\s*·\s*/g, ", ")}</p><button type="button" className="lc-b1" onClick={soon.meanwhile.onClick}>{soon.meanwhile.cta}</button></div>) : null}
         <p className="lc-gris">{soon.foot}</p>
