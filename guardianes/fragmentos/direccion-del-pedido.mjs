@@ -24,7 +24,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   for (const [t, m] of [
     ["${o}.status in ('pending', 'change_proposed') or (${enMarcha}) or (${UN_DIA_MAS(o)}) or (${SIN_PAGAR(o)}), false) or ${CASO_ABIERTO(o)}`;", "sin contestar, en marcha, un día más, sin pagar o con un caso abierto; un nulo es «no»"],
     ["`${o}.status = 'done' and ${o}.local_paid = 'unpaid' and ${o}.done_at > now() - interval '30 days'`", "lo que el negocio anotó sin pagar, hasta 30 días"],
-    ["hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and dp.status in ('needs_response', 'under_review'))`", "una ayuda abierta (un día más tras contestarla) o una disputa sin cerrar"],
+    ["hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and ${DISPUTA_DE_HOY(\"dp\", o)} and dp.status in ('needs_response', 'under_review'))`", "una ayuda abierta (un día más tras contestarla) o una disputa sin cerrar"],
     ["export const VE_LA_NOTA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed'`)})`;", "en marcha es confirmado"],
     ["export const VE_LA_NOTA_FECHA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed' and ${o}.scheduled_at > now() - interval '48 hours'`)})`;", "lo que nadie cierra, hasta dos días después de su hora"],
   ]) if (!l.includes(t)) falla(G, L, 0, `VE_LA_NOTA: ${m}`);

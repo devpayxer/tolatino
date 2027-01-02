@@ -70,7 +70,10 @@ async function volverALaDeAntes(c: PoolClient, opId: string, motivo: string): Pr
           reply = x->>'reply', reply_at = (x->>'replyAt')::timestamptz, reply_by = (x #>> '{por,reply}')::uuid, resolution = x->>'resolution', resolved_at = (x->>'resolvedAt')::timestamptz, resolved_by = (x #>> '{por,resolved}')::uuid, closed_by = x->>'closedBy',
           escalated_at = (x #>> '{por,escalado}')::timestamptz, escalated_by = x #>> '{por,escalado_por}', widened_at = null, first_version = null, updated_at = now()
      from (select first_version as x from help_requests where id = $1::bigint) v where h.id = $1::bigint`, [h.id]);
-  if (h.antes === "open") await c.query(`update help_requests set respond_by = plazo_ayuda(business_id, now()), updated_at = now() where id = $1::bigint`, [h.id]);
+  if (h.antes === "open") {
+    const z = (await c.query<{ biz: string }>(`update help_requests set respond_by = plazo_ayuda(business_id, now()), updated_at = now() where id = $1::bigint returning business_id as biz`, [h.id])).rows[0]!;
+    await (await import("./ayuda-de-quien")).pasarLoDeAntes(c, z.biz, opId); // si mientras tanto cambió el dueño, sigue con el equipo
+  }
   if (h.hoy === "escalated" && h.antes !== "escalated") await c.query(`update queue_items set status = 'decided', decision = 'cerrada', reason = $2, decided_at = now() where subject_kind = 'help_request' and subject_id = $1 and status = 'open'`, [h.id, motivo]);
   return true;
 }
