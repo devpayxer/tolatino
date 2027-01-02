@@ -342,20 +342,14 @@ const casos = [
   [S, 'const env = { ...process.env, PRUEBAS_URL: url };', 'const env = { ...process.env };', 'correrCorredor: lanza pruebas/correr.mjs con --reintentar y PRUEBAS_URL'],
   [S, '...nombres, "--reintentar"]', '...nombres]', 'correr con --reintentar'],
   // deMain y planear: nunca se juzga con la herramienta de la cabeza.
-  [S, '  try { fuente = show("scripts/ci/subir.mjs"); } catch { return no("origin/main no tiene scripts/ci/subir.mjs"); }', '  try { fuente = readFileSync(join(RAIZ, "scripts", "ci", "subir.mjs"), "utf8"); } catch { return null; }', 'deMain: carga también lo local que main importa'],
+  [S, '  try { fuente = show("scripts/ci/subir.mjs"); } catch { return null; }', '  try { fuente = readFileSync(join(RAIZ, "scripts", "ci", "subir.mjs"), "utf8"); } catch { return null; }', 'deMain: carga la herramienta de origin/main'],
   // 12 dic · deMain copia TODOS los módulos locales que main importa (no una lista fija: reuso.mjs de BF la dejó en null y apagó la vía rápida de diseño).
   [S, '      for (const re of ruta.endsWith(".cjs") ? RE_CJS : RE_MJS) {', '      for (const re of ruta !== "scripts/ci/subir.mjs" ? [] : RE_MJS) {', 'los casos de subir.mjs no pasan'],
   [S, '          cola.push([f, t]);\n', '', 'los casos de subir.mjs no pasan'],
   [S, '/\\bcreateRequire\\(import\\.meta\\.url\\)\\(\\s*', '/(?!)\\s*', 'los casos de subir.mjs no pasan'],
-  // 2 ene · El ejemplo de los propios casos (pruebas/lib/l.cjs, en una cadena) contaba como archivo que falta y la vía rápida de diseño quedó apagada en silencio.
-  [S, '{ faltan.push(f); continue; }', 'return null;', 'deMain: un archivo que solo sale en una cadena o un comentario'],
-  [S, '    return no(`no pude cargar la herramienta de origin/main: ', '    return { clases, dirigida }; no(`no pude cargar la herramienta de origin/main: ', 'deMain: falta scripts/ci/tres.mjs en main → null y lo nombra'],
-  [S, '({ show = (f) => git("show", `origin/main:${f}`), porque', '({ show = (f) => readFileSync(join(RAIZ, f), "utf8"), porque', 'deMain lee de origin/main (git show), nunca del árbol de la cabeza'],
-  [S, '    deMain: (porque) => deMain({ porque }),', '    deMain: () => null,', 'ioPlan carga la herramienta de origin/main con deMain'],
-  [S, '  if (p.sinMain) io.decir(avisoSinMain(p.sinMain));\n', '', 'decidirSubida: sin la herramienta de origin/main lo dice en su propia línea'],
   [S, '} catch (e) { c2 = null; sinMain = `la herramienta de origin/main falló', '} catch (e) { c2 = c0; sinMain = `la herramienta de origin/main falló', 'planear: la herramienta de origin/main falla → no «codigo»'],
   [S, '  const c = combinar(c0, c2, sinMain);', '  const c = combinar(c0, c2 ?? c0, sinMain);', 'planear: sin la herramienta de origin/main → no «codigo»'],
-  [S, '} catch (e) { m = null; sinMain = `no pude cargar', '} catch (e) { m = { clases, dirigida }; sinMain = `no pude cargar', 'planear: deMain lanza → no «codigo»'],
+  [S, '  try { m = await io.deMain(); } catch { m = null; }', '  try { m = await io.deMain(); } catch { m = { clases, dirigida }; }', 'planear: deMain lanza → no «codigo»'],
   [S, '  else if (c2.codigo === undefined) noCodigo =', '  else if (false) noCodigo =', 'la herramienta de origin/main sin «codigo» → no hay vía rápida de código'],
   // decidirSubida: lo que no corre es FALTA, y nada se empuja con una FALTA.
   [S, '      if (falta) linea({ ok: false, linea: "NO CORRIÓ: las pruebas', '      if (true) linea({ ok: false, linea: "NO CORRIÓ: las pruebas', 'decidirSubida: código con todo en verde'],

@@ -35,11 +35,10 @@ const op = (x) => q1(`select status, stage, driver_id::text as drv, (select coun
       const V = (l) => l.filter({ visible: true }).first(), antes = await op(x);
       await p.goto(`${URL_}/panel/${N}/hoy?det=ped:${x}`); const B = V(p.getByRole('button', { name: boton, exact: true })); await B.waitFor();
       // El recuadro del cobro llega con el pedido: desde que se ve el botón no se mueve nada (si llega después, un toque cae en otro).
-      // Se mide su sitio sin la entrada deslizante de la ficha y sin redondear: sumar offsetTop cambia 1 px al acabar esa entrada aunque nada se mueva (2 ene, 1216 → 1217).
-      const caja = V(p.getByText(k === 'pc' ? /cash payment to decide/i : /cobro en efectivo por decidir/i)), ya = await caja.isVisible(), donde = () => B.evaluate((e) => { let y = e.getBoundingClientRect().top + scrollY; for (let n = e; n; n = n.parentElement) { const t = getComputedStyle(n).transform; if (t !== 'none') y -= new DOMMatrix(t).m42; } return y; }), y0 = await donde(), ys = [];
+      const caja = V(p.getByText(k === 'pc' ? /cash payment to decide/i : /cobro en efectivo por decidir/i)), ya = await caja.isVisible(), donde = async () => { const z = await B.evaluate((e) => { let y = 0, n = e; while (n) { y += n.offsetTop; n = n.offsetParent; } return y; }); return Math.round(z); }, y0 = await donde(), ys = [];
       if (k === 'pc') { const h = await (await cx.request.get(p.url())).text(); ok(/CASH PAYMENTS TO DECIDE/.test(h), 'la lista de «Hoy», al lado, también viene en la página'); }
       for (let i = 0; i < 30; i++) { ys.push(await donde()); await p.waitForTimeout(100); }
-      ok(ya && ys.every((y) => Math.abs(y - y0) < 0.5), `el recuadro del cobro sale con el pedido y los botones no se mueven (${k})`, { ya, y0, ys: [...new Set(ys)] });
+      ok(ya && ys.every((y) => y === y0), `el recuadro del cobro sale con el pedido y los botones no se mueven (${k})`, { ya, y0, ys: [...new Set(ys)] });
       await (await hidratado(B)).click(); const T = V(p.getByText(aviso, { exact: false })); await T.waitFor({ timeout: 10000 }); await p.waitForTimeout(500); const c = await T.boundingBox(); await p.screenshot({ path: `${OUT}cobro-tardio-panel-${k}.png` });
       ok(JSON.stringify(await op(x)) === JSON.stringify(antes) && antes.status === 'confirmed' && antes.rastro === 0, `«${boton}»: el panel dice por qué no y el pedido queda igual (${k})`, await op(x));
       ok(!!c && c.x >= 0 && c.x + c.width <= await p.evaluate(() => innerWidth), /* el de verdad: en la tableta del CI no es el que se pidió */ `el aviso se lee entero (${k})`, c);

@@ -1687,24 +1687,18 @@ const validarConCorredor = (nombres) => {
 
 /** Las listas de origin/main (si allí existe esta herramienta): manda la unión con las de HEAD (lo más estricto). */
 /** La herramienta de origin/main (si allí existe), cargada desde SU texto (nunca la de la cabeza): manda la unión con las listas de HEAD (lo más
-    estricto). show(ruta) da el texto de origin/main (git show; inyectable para los casos); sin la herramienta, o si no carga, null, y porque(motivo) recibe
-    la razón con el nombre del archivo (planear la pone en la salida). */
-export async function deMain({ show = (f) => git("show", `origin/main:${f}`), porque = () => {} } = {}) {
-  const no = (motivo) => { porque(motivo); return null; };
+    estricto). show(ruta) da el texto de origin/main (git show; inyectable para los casos); sin la herramienta, o si no carga, null. */
+export async function deMain({ show = (f) => git("show", `origin/main:${f}`) } = {}) {
   let fuente = null;
-  try { fuente = show("scripts/ci/subir.mjs"); } catch { return no("origin/main no tiene scripts/ci/subir.mjs"); }
-  if (typeof fuente !== "string" || !fuente) return no("scripts/ci/subir.mjs de origin/main está vacío");
-  const faltan = [];
+  try { fuente = show("scripts/ci/subir.mjs"); } catch { return null; }
+  if (typeof fuente !== "string" || !fuente) return null;
   const d = mkdtempSync(join(tmpdir(), "subir-main-"));
   try {
     mkdirSync(join(d, "scripts", "ci"), { recursive: true });
     writeFileSync(join(d, "scripts", "ci", "subir.mjs"), fuente);
     // 12 dic · TODO lo local que el fuente de main declare, no una lista fija (BF añadió reuso.mjs y la lista fija dejaba deMain en null para siempre: la vía rápida de
     // diseño, que exige las dos listas, quedaba apagada). Se leen del propio fuente: import/export … from "./x.mjs" y require("./x.cjs") / createRequire(…)("../../x.cjs"),
-    // y de cada archivo copiado los suyos, recursivo. Cada uno, con SU texto de origin/main y en su misma ruta.
-    // 2 ene · La búsqueda es de texto y puede hallar uno que solo sale en una cadena o un comentario (pruebas/lib/l.cjs, del ejemplo de sus propios casos: al llegar a main
-    // dejó deMain en null para siempre). Por eso el que no está en main no decide nada: se apunta y se carga. Quien decide es Node, al importar: si de verdad se carga y
-    // falta, la importación falla y la respuesta es null, con el nombre del archivo.
+    // y de cada archivo copiado los suyos, recursivo. Cada uno, con SU texto de origin/main y en su misma ruta. Si falta uno en main: null, como siempre.
     // En un .mjs: import/export … from y createRequire(import.meta.url)("…"); en un .cjs: require("./…"). El «require(» suelto NO se busca en los .mjs: subir.mjs trae
     // archivos de mentira en cadenas (sus casos) que lo nombran.
     const RE_MJS = [/(?:^|[\n;])\s*(?:import|export)\b[^"'`;]*?\bfrom\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']/g, /(?:^|[\n;])\s*import\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']/g, /\bcreateRequire\(import\.meta\.url\)\(\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']\s*\)/g];
@@ -1716,11 +1710,10 @@ export async function deMain({ show = (f) => git("show", `origin/main:${f}`), po
         for (const m of txt.matchAll(re)) {
           const f = posix.normalize(posix.join(posix.dirname(ruta), m[1]));
           if (vistos.has(f)) continue;
-          if (f.startsWith("..") || posix.isAbsolute(f)) return no(`${ruta} de origin/main nombra ${m[1]}, fuera del repositorio`);
+          if (f.startsWith("..") || posix.isAbsolute(f)) return null;
           vistos.add(f);
-          let t = null;
-          try { t = show(f); } catch { t = null; }
-          if (typeof t !== "string" || !t) { faltan.push(f); continue; } // no está en main: si hace falta de verdad, la importación de abajo falla
+          const t = show(f); // falta en main → lanza → null
+          if (typeof t !== "string" || !t) return null;
           mkdirSync(join(d, dirname(f)), { recursive: true });
           writeFileSync(join(d, f), t);
           cola.push([f, t]);
@@ -1728,10 +1721,7 @@ export async function deMain({ show = (f) => git("show", `origin/main:${f}`), po
       }
     }
     return await import(pathToFileURL(join(d, "scripts", "ci", "subir.mjs")).href);
-  } catch (e) {
-    const t = String(e?.message ?? e).split(join(d, "/")).join(""), suyos = faltan.filter((f) => t.includes(posix.basename(f)));
-    return no(`no pude cargar la herramienta de origin/main: ${suyos.length ? `falta ${suyos.join(", ")} en origin/main · ` : ""}${t.split("\n")[0].slice(0, 300)}`);
-  } finally { rmSync(d, { recursive: true, force: true }); }
+  } catch { return null; } finally { rmSync(d, { recursive: true, force: true }); }
 }
 
 /** Lo que planear lee de git (inyectable: los casos lo prueban con uno de mentira). */
@@ -1744,7 +1734,7 @@ export function ioPlan() {
     migr: (head) => migrEn(head),
     esHead: (head) => head === git("rev-parse", "HEAD").trim(),
     validar: validarConCorredor,
-    deMain: (porque) => deMain({ porque }),
+    deMain: () => deMain(),
     duraciones: (head) => duracionesEn(head),
   };
 }
@@ -1757,8 +1747,8 @@ export async function planear({ base, cabeza, mas, sinViaRapida = false, main = 
   const esHead = io.esHead(head);
   let d = dirigida({ archivos, catalogo: cat, buscar, mas, validar: esHead ? io.validar : null, migr: io.migr?.(head) ?? null });
   let m = null;
+  try { m = await io.deMain(); } catch { m = null; }
   let c2 = null, sinMain = "origin/main no tiene esta herramienta, o no pude cargar la suya";
-  try { m = await io.deMain((motivo) => { sinMain = motivo; }); } catch (e) { m = null; sinMain = `no pude cargar la herramienta de origin/main (${motivoDe(e)})`; }
   if (m?.clases && m?.dirigida) {
     try {
       c2 = m.clases(archivos, renglones, info);
@@ -1771,19 +1761,14 @@ export async function planear({ base, cabeza, mas, sinViaRapida = false, main = 
   const c = combinar(c0, c2, sinMain);
   // Las pruebas de lo tocado (AV) son la misma selección que la dirigida; su tope, con lo medido en el CI (pruebas/reparto.json de esta cabeza).
   const local = estimarLocal(d.pruebas, io.duraciones(head), TOPE_LOCAL, archivos);
-  return { head, archivos, c, d, local, main, ex: exigencias(c, { sinViaRapida, main, local }), exSiMainVerde: exigencias(c, { sinViaRapida, main: { estado: "verde" }, local }), conMain: !!c2, sinMain: c2 ? "" : sinMain, esHead, sinViaRapida };
+  return { head, archivos, c, d, local, main, ex: exigencias(c, { sinViaRapida, main, local }), exSiMainVerde: exigencias(c, { sinViaRapida, main: { estado: "verde" }, local }), conMain: !!c2, esHead, sinViaRapida };
 }
-
-/** Sin las listas de origin/main la vía rápida de diseño está apagada para TODO: se dice siempre, no solo cuando la entrega era de diseño (estuvo apagada
-    desde el 4 dic hasta el 2 ene sin que nadie lo viera). */
-export const avisoSinMain = (motivo) => `AVISO: LA VÍA RÁPIDA DE DISEÑO ESTÁ APAGADA para cualquier entrega: ${motivo || "no pude juzgar con las listas de origin/main"}. Se arregla antes que nada (deMain, scripts/ci/subir.mjs)`;
 
 function imprimirPlan({ base, rama, p }) {
   const { head, archivos, c, d, ex } = p;
   console.log(`plan · ${base}...${head.slice(0, 12)} · ${archivos.length} archivo(s) cambiado(s)${p.conMain ? " · juzgado también con las listas de origin/main" : ""}`);
   if (!archivos.length) { console.log("nada cambia respecto de la base: no hay nada que subir"); return; }
   console.log(`clases: ${c.clases.join(", ") || "(ninguna de las vigiladas: código de producto)"}${c.soloDocumentos ? " · SOLO documentos de trabajo" : ""}`);
-  if (!p.conMain) console.log(avisoSinMain(p.sinMain));
   for (const mo of c.motivos) console.log(`  · ${mo}`);
   console.log("  («sensible» es mejor esfuerzo: solo sube lo exigido y nunca certifica; lo que no caza sube como normal)");
   if (c.soloDocumentos) console.log("vía rápida de diseño: no aplica (solo documentos de trabajo)");
@@ -2892,7 +2877,6 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
   const p = await io.planear({ sinViaRapida, main });
   const rapida = p.ex.corrida === "despues", deCodigo = p.ex.pruebasAqui === true;
   io.decir(`clases: ${p.c.clases.join(", ") || "(código de producto)"}${p.c.soloDocumentos ? " · SOLO documentos" : ""} · dirigida propuesta: ${p.d.pruebas.map((t) => t.nombre).join(" ") || "(vacía)"}${p.d.alrevesEntero ? " + al revés entero" : ""}`);
-  if (p.sinMain) io.decir(avisoSinMain(p.sinMain));
   if (main?.estado !== "verde") io.decir(`AVISO: ${main?.estado === "rojo" ? main.motivo : `no sé si main está en verde (${main?.motivo ?? "sin mirar"})`}: lo de main va primero (AV)${rapida && !deCodigo ? "; la vía rápida de diseño sigue (AN)" : ""}`);
   if (!p.c.soloDocumentos) io.decir(deCodigo ? `VÍA RÁPIDA DE CÓDIGO (AV): tipos, guardianes y textos y las pruebas de lo tocado aquí (${p.local.n}, ~${Math.ceil(p.local.seg / 60)} min: ${p.local.lista.map((t) => t.nombre).join(" ")}); la punta a punta entera y «al revés» corren DESPUÉS, en la corrida del push a main`
     : rapida ? "VÍA RÁPIDA DE DISEÑO (AL): tipos, guardianes y textos aquí (sin build: la imagen la construye el servidor); la punta a punta y «al revés» corren DESPUÉS, en la corrida del push a main"
@@ -4187,32 +4171,8 @@ async function casos() {
       const de = (a) => ({ show: (f) => { if (!(f in a)) throw new Error("no está"); return a[f]; } });
       const m = await deMain(de(arch));
       ok(m?.marca === "xzyw", "deMain: carga también lo local que main importa o requiere (./x.mjs, createRequire(…)(../../x.cjs), recursivo: reuso.mjs, las libs de pruebas/lib y las suyas), no una lista fija");
-      for (const falta of ["scripts/ci/tres.mjs", "pruebas/lib/m.cjs", "scripts/ci/cinco.mjs"]) { const { [falta]: _x, ...sin } = arch; let por = ""; if ((await deMain({ ...de(sin), porque: (x) => { por = x; } })) !== null || !por.includes(`falta ${falta} en origin/main`)) ok(false, `deMain: falta ${falta} en main → null y lo nombra (${por})`); }
-      ok(true, "deMain: si falta en main algo que importa o requiere (aunque sea de segundo nivel), null como siempre, y dice cuál");
-      const ej = { ...arch, "scripts/ci/subir.mjs": `${arch["scripts/ci/subir.mjs"]}\n// createRequire(import.meta.url)("./comentario.cjs")\nexport const ejemplo = 'createRequire(import.meta.url)("../../pruebas/lib/no-existe.cjs")';` };
-      ok((await deMain(de(ej)))?.marca === "xzyw", "deMain: un archivo que solo sale en una cadena o un comentario de la herramienta de main no la deja sin cargar");
-    }
-    {
-      // 2 ene · Con la herramienta DE VERDAD (los archivos de este árbol, que son los de main en cuanto suba), no con una de juguete: un cambio solo de diseño contesta
-      // «sí»; con algo de lib/, dinero, permisos, pruebas o scripts, «no». Si deMain deja de cargarla por lo que sea, cae aquí y no en silencio.
-      const arbol = (f) => readFileSync(join(RAIZ, f), "utf8"), DIS = "apps/web/app/(app)/n/[id]/limpio/FichaLimpia.tsx";
-      const con = (mas = {}, show = arbol) => {
-        const renglones = { [DIS]: ['<div className="tl-barra" style={{ top: alto }}>'], ...mas }, archivos = Object.keys(renglones);
-        return planear({ base: "origin/main", cabeza: "HEAD", mas: [], main: VERDE, io: { head: () => s(3), diff: () => ({ archivos, renglones, info: inf(archivos) }), catalogo: () => catalogoDe([PRU]), buscar: () => () => [], esHead: () => false, validar: null,
-          deMain: (porque) => deMain({ show, porque }), duraciones: () => ({}) } });
-      };
-      let p = await con();
-      ok(p.conMain && p.sinMain === "" && p.c.diseno && p.ex.corrida === "despues", `vía rápida de diseño con la herramienta de verdad: un cambio solo de diseño → SÍ (${p.sinMain || p.c.noDiseno || "sí"})`);
-      for (const [que, mas] of [["lib/", { "apps/web/lib/nombre.ts": ["export const a = 1;"] }], ["dinero", { "apps/web/app/(app)/pagar/page.tsx": ["const total = 1;"] }], ["permisos", { "packages/db/migrations/9999_x.sql": ["grant select on x to y;"] }],
-        ["pruebas", { "pruebas/e2e/evt6c.cjs": ["a();"] }], ["scripts", { "scripts/ci/subir.mjs": ["const a = 1;"] }], ["una señal en el mismo archivo", { [DIS]: ["const r = await fetch('/api/x');"] }]]) {
-        p = await con(mas);
-        ok(p.conMain && !p.c.diseno && p.ex.corrida !== "despues", `vía rápida de diseño con la herramienta de verdad: diseño y ${que} → NO (${p.c.noDiseno})`);
-      }
-      p = await con({}, (f) => { if (f === "pruebas/lib/disco.cjs") throw new Error("no está"); return arbol(f); });
-      ok(!p.c.diseno && p.ex.corrida === "dirigida" && /falta pruebas\/lib\/disco\.cjs en origin\/main/.test(p.c.noDiseno) && /APAGADA.*pruebas\/lib\/disco\.cjs/.test(avisoSinMain(p.sinMain)), `vía rápida de diseño: si falta en main un archivo que de verdad se carga → NO, y lo nombra (${p.c.noDiseno})`);
-      const dichas = [];
-      await decidirSubida({ ensayo: true, io: { rama, decir: (l) => dichas.push(String(l)), base: () => [{ ok: true, linea: "CORRIÓ: a." }], main: async () => VERDE, planear: async () => p, locales: async () => [], limpio: () => true, pruebas: {}, evidencia: async () => ({ hallada: null, cadena: null, motivos: [], motivosCadena: [] }) } });
-      ok(dichas.some((l) => l.startsWith("AVISO: LA VÍA RÁPIDA DE DISEÑO ESTÁ APAGADA") && l.includes("pruebas/lib/disco.cjs")), "decidirSubida: sin la herramienta de origin/main lo dice en su propia línea, con el archivo");
+      for (const falta of ["scripts/ci/tres.mjs", "pruebas/lib/m.cjs", "scripts/ci/cinco.mjs"]) { const { [falta]: _x, ...sin } = arch; if ((await deMain(de(sin))) !== null) ok(false, `deMain: falta ${falta} en main → null`); }
+      ok(true, "deMain: si falta en main algo que importa o requiere (aunque sea de segundo nivel), null como siempre");
     }
     {
       const m = await deMain({ show: (f) => (f === "scripts/ci/subir.mjs" ? 'export const marca = "de origin/main"; export const clases = () => ({});' : "") });

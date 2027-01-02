@@ -100,8 +100,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('B · visitaYaPagada');
     { const g = await negocio();
       { const p = await plan(g), v = await visita(p, V), w = await visita(p, V, { det: { repone: 'C-1', reponeDe: DE } }); ok((await pagada(v.num)) === false, 'sin fila y sin cobro de su mes: no'); await pago(p, mas(3, MV)); ok((await pagada(v.num)) === true && (await pagada(w.num)) === false, 'sin fila: el cobro de su mes de calendario, como siempre (y la repuesta, el de la original)'); }
-      // Se cobra el mismo día de la compra (hace 5): ese cobro corre hasta un mes después y cubre la visita de dentro de 10, sea el día del mes que sea (con el día 12 fijo, del 2 al 16 no la cubría).
-      { const p = await plan(g, { visit_months: [4, 10], charge_day: Number(mas(-5).slice(8)) }), v = await visita(p, V); await pago(p, mas(-5)); ok((await pagada(v.num)) === true, 'meses fijos: el cobro que corre ese día, como siempre'); }
+      { const p = await plan(g, { visit_months: [4, 10] }), v = await visita(p, V); await pago(p, mas(-5)); ok((await pagada(v.num)) === true, 'meses fijos: el cobro que corre ese día, como siempre'); }
       { const p = await plan(g, DEBE), v = await visita(p, V); await fila(p, MV, 'paid'); ok((await pagada(v.num)) === true, 'fila pagada: sí, aunque la señal de siempre diga que no'); }
       for (const e of ESTADOS) { const p = await plan(g), v = await visita(p, V); await pago(p, mas(3, MV)); await fila(p, MV, e); ok((await pagada(v.num)) === false, `fila «${e}»: no, aunque la señal de siempre diga que sí`); }
       { const p = await plan(g, DEBE), r = await visita(p, V, { det: { repone: 'C-1', reponeDe: DE } }), v = await visita(p, V); await fila(p, mes(DE), 'paid'); await fila(p, MV, 'open'); ok((await pagada(r.num)) === true && (await pagada(v.num)) === false, 'la repuesta que cruza de mes: la fila del mes de la original'); }
