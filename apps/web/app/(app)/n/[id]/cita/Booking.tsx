@@ -3,6 +3,7 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { iniciales } from "@/lib/iniciales";
 import { verAviso } from "@/lib/ver-aviso";
@@ -281,6 +282,7 @@ export function Booking({ limpio, ...p }: PropsCita & { limpio?: boolean }) {
   return limpio ? <CitaL {...p} /> : <BookingDeSiempre {...p} />;
 }
 function BookingDeSiempre(p: PropsCita) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { cp, dirs, s, inicial, es, pago, yo, cambiar, pide, edadMin, mascota, E2, nm, silla, w, paso, setPaso, con, setCon, seFue, i, setI, setH, setAsig, setHoras, H, cargando, stfN, quien, para, setPara, mayor, setMayor, resps, setResps, nombre, setNombre, edad, setEdad, tutor, setTutor, nota, setNota, fotos, setFotos, subiendo, sms, setSms, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, fallo, ocupado, alerta, setAlerta, setElige, lugar, setLugar, zona, setZona, donde, aDom, llave, V, fileRef, P, din, dinero, dep, auto, resp, who1, optL, addL, hSel, end, dias, grupos, hayLibres, onSlot, hacen, people, porQueNo, agenda, pFoto, whoCard, kidOK, whos, fotoReq, notePh, notaPara, subir, filas, pay, salidas, pol, listo, falta, enviarL, payK, payV, payNote, entrar, volver, enviar, soloTarjeta, tarjetaL2, okPaso, sigue, antes, linea0, nota0, T } = useCita(p);
   // ── Bloques (los comparten teléfono y escritorio) ──
   const tarjetaSvc = (
@@ -312,7 +314,7 @@ function BookingDeSiempre(p: PropsCita) {
         <div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); setAsig(null); }} /> : <div className="h-[66px]" />}</div></div>
       {cargando && !H ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
         <div className="flex flex-col gap-3.5" aria-busy={cargando}>
-          {grupos.map((g) => <div key={g.k}><div className={K}>{g.k}</div><div className="mt-[9px] grid"><TimeSlots slots={g.slots} selected={hSel != null ? horaL(hSel) : ""} onSelect={onSlot} /></div></div>)}
+          {grupos.map((g, j) => <div key={g.k}><div className={K}>{j ? g.k : tit(g.k)}</div><div className="mt-[9px] grid"><TimeSlots slots={g.slots} selected={hSel != null ? horaL(hSel) : ""} onSelect={onSlot} /></div></div>)}
         </div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">

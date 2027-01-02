@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Reservar mesa en la página nueva: cuántos, qué día, a qué hora, dónde y el botón; «Tu mesa» en la computadora y tu reservación. Solo pinta: la disponibilidad,
    la retención y los plazos son los de useRsv (Reservar.tsx), sin cambiar nada. */
+import { useTit } from "@/lib/sigla-hora";
 import "./menu.css";
 import { Ic, type TrazoLc } from "@tolatino/ui/limpio-cliente";
 import { useEffect, useRef } from "react";
@@ -24,6 +25,7 @@ const Politicas = ({ v }: { v: Rsv }) => <ul className="lcm-pol">{v.pol.map(([ic
 const reservarL = ({ sel, p, editando, E2 }: Rsv) => sel == null ? E2("Escoge una hora", "Pick a time") : editando ? E2(`Cambiar a ${hora(sel)}`, `Change to ${hora(sel)}`) : E2(`Reservar para ${p}, ${hora(sel)}`, `Reserve for ${p}, ${hora(sel)}`);
 
 export function PestMesa({ v, desk }: { v: Rsv; desk: boolean }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { r, E2, es } = v;
   /* Entra con 2 personas y el primer día con mesa, hasta que la persona escoja (un cambio o un enlace con su grupo, su día y su hora se respetan). */
   const dos = Math.min(2, r.max), p = v.p ?? dos, carga = v.p == null || v.cargando;
@@ -60,10 +62,10 @@ export function PestMesa({ v, desk }: { v: Rsv; desk: boolean }) {
       )}
       {!v.big && v.hasSlots ? (
         <>
-          <h3>{E2("A qué hora", "What time")}</h3>
+          <h3>{tit(E2("A qué hora", "What time"))}</h3>
           <div className="lcn-hrs" role="radiogroup" aria-label={E2("Hora", "Time")}>{libres.map((s) => <button key={s.h} type="button" role="radio" aria-checked={v.sel === s.h} aria-pressed={v.sel === s.h} onClick={() => v.setSel(s.h)}>{s.l}</button>)}</div>
         </>
-      ) : carga && !v.big ? <><h3>{E2("A qué hora", "What time")}</h3><p className="lc-gris" role="status">{E2("Buscando horas con mesa…", "Looking for open tables…")}</p></> : null}
+      ) : carga && !v.big ? <><h3>{tit(E2("A qué hora", "What time"))}</h3><p className="lc-gris" role="status">{E2("Buscando horas con mesa…", "Looking for open tables…")}</p></> : null}
       {!v.big && !carga && !v.hasSlots && (
         <div className="lcm-info"><Ic n="cal" s={18} /><span>
           <b>{v.dia.off ? E2(`${r.negocio.nombre} cierra ese día.`, `${r.negocio.nombre} is closed that day.`) : E2(`No hay mesas para ${v.P(p)} ${v.i === 0 ? "hoy" : v.i === 1 ? "mañana" : `el ${diaL(v.dia.ymd, v.i, true).toLowerCase()}`}.`, `No tables for ${v.P(p)} ${v.i === 0 ? "today" : v.i === 1 ? "tomorrow" : `on ${diaL(v.dia.ymd, v.i, false)}`}.`)}</b>

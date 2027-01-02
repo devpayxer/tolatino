@@ -1,5 +1,6 @@
 "use client";
 /* 30 dic (MG) · Pedir una cita con el diseño nuevo (cliente.limpio): el servicio, con quién, el día, las horas libres, tus datos y el total, en una página. Como Fresha y Booksy. Solo pinta: todo sale de useCita (Booking.tsx). */
+import { useTit } from "@/lib/sigla-hora";
 import { Ic } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, CampoLf, DiasLf, HorasLf, OpcionLf, SwitchLf } from "@tolatino/ui/limpio-formas";
 import { LugarL } from "../limpio/LugarL";
@@ -21,6 +22,7 @@ import { diaLargo, useCita, type PropsCita } from "./Booking";
 /* «Diciembre y enero»: los meses de los días que se ven. */
 const meses = (hoy: string, dias: { id: string }[], es: boolean) => { const L = [...new Set(dias.map((d) => { const x = new Date(`${hoy}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + Number(d.id.slice(1))); return x.toLocaleDateString(es ? "es-US" : "en-US", { month: "long", timeZone: "UTC" }); }))], t = L.join(es ? " y " : " and "); return t.charAt(0).toUpperCase() + t.slice(1); };
 export function CitaL(p: PropsCita) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const v = useCita(p), { cp, s, es, E2, nm, cambiar, con, hSel, aDom, para, H, i } = v, ed = (x: string) => x.replace(/ · /g, ", ");
   const cambio = cambiar ? <AvisoLf tono="av" t={cambiar.st === "pend" ? E2("Cambiando tu solicitud", "Changing your request") : E2(`Cambiando tu cita de ${diaS(cp.hoy, cambiar.i, es).toLowerCase()}, ${horaL(cambiar.m)}`, `Changing your booking for ${diaS(cp.hoy, cambiar.i, es)}, ${horaL(cambiar.m)}`)}
     d={cambiar.st === "pend" ? E2(`Escoge la nueva hora y revisa tu nota. ${v.who1} todavía no ha respondido.`, `Pick the new time and check your note. ${v.who1} hasn't replied yet.`) : E2(`Tu hora actual sigue tuya hasta que ${v.who1} confirme la nueva.`, `Your current time stays yours until ${v.who1} confirms the new one.`)} /> : null;
@@ -30,7 +32,7 @@ export function CitaL(p: PropsCita) {
     {!con && v.seFue ? <AvisoLf tono="av" alerta caja={verAviso} data-pieza="elige-otra" t={v.hacen.length ? v.seFue : E2("Quien te atendía ya no recibe citas y nadie más puede tomar esta con el mismo precio y depósito. Escríbele al negocio o cancélala.", "The person who saw you no longer takes bookings and nobody else can take this one at the same price and deposit. Message the business or cancel it.")} /> : null}
     {v.porQueNo.length ? <div data-pieza="no-se-ofrece">{v.porQueNo.map((t) => <p key={t} className="lf-leg">{t}</p>)}</div> : null}
     {con ? <><Tramo t={v.dias.length ? meses(cp.hoy, v.dias, es) : E2("Qué día", "Which day")}>{v.dias.length ? <DiasLf bajo l={E2("Qué día", "Which day")} dias={v.dias.map((d) => ({ ...d, dow: enFrase(d.dow), num: String(d.num), nota: d.off ? E2("Sin horas", "No times") : undefined }))} sel={`d${i}`} onSel={(id) => { v.setI(Number(id.slice(1))); v.setH(null); v.setAsig(null); }} /> : <div className="lcf-espera" />}</Tramo>
-      <Tramo t={E2("Horas libres", "Open times")}>{v.cargando && !H ? <div className="lcf-espera" data-alto="" /> : v.hayLibres ? <div aria-busy={v.cargando}><HorasLf l={E2("Horas libres", "Open times")} horas={v.grupos.flatMap((g) => g.slots).filter((x) => !x.taken).map((x) => ({ id: x.t, t: x.t }))} sel={hSel != null ? horaL(hSel) : null} onSel={v.onSlot} /></div>
+      <Tramo t={tit(E2("Horas libres", "Open times"))}>{v.cargando && !H ? <div className="lcf-espera" data-alto="" /> : v.hayLibres ? <div aria-busy={v.cargando}><HorasLf l={E2("Horas libres", "Open times")} horas={v.grupos.flatMap((g) => g.slots).filter((x) => !x.taken).map((x) => ({ id: x.t, t: x.t }))} sel={hSel != null ? horaL(hSel) : null} onSel={v.onSlot} /></div>
         : <AvisoLf t={E2(`No quedan horas el ${diaLargo(cp.hoy, i, es)}`, `No times left on ${diaLargo(cp.hoy, i, es)}`)}>
           {H?.sig ? <button type="button" className="lc-b2" onClick={() => { v.setI(H.sig!.i); v.setH(null); }}>{E2(`Ver el ${diaS(cp.hoy, H.sig.i, es).toLowerCase()}, desde las ${horaL(H.sig.m)}`, `See ${diaS(cp.hoy, H.sig.i, es)}, from ${horaL(H.sig.m)}`)}</button> : null}
           <button type="button" className="lc-b2" aria-pressed={v.alerta} onClick={async () => { if (!v.yo) return v.entrar(); const r = await conRed(() => avisameHora(cp.negocio.id, con, i, !v.alerta)); if (r.ok) { v.setAlerta(r.on); v.setError(null); } else if (r.msg) v.setError(es ? r.msg.es : r.msg.en); }}><Ic n="camp" s={18} />{v.alerta ? E2("Te avisamos si se libera una hora", "We will tell you if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</button></AvisoLf>}</Tramo></> : null}</>;

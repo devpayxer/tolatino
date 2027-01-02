@@ -1,6 +1,7 @@
 "use client";
 /* C-9 (dibujos camion-aqui, camion-luego, camion-nada, camion-pagar y camion-cerrada; plan docs/diseno/plan/comida-parte-2.md, T1 a T12) · Las paradas de un camión en su página, y elegir una al pagar.
    Comparado (BU): StreetFoodFinder (la semana en una lista corta) y Roaming Hunger (la página del camión con su calendario); lo propio es pedir y pagar para una parada. */
+import { useTit } from "@/lib/sigla-hora";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { HorasParada } from "@/lib/camion";
@@ -64,6 +65,7 @@ export function CamionPieza({ negocio, L, es, pide, sigue, sesion }: { negocio: 
 
 /* Al pagar: la parada, la hora y cambiarla. */
 export function ParaParada({ es, par, paradas, hp, hora, err, local, onHora, onParada }: { es: boolean; par: ParadaVista; paradas: ParadaVista[]; hp: HorasParada | null; hora: string | null; err: string | null; local: boolean /* también se puede pedir en el negocio */; onHora: (h: string) => void; onParada: (id: string | null) => void }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [abre, setAbre] = useState(false), sigue = hp && !hp.ok ? hp.sigue : null;
   const H = hp?.ok ? hp.horas.map((h) => ({ ...h, t: h.llena ? `${horaPared(h.h).slice(0, -3)} · ${E2("Lleno", "Full")}` : horaPared(h.h) })) : [];
   return (
@@ -74,7 +76,7 @@ export function ParaParada({ es, par, paradas, hp, hora, err, local, onHora, onP
         <button key={x.id} type="button" onClick={() => { setAbre(false); onParada(x.id); }} className="block w-full border-b border-ink/[.07] py-3 text-left"><span className="block break-words text-[13.5px] font-bold">{x.lugar}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{cuandoEs(x, es)}, {horasDe(x, es)}</span></button>))}
         {local ? <button type="button" onClick={() => { setAbre(false); onParada(null); }} className="block min-h-11 w-full py-3 text-left text-[13.5px] font-bold">{E2("En el negocio", "At the business")}</button> : null}</div> : null}
       {!hp ? <div className="mt-3.5 text-[12.5px] font-medium text-ink/60">{E2("Buscando las horas…", "Loading times…")}</div>
-        : hp.ok ? <><div className="mt-3.5 text-[13.5px] font-bold">{E2("¿A qué hora?", "What time?")}</div>
+        : hp.ok ? <><div className="mt-3.5 text-[13.5px] font-bold">{tit(E2("¿A qué hora?", "What time?"))}</div>
           <div className="mt-2 grid"><TimeSlots slots={H.map((h) => ({ t: h.t, taken: h.llena }))} selected={hora ? horaPared(hora) : ""} onSelect={(t: string) => { const h = H.find((x) => x.t === t && !x.llena); if (h) onHora(h.h); }} /></div></>
           : <div data-parada-cerrada className="mt-3.5"><div role="alert" className="text-[13.5px] font-bold leading-[1.4] text-danger">{tx(hp.msg, es)}</div>
             <div className="mt-1 text-[12.5px] font-medium leading-[1.5] text-ink/70">{sigue ? E2(`La próxima es ${sigue.hoy ? "hoy" : `el ${tx(diaLargo(sigue.dia), true)}`}, ${horaPared(sigue.desde)}: ${sigue.lugar}. `, `The next one is ${sigue.hoy ? "today" : tx(diaLargo(sigue.dia), false)}, ${horaPared(sigue.desde)}: ${sigue.lugar}. `) : ""}{E2("No se cobró nada y tu pedido sigue armado.", "You weren’t charged and your order is still here.")}</div>

@@ -3,6 +3,7 @@
    (APP-NEG-AUTO-BOOKING / APP-NEG-HOGAR-BOOKING) y el aviso amarillo de «Cambiando tu cita» de Belleza. Un solo paso: el día y la hora (o la franja de 2 h); no se vuelve
    a preguntar nada y se dice qué no cambia. Comparado con Fresha y Booksy: solo se elige la hora nueva, con el mismo servicio y precio, y la de antes sigue en pie hasta
    que el negocio responde. Las horas y si se puede las decide el servidor (lib/visitas-cambio.ts). */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
@@ -71,6 +72,7 @@ export function CambiarHora({ limpio, ...p }: PropsCambiarHora & { limpio?: bool
   return limpio ? <CambiarHoraL {...p} /> : <CambiarHoraDeSiempre {...p} />;
 }
 function CambiarHoraDeSiempre(p: PropsCambiarHora) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { c, es, E2, nm, neg, auto, franja, DOW, i, setI, hSel, setH, G, cargando, alto, cuando, slots, hayLibres, volver, enviarL, ocupado, listo, falta, error, enviar, router, avisoT, avisoD, vacioL, igualL, filas, T } = useCambiarHora(p);
   const aviso = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
@@ -92,7 +94,7 @@ function CambiarHoraDeSiempre(p: PropsCambiarHora) {
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{G ? <DateStrip days={G.dias.map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW[d.dow], num: d.num, off: d.off }))} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div></div>
       {!G ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
-        <div aria-busy={cargando}><div className={K}>{franja ? E2("LLEGA ENTRE", "ARRIVES BETWEEN") : E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? cuando(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
+        <div aria-busy={cargando}><div className={K}>{tit(franja ? E2("LLEGA ENTRE", "ARRIVES BETWEEN") : E2("HORA", "TIME"))}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? cuando(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div aria-busy={cargando} className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>

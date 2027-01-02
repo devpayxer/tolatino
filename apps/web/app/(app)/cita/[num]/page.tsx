@@ -9,6 +9,7 @@ import { vencerCitas } from "@/lib/citas-flujo";
 import { Estado } from "./Estado";
 import { zonasDeOperacion } from "@/lib/zona-servidor";
 import { conSiglas, pegaSigla, sigla } from "@/lib/zona";
+import { SiglaHora } from "@/lib/sigla-hora";
 import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
@@ -54,6 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // OA · Plazos y horas ya escritas salen con la sigla del negocio cuando la persona vive con otro reloj.
   const z = await zonasDeOperacion(num, u.id), s = sigla(new Date(`${c.ymd}T12:00:00Z`), z.tz, z.yo), S = <T extends string | null | undefined>(h: T) => pegaSigla(h, s);
   const cz = conSiglas(c, z.tz, z.yo);
+  const urgS = urg && { ...urg, cita: urg.cita && { ...urg.cita, hora: S(urg.cita.hora), desde: S(urg.cita.desde) } };
   const cv = { ...cz, eta: cz.eta && { ...cz.eta, hora: S(cz.eta.hora) }, prog: cz.prog.map((x) => ({ ...x, hora: S(x.hora) })), noLlego: cz.noLlego && { ...cz.noLlego, ...(cz.noLlego.desde ? { desde: S(cz.noLlego.desde) } : {}) }, salud: cz.salud && { ...cz.salud, ...(cz.salud.segHasta ? { segHasta: S(cz.salud.segHasta) } : {}) } };
-  return <><Estado z={z} limpio={limpio} yoM={yoM} cara={cara} pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro limpio={limpio} numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} limpio={limpio} />} c={cv} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} presu={presu} /><MomentoAvisos es={lang === "es"} /></>;
+  return <SiglaHora s={s}><Estado z={z} limpio={limpio} yoM={yoM} cara={cara} pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro limpio={limpio} numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} limpio={limpio} />} c={cv} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urgS} presu={presu} /><MomentoAvisos es={lang === "es"} /></SiglaHora>;
 }

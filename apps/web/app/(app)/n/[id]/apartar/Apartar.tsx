@@ -5,6 +5,7 @@
    resumen al lado. Compuesto con el sistema de diseño.
    P-2 · Si lleva algo por encargo, «Cuándo» son los días y horas del encargo (lleno se ve lleno), solo con tarjeta y solo para recoger, y antes de enviar se ven
    el total con impuesto, cuándo se cobra, hasta cuándo contesta la tienda y hasta cuándo se cancela gratis (como el pago de Comida; todo lo decide el servidor). */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
@@ -187,6 +188,7 @@ export function Apartar({ limpio, ...p }: PropsApartar & { limpio?: boolean }) {
   return limpio ? <ApartarL {...p} /> : <ApartarDeSiempre {...p} />;
 }
 function ApartarDeSiempre(p: PropsApartar) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { o, es, yo, pago, dir, tz, E2, router, nm, carro, paso, setPaso, nota, setNota, sms, setSms, i, setI, h, setH, ocupado, error, setError, setComo, acepto, setAcepto, tarjetas, setTarjetas, tarjeta, setTarjeta, hojaT, setHojaT, setPaga, llave, H, volver, TD, mal, n, sub, hayEnc, mezcla, conPlan, cu, acuerdo, envio, puedeEnviar, puedePagar, ahora, conCobro, fe, diaE, setDiaE, horaE, setHoraE, diaOk, horaOk, cuenta, quitar, dejar, talla, dicho, dia, miss, soloTarjeta, tarjetaL2, okPaso, V, enviar, sigue, arreglar, nombreT, LINE, planL, feeL, dias, dias2, llenos, filas, condL, pay, buenoL, malo, T, hoyL, hoyV, botonL, yendo, barS, hojaN } = useApartar(p);
   const tarjetaAp = (
     <div className={`flex items-center gap-3 p-4 ${caja}`}>
@@ -265,7 +267,7 @@ function ApartarDeSiempre(p: PropsApartar) {
   const cuando = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0"><DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /></div></div>
-      <div><div className={K}>{E2("HORA EN QUE PASAS", "PICKUP TIME")}</div>
+      <div><div className={K}>{tit(E2("HORA EN QUE PASAS", "PICKUP TIME"))}</div>
         {dia?.horas.length ? <div className="mt-[9px] grid"><TimeSlots slots={dia.horas.map((m) => ({ t: hL(m), taken: false }))} selected={h != null ? hL(h) : ""} onSelect={(t: string) => { const m = dia.horas.find((z) => hL(z) === t); if (m != null) setH(m); }} /></div>
           : <div className="mt-2 text-[12.5px] font-medium text-ink/60">{E2("Cerrado ese día.", "Closed that day.")}</div>}</div>
       <div className="flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="clock" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2(`Te lo guardan ${H} horas desde esa hora.`, `They keep it ${H} hours from that time.`)}</span></div>

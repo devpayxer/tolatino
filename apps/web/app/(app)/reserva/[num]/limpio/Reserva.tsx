@@ -5,13 +5,14 @@ import { AvisoLf, EstadoLf, FilaLf, Ico, Kv } from "@tolatino/ui/limpio-formas";
 import type { ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
+import { conSg } from "@/lib/sigla-hora";
 import { frase } from "../../../cita/[num]/limpio/comun";
 import { HojaCita } from "../../../cita/[num]/limpio/Hojas";
 import { CabezaCita, MarcoCita } from "../../../cita/[num]/limpio/MarcoCita";
 import type { Yo } from "../../../cuenta/Marco";
 
 type Do = () => void;
-type P = { es: boolean; n: string; num: string; yo: Yo; foto: string | null; mesa: string; franja: ReactNode; flash: string; error: string; ocupado: boolean;
+type P = { sg: string /* OA · «PST», o nada */; es: boolean; n: string; num: string; yo: Yo; foto: string | null; mesa: string; franja: ReactNode; flash: string; error: string; ocupado: boolean;
   sitio: string; llegar: { l: string; on: Do } | null; estado: { t: string; d: string; dia: string; hora: string };
   oferta: { linea: string; d: string; tomar: Do; no: Do } | null; garantia: { monto: string; d: string; nota: string; escribir: (t: string) => void; no: Do } | null;
   propuesta: { t: string; d: string; si: Do; otra: Do; no: Do } | null;
@@ -47,9 +48,9 @@ export function ReservaNueva(p: P) {
         {p.cambio && <div data-screen-label="Reserva · cambio solicitado" className="lf-caja ci-caja">
           <EstadoLf tono={p.cambio.no ? "ro" : "av"}>{p.cambio.no ? E2("Cambio no confirmado", "Change not confirmed") : E2("Cambio solicitado", "Change requested")}</EstadoLf>
           <b>{p.cambio.t}</b><p className="ci-nota">{p.cambio.d}</p>{p.cambio.no && boton(E2("Entendido", "Got it"), p.cambio.visto, true)}</div>}
-        {p.horas.length > 0 && <div><h2 className="ci-sec-e">{E2("Horas con mesa ese día", "Times with tables that day")}</h2>
+        {p.horas.length > 0 && <div><h2 className="ci-sec-e">{conSg(E2("Horas con mesa ese día", "Times with tables that day"), p.sg)}</h2>
           <div className="lf-pils">{p.horas.map((h) => <button key={h.t} type="button" className="lf-pil" onClick={h.on}>{h.t}</button>)}</div></div>}
-        {p.otros.length > 0 && <div data-screen-label="Reserva · otros restaurantes"><h2 className="ci-sec-e">{E2("Otros restaurantes con mesa", "Other restaurants with tables")}</h2>
+        {p.otros.length > 0 && <div data-screen-label="Reserva · otros restaurantes"><h2 className="ci-sec-e">{conSg(E2("Otros restaurantes con mesa", "Other restaurants with tables"), p.sg)}</h2>
           {p.otros.map((o) => <FilaLf key={o.id} i="bol" foto={o.foto} t={o.t} d={o.d} onClick={o.on} der={<span className="lc-b2">{o.h}</span>} />)}</div>}
         {p.espera && (p.espera.d ? <div data-screen-label="Reserva · lista de espera"><AvisoLf tono="ok" t={E2("Estás en la lista de espera", "You're on the waitlist")} d={p.espera.d}>
           <button type="button" className="lc-b2" disabled={p.ocupado} onClick={p.espera.on}>{E2("Salir de la lista", "Leave the waitlist")}</button></AvisoLf></div>

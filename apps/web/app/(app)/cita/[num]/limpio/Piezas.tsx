@@ -1,5 +1,6 @@
 "use client";
 /* Las piezas chicas de Tu cita con el dibujo aprobado: el recibo, tu próxima cita, otros consultorios, cambiar el día y «No me siento seguro». Cada una pinta lo que decide la de hoy. */
+import { useTit } from "@/lib/sigla-hora";
 import { Hoja } from "@tolatino/ui/limpio-cliente";
 import { AvisoLf, DiasLf, FilaLf, HorasLf, Kv } from "@tolatino/ui/limpio-formas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -52,7 +53,7 @@ export function OtrosLimpio({ p, es, volver, ir }: { p: { activo: boolean; otros
 
 export function DiaFijaLimpio({ es, D, G, dia, m, ocupado, error, sl, f, elegirDia, elegirHora, enviar, cerrar }: { es: boolean; D: DiasFija | null; G: Extract<DiasFija, { ok: true }> | null; dia: string | null; m: number | null; ocupado: boolean; error: string | null;
   sl: { t: string; taken: boolean; m: number }[]; f: (ymd: string, o: Intl.DateTimeFormatOptions) => string; elegirDia: (id: string) => void; elegirHora: (m: number) => void; enviar: () => void; cerrar: () => void }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), tit = useTit(); // OA · la sigla en el título
   return (
     <div data-pieza="plan-dia-fija">
       <p className="lc-gris">{E2("En este plan no se salta la visita, porque la vas pagando cada mes: cámbiala de día, hasta 60 días después.", "On this plan a visit is not skipped, because you pay for it every month: change its day, up to 60 days later.")}{G ? ` ${E2(`Puede ser hasta el ${f(G.hasta, { day: "numeric", month: "long" })}.`, `It can be up to ${f(G.hasta, { day: "numeric", month: "long" })}.`)}` : ""}</p>
@@ -60,7 +61,7 @@ export function DiaFijaLimpio({ es, D, G, dia, m, ocupado, error, sl, f, elegirD
       {!D && <p className="lc-gris">{E2("Buscando los días…", "Loading days…")}</p>}
       {G && <><h3>{dia ? f(dia, { month: "long", year: "numeric" }) : E2("Día", "Day")}</h3>
         <DiasLf l={E2("Día", "Day")} sel={dia} onSel={elegirDia} dias={G.dias.map((d) => ({ id: d.ymd, dow: f(d.ymd, { weekday: "short" }).replace(".", ""), num: String(Number(d.ymd.slice(8))), off: !d.sl.some((h) => h.free) }))} /></>}
-      {G && (dia ? <><h3>{E2("Llega entre", "Arrives between")}</h3><HorasLf l={E2("Llega entre", "Arrives between")} dos sel={sl.find((x) => x.m === m)?.t ?? null} onSel={(t) => { const x = sl.find((z) => z.t === t && !z.taken); if (x) elegirHora(x.m); }} horas={sl.map((x) => ({ id: x.t, t: x.t, off: x.taken }))} /></>
+      {G && (dia ? <><h3>{tit(E2("Llega entre", "Arrives between"))}</h3><HorasLf l={E2("Llega entre", "Arrives between")} dos sel={sl.find((x) => x.m === m)?.t ?? null} onSel={(t) => { const x = sl.find((z) => z.t === t && !z.taken); if (x) elegirHora(x.m); }} horas={sl.map((x) => ({ id: x.t, t: x.t, off: x.taken }))} /></>
         : <AvisoLf t={E2("No quedan días libres en ese plazo. Escríbele al negocio.", "No open days left in that period. Message the business.")} />)}
       <div className="ci-deci">
         {G && dia && <button type="button" className="lc-gde ci-gde" disabled={m == null || ocupado} onClick={enviar}>{ocupado ? E2("Cambiando…", "Changing…") : E2("Cambiar a este día", "Move to this day")}</button>}

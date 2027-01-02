@@ -3,6 +3,7 @@
    ¿Para quién es? + ¿Para qué es la cita? (opcional, solo lo ve el consultorio) → 2 Día y hora (con quién: solo con licencia
    verificada) → 3 Revisa y envía (911, resumen, precio con o sin seguro, cómo se paga: hoy $0, intérprete, avisos). En el
    teléfono un paso a la vez; en escritorio todo en una página con la columna. El servidor decide horas, seguro y precio. */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
@@ -121,6 +122,7 @@ export function Consulta({ limpio, ...p }: PropsConsulta & { limpio?: boolean })
   return limpio ? <ConsultaL {...p} /> : <ConsultaDeSiempre {...p} />;
 }
 function ConsultaDeSiempre(p: PropsConsulta) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { sa, es, yo, E2, nm, router, s, v, conSeg, sitio, Sitio, tele, edadMin, notaDias, segSel, segRef, elegirSeg, pagoSin, setPagoSin, pideSin, para, setPara, why, setWhy, nota, setNota, con, setCon, paso, setPaso, i, setI, hSel, setH, H, cargando, mayor, setMayor, interp, setInterp, sms, setSms, error, ocupado, espero, esperaMsg, esperaDia, llenos, cp, P, hablaEs, dias, slots, hayLibres, cuandoL, listo, okPaso, falta, entrar, volver, enviar, sigue, T, filas, sesion, delPaquete, alInstante, enviarL, sinSegL, pagoSinL, pieL, duraL, personas, saber, vacioL } = useConsulta(p);
   const radio = (on: boolean, t: string, sub: string, tag: string, onClick: () => void, key: string) => (
     <button key={key} type="button" role="radio" aria-checked={on} onClick={onClick} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
@@ -178,7 +180,7 @@ function ConsultaDeSiempre(p: PropsConsulta) {
           </div></div>)}
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div>{H?.tope && <p className="m-0 mt-2 text-[12.5px] leading-[1.45] text-ink/70">{es ? H.tope.es : H.tope.en}</p>}</div>
       {cargando && !H ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
-        <div aria-busy={cargando}><div className={K}>{E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
+        <div aria-busy={cargando}><div className={K}>{tit(E2("HORA", "TIME"))}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>

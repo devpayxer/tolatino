@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · «Hacer cita» en la página nueva: la hoja del dibujo. Paso 1, el servicio; paso 2, sus opciones y extras, con quién, el día y la hora. Las horas las decide el servidor
    (horasDeCita) y «Seguir» lleva a /cita con lo elegido, donde se revisa y se envía: el precio que se ve aquí es una vista. Sirve igual en el teléfono y en la computadora. */
+import { useTit } from "@/lib/sigla-hora";
 import { bajito, Hoja, mayu } from "@tolatino/ui/limpio-cliente";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -30,6 +31,7 @@ const DOW = (E2: (a: string, b: string) => string) => [E2("Dom", "Sun"), E2("Lun
 /* «Diciembre y enero»: los meses de los días que se enseñan. */
 const meses = (hoy: string, L: { i: number }[], es: boolean) => { const M = [...new Set(L.map((d) => new Date(Date.parse(`${hoy}T12:00:00Z`) + d.i * 864e5).toLocaleDateString(es ? "es-US" : "en-US", { month: "long", timeZone: "UTC" })))]; return M.length ? mayu(M.join(es ? " y " : " and ")) : es ? "Qué día" : "What day"; };
 export function HojaCita({ v, bk, setBk, es }: { v: Svc; bk: Bk; setBk: (b: Bk | null) => void; es: boolean }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const E2 = (a: string, c: string) => dosIdiomas(es, a, c), router = useRouter(), cp = v.cp, nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es);
   const up = (o: Partial<Bk>) => setBk({ ...bk, ...o }), { H, cargando, fallo, reintentar, s, listo } = useHoras(v, bk), own = bk.who && bk.who !== "any" ? bk.who : null;
   const deEse = cp.servicios.filter((x) => !own || x.hacen.some((h) => h.id === own)), secs = [...cp.secciones.map((x) => ({ id: x.id, t: nm(x.name) })), { id: "_", t: E2("Otros", "Other") }]
@@ -56,7 +58,7 @@ export function HojaCita({ v, bk, setBk, es }: { v: Svc; bk: Bk; setBk: (b: Bk |
           {persona ? <p className="lc-gris">{enFrase(aprL(persona, es, cp.abierto))}. {persona.dep && !s.gratis ? E2(`Depósito de ${dinero(persona.dep)}.`, `${dinero(persona.dep)} deposit.`) : E2("Sin depósito.", "No deposit.")}</p> : null}</section> : null}
         {listo ? <>
           <h3>{meses(cp.hoy, H?.dias ?? [], es)}</h3><div className="lcn-dias" role="group" aria-label={E2("Qué día", "What day")}>{(H?.dias ?? []).map((d) => <button key={d.i} type="button" disabled={d.off} aria-pressed={bk.i === d.i} onClick={() => up({ i: d.i, h: null })}><small>{d.i === 0 ? E2("Hoy", "Today") : DOW(E2)[d.dow]}</small><b>{d.num}</b></button>)}</div>
-          <h3>{E2("Horas libres", "Open times")}</h3>
+          <h3>{tit(E2("Horas libres", "Open times"))}</h3>
           {fallo ? <p className="lc-gris" role="alert">{E2("No se pudieron ver las horas.", "Could not load the times.")} <button type="button" className="lc-lnk" onClick={reintentar}>{E2("Prueba otra vez", "Try again")}</button></p> : cargando && !H ? <p className="lc-gris" role="status">{E2("Buscando horas…", "Finding times…")}</p>
             : libres.some((x) => x.free) ? <div className="lcn-hrs" role="group" aria-label={E2("A qué hora", "What time")} aria-busy={cargando}>{libres.map((x) => <button key={x.m} type="button" disabled={!x.free} aria-pressed={bk.h === x.m} onClick={() => up({ h: x.m })}>{x.l}</button>)}</div>
               : <p className="lc-gris">{H?.seFue ? E2("Esa persona ya no recibe citas. Escoge otra.", "That person no longer takes bookings. Pick someone else.") : E2("No quedan horas este día. Escoge otro.", "No times left this day. Pick another.")}</p>}

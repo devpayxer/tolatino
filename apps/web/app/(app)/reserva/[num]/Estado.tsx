@@ -23,6 +23,7 @@ import { usd as dinero } from "@/lib/dinero-comun";
 import { antesDe, hastaEl } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { plazoMesaFrase } from "@/lib/plazo-txt";
+import { conSg } from "@/lib/sigla-hora";
 import { fotoFondo } from "@tolatino/ui";
 import dynamic from "next/dynamic";
 
@@ -230,20 +231,20 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   );
   const horasOtra = lost && otras.length > 0 && (
     <div className={caja}>
-      <div className={K}>{E2("HORAS CON MESA ESE DÍA", "TIMES WITH TABLES THAT DAY")}</div>
-      <div className="mt-[11px] flex flex-wrap gap-[7px]">{otras.map((h) => <Chip key={h} variant="filter" onClick={() => tab(`&p=${r.p}&d=${r.dia}&h=${h}`)}>{hora(h)}{enTz}</Chip>)}</div>
+      <div className={K}>{conSg(E2("HORAS CON MESA ESE DÍA", "TIMES WITH TABLES THAT DAY"), sg)}</div>
+      <div className="mt-[11px] flex flex-wrap gap-[7px]">{otras.map((h) => <Chip key={h} variant="filter" onClick={() => tab(`&p=${r.p}&d=${r.dia}&h=${h}`)}>{hora(h)}</Chip>)}</div>
     </div>
   );
   // 9t · «Otros restaurantes con mesa» (rvs.others): los decide el servidor (misma ciudad, toman reservaciones, mesa a esa hora o la más cercana).
   const metaOtro = (o: OtroConMesa) => [o.r ? `★ ${o.r}` : "", o.mi != null ? `${o.mi} MI` : "", o.sub ?? ""].filter(Boolean).join(" · ").toUpperCase();
   const otrosR = lost && otros.length > 0 && (
     <div data-screen-label="Reserva · otros restaurantes" className={caja}>
-      <div className={K}>{E2("OTROS RESTAURANTES CON MESA", "OTHER RESTAURANTS WITH TABLES")}</div>
+      <div className={K}>{conSg(E2("OTROS RESTAURANTES CON MESA", "OTHER RESTAURANTS WITH TABLES"), sg)}</div>
       <div className="mt-1.5">{otros.map((o) => (
         <button key={o.id} type="button" onClick={() => router.push(`/n/${o.id}?tab=rsv&p=${r.p}&d=${o.i}&h=${o.h}`)} className="flex w-full items-center gap-3 border-t border-ink/[.07] py-[11px] text-left">
           <span aria-hidden="true" className="size-[46px] flex-none rounded-[12px] bg-ink/[.08] bg-cover bg-center" style={o.foto ? { backgroundImage: fotoFondo(o.foto, 46) } : undefined} />
           <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold leading-[1.3]">{o.nombre}</div><div className="mt-[3px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{metaOtro(o)}</div></div>
-          <Chip variant="slot">{hora(o.h)}{enTz}</Chip>
+          <Chip variant="slot">{hora(o.h)}</Chip>
         </button>
       ))}</div>
     </div>
@@ -381,7 +382,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       : ok ? [E2("Reserva confirmada", "Reservation confirmed"), holdT]
       : alt && r.alt ? [otroDia(r.alt) ? E2("Te proponen otro día", "They propose another day") : E2(`Te proponen ${/^1:/.test(hora(r.alt.h)) ? "la" : "las"} ${hora(r.alt.h)}${enTz}`, `They propose ${hora(r.alt.h)}${enTz}`), E2(`No pueden ${aT}.`, `They cannot do ${T}.`)]
       : r.st === "done" ? [E2("Terminada", "Done"), ""] : cxd ? [E2("Cancelada", "Cancelled"), g ? garTxt : E2("No se cobró nada.", "Nothing was charged.")] : [title, sub];
-    return <ReservaNueva es={es} n={n} num={`${E2("Reservación #", "Reservation #")}${r.numero}`} yo={yoM ?? { nombre: r.quien, ini: r.quien.slice(0, 1), badge: "", tz: "" }} foto={cara} mesa={mesa} franja={franja} flash={flash} error={cx ? "" : error} ocupado={ocupado}
+    return <ReservaNueva sg={sg} es={es} n={n} num={`${E2("Reservación #", "Reservation #")}${r.numero}`} yo={yoM ?? { nombre: r.quien, ini: r.quien.slice(0, 1), badge: "", tz: "" }} foto={cara} mesa={mesa} franja={franja} flash={flash} error={cx ? "" : error} ocupado={ocupado}
     estado={{ t: tN, d: `${ok && r.chgOk ? E2("Cambio confirmado. ", "Change confirmed. ") : ""}${dN}`, dia, hora: T }}
     sitio={r.negocio.alConfirmar ? "" : r.negocio.direccion ?? ""} llegar={acts.filter(([i]) => i === "pin").map(([, l, on]) => ({ l, on: on! }))[0] ?? null}
     oferta={espera.st === "ofrecida" ? { linea: `${dL}, ${T}, ${P(r.p)}`, d: ofD, tomar: () => router.push(`/n/${r.negocio.id}/reservar?hold=${espera.hold}`), no: () => enEspera("soltar", espera.id, E2("Soltamos la mesa para otra persona.", "We released the table for someone else.")) } : null}
@@ -390,8 +391,8 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
     otra={ok && r.prop ? { t: `${otroDia(r.prop) ? "" : `${dia}, `}${propT(r.prop)}`, d: propSub, no: E2(`Me quedo ${otroDia(r.prop) ? `${whenIn} ` : ""}${aT}`, `Keep ${otroDia(r.prop) ? `${dL}, ` : ""}${T}`),
       onSi: () => contestar(r.prop, true, listoL(r.prop!)), onNo: () => contestar(r.prop, false, E2(`Tu mesa sigue ${otroDia(r.prop!) ? `${whenIn} ` : ""}${aT}.`, `Your table stays ${otroDia(r.prop!) ? `${whenIn} ` : ""}at ${T}.`)) } : null}
     cambio={r.chg ? { no: r.chg.st === "no", t: `${diaL(r.chg.ymd, r.chg.dia, es, true)}, ${hora(r.chg.h)}${enTz}, ${P(r.chg.p)}`, d: chgD, visto: () => hacer("chgvisto", undefined, "") } : null}
-    horas={lost ? otras.map((h) => ({ t: `${hora(h)}${enTz}`, on: () => tab(`&p=${r.p}&d=${r.dia}&h=${h}`) })) : []}
-    otros={lost ? otros.map((o) => ({ id: o.id, t: o.nombre, d: [o.r ? `★ ${o.r}` : "", o.mi != null ? `${o.mi} mi` : "", o.sub ?? ""].filter(Boolean).join(", "), foto: o.foto, h: `${hora(o.h)}${enTz}`, on: () => router.push(`/n/${o.id}?tab=rsv&p=${r.p}&d=${o.i}&h=${o.h}`) })) : []}
+    horas={lost ? otras.map((h) => ({ t: hora(h), on: () => tab(`&p=${r.p}&d=${r.dia}&h=${h}`) })) : []}
+    otros={lost ? otros.map((o) => ({ id: o.id, t: o.nombre, d: [o.r ? `★ ${o.r}` : "", o.mi != null ? `${o.mi} mi` : "", o.sub ?? ""].filter(Boolean).join(", "), foto: o.foto, h: hora(o.h), on: () => router.push(`/n/${o.id}?tab=rsv&p=${r.p}&d=${o.i}&h=${o.h}`) })) : []}
     espera={!lost ? null : espera.st === "anotada" ? { d: wD, on: () => enEspera("soltar", espera.id, E2("Saliste de la lista de espera.", "You left the waitlist.")) } : espera.st === "puede" ? { d: "", on: () => enEspera("anotar", undefined, E2("Te anotamos en la lista de espera.", "You're on the waitlist.")) } : null}
     tarde={lateOn ? { avisado: r.tarde ? E2(`Avisaste que llegas ${r.tarde} min tarde`, `You said you will be ${r.tarde} min late`) : "", hold: holdT, min: late, elegir: setLate, avisar: () => hacer("tarde", late, E2(`Avisamos a ${n}: llegas ${late} min tarde.`, `We told ${n}: you'll be ${late} min late.`)) } : null}
     filas={rows.filter(([k]) => !/^(PERSONAS|GUESTS|ÁREA|AREA)$/.test(k) && !(/^(A NOMBRE DE|NAME)$/.test(k) && !r.otro))} reglas={ok || pend ? pol.map(([, l]) => l.replaceAll(" ·· ", " ")) : []} ayuda={() => router.push(`/soporte?nuevo=1&tema=cita&op=${encodeURIComponent(r.numero)}`)}

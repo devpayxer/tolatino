@@ -8,6 +8,7 @@ import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { diaLargo, horaPared } from "@/lib/encargos-comun";
 import { pegaSigla } from "@/lib/zona";
+import { conSg } from "@/lib/sigla-hora";
 import type { PedidoVista } from "@/lib/pedir";
 import { verAviso } from "@/lib/ver-aviso";
 import { CuentaPedido } from "./Cuenta";
@@ -27,7 +28,7 @@ function CambiaHora({ h, es, aviso }: { h: NonNullable<DatosFecha["hora"]>; es: 
     <Hoja t={E2("Cambiar la hora", "Change the time")} cerrarL={E2("Cerrar", "Close")} onCerrar={() => h.abrir(false)}
       pie={<button type="button" className="lc-gde" disabled={!sel || sel === h.sel || h.ocupado} onClick={() => sel && h.guardar(sel)}>{x && sel !== h.sel ? E2(`Guardar, ${pegaSigla(horaPared(x.hora), h.sg)}`, `Save, ${pegaSigla(horaPared(x.hora), h.sg)}`) : E2("Escoge una hora", "Pick a time")}</button>}>
       {d ? <p className="lc-gris lp-dia">{E2(`El mismo día: ${diaLargo(d).es}.`, `The same day: ${diaLargo(d).en}.`)}</p> : null}
-      <HorasLf l={E2("A qué hora", "What time")} horas={h.horas.map((y) => ({ id: y.id, t: pegaSigla(horaPared(y.hora), h.sg), off: y.llena, ...(y.llena ? { nota: E2("Lleno", "Full") } : {}) }))} sel={sel ?? h.sel} onSel={setSel} />
+      <h3>{conSg(E2("A qué hora", "What time"), h.sg)}</h3><HorasLf l={E2("A qué hora", "What time")} horas={h.horas.map((y) => ({ id: y.id, t: horaPared(y.hora), off: y.llena, ...(y.llena ? { nota: E2("Lleno", "Full") } : {}) }))} sel={sel ?? h.sel} onSel={setSel} />
       {aviso ? <AvisoLf tono="ro" alerta caja={verAviso} t={aviso} /> : null}
     </Hoja>);
 }

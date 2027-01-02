@@ -2,6 +2,7 @@
 /* 24 dic · Reservar la visita «que vuelva sin cargo» que el negocio aceptó (/n/{negocio}/visita?warr=H-…), con las piezas de «Cambiar la hora» (el paso «Día y hora» del Booking). Un solo paso:
    qué cubre (lo de tu cita, sin nada que elegir), cuándo y, en casa, cómo entran. Lo que no cubre se dice aparte: va en otra cita y se paga. Si el negocio ya no puede recibirla, dice por qué y
    deja escribirle o pedir que To'Latino lo revise. Las horas, lo que cubre y si se puede los decide el servidor (lib/visita-garantia.ts). */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import * as UI from "@tolatino/ui";
 import dynamic from "next/dynamic";
@@ -79,6 +80,7 @@ export function VisitaGarantia({ limpio, ...p }: PropsVisitaGarantia & { limpio?
   return limpio ? <VisitaGarantiaL {...p} /> : <VisitaGarantiaDeSiempre {...p} />;
 }
 function VisitaGarantiaDeSiempre(p: PropsVisitaGarantia) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { neg, g, es, E2, nm, DOW, router, llave, franja, i, setI, hSel, setH, acceso, setAcceso, accNota, setAccNota, landlord, setLandlord, error, ocupado, G, cargando, alto, cuando, slots, hayLibres, listo, volver, enviar, revisar, falta, vacioL, filas, T } = useVisitaGarantia(p);
   const aviso = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-signal/[.14] px-3.5 py-[13px]">
@@ -104,7 +106,7 @@ function VisitaGarantiaDeSiempre(p: PropsVisitaGarantia) {
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{G ? <DateStrip days={G.dias.map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW[d.dow], num: d.num, off: d.off }))} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div></div>
       {!G ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
-        <div aria-busy={cargando}><div className={K}>{franja ? E2("LLEGA ENTRE", "ARRIVES BETWEEN") : E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? cuando(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
+        <div aria-busy={cargando}><div className={K}>{tit(franja ? E2("LLEGA ENTRE", "ARRIVES BETWEEN") : E2("HORA", "TIME"))}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? cuando(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div aria-busy={cargando} className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>

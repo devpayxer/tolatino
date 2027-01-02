@@ -23,6 +23,7 @@ const CIUDADES = [
   { id: 'zhp', nombre: 'Prueba Phoenix', estado: 'AZ', tz: 'America/Phoenix', punto: '-112.07 33.45', caso: 'cerrado' },
   { id: 'zhl', nombre: 'Prueba Los Angeles', estado: 'CA', tz: 'America/Los_Angeles', punto: '-118.24 34.05', caso: 'abierto' },
 ];
+const MARCA = `[hora ${Date.now().toString(36)}]`;
 const IDS = CIUDADES.map((c) => `'${c.id}'`).join(', ');
 const VISTAS = [
   { k: 'telefono', zona: 'Asia/Tokyo', hora: '11:00 AM', guardada: '11:00', o: { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } },
@@ -136,6 +137,9 @@ function noche(c, local, cli, enviada) {
         await p.locator('[data-hora="9:00 AM"]').first().waitFor({ timeout: 20000 });
         const horas = await p.locator('[data-hora]').evaluateAll((L) => L.map((x) => x.getAttribute('data-hora')));
         ok(horas[0] === '9:00 AM' && !horas.some((h) => /^([6-9]|1[01]):\d\d PM$/.test(h)), `${c.nombre} ${v.k}: las horas libres van de la apertura al cierre de allá (${horas[0]} a ${horas.at(-1)})`);
+        const sg = partes(new Date(), c.tz, { timeZoneName: 'short' }).timeZoneName;
+        await hay(p, new RegExp(`Horas libres( ·|,) ${sg}`, 'i'), `${c.nombre} ${v.k}: el selector dice «Horas libres · ${sg}»`);
+        ok(!new RegExp(`[AP]M ${sg}\\b`).test((await p.locator('[data-hora]').allInnerTexts()).join(' ')), `${c.nombre} ${v.k}: y los botones de las horas, sin sigla`);
         await p.locator(`[data-hora="${v.hora}"]`).first().click();
         const mio = p.getByText('Para mí', { exact: true }).first(); if (await mio.isVisible().catch(() => false)) await mio.click();
         await foto(p, `2-pedir-${c.id}-${v.k}`);
@@ -285,12 +289,34 @@ function noche(c, local, cli, enviada) {
       await hay(p, new RegExp(`tiene hasta [^.]{0,40}[AP]M ${q} para contestar`, 'i'), `pedido pendiente: «tiene hasta … ${q} para contestar»`);
       await foto(p, '7-pedido-plazo');
     }
+    console.log('8 · Transferir boletos de un evento en Los Ángeles');
+    {
+      const c = CIUDADES[2], { bell } = N[c.id], tk = JSON.stringify([{ id: 'gen', n: { es: 'General', en: 'General' }, s: { es: '', en: '' }, p: 1500, cap: 12, off: false }]);
+      const ev = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg)
+        values ('', '${c.id}', '${bell.id}', 'noche', '{"es":"Noche ${MARCA}","en":"Night ${MARCA}"}', (now() at time zone '${c.tz}')::date + 10, 1200, 1380, 'tickets', 'live', now(), now(), '${Ana.id}', 60, '${Ana.id}', 0, '${tk}'::jsonb) returning id`).split('\n')[0];
+      sql(`select evt_sincronizar_fechas(${ev})`);
+      const fid = sql(`select id from event_dates where event_id = ${ev}`), tt = sql(`select id from ticket_types where event_id = ${ev} and cfg_key = 'gen'`);
+      const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, confirmed_at, client_key, is_test, pay_status)
+        values ('B-' || nextval('ticket_order_seq'), 'tickets', '${c.id}', '${bell.id}', '${Ana.id}', 'confirmed', jsonb_build_object('event_id', '${ev}', 'event_date_id', '${fid}'), 1500, 1500, 'app', now(), gen_random_uuid(), true, 'captured') returning id`).split('\n')[0];
+      sql(`update ticket_stock set sold_n = sold_n + 1 where ticket_type_id = ${tt} and event_date_id = ${fid}`);
+      sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, admits, kind, price_cents, fee_cents) values (${fid}, ${ev}, '${c.id}', ${tt}, ${op}, '${Ana.id}', 1, 'paid', 1500, 175)`);
+      const orden = sql(`select number from operations where id = ${op}`), q = partes(new Date(Date.now() + 9 * 864e5), c.tz, { timeZoneName: 'short' }).timeZoneName;
+      for (const v of VISTAS) {
+        const p = await tab(Ana, v); await ir(p, `/eventos/orden/${orden}`);
+        await p.getByRole('button', { name: /^Transferir/ }).filter({ visible: true }).first().click();
+        const hoja = p.getByRole('dialog').last(); await hoja.waitFor();
+        const t = (await hoja.innerText()).replace(/\s+/g, ' ');
+        ok(new RegExp(`[AP]M ${q}`).test(t), `boletos ${v.k}: la hoja de transferir dice hasta cuándo, con ${q}: ${t.slice(0, 200)}`);
+        await foto(p, `8-transferir-${v.k}`);
+      }
+    }
     ok(errores.length === 0, `sin errores de página ${errores.slice(0, 3).join(' · ')}`);
     console.log(`LISTO ${n} ✓ · capturas en ${FOTOS}`);
   } finally {
     // Cada paso de la recogida corre aunque otro falle: las ciudades de ejemplo nunca quedan.
     const recoger = [
       () => flag && sql(`update feature_flags set enabled = ${flag === 't'} where key = 'cliente.limpio'`),
+      () => { const ev = `select id from events where title->>'es' = 'Noche ${MARCA}'`; sql(`update tickets set status = 'void', void_reason = 'prueba' where status = 'valid' and event_id in (${ev})`); sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where id in (${ev}) and status <> 'cancelled'`); },
       () => X.limpiar(),
       () => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where city_id in (${IDS}) and status in ('pending', 'change_proposed', 'confirmed')`),
       () => quitarCiudades(),

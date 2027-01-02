@@ -11,6 +11,7 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { useTit } from "@/lib/sigla-hora";
 import { alVolverCon, volverDelNegocio } from "@/lib/volver-atras";
 import { iniciales } from "@/lib/iniciales";
 import { conRed, esFallo } from "@/lib/con-red";
@@ -794,6 +795,7 @@ function Elegir({ v, b, up, cfg, es, staffBook, corto }: { v: Svc; b: Bk; up: (o
 }
 
 function DiaHora({ v, b, up, H, cargando, es }: { v: Svc; b: Bk; up: (o: Partial<Bk>) => void; H: HorasCita | null; cargando: boolean; es: boolean }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const E2 = (a: string, c: string) => dosIdiomas(es, a, c);
   const DOW = es ? ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
   const days = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW[d.dow], num: d.num, off: d.off }));
@@ -803,7 +805,7 @@ function DiaHora({ v, b, up, H, cargando, es }: { v: Svc; b: Bk; up: (o: Partial
     <>
       <Eyebrow>{E2("DÍA", "DAY")}</Eyebrow>
       <div className="grid"><DateStrip days={days} selected={`d${b.i}`} onSelect={(id: string) => up({ i: Number(id.slice(1)), h: null })} /></div>
-      <Eyebrow style={{ marginTop: 8 }}>{E2("HORA", "TIME")}</Eyebrow>
+      <Eyebrow style={{ marginTop: 8 }}>{tit(E2("HORA", "TIME"))}</Eyebrow>
       {cargando && !H ? <div className="py-6 text-center text-[13px] font-semibold text-ink/60">{E2("Buscando horas…", "Finding times…")}</div>
         : slots.length && slots.some((x) => !x.taken) ? <div className="grid"><TimeSlots slots={slots} selected={sel} onSelect={(l: string) => { const x = H?.grupos.flatMap((g) => g.sl).find((z) => z.l === l && z.free); if (x) up({ h: x.m }); }} /></div>
           : <div className="rounded-[15px] bg-paper px-4 py-3.5 text-[13px] font-semibold leading-[1.5] text-ink/60">{H?.seFue ? E2("Esa persona ya no recibe citas. Elige otra.", "That person no longer takes bookings. Pick someone else.") : E2("No quedan horas este día. Elige otro.", "No times left this day. Pick another.")}</div>}

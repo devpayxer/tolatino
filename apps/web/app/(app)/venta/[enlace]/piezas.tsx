@@ -1,5 +1,5 @@
 "use client";
-import { pegaSigla } from "@/lib/zona";
+import { conSg } from "@/lib/sigla-hora";
 /* F-3 (plan docs/diseno/plan/fogon-f3.md) · Piezas que comparten las pantallas del Fogón del cliente (la venta, el pago y el confirmado). Marcado de los dibujos aprobados. */
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
@@ -78,12 +78,12 @@ export type HoraV = { id: string; fecha: string; hora: string; llena: boolean };
 export function Cuando({ es, horas, dia, sel, onDia, onSel, sg = "" }: { sg?: string /* OA · en un pedido ya hecho, la sigla tras cada hora */; es: boolean; horas: HoraV[]; dia: string; sel: string | null; onDia: (f: string) => void; onSel: (id: string) => void }) {
   const DOW = es ? ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"], lleno = es ? "Lleno" : "Full";
   const fechas = [...new Set(horas.map((h) => h.fecha))], del = horas.filter((h) => h.fecha === dia);
-  const texto = (h: HoraV) => (h.llena ? `${horaPared(h.hora).replace(/ (AM|PM)$/, "")} · ${lleno}` : pegaSigla(horaPared(h.hora), sg));
+  const texto = (h: HoraV) => (h.llena ? `${horaPared(h.hora).replace(/ (AM|PM)$/, "")} · ${lleno}` : horaPared(h.hora));
   return (
     <>
       <div className="mt-[11px] grid min-w-0"><DateStrip days={fechas.map((f) => { const full = horas.filter((h) => h.fecha === f).every((h) => h.llena), d = new Date(`${f}T12:00:00Z`); return { id: f, dow: full ? lleno.toUpperCase() : DOW[d.getUTCDay()], num: String(d.getUTCDate()), off: full }; })}
         selected={dia} onSelect={onDia} /></div>
-      {dia ? <div className="mt-3 text-[13.5px] font-bold first-letter:uppercase">{tx(diaLargo(dia), es)}</div> : null}
+      {dia ? <div className="mt-3 text-[13.5px] font-bold first-letter:uppercase">{conSg(tx(diaLargo(dia), es), sg)}</div> : null}
       <div className="mt-2 grid"><TimeSlots slots={del.map((h) => ({ t: texto(h), taken: h.llena }))} selected={del.filter((h) => h.id === sel).map(texto)[0] ?? ""} onSelect={(t: string) => { const h = del.find((x) => !x.llena && texto(x) === t); if (h) onSel(h.id); }} /></div>
     </>);
 }

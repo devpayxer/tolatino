@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Lo que comparten la visita, la consulta, el pre-estimado y el trámite: el día y la hora, lo tuyo (carro o casa) y las pastillas para elegir. Como Housecall Pro (la franja de
    llegada) y Thumbtack (preguntas cortas que se tocan). Solo pinta. */
+import { useTit } from "@/lib/sigla-hora";
 import "./flujo.css";
 import "./pedir-b.css";
 import { Ic } from "@tolatino/ui/limpio-cliente";
@@ -20,11 +21,11 @@ type Dia = { id: string; dow?: string; num: string | number; off?: boolean; nota
 /* Por qué un día no se puede tocar. Solo se dice «No abre» cuando nadie atiende ese día; hoy, o con una persona escogida, puede ser solo que no quedan horas. */
 export const motivoDia = (es: boolean, d: { i: number; lleno?: boolean } | undefined, seguro = true) => (d?.lleno ? dosIdiomas(es, "Lleno", "Full") : d && d.i > 0 && seguro ? dosIdiomas(es, "No abre", "Closed") : dosIdiomas(es, "Sin horas", "No times"));
 export function HoraL({ es, dias, sel, onDia, tope, espera, ocupada, slots, hora, onHora, titulo, junto, dos, vacio, nota, sig, children }: { es: boolean; dias: Dia[]; sel: string | null /* null: todavía no se ha tocado un día, y las horas salen al tocarlo */; onDia: (i: number) => void; tope?: string | null; espera: boolean; ocupada: boolean; slots: { t: string; taken: boolean; m: number }[]; hora: string | null; onHora: (m: number) => void; titulo: string; junto?: string /* un solo título para el día y la hora */; dos?: boolean; vacio: string; nota?: string | null; sig?: { t: string; al: () => void } | null; children?: ReactNode }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), tit = useTit(), conHora = tit(titulo); // OA · la sigla, una vez en el título
   const lasH = <>{espera ? <div className="lcf-espera" data-alto="" /> : slots.some((x) => !x.taken) ? <div aria-busy={ocupada}><HorasLf l={titulo} dos={dos} horas={slots.map((x) => ({ id: x.t, t: x.t, off: x.taken }))} sel={hora} onSel={(t) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) onHora(x.m); }} /></div>
       : <div aria-busy={ocupada}><AvisoLf t={vacio} d={nota}>{sig ? <button type="button" className="lc-b2" onClick={sig.al}>{sig.t}</button> : null}</AvisoLf></div>}{children}</>;
   const losD = <>{dias.length ? <DiasLf bajo l={E2("Qué día", "Which day")} dias={dias.map((d) => ({ ...d, dow: enFrase(d.dow ?? ""), num: String(d.num), nota: d.off ? d.nota ?? motivoDia(es, undefined) : undefined }))} sel={sel} onSel={(id) => onDia(Number(id.slice(1)))} /> : <div className="lcf-espera" />}{tope ? <p className="lf-leg">{tope}</p> : null}</>;
-  return junto ? <Tramo t={junto}>{losD}{sel === null ? null : <div className="lf-aire">{lasH}</div>}</Tramo> : <><Tramo t={E2("¿Qué día?", "What day?")}>{losD}</Tramo>{sel === null ? null : <Tramo t={titulo}>{lasH}</Tramo>}</>;
+  return junto ? <Tramo t={tit(junto)}>{losD}{sel === null ? null : <div className="lf-aire">{lasH}</div>}</Tramo> : <><Tramo t={E2("¿Qué día?", "What day?")}>{losD}</Tramo>{sel === null ? null : <Tramo t={conHora}>{lasH}</Tramo>}</>;
 }
 export const sigL = (es: boolean, h: string) => dosIdiomas(es, `Ver el siguiente día libre, desde las ${h}`, `See the next open day, from ${h}`);
 

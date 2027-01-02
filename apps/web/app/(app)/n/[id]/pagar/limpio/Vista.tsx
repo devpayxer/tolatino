@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (LV, MG) · Pagar, con el dibujo aprobado (interruptor cliente.limpio). Solo pinta lo que le da Pagar.tsx (tipos.ts): cómo se cobra, los precios, los plazos y lo que se envía no
    viven aquí. Como DoorDash y Uber Eats (una lista de filas que abren su hoja, y el botón con el total siempre a la mano). */
+import { useTit } from "@/lib/sigla-hora";
 import { OtraPropina } from "../../../../limpio/OtraPropina";
 import { Foto } from "@tolatino/ui";
 import { Hoja, Ic } from "@tolatino/ui/limpio-cliente";
@@ -35,6 +36,7 @@ const calle = (d: { street: string; apt: string | null }) => [d.street, d.apt].f
 const Partido = ({ t }: { t: string }) => { const i = t.lastIndexOf(" · $"); return i < 0 ? <span>{t}</span> : <><span>{t.slice(0, i)}</span><span className="lc-oculto"> · </span><span>{conCentavos(t.slice(i + 3))}</span></>; };
 
 export function PagarNuevo(p: DatosPagar) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { es, m, dl } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), cerrarL = E2("Cerrar", "Close"), listo = E2("Listo", "Done");
   const [h, setH] = useState<Cual | null>(null), cierra = () => setH(null), [ex, setEx] = useState(false), [aviC, setAviC] = useState<string | null>(null);
   const F = p.fechas, enHoja = p.paraOtro && p.canOrd; // «otro día» elegido estando abierto: vive en su hoja; con el local cerrado o por encargo, en la página
@@ -52,7 +54,7 @@ export function PagarNuevo(p: DatosPagar) {
       {F.dias.length ? <><h3>{E2("Qué día", "Which day")}</h3>
         <DiasLf l={E2("Qué día", "Which day")} sel={F.diaE} onSel={F.elegirDia} dias={F.dias.map((d) => { const f = new Date(`${d.fecha}T12:00:00Z`); return { id: d.fecha, dow: DOW(es)[f.getUTCDay()]!, num: String(f.getUTCDate()), off: d.lleno, nota: E2("Lleno", "Full"), l: `${es ? d.dia.es : d.dia.en}${d.lleno ? E2(", lleno", ", full") : ""}` }; })} />
         {F.dias.some((d) => d.lleno) ? <p data-llenos className="lf-leg">{E2("Sin cupo: ", "Fully booked: ")}{F.dias.filter((d) => d.lleno).map((d) => (es ? d.dia.es : d.dia.en)).join(", ")}</p> : null}
-        {F.diaOk ? <><h3>{dl ? E2("A qué hora llega", "What time it arrives") : E2("A qué hora", "What time")}</h3>
+        {F.diaOk ? <><h3>{tit(dl ? E2("A qué hora llega", "What time it arrives") : E2("A qué hora", "What time"))}</h3>
           <p data-dia-elegido className="lc-gris">{es ? F.diaOk.dia.es : F.diaOk.dia.en}{F.diaOk.quedan != null && F.diaOk.quedan <= 3 ? E2(F.diaOk.quedan === 1 ? ", queda 1 lugar" : `, quedan ${F.diaOk.quedan} lugares`, `, ${F.diaOk.quedan} ${F.diaOk.quedan === 1 ? "spot" : "spots"} left`) : ""}</p>
           <div className="lf-gru"><HorasLf l={E2("A qué hora", "What time")} dos={dl} sel={F.horaOk} onSel={F.elegirHora} horas={F.horas.map((x) => ({ id: x.h, t: x.t, off: x.llena, nota: x.llena ? E2("Lleno", "Full") : undefined }))} /></div></>
           : <p className="lf-leg">{E2("Elige un día para ver las horas.", "Pick a day to see the times.")}</p>}</> : null}
@@ -77,7 +79,7 @@ export function PagarNuevo(p: DatosPagar) {
 
         {pn ? <div data-para-cuando className="lf-gru">
           <FilaLf i="pin" t={pn.par.lugar} d={`${E2("Recoges en esta parada", "Pickup at this stop")}. ${cuandoEs(pn.par, es)}, ${horasDe(pn.par, es)}`} {...(pn.paradas.length > 1 || pn.local ? { onClick: () => setH("parada"), der: <DiceLf>{E2("Cambiar", "Change")}</DiceLf> } : {})} />
-          {!hp ? <p className="lc-gris">{E2("Buscando las horas…", "Loading times…")}</p> : hp.ok ? <><h3>{E2("¿A qué hora?", "What time?")}</h3><HorasLf l={E2("¿A qué hora?", "What time?")} sel={F.horaOk} onSel={F.elegirHora} horas={hp.horas.map((x) => ({ id: x.h, t: horaPared(x.h), off: x.llena, nota: x.llena ? E2("Lleno", "Full") : undefined }))} /></>
+          {!hp ? <p className="lc-gris">{E2("Buscando las horas…", "Loading times…")}</p> : hp.ok ? <><h3>{tit(E2("¿A qué hora?", "What time?"))}</h3><HorasLf l={E2("¿A qué hora?", "What time?")} sel={F.horaOk} onSel={F.elegirHora} horas={hp.horas.map((x) => ({ id: x.h, t: horaPared(x.h), off: x.llena, nota: x.llena ? E2("Lleno", "Full") : undefined }))} /></>
             : <AvisoLf tono="ro" alerta data-parada-cerrada="" t={tx(hp.msg, es)} d={`${sigue ? E2(`La próxima es ${sigue.hoy ? "hoy" : `el ${tx(diaLargo(sigue.dia), true)}`}, ${horaPared(sigue.desde)}: ${sigue.lugar}. `, `The next one is ${sigue.hoy ? "today" : tx(diaLargo(sigue.dia), false)}, ${horaPared(sigue.desde)}: ${sigue.lugar}. `) : ""}${E2("No se cobró nada y tu pedido sigue armado.", "You weren’t charged and your order is still here.")}`}>
               {sigue ? <button type="button" className="lc-b2" onClick={() => pn.elegir(sigue.id)}>{E2("Pedir para esa", "Order for that one")}</button> : null}</AvisoLf>}
           {F.err ? <p role="alert" className="lf-err">{F.err}</p> : null}
@@ -178,6 +180,7 @@ function DirHoja({ p, cierra }: { p: DatosPagar; cierra: () => void }) {
 }
 /* «Lo antes posible» o «Escoger día y hora»: hoy y los demás días van en la misma tira. Nada cambia en el pedido hasta tocar una hora (u otro día, que trae las suyas del servidor). */
 function CuandoHoja({ p, cierra }: { p: DatosPagar; cierra: () => void }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { es, fechas: F } = p, E2 = (a: string, b: string) => dosIdiomas(es, a, b), ya = p.chips.some((c) => c.v === "asap"), hoy = p.chips.filter((c) => c.v !== "asap"), elige = hoy.length > 0 || p.otroDia;
   const [esc, setEsc] = useState(p.paraOtro || p.cuando !== "asap" || !ya), [enHoy, setEnHoy] = useState(!p.paraOtro && hoy.length > 0);
   useEffect(() => { p.mirarDias(esc); return () => p.mirarDias(false); }, [esc]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -194,8 +197,8 @@ function CuandoHoja({ p, cierra }: { p: DatosPagar; cierra: () => void }) {
       {hoy.length || otros.length ? <><h3>{E2("Qué día", "Which day")}</h3><DiasLf l={E2("Qué día", "Which day")} sel={sel} onSel={(d) => { if (hoy.length && d === p.hoyF) { setEnHoy(true); p.elegirOtro(false); return; } setEnHoy(false); p.elegirOtro(true); F.elegirDia(d); }}
         dias={[...(hoy.length ? [{ id: p.hoyF, dow: E2("Hoy", "Today"), num: num(p.hoyF) }] : []), ...otros.map((d) => ({ id: d.fecha, dow: dow(d.fecha), num: num(d.fecha), off: d.lleno, nota: E2("Lleno", "Full"), l: `${es ? d.dia.es : d.dia.en}${d.lleno ? E2(", lleno", ", full") : ""}` }))]} /></>
         : !F.cargando && !F.error ? <p role="alert" className="lf-err">{E2("No quedan días disponibles para este pedido.", "There are no days left for this order.")}</p> : null}
-      {enHoy ? hoy.length ? <><h3>{E2("A qué hora", "What time")}</h3><HorasLf l={E2("A qué hora", "What time")} sel={p.paraOtro ? null : p.cuando} onSel={(v) => { p.elegirOtro(false); p.elegirCuando(v); }} horas={hoy.map((c) => ({ id: c.v, t: c.l }))} />{p.hastaL ? <p className="lf-leg">{p.hastaL}</p> : null}</> : null
-        : p.paraOtro && F.diaOk ? <><h3>{E2("A qué hora", "What time")}{quedan != null ? <span className="lc-gris lf-op"> {E2(quedan === 1 ? "Queda 1 lugar" : `Quedan ${quedan} lugares`, `${quedan} ${quedan === 1 ? "spot" : "spots"} left`)}</span> : null}</h3>
+      {enHoy ? hoy.length ? <><h3>{tit(E2("A qué hora", "What time"))}</h3><HorasLf l={E2("A qué hora", "What time")} sel={p.paraOtro ? null : p.cuando} onSel={(v) => { p.elegirOtro(false); p.elegirCuando(v); }} horas={hoy.map((c) => ({ id: c.v, t: c.l }))} />{p.hastaL ? <p className="lf-leg">{p.hastaL}</p> : null}</> : null
+        : p.paraOtro && F.diaOk ? <><h3>{tit(E2("A qué hora", "What time"))}{quedan != null ? <span className="lc-gris lf-op"> {E2(quedan === 1 ? "Queda 1 lugar" : `Quedan ${quedan} lugares`, `${quedan} ${quedan === 1 ? "spot" : "spots"} left`)}</span> : null}</h3>
           <HorasLf l={E2("A qué hora", "What time")} dos={p.dl} sel={F.horaOk} onSel={F.elegirHora} horas={F.horas.map((x) => ({ id: x.h, t: p.dl ? franjaL(x.t, es) : x.t, off: x.llena, nota: x.llena ? E2("Lleno", "Full") : undefined }))} />
           {F.cancela ? <p data-cancela-hasta className="lf-leg">{E2(`Cancelas gratis hasta el ${F.cancela}.`, `Free cancellation until ${F.cancela}.`)}</p> : null}{F.err ? <p role="alert" className="lf-err">{F.err}</p> : null}</> : null}</> : null}</Hoja>;
 }

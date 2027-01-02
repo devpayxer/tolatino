@@ -2,6 +2,7 @@
 /* APP-NEG-PRO-BOOKING · móvil y desktop (neg-pro-flow.js): 1 Tu trámite (¿puede hacerlo por ley?, cómo quieres la consulta,
    tu situación, nota) → 2 Día y hora (con quién: con su licencia) → 3 Revisa y envía (hoy $0; cómo se paga según la forma de
    cobrar; nadie te garantiza un resultado). Nada se cobra en la app. El servidor decide horas y precio. */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
@@ -101,6 +102,7 @@ export function Tramite({ limpio, ...p }: PropsTramite & { limpio?: boolean }) {
   return limpio ? <TramiteL {...p} /> : <TramiteDeSiempre {...p} />;
 }
 function TramiteDeSiempre(p: PropsTramite) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { pp, pide, es, E2, nm, s, una, legal, grupos, elige, setElige, modo, setModo, sit, setSit, nota, setNota, resp, setResp, con, setCon, paso, setPaso, i, setI, hSel, setH, H, cargando, sms, setSms, error, ocupado, P, gente, LIC, dias, slots, hayLibres, cuandoL, listo, okPaso, falta, volver, enviar, sigue, T, filas, como, enviarL, vacioL, notaL, saber, precioOp, personas, modos } = useTramite(p);
   const radio = (on: boolean, t: string, sub: string, onClick: () => void, key: string) => (
     <button key={key} type="button" role="radio" aria-checked={on} onClick={onClick} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
@@ -140,7 +142,7 @@ function TramiteDeSiempre(p: PropsTramite) {
         </div></div>}
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div>{H?.tope && <p className="m-0 mt-2 text-[12.5px] leading-[1.45] text-ink/70">{es ? H.tope.es : H.tope.en}</p>}</div>
       {cargando && !H ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
-        <div aria-busy={cargando}><div className={K}>{E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
+        <div aria-busy={cargando}><div className={K}>{tit(E2("HORA", "TIME"))}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{vacioL}</div>

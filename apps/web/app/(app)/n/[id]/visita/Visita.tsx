@@ -4,6 +4,7 @@
    (cómo se cobra, «Guárdame las piezas viejas», depósito). Hogar: 1 Tu casa (¿dónde es?, qué pasa, fotos) → 2 Franja de
    llegada de 2 h + ¿vas a estar en casa? → 3 Revisa y envía (permiso del landlord si alquilas). En el teléfono un paso a la
    vez; en escritorio, todo en una página con la columna de pago. Las horas y el precio los decide el servidor. */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { verAviso } from "@/lib/ver-aviso";
 import { esGratis, totalSinRecorte } from "@/lib/total-servicio";
@@ -251,6 +252,7 @@ export function Visita({ limpio, ...p }: PropsVisita & { limpio?: boolean }) {
   return limpio ? <VisitaL {...p} /> : <VisitaDeSiempre {...p} />;
 }
 function VisitaDeSiempre(p: PropsVisita) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { casaL, notaTarj, usarTarj, totalV, op, s, a, es, pago, yo, pre, pide, dom, dirs, trLugares, E2, nm, v, auto, tamId, paso, setPaso, i, setI, hSel, setH, H, cargando, luces, setLuces, area, setArea, nota, setNota, fotos, setFotos, subiendo, resp, setResp, seguro, setSeguro, zSel, setZSel, acceso, setAcceso, accNota, setAccNota, landlord, setLandlord, piezas, setPiezas, sms, setSms, tarjetas, setTarjetas, tarjeta, setTarjeta, hoja, setHoja, declinada, error, setError, ocupado, lugar, setLugar, setZona, llave, fileRef, V, P, vehM, vehU, fijo, vehFijo, casaPre, casaFija, FilaDato, uni, mide, notaU, midT, setMidT, sinMid, setSinMid, midId, cant, noSe, setNoSe, setMedidaT, medida, medidaId, pideMedida, ol, al, dep, cp, dato, alInstante, inq, fotosM, sinto, pideVin, cot, dias, hora, slotL, slots, hayLibres, cuandoL, diaL, wL, subir, listo, falta, soloTarjeta, okPaso, entrar, volver, enviar, sigue, T, minU, tope, filas, pay, salidas, tarjetaL2, enviarL, payK, payV, label, tarifa, preL, tams, midL, cantL, menos, mas, pideLuces, pideArea, pidePiezas, barraK } = useVisita(p);
   // ── Bloques ──
   const tarjetaSvc = (
@@ -352,7 +354,7 @@ function VisitaDeSiempre(p: PropsVisita) {
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div></div>
       {cargando && !H ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
-        <div aria-busy={cargando}><div className={K}>{hora ? E2("HORA", "TIME") : E2("LLEGA ENTRE", "ARRIVES BETWEEN")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? slotL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
+        <div aria-busy={cargando}><div className={K}>{tit(hora ? E2("HORA", "TIME") : E2("LLEGA ENTRE", "ARRIVES BETWEEN"))}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? slotL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{hora ? E2(`No quedan horas el ${diaL}`, `No times left on ${diaL}`) : E2(`No quedan franjas el ${diaL}`, `No windows left on ${diaL}`)}</div>

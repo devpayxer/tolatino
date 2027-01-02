@@ -2,6 +2,7 @@
 /* Reservaciones en la ficha (prototipo rsvVals: «Ficha · reservaciones», «· desktop», «· tu mesa», «Ficha · reservar mesa»
    y la barra). Personas → fecha → área → hora; la disponibilidad la decide el servidor (horasMesa) y al continuar se
    retiene la mesa 5 minutos (retenerMesa). Compuesto con el sistema de diseño (Chip, DateStrip, TimeSlots, Tag, Button). */
+import { useTit } from "@/lib/sigla-hora";
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -135,6 +136,7 @@ function Politicas({ v, borde = true }: { v: Rsv; borde?: boolean }) {
 
 /* La pestaña (teléfono y escritorio comparten el contenido; cambia el ancho y las flechas de fecha). */
 export function RsvTab({ v, desk }: { v: Rsv; desk: boolean }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const { r, E2, es } = v;
   const party = Array.from({ length: r.max + 1 }, (_, k) => k + 1).map((n) => ({ n, l: n > r.max ? `${r.max + 1}+` : String(n), on: v.p != null && (n > r.max ? v.big : v.p === n) }));
   const dias = r.dias.map((d) => ({ id: `d${d.i}`, dow: d.i ? DOW(es)[d.dow] : E2("HOY", "TODAY"), num: d.num, off: d.off }));
@@ -184,9 +186,9 @@ export function RsvTab({ v, desk }: { v: Rsv; desk: boolean }) {
       {v.error && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{v.error}</span></div>}
       {v.p != null && !v.big && v.hasSlots && (
         <div className={desk ? "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-x-7 gap-y-[22px]" : "flex flex-col gap-5"}>
-          {v.grupos.map((g) => (
+          {v.grupos.map((g, j) => (
             <div key={g.k} className="min-w-0">
-              <div className={K}>{`${(es ? g.t.es : g.t.en).toUpperCase()} · ${hora(g.f)}–${hora(g.z)}`}</div>
+              <div className={K}>{((t) => (j ? t : tit(t)))(`${(es ? g.t.es : g.t.en).toUpperCase()} · ${hora(g.f)}–${hora(g.z)}`)}</div>
               <div className="mt-2.5 grid"><TimeSlots slots={g.sl.map((s) => ({ t: s.l, taken: !s.free }))} selected={v.sel != null && g.sl.some((s) => s.h === v.sel) ? hora(v.sel) : ""} onSelect={(t: string) => { const x = g.sl.find((s) => s.l === t); if (x) v.setSel(x.h); }} /></div>
             </div>
           ))}

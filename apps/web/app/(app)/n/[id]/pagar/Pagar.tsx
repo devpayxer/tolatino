@@ -2,6 +2,7 @@
 /* APP-NEG-CHECKOUT · móvil y desktop (prototipo ckVals). Delivery o Pickup: a dónde (tu dirección, o el local), cuándo
    (lo antes posible o una hora de hoy), cómo te lo entregamos y la propina (delivery), cómo pagas (efectivo al recibir o
    en el local) y el resumen. El servidor vuelve a calcular todo al enviar: precios, zona, mínimo, envío y propina. */
+import { useTit } from "@/lib/sigla-hora";
 import { volverA } from "@/lib/volver-atras";
 import { decideAceptarSolo } from "@/lib/aceptar-solo";
 import { alergiaValida } from "@/lib/alergia-comun";
@@ -61,6 +62,7 @@ const LB = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 
 export type PagoCheckout = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
 export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = false, limpio = null }: { alergias?: { atiende: boolean } | null; m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; zona?: string /* la ciudad del negocio: lo que se ve de una cocina en casa antes de que acepte */; acepta?: boolean; limpio?: { dirs: DirPagar[] } | null /* 30 dic (LV) · con cliente.limpio: la vista nueva y las direcciones de la persona */ }) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const biz = m.negocio.id, est = m.estado, D = est.dlv, dir = m.dir;
@@ -383,7 +385,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, zona = "", acepta = fa
   const franjaE = (h: string) => (dl ? franjaTexto(h).replace(/ (AM|PM)–(.*) \1$/, "–$2 $1") : horaPared(h)); // «2:00–3:00 PM»: cabe en una línea
   const paraCuando = (
     <div data-para-cuando className={`${caja} ${errF ? "!border-danger" : ""}`}>
-      <div className={K}>{E2("¿PARA CUÁNDO?", "FOR WHEN?")}</div>
+      <div className={K}>{tit(E2("¿PARA CUÁNDO?", "FOR WHEN?"))}</div>
       {mezcla && <div data-mezcla className="mt-2.5 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2("Todo tu pedido sale completo para el día que elijas, también lo que no es por encargo.", "Your whole order comes together on the day you pick, including what isn’t made to order.")}</div>}
       {!fe && <div className="mt-2.5 text-[12.5px] font-medium text-ink/60">{E2("Buscando los días…", "Loading days…")}</div>}
       {fe && !fe.ok && <div role="alert" className="mt-2.5 text-[12.5px] font-semibold leading-[1.5] text-danger">{es ? fe.msg.es : fe.msg.en}</div>}

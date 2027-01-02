@@ -1,6 +1,7 @@
 "use client";
 /* 30 dic (MG) · Lo que apartaste en una tienda, con el diseño nuevo: qué llevas, cómo y cuándo, y el total. Como Shopify e Instacart (una sola lista, el total a la derecha). Cubre apartar, envío,
    pagar ahora, plan de pagos y por encargo. Todo (cuentas, plazos y textos de cobro) sale de useApartar. */
+import { useTit } from "@/lib/sigla-hora";
 import { AvisoLf, CantidadLf, DiasLf, FilaLf, HorasLf, Ico, OpcionLf, SwitchLf, UnaDeLf } from "@tolatino/ui/limpio-formas";
 import { Foto } from "@tolatino/ui";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -14,6 +15,7 @@ import { diaSemana } from "@/lib/plazo-txt";
 import { hL, useApartar, type PropsApartar } from "./Apartar";
 
 export function ApartarL(pr: PropsApartar) {
+  const tit = useTit(); // OA · la sigla en el título del selector
   const v = useApartar(pr), { o, es, E2, nm, hayEnc, conPlan, envio, ahora, tarjeta, tarjetas, pago, fe, dia, diaOk, dir, acuerdo, cu, cuenta } = v;
   const dow = (f: string) => diaSemana(new Date(`${f}T12:00:00Z`).getUTCDay(), es).slice(0, 3), num = (f: string) => String(Number(f.slice(8))), bien = (x: string) => x.replace(/ · $/, "").replace(/ · /g, ", "), dirL = o.negocio.dir.replace(/, Hazleton,? PA.*$/i, "");
   const tar = (sub: string) => <FilaLf i={tarjeta ? "tarj" : "mas"} t={tarjeta ? bien(tarjetaL(tarjeta)) : E2("Agrega una tarjeta", "Add a card")} d={sub} onClick={() => v.setHojaT(true)} der={<span className="lc-b2">{tarjeta ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>} />;
@@ -29,7 +31,7 @@ export function ApartarL(pr: PropsApartar) {
         : <CantidadLf q={l.qty} menosL={`${E2("Quitar", "Remove")} ${nm(l.a.n)}`} masL={`${E2("Uno más", "One more")}, ${nm(l.a.n)}`} onMenos={() => (l.qty > min ? v.dejar(l.k, l.qty - 1) : v.quitar(l.k))} onMas={() => v.dejar(l.k, l.qty + 1)} offMas={l.qty >= max} />}</li>; })}</ul>
     {conPlan || !v.TD.length ? null : <button type="button" className="lc-lnk lcf-mas" onClick={v.volver}><Ico n="mas" s={18} />{E2("Agregar algo más", "Add something else")}</button>}</>;
   const lugar = dirL ? <div className="lcf-tr"><FilaLf i="pin" t={dirL} onClick={() => abrirComoLlegar({ dir: o.negocio.dir })} der={<span className="lc-b2">{E2("Cómo llegar", "Directions")}</span>} /></div> : null;
-  const cuando = <>{lugar}<section className="lcf-tr"><h2>{E2("¿Cuándo pasas?", "When do you come?")}</h2><DiasLf bajo l={E2("Día", "Day")} dias={o.dias.map((d, k) => ({ id: `d${k}`, dow: d.k === "hoy" ? E2("Hoy", "Today") : dow(d.f), num: num(d.f), off: !d.horas.length, nota: d.horas.length ? undefined : d.k === "hoy" ? E2("Sin horas", "No times") : E2("No abre", "Closed") }))} sel={`d${v.i}`} onSel={(id) => { v.setI(Number(id.slice(1))); v.setH(null); }} />
+  const cuando = <>{lugar}<section className="lcf-tr"><h2>{tit(E2("¿Cuándo pasas?", "When do you come?"))}</h2><DiasLf bajo l={E2("Día", "Day")} dias={o.dias.map((d, k) => ({ id: `d${k}`, dow: d.k === "hoy" ? E2("Hoy", "Today") : dow(d.f), num: num(d.f), off: !d.horas.length, nota: d.horas.length ? undefined : d.k === "hoy" ? E2("Sin horas", "No times") : E2("No abre", "Closed") }))} sel={`d${v.i}`} onSel={(id) => { v.setI(Number(id.slice(1))); v.setH(null); }} />
     {dia?.horas.length ? <HorasLf l={E2("Hora en que pasas", "Pickup time")} horas={dia.horas.map((m) => ({ id: String(m), t: hL(m) }))} sel={v.h != null ? String(v.h) : null} onSel={(m) => v.setH(Number(m))} /> : <AvisoLf tono="av" t={E2("Cerrado ese día.", "Closed that day.")} />}{v.h != null ? <p className="lf-leg">{E2(`Te lo guardan ${v.H} horas desde esa hora.`, `They keep it ${v.H} hours from that time.`)}</p> : null}</section></>;
   const adonde = <div className="lcf-tr" data-screen-label="Apartado · envío">{dir ? <FilaLf i="pin" t={dir.street} d={dir.label} onClick={() => v.router.push("/cuenta/direcciones")} /> : <FilaLf i="mas" t={E2("Agrega tu dirección", "Add your address")} d={E2("En Mis direcciones", "In My addresses")} onClick={() => v.router.push("/cuenta/direcciones")} />}<FilaLf i="hora" t={E2(`Llega en ${o.envio?.dias ?? ""} días`, `Arrives in ${o.envio?.dias ?? ""} days`)} d={E2("Después de que lo envíen", "After they ship it")} /></div>;
   const encargo = <>{lugar}<section className="lcf-tr" data-para-cuando=""><h2>{E2("¿Para qué día?", "For what day?")}</h2>{v.mezcla ? <AvisoLf data-mezcla="" t={E2("Todo sale junto para el día que elijas, también lo que no es por encargo.", "Everything comes together on the day you pick, including what isn’t made to order.")} /> : null}
