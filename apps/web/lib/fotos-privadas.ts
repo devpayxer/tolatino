@@ -148,7 +148,7 @@ export const FOTO_AYUDA_NEGOCIO = `not ${RESERVADA_SQL} and (not exists (select 
   or coalesce(h.resolved_at, case when h.status = 'answered' then h.reply_at end, now()) > now() - interval '30 days')`;
 /* La foto del lugar de una urgencia que se cayó: se ve mientras sale en su lista (lib/urgencia-reclamo.ts); con un caso abierto de esa visita, por el caso. */
 const FOTO_LUGAR = `(t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days')`;
-const LADOS = `
+const LADOS_TODOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
   lados as (
@@ -163,7 +163,9 @@ const LADOS = `
     union all select o.user_id, o.business_id, o.id from m join operations o on m.owner_kind = 'user' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
-      where ${DESTINO_VIVO}),
+      where ${DESTINO_VIVO})`;
+/* 2 ene · Lo que terminó con otra persona al frente del negocio ya no es de ese lado (lib/de-quien-sql). */
+const LADOS = `${LADOS_TODOS},
   lado as (select z.cliente, case when w.op is null or not ${YA_ERA_DE_OTRO("w.op", "z.negocio")} then z.negocio end as negocio, z.op
              from lados z cross join lateral (select coalesce(z.op, (select l.operation_id from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid)) as op) w)`;
 const COLAS_AYUDA = ["sop", "cuidado", "salir", "estafa"];

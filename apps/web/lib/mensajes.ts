@@ -298,11 +298,11 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
 
 /* C-11a · El negocio le escribe primero a su cliente, solo por algo que ese cliente tiene con él: una mesa o un pedido en curso, o cerrado hace 7 días o menos. Lo que quedó sin marcar
    se cuenta desde su hora: una mesa vieja que nadie cerró no deja escribir para siempre. Con la conversación bloqueada, no. */
-const HACE_POCO = `(case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days' and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")}`;
+const HACE_POCO = `(case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days'`;
 async function aQuienEscribe(negocio: string, numero: string): Promise<{ uid: string; city: string } | null> {
   return (await qAcceso<{ uid: string; city: string }>({ negocio },
     `select o.user_id::text as uid, o.city_id as city from operations o join users u on u.id = o.user_id
-      where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order') and u.status in ('active', 'muted') and ${HACE_POCO}
+      where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order') and u.status in ('active', 'muted') and ${HACE_POCO} and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")}
         and not exists (select 1 from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id and t.blocked_at is not null) order by o.id desc limit 1`, [negocio, String(numero ?? "").slice(0, 20)])).rows[0] ?? null;
 }
 export const puedeEscribirle = async (negocio: string, numero: string): Promise<boolean> => !!(await aQuienEscribe(negocio, numero));
@@ -354,7 +354,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
     if (!t) return null;
     if (t.bloq) return "bloq" as const; // no podría contestar
     // El primer mensaje sale con la misma regla que abrir (una consulta ya pasó la suya, arriba): una conversación vacía guardada no sirve para escribirle meses después.
-    if (t.vacia && !CITA_HILO.test(threadId) && !(await c.query(`select 1 from operations o where o.business_id = $1 and o.user_id = $2::uuid and o.kind in ('table', 'order') and ${HACE_POCO} limit 1`, [negocio, t.user])).rowCount) return "tarde" as const;
+    if (t.vacia && !CITA_HILO.test(threadId) && !(await c.query(`select 1 from operations o where o.business_id = $1 and o.user_id = $2::uuid and o.kind in ('table', 'order') and ${HACE_POCO} and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")} limit 1`, [negocio, t.user])).rowCount) return "tarde" as const;
     const x = opNum ? await contextoDe(t.user, negocio, opNum) : null;
     const fo = f ? await tomarFoto(c, f, userId) : null;
     if (f && !fo) return "foto" as const;

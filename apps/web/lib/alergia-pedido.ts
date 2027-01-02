@@ -82,7 +82,7 @@ export async function peticionDe(opId: string, l: LectorAlergia): Promise<Petici
   } else if ("negocio" in l) {
     if (soloLectura() || !uuidONulo(l.persona)) return null;
     f = (await qAcceso<Fila>({ negocio: l.negocio },
-      `select ${COLS} from operation_allergies a join operations o on o.id = a.operation_id where a.operation_id = $1::bigint and o.business_id = $2 and atiende_pedidos(o.business_id, $3::uuid) and not ${YA_ERA_DE_OTRO("o.id", "$2")}`, [op, l.negocio, l.persona])).rows[0];
+      `select ${COLS} from operation_allergies a join operations o on o.id = a.operation_id where a.operation_id = $1::bigint and o.business_id = $2 and not ${YA_ERA_DE_OTRO("o.id", "$2")} and atiende_pedidos(o.business_id, $3::uuid)`, [op, l.negocio, l.persona])).rows[0];
   } else {
     if (!uuidONulo(l.equipo)) return null;
     f = (await qAcceso<Fila>({ equipo: l.equipo },

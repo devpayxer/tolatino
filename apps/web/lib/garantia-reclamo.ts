@@ -4,7 +4,6 @@ import { db } from "./db";
 import { AYUDA_DE_HOY, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { horasAyudaAhora } from "./plazo-negocio";
-import { soloLectura } from "./vista-equipo";
 import type { Bi } from "./confianza-comun";
 import type { CitaAyudaVista, MotivoCita } from "./ayuda-cita";
 
@@ -30,7 +29,7 @@ export const CON_GARANTIA_VIVA = `(o.kind = 'appointment' and o.status = 'done' 
     and exists (select 1 from operation_warranties w join cities ci on ci.id = o.city_id where w.operation_id = o.id and w.months > 0 and ${VIVA("w.months")}))`;
 export type GarantiaDeAntes = { numero: string; svc: Bi; hecho: string /* ymd */; hasta: string /* ymd */; meses: number; cubre: string[]; noCubre: string[] };
 export async function garantiaDeAntes(negocio: string, numero: string): Promise<GarantiaDeAntes | null> {
-  if (soloLectura() || !/^C-\d{1,10}$/.test(numero)) return null;
+  if (!/^C-\d{1,10}$/.test(numero)) return null;
   return (await db().query<GarantiaDeAntes>(
     `select o.number as numero, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, (o.done_at at time zone ci.timezone)::date::text as hecho, ${HASTA("w.months")}::text as hasta,
             w.months::int as meses, w.covers as cubre, w.excludes as "noCubre"

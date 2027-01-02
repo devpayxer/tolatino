@@ -1,5 +1,5 @@
 -- 1519 · 2 ene · De quién es lo que ya terminó: de quien tenía el negocio cuando terminó. Lo que sigue vivo, de quien lo tiene hoy.
--- compatible: dos funciones nuevas que el código de antes no llama. Repetible. Vuelta atrás: el código de antes y `drop function operacion_cerrada_por_otro(bigint), antes_del_dueno(text, timestamptz)`.
+-- compatible: tres funciones nuevas que el código de antes no llama. Repetible. Vuelta atrás: el código de antes y `drop function operacion_cerrada_por_otro(bigint), hilo_sin_contestar(bigint), antes_del_dueno(text, timestamptz)`.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -19,6 +19,13 @@ create or replace function operacion_cerrada_por_otro(p_op bigint) returns boole
     from operations o where o.id = p_op
 $$;
 revoke execute on function antes_del_dueno(text, timestamptz) from public;
+-- Una conversación de hace menos de 30 días que termina en lo que escribió el cliente: nadie le contestó (la respuesta fija de «cerrado» no cuenta; la de El Compa, sí).
+create or replace function hilo_sin_contestar(p_hilo bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select t.last_at > now() - interval '30 days' and (t.last_from = 'user' or t.last_from = 'auto' and not coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false))
+    from chat_threads t where t.id = p_hilo
+$$;
+revoke execute on function hilo_sin_contestar(bigint) from public;
+grant execute on function hilo_sin_contestar(bigint) to tolatino_app;
 revoke execute on function operacion_cerrada_por_otro(bigint) from public;
 grant execute on function antes_del_dueno(text, timestamptz) to tolatino_app;
 grant execute on function operacion_cerrada_por_otro(bigint) to tolatino_app;
