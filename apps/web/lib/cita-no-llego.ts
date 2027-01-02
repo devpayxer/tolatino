@@ -58,7 +58,7 @@ export async function barrerSiFui(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("citasSiFui");
   const L = (await db().query<{ id: string; op: string; biz: string; num: string; dom: boolean }>(
     `select h.id::text, h.operation_id::text as op, h.business_id as biz, o.number as num, ${A_DOMICILIO} as dom from help_requests h join operations o on o.id = h.operation_id
-      where h.status = 'open' and h.reason = 'sifui' and not o.details ? 'ausencia' and ${AYUDA_VENCIDA("h.")} and not cita_en_disputa(o.id) order by h.created_at, h.id limit 100`)).rows;
+      where h.status = 'open' and h.reason = 'sifui' and not o.details ? 'ausencia' and ${AYUDA_VENCIDA("h.")} and not cita_en_disputa(o.id) and ${AYUDA_DE_HOY()} order by h.created_at, h.id limit 100`)).rows;
   await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
     const llave = llaveCita("no_atendio", x.num, x.id);
     const si = await tx(async (c) => {

@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { alergiasEnCocina, type AlergiaCocina } from "./alergia-pedido";
 import { qAcceso } from "./acceso-db";
 import { enteroONulo, uuidONulo } from "./llave-sql";
+import { YA_ERA_DE_OTRO } from "./de-quien-sql";
 import type { OpGuardada } from "./linea-pedido";
 import { VE_LA_NOTA } from "./lugar-pedido";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
@@ -137,7 +138,7 @@ export async function ticketDe(negocio: string, persona: string, numero: string)
             o.subtotal_cents as sub, o.discount_cents as descuento, o.tax_cents as impuesto, o.delivery_cents - ${recogerQuitaSql("o", "envio")} as envio, o.tip_cents - ${recogerQuitaSql("o", "propina")} as propina, ${cargosAppSql("o")} as cargos, ${totalPagaSql("o")} as total, o.pay_mode = 'app' as pagado,
             (select coalesce(json_agg(json_build_object('n', l.name, 'q', l.qty, 'o', l.options, 'i', case when ${VE_LA_NOTA("o")} then l.instructions end, 'it', l.item_id::text, 'c', l.line_total_cents) order by l.id), '[]') from operation_lines l where l.operation_id = o.id) as ls
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
-      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status in ('confirmed', 'done') and atiende_pedidos(o.business_id, $3::uuid) and flag_en_ciudad('comida.ticket', b.city_id)`, [negocio, numero, persona])).rows[0];
+      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status in ('confirmed', 'done') and atiende_pedidos(o.business_id, $3::uuid) and flag_en_ciudad('comida.ticket', b.city_id) and not ${YA_ERA_DE_OTRO()}`, [negocio, numero, persona])).rows[0];
   if (!f) return null;
   const { ls, ...r } = f, [M, A, R] = [await mapa(negocio), await alergiasEnCocina(negocio, persona, [numero]), await recibeDelNegocio(negocio, persona, [numero])];
   return { ...r, nombre: R.get(numero)?.nombre || r.nombre, alergia: A.get(numero) ?? null, piezas: piezasDe(ls, M),

@@ -13,7 +13,7 @@ $$;
 create or replace function operacion_cerrada_por_otro(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select case when o.kind = 'tickets' then antes_del_dueno(o.business_id, (select max(d.ends_at) from tickets t join event_dates d on d.id = t.event_date_id where t.operation_id = o.id))
               else o.status in ('done', 'cancelled', 'declined', 'expired') and coalesce(o.status_detail, '') <> 'por_aclarar' and not (o.kind = 'appointment' and coalesce(o.details->>'rubro', '') = 'salud')
-                   and antes_del_dueno(o.business_id, coalesce(o.done_at, o.cancelled_at, o.answered_at, o.respond_by, o.sent_at))
+                   and antes_del_dueno(o.business_id, coalesce(o.done_at, o.cancelled_at, case when o.status_detail = 'sinmarcar' then o.scheduled_at end, o.answered_at, o.respond_by, o.sent_at))
                    and not exists (select 1 from rentals r where r.operation_id = o.id and (coalesce(r.late_status in ('asked', 'disputed'), false) or coalesce(r.damage_status in ('asked', 'disputed'), false) or coalesce(r.gap_cents > 0 and r.gap_decided_cents is null, false)
                                       or (r.settle_cents is null and (coalesce(r.late_status = 'accepted', false) or coalesce(r.gap_decided_cents, 0) > 0 or coalesce(r.damage_status = 'accepted', false))))) end
     from operations o where o.id = p_op

@@ -1,5 +1,5 @@
 import "server-only";
-import { HILO_DE_ANTES } from "./de-quien-sql";
+import { HILO_DE_ANTES, YA_ERA_DE_OTRO } from "./de-quien-sql";
 import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql } from "./config";
@@ -298,7 +298,7 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
 
 /* C-11a · El negocio le escribe primero a su cliente, solo por algo que ese cliente tiene con él: una mesa o un pedido en curso, o cerrado hace 7 días o menos. Lo que quedó sin marcar
    se cuenta desde su hora: una mesa vieja que nadie cerró no deja escribir para siempre. Con la conversación bloqueada, no. */
-const HACE_POCO = `(case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days'`;
+const HACE_POCO = `(case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days' and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")}`;
 async function aQuienEscribe(negocio: string, numero: string): Promise<{ uid: string; city: string } | null> {
   return (await qAcceso<{ uid: string; city: string }>({ negocio },
     `select o.user_id::text as uid, o.city_id as city from operations o join users u on u.id = o.user_id
@@ -321,7 +321,7 @@ export async function abrirHiloDe(negocio: string, numero: string): Promise<ResM
    sus filtros y límites. No de una cancelada o rechazada, ni a quien el negocio bloqueó. Con alias o. */
 const ESCRIBE_SQL = `o.kind = 'appointment' and o.details->>'rubro' = 'pro' and persona_recibe(o.user_id) and negocio_recibe(o.business_id) and (o.status in ('pending', 'change_proposed', 'confirmed')
     or o.status = 'done' and o.done_at > now() - interval '7 days'
-    or o.status = 'expired' and o.status_detail = 'sinmarcar' and o.updated_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")}))`;
+    or o.status = 'expired' and o.status_detail = 'sinmarcar' and o.updated_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")})) and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")}`;
 const CITA_HILO = /^C-\d{1,10}$/;
 export async function puedeEscribir(quien: Acceso, negocio: string, numero: string): Promise<boolean> {
   if (soloLectura()) return false;
@@ -350,7 +350,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
     if (f && CITA_HILO.test(threadId)) return "foto" as const; // al escribir primero, solo texto: una foto rechazada dejaría la conversación abierta y vacía
     const hilo = CITA_HILO.test(threadId) ? await hiloDeConsulta(c, negocio, threadId) : threadId;
     if (!hilo) return "cita" as const;
-    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null; bloq: boolean; vacia: boolean }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city, blocked_at is not null as bloq, last_text is null as vacia from chat_threads where id = $1 and business_id = $2 for update`, [Number(hilo) || 0, negocio])).rows[0];
+    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null; bloq: boolean; vacia: boolean }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city, blocked_at is not null as bloq, last_text is null as vacia from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")} for update of t`, [Number(hilo) || 0, negocio])).rows[0];
     if (!t) return null;
     if (t.bloq) return "bloq" as const; // no podría contestar
     // El primer mensaje sale con la misma regla que abrir (una consulta ya pasó la suya, arriba): una conversación vacía guardada no sirve para escribirle meses después.
@@ -383,7 +383,7 @@ export async function compartirTelefono(negocio: string, userId: string, threadI
   if (!b?.phone) return no("Tu página no tiene teléfono. Agrégalo en Tu página.", "Your page has no phone. Add it in Your page.");
   const d = b.phone.replace(/\D/g, "").slice(-10), bonito = d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : b.phone;
   return txAcceso({ negocio }, async (c) => {
-    const t = (await c.query<{ id: string; ya: boolean }>(`select id::text, phone_shared_at is not null as ya from chat_threads where id = $1 and business_id = $2 for update`, [Number(threadId) || 0, negocio])).rows[0];
+    const t = (await c.query<{ id: string; ya: boolean }>(`select id::text, phone_shared_at is not null as ya from chat_threads t where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")} for update of t`, [Number(threadId) || 0, negocio])).rows[0];
     if (!t) return no("No encontramos esa conversación.", "We could not find that conversation.");
     if (t.ya) return { ok: true } as ResM;
     const txt = `${b.name} compartió su teléfono: ${bonito} · ${b.name} shared their phone: ${bonito}`;
@@ -397,13 +397,13 @@ export async function asignarHilo(negocio: string, threadId: string, a: string |
     const ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['msg'])`, [negocio, a])).rowCount;
     if (!ok) return no("Esa persona no lleva Mensajes en tu equipo.", "That person does not handle Messages on your team.");
   }
-  const r = await qAcceso({ negocio }, `update chat_threads set assigned_user_id = $3 where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio, a]);
+  const r = await qAcceso({ negocio }, `update chat_threads t set assigned_user_id = $3 where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`, [Number(threadId) || 0, negocio, a]);
   return r.rowCount ? { ok: true } : no("No encontramos esa conversación.", "We could not find that conversation.");
 }
 export async function bloquearHilo(negocio: string, userId: string, threadId: string, bloquear: boolean, alGuardar?: AlGuardar): Promise<ResM> {
   return txAuditada(alGuardar, async (c): Promise<ResM> => {
     await ponerAcceso(c, { negocio });
-    const r = await c.query(`update chat_threads set blocked_at = case when $3 then now() else null end, blocked_by = case when $3 then $4::uuid else null end where id = $1 and business_id = $2`,
+    const r = await c.query(`update chat_threads t set blocked_at = case when $3 then now() else null end, blocked_by = case when $3 then $4::uuid else null end where t.id = $1 and t.business_id = $2 and not ${HILO_DE_ANTES("t", "$2")}`,
       [Number(threadId) || 0, negocio, !!bloquear, userId]);
     return r.rowCount ? { ok: true } : no("No encontramos esa conversación.", "We could not find that conversation.");
   });

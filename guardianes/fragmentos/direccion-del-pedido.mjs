@@ -39,7 +39,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   const rs = sinComent(RS);
   if (!rs.includes('const NOTA = soloLectura() ? "false" : VE_LA_NOTA_FECHA("o");') || !rs.includes("case when ${NOTA} then o.customer_note end as nota,")) falla(G, RS, 0, "la nota de una mesa sale al restaurante solo con VE_LA_NOTA_FECHA (la lista)");
   if (!/const lee = !soloLectura\(\) && !!\(await qAcceso\(\{ negocio \}, `select 1 [^`]*and \$\{VE_LA_NOTA_FECHA\("o"\)\}`/.test(rs) || !rs.includes("...(lee ? {} : { nota: null, occ: null, needs: [], otro: null })")) falla(G, RS, 0, "la nota de una mesa sale al restaurante solo con VE_LA_NOTA_FECHA (el detalle)");
-  if (!sinComent("apps/web/lib/datos/exportar.ts").includes('case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente')) falla(G, "apps/web/lib/datos/exportar.ts", 0, "el archivo del negocio lleva la nota de la persona solo con VE_LA_NOTA");
+  if (!sinComent("apps/web/lib/datos/exportar.ts").includes('case when not ${YA_ERA_DE_OTRO()} and not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente')) falla(G, "apps/web/lib/datos/exportar.ts", 0, "el archivo del negocio lleva la nota de la persona solo con VE_LA_NOTA");
   if (!/pedidoNegocio\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a pedidoNegocio que es la vista de solo lectura del equipo");
   // (4)
   for (const f of ["pedir", "mercado", "apartados", "evento-privado", "rentas", "reservas", "correo/recibos", "citas", "fiestas-reservas", "noche-reservas", "viajes", "inscripciones"].map((x) => `apps/web/lib/${x}.ts`)) {

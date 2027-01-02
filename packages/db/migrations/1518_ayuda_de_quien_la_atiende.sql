@@ -17,7 +17,7 @@ $$;
 create or replace function operacion_ayuda_de_hoy(p_negocio text, p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select case when not negocio_tuvo_otro_dueno(p_negocio) then true
               when o.kind = 'tickets' then not coalesce(operacion_de_dueno_anterior(p_negocio, o.id), true)
-              else (o.status in ('pending', 'change_proposed', 'confirmed') or coalesce(negocio_dueno_al(p_negocio, coalesce(o.done_at, o.cancelled_at, o.answered_at, o.respond_by, o.sent_at)) = negocio_dueno_al(p_negocio, now()), false))
+              else (o.status in ('pending', 'change_proposed', 'confirmed') or coalesce(negocio_dueno_al(p_negocio, coalesce(o.done_at, o.cancelled_at, case when o.status_detail = 'sinmarcar' then o.scheduled_at end, o.answered_at, o.respond_by, o.sent_at)) = negocio_dueno_al(p_negocio, now()), false))
                    and not exists (select 1 from payments p where p.operation_id = o.id and p.status not in ('failed', 'released') and coalesce(cobro_de_otro_dueno(p.id), true)) end
     from operations o where o.id = p_op and o.business_id = p_negocio
 $$;

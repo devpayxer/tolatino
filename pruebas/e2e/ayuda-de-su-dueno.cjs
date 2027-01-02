@@ -62,7 +62,8 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     { const pone = async (motivo, antes) => { const c = await cita(); await q(`update operations set sent_at = now() - interval '1 day'${antes ? ", done_at = now() - interval '5 hours', scheduled_at = now() - interval '6 hours'" : ''} where id = $1::bigint`, [c.id]);
         await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3::uuid, $4, 'avisar', '')`, [c.id, B, ana, motivo]); return c; };
       const a = await pone('sifui'), b = await pone('sifui', true); await q(`update operations set done_at = now() + interval '1 second' where id = $1::bigint`, [a.id]); const L = (await AC.ayudasCitasNegocio(B)).map((x) => x.num);
-      ok(L.includes(a.num) && !L.includes(b.num), '«Sí fui» lo contesta quien la atendió: quien llega, si fue después', { L, a: a.num, b: b.num }); }
+      ok(L.includes(a.num) && !L.includes(b.num), '«Sí fui» lo contesta quien la atendió: quien llega, si fue después', { L, a: a.num, b: b.num });
+      await AY.escalarVencidas(); const ea = await ayuda(a), eb = await ayuda(b); ok(ea.status === 'open' && eb.status === 'escalated' && eb.caso === 1, 'y el de una visita de antes lo decide el equipo, sin esperar', { ea, eb }); }
 
     console.log('Lo urgente y cómo terminó');
     { const c = await cita(); await q(`update operations set sent_at = now() - interval '1 day', done_at = now() - interval '5 hours' where id = $1::bigint`, [c.id]); await q(`update help_requests set created_at = now() - interval '2 days' where user_id = $1::uuid and status = 'escalated'`, [ana]);
@@ -73,7 +74,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3::uuid, 'sifui', 'avisar', '')`, [c.id, B, ana]);
       await K.mueve(c.id, `update help_requests set created_at = now() - interval '9 days', respond_by = now() - interval '8 days' where operation_id = $1::bigint`);
       const n = async () => (await q1(`select count(*)::int as n from notifications where user_id = $1::uuid`, [NU])).n, x = await n(); await K.L('cita-no-llego').barrerSiFui();
-      const h = await ayuda(c); ok(h.status === 'resolved' && (await n()) === x, 'lo que se resuelve solo de una visita de antes no se le cuenta a quien llega', { h, x, y: await n() }); }
+      const h = await ayuda(c); ok(h.status === 'open' && (await n()) === x, 'el «Sí fui» de una visita de antes no se resuelve solo ni se le cuenta a quien llega', { h, x, y: await n() }); }
 
     console.log('Lo que vende quien llega');
     await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true) on conflict do nothing`, [B, `acct_sim_${B}dos`]);
@@ -95,6 +96,13 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     { const r = await caso([[VIEJA, '-1 day']]); ok(equipo(r), 'hecha por quien llega y cobrada por quien estaba, el equipo', r); }
     { const r = await caso([[NUEVA, '0']], '-5 hours'); ok(equipo(r), 'hecha por quien estaba y cobrada por quien llega, el equipo', r); }
     { const r = await caso([[null, '-1 day']]); ok(equipo(r), 'si no consta a qué cuenta fue, cuenta el día en que se pagó', r); }
+
+    { const contesta = async (cta, cuando) => { await limpiaTope(); const c = await cita(); await K.mueve(c.id, `update operations set sent_at = now() - interval '1 day', scheduled_at = now() - interval '1 second', done_at = now() + interval '1 second', status_detail = 'noshow' where id = $1::bigint`);
+        await cobra(c, cta, cuando); await K.mueve(c.id, `update payments set kind = 'deposit' where operation_id = $1::bigint`); await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3::uuid, 'sifui', 'devolver', '')`, [c.id, B, ana]);
+        const visto = (await AC.ayudasCitasNegocio(B)).find((x) => x.num === c.num)?.visto ?? (await DBL.db().query(`select ${K.L('visto-colas').VISTO_AYUDA_SQL('h')} as v from help_requests h where h.operation_id = $1::bigint`, [c.id])).rows[0].v, x = (decision) => AC.responderAyudaCita(B, c.num, { decision, texto: 'Sí, sí llegó', clave: crypto.randomUUID(), visto }, NU, true);
+        const r = await x('ok'), n = (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [c.id])).n, a = await ayuda(c), s = r.ok ? null : await x('no'), z = await ayuda(c); return { r, n, a, s, z }; };
+      const v = await contesta(VIEJA, '-1 day'), m = await contesta(NUEVA, '0');
+      ok(!v.r.ok && /dueño anterior/.test(v.r.msg.es) && v.n === 0 && v.a.status === 'open' && v.s.ok && v.z.status === 'escalated', 'quien atendió cuenta qué pasó, pero no devuelve lo que cobró otra persona: lo decide el equipo', v); ok(m.n === 1 && !/dueño anterior/.test(m.r.msg?.es ?? ''), 'lo que cobró quien la atendió, sí: su devolución sale a hacerse', m); }
 
     console.log('Lo que queda a medias al cambiar');
     { await limpiaTope(); const r = await caso([], '-5 hours'); await K.mueve(r.c.id, `update help_requests set status = 'open', escalated_at = null, escalated_by = null, respond_by = now() + interval '40 hours' where operation_id = $1::bigint`); await q(`delete from queue_items where subject_kind = 'help_request' and subject_id = $1`, [r.a.id]);

@@ -69,5 +69,6 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       const a = await vendeAntes(p), b = (await AP.platosDelNegocio(B, p.num)).length; ok(r.ok && a === 'escalated' && b === 0 && (await AP.platosDelCliente(ana, p.num)).length === 1, 'quien llega no lee los platos de una ayuda de antes; quien la pidió, sí', { r, a, b }); }
     async function vendeAntes(p) { return (await hay(p)).status; }
   } catch (e) { fallas++; console.log('✗ se cortó:', e); }
-  await K.fin(fallas); console.log(`${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
+  finally { await K.fin(fallas); }
+  console.log(`${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
 })();

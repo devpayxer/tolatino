@@ -46,6 +46,6 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     await new Promise((z) => setTimeout(z, 600));
     { const A = await q(`select tpl, title, body from notifications where user_id in ($1::uuid, $2::uuid)`, [ana, DU]); ok(A.length > 0 && !/Pensil|Pennsyl|Hazleton|\bPA\b/.test(JSON.stringify(A)), 'ningún aviso nombra otro estado', A); }
   } catch (e) { fallas++; console.log('✗ se cortó:', e); }
-  await K.q(`update cities set status = 'off' where id = $1`, [Z]).catch(() => undefined);
-  await K.fin(fallas); console.log(`${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
+  finally { await K.q(`update cities set status = 'off' where id = $1`, [Z]).catch(() => undefined); await K.fin(fallas); }
+  console.log(`${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
 })();

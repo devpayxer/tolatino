@@ -353,7 +353,7 @@ export type QuedaPed = { cobrado: number; dev: number; serv: number; com: number
 export async function quedaDelPedido(negocio: string, numero: string): Promise<QuedaPed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   return (await qAcceso<QuedaPed>({ negocio }, `select p.amount_cents as cobrado, k.dev, k.serv, k.com, k.neto from operations o join payments p on p.operation_id = o.id and p.kind = 'full' cross join ${QUEDA("p")} k
-      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.status not in ('released', 'failed') order by p.id desc limit 1`, [negocio, numero])).rows[0] ?? null;
+      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.status not in ('released', 'failed') and not ${YA_ERA_DE_OTRO()} order by p.id desc limit 1`, [negocio, numero])).rows[0] ?? null;
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;

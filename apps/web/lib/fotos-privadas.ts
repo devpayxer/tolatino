@@ -139,7 +139,7 @@ export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answe
   or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${PRECIO_VALE})
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
   or (t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id
-       and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;
+       and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar') or ${YA_ERA_DE_OTRO("ov.id", "t.business_id")}))))`;
 /* Las fotos de un reporte de seguridad no las ve el negocio: la misma regla de lib/ayuda-estafa.ts › esReservada, en la base. Con alias h = help_requests. */
 export const RESERVADA_SQL = `(h.reason in ('ver', 'mudar', 'inseguro', 'cuidado') or (h.reason = 'cobro' and exists (select 1 from businesses bz join operations oz on oz.id = h.operation_id where bz.id = h.business_id and bz.category_id = 'NEG-FE' and oz.kind in ('visit', 'enrollment'))))`;
 /* P-2b · La foto de «llegó mal» en la ayuda de un encargo de comida: el negocio la ve mientras la ayuda sigue y hasta 30 días después de resolverse (o de su
@@ -151,9 +151,9 @@ const FOTO_LUGAR = `(t.fell_why = 'not_there' and t.fell_at > now() - interval '
 const LADOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
-  lado as (
+  lados as (
     select o.user_id as cliente, o.business_id as negocio, o.id as op from m join operations o on m.owner_kind in ('appointment', 'trip') and o.id = m.nid
-    union all select o.user_id, case when encargo_foto_negocio(o.id) and not ${YA_ERA_DE_OTRO("o.id", "o.business_id")} then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
+    union all select o.user_id, case when encargo_foto_negocio(o.id) then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
                 from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid join operations o on o.id = l.operation_id
     union all select f.cliente, f.negocio, null::bigint from m cross join lateral medida_foto_de(m.id) f where m.owner_kind = 'medida'
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
@@ -163,7 +163,9 @@ const LADOS = `
     union all select o.user_id, o.business_id, o.id from m join operations o on m.owner_kind = 'user' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
-      where ${DESTINO_VIVO})`;
+      where ${DESTINO_VIVO}),
+  lado as (select z.cliente, case when w.op is null or not ${YA_ERA_DE_OTRO("w.op", "z.negocio")} then z.negocio end as negocio, z.op
+             from lados z cross join lateral (select coalesce(z.op, (select l.operation_id from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid)) as op) w)`;
 const COLAS_AYUDA = ["sop", "cuidado", "salir", "estafa"];
 
 export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: string | null; equipo?: () => Promise<EquipoFoto | null> }): Promise<PermisoFoto> {
@@ -172,7 +174,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select m.uploaded_by::text as subio, m.var_widths as anchos,
             exists (select 1 from lado where lado.cliente = $2::uuid) as cliente,
-            exists (select 1 from equipo_hoy e where e.business_id in (select lado.negocio from lado where lado.op is null or not ${YA_ERA_DE_OTRO("lado.op", "lado.negocio")}) and e.user_id = $2::uuid
+            exists (select 1 from equipo_hoy e where e.business_id in (select negocio from lado) and e.user_id = $2::uuid
                        and e.partes && array['all', 'ord']::text[]) as negocio
        from m`, [id, quien.userId])).rows[0];
   if (!r) return { ok: false };

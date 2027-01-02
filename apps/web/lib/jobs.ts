@@ -180,7 +180,7 @@ export type VacPanelDet = NonNullable<Awaited<ReturnType<typeof vacantePanel>>>;
 /* Abrir una solicitud nueva la marca «vista» (la persona lo ve en su estado). */
 export async function verSolicitud(negocio: string, appId: string) {
   if (!/^\d{1,18}$/.test(appId)) return;
-  await db().query(`update job_applications set status = 'seen', seen_at = now(), updated_at = now() where id = $1::bigint and business_id = $2 and status = 'sent'`, [appId, negocio]);
+  await db().query(`update job_applications a set status = 'seen', seen_at = now(), updated_at = now() from job_postings j where j.id = a.job_id and a.id = $1::bigint and a.business_id = $2 and a.status = 'sent' and not ${SOL_DE_ANTES("$2")}`, [appId, negocio]);
 }
 
 /* Hoy: solicitudes nuevas. */

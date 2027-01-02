@@ -7,7 +7,7 @@ const W = "apps/web", R = `${W}/lib/ayuda-de-quien.ts`, S = `${W}/lib/de-quien-s
 // Lista cerrada: la ficha en revisión y «Posible estafa» (del equipo), la visita de garantía (la pide el cliente, con lo suyo) y las faltas de un consultorio (ahí `h` son sus ajustes).
 const FUERA = [`${W}/lib/ayuda-estafa.ts`, `${W}/lib/admin-colas.ts`, `${W}/lib/visita-garantia.ts`, `${W}/lib/salud-faltas.ts`];
 export function ayudaDeSuDueno({ existsSync, falla, sinComent, readFileSync, ultimaFn }) {
-  const no = (f, m) => falla(G, f, 0, m), SITIOS = { [AY]: 6, [AC]: 6, [CN]: 1, [CL]: 1, [CO]: 2, [`${W}/lib/admin-colas.ts`]: 3, [`${W}/lib/ayuda-plan.ts`]: 1, [`${W}/lib/lugar-pedido.ts`]: 2, [`${W}/lib/garantia-reclamo.ts`]: 1, [`${W}/lib/fotos-privadas.ts`]: 1, [`${W}/lib/boletos-despues.ts`]: 1, [`${W}/lib/ve-telefono.ts`]: 1, [`${W}/app/api/ayuda/foto/[id]/route.ts`]: 1 };
+  const no = (f, m) => falla(G, f, 0, m), SITIOS = { [AY]: 6, [AC]: 6, [CN]: 1, [CL]: 2, [CO]: 2, [`${W}/lib/admin-colas.ts`]: 3, [`${W}/lib/ayuda-plan.ts`]: 1, [`${W}/lib/lugar-pedido.ts`]: 2, [`${W}/lib/garantia-reclamo.ts`]: 1, [`${W}/lib/fotos-privadas.ts`]: 1, [`${W}/lib/boletos-despues.ts`]: 1, [`${W}/lib/ve-telefono.ts`]: 1, [`${W}/app/api/ayuda/foto/[id]/route.ts`]: 1 };
   for (const f of [R, S, NC, AP, MQ, MY, DI, CX, ...Object.keys(SITIOS)]) if (!existsSync(f)) return no(f, "ya no está: el guardián se quedó sin qué mirar");
   const r = sinComent(R), s = sinComent(S);
   if (!s.includes("`(not negocio_tuvo_otro_dueno(${p}.business_id) or not coalesce(operacion_de_dueno_anterior(${p}.business_id, ${p}.operation_id), true))`") || !s.includes("`(operacion_ayuda_de_hoy(${h}.business_id, ${h}.operation_id) is true or ${VISITA_DE_HOY(h)})`")) no(S, "la regla de la venta es la de Cobros y del cierre y la de la ayuda, la de la base; sin saber de quién es no se enseña, y cambiarla es decisión del fundador");
@@ -25,6 +25,9 @@ export function ayudaDeSuDueno({ existsSync, falla, sinComent, readFileSync, ult
     for (const m of sinComent(f).matchAll(/h\.business_id = \$\d/g)) if (!/^[^`]*AYUDA_DE_HOY\(/.test(sinComent(f).slice(m.index))) no(f, "toma ayudas por su negocio sin mirar de quién son (AYUDA_DE_HOY)"); }
   if ((sinComent(AC).match(/return NO_ESTA;/g) ?? []).length !== 3) no(AC, "no se acepta una devolución en persona (ni una rebaja) que ofreció quien ya no está: la arregla el equipo");
   const ay = sinComent(AY), ac = sinComent(AC);
+  if (/reason <> 'sifui'/.test(r)) no(R, "el «Sí fui» de una visita de antes lo decide el equipo: nadie más puede contestarlo");
+  if (!/h\.reason = 'sifui' [^`]*and \$\{AYUDA_DE_HOY\(\)\} order by/.test(sinComent(CL))) no(CL, "solo se resuelve solo el «Sí fui» que alguien pudo contestar");
+  if (!/if \(h\.etapa === "fuera" && maxi > 0 && daDinero && !\(await qAcceso<[^>]*>\(\{ negocio \}, `select operacion_ayuda_de_hoy\(\$1, \$2::bigint\) as si`, \[negocio, h\.op\]\)\)\.rows\[0\]\?\.si\)\s*return no\(/.test(ac)) no(AC, "quien atendió la visita no devuelve lo que cobró otra persona");
   if (!ay.includes('if (tpl === "biz_help" && !h.deHoy) return;') || !ac.includes('if (!h || (tpl.startsWith("biz_") && !h.deHoy)) return;')) no(AY, "el aviso al negocio solo sale si la ayuda es suya");
   if (!ay.includes("await pasarLoDeAntes(c, o.business_id, o.id);") || !ac.includes("await pasarLoDeAntes(c, o.business_id, o.id);")) no(AY, "al pedir ayuda por algo de antes, la atiende el equipo desde el principio");
   if (ac.indexOf("await pasarLoDeAntes(c, o.business_id, o.id);") < ac.indexOf("if (alEquipo) {")) no(AC, "un caso urgente entra a la cola con su prioridad alta: lo de antes se pasa después");
