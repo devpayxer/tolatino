@@ -117,3 +117,5 @@ Para el paquete 25: el «99+» de la campana tapa el icono; los demás avisos co
 **2 ene, 08:10 UTC.** Conectar Comida, entrega A (f15dad5) revisada: https://claude.ai/artifact/36pxm9S1iVMM9J6jKViL1o. Pagar, envío, direcciones y volver a pedir, bien. Devuelta con 14 puntos: el mapa desde el principio, «Ayuda» arriba, la flecha en «Sin pedido», el código al recoger, capturas que no eran del mismo caso, y juntar a8f0983. Aún no se le enseña al fundador. B va después. OB («Tus carritos») espera esa entrega.
 
 **2 ene, 08:18 UTC.** Completa 53261884689 en VERDE. 64cf92b65 entregado a Productos para main y pruebas; detrás, el espacio de la ficha (ccd6a25d7) por vía rápida. 25: 243 de 244 directas en verde y la roja era de la prueba; recorrido hecho; sale en cuanto el hueco esté en main. Para el 26, además: un solo caso de Soporte por pedido y motivo (sesión de la ayuda). Inestables a mirar: beta8f, tx-devolver-queda, urgencia-otra.
+
+**2 ene, 08:56 UTC.** Servido ccd6a25d7 (espacio de la ficha, primera subida por vía rápida desde el 4 dic). Flecha 174f557d7 aprobada: al 25 si aún no salió, si no al 26.
